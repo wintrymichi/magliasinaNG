@@ -5,103 +5,19 @@ Two kinds of folder are read, and both sides must be of the same kind:
   - a zone as the pipeline builds it (levels/<zone> with main/, forest/ and theTerrain.ter), the kind the game's World Editor
     opens and saves.
 """
-import glob
-import json
 import os
-import struct
 import uuid
 
 import numpy as np
 
-from . import apply, edits, ids, turn
+from . import apply, edits, ids
 from .edits import distance
-from .level import Level, read_json
+from .level import Level
+from .plain import PlainZone
 
 SAME_PLACE = 0.05                   # m: another asset on the same spot is a replacement
 MOVED_M = 30.0                      # m: how far a thing may have gone and still be the same one
 EXACT = 1e-3
-
-
-class PlainZone(Level):
-    """A zone's level as the pipeline writes it, seen as the tiles region_slice.py would make of it. Read only."""
-
-    def __init__(self, folder, zone, grid):
-        self.dir, self.grid, self.zones, self.records = folder, grid, [zone], {}
-        self._tiles, self._things, self._blocks = {}, {}, {}
-        self.touched, self.touched_blocks, self.files, self.pid = set(), set(), {}, {}
-        lv = f"/levels/{os.path.basename(os.path.normpath(folder))}/"
-        self._scene(lv, zone)
-        self._forest(zone)
-
-    def tile(self, kind, tile):
-        return self._tiles.setdefault((kind, tile), [])
-
-    def _scene(self, lv, zone):
-        root = os.path.join(self.dir, "main")
-        self.tb = None
-        for p in sorted(glob.glob(os.path.join(root, "**", "items.level.json"), recursive=True)):
-            rel = os.path.relpath(os.path.dirname(p), root).replace(os.sep, "/")
-            g = rel.split("/", 1)[1] if "/" in rel else ""
-            with open(p, encoding="utf-8") as f:
-                rows = [json.loads(ln) for ln in f if ln.strip()]
-            for o in rows:
-                if o.get("class") == "TerrainBlock":
-                    self.tb = o
-                if o.get("class") not in ("TSStatic", "SpotLight", "PointLight") or "position" not in o or o.get("signalInstance"):
-                    continue
-                t = self.grid.tile_of(*o["position"][:2])
-                if self.grid.zone_of_tile(*t) != zone:
-                    continue
-                e = {k: v for k, v in o.items() if k not in ("persistentId", "__parent", "position", "rotationMatrix", "scale")}
-                e["p"] = [round(float(v), 4) for v in o["position"]]
-                if "rotationMatrix" in o:                   # its rows are the object's axes: the true rotation's transpose
-                    e["q"] = turn.conj(turn.norm(turn.mat_quat(np.array(o["rotationMatrix"], float).reshape(3, 3).T)))
-                if "scale" in o:
-                    e["s"] = [round(float(v), 5) for v in o["scale"]]
-                if str(e.get("shapeName", "")).startswith(lv):
-                    e["shapeName"] = f"/levels/ticino/z/{zone}/" + e["shapeName"][len(lv):]
-                e["g"], e["r"] = g, self.grid.radius(g)
-                self.tile("object", t).append(e)
-                self.pid[id(e)] = o.get("persistentId")
-
-    def _forest(self, zone):
-        for p in sorted(glob.glob(os.path.join(self.dir, "forest", "*.forest4.json"))):
-            with open(p, encoding="utf-8") as f:
-                for ln in f:
-                    if not ln.strip():
-                        continue
-                    it = json.loads(ln)
-                    t = self.grid.tile_of(*it["pos"][:2])
-                    if self.grid.zone_of_tile(*t) != zone:
-                        continue
-                    if it["type"] not in self.grid.type_index:
-                        raise ValueError(f"forest type {it['type']} is not in the plan (region_plan.py --add)")
-                    yaw, a, b = turn.axes_row(it.get("rotationMatrix") or (1, 0, 0, 0, 1, 0, 0, 0, 1))
-                    s = it.get("scale", 1)
-                    x, y, z = it["pos"]
-                    row = [self.grid.type_index[it["type"]], round(x, 2), round(y, 2), round(z, 3), round(yaw, 1),
-                           round(float(s[0] if isinstance(s, list) else s), 3)]
-                    self.tile("tree", t).append(row + [round(a, 1), round(b, 1)] if a or b else row)
-
-    def alias(self, tile):
-        return {}
-
-    def terrain(self):
-        """(global x and y of its first sample, heights in the plan's steps, layers in the plan's numbers)."""
-        n = read_json(os.path.join(self.dir, "theTerrain.terrain.json"))
-        path = os.path.join(self.dir, os.path.basename(self.tb["terrainFile"]))
-        with open(path, "rb") as f:
-            ver, size = struct.unpack("<BI", f.read(5))
-        if ver != 9 or size != int(n["size"]):
-            raise ValueError(f"{path}: terrain version {ver}, size {size}")
-        H = np.memmap(path, "<u2", "r", 5, (size, size))
-        L = np.memmap(path, "u1", "r", 5 + 2 * size * size, (size, size))
-        lut = np.full(256, 255, np.uint8)
-        for i, m in enumerate(n["materials"]):
-            lut[i] = self.grid.layers.index(m)
-        g, tb = self.grid, self.tb
-        return (round((tb["position"][0] - g.x0) / g.sq), round((tb["position"][1] - g.y0) / g.sq), H, L, lut,
-                float(tb["position"][2]), float(tb["maxHeight"]))
 
 
 def open_level(folder, grid):
