@@ -4,10 +4,8 @@ extends Node3D
 ## round the car. BeamNG gives them collision by itself, so they are not in the collision cells.
 ##
 ## Light things (bins, chairs, pallets...) become rigid bodies that the car can throw about; far from the car they are
-## back in their place. Layers: 1 the ground (wheels and camera see only this one), 2 loose things, 4 fixed things.
+## back in their place. Their collision layers are in car.gd: the wheels do not see them.
 
-const LOOSE := 2
-const FIXED := 4
 const RADIUS := 34.0
 const MORE := 14.0             ## a body is taken away only this much farther out
 const LOOSE_KG := {"chair": 4.0, "umbrella": 9.0, "table": 14.0, "trashbag": 8.0, "metal_bin": 12.0, "dustbin": 16.0,
@@ -139,8 +137,8 @@ func _make(e: Dictionary, i: int, at: Vector3) -> PhysicsBody3D:
 	if r.has("kg"):
 		var rb := RigidBody3D.new()
 		rb.mass = r.kg * size * size * size
-		rb.collision_layer = LOOSE
-		rb.collision_mask = 1 | LOOSE | FIXED
+		rb.collision_layer = Car.LOOSE
+		rb.collision_mask = Car.GROUND | Car.LOOSE | Car.FIXED
 		rb.angular_damp = 0.6
 		rb.sleeping = true       # it stays as it was placed until something touches it
 		var mi := MeshInstance3D.new()
@@ -152,7 +150,7 @@ func _make(e: Dictionary, i: int, at: Vector3) -> PhysicsBody3D:
 		b = rb
 	else:
 		b = StaticBody3D.new()
-		b.collision_layer = FIXED
+		b.collision_layer = Car.FIXED
 		b.collision_mask = 0
 	b.set_meta("stuff", r.stuff)
 	var cs := CollisionShape3D.new()

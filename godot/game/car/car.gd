@@ -4,6 +4,10 @@ extends RigidBody3D
 ## The car looks along -Z. Inputs come from the game through the variables below.
 
 const SUBSTEPS := 4
+## Collision layers: wheels and camera see only the ground (the map's cells and terrain).
+const GROUND := 1
+const LOOSE := 2               ## things the car can throw about (world/near_solids.gd)
+const FIXED := 4               ## trees, lamps, rails
 const TRAVEL := 0.20
 const WHEELBASE := 2.60
 const TRACK := 1.54
@@ -41,7 +45,7 @@ var _rays: Array[PhysicsRayQueryParameters3D] = []
 func _ready() -> void:
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	can_sleep = false
-	collision_mask = 1 | NearSolids.LOOSE | NearSolids.FIXED
+	collision_mask = GROUND | LOOSE | FIXED
 	continuous_cd = true
 	contact_monitor = true
 	max_contacts_reported = 6
@@ -155,7 +159,7 @@ func _physics_process(dt: float) -> void:
 	tc_on = false
 	esc = _stability(xf) if assists else 0.0
 	for n in SUBSTEPS:
-		var shaft := _shaft()
+		var turn := shaft()
 		engine.throttle = pedal.x
 		if assists:
 			var slipping := 0.0
@@ -166,7 +170,7 @@ func _physics_process(dt: float) -> void:
 				engine.throttle *= clampf(1.0 - (slipping - 1.1) * 1.2, 0.2, 1.0)
 				tc_on = pedal.x > 0.1
 			engine.throttle *= clampf(1.0 - absf(esc) / 1500.0, 0.3, 1.0)
-		var t := engine.step(h, shaft, _shaft_give)
+		var t := engine.step(h, turn, _shaft_give)
 		var front := (wheels[0].spin + wheels[1].spin) / 2.0
 		var rear := (wheels[2].spin + wheels[3].spin) / 2.0
 		var centre := _lock(front - rear, spec.lock_centre)
@@ -193,7 +197,7 @@ func _physics_process(dt: float) -> void:
 	var spinning := false
 	for w in wheels:
 		spinning = spinning or w.share > 0.0 and w.slip > 1.3
-	engine.update(dt, _shaft(), not spinning, pedal.y if engine.gear > 0 else 0.0)
+	engine.update(dt, shaft(), not spinning, pedal.y if engine.gear > 0 else 0.0)
 
 	var v := linear_velocity
 	apply_central_force(-v * v.length() * spec.drag)
@@ -203,7 +207,7 @@ func _physics_process(dt: float) -> void:
 
 
 ## Speed of the engine's side of the differentials.
-func _shaft() -> float:
+func shaft() -> float:
 	var s := 0.0
 	for w in wheels:
 		s += w.spin * w.share

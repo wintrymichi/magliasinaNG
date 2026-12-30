@@ -27,3 +27,25 @@ One section per part, so that threads working side by side do not collide.
   surface, every 12 m 26.7 %. The coarse levels are now lowered where they would cover the exact ground (`_drops` in
   `build_pack.gd`): 0.01 %. The first test, the camera moving 4 cm a frame, showed 27 % "flicker" that was only the
   texture passing by: move less than a pixel.
+
+## Cars and sound (godot/game/car, godot/game/audio)
+
+- **A class that a `--script` test uses must not name an autoload, not even through another class**: `Car` read a constant of
+  `NearSolids`, which uses `WorldOrigin`, and flat_test printed compile errors. The collision layers are in `car.gd` for that.
+- `_set` is a virtual method of every Object: a helper with that name does not compile ("signature doesn't match the parent").
+- A test scene whose script fails to parse never quits: always run Godot under `timeout`.
+- The help with the counter-steering measured the slide at the centre of mass, which in a tight clean bend moves sideways too: the
+  wheels turned by themselves. Measured at the rear axle it is zero in a clean bend.
+- The clutch bit at 1,300 rpm with the gas down, where a turbo gives nothing: 0-100 in 6.2 s with 300 hp. It now holds
+  more revs the more gas there is (5.0 s).
+- Contact impulses: a wall touches the box in several points and each has a part of the blow; add them up.
+- Sound loops: made with whole engine cycles and filtered in the frequency domain, so the end is the beginning. The Ogg has 0.1 s
+  of the end before the start, and Godot loops from there (`loop_offset`), away from the unsettled first block of the codec.
+- The first exhaust loops were nearly a sine (99 % of the energy in the firing frequency, peak only 1.8 times the rms): the pulse
+  was too round. A steep front (0.07 ms) and a silencer that closes later gave them overtones.
+- All sounds are loaded when the game starts, because a `load()` during the map's threaded loading can wait for ever.
+- Headless Godot mixes audio: `AudioEffectRecord` on the Master bus gives a WAV to measure (tests/sound_test.gd). Levels
+  and spectra were checked that way; only a person can say whether it sounds good.
+- With a real-time clock the audio of a `--fixed-fps` run is wrong: run sound tests without it.
+- drive_test's driver follows the asphalt blindly: after any change of the car it may hit a wall that it missed before (Magliaso,
+  29 s). It now prints what it hits; look there before blaming the physics.
