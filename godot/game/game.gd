@@ -14,6 +14,7 @@ var night_lights := NightLights.new()
 var solids: NearSolids
 var car_sound: CarSound
 var world_sound: WorldSound
+var ray_tracing: RayTracing              # only while it is switched on and the card can do it
 var hud: Hud
 var testing := false                    # the inputs come from a test
 var menu: GameMenu
@@ -80,6 +81,8 @@ func _ready() -> void:
 		return
 	menu.set_spawns(world.index.spawns, map_version())
 	await ShaderWarmup.run(self)
+	Graphics.changed.connect(_on_graphics)
+	_on_graphics("ray_tracing")
 	var start := get_tree().current_scene == self and option("spawn") == "" and option("shot") == ""
 	var where := option("spawn", "magliaso_paese")
 	if start and Settings.last_place != "":
@@ -94,6 +97,23 @@ func _ready() -> void:
 			await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(option("shot"))
 		get_tree().quit()
+
+
+func _on_graphics(key: String) -> void:
+	if key != "ray_tracing":
+		return
+	var want := Graphics.get_option(key) == 1
+	if want and not RayTracing.possible():
+		hud.message("Questa scheda grafica non può usare il ray tracing.")
+		want = false
+	if want and ray_tracing == null:
+		ray_tracing = RayTracing.new()
+		ray_tracing.world = world
+		ray_tracing.daylight = daylight
+		add_child(ray_tracing)
+	elif not want and ray_tracing:
+		ray_tracing.queue_free()
+		ray_tracing = null
 
 
 func map_version() -> String:

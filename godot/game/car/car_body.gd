@@ -13,10 +13,8 @@ var _mats := {}
 
 
 func _init() -> void:
-	_mats.paint = _mat(PAINT, 0.32, 0.0)
-	_mats.paint.clearcoat_enabled = true
-	_mats.paint.clearcoat = 0.9
-	_mats.paint.clearcoat_roughness = 0.06
+	_mats.paint = _mat(PAINT, 0.14, 0.0)          # smooth: the clear coat's own reflection is not in the traced ones
+	_mats.paint.metallic_specular = 0.75
 	_mats.glass = _mat(Color(0.025, 0.03, 0.035), 0.06, 0.0)
 	_mats.black = _mat(Color(0.03, 0.03, 0.032), 0.7, 0.0)
 	_mats.trim = _mat(Color(0.055, 0.055, 0.058), 0.45, 0.0)

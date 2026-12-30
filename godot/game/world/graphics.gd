@@ -10,6 +10,7 @@ enum { BASSA, MEDIA, ALTA, ULTRA }
 ## key -> [Italian name, choices, default]
 const OPTIONS := {
 	"quality": ["Qualità grafica", ["Bassa", "Media", "Alta", "Ultra"], 2],
+	"ray_tracing": ["Riflessi in ray tracing", ["Spenti", "Accesi (sperimentale)"], 0],
 	"time": ["Ora del giorno", ["Alba", "Mattina", "Mezzogiorno", "Pomeriggio", "Tramonto", "Crepuscolo", "Notte"], 3],
 	"time_flow": ["Il tempo passa", ["No", "Lento (un giorno in 2 ore)", "Veloce (un giorno in 24 minuti)"], 0],
 	"weather": ["Cielo", ["Sereno", "Poco nuvoloso", "Nuvoloso", "Coperto"], 1],

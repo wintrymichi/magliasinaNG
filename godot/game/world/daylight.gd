@@ -28,6 +28,10 @@ var env := Environment.new()
 var sky_mat := ShaderMaterial.new()
 var night := 0.0                         ## 0 day, 1 night
 var lamps_on := false
+var changed_at := 0                      ## msec of the last change of the light
+var _effects: Array[ReflectionEffect] = []
+var _env_node: WorldEnvironment
+var _light := {}                         # for the ray traced reflections
 var _dirty := true
 var _waves: Texture2D
 var _clock := 0.0
@@ -57,9 +61,9 @@ func _ready() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.fog_enabled = true
 	env.fog_sky_affect = 0.0
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
+	_env_node = WorldEnvironment.new()
+	_env_node.environment = env
+	add_child(_env_node)
 	_noise()
 	for k: String in Graphics.OPTIONS:
 		_on_option(k)
@@ -182,6 +186,13 @@ func _apply_hour() -> void:
 	sky_mat.set_shader_parameter("cloud_light_dir", s if hp != top or light != high else moon)
 	env.tonemap_exposure = lerpf(lerpf(0.80, 1.5, smoothstep(0.25, -0.05, s.y)), 1.9, night)
 	env.fog_density = 0.000045 * haze
+	changed_at = Time.get_ticks_msec()
+	var up_light := Vector3(0.20, 0.30, 0.48) * smoothstep(-0.12, 0.5, s.y) + Vector3(0.012, 0.018, 0.034) * (0.3 + night)
+	_light = {"sun_dir": dir, "sun": Vector3(tone.r, tone.g, tone.b) * top * dim, "up": up_light,
+			"down": Vector3(tone.r, tone.g, tone.b) * top * dim * maxf(dir.y, 0.0) * 0.14 + up_light * 0.25,
+			"fog": up_light * 1.2, "fog_density": env.fog_density, "lamps": s.y < 0.02}
+	for e in _effects:
+		e.light = _light
 	env.fog_aerial_perspective = 1.0
 	env.fog_sun_scatter = 0.12 * (1.0 - night)
 	env.fog_light_color = Color(0.62, 0.70, 0.80)
@@ -220,7 +231,7 @@ func _apply_quality(q: int) -> void:
 	env.ssil_enabled = q >= Graphics.ALTA
 	env.ssil_radius = 5.0
 	env.ssil_intensity = 1.0
-	env.ssr_enabled = q >= Graphics.ALTA
+	env.ssr_enabled = q >= Graphics.ALTA and _effects.is_empty()
 	env.ssr_max_steps = 48 if q == Graphics.ALTA else 96
 	env.glow_enabled = q >= Graphics.MEDIA
 	env.glow_normalized = false
@@ -235,6 +246,27 @@ func _apply_quality(q: int) -> void:
 	env.volumetric_fog_sky_affect = 0.0
 	sky_mat.set_shader_parameter("cloud_steps", [12, 20, 32, 48][q])
 	sky_mat.set_shader_parameter("air_steps", [8, 10, 12, 16][q])
+
+
+## The ray traced reflections switch the engine's screen space ones off: both would change the same picture.
+func add_effect(e: ReflectionEffect) -> void:
+	_effects.append(e)
+	e.light = _light
+	_set_effects()
+
+
+func remove_effect(e: ReflectionEffect) -> void:
+	_effects.erase(e)
+	_set_effects()
+
+
+func _set_effects() -> void:
+	var c: Compositor = null
+	if not _effects.is_empty():
+		c = Compositor.new()
+		c.compositor_effects = Array(_effects, TYPE_OBJECT, "CompositorEffect", null)
+	_env_node.compositor = c
+	env.ssr_enabled = Graphics.get_option("quality") >= Graphics.ALTA and _effects.is_empty()
 
 
 # ---------------------------------------------------------------- frames
