@@ -147,8 +147,9 @@ def _objects(level, live, bad, pos, actions):
             states.append(a1)
         if any(e["id"] in bad for e, _, _ in chain):
             continue
-        th, found, moved = level.by_id(target), None, False
+        th, found, moved, at = level.by_id(target), None, False, None
         if th is not None:
+            at = th.id
             found = level.state(th)
             j = _which(found, states)
         else:
@@ -164,13 +165,14 @@ def _objects(level, live, bad, pos, actions):
                 j = gone[-1] if gone else None
                 if j is None:
                     hint = min(((d, n.id, n) for s in states if s for d, n in level.near(s, 5.0) if n.id not in taken), default=None)
-                    found = level.state(hint[2]) if hint else None
+                    found, at = (level.state(hint[2]), hint[2].id) if hint else (None, None)
                     moved = hint is not None and hint[0] <= FIND_M
         if j is None:
             why = "the map changed it meanwhile" if th is not None or moved else \
                 "it is no longer in its place" + (" (the nearest like it is shown)" if found else "")
             for e, b, a in chain:
-                bad.setdefault(e["id"], {"target": target, "reason": why, "map": found, "before": b, "after": a})
+                bad.setdefault(e["id"], {"target": target, "reason": why, "map": found, "map_id": at if found else None,
+                                         "before": b, "after": a})
             continue
         last = states[-1]
         if last is not None and j < len(states) - 1 and (states[j] is None or distance(states[j], last) is None):

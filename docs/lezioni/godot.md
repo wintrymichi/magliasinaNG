@@ -58,10 +58,12 @@
 - Rows of `t_*.trees.json` cannot carry an ID (they are plain lists) and `objects.lua` gives every unknown field of an entry to the engine. So the
   first ID of a moved thing is in a file beside them (`z/<zone>/shared_edits.json`).
 - 2.2 million forest items through numpy one by one: over 2 minutes; with plain `math` 21 s.
-
-# Godot (godot/): lessons
-
-One section per part, so that threads working side by side do not collide.
+- **The editor panel.** `override.cfg` does not switch on editor plugins: the panel's test runs in `godot/game_panel_test`, links to the game's
+  folders with a `project.godot` of its own. A `.glb` read with `GLTFDocument` in the editor gives `ImporterMeshInstance3D` nodes, which are
+  not drawn: they must become `MeshInstance3D`. A dock in the Inspector's slot is hidden behind its tabs: the panel has a column of its own.
+- Edits are not written in GDScript: `Vector3` has 32 bits and the package does not know the asset, group and fields of a thing. The panel writes
+  what moved, Python takes the rest from the map.
+- `shared/assets/fetch.py --help` takes `--help` for a folder and starts to download into it.
 
 ## The game (godot/game/)
 
@@ -99,6 +101,12 @@ One section per part, so that threads working side by side do not collide.
 - Jolt's height field cuts its squares from south-west to north-east (rows from the north), not the other way as a comment of
   ours said: the drawn ground and the one the wheels felt differed by up to 2.8 m on cliffs. `tests/holes_test.tscn` checks
   the height with rays.
+- **Repeated things (trees, grass) in squares of one size** made 80,000 nodes and 16,400 draws for a full zone: 34 kinds of tree a
+  tile, most with fewer than 4 in a square. The detail level is now chosen for each instance in the vertex shader (`InstanceChunk.lod`
+  in the MultiMesh's custom data), so a square can be as big as its triangles allow: 7,900 draws at the same place.
+- A full zone crashed the software renderer in the cloud ("mem is null" with 10 GB free): it maps every small buffer, and
+  Linux allows 65,530 maps a process. `sysctl -w vm.max_map_count=1000000` in the container; a real graphics card has no such limit.
+- The lakes ended at 6 tiles while the ground goes to 10: a dry brown bed. Water now has the ground's radius.
 - A new `class_name` is unknown to `godot res://scene` until `godot --headless --import` has run once ("Could not resolve
   external class member").
 - **`load()` of a shader does not make it on the GPU side; its first user does, and holds the shader's lock while it waits for

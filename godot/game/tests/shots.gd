@@ -1,6 +1,7 @@
 extends Node
 ## Pictures of the running game.
 ##   xvfb-run godot --path godot/game res://tests/shots.tscn -- --spawn=magliaso --out=/tmp/shots --tag=m
+## --size=960x540 for a full zone in the cloud: the software renderer runs out of memory at the full size.
 ## With --cam=x,y,z,yaw,pitch[,fov] (from the spawn's tile corner, degrees) one more picture from there, without the car's camera.
 
 
@@ -17,11 +18,14 @@ func _shot(name: String) -> void:
 
 
 func _run() -> void:
-	get_window().size = Vector2i(1600, 900)
+	var px := Game.option("size", "1600x900").split("x")
+	get_window().size = Vector2i(int(px[0]), int(px[1]))
 	var g: Game = load("res://scenes/main.tscn").instantiate()
 	add_child(g)
 	await g.ready_to_drive
+	get_viewport().disable_3d = true          # quick frames while it loads (the cloud draws one a second)
 	await g.world.load_now(1e9)
+	get_viewport().disable_3d = false
 	for i in 30:
 		await get_tree().physics_frame
 	print("draws %d, triangles %.2f M, nodes %d, worst add %.1f ms %s, video memory %.0f MB" % [

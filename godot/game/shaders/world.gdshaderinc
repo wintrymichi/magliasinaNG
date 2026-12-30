@@ -18,6 +18,12 @@ varying vec4 vcol;
 
 void vertex() {
 	UV *= uv_scale;
+	// repeated things: this one may be too near or too far for this detail level (InstanceChunk.lod)
+	if (INSTANCE_CUSTOM.x + INSTANCE_CUSTOM.y > 0.0) {
+		float d = distance(MODEL_MATRIX[3].xyz, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
+		if (d < INSTANCE_CUSTOM.x || INSTANCE_CUSTOM.y > 0.0 && d >= INSTANCE_CUSTOM.y) VERTEX = vec3(0.0);
+		else if (INSTANCE_CUSTOM.z > 0.0) VERTEX *= min(1.0, (INSTANCE_CUSTOM.y - d) / INSTANCE_CUSTOM.z);
+	}
 	vcol = vec4(1.0);
 	if (vertex_colour) {
 		// sRGB, as the exporter writes them

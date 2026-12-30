@@ -13,12 +13,13 @@ const SLICE := 24                       # nodes added or freed at once: a tile c
 const LOD_M: Array[float] = [90.0, 300.0, 800.0, 2000.0, 4500.0]
 
 @export var terrain_radius := 10        ## tiles
-@export var object_radius := 6          ## tiles: the limit over each object's own radius
+@export var object_radius := 10         ## tiles: the limit over each object's own radius
 var index := ZoneIndex.new()
 var focus := Vector3.ZERO               ## set by the game every frame
 var velocity := Vector3.ZERO
 var loaded := {}                        # String key -> Node
 var _jobs := {}                         # key -> job, asked and not in the scene yet
+var _want_now := {}                     # what _refresh last found
 var _queue: Array[Dictionary] = []      # wanted and not started, nearest first
 var _reading: Array[Dictionary] = []    # their files are being read
 var _ready_list: Array[Dictionary] = []
@@ -132,6 +133,7 @@ func _tile_dist(t: Vector2i) -> float:
 
 func _refresh() -> void:
 	var want := _want()
+	_want_now = want
 	for k: String in loaded.keys():
 		if not want.has(k) and not _keep(loaded[k].get_meta("job")):
 			_drop(k)
@@ -286,8 +288,9 @@ func _add_ready(limit_ms: float) -> void:
 			if not index.far.add(j, n, loaded):
 				n.free()
 				continue
-			if loaded.has(j.frees):
-				_drop(j.frees)
+			for key: String in j.frees:
+				if loaded.has(key) and not _want_now.has(key):
+					_drop(key)
 			add_child(n)
 		else:
 			if j.kind == "terrain":

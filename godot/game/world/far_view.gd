@@ -27,7 +27,7 @@ var _want := {}                  # key -> job
 var _old := {}                   # key of a cell that waits to go -> {key of what takes its place: still to load?}
 var _behind := {}                # key hidden behind cells that wait to go -> how many
 var _over := {}                  # key of a finer cell or a real node -> key of the level 2 cell it covers a tile of
-var _held := {}                  # far key -> key of a real node that stays until this cell is there
+var _held := {}                  # far key -> keys of real nodes that stay until this cell is there
 var _tile := NOWHERE
 var _task := -1
 var _unsure := false
@@ -98,14 +98,14 @@ func next() -> Dictionary:
 	return j
 
 
-## A node for `job` came: false if it is not wanted any more. Returns the key of a real node to let go in job.frees.
+## A node for `job` came: false if it is not wanted any more. Returns the keys of real nodes to let go in job.frees.
 func add(job: Dictionary, node: Node3D, loaded: Dictionary) -> bool:
 	_asked.erase(job.key)
 	if not _want.has(job.key):
 		return false
 	nodes[job.key] = node
 	_jobs[job.key] = job
-	job.frees = _held.get(job.key, "")
+	job.frees = _held.get(job.key, [])
 	_held.erase(job.key)
 	_came(job.key, loaded)
 	_show(job.key, loaded)
@@ -131,10 +131,13 @@ func holds(j: Dictionary) -> bool:
 		_unsure = true                      # not known yet: the world asks again when it is
 		return true
 	for k: String in _kinds:
-		var key := _key(k, 0, j.at)
-		if _want.has(key) and not nodes.has(key) and _want[key].real == j.key:
-			_held[key] = j.key
-			return true
+		if real_of.call(k, j.at) != j.key:
+			continue
+		for level: int in _kinds[k].levels:
+			var key := _key(k, level, _above(j.at, level))
+			if _want.has(key) and not nodes.has(key):
+				_held.get_or_add(key, []).append(j.key)
+				return true
 	return false
 
 
@@ -159,6 +162,7 @@ func _settle(old: String, loaded: Dictionary) -> void:
 	for key: String in by:
 		_behind[key] -= 1
 		_show(key, loaded)
+	_cut(old, loaded)
 
 
 func _show(key: String, loaded: Dictionary) -> void:
@@ -169,13 +173,14 @@ func _show(key: String, loaded: Dictionary) -> void:
 ## A cell of level 2 that finer cells or real tiles cover only in part does not draw there.
 func _cut(key: String, loaded: Dictionary) -> void:
 	key = _over.get(key, key)
-	if not nodes.has(key) or not _want.has(key):
+	if not nodes.has(key):
 		return
-	var by: Dictionary = _want[key].get("by", {})
+	# one that waits to go is still cut as it was when it was made
+	var by: Dictionary = (_want[key] if _want.has(key) else _jobs[key]).get("by", {})
 	var bits := 0
 	for bit: int in by:
 		for k: String in by[bit]:
-			if nodes.has(k) or loaded.has(k):
+			if loaded.has(k) or nodes.has(k) and nodes[k].visible:
 				bits |= 1 << bit
 	(nodes[key] as GeometryInstance3D).set_instance_shader_parameter("covered", bits)
 
@@ -199,6 +204,8 @@ func _apply(loaded: Dictionary) -> void:
 			_old[old][key] = not nodes.has(key) and not loaded.has(key)
 		_settle(old, loaded)
 	for key: String in _made.cut:
+		if _want.has(key) and _jobs.has(key):
+			_jobs[key].by = _want[key].by
 		_cut(key, loaded)
 	_made = {}
 
@@ -227,7 +234,9 @@ func _make(here: Vector2i, there: Dictionary) -> void:
 				if level <= j.level:
 					break
 				var up := _key(j.far, level, _above(j.cell, level - j.level))
-				if out.want.has(up):
+				# (not one that is only cut where this cell stands: _cut)
+				if out.want.has(up) and not (level == 2 and j.level == 0 and
+						out.want[up].by.has((j.cell.y & 3) * 4 + (j.cell.x & 3))):
 					_wait(out, key, up)
 	for key: String in out.want:
 		if not there.has(key):
@@ -235,8 +244,13 @@ func _make(here: Vector2i, there: Dictionary) -> void:
 	out.queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.prio < b.prio)
 	# cells of level 2 that stay must also be cut anew when they were cut before
 	for key: String in there:
-		if there[key].level == 2 and out.want.has(key):
-			out.cut[key] = true
+		if there[key].level != 2:
+			continue
+		out.cut[key] = true
+		if not out.want.has(key):
+			for bit: int in there[key].by:
+				for o: String in there[key].by[bit]:
+					out.over[o] = key
 	_made = out
 
 
