@@ -216,7 +216,7 @@ func _lock(difference: float, stiff: float) -> float:
 
 ## Brakes one front wheel when the car turns much more than the front wheels ask for: the beginning of a spin.
 func _stability(xf: Transform3D) -> float:
-	if speed < 8.0 or handbrake > 0.1:
+	if speed < 12.0 or handbrake > 0.1:
 		return 0.0
 	var yaw := -angular_velocity.dot(xf.basis.y)          # + to the right
 	var most := 9.5 * spec.grip / speed
@@ -269,7 +269,9 @@ func _steering(dt: float) -> void:
 	var target := steer * limit
 	if assists and speed > 5.0:
 		# in a slide the front wheels turn by themselves towards where the car goes, as the caster of a real one does
-		var side := (linear_velocity * global_basis).x
+		# measured at the rear axle, which does not move sideways in a clean bend however tight
+		var back_axle := global_basis * (Vector3(0, 0, WHEELBASE / 2) - center_of_mass)
+		var side := ((linear_velocity + angular_velocity.cross(back_axle)) * global_basis).x
 		var drift := atan2(side, speed)
 		target += signf(drift) * maxf(absf(drift) - 0.07, 0.0) * 0.75
 	target = clampf(target, -MAX_STEER, MAX_STEER)
