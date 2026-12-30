@@ -19,3 +19,7 @@ extensions.load('ticino_lights')
 -- the finished hill climbs and rally stages (tempi.lua): kept for the leaderboards of the launcher and the website
 setExtensionUnloadMode('ticino_tempi', 'manual')
 extensions.load('ticino_tempi')
+
+-- the road map for the game's traffic, only of the ground round the car (traffic.lua)
+setExtensionUnloadMode('ticino_traffic', 'manual')
+extensions.load('ticino_traffic')

@@ -206,6 +206,16 @@ local function hasMap()
   return t and t.nodes and next(t.nodes) ~= nil
 end
 
+-- The cars get the new signals with the old entries that are not in them: an AI car remembers the junction it drives to and
+-- reads its signals without a look whether they are there (ai.lua; BeamNG.Earth's navgraph.lua: every car near a junction
+-- that had left the map stopped with "attempt to index a nil value").
+function M.setSignalsLua(data)
+  return 'do local old, new = mapmgr.signalsData, ' .. data .. '\n'
+    .. 'if old and new then for a, t in pairs(old) do local n = new[a] if not n then new[a] = t else '
+    .. 'for b, u in pairs(t) do if n[b] == nil then n[b] = u end end end end end\n'
+    .. 'mapmgr.setSignals(new) end'
+end
+
 -- the signals round the camera into the game's own system. Only when there is an AI map.
 function M.register(x, y)
   local ts = rawget(_G, 'core_trafficSignals')
@@ -246,7 +256,7 @@ function M.register(x, y)
   if not ok then return false, tostring(err) end
   -- the cars on the road have the old list; updates of it still in the mailbox would hit the new one
   be:sendToMailbox('trafficSignalUpdates', lpack.encodeBin({}))
-  be:queueAllObjectLua(string.format('mapmgr.setSignals(%s)', serialize(ts.getMapNodeSignals())))
+  be:queueAllObjectLua(M.setSignalsLua(serialize(ts.getMapNodeSignals())))
   ai.instances, ai.noRoad, ai.rounds = #data.instances, noRoad, ai.rounds + 1
   return true
 end

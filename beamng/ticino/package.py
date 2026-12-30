@@ -18,7 +18,9 @@ MOD = os.path.join(HERE, "mod")
 # files of the Malcantone's mod that work on the Ticino level as they are (same path and bytes, so both mods can be on)
 SHARED_MOD = os.path.join(HERE, "..", "mod")
 SHARED = ("lua/ge/extensions/magliaso/gomme.lua", "lua/vehicle/extensions/magliaso/gomme.lua",
-          "scripts/magliaso_gomme/modScript.lua")               # v3.6.1: tyres that do not burst
+          "scripts/magliaso_gomme/modScript.lua",               # v3.6.1: tyres that do not burst
+          "lua/ge/extensions/magliaso/traffico.lua", "lua/ge/extensions/magliaso/THIRD_PARTY_traffico.txt",
+          "lua/vehicle/extensions/magliaso/ruote.lua", "scripts/magliaso_traffico/modScript.lua")    # the traffic's cars
 # the vehicles (the yellow bus, the police cars) and the traffic group of the patrol cars, whole folders: what is added
 # to the Malcantone's mod there comes along by itself
 SHARED_VEHICLES = os.path.join(SHARED_MOD, "vehicles")

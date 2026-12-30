@@ -65,6 +65,33 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   (found by the test, not by eye). Ask `name in files`.
 - Triangles of a mesh kept by the distance of their MIDDLE lose the long ones beside the point: use the corners too.
 
+## Traffic as BeamNG.Earth does it (2026-12-30; not tried in the game yet)
+
+What: `ticino/traffic_cells.py` (build: `ai/cells/`), `ticino/traffic.lua` (the road map of the ground round the car),
+`magliaso/traffico.lua` (the cars, both maps). Studied in BeamNG.Earth 1.11.6 (MIT): docs/TRAFFIC_IMPROVEMENTS.md,
+navgraph.lua, speeding.lua, overtake.lua.
+
+- `map.reset(nodes)` takes a ready graph and skips the slow junction search: ~2,200 nodes (central Lugano) in 13 ms with the
+  game's map.lua outside the game, against 27 s for all Ticino. Tell the cars (`mapmgr.requestMap()`), keep the SAME node
+  table (gameplay_traffic caches it), hold back `NavigationMapChanged`, and come after every foreign `map.reset`.
+- After it links are one-sided: `nodes[a].links[b]` OR `nodes[b].links[a]`, look at both. Graphpath has both directions.
+- The zones gate what a zone ALONE gives no way back from (ai_graph reconnect): the whole A2, one-way roads whose other half
+  is in the next zone. The first network without gated roads was in 38 pieces, the largest 893 km; looked for in the tunnels
+  for an hour, the cause was this. `traffic_cells.reopened` takes one-way and fast wide roads back: 2,918 km, largest
+  piece 2,540 km. In a level made of zones no gate of a zone is final.
+- The bend's radius from a point and its two neighbours is wrong after a simplification (a 90 degree corner between two
+  1.5 km straights: no slowing at all). Measure it 12 m along the line on either side.
+- Freeroam starts the traffic when the camera is ready, on the empty map: no error, no cars. The choice
+  (`freeroam_freeroam.spawningOptionsHelper`) is held until the first map is in and then put back as it was.
+- On the Ticino only the terrain is solid everywhere; bridges and tunnels are in the collision cells near the player. Roads
+  lie 0.17 m over the terrain (1st to 95th percentile 0.0 to 0.25 m, 23,000 points round Lugano): 0.8 m apart means bridge
+  or tunnel (1.45 % of the points). A car that drives to one without collision is put back elsewhere.
+- What is filed by squares must be asked for in the neighbours too: a car on the other lane was in the next square and its
+  bridge was not found.
+- An AI car keeps the junction it drives to and reads its signals without a check: give the new signals with the old entries
+  added (`lights.setSignalsLua`), or it stops with "attempt to index a nil value" (Earth's finding).
+- Not taken from Earth: the amount of traffic by population (off there too), far head lights at night (possible next).
+
 ## Parking
 
 - Parking spots (city.sites.json) can reach over a pavement: a car spawned on a raised kerb jumps. The build keeps the
