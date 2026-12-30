@@ -76,7 +76,10 @@ func _count(kind: String) -> Vector2i:
 		if r != "" and w.loaded.has(r):
 			n[t] = n.get(t, 0) + 1
 	var out := Vector2i.ZERO
-	var has: Dictionary = w.index.far._kinds[kind].has[0]
+	var k: Dictionary = w.index.far._kinds[kind]
+	# what is too small for a coarser level (a lone hut) is drawn only where the real tile is
+	var has: Array = k.has[0].keys().filter(func(t: Vector2i) -> bool:
+		return k.levels.all(func(l: int) -> bool: return k.has[l].has(FarView._above(t, l))))
 	for t: Vector2i in has:
 		out.x += 1 if not n.has(t) else 0
 		if not n.has(t) and "--dbg" in OS.get_cmdline_user_args() and out.x < 3:
@@ -88,8 +91,8 @@ func _count(kind: String) -> Vector2i:
 					" cut ", f.nodes[k2].get_instance_shader_parameter("covered") if f.nodes.has(k2) else null, " L3 ", f.nodes.has(FarView._key(kind, 3, FarView._above(t, 3))), " thinking ", f.thinking(), " queue ", f.queue.size(), " real ", w.loaded.has(w._real(kind, t)))
 	for t: Vector2i in n:
 		out.y += 1 if n[t] > 1 else 0
-		if n[t] > 1 and out.y < 4 and who.has(t) and not w.index.far.thinking() and "--dbg" in OS.get_cmdline_user_args():
-			print(t, WorldOrigin.tile_at(w.focus), w.index.far._tile, who[t], w.loaded.has(w._real(kind, t)))
+		if n[t] > 1 and out.y < 4 and who.has(t) and "--dbg" in OS.get_cmdline_user_args():
+			print("double ", t, WorldOrigin.tile_at(w.focus), w.index.far._tile, who[t], w.loaded.has(w._real(kind, t)))
 	return out
 
 

@@ -192,3 +192,9 @@
 - The start video (1920x1080, 60 fps, 6.4 s) plays in time in Godot 4.8 even without a graphics card, with its sound at the
   level of the file (checked with `--write-movie`), and its last picture lies on the sign of the loading screen to the pixel.
   It is in git (15 MB): change it rarely, every version stays in the history.
+
+### Far view: ground drawn twice after a crossing with four zones
+- `far_test` failed about one time in three from Bedano 6 km south (8 tiles twice). When an old coarse cell goes, `_settle` shows the
+  tiles that waited behind it, but the level 2 cell at the same place was not cut again (`_cut`). A test that depends on the order in
+  which files arrive must run several times: 6 of 6 passed after the fix.
+- "1 tile without houses" was the test's mistake: a lone hut that the coarser levels leave out is drawn only with the real tile.
