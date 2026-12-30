@@ -23,9 +23,11 @@ func _run() -> void:
 	var g: Game = load("res://scenes/main.tscn").instantiate()
 	add_child(g)
 	await g.ready_to_drive
+	g.daylight.env.background_mode = Environment.BG_COLOR
 	get_viewport().disable_3d = true          # quick frames while it loads (the cloud draws one a second)
 	await g.world.load_now(1e9)
 	get_viewport().disable_3d = false
+	g.daylight.env.background_mode = Environment.BG_SKY
 	for i in 30:
 		await get_tree().physics_frame
 	print("draws %d, triangles %.2f M, nodes %d, worst add %.1f ms %s, video memory %.0f MB" % [

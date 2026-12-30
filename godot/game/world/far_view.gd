@@ -31,6 +31,7 @@ var _held := {}                  # far key -> keys of real nodes that stay until
 var _tile := NOWHERE
 var _task := -1
 var _unsure := false
+var _rubbish := []               # the last cells: letting go of 3,000 dictionaries takes 6 ms, so the worker does it
 var _made := {}                  # what the worker made
 const NOWHERE := Vector2i(1 << 30, 0)
 
@@ -69,7 +70,8 @@ func update(here: Vector2i, loaded: Dictionary, wait := false) -> bool:
 		_unsure = false
 	if _task < 0 and here != _tile:
 		_tile = here
-		_task = WorkerThreadPool.add_task(_make.bind(here, _jobs.duplicate()))
+		_task = WorkerThreadPool.add_task(_make.bind(here, _jobs.duplicate(), _rubbish))
+		_rubbish = []
 		if wait:
 			again = update(here, loaded, true) or again
 	return again
@@ -187,6 +189,7 @@ func _cut(key: String, loaded: Dictionary) -> void:
 
 func _apply(loaded: Dictionary) -> void:
 	var before := _behind
+	_rubbish = [_want]
 	_want = _made.want
 	_old = _made.old
 	_behind = _made.behind
@@ -211,7 +214,8 @@ func _apply(loaded: Dictionary) -> void:
 
 
 # ---------------------------------------------------------------- worker thread: only its arguments and what never changes
-func _make(here: Vector2i, there: Dictionary) -> void:
+func _make(here: Vector2i, there: Dictionary, rubbish: Array) -> void:
+	rubbish.clear()
 	var out := {"want": {}, "real": {}, "old": {}, "behind": {}, "over": {}, "cut": {}, "queue": [] as Array[Dictionary]}
 	for kind: String in _kinds:
 		var k: Dictionary = _kinds[kind]
@@ -244,7 +248,7 @@ func _make(here: Vector2i, there: Dictionary) -> void:
 	out.queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.prio < b.prio)
 	# cells of level 2 that stay must also be cut anew when they were cut before
 	for key: String in there:
-		if there[key].level != 2:
+		if there[key].level != 2 or there[key].by.is_empty() and (not out.want.has(key) or out.want[key].by.is_empty()):
 			continue
 		out.cut[key] = true
 		if not out.want.has(key):

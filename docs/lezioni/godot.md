@@ -61,6 +61,9 @@
 - Rows of `t_*.trees.json` cannot carry an ID (they are plain lists) and `objects.lua` gives every unknown field of an entry to the engine. So the
   first ID of a moved thing is in a file beside them (`z/<zone>/shared_edits.json`).
 - 2.2 million forest items through numpy one by one: over 2 minutes; with plain `math` 21 s.
+- **Seen only in BeamNG** (2026-12-30, beamng/verifica/sync_godot): the ground raised beside a wall came through half of the road behind it, and
+  a house with a flat foot hung 3.3 m over a slope. `check` was right all the same: it compares the two maps, not how they look. Look at the
+  picture of each edit in Godot too before sending; both faults were there. The panel now holds the brush off roads and tells of such houses.
 - **The editor panel.** `override.cfg` does not switch on editor plugins: the panel's test runs in `godot/game_panel_test`, links to the game's
   folders with a `project.godot` of its own. A `.glb` read with `GLTFDocument` in the editor gives `ImporterMeshInstance3D` nodes, which are
   not drawn: they must become `MeshInstance3D`. A dock in the Inspector's slot is hidden behind its tabs: the panel has a column of its own.
@@ -110,6 +113,13 @@
 - A full zone crashed the software renderer in the cloud ("mem is null" with 10 GB free): it maps every small buffer, and
   Linux allows 65,530 maps a process. `sysctl -w vm.max_map_count=1000000` in the container; a real graphics card has no such limit.
 - The lakes ended at 6 tiles while the ground goes to 10: a dry brown bed. Water now has the ground's radius.
+- **PhysicsServer3D called from a worker thread only queues the call**: the main thread does the work later, so building Jolt shapes
+  in a worker (even through a space of our own) wins nothing. The shape is made when the body enters the scene, 10 to 27 ms
+  for a full collision cell. Cells are now cut into bodies of at most 1,200 triangles and a tile's ground into 16
+  height fields, added one at a time within the frame's budget.
+- Letting go of a dictionary with 3,000 dictionaries takes 6 ms: hand it to the next worker task.
+- Measured flying from the Malcantone into Lugano at 180 m a second (cloud, 4 cores): 187 frames of 1,172 took over 6 ms before
+  these changes, 27 of 873 after.
 - A new `class_name` is unknown to `godot res://scene` until `godot --headless --import` has run once ("Could not resolve
   external class member").
 - **`load()` of a shader does not make it on the GPU side; its first user does, and holds the shader's lock while it waits for
@@ -133,13 +143,55 @@
 - The clutch bit at 1,300 rpm with the gas down, where a turbo gives nothing: 0-100 in 6.2 s with 300 hp. It now holds
   more revs the more gas there is (5.0 s).
 - Contact impulses: a wall touches the box in several points and each has a part of the blow; add them up.
-- Sound loops: made with whole engine cycles and filtered in the frequency domain, so the end is the beginning. The Ogg has 0.1 s
-  of the end before the start, and Godot loops from there (`loop_offset`), away from the unsettled first block of the codec.
-- The first exhaust loops were nearly a sine (99 % of the energy in the firing frequency, peak only 1.8 times the rms): the pulse
-  was too round. A steep front (0.07 ms) and a silencer that closes later gave them overtones.
+- **Sounds made by code sound like a robot** (michi, 30.12.2026, about all of them): measures of levels and spectra said that they were
+  fine. Only recordings now, `audio/make_sounds.py`; do not go back to synthesis, also not for a missing sound: leave it out.
+- Nobody records an engine at one steady speed. A short loop out of a pull repeats every few tenths of a second and buzzes: the loops
+  are 3.6 s of pieces in random order, each stretched to the same rpm and laid on the waves of the one before.
+- Pieces of several takes side by side flicker in colour (another microphone place, a cut in the video): `even()` gives all the same tone.
+- Many videos have music under them: the rpm tracker then "finds" an engine that stands still on the notes of a scale (1,230, 1,460, 1,640 rpm).
+  Look at the spectrogram before using a stretch.
+- Wikimedia Commons answers 429 after a few quick downloads: `fetch.py` waits 25 s between files and respects Retry-After.
+- Every loop file has 0.1 s of its end before its start, and Godot loops from there (`loop_offset`), away from the unsettled first
+  block of the codec.
 - All sounds are loaded when the game starts, because a `load()` during the map's threaded loading can wait for ever.
 - Headless Godot mixes audio: `AudioEffectRecord` on the Master bus gives a WAV to measure (tests/sound_test.gd). Levels
   and spectra were checked that way; only a person can say whether it sounds good.
 - With a real-time clock the audio of a `--fixed-fps` run is wrong: run sound tests without it.
 - drive_test's driver follows the asphalt blindly: after any change of the car it may hit a wall that it missed before (Magliaso,
   29 s). It now prints what it hits; look there before blaming the physics.
+
+## Sky, light and water (godot/game/world/daylight.gd, graphics.gd, night_lights.gd, shaders/sky, water)
+
+- A sky shader that uses `TIME` or `POSITION`, or a sky material whose parameter changes, makes the engine draw the
+  sky's reflections again every frame. What moves all the time (the clouds) goes through a global uniform instead; the
+  material changes only when the hour does.
+- A function that leaves a cloud march early must scale colour and cover by the same factor: with only one of the two there
+  is a bright band where the clouds end, just above the horizon.
+- `VERTEX` in `fragment()` is in view space: `normalize(VERTEX).y` is the height on the screen, not in the world. Used as the
+  slope of the view it drew a white line across the middle of the picture on every lake.
+- In the depth texture 0 is the sky: unprojecting it divides by zero.
+- Godot 4.8 has no ready ray traced effect. `RenderingDevice` has the pieces (`blas_create`, `tlas_create`, ray queries), marked
+  experimental. The cloud's software Vulkan (lavapipe, Mesa 25.2) supports ray queries, so such shaders can be tried there.
+- **The start hung about one time in three on four cores** once there were more and larger shaders: all worker threads
+  waited inside the map's loading. The likely reason: Godot compiles shaders on those same workers, and none was left. `world/shader_warmup.gd`
+  now draws one quad with every shader before the first loading thread starts: 10 starts of 10. A new shader goes into its list.
+- With the loading screen `disable_3d` is false again after `ready_to_drive`; a test that goes on loading must set it once more, or
+  the cloud draws two seconds a frame and seems to hang.
+- `tests/look.tscn` takes many pictures (hour, quality, place) in one start; `tests/sky_look.tscn` only the sky, in 15 s.
+
+### Loading looked hung after the graphics merge (it was the software renderer)
+- Symptom in the cloud: a jump took 58 s and "running 24" stood still for seconds. Cause: `Sky.PROCESS_MODE_REALTIME` with
+  volumetric clouds is drawn also with `disable_3d`, and lavapipe needs seconds for each frame; finished jobs wait for a frame.
+- The tests (`look`, `shots`, `jump_test`) load with `BG_COLOR` as background and switch the sky on only for the picture:
+  Lugano (880 pieces) is then complete after 31 s. This says nothing about the game on a real card.
+
+## The video at the start (ui/intro.gd)
+
+- A Control inside a `CanvasGroup` (needed to fade several layers as one picture) gets no size from its anchors: it stayed
+  0 x 0 and the video played without being seen, with every check of the test green. The size is set by hand, and the test
+  now compares it with the window.
+- Without the group the fade lets the picture under the video (the still sign) shine through.
+- `RenderingServer.frame_post_draw` never comes in `--headless`: `ShaderWarmup` waited for it and every headless test of
+  the whole game stopped before the map. It returns at once there now.
+- Under the video the map loads in steps of 3 ms a frame (`world.gentle`): longest frame 91 ms without a graphics card, and
+  Airolo (one tile) was loaded before the 5 s were over.

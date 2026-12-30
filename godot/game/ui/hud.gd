@@ -60,7 +60,7 @@ func update(car: Car, world: TicinoWorld) -> void:
 			Engine.get_frames_per_second(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 			Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6,
 			WorldOrigin.tile_at(car.global_position), WorldOrigin.tile, WorldOrigin.shifts, world.loaded.size(),
-			world._queue.size() + world._running, world.stats.worst_add_ms, world.stats.worst_kind,
+			world._queue.size() + world.index.far.queue.size() + world._running, world.stats.worst_add_ms, world.stats.worst_kind,
 			", ".join(car.wheels.map(func(w: Tyre) -> String: return w.ground if w.contact else "-"))]
 
 

@@ -7,6 +7,7 @@ func _ready() -> void:
 	get_viewport().disable_3d = true          # what is loaded still goes to the GPU, but nothing is drawn
 	var g: Game = load("res://scenes/main.tscn").instantiate()
 	add_child(g)
+	g.daylight.env.background_mode = Environment.BG_COLOR      # the software renderer needs seconds for the sky
 	await g.ready_to_drive
 	var worst := 0
 	var n := int(Game.option("jumps", "20"))

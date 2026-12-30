@@ -16,6 +16,11 @@ Copernicus DEM GLO-30, © DLR e.V. / Airbus, fornito nell'ambito di COPERNICUS d
 [font_size=20][b]Texture[/b][/font_size]
 ambientCG (Lennart Demes) e Poly Haven (Rob Tuytel, Rico Cilliers, Charlotte Baglioni, Dimitrios Savva), CC0 1.0
 
+[font_size=20][b]Suoni[/b][/font_size]
+Motori: registrazioni di ARMYTRIX OFFICIAL SECOND CHANNEL e FiExhaust (YouTube, da Wikimedia Commons), CC BY 3.0, modificate
+Tutto il resto: Joseph Sardin, BigSoundBank.com
+L'elenco completo, con i link, è più sotto.
+
 [font_size=20][b]Caratteri[/b][/font_size]
 Archivo, © 2020 The Archivo Project Authors, SIL Open Font License 1.1
 
@@ -30,6 +35,8 @@ static func full() -> String:
 	var t := TEXT + _plain(Engine.get_license_text())
 	t += "\n\n[font_size=20][b]Archivo: SIL Open Font License[/b][/font_size]\n"
 	t += _plain(FileAccess.get_file_as_string("res://ui/fonts/OFL.txt"))
+	t += "\n\n[font_size=20][b]Suoni: tutte le fonti[/b][/font_size]\n"
+	t += _plain(FileAccess.get_file_as_string("res://audio/CREDITS.md"))
 	t += "\n\n[font_size=20][b]Componenti usati da Godot Engine[/b][/font_size]\n"
 	for c: Dictionary in Engine.get_copyright_info():
 		for p: Dictionary in c.parts:

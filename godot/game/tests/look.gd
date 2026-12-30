@@ -1,0 +1,89 @@
+extends Node
+## Several pictures of one place in one run, to judge light and quality.
+##   xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=magliaso --out=/tmp/shots \
+##       --size=1280x720 --list="day;hour=20.8;hour=23;cam=100,280,-50,180,-5,60"
+## Each picture: name or hour=20.5 or option=index of Graphics, joined by "/" ; cam as in shots.gd, ball=x,y,z a mirror ball. `car` goes back to the car's camera.
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _list() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--list="):
+			return a.substr(7)
+	return "day"
+
+
+func _run() -> void:
+	var wh := Game.option("size", "1280x720").split("x")
+	get_window().size = Vector2i(int(wh[0]), int(wh[1]))
+	get_viewport().disable_3d = true          # nothing to look at while the map loads
+	var g: Game = load("res://scenes/main.tscn").instantiate()
+	g.testing = true
+	add_child(g)
+	await g.ready_to_drive
+	g.daylight.env.background_mode = Environment.BG_COLOR      # the software renderer needs seconds for the sky
+	get_viewport().disable_3d = true          # the loading screen has switched it on again
+	await g.world.load_now(float(Game.option("reach", "1500")))
+	for i in 60:
+		await get_tree().physics_frame
+	g.hud.visible = false
+	get_viewport().disable_3d = false
+	g.daylight.env.background_mode = Environment.BG_SKY
+	var cam := Camera3D.new()
+	cam.far = 30000
+	add_child(cam)
+	var n := 0
+	for item in _list().split(";"):
+		var name := "%s_%d" % [Game.option("tag", "look"), n]
+		n += 1
+		for part in item.split("/"):
+			if part == "car":
+				g.camera.make_current()
+			elif part.begins_with("ball="):
+				# a perfect mirror, to check reflections
+				var b := part.substr(5).split_floats(",")
+				var mi := MeshInstance3D.new()
+				mi.mesh = SphereMesh.new()
+				mi.mesh.material = StandardMaterial3D.new()
+				mi.mesh.material.metallic = 1.0
+				mi.mesh.material.roughness = 0.0
+				mi.position = WorldOrigin.to_scene(g._safe.tile, Vector3(b[0], b[1], b[2]))
+				add_child(mi)
+			elif part.begins_with("cam="):
+				var v := part.substr(4).split_floats(",")
+				cam.fov = v[5] if v.size() > 5 else 60.0
+				cam.position = WorldOrigin.to_scene(g._safe.tile, Vector3(v[0], v[1], v[2]))
+				cam.rotation_degrees = Vector3(v[4], v[3], 0)
+				cam.make_current()
+			elif "=" in part:
+				var k := part.get_slice("=", 0)
+				if Graphics.OPTIONS.has(k):
+					Graphics.set_option(k, int(part.get_slice("=", 1)), false)
+				else:
+					g.daylight.set(k, str_to_var(part.get_slice("=", 1)))
+			else:
+				name = "%s_%s" % [Game.option("tag", "look"), part]
+		g.hud.visible = false
+		for f in int(Game.option("frames", "4")) + (20 if g.ray_tracing else 0):
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_window().get_texture().get_image().save_png("%s/%s.png" % [Game.option("out", "/tmp/shots"), name])
+		if g.ray_tracing:
+			print(name, "  rays: ", g.ray_tracing.stats)
+		print(name, " ", item, "  draws %d" % Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	get_tree().quit()
+
+
+var _t := 0
+
+
+## Says every 5 s how far the loading is.
+func _process(_dt: float) -> void:
+	if Time.get_ticks_msec() - _t > 5000:
+		_t = Time.get_ticks_msec()
+		var w: TicinoWorld = get_child(0).world if get_child_count() else null
+		if w:
+			print("   %d s, frame %d: queue %d, jobs %d, loaded %d" % [_t / 1000, Engine.get_frames_drawn(), w._queue.size(), w._jobs.size(), w.loaded.size()])

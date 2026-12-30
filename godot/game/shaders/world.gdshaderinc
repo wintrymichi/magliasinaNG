@@ -12,6 +12,9 @@ uniform bool vertex_colour = false;
 uniform float roughness_k = 0.9;
 uniform float metallic_k = 0.0;
 uniform float cutoff = 0.5;
+// lights behind the glass (the smooth parts of orm_tex) when the street lamps are on
+global uniform float lamps;
+uniform vec3 glow : source_color = vec3(0.0);
 uniform vec2 uv_scale = vec2(1.0);
 
 varying vec4 vcol;
@@ -48,5 +51,6 @@ void fragment() {
 	ROUGHNESS = orm.g * roughness_k;
 	METALLIC = orm.b * metallic_k;
 	SPECULAR = 0.4;
+	if (lamps > 0.0 && glow.r > 0.0) EMISSION = glow * lamps * (1.0 - smoothstep(0.10, 0.25, orm.g)) * (0.35 + 2.5 * c.rgb);
 	if (has_normal) NORMAL_MAP = texture(normal_tex, UV).rgb;
 }
