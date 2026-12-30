@@ -23,6 +23,7 @@ import export_zone  # noqa: E402
 import tdm  # noqa: E402
 
 EXACT = ("ASPHALT", "COBBLESTONE", "GRAVEL")
+SIDE_M = 0.5        # the sides of a road go this far down under its edge in the collision; they are not drawn
 NEAR_M = 0.02       # the cells are in cm, their corners welded to 1 mm
 
 
@@ -85,18 +86,24 @@ def main():
     if twice:
         bad.append(f"{len(twice)} names twice, e.g. {twice[:3]}")
     far, tree, exact = [np.zeros((0, 4))], cKDTree(np.concatenate(points or [np.zeros((0, 3))])), {man["ground_types"].index(g) for g in EXACT if g in man["ground_types"]}
+    sides = 0
     for k in man["col"]:
         i, j = (int(v) for v in k[2:].split("_"))
         x0, y0 = man["origin"][0] + i * man["col_cell_m"], man["origin"][1] + j * man["col_cell_m"]
         P = [p for g, p, _ in collision.read_cell(load(f"col/{k}.bin"), x0, y0) if g in exact]
         if P:
             P = axes.vec(np.concatenate(P))
-            far.append(np.column_stack([tree.query(P)[0], P]))
+            d = tree.query(P)[0]
+            away = d > NEAR_M
+            side = np.flatnonzero(away)[tree.query(P[away] + [0, SIDE_M, 0])[0] <= NEAR_M]
+            sides += len(side)
+            d[side] = 0
+            far.append(np.column_stack([d, P]))
     far = np.concatenate(far)
     off = far[far[:, 0] > NEAR_M]
     print(f"{len(tiles)} tiles: {n_src} things in the source = {n_out} in the package + {left} left out; {len(ids)} names; height step {step * 100:.1f} cm")
     print(f"collision corners on what is drawn: {len(far) - len(off)} of {len(far)} within {NEAR_M * 100:.0f} cm ({100 - 100 * len(off) / max(len(far), 1):.2f} %), "
-          f"median {np.median(far[:, 0]) * 1000 if len(far) else 0:.1f} mm")
+          f"median {np.median(far[:, 0]) * 1000 if len(far) else 0:.1f} mm; {sides} of them at the foot of a road's side")
     if len(off) > 0.02 * len(far):
         bad.append("collision and drawing do not agree; e.g. (distance, x, y, z) %s" % np.round(off[:: max(1, len(off) // 5)][:5], 2).tolist())
     for b in bad:

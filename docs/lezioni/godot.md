@@ -30,6 +30,8 @@
 - `shared/assets/make.py` draws with the pipeline's modules and so needs `pyproj` too: the first run of the GitHub job stopped there.
 - The first run over the whole canton found two errors in zones at the end of the map: the corner a tile shares with three others got another
   height in each when the zone beyond was missing (`Source.terrain`), and `check_package.py` could not take a zone without collision.
+- `check_package.py` stopped seven mountain zones (2 to 3 % of the collision corners not on anything drawn). Almost all were the foot of the vertical
+  sides, 0.5 m high, that roads have in the collision only: they are recognised now, and 99.9 % of the corners lie on what is drawn.
 - `ti_0_0`, `ti_0_m1`, `ti_m1_0` and `ti_1_0` are to be exported again when their rebuilt sources are ready.
 
 ## Licences and free assets (`shared/asset_map.json`, `shared/assets/`)
