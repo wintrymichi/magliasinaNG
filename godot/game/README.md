@@ -19,8 +19,10 @@ godot --path godot/game -- --packages=<folder> --spawn=magliaso --diag=1
 godot --headless --path godot/game --export-release Windows <folder>/TicinoDrive.exe
 ```
 
-Esc: menu with the places and the controls (each can be changed; kept in `user://controls.cfg`). F3: diagnostics. V changes the car, T turns the driving aids
-off, H is the horn. `--mute=1` and `--rumble=0`: no sound and no vibration (tests on a player's PC).
+It opens on the menu, over the car at the last place; with `--spawn` it goes straight to driving. Esc: menu with the places,
+the controls (each can be changed; kept in `user://controls.cfg`), picture, volumes and credits. F3: diagnostics. F11: full screen.
+V changes the car, T turns the driving aids off, H is the horn. `--mute=1` and `--rumble=0`: no sound and no vibration (tests on a
+player's PC).
 
 ## Parts
 
@@ -37,6 +39,10 @@ off, H is the horn. `--mute=1` and `--rumble=0`: no sound and no vibration (test
 | `audio/car_sound.gd`, `audio/world_sound.gd` | What is heard of the car, and round it: woods, towns, water, mountains, tunnels, from what the map has loaded |
 | `audio/make_sounds.py` | Makes every sound file (needs numpy and ffmpeg); no recording is used |
 | `tools/pack_textures.gd` | The textures all zones share, in packs of their own (`build_pack.gd --textures-apart`) |
+| `ui/game_menu.gd` | The menu, at the start and in a pause; mouse, keyboard and gamepad. Its pages are made from the autoloads: `Controls.ACTIONS`, `Settings.OPTIONS`, and `Sound.VOLUMES` and `Graphics.OPTIONS` when there |
+| `ui/loading_screen.gd` | At the start and when a place is chosen, never while driving. The 3D picture is off meanwhile |
+| `ui/credits.gd` | The credits page. Godot's licence and the font's must stay in it: the boot picture of Godot is replaced by ours |
+| `tools/make_logo.py`, `tools/make_contours.py` | Draw `ui/brand/` (sign, icon, boot picture; height lines behind the loading screen) |
 | `tools/build_pack.gd` | Exported zone to Godot resources and `.pck`; stops at a material without a licence or from BeamNG |
 | `tools/make_synth.py` | A small made-up zone, to work without the map |
 
@@ -50,7 +56,8 @@ godot --headless --path godot/game res://tests/sound_test.tscn -- --car=0 --out=
 godot --headless --path godot/game res://tests/around_test.tscn -- --packages=<f>                    # what the ambience finds
 xvfb-run godot --path godot/game res://tests/jump_test.tscn -- --packages=<f>                        # loading never hangs
 godot --headless --fixed-fps 60 --path godot/game res://tests/far_test.tscn -- --packages=<f>        # no holes in the far view
-godot --headless --path godot/game res://tests/menu_test.tscn -- --packages=<f>                      # the controls
 xvfb-run godot --path godot/game res://tests/flicker.tscn -- --packages=<f> --step=0.002                # pixels that flicker; --order
+godot --headless --path godot/game res://tests/menu_test.tscn -- --packages=<f>                      # the menu and the controls
+xvfb-run godot --path godot/game res://tests/start_test.tscn -- --packages=<f> --out=<folder>        # start, menu, a place, with pictures
 xvfb-run godot --path godot/game res://tests/shots.tscn -- --packages=<f> --spawn=magliaso --tag=x   # pictures
 ```

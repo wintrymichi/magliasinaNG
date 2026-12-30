@@ -17,6 +17,8 @@ func load_from(dirs: PackedStringArray) -> int:
 				if not ProjectSettings.load_resource_pack(dir.path_join(f)):
 					push_error("cannot open the package " + f)
 					continue
+				if f.begins_with("textures"):          # what the zones share (tools/pack_textures.gd)
+					continue
 				_add(f.get_basename())
 	return zones.size()
 
