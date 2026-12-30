@@ -248,6 +248,9 @@ Third reading (2026-12-30), after a look at 139 places of the second one with th
   over the limit of 0.36 m with much less allowed for a slightly uneven contrast, and only the windows wrongly taken for coarse (0.19 m
   off) had kept them. A fix that removes a wrong correction shows the fault it hid: compare the lengths per zone and look at a sample of
   what was LOST with the photo (`orto_ritaglio.yml`), not only at what is there. `is_line` now takes clear, long, straight ones up to 0.42 m.
+  The sixth reading still lacked lines hundreds of metres long: 0.35 m wide with only 70-80 % free road beside them (verge, hard shoulder).
+  For lines over 60 m that share now has to be 60 %, not 90 %. A trial box must be 300 m or more: in one of 100 m the chains are cut and
+  other lines come and go. Broad dashes came out as two broken lines side by side: `_export` lays one (nobody paints two).
 - Known: the parapet of a motorway bridge can be read as an edge line beyond the hard shoulder (`rims`; 8133, -14121).
 - Words: the five worst were false (CHUR in a shadow, PURA on a zebra, NORD on a verge, MANNO on chevrons, BODIO for D'ORO). Not in deep shade,
   not on the coarse photo, not beside yellow bars.

@@ -1,7 +1,14 @@
 # strisce_orto.yml: the levels whose painted lines, arrows and bars are read in the aerial photo, one a line (ti_1_0, malcantone, "all")
-all
-# 2026-12-30, second reading: edges, noses, words
-# third reading, 2026-12-30: the 25 cm photo of the north, the curves of dashed lines
-# fourth reading, 2026-12-30: only the zones with the 25 cm photo, dashes taken for arrows
-# fifth reading, 2026-12-30: everything, whole hatched areas; it replaces the fourth, which was stopped
-# sixth reading, 2026-12-30: everything, the broad lines of motorways
+# seventh reading, 2026-12-30: only the levels with motorways in the sharp photo (sixth: "all")
+ti_1_0
+ti_1_m2
+ti_1_2
+ti_1_m1
+malcantone
+ti_0_0
+ti_0_2
+ti_1_1
+ti_1_3
+ti_1_m3
+ti_2_m3
+ti_0_1
