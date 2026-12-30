@@ -14,6 +14,8 @@ uniform sampler2D drops : filter_nearest, repeat_disable;        // how far down
 uniform vec4 step_corners = vec4(1.0);                           // the coarsest tile at the corner SW, SE, NW, NE
 uniform vec4 step_edges = vec4(1.0);                             // the same of the tile to the west, east, south, north
 
+global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disable;   // see occlusion_effect.gd
+
 varying vec2 smp;                                                // samples from the south-west corner
 
 void vertex() {
@@ -72,6 +74,7 @@ void fragment() {
 	ALBEDO = c.rgb;
 	ROUGHNESS = c.a;
 	SPECULAR = 0.25;
+	AO = texture(rt_ao, SCREEN_UV).r;
 	vec2 n = texture(normals, (smp + 0.5) / 257.0).rg;
 	vec3 nn = vec3(n.x, sqrt(max(0.0, 1.0 - dot(n, n))), n.y);
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(nn, 0.0)).xyz);

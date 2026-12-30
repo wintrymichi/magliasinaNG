@@ -29,7 +29,7 @@ var sky_mat := ShaderMaterial.new()
 var night := 0.0                         ## 0 day, 1 night
 var lamps_on := false
 var changed_at := 0                      ## msec of the last change of the light
-var _effects: Array[ReflectionEffect] = []
+var _effects: Array[CompositorEffect] = []
 var _env_node: WorldEnvironment
 var _light := {}                         # for the ray traced reflections
 var _dirty := true
@@ -74,8 +74,32 @@ func _ready() -> void:
 func _on_option(key: String) -> void:
 	var i := Graphics.get_option(key)
 	match key:
-		"quality":
-			_apply_quality(i)
+		"scale", "aa", "textures":
+			_apply_picture()
+		"shadows":
+			_apply_shadows(i)
+		"ao", "reflections":
+			_apply_screen_effects()
+		"bounce":
+			env.ssil_enabled = i == 1
+			env.ssil_radius = 5.0
+			env.ssil_intensity = 1.0
+		"glow":
+			env.glow_enabled = i == 1
+			env.glow_normalized = false
+			env.glow_intensity = 0.55
+			env.glow_bloom = 0.0
+			env.glow_hdr_threshold = 1.6
+			env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+		"mist":
+			env.volumetric_fog_enabled = i == 1
+			env.volumetric_fog_length = 400.0
+			env.volumetric_fog_anisotropy = 0.6
+			env.volumetric_fog_ambient_inject = 0.2
+			env.volumetric_fog_sky_affect = 0.0
+		"clouds":
+			sky_mat.set_shader_parameter("cloud_steps", [12, 20, 32, 48][i])
+			sky_mat.set_shader_parameter("air_steps", [8, 10, 12, 16][i])
 		"time":
 			hour = HOURS[i]
 		"time_flow":
@@ -192,7 +216,8 @@ func _apply_hour() -> void:
 			"down": Vector3(tone.r, tone.g, tone.b) * top * dim * maxf(dir.y, 0.0) * 0.14 + up_light * 0.25,
 			"fog": up_light * 1.2, "fog_density": env.fog_density, "lamps": s.y < 0.02}
 	for e in _effects:
-		e.light = _light
+		if e is ReflectionEffect:
+			e.light = _light
 	env.fog_aerial_perspective = 1.0
 	env.fog_sun_scatter = 0.12 * (1.0 - night)
 	env.fog_light_color = Color(0.62, 0.70, 0.80)
@@ -207,55 +232,55 @@ func _apply_hour() -> void:
 
 
 # ---------------------------------------------------------------- quality
-func _apply_quality(q: int) -> void:
+func _apply_picture() -> void:
 	var vp := get_viewport()
-	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]
-	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q == Graphics.BASSA else Viewport.SCREEN_SPACE_AA_DISABLED
+	var aa := Graphics.get_option("aa")
+	vp.msaa_3d = [0, 0, 0, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_8X][aa]
+	vp.screen_space_aa = [0, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA, 0, 0, 0][aa]
+	var k: float = [0.5, 0.59, 0.67, 0.77, 1.0][Graphics.get_option("scale")]
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if k < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = k
+	vp.anisotropic_filtering_level = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X,
+			Viewport.ANISOTROPY_16X][Graphics.get_option("textures")]
+
+
+func _apply_shadows(q: int) -> void:
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][q], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([
 			RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
 			RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == Graphics.BASSA else \
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == 0 else \
 			DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = [150.0, 300.0, 500.0, 800.0][q]
-	sun.directional_shadow_blend_splits = q >= Graphics.ALTA
+	sun.directional_shadow_blend_splits = q >= 2
 	sun.directional_shadow_split_1 = [0.12, 0.05, 0.035, 0.025][q]
 	sun.directional_shadow_split_2 = [0.3, 0.15, 0.12, 0.09][q]
 	sun.directional_shadow_split_3 = [0.5, 0.4, 0.35, 0.32][q]
-	env.ssao_enabled = q >= Graphics.MEDIA
+
+
+## The screen space effects of the engine. Traced reflections switch its own off: both would change the same picture.
+## Traced occlusion keeps SSAO, whose radius is small: it has what is not traced, such as the car and the grass.
+func _apply_screen_effects() -> void:
+	var ao := Graphics.get_option("ao")
+	env.ssao_enabled = ao != Graphics.AO_OFF
 	env.ssao_radius = 1.2
 	env.ssao_intensity = 2.0
 	env.ssao_light_affect = 0.0
-	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM if q < Graphics.ULTRA else
-			RenderingServer.ENV_SSAO_QUALITY_HIGH, q < Graphics.ULTRA, 0.5, 2, 60.0, 250.0)
-	env.ssil_enabled = q >= Graphics.ALTA
-	env.ssil_radius = 5.0
-	env.ssil_intensity = 1.0
-	env.ssr_enabled = q >= Graphics.ALTA and _effects.is_empty()
-	env.ssr_max_steps = 48 if q == Graphics.ALTA else 96
-	env.glow_enabled = q >= Graphics.MEDIA
-	env.glow_normalized = false
-	env.glow_intensity = 0.55
-	env.glow_bloom = 0.0
-	env.glow_hdr_threshold = 1.6
-	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	env.volumetric_fog_enabled = q >= Graphics.ULTRA
-	env.volumetric_fog_length = 400.0
-	env.volumetric_fog_anisotropy = 0.6
-	env.volumetric_fog_ambient_inject = 0.2
-	env.volumetric_fog_sky_affect = 0.0
-	sky_mat.set_shader_parameter("cloud_steps", [12, 20, 32, 48][q])
-	sky_mat.set_shader_parameter("air_steps", [8, 10, 12, 16][q])
+	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_HIGH if ao == Graphics.AO_HIGH else
+			RenderingServer.ENV_SSAO_QUALITY_MEDIUM, ao != Graphics.AO_HIGH, 0.5, 2, 60.0, 250.0)
+	env.ssr_enabled = Graphics.get_option("reflections") >= Graphics.SCREEN and \
+			not _effects.any(func(e: CompositorEffect) -> bool: return e is ReflectionEffect)
+	env.ssr_max_steps = 64
 
 
-## The ray traced reflections switch the engine's screen space ones off: both would change the same picture.
-func add_effect(e: ReflectionEffect) -> void:
+func add_effect(e: CompositorEffect) -> void:
 	_effects.append(e)
-	e.light = _light
+	if e is ReflectionEffect:
+		e.light = _light
 	_set_effects()
 
 
-func remove_effect(e: ReflectionEffect) -> void:
+func remove_effect(e: CompositorEffect) -> void:
 	_effects.erase(e)
 	_set_effects()
 
@@ -266,7 +291,7 @@ func _set_effects() -> void:
 		c = Compositor.new()
 		c.compositor_effects = Array(_effects, TYPE_OBJECT, "CompositorEffect", null)
 	_env_node.compositor = c
-	env.ssr_enabled = Graphics.get_option("quality") >= Graphics.ALTA and _effects.is_empty()
+	_apply_screen_effects()
 
 
 # ---------------------------------------------------------------- frames

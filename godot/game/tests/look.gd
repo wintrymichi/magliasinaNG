@@ -2,7 +2,8 @@ extends Node
 ## Several pictures of one place in one run, to judge light and quality.
 ##   xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=magliaso --out=/tmp/shots \
 ##       --size=1280x720 --list="day;hour=20.8;hour=23;cam=100,280,-50,180,-5,60"
-## Each picture: name or hour=20.5 or option=index of Graphics, joined by "/" ; cam as in shots.gd, ball=x,y,z a mirror ball. `car` goes back to the car's camera.
+## Each picture: name or hour=20.5 or option=index of Graphics, joined by "/" ; cam as in shots.gd, ball=x,y,z a mirror ball,
+## debug=N a Viewport.DebugDraw view, debug=rt the traced occlusion alone. `car` goes back to the car's camera.
 
 
 func _ready() -> void:
@@ -42,6 +43,19 @@ func _run() -> void:
 		for part in item.split("/"):
 			if part == "car":
 				g.camera.make_current()
+			elif part.begins_with("debug="):
+				# a Viewport.DebugDraw number; rt: only the traced occlusion
+				var only := part.substr(6)
+				get_viewport().debug_draw = (int(only) if only != "rt" else 0) as Viewport.DebugDraw
+				if _flat:
+					_flat.queue_free()
+					_flat = null
+				if only == "rt":
+					_flat = TextureRect.new()
+					_flat.texture = g.ray_tracing.occlusion.picture
+					_flat.size = get_viewport().get_visible_rect().size
+					_flat.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+					add_child(_flat)
 			elif part.begins_with("ball="):
 				# a perfect mirror, to check reflections
 				var b := part.substr(5).split_floats(",")
@@ -67,7 +81,12 @@ func _run() -> void:
 			else:
 				name = "%s_%s" % [Game.option("tag", "look"), part]
 		g.hud.visible = false
-		for f in int(Game.option("frames", "4")) + (20 if g.ray_tracing else 0):
+		# a drawn frame takes seconds without a graphics card: what only needs time gets it without the map
+		get_viewport().disable_3d = true
+		for f in 40:
+			await get_tree().process_frame
+		get_viewport().disable_3d = false
+		for f in int(Game.option("frames", "4")):
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_window().get_texture().get_image().save_png("%s/%s.png" % [Game.option("out", "/tmp/shots"), name])
@@ -78,6 +97,7 @@ func _run() -> void:
 
 
 var _t := 0
+var _flat: TextureRect
 
 
 ## Says every 5 s how far the loading is.
