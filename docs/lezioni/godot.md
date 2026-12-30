@@ -183,3 +183,9 @@
   the whole game stopped before the map. It returns at once there now.
 - Under the video the map loads in steps of 3 ms a frame (`world.gentle`): longest frame 91 ms without a graphics card, and
   Airolo (one tile) was loaded before the 5 s were over.
+
+### Trying the exported game in the cloud as a player gets it
+- `godot --main-pack TicinoDrive.exe --script <absolute path>.gd -- --packages=<folder with the packs>` runs the Windows export on Linux:
+  it shows what the export left out. The engine library is only for Windows there, so "bin/engine_sim is not there" is right.
+- The loading screen switches 3D on again when it goes: set `disable_3d` after `ready_to_drive`, or the rest loads at the software
+  renderer's speed (377 of 880 pieces in 177 s against all in 33 s).
