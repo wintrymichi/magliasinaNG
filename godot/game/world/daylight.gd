@@ -1,0 +1,239 @@
+class_name Daylight
+extends Node3D
+## Sky, sun, moon and air. The hour of the day drives them all; the player's choices come from the autoload Graphics.
+
+signal lamps_changed(on: bool)           ## street lamps and headlights
+
+const COVERAGE := [0.0, 0.40, 0.56, 0.86]                 ## of the sky, by Graphics' weather
+const HOURS := [6.1, 9.0, 13.4, 16.5, 20.7, 21.6, 23.5]   ## by Graphics' time, summer time
+const SPEEDS := [0.0, 12.0, 60.0]
+const LAT := 46.0
+const LON := 8.9
+const PATTERN := 24000.0                 ## the clouds' pattern repeats: the same number as in sky.gdshader
+const SUN_POWER := 11.0                  ## irradiance above the air: the sun at noon is then about 2.6 as a light
+const WIND := Vector2(6.5, 2.5)
+
+var hour := 16.5:                        ## local summer time, 0-24
+	set(v):
+		hour = fposmod(v, 24.0)
+		_dirty = true
+var day := 160:                          ## of the year
+	set(v):
+		day = v
+		_dirty = true
+var time_speed := 0.0                    ## game seconds a second
+
+var sun := DirectionalLight3D.new()      ## the moon at night
+var env := Environment.new()
+var sky_mat := ShaderMaterial.new()
+var night := 0.0                         ## 0 day, 1 night
+var lamps_on := false
+var _dirty := true
+var _drift := Vector2.ZERO
+var _shown_hour := -1.0
+var _frame := 0
+
+
+func _ready() -> void:
+	sun.name = "Sun"
+	sun.shadow_enabled = true
+	sun.shadow_bias = 0.04
+	sun.shadow_normal_bias = 1.2
+	sun.light_angular_distance = 0.0
+	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	add_child(sun)
+	sky_mat.shader = load("res://shaders/sky.gdshader")
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_256
+	sky.process_mode = Sky.PROCESS_MODE_REALTIME
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 1.0
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.fog_enabled = true
+	env.fog_sky_affect = 0.0
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	_noise()
+	for k: String in Graphics.OPTIONS:
+		_on_option(k)
+	Graphics.changed.connect(_on_option)
+	_apply_hour()
+
+
+func _on_option(key: String) -> void:
+	var i := Graphics.get_option(key)
+	match key:
+		"quality":
+			_apply_quality(i)
+		"time":
+			hour = HOURS[i]
+		"time_flow":
+			time_speed = SPEEDS[i]
+		"weather":
+			_dirty = true
+
+
+## The clouds' patterns, made here in a moment from the engine's own noise.
+func _noise() -> void:
+	var n := FastNoiseLite.new()
+	n.seed = 11
+	n.noise_type = FastNoiseLite.TYPE_CELLULAR
+	n.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
+	n.fractal_type = FastNoiseLite.FRACTAL_FBM
+	n.fractal_octaves = 3
+	n.frequency = 0.065
+	sky_mat.set_shader_parameter("cloud_shape", _volume(n, 64))
+	n.seed = 23
+	n.fractal_octaves = 2
+	n.frequency = 0.14
+	sky_mat.set_shader_parameter("cloud_detail", _volume(n, 32))
+	var m := FastNoiseLite.new()
+	m.seed = 5
+	m.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	m.fractal_octaves = 4
+	m.frequency = 0.028
+	sky_mat.set_shader_parameter("cloud_map", ImageTexture.create_from_image(m.get_seamless_image(256, 256)))
+
+
+static func _volume(n: FastNoiseLite, side: int) -> ImageTexture3D:
+	var t := ImageTexture3D.new()
+	# the billows are round where the distance to a cell's middle is small: inverted
+	var im := n.get_seamless_image_3d(side, side, side, true)
+	t.create(im[0].get_format(), side, side, side, false, im)
+	return t
+
+
+# ---------------------------------------------------------------- time
+## Towards the sun at `h` o'clock (summer time) of `d`, in scene axes: x east, -z north.
+static func sun_at(h: float, d: int) -> Vector3:
+	var dec := deg_to_rad(23.44) * sin(TAU * (284 + d) / 365.0)
+	var ha := deg_to_rad((h - 2.0 + LON / 15.0 - 12.0) * 15.0)
+	var lat := deg_to_rad(LAT)
+	var up := sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(ha)
+	var east := -cos(dec) * sin(ha)
+	var north := cos(lat) * sin(dec) - sin(lat) * cos(dec) * cos(ha)
+	return Vector3(east, up, -north).normalized()
+
+
+## What is left of the sunlight at the ground: linear red, green, blue.
+static func sunlight(up: float, haze: float) -> Vector3:
+	if up < -0.03:
+		return Vector3.ZERO
+	var deg := rad_to_deg(asin(clampf(up, 0.0, 1.0)))
+	var mass := 1.0 / (sin(deg_to_rad(deg)) + 0.50572 * pow(deg + 6.07995, -1.6364))
+	var tau := Vector3(0.0516, 0.1232, 0.2655) + Vector3.ONE * 0.0066 * haze
+	return Vector3(exp(-tau.x * mass), exp(-tau.y * mass), exp(-tau.z * mass)) * smoothstep(-0.03, 0.02, up)
+
+
+func _apply_hour() -> void:
+	_dirty = false
+	_shown_hour = hour
+	var s := sun_at(hour, day)
+	var cover: float = COVERAGE[Graphics.get_option("weather")]
+	var haze := 1.0 + 0.9 * cover + 1.2 * smoothstep(9.0, 6.0, hour) * smoothstep(4.0, 6.0, hour)
+	night = smoothstep(-0.02, -0.20, s.y)
+	# a moon opposite the sun is always there when it is needed
+	var moon := Vector3(-s.x, maxf(-s.y, 0.0) * 0.8 + 0.25, -s.z).normalized()
+	var light := sunlight(s.y, haze) * SUN_POWER / PI
+	var dir := s
+	var dim := lerpf(1.0, 0.16, smoothstep(0.55, 0.86, cover))    # under a closed sky
+	if light.length() < 0.01:
+		dir = moon
+		light = Vector3(0.55, 0.72, 1.0) * 0.085 * night
+	var top := maxf(maxf(light.x, light.y), maxf(light.z, 1e-5))
+	var tone := Color(light.x / top, light.y / top, light.z / top)
+	sun.light_color = tone.linear_to_srgb()
+	sun.light_energy = top * dim
+	sun.visible = top > 0.002
+	sun.basis = Basis.looking_at(-dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.FORWARD)
+	sky_mat.set_shader_parameter("sun_dir", s)
+	sky_mat.set_shader_parameter("moon_dir", moon)
+	sky_mat.set_shader_parameter("sun_power", SUN_POWER)
+	sky_mat.set_shader_parameter("haze", haze)
+	sky_mat.set_shader_parameter("night", night)
+	sky_mat.set_shader_parameter("coverage", cover)
+	# the clouds are higher and see the sun a little longer
+	var high := sunlight(s.y + 0.03, haze * 0.6) * SUN_POWER / PI
+	var hp := maxf(maxf(high.x, high.y), high.z)
+	if hp < 0.01:
+		high = light
+		hp = top
+	sky_mat.set_shader_parameter("cloud_light", Color(high.x / hp, high.y / hp, high.z / hp).linear_to_srgb())
+	sky_mat.set_shader_parameter("cloud_light_power", hp * lerpf(1.0, 0.45, smoothstep(0.6, 0.86, cover)))
+	sky_mat.set_shader_parameter("cloud_light_dir", s if hp != top or light != high else moon)
+	env.tonemap_exposure = lerpf(lerpf(0.80, 1.5, smoothstep(0.25, -0.05, s.y)), 2.2, night)
+	env.fog_density = 0.000045 * haze
+	env.fog_aerial_perspective = 1.0
+	env.fog_sun_scatter = 0.12 * (1.0 - night)
+	env.fog_light_color = Color(0.62, 0.70, 0.80)
+	env.volumetric_fog_density = 0.0006 * haze
+	var on := s.y < 0.02
+	if on != lamps_on:
+		lamps_on = on
+		lamps_changed.emit(on)
+
+
+# ---------------------------------------------------------------- quality
+func _apply_quality(q: int) -> void:
+	var vp := get_viewport()
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q == Graphics.BASSA else Viewport.SCREEN_SPACE_AA_DISABLED
+	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][q], true)
+	RenderingServer.directional_soft_shadow_filter_set_quality([
+			RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
+			RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == Graphics.BASSA else \
+			DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = [150.0, 300.0, 500.0, 800.0][q]
+	sun.directional_shadow_blend_splits = q >= Graphics.ALTA
+	sun.directional_shadow_split_1 = [0.12, 0.05, 0.035, 0.025][q]
+	sun.directional_shadow_split_2 = [0.3, 0.15, 0.12, 0.09][q]
+	sun.directional_shadow_split_3 = [0.5, 0.4, 0.35, 0.32][q]
+	env.ssao_enabled = q >= Graphics.MEDIA
+	env.ssao_radius = 1.2
+	env.ssao_intensity = 2.0
+	env.ssao_light_affect = 0.0
+	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM if q < Graphics.ULTRA else
+			RenderingServer.ENV_SSAO_QUALITY_HIGH, q < Graphics.ULTRA, 0.5, 2, 60.0, 250.0)
+	env.ssil_enabled = q >= Graphics.ALTA
+	env.ssil_radius = 5.0
+	env.ssil_intensity = 1.0
+	env.ssr_enabled = q >= Graphics.ALTA
+	env.ssr_max_steps = 48 if q == Graphics.ALTA else 96
+	env.glow_enabled = q >= Graphics.MEDIA
+	env.glow_normalized = false
+	env.glow_intensity = 0.55
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.6
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	env.volumetric_fog_enabled = q >= Graphics.ULTRA
+	env.volumetric_fog_length = 400.0
+	env.volumetric_fog_anisotropy = 0.6
+	env.volumetric_fog_ambient_inject = 0.2
+	env.volumetric_fog_sky_affect = 0.0
+	sky_mat.set_shader_parameter("cloud_steps", [12, 20, 32, 48][q])
+	sky_mat.set_shader_parameter("air_steps", [8, 10, 12, 16][q])
+
+
+# ---------------------------------------------------------------- frames
+func _process(dt: float) -> void:
+	if time_speed != 0.0:
+		hour = hour + dt * time_speed / 3600.0
+	if _dirty and (time_speed == 0.0 or absf(hour - _shown_hour) > 0.004):
+		_apply_hour()
+	_drift += WIND * dt
+	_frame = (_frame + 1) % 64
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var p := cam.global_position
+	# the true place on the map, wrapped by whole tiles first: no large number in single precision
+	var tx := fposmod(WorldOrigin.tile.x * 384.0, PATTERN)
+	var tz := fposmod(-WorldOrigin.tile.y * 384.0, PATTERN)
+	RenderingServer.global_shader_parameter_set("sky_clouds", Vector4(fposmod(tx + p.x + _drift.x, PATTERN), p.y,
+			fposmod(tz + p.z + _drift.y, PATTERN), 0.0))

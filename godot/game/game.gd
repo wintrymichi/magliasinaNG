@@ -8,6 +8,7 @@ var world := TicinoWorld.new()
 var car := Car.new()
 var body := CarBody.new()
 var camera := ChaseCamera.new()
+var daylight := Daylight.new()
 var hud: Hud
 var testing := false                    # the inputs come from a test
 var menu: ControlsMenu
@@ -29,7 +30,7 @@ static func option(name: String, fallback := "") -> String:
 
 
 func _ready() -> void:
-	add_child(GameSky.make())
+	add_child(daylight)
 	add_child(world)
 	add_child(car)
 	add_child(body)
