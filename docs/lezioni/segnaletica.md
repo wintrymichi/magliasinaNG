@@ -204,5 +204,18 @@ Laying:
 - Letters (ZONA 30) are told from bars by outline length over reach; by width the words were wiped.
 - Trials: scripts that cache the triangles take 6 s, the step on a level about 110 s.
 
-Known gaps: filled white noses of islands, texts and bicycle signs (not read, the old words stay), some chevrons and very worn bars, the
-kerb-side end of guide lines at junctions.
+- Dashes of a steep road (over 0.4 m of climb between two) were dropped as if they lay on another level. Compare the metres asked with the
+  metres laid in the report of the step.
+- Black shade counted as open asphalt: the old paint went and nothing came. Below a brightness of 40 the photo sees nothing.
+
+More on the reading (second swarm, 2026-12-30):
+- Edge lines beside grass and walls were mostly missed (444 of 1,107 m in a box of Magliaso): they are followed along each side of the road.
+- Wide white paint (island tips, chevrons) looked like a van and was covered with the older photo: white at one place in both flights is paint.
+- White areas ("nose"): a filter tuned on ten places was half wrong over a whole area. Look at every find on one sheet.
+- Words (`lines_words`): fit letter by letter, each with its own width; a whole word as one picture does not match. Only round arrows (15 m),
+  all roads would take hours. ZONA 30 stays with the old paint.
+- `splu` stops with "Factor is exactly singular" on a line with too few seen points: 17 of 48 zones died of it. A run on two boxes does not
+  show such a fault: guard every solver.
+- A script of a trial called area.py shadows the module `area` of the pipeline when it lies in the same folder as the script that runs.
+
+Known gaps: bicycle signs, words outside of the list, some chevrons and very worn bars, the kerb-side end of guide lines at junctions.

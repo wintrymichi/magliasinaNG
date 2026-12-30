@@ -22,7 +22,14 @@ def fair(P, w, lam):
     if n < 5:
         return P
     D = sparse.diags([-1.0, 3.0, -3.0, 1.0], [0, 1, 2, 3], shape=(n - 3, n)) / STEP ** 3
-    return splu((lam ** 6 * (D.T @ D) + sparse.diags(w + 1e-6)).tocsc()).solve(P * w[:, None])
+    for low in (1e-6, 1e-4, 1e-2):                         # too few points seen leave the system singular: hold the others a little, too
+        try:
+            C = splu((lam ** 6 * (D.T @ D) + sparse.diags(w + low)).tocsc()).solve(P * (w + (low if low > 1e-6 else 0))[:, None])
+        except RuntimeError:
+            continue
+        if np.isfinite(C).all():
+            return C
+    return P
 
 
 def curve(T):
@@ -644,8 +651,8 @@ RIM_LANE = 0.12        # log: and than the lane beside it
 def _rim_paint(C, side, canvas):
     """[(from, to, yellow)] point ranges of the curve C at an edge of a road that are paint. Paint is brighter than the lane beside it
     nearly everywhere the lane is in sight; a guard rail in its shadow and the sunny rim of a dark verge are not. No orange: road works."""
-    from scipy.ndimage import uniform_filter1d
     from markings_rules import runs
+    from scipy.ndimage import uniform_filter1d
     d = np.gradient(C, axis=0)
     d /= np.maximum(np.hypot(*d.T), 1e-9)[:, None]
     n = np.column_stack([d[:, 1], -d[:, 0]]) * side                    # into the road
@@ -673,8 +680,8 @@ def rims(canvas, axes, known=(), other=()):
     thin lines on asphalt loses many. Along each side of a road the brightest narrow ridge is followed as one path; only where the
     ground beyond it is no asphalt (a kerb has a pavement behind it). known: points of continuous lines read already: the path takes
     them in, so that they and the stretches between them become one line. other: points of the dashed lines, never the edge."""
-    from scipy.ndimage import uniform_filter1d
     from markings_rules import runs
+    from scipy.ndimage import uniform_filter1d
     off = np.arange(0, RIM_IN + RIM_OUT + .001, .05)
     kd = cKDTree(np.concatenate(known)) if len(known) else None
     no = cKDTree(np.concatenate(other)) if len(other) else None

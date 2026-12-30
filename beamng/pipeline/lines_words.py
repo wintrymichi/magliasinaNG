@@ -7,9 +7,11 @@ other one: what is not in WORDS stays unread."""
 import math
 from functools import lru_cache
 from multiprocessing import get_context
+
 import cv2
-import numpy as np
 import lines_photo as lp
+import numpy as np
+from scipy.spatial import cKDTree
 
 PX = lp.PX
 WORDS = """STOP BUS TAXI ZONA ZONE SCUOLA POSTA LUGANO BELLINZONA LOCARNO CHIASSO MENDRISIO MILANO COMO VARESE AIROLO BIASCA GOTTARDO GOTTHARD
@@ -33,6 +35,7 @@ OPEN = .85                                   # share of the block that must lie 
 FIT, LEAD, HINT, GATE = .65, .03, .62, (.52, .65)            # agreement of a word with the photo, how far the next best must stay behind, first look
 TURNS = (-6, -4, -2, 0, 2, 4, 6)             # degrees a word may stand off the axis
 ROUGH = (-4, 0, 4), (26, 32)
+AROUND = 15.0                                # m from an arrow or a stop line to its word
 ROUND = 25.0                                 # m round a word in which the road it belongs to runs
 NEXT = ((-2.4, 0), (-1.9, 0), (1.9, 0), (2.4, 0), (0, -2.9), (0, 2.9), (0, -4.2), (0, 4.2))      # m ahead and right to other words
 CANVAS = 64                                  # px a glyph is drawn high
@@ -284,10 +287,14 @@ def place(word, x, y, a, w, h):
     return [np.array([x, y]) + (q[:, :1] - .5) * w * r + (q[:, 1:] - .5) * h * f for q in letters(word)]
 
 
-def words(canvas, traces, axes, procs=1):
-    """[{"c", "t": "word", "s", "p"}]: one entry a piece of a letter. traces: not needed."""
+def words(canvas, traces, axes, procs=1, near=None):
+    """[{"c", "t": "word", "s", "p"}]: one entry a piece of a letter. traces: not needed.
+    near: places (x, y) of arrows, stop lines and give-way signs: words are looked for only round them (AROUND), all roads take hours."""
     _G.update(canvas=canvas, axes=axes)
     P = spots(canvas, axes)
+    if near is not None:
+        kd = cKDTree(np.asarray(near, float).reshape(-1, 2)) if len(near) else None
+        P = [p for p in P if kd is not None and kd.query(p[:2])[0] < AROUND]
 
     def run(f, Z):
         if procs > 1 and len(Z) > 8:
@@ -314,4 +321,4 @@ def words(canvas, traces, axes, procs=1):
     _G.clear()
     if keep:
         _G["all"] = keep
-    return [{"c": "y" if r[8] else "w", "t": "word", "s": r[2], "p": q.round(2).tolist()} for r in got for q in place(r[2], *r[3:8])]
+    return [{"c": "y" if r[8] else "w", "t": "word", "s": r[2], "at": [round(r[3], 1), round(r[4], 1)], "p": q.round(2).tolist()} for r in got for q in place(r[2], *r[3:8])]

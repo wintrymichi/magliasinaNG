@@ -89,6 +89,8 @@ def read_level(root, zone):
             road += [T.astype(np.float32) for _, T in L.tris(s, keep=lambda m: m in CARRIAGE_MATS)]
         elif s.group in ISLANDS:
             isl += [T[:, :, :2].astype(np.float32) for _, T in L.tris(s, keep=lambda m, g=ISLANDS[s.group]: m in g)]
+    if not road:
+        raise SystemExit(0)                                # no road, no file
     road = np.concatenate(road)
     c = road.mean(1)
     road = road[c[:, 2] > Ground(zi, lv).terrain(c[:, 0], c[:, 1]) - UNDER][:, :, :2]
@@ -204,6 +206,7 @@ def survey(root, zone, box=None, procs=4, keep=None, log=print):
     import lines_chain as lc
     import lines_photo as lp
     import lines_symbols
+    import lines_words
     import ortho10
     t = time.time()
     say = lambda s: log(f"{time.time() - t:6.0f} s  {s}", flush=True)
@@ -237,7 +240,8 @@ def survey(root, zone, box=None, procs=4, keep=None, log=print):
                     n += 1
         say(f"{n} windows with road, {len(T):,} pieces")
         if not n:
-            raise SystemExit(f"{zone}: no photo")
+            print(f"{zone}: no road in the photo, no file")
+            raise SystemExit(0)
         if keep:
             pickle.dump(((cv.x0, cv.y0, cv.x1, cv.y1), T), open(os.path.join(keep, "t.pkl"), "wb"))
         A = lc.Axes(roads)
@@ -250,6 +254,11 @@ def survey(root, zone, box=None, procs=4, keep=None, log=print):
         if keep:
             pickle.dump([r for _, R in got for r in R], open(os.path.join(keep, "l.pkl"), "wb"))
         S = lines_symbols.symbols(cv, T, None, A, procs=procs)
+        # the names of places stand by arrows; ZONA 30 is laid by markings_net, lines_orto keeps it
+        W = lines_words.words(cv, None, A, procs, [np.mean(p["p"], 0) for p in S if p["t"] == "arrow"])
+        W = [w for w in W if w["s"] not in (*lines_words.ZONES, *lines_words.SPEEDS)]
+        S += W
+        say(f"{len({(w['s'], tuple(w['at'])) for w in W})} words")
         say(f"{len(S):,} symbols")
     seen = seen[::-1]                                      # row 0 = south
     ys, xs = np.flatnonzero(seen.any(1)), np.flatnonzero(seen.any(0))
