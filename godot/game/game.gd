@@ -1,0 +1,151 @@
+class_name Game
+extends Node3D
+## Puts the map, the car, the camera and the panels together.
+##
+## Command line (after --): --spawn=<part of the name>  --packages=<folder>  --drive=<seconds> (drives by itself)
+
+var world := TicinoWorld.new()
+var car := Car.new()
+var body := CarBody.new()
+var camera := ChaseCamera.new()
+var hud: Hud
+var menu: ControlsMenu
+var _before := Transform3D.IDENTITY      # of the car, one physics step ago
+var _now := Transform3D.IDENTITY
+var _safe := {}                          # the last good place: tile, local position, yaw
+var _safe_in := 0.0
+var _moving := false                     # during a jump
+
+signal ready_to_drive
+
+
+static func option(name: String, fallback := "") -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--%s=" % name):
+			return a.get_slice("=", 1)
+	return fallback
+
+
+func _ready() -> void:
+	add_child(GameSky.make())
+	add_child(world)
+	add_child(car)
+	add_child(body)
+	add_child(camera)
+	camera.make_current()
+	hud = Hud.new()
+	add_child(hud)
+	menu = ControlsMenu.new()
+	add_child(menu)
+	menu.jump.connect(jump_to)
+	car.ground_of = world.ground_name
+	WorldOrigin.shifted.connect(_on_shifted)
+	process_physics_priority = -10           # the origin moves before the car's step
+	var dirs := PackedStringArray([OS.get_executable_path().get_base_dir().path_join("zones"), "user://zones",
+			"res://zones"])
+	if option("packages") != "":
+		dirs = [option("packages")]
+	if world.index.load_from(dirs) == 0:
+		hud.message("Nessuna zona trovata: metti i file .pck nella cartella zones accanto al gioco.")
+		car.freeze = true
+		return
+	menu.set_spawns(world.index.spawns)
+	jump_to.call_deferred(_find_spawn(option("spawn", "magliaso_paese")))
+
+
+func _find_spawn(part: String) -> Dictionary:
+	for s in world.index.spawns:
+		if part.to_lower() in str(s.name).to_lower():
+			return s
+	return world.index.spawns[0]
+
+
+## Loads what is round the place and puts the car there.
+func jump_to(place: Dictionary) -> void:
+	world.clear()
+	WorldOrigin.reset(place.tile)
+	world.focus = place.p
+	world.velocity = Vector3.ZERO
+	_moving = true
+	car.freeze = true
+	await world.load_now()
+	# the physics server has the new ground from the next step on
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var at: Vector3 = place.p
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, 3, 0), at - Vector3(0, 30, 0), 1, [car.get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit:
+		at = hit.position + Vector3(0, 0.05, 0)
+	car.place(at, place.yaw)
+	_now = Transform3D(Basis(Vector3.UP, place.yaw), at)
+	_before = _now
+	_safe = {"tile": WorldOrigin.tile_at(at), "p": WorldOrigin.local_at(at), "yaw": place.yaw}
+	camera.snap(_now)
+	_moving = false
+	ready_to_drive.emit()
+
+
+func _on_shifted(delta: Vector3) -> void:
+	car.shift(delta)
+	_before.origin += delta
+	_now.origin += delta
+
+
+func _physics_process(dt: float) -> void:
+	_before = _now
+	_now = car.global_transform
+	if _moving:
+		return
+	WorldOrigin.follow(_now.origin)
+	# no ground there yet: wait for it instead of falling through
+	car.freeze = not world.ready_at(car.global_position) or menu.visible
+	if not car.freeze:
+		_remember(dt)
+
+
+func _remember(dt: float) -> void:
+	_safe_in -= dt
+	var up := car.global_basis.y.y
+	if _safe_in <= 0.0 and up > 0.9 and car.wheels.all(func(w: Tyre) -> bool: return w.contact):
+		_safe_in = 1.0
+		var p := car.global_position
+		_safe = {"tile": WorldOrigin.tile_at(p), "p": WorldOrigin.local_at(p), "yaw": car.global_rotation.y}
+
+
+func _process(dt: float) -> void:
+	# drawn between the last two physics steps, so any frame rate looks smooth
+	var t := _before.interpolate_with(_now, Engine.get_physics_interpolation_fraction())
+	body.global_transform = t
+	body.pose(car)
+	camera.follow(t, car.linear_velocity, dt, Input.is_action_pressed("look_back"), get_world_3d().direct_space_state,
+			car.get_rid())
+	if not _moving:
+		world.focus = _now.origin
+	world.velocity = car.linear_velocity
+	hud.update(car, world)
+	if option("drive") == "":
+		car.gas = Input.get_action_strength("gas")
+		car.brake = Input.get_action_strength("brake")
+		car.handbrake = Input.get_action_strength("handbrake")
+		var s := Input.get_action_strength("right") - Input.get_action_strength("left")
+		car.steer = signf(s) * pow(absf(s), 1.4)      # finer near the middle of a stick
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed("menu"):
+		menu.toggle()
+	elif menu.visible:
+		return
+	elif e.is_action_pressed("camera"):
+		camera.mode = (camera.mode + 1) % 3
+		hud.message(ChaseCamera.NAMES[camera.mode])
+	elif e.is_action_pressed("reset") and _safe:
+		jump_to(_safe)
+	elif e.is_action_pressed("gearbox"):
+		car.engine.automatic = not car.engine.automatic
+		hud.message("Cambio automatico" if car.engine.automatic else "Cambio manuale")
+	elif e.is_action_pressed("shift_up"):
+		car.engine.shift_to(car.engine.gear + 1)
+	elif e.is_action_pressed("shift_down"):
+		car.engine.shift_to(car.engine.gear - 1)
