@@ -19,6 +19,42 @@ One section per part, so that threads working side by side do not collide.
 - `HeightMapShape3D` in Jolt works at 257 x 257 with a uniform scale of 1.5.
 - `WorldBoundaryShape3D` in Jolt is finite: a car driven for a minute falls off it.
 - Two packages whose tiles overlap draw on top of each other: test zones need tiles of their own.
+- **Road textures that flicker while driving** had two causes, both invisible in a still picture (the camera moved by
+  2 mm a frame: 0.05 % of the pixels jump). (1) The see-through road wear (blotches, patches, seams, tracks) had one
+  common `decal_order`, so the renderer sorted it by distance and the order changed while turning: 1.8 % of the pixels
+  change, up to 85 of 255 levels; with an order of its own for each kind, 0.004 % (`tests/flicker.tscn -- --order`).
+  (2) The coarse terrain far away came up through the road: at a vertex every 6 m (from 300 m) over 9.7 % of the road
+  surface, every 12 m 26.7 %. The coarse levels are now lowered where they would cover the exact ground (`_drops` in
+  `build_pack.gd`): 0.01 %. The first test, the camera moving 4 cm a frame, showed 27 % "flicker" that was only the
+  texture passing by: move less than a pixel.
+- **The far view's quadtree took 40-60 ms in the frame where the car enters another tile** (three kinds, 3,600 cells, in
+  GDScript, on the cloud's CPU). A worker works it out from copies and the main thread only takes over the changes: the longest
+  frame of `tests/far_test.tscn` went from 66 to 15 ms. While the worker thinks no far cell may be added or let go, or its
+  plan speaks of cells that are gone.
+- A new `class_name` is unknown to `godot res://scene` until `godot --headless --import` has run once ("Could not resolve
+  external class member").
+
+## Cars and sound (godot/game/car, godot/game/audio)
+
+- **A class that a `--script` test uses must not name an autoload, not even through another class**: `Car` read a constant of
+  `NearSolids`, which uses `WorldOrigin`, and flat_test printed compile errors. The collision layers are in `car.gd` for that.
+- `_set` is a virtual method of every Object: a helper with that name does not compile ("signature doesn't match the parent").
+- A test scene whose script fails to parse never quits: always run Godot under `timeout`.
+- The help with the counter-steering measured the slide at the centre of mass, which in a tight clean bend moves sideways too: the
+  wheels turned by themselves. Measured at the rear axle it is zero in a clean bend.
+- The clutch bit at 1,300 rpm with the gas down, where a turbo gives nothing: 0-100 in 6.2 s with 300 hp. It now holds
+  more revs the more gas there is (5.0 s).
+- Contact impulses: a wall touches the box in several points and each has a part of the blow; add them up.
+- Sound loops: made with whole engine cycles and filtered in the frequency domain, so the end is the beginning. The Ogg has 0.1 s
+  of the end before the start, and Godot loops from there (`loop_offset`), away from the unsettled first block of the codec.
+- The first exhaust loops were nearly a sine (99 % of the energy in the firing frequency, peak only 1.8 times the rms): the pulse
+  was too round. A steep front (0.07 ms) and a silencer that closes later gave them overtones.
+- All sounds are loaded when the game starts, because a `load()` during the map's threaded loading can wait for ever.
+- Headless Godot mixes audio: `AudioEffectRecord` on the Master bus gives a WAV to measure (tests/sound_test.gd). Levels
+  and spectra were checked that way; only a person can say whether it sounds good.
+- With a real-time clock the audio of a `--fixed-fps` run is wrong: run sound tests without it.
+- drive_test's driver follows the asphalt blindly: after any change of the car it may hit a wall that it missed before (Magliaso,
+  29 s). It now prints what it hits; look there before blaming the physics.
 
 ## Sky, light and water (godot/game/world/daylight.gd, graphics.gd, night_lights.gd, shaders/sky, water)
 

@@ -5,6 +5,7 @@ render_mode cull_disabled, specular_schlick_ggx;
 // jumps only by whole tiles of 384 m (world_origin.gd): the jump cannot be seen.
 
 global uniform sampler2D wave_normals : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+global uniform vec4 day_light : source_color;                // of the sun and the sky on level ground; a: strength
 global uniform float wave_clock;             // seconds, starts again every 384 s
 
 uniform sampler2D screen : hint_screen_texture, filter_linear, repeat_disable;
@@ -96,8 +97,9 @@ void fragment() {
 
 	// a thin line of foam where the water ends
 	float foam = river ? 0.0 : smoothstep(0.10, 0.0, thick * abs(dot(v, up)) + abs(s.x) * 0.3) * 0.25;
-	ALBEDO = mix(tint.rgb * (vec3(1.0) - left), vec3(0.75), foam);
-	EMISSION = seen * left * (1.0 - f) * (1.0 - foam);
+	// light goes sideways under water: a shadow on it is only half a shadow
+	ALBEDO = mix(tint.rgb * (vec3(1.0) - left) * 0.45, vec3(0.75), foam);
+	EMISSION = seen * left * (1.0 - f) * (1.0 - foam) + tint.rgb * (vec3(1.0) - left) * day_light.rgb * day_light.a * 0.55;
 	ROUGHNESS = mix(0.04, 0.22, smoothstep(60.0, 1500.0, dist));
 	SPECULAR = 0.26;                         // 2 %
 	METALLIC = 0.0;

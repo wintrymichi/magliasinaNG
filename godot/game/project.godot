@@ -13,6 +13,7 @@ config/features=PackedStringArray("4.8", "Forward Plus")
 WorldOrigin="*res://world/world_origin.gd"
 Controls="*res://ui/controls.gd"
 Graphics="*res://world/graphics.gd"
+Sound="*res://audio/sound.gd"
 
 [display]
 
@@ -36,6 +37,10 @@ sky_clouds={
 wave_normals={
 "type": "sampler2D",
 "value": ""
+}
+day_light={
+"type": "color",
+"value": Color(1, 1, 1, 1)
 }
 lamps={
 "type": "float",

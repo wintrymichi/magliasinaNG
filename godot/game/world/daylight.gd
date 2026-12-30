@@ -162,6 +162,9 @@ func _apply_hour() -> void:
 	sun.light_energy = top * dim
 	sun.visible = top > 0.002
 	sun.basis = Basis.looking_at(-dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.FORWARD)
+	var level := tone.linear_to_srgb()
+	level.a = top * dim * maxf(dir.y, 0.0) + 0.35 * smoothstep(-0.1, 0.4, s.y) + 0.01
+	RenderingServer.global_shader_parameter_set("day_light", level)
 	sky_mat.set_shader_parameter("sun_dir", s)
 	sky_mat.set_shader_parameter("moon_dir", moon)
 	sky_mat.set_shader_parameter("sun_power", SUN_POWER)

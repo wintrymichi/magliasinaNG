@@ -10,6 +10,9 @@ var body := CarBody.new()
 var camera := ChaseCamera.new()
 var daylight := Daylight.new()
 var night_lights := NightLights.new()
+var solids: NearSolids
+var car_sound: CarSound
+var world_sound: WorldSound
 var hud: Hud
 var testing := false                    # the inputs come from a test
 var menu: ControlsMenu
@@ -36,6 +39,14 @@ func _ready() -> void:
 	daylight.lamps_changed.connect(night_lights.set_on)
 	add_child(world)
 	add_child(car)
+	solids = NearSolids.new(world, car)
+	add_child(solids)
+	car_sound = CarSound.new(car)
+	car_sound.ground_of = world.ground_name
+	body.add_child(car_sound)
+	world_sound = WorldSound.new(world, solids)
+	add_child(world_sound)
+	add_child(Rumble.new(car))
 	add_child(body)
 	add_child(camera)
 	add_child(night_lights)
@@ -58,6 +69,7 @@ func _ready() -> void:
 		car.freeze = true
 		return
 	menu.set_spawns(world.index.spawns)
+	await ShaderWarmup.run(self)
 	jump_to.call_deferred(_find_spawn(option("spawn", "magliaso_paese")))
 	if option("shot") != "":
 		await ready_to_drive
@@ -102,6 +114,7 @@ func jump_to(place: Dictionary) -> void:
 	_safe = {"tile": WorldOrigin.tile_at(at), "p": WorldOrigin.local_at(at), "yaw": place.yaw}
 	camera.snap(_now)
 	_moving = false
+	car_sound.start()
 	ready_to_drive.emit()
 
 
@@ -152,11 +165,15 @@ func _process(dt: float) -> void:
 		world.focus = _now.origin
 	world.velocity = car.linear_velocity
 	hud.update(car, world)
+	Sound.hush(_moving or menu.visible)
+	Sound.place(1.0 if camera.mode == 2 else 0.0, world_sound.update(camera.global_position, car.linear_velocity.length(), dt), dt)
 	if not testing:
 		car.gas = Input.get_action_strength("gas")
 		car.brake = Input.get_action_strength("brake")
 		car.handbrake = Input.get_action_strength("handbrake")
 		var s := Input.get_action_strength("right") - Input.get_action_strength("left")
+		car_sound.horn(Input.is_action_pressed("horn"))
+		car_sound.handbrake(car.handbrake > 0.5)
 		car.steer = signf(s) * pow(absf(s), 1.4)      # finer near the middle of a stick
 
 
@@ -174,6 +191,20 @@ func _unhandled_input(e: InputEvent) -> void:
 		car.engine.automatic = not car.engine.automatic
 		hud.message("Cambio automatico" if car.engine.automatic else "Cambio manuale")
 	elif e.is_action_pressed("shift_up"):
-		car.engine.shift_to(car.engine.gear + 1)
+		car.engine.shift_by(1, car.shaft())
 	elif e.is_action_pressed("shift_down"):
-		car.engine.shift_to(car.engine.gear - 1)
+		if not car.engine.shift_by(-1, car.shaft()) and car.engine.gear > 1:
+			hud.message("Troppo veloce per quella marcia")
+	elif e.is_action_pressed("assists"):
+		car.assists = not car.assists
+		hud.message("Aiuti alla guida: " + ("ABS, trazione e stabilità" if car.assists else "spenti"))
+	elif e.is_action_pressed("next_car"):
+		next_car()
+
+
+func next_car() -> void:
+	var all := CarSpec.all()
+	var i := all.find_custom(func(s: CarSpec) -> bool: return s.name == car.spec.name)
+	car.fit(all[(i + 1) % all.size()])
+	body.repaint(car.spec.paint)
+	hud.message(car.spec.name)
