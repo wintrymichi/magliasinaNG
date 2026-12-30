@@ -54,10 +54,16 @@ One section per part, so that threads working side by side do not collide.
 - The clutch bit at 1,300 rpm with the gas down, where a turbo gives nothing: 0-100 in 6.2 s with 300 hp. It now holds
   more revs the more gas there is (5.0 s).
 - Contact impulses: a wall touches the box in several points and each has a part of the blow; add them up.
-- Sound loops: made with whole engine cycles and filtered in the frequency domain, so the end is the beginning. The Ogg has 0.1 s
-  of the end before the start, and Godot loops from there (`loop_offset`), away from the unsettled first block of the codec.
-- The first exhaust loops were nearly a sine (99 % of the energy in the firing frequency, peak only 1.8 times the rms): the pulse
-  was too round. A steep front (0.07 ms) and a silencer that closes later gave them overtones.
+- **Sounds made by code sound like a robot** (michi, 30.12.2026, about all of them): measures of levels and spectra said that they were
+  fine. Only recordings now, `audio/make_sounds.py`; do not go back to synthesis, also not for a missing sound: leave it out.
+- Nobody records an engine at one steady speed. A short loop out of a pull repeats every few tenths of a second and buzzes: the loops
+  are 3.6 s of pieces in random order, each stretched to the same rpm and laid on the waves of the one before.
+- Pieces of several takes side by side flicker in colour (another microphone place, a cut in the video): `even()` gives all the same tone.
+- Many videos have music under them: the rpm tracker then "finds" an engine that stands still on the notes of a scale (1,230, 1,460, 1,640 rpm).
+  Look at the spectrogram before using a stretch.
+- Wikimedia Commons answers 429 after a few quick downloads: `fetch.py` waits 25 s between files and respects Retry-After.
+- Every loop file has 0.1 s of its end before its start, and Godot loops from there (`loop_offset`), away from the unsettled first
+  block of the codec.
 - All sounds are loaded when the game starts, because a `load()` during the map's threaded loading can wait for ever.
 - Headless Godot mixes audio: `AudioEffectRecord` on the Master bus gives a WAV to measure (tests/sound_test.gd). Levels
   and spectra were checked that way; only a person can say whether it sounds good.

@@ -3,6 +3,8 @@ extends Node3D
 ## All that is heard of the car. It hangs on the drawn car, so a move of the origin cannot be heard.
 
 const TAIL := Vector3(0.45, 0.30, 2.0)
+## The engine loops were recorded behind cars or in them: engine and exhaust together, so they have one place.
+const ENGINE := Vector3(0, 0.5, 1.2)
 const BONNET := Vector3(0, 0.75, -1.4)
 const ROLL := {"ASPHALT": "asphalt", "ASPHALT_OLD": "asphalt", "CONCRETE": "asphalt", "default": "asphalt", "METAL": "asphalt",
 		"PLASTIC": "asphalt", "WOOD": "asphalt", "GLASS": "asphalt", "COBBLESTONE": "cobble", "GRAVEL": "gravel", "ROCK": "gravel"}
@@ -14,7 +16,7 @@ const SILENT := 0.0005
 var car: Car
 var ground_of := Callable()
 var _engine: CarEngine = null
-var _layers: Array[Dictionary] = []      # {rpm, exhaust_on, exhaust_off, bay_on, bay_off}
+var _layers: Array[Dictionary] = []      # {rpm, on, off}
 var _loops := {}                         # name -> player
 var _shots: Array[AudioStreamPlayer3D] = []
 var _next_shot := 0
@@ -38,13 +40,12 @@ func _init(c: Car) -> void:
 func _ready() -> void:
 	for k in ["asphalt", "cobble", "gravel", "grass"]:
 		_loop("roll_" + k, Vector3(0, 0.2, 0.2), "Strada")
+	_loop("roll_cabin", Vector3(0, 0.4, 0), "Cabina")
 	_loop("skid_asphalt", Vector3(0, 0.1, -1.3), "Strada", "skid_front")
 	_loop("skid_asphalt", Vector3(0, 0.1, 1.3), "Strada", "skid_rear")
 	_loop("skid_gravel", Vector3(0, 0.1, 0), "Strada")
 	_loop("wind", Vector3(0, 1.2, -0.3), "Strada")
 	_loop("scrape", Vector3(0, 0.5, 0), "Strada")
-	_loop("turbo", BONNET, "Motore")
-	_loop("whine", Vector3(0, 0.4, -0.9), "Motore")
 	_loop("horn", BONNET, "Strada")
 	for i in 12:
 		_shots.append(_player(Vector3.ZERO, "Strada"))
@@ -94,11 +95,10 @@ func _fit() -> void:
 	_engine.shifted.connect(_on_shifted)
 	for r: Dictionary in Sound.loops[car.spec.sound]:
 		var l := {"rpm": r.rpm}
-		for part: Array in [["exhaust", TAIL], ["bay", BONNET]]:
-			for on in ["on", "off"]:
-				var p := _player(part[1], "Motore")
-				p.stream = Sound.stream("%s_%s_%s" % [r.file, part[0], on], true)
-				l["%s_%s" % [part[0], on]] = p
+		for foot in ["on", "off"]:
+			var p := _player(ENGINE, "Motore")
+			p.stream = Sound.stream("%s_%s" % [r.file, foot], true)
+			l[foot] = p
 		_layers.append(l)
 
 
@@ -140,7 +140,7 @@ func _process(dt: float) -> void:
 	_play_engine(dt)
 	_play_tyres(dt)
 	var v := car.linear_velocity.length()
-	_voice(_loops.wind, 0.95 * pow(clampf(v / 55.0, 0.0, 1.3), 1.9), 0.65 + v / 75.0)
+	_voice(_loops.wind, 0.7 * pow(clampf(v / 55.0, 0.0, 1.3), 1.9), 0.65 + v / 75.0)
 
 
 func _play_engine(dt: float) -> void:
@@ -151,9 +151,8 @@ func _play_engine(dt: float) -> void:
 	var turn := clampf(_rpm / s.limit, 0.0, 1.1)
 	var master := smoothstep(0.62, 0.9, _start) if _started else 0.0
 	var on := smoothstep(-0.05, 0.55, _load)
-	# how loud the two halves are: the exhaust grows with the revs and the load, the bonnet much less
-	var ex := (0.20 + 0.62 * pow(turn, 1.1)) * lerpf(0.42, 1.0, on) * master
-	var bay := (0.17 + 0.34 * turn) * lerpf(0.65, 1.0, on) * master
+	# all loops are equally loud: an engine is louder with the revs and much louder when it pulls
+	var loud := (0.55 + 1.15 * pow(turn, 1.1)) * lerpf(0.5, 1.0, on) * master
 	var n := _layers.size()
 	var i := 0
 	while i < n - 2 and _rpm > _layers[i + 1].rpm:
@@ -163,19 +162,10 @@ func _play_engine(dt: float) -> void:
 		var l := _layers[k]
 		var g := cos(t * PI / 2) if k == i else (sin(t * PI / 2) if k == i + 1 else 0.0)
 		var pitch: float = _rpm / l.rpm
-		_voice(l.exhaust_on, g * ex * sqrt(on), pitch)
-		_voice(l.exhaust_off, g * ex * sqrt(1.0 - on), pitch)
-		_voice(l.bay_on, g * bay * sqrt(on), pitch)
-		_voice(l.bay_off, g * bay * sqrt(1.0 - on), pitch)
+		_voice(l.on, g * loud * sqrt(on), pitch)
+		_voice(l.off, g * loud * sqrt(1.0 - on), pitch)
 
 	var gas := e.throttle
-	if s.turbo > 0.0:
-		var fast := e.boost * (0.4 + 0.6 * turn)
-		_voice(_loops.turbo, 0.075 * s.turbo * 2.0 * pow(fast, 1.6) * master, 0.45 + 0.75 * fast)
-		if _gas > 0.5 and gas < 0.25 and e.boost > 0.45:
-			shot("blowoff_flutter" if s.turbo > 0.5 else "blowoff_soft", BONNET, 0.45 * e.boost * s.turbo * 1.6, 1.0, "Motore")
-	else:
-		_voice(_loops.turbo, 0.0)
 	# fuel that burns in the pipe when the foot leaves the gas at high revs
 	if _gas > 0.6 and gas < 0.2 and turn > 0.6:
 		_pops = {"i5": 0.9, "i6": 0.45}.get(s.sound, 0.0)
@@ -184,8 +174,6 @@ func _play_engine(dt: float) -> void:
 		_pops -= dt
 		if randf() < dt * 13.0:
 			shot(_any("pop"), TAIL, randf_range(0.25, 0.7), 1.0, "Motore")
-	var gears := absf(car.speed) * (2.3 if e.gear < 0 else 1.0)
-	_voice(_loops.whine, clampf(gears / 40.0, 0.0, 1.0) * (0.10 if e.gear < 0 else 0.022 + 0.02 * absf(_load)), 0.12 + gears / 26.0)
 
 
 func _play_tyres(_dt: float) -> void:
@@ -208,7 +196,9 @@ func _play_tyres(_dt: float) -> void:
 		else:
 			skid[2] += a
 	var loud := pow(clampf(v / 38.0, 0.0, 1.4), 1.15)
-	_voice(_loops.roll_asphalt, roll.asphalt * 0.62 * loud, 0.55 + v / 45.0)
+	_voice(_loops.roll_asphalt, roll.asphalt * 0.45 * loud, 0.55 + v / 45.0)
+	# what the cabin hums with is only heard from inside
+	_voice(_loops.roll_cabin, clampf(roll.asphalt + roll.cobble + roll.gravel + roll.grass, 0.0, 1.3) * 1.5 * loud * Sound.inside_now, 0.7 + v / 60.0)
 	_voice(_loops.roll_cobble, roll.cobble * 0.9 * clampf(v / 14.0, 0.0, 1.2), 0.25 + v / 12.0)
 	_voice(_loops.roll_gravel, roll.gravel * 0.95 * clampf(v / 14.0, 0.0, 1.2), 0.6 + v / 40.0)
 	_voice(_loops.roll_grass, roll.grass * 0.75 * clampf(v / 16.0, 0.0, 1.2), 0.6 + v / 40.0)
@@ -236,9 +226,10 @@ func _physics_process(dt: float) -> void:
 		var loud := clampf(pow(h / 7.0, 0.6), 0.0, 1.3)
 		var stuff := _stuff()
 		if stuff != "leaves":
-			shot(_any("hit_metal"), at, loud * (0.45 if stuff == "thump" else 0.95), lerpf(1.25, 0.85, clampf(h / 9.0, 0.0, 1.0)))
-		if stuff != "metal":
-			shot(_any("hit_" + stuff), at, loud, lerpf(1.1, 0.9, clampf(h / 9.0, 0.0, 1.0)))
+			shot(_any("hit_body"), at, loud * (0.45 if stuff == "thump" else 0.95), lerpf(1.25, 0.85, clampf(h / 9.0, 0.0, 1.0)))
+		shot(_any("hit_" + stuff), at, loud, lerpf(1.1, 0.9, clampf(h / 9.0, 0.0, 1.0)))
+		if h > 3.0:
+			shot(_any("hit_thump"), at, loud, 0.8)
 		if h > 5.0:
 			shot(_any("hit_glass"), at, 0.5 * loud)
 	_scrape = lerpf(_scrape, clampf(car.scrape / 9.0, 0.0, 1.0) if car.hit > 0.0 else 0.0, minf(dt * 14.0, 1.0))

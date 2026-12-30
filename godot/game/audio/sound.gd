@@ -1,8 +1,9 @@
 extends Node
-## Volumes, buses and the sound files (autoload Sound). All files are made by make_sounds.py.
+## Volumes, buses and the sound files (autoload Sound). All files are cut out of recordings by make_sounds.py.
 ##
 ##   Master (limiter) <- Mondo (muffled inside the car, echo in tunnels) <- Motore, Strada, Ambiente
 ##                    <- Menu
+##                    <- Cabina (recorded inside a car, so not muffled again; follows the volume of Strada)
 ##
 ## --mute=1 on the command line: no sound at all, for tests on a player's PC.
 
@@ -20,7 +21,7 @@ var loops := {}                          ## engine -> [{file, rpm}]
 var _files := {}
 var _volume := {}
 var _ui := AudioStreamPlayer.new()
-var _inside := 0.0
+var inside_now := 0.0                    ## 0 outside the car, 1 in it
 var _echo := 0.0
 var _hush := 1.0
 var _hush_to := 1.0
@@ -30,7 +31,7 @@ var _reverb := AudioEffectReverb.new()
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for b: Array in [["Mondo", "Master"], ["Motore", "Mondo"], ["Strada", "Mondo"], ["Ambiente", "Mondo"], ["Menu", "Master"]]:
+	for b: Array in [["Mondo", "Master"], ["Motore", "Mondo"], ["Strada", "Mondo"], ["Ambiente", "Mondo"], ["Menu", "Master"], ["Cabina", "Master"]]:
 		var i := AudioServer.bus_count
 		AudioServer.add_bus(i)
 		AudioServer.set_bus_name(i, b[0])
@@ -87,6 +88,8 @@ func set_volume(key: String, v: float) -> void:
 func _apply(key: String) -> void:
 	# the ear hears a square as even steps
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(BUSES[key][1]), linear_to_db(maxf(pow(_volume[key], 2.0) * 1.5, 0.00001)))
+	if key == "strada":
+		AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Cabina"), linear_to_db(maxf(pow(_volume[key], 2.0) * 1.5 * _hush, 0.00001)))
 
 
 ## The sound of a button: "hover", "click" or "back".
@@ -116,11 +119,11 @@ func count(file: String) -> int:
 ## Where the listener is: `inside` the car (0 or 1), `echo` 0 in the open ... 1 in a tunnel.
 func place(inside: float, echo: float, dt: float) -> void:
 	var world := AudioServer.get_bus_index("Mondo")
-	_inside = move_toward(_inside, inside, dt * 6.0)
+	inside_now = move_toward(inside_now, inside, dt * 6.0)
 	_echo = move_toward(_echo, echo, dt * 2.5)
-	_low.cutoff_hz = 20000.0 * pow(1500.0 / 20000.0, _inside)
-	AudioServer.set_bus_effect_enabled(world, 0, _inside > 0.01)
-	_reverb.wet = 0.42 * _echo * (1.0 - 0.6 * _inside)
+	_low.cutoff_hz = 20000.0 * pow(1500.0 / 20000.0, inside_now)
+	AudioServer.set_bus_effect_enabled(world, 0, inside_now > 0.01)
+	_reverb.wet = 0.42 * _echo * (1.0 - 0.6 * inside_now)
 	_reverb.dry = 1.0 - 0.15 * _echo
 	AudioServer.set_bus_effect_enabled(world, 1, _echo > 0.02)
 
@@ -131,5 +134,7 @@ func hush(on: bool) -> void:
 
 
 func _process(dt: float) -> void:
-	_hush = move_toward(_hush, _hush_to, minf(dt, 0.1) * 3.0)
+	if _hush != _hush_to:
+		_hush = move_toward(_hush, _hush_to, minf(dt, 0.1) * 3.0)
+		_apply("strada")
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Mondo"), linear_to_db(maxf(_hush, 0.00001)))
