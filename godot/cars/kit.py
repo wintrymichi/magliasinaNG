@@ -730,15 +730,15 @@ def whole(skin, steering, wheel, calipers, hinges):
 
 
 def badge(mesh, f, at, r=.036):
-    """A plain round sign, ours: no maker's."""
+    """Two peaks on a hexagon, ours: no maker's."""
     n = unit(c.gradient(f, np.asarray(at, float)[None]))[0]
     m = Mesh()
-    c.lathe("chrome", [(-.004, r), (.003, r), (.0045, r * .92), (.003, r * .84)], 24, m, 40)
-    c.lathe("gloss", [(.003, r * .84), (.0045, r * .45), (.005, 0)], 20, m, 60)
-    a = np.arange(3) * 2 * np.pi / 3
-    P = np.concatenate([[[.0062, 0, 0]], np.column_stack([np.full(3, .0052), np.cos(a) * r * .6, np.sin(a) * r * .6])])
-    N = np.tile([1.0, 0, 0], (4, 1))
-    m.add("chrome", P, N, c.orient(P, N, np.array([[0, 1, 2], [0, 2, 3], [0, 3, 1]])))
+    c.lathe("chrome", [(-.004, r), (.003, r), (.0045, r * .93), (.003, r * .86)], 6, m, 10)
+    c.lathe("gloss", [(.003, r * .86), (.0045, r * .5), (.005, 0)], 6, m, 40)
+    peaks = np.array([[-.62, -.36], [-.24, .30], [-.02, -.02], [.24, .52], [.62, -.36]]) * r
+    P = np.column_stack([np.full(5, .0060), peaks[:, 1], peaks[:, 0]])
+    N = np.tile([1.0, 0, 0], (5, 1))
+    m.add("chrome", P, N, c.orient(P, N, np.array([[0, 1, 2], [0, 2, 4], [2, 3, 4]])))
     mesh.merge(m, np.stack([n, np.cross([1.0, 0, 0], n) * -1, [-1.0, 0, 0]], 1), at)
 
 

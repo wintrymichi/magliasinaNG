@@ -44,7 +44,7 @@ player's PC).
 | `world/shader_warmup.gd` | Draws one thing with every shader before the map loads: a new shader must be in its list |
 | `world/night_lights.gd` | Street lamps (a fixed number of real lights near the car, bright points beyond) and headlights |
 | `shaders/water.gdshader` | Lakes and rivers: depth, mirror, waves |
-| `car/` | Ray suspension with six rays a wheel, brush tyres with a relaxation length, small bumps by ground type, engine with turbo lag, clutch, gearbox, stability control, gamepad vibration (`rumble.gd`), the model (made in code, CC0). The numbers of the three cars are in `car_spec.gd` |
+| `car/` | Ray suspension with six rays a wheel, brush tyres with a relaxation length, small bumps by ground type, engine with turbo lag, clutch, gearbox, stability control, gamepad vibration (`rumble.gd`), and `car_body.gd`, which shows the model. The numbers of the three cars are in `car_spec.gd` |
 | `world/near_solids.gd` | Collision of trees, lamps, rails and rocks round the car; bins, chairs and the like can be thrown about |
 | `audio/sound.gd` | Autoload `Sound`: volumes (kept in `user://sound.cfg`), buses, menu sounds, `Sound.hour` (birds or crickets) |
 | `audio/car_sound.gd`, `audio/world_sound.gd` | What is heard of the car, and round it: woods, towns, water, mountains, tunnels, from what the map has loaded |
@@ -52,6 +52,7 @@ player's PC).
 | `bin/engine_sim.*` | The engine's sound, simulated while you drive: GDExtension made from `godot/engine_sim` (firing-order, MIT). The `.dll` must lie beside the exe; the Windows export puts it there |
 | `audio/CREDITS.md`, `audio/source/` | Authors and licences; `fetch.py` downloads the recordings on GitHub (`godot_sounds.yml`) into the draft release `godot-recordings` |
 | `tools/pack_textures.gd` | The textures all zones share, in packs of their own (`build_pack.gd --textures-apart`) |
+| `car/models/`, `car/car_materials.gd` | The cars' models, made by the scripts in `godot/cars` (ours, no brand, no foreign textures): never edit them by hand. Part names are those of the damage; every material name is a row of the table in `car_materials.gd`. The normal maps hold what the triangles leave out of the true surface, so keep their scale. `tests/car_look.gd` and `tests/car_place.tscn` take pictures |
 | `car/car_damage.gd`, `car/car_cage.gd`, `shaders/car_bent*` | Damage: a cage of 9 x 6 x 17 points round the car takes the blows and bends every mesh in the vertex shader; parts with known names (`bonnet`, `door_fl`, `headlight_l`...: `PARTS`, `LAMPS`, `PANES`) get loose, fall off or break; steering, tyres and engine suffer. `Car.struck` tells what was hit, `Car.give_back()` is for things that break. A reset repairs all |
 | `car/driving.gd` | The player's choices for gearbox, clutch, each aid and the drift mode (autoload `Driving`, saved in `user://driving.cfg`). `Driving.apply(car)` puts them on a car |
 | `ui/game_menu.gd` | The menu, at the start and in a pause; mouse, keyboard and gamepad. Its pages are made from the autoloads: `Controls.ACTIONS`, `Settings.OPTIONS`, and `Sound.VOLUMES`, `Graphics.OPTIONS` and `Driving.OPTIONS` (gearbox and assists; a 4th entry of a row is its explanation) when there |
