@@ -48,6 +48,9 @@ func _count(kind: String) -> Vector2i:
 			for y in 1 << int(j.level):
 				for x in 1 << int(j.level):
 					var t: Vector2i = j.at + Vector2i(x, y)
+					var cut: Variant = w.index.far.nodes[k].get_instance_shader_parameter("covered")
+					if j.level == 2 and cut != null and int(cut) >> (x + 4 * y) & 1:
+						continue
 					n[t] = n.get(t, 0) + 1
 	for t: Vector2i in w.index.tiles:
 		var r := w._real(kind, t)
