@@ -1,8 +1,9 @@
 """Catalogue and download of the CC0 assets of Poly Haven and ambientCG. Runs in godot_assets.yml: the cloud container cannot reach them.
 
-    python shared/assets/fetch.py OUT
+    python shared/assets/fetch.py OUT                  on GitHub
+    python shared/assets/fetch.py --release DIR        elsewhere: the files of cc0.json from the draft release, checked by sha256
 
-reads shared/assets/fetch.json: "catalogue" (what to look for: OUT/catalogue.json and one picture of the most used results per
+The first reads shared/assets/fetch.json: "catalogue" (what to look for: OUT/catalogue.json and one picture of the most used results per
 line) and "download" (what to take: OUT/<name>.zip with the original files, sizes and sha256 in OUT/downloads.json).
 Both sites publish everything under CC0 1.0. Only names in fetch.json are taken, only from the hosts in HOSTS.
 """
@@ -10,6 +11,7 @@ import hashlib
 import io
 import json
 import os
+import subprocess
 import sys
 import time
 import urllib.error
@@ -121,6 +123,35 @@ def download(q, out):
     return {**q, "file": name, "bytes": len(b), "sha256": hashlib.sha256(b).hexdigest(), "licence": "CC0-1.0"}
 
 
+def from_release(out, repo="wintrymichi/magliasinang", tag="godot-free-assets"):
+    """A draft release answers only to an account of the repository: through gh."""
+    with open(os.path.join(HERE, "cc0.json"), encoding="utf-8") as f:
+        want = {v["file"]: v["sha256"] for v in json.load(f).values()}
+    os.makedirs(out, exist_ok=True)
+
+    def gh(*a):
+        return subprocess.run(["gh", "api", *a], capture_output=True, check=True).stdout
+    for page in range(1, 11):
+        rel = json.loads(gh(f"repos/{repo}/releases?per_page=100&page={page}"))
+        hit = next((r for r in rel if r["tag_name"] == tag), None)
+        if hit or not rel:
+            break
+    if not hit:
+        raise SystemExit(f"no release {tag}")
+    ids = {a["name"]: a["id"] for a in hit["assets"]}
+    for name, sha in want.items():
+        path = os.path.join(out, name)
+        if os.path.exists(path) and hashlib.sha256(open(path, "rb").read()).hexdigest() == sha:
+            continue
+        b = gh("-H", "Accept: application/octet-stream", f"repos/{repo}/releases/assets/{ids[name]}")
+        if hashlib.sha256(b).hexdigest() != sha:
+            raise SystemExit(f"{name}: not the file of cc0.json")
+        with open(path, "wb") as f:
+            f.write(b)
+    print(f"{len(want)} files in {out}")
+    return 0
+
+
 def main(out):
     with open(os.path.join(HERE, "fetch.json"), encoding="utf-8") as f:
         want = json.load(f)
@@ -157,4 +188,4 @@ def main(out):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1]))
+    sys.exit(from_release(sys.argv[2]) if sys.argv[1] == "--release" else main(sys.argv[1]))

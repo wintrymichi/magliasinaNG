@@ -119,6 +119,29 @@ def test_the_real_map():
         assert name in amap["materials"]
 
 
+def test_cc0_files_are_known():
+    """Every photo of make.py is in cc0.json with its hash and in the credits; the map names the asset it comes from."""
+    pytest.importorskip("scipy")
+    pytest.importorskip("pyproj")
+    import make
+    with open(check.CREDITS, encoding="utf-8") as f:
+        credits = f.read()
+    assert {v[0] for v in make.PHOTOS.values()} == set(make.CC0)
+    for v in make.CC0.values():
+        assert re.fullmatch(r"[0-9a-f]{64}", v["sha256"]) and v["licence"] == "CC0-1.0" and v["author"] and v["source"] in credits
+    for m in check.load(check.MAP)["materials"].values():
+        name = re.sub(r"^textures/|_albedo\.png$", "", m.get("albedo") or "")
+        if name in make.PHOTOS:
+            assert m["source"].startswith(make.CC0[make.PHOTOS[name][0]]["source"])
+
+
+def test_fetch_stays_on_its_hosts():
+    import fetch
+    assert fetch.allowed("https://dl.polyhaven.org/file/x.jpg") and fetch.allowed("https://ambientcg.com/get?file=x.zip")
+    for u in ("http://polyhaven.com/x", "https://polyhaven.com.evil.net/x", "https://evilpolyhaven.com/x", "file:///etc/passwd"):
+        assert not fetch.allowed(u)
+
+
 def test_writers_of_cleared_textures_read_no_new_picture():
     """A writer that starts to open a picture must be looked at again before its textures go into the Godot package."""
     found = collections.Counter()

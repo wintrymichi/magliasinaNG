@@ -1,8 +1,9 @@
-"""Draws the free replacements of the game's textures and shapes for the Godot map: nothing here reads a file of the
-game, a photograph or a downloaded asset. The textures come from numpy (most of them from the pipeline's own drawing
-functions), the shapes from boxes, tubes and leaf cards of the right size.
+"""Makes the free replacements of the game's textures and shapes for the Godot map: nothing here reads a file of the game.
+The surfaces in PHOTOS come from CC0 textures of ambientCG and Poly Haven (shared/assets/cc0.json), the other textures from numpy (most
+of them from the pipeline's own drawing functions), the shapes from boxes, tubes and leaf cards of the right size.
 
-    python shared/assets/make.py OUT [--only NAME ...]
+    python shared/assets/fetch.py --release CC0            the CC0 files, from the draft release godot-free-assets (needs gh)
+    python shared/assets/make.py OUT --cc0 CC0 [--only NAME ...]
 
 writes OUT/textures/*.png and OUT/meshes/*.tdm (format: godot/FORMAT.md, "mesh/<mesh id>.tdm"). shared/asset_map.json
 names these files relative to OUT. The same code writes the same bytes: OUT can be thrown away and drawn again.
@@ -10,18 +11,20 @@ Needs numpy, scipy, pillow and pyproj. Sizes: beamng/dati/asset_bounds.json, roc
 replaced, so that a placement's scale gives the same height as in the game).
 """
 import argparse
+import hashlib
+import io
 import json
 import math
 import os
 import shutil
 import sys
 import tempfile
+import zipfile
 import zlib
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import gaussian_filter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -31,7 +34,6 @@ os.environ.setdefault("MAGLIASO_ROOT", os.path.join(tempfile.gettempdir(), "godo
 import bld_textures as bt            # noqa: E402  (noise, normal maps: numpy only)
 import render3d_models as rm         # noqa: E402  (stand-ins of the props, drawn for the renders)
 import rock_faces as rf               # noqa: E402  (the sizes of the rocks)
-import surface_textures as st        # noqa: E402
 
 N = 1024
 
@@ -63,149 +65,6 @@ def write(out, name, col, height=None, relief=1.0, rough=0.9, alpha=None):
         orm[..., 1] = bt.to8(np.broadcast_to(np.asarray(rough, np.float32), np.shape(height)))
         orm[..., 2] = 0
         Image.fromarray(orm).save(os.path.join(d, f"{name}_orm.png"))
-
-
-def pipeline_surface(fn, src, name, target=None, **module):
-    """A surface drawn by surface_textures, in the names and channels of the Godot package."""
-    def draw(out):
-        old = {k: getattr(st, k) for k in module}
-        tmp = tempfile.mkdtemp()
-        try:
-            for k, v in module.items():
-                setattr(st, k, v)
-            fn(tmp)
-            r = lambda s, m: np.asarray(Image.open(os.path.join(tmp, f"{src}_{s}.png")).convert(m))
-            d = os.path.join(out, "textures")
-            os.makedirs(d, exist_ok=True)
-            col = r("b.color", "RGB") / 255.0
-            Image.fromarray(bt.to8(col if target is None else mean_to(col, target))).save(os.path.join(d, f"{name}_albedo.png"))
-            Image.fromarray(r("nm.normal", "RGB")).save(os.path.join(d, f"{name}_normal.png"))
-            ao, ro = r("ao.data", "L"), r("r.data", "L")
-            Image.fromarray(np.dstack([ao, ro, np.zeros_like(ao)])).save(os.path.join(d, f"{name}_orm.png"))
-        finally:
-            for k, v in old.items():
-                setattr(st, k, v)
-            shutil.rmtree(tmp)
-    return draw
-
-
-def concrete(name, target, joints=0.0):
-    """Cast concrete, 2 m a tile: fine sand, pores, faint clouds; joints: a dark line across every so many tiles."""
-    def draw(out):
-        rng = seed(name)
-        fine, mid, big = (bt.noise(N, N, s, rng) for s in (0.7, 5.0, 60.0))
-        pores = np.clip(bt.noise(N, N, 1.6, rng) - 2.3, 0, 1)
-        stain = np.clip(bt.noise(N, N, 26.0, rng) - 0.7, 0, 2)
-        t = 0.6 * (1 + 0.035 * fine + 0.03 * mid + 0.04 * big - 0.07 * stain - 0.35 * pores)
-        h = 0.25 * fine + 0.3 * mid - 3.0 * pores
-        if joints:
-            y = np.abs((np.arange(N) / N * joints + 0.5) % 1 - 0.5) / joints * N
-            j = np.exp(-(y / 2.2) ** 2)[:, None]
-            t, h = t * (1 - 0.45 * j), h - 4 * j
-        col = mean_to(np.repeat(np.clip(t, 0, 1)[..., None], 3, 2), target)
-        write(out, name, col, h, 0.8, 0.88 + 0.03 * fine)
-    return draw
-
-
-def strokes(rng, count, length, width, tones, n=N, spread=math.pi, base=(0.2, 0.2, 0.15)):
-    """A tileable carpet of blades or needles seen from above: (colour, height)."""
-    img = Image.new("RGB", (n, n), tuple(int(255 * c) for c in base))
-    hgt = Image.new("L", (n, n), 0)
-    d, e = ImageDraw.Draw(img), ImageDraw.Draw(hgt)
-    tones = np.asarray(tones, float)
-    x, y, a = rng.random(count) * n, rng.random(count) * n, rng.uniform(-spread, spread, count)
-    ln = length * rng.uniform(0.5, 1.3, count)
-    k = rng.integers(len(tones), size=count)
-    lit = np.linspace(0.62, 1.12, count) * rng.uniform(0.86, 1.14, count)
-    for i in range(count):
-        dx, dy = ln[i] * math.cos(a[i]), ln[i] * math.sin(a[i])
-        c = tuple(int(v) for v in np.clip(tones[k[i]] * lit[i] * 255, 0, 255))
-        z = int(40 + 200 * i / count)
-        for ox in (0, -n if x[i] + abs(dx) > n else n if x[i] - abs(dx) < 0 else None):
-            for oy in (0, -n if y[i] + abs(dy) > n else n if y[i] - abs(dy) < 0 else None):
-                if ox is None or oy is None:
-                    continue
-                p = [(x[i] + ox, y[i] + oy), (x[i] + ox + dx, y[i] + oy + dy)]
-                d.line(p, c, width)
-                e.line(p, z, width)
-    return np.asarray(img, np.float32) / 255, gaussian_filter(np.asarray(hgt, np.float32) / 40, 0.6, mode="wrap")
-
-
-def grass(name, target, count=42000, length=26, dry=0.15):
-    def draw(out):
-        rng = seed(name)
-        green = [(0.30, 0.40, 0.14), (0.38, 0.47, 0.18), (0.25, 0.34, 0.12), (0.42, 0.48, 0.22)]
-        straw = [(0.55, 0.50, 0.28)] * max(1, round(4 * dry / 0.25))
-        col, h = strokes(rng, count, length, 2, green + straw)
-        col *= (1 + 0.07 * bt.noise(N, N, 70, rng))[..., None]
-        write(out, name, mean_to(col, target), h, 1.0, 0.95)
-    return draw
-
-
-def leaf_litter(name, target, green=0.0, count=5200):
-    """Dead leaves (small ellipses) over dark earth, moss between them where green > 0."""
-    def draw(out):
-        rng = seed(name)
-        earth = np.array([0.20, 0.16, 0.11]) * (1 + 0.16 * bt.noise(N, N, 2.0, rng) + 0.1 * bt.noise(N, N, 14, rng))[..., None]
-        moss = np.clip(bt.noise(N, N, 42, rng) * 0.7 + 2.2 * green - 0.6, 0, 1)[..., None]
-        mossy = np.array([0.20, 0.27, 0.10]) * (1 + 0.22 * bt.noise(N, N, 1.6, rng))[..., None]
-        base = np.clip(earth * (1 - moss) + mossy * moss, 0, 1)
-        S = 2
-        img = Image.fromarray(bt.to8(base)).resize((N * S, N * S), Image.BILINEAR)
-        hg = Image.new("L", img.size, 0)
-        d, e = ImageDraw.Draw(img), ImageDraw.Draw(hg)
-        tones = np.array([(0.42, 0.29, 0.17), (0.50, 0.37, 0.22), (0.34, 0.23, 0.14), (0.56, 0.44, 0.27), (0.30, 0.22, 0.15)])
-        t = np.linspace(0, 2 * np.pi, 11)[:-1]
-        for i in range(int(count * (1 - 0.6 * green))):
-            c = rng.random(2) * N * S
-            L, a = rng.uniform(9, 19) * S, rng.uniform(0, 2 * np.pi)
-            u, v = L * np.cos(t), L * rng.uniform(0.38, 0.6) * np.sin(t) * (1 - 0.35 * np.cos(t))
-            P = np.stack([u * math.cos(a) - v * math.sin(a), u * math.sin(a) + v * math.cos(a)], 1) + c
-            q = tuple(int(k) for k in np.clip(tones[rng.integers(5)] * rng.uniform(0.7, 1.15) * 255, 0, 255))
-            z = int(rng.uniform(90, 250))
-            for ox in (0, N * S, -N * S):
-                for oy in (0, N * S, -N * S):
-                    lo, hi = P.min(0) + (ox, oy), P.max(0) + (ox, oy)
-                    if hi.min() < 0 or lo.max() > N * S:
-                        continue
-                    pts = [(float(p[0] + ox), float(p[1] + oy)) for p in P]
-                    d.polygon(pts, q)
-                    e.polygon(pts, z)
-        col = np.asarray(img.resize((N, N), Image.BOX), np.float32) / 255
-        h = np.asarray(hg.resize((N, N), Image.BOX), np.float32) / 60 + 0.3 * bt.noise(N, N, 2.0, rng)
-        write(out, name, mean_to(col, target), h, 1.0, 0.95)
-    return draw
-
-
-def earth(name, target, stones=0.0, wet=0.0, tint=(1.0, 0.93, 0.80)):
-    def draw(out):
-        rng = seed(name)
-        fine, mid, big = (bt.noise(N, N, s, rng) for s in (0.9, 6.0, 48.0))
-        t = 0.45 * (1 + 0.10 * fine + 0.10 * mid + 0.10 * big)
-        col, h = t[..., None] * np.asarray(tint, np.float32), 0.6 * fine + 1.6 * mid + 2 * big
-        if stones:
-            dome, sid = st._domes(N, rng, int(2600 * stones), (4, 26), aspect=(1.0, 1.7), embed=0.4)
-            on = sid >= 0
-            tone = rng.uniform(0.62, 1.25, int(2600 * stones) + 1)[np.maximum(sid, 0)] * 0.50 * (0.75 + 0.35 * dome)
-            col = np.where(on[..., None], tone[..., None] * np.array([1.0, 0.985, 0.95]), col)
-            h = np.where(on, h + 7 * dome, h)
-        write(out, name, mean_to(np.clip(col, 0, 1), target), h, 0.7, np.clip(0.95 - 0.35 * wet + 0.04 * mid, 0.3, 1))
-    return draw
-
-
-def rock(name, target):
-    """Banded gneiss with cracks, for the boulders and the rock ground."""
-    def draw(out):
-        rng = seed(name)
-        band = bt.aniso_noise(N, N, 5, 70, rng) * 0.6 + bt.aniso_noise(N, N, 16, 120, rng)
-        fine, mid = bt.noise(N, N, 0.8, rng), bt.noise(N, N, 9.0, rng)
-        ridge = np.abs(bt.noise(N, N, 34.0, rng))
-        crack = np.exp(-(ridge / 0.045) ** 2)
-        moss = np.clip(bt.noise(N, N, 30, rng) - 1.0, 0, 1)[..., None]
-        t = 0.5 * (1 + 0.09 * band + 0.07 * fine + 0.07 * mid - 0.22 * crack)
-        col = t[..., None] * np.array([1.0, 0.985, 0.95]) * (1 - moss) + np.array([0.26, 0.31, 0.15]) * moss
-        write(out, name, mean_to(np.clip(col, 0, 1), target), 1.6 * band + fine + 2 * mid - 3 * crack, 0.8, 0.9)
-    return draw
 
 
 def overlay_track(out):
@@ -258,6 +117,72 @@ def chainlink(out):
     write(out, "chainlink", col, alpha=a)
 
 
+with open(os.path.join(HERE, "cc0.json"), encoding="utf-8") as _f:
+    CC0 = json.load(_f)
+# texture: (asset, repeats across the picture, mean colour sRGB 0..255, contrast kept, what our drawing adds)
+PHOTOS = {
+    "asphalt": ("Asphalt031", 2, (132, 132, 133), 0.8, "clouds"), "concrete": ("Concrete034", 1, (158, 155, 148), 1.0, None),
+    "kerb": ("Concrete034", 1, (150, 148, 143), 1.0, "joint"), "sett": ("PavingStones070", 2, (118, 113, 106), 1.0, None),
+    "cobble": ("cobblestone_floor_08", 1, (122, 113, 103), 1.0, None),
+    "ter_grass": ("Grass004", 1, (102, 107, 58), 0.8, None), "ter_gardengrass": ("Grass005", 1, (94, 108, 54), 0.9, None),
+    "ter_forestfloor": ("Ground023", 1, (88, 82, 60), 0.9, None), "ter_forestfloor2": ("forrest_ground_01", 1, (108, 101, 70), 1.0, None),
+    "ter_bank": ("forest_ground_04", 1, (98, 86, 67), 1.0, None), "ter_gravel": ("Gravel022", 1, (118, 115, 104), 0.9, None),
+    "ter_rock": ("rock_boulder_dry", 1, (118, 113, 100), 0.9, None), "ter_mud": ("Ground109", 1, (94, 84, 62), 0.9, None),
+    "ter_moss": ("Moss002", 1, (82, 97, 50), 0.8, None), "rock": ("rock_boulder_dry", 1, (124, 121, 113), 1.0, None),
+    "bark_oak": ("bark_willow_02", 1, (98, 87, 74), 1.0, None), "bark_beech": ("japanese_sycamore", 1, (126, 123, 114), 0.6, None),
+    "bark_fir": ("pine_bark", 1, (88, 72, 60), 0.8, None)}
+
+
+def cc0_picture(z, words, mode="RGB"):
+    """The picture of a downloaded asset whose name ends with one of these words, as 0..1, square; None without one."""
+    for w in words:
+        for n in z.namelist():
+            stem = os.path.splitext(n.lower())[0].removesuffix("_1k")
+            if n.lower().endswith((".jpg", ".png")) and stem.endswith(w):
+                a = np.asarray(Image.open(io.BytesIO(z.read(n))).convert(mode), np.float32) / 255
+                h, w_ = a.shape[:2]
+                if w_ == 2 * h:                                # half as high as wide: twice, it repeats
+                    a = np.concatenate([a, a])
+                return a[:w_]
+    return None
+
+
+def photo(name):
+    asset, reps, target, contrast, extra = PHOTOS[name]
+
+    def draw(out):
+        path = os.path.join(os.environ.get("GODOT_CC0", ""), CC0[asset]["file"])
+        if not os.path.isfile(path):
+            raise SystemExit(f"{CC0[asset]['file']} is missing: python shared/assets/fetch.py --release DIR, then make.py OUT --cc0 DIR")
+        with open(path, "rb") as f:
+            b = f.read()
+        if hashlib.sha256(b).hexdigest() != CC0[asset]["sha256"]:
+            raise SystemExit(f"{path}: not the file of shared/assets/cc0.json")
+        z = zipfile.ZipFile(io.BytesIO(b))
+        col, nm = cc0_picture(z, ("_color", "_diff", "_diffuse")), cc0_picture(z, ("_normalgl", "_nor_gl"))
+        arm = cc0_picture(z, ("_arm",))
+        ro = arm[..., 1] if arm is not None else cc0_picture(z, ("_roughness", "_rough"), "L")
+        ao = arm[..., 0] if arm is not None else cc0_picture(z, ("_ambientocclusion",), "L")
+        ao = np.ones_like(ro) if ao is None else ao
+        n = col.shape[0] * reps
+        col, nm, ro, ao = (np.tile(a, (reps, reps) + (1,) * (a.ndim - 2)) for a in (col, nm, ro, ao))
+        col = np.clip(col.reshape(-1, 3).mean(0) + (col - col.reshape(-1, 3).mean(0)) * contrast, 0, 1)
+        if extra == "clouds":                                  # large faint clouds over the repeats, as on a road some years old
+            rng = seed(name)
+            col = col * (1 + 0.018 * bt.noise(n, n, 150, rng) + 0.012 * bt.noise(n, n, 40, rng))[..., None]
+        if extra == "joint":                                   # the gap between two kerb stones, one a repeat
+            y = np.minimum(np.arange(n), n - np.arange(n))
+            col = col * (1 - 0.55 * np.exp(-(y / 5.0) ** 2))[:, None, None]
+        if name == "sett":
+            n = N
+        d = os.path.join(out, "textures")
+        os.makedirs(d, exist_ok=True)
+        for a, k in ((mean_to(col, target), "albedo"), (nm, "normal"), (np.dstack([ao, ro, np.zeros_like(ro)]), "orm")):
+            im = Image.fromarray(bt.to8(a))
+            (im if im.width == n else im.resize((n, n), Image.LANCZOS)).save(os.path.join(d, f"{name}_{k}.png"))
+    return draw
+
+
 # (name: (leaf colours sRGB, leaf length px, width share, count))
 LEAVES = {
     "oak": (((0.30, 0.38, 0.15), (0.36, 0.43, 0.18), (0.25, 0.33, 0.13)), 34, 0.55, 330),
@@ -292,7 +217,7 @@ def leaf_card(kind):
             if kind == "hedge":                             # fills the square: the pictures of a hedge lie side by side
                 x, y = (rng.random(2) - 0.5) * n * S
             q = np.stack([u * math.cos(w) - v * math.sin(w) + c + x, u * math.sin(w) + v * math.cos(w) + c + y], 1)
-            tone = np.array(tones[rng.integers(3)]) * (0.62 + 0.5 * i / count) * rng.uniform(0.9, 1.1)
+            tone = np.array(tones[rng.integers(3)]) * (0.85 + 0.5 * i / count) * rng.uniform(0.9, 1.1)
             pts = [tuple(p) for p in q.tolist()]
             d.polygon(pts, tuple(int(255 * k) for k in np.clip(tone, 0, 1)))
             e.polygon(pts, 255)
@@ -315,7 +240,7 @@ def needle_branch(out):
     S, n = 2, 512
     img, mask = Image.new("RGB", (n * S, n * S)), Image.new("L", (n * S, n * S), 0)
     d, e = ImageDraw.Draw(img), ImageDraw.Draw(mask)
-    tones = np.array([(0.17, 0.25, 0.14), (0.21, 0.30, 0.16), (0.14, 0.21, 0.12)])
+    tones = np.array([(0.22, 0.32, 0.18), (0.27, 0.38, 0.20), (0.18, 0.27, 0.15)])
     M = n * S
 
     def line(p, c, w):
@@ -411,28 +336,10 @@ def bark(name, target, scale=1.0, birch=False):
     return draw
 
 
-TERRAIN = {"Grass": (107, 103, 72), "GardenGrass": (107, 102, 72), "ForestFloor": (60, 76, 42), "ForestFloor2": (107, 102, 72),
-           "Asphalt": (133, 131, 126), "Concrete": (134, 131, 125), "Gravel": (110, 114, 99), "Rock": (105, 103, 86),
-           "Mud": (72, 90, 72), "Moss": (84, 108, 88), "Bank": (91, 85, 72)}        # the level's own base colours (stream.json baseFlat)
 TEXTURES = {
-    "asphalt": pipeline_surface(st.asphalt, "t_road_asphalt", "asphalt", (150, 150, 152), ASPHALT_TILE_M=4.0),
-    "sett": pipeline_surface(st.sett, "t_road_sett", "sett"),
-    "cobble": pipeline_surface(st.cobble, "t_road_cobble", "cobble"),
-    "concrete": concrete("concrete", (158, 155, 148)),
-    "kerb": concrete("kerb", (150, 148, 143), joints=1.0),
+    **{k: photo(k) for k in PHOTOS},
     "wear_track": overlay_track, "wear_variation": overlay_variation, "wear_cracks": overlay_cracks, "chainlink": chainlink,
-    "ter_grass": grass("ter_grass", TERRAIN["Grass"]),
-    "ter_gardengrass": grass("ter_gardengrass", TERRAIN["GardenGrass"], length=16, dry=0.05),
-    "ter_forestfloor": leaf_litter("ter_forestfloor", TERRAIN["ForestFloor"], green=0.55),
-    "ter_forestfloor2": leaf_litter("ter_forestfloor2", TERRAIN["ForestFloor2"], green=0.1),
-    "ter_bank": leaf_litter("ter_bank", TERRAIN["Bank"], green=0.35),
-    "ter_gravel": earth("ter_gravel", TERRAIN["Gravel"], stones=1.0),
-    "ter_rock": rock("ter_rock", TERRAIN["Rock"]),
-    "ter_mud": earth("ter_mud", TERRAIN["Mud"], wet=1.0),
-    "ter_moss": grass("ter_moss", TERRAIN["Moss"], count=60000, length=8, dry=0.0),
-    "rock": rock("rock", (122, 120, 113)),
-    "bark_oak": bark("bark_oak", (92, 82, 70)), "bark_beech": bark("bark_beech", (128, 126, 118), 2.0),
-    "bark_fir": bark("bark_fir", (84, 68, 56)), "bark_birch": bark("bark_birch", (196, 194, 186), birch=True),
+    "bark_birch": bark("bark_birch", (196, 194, 186), birch=True),
     **{f"leaf_{k}": leaf_card(k) for k in LEAVES}, "leaf_fir": needle_branch, "leaf_palm": palm_leaf, "fern": fern_card,
     "grass_short": grass_card("grass_short", ((0.36, 0.45, 0.17), (0.42, 0.50, 0.20), (0.30, 0.38, 0.14)), 150, 0.75),
     "grass_tall": grass_card("grass_tall", ((0.40, 0.46, 0.20), (0.52, 0.52, 0.28), (0.33, 0.40, 0.16)), 95, 0.97, seeds=0.35, spread=0.22),
@@ -552,7 +459,7 @@ def crown(part, rng, centre, half, cards, size, inner=0.12):
         P = np.array([p - t1 * s - t2 * s, p + t1 * s - t2 * s, p + t1 * s + t2 * s, p - t1 * s + t2 * s])
         P = centre + np.clip(P - centre, -half, half)
         g = (P - centre) / half ** 2
-        part.card(P, g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9), C=(0.62 if deep else 0.80 + 0.20 * u[2],) * 3, both=True)
+        part.card(P, g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9), C=(0.80 if deep else 0.90 + 0.10 * u[2],) * 3, both=True)
 
 
 # name: kind, leaf, bark, height (m), crown diameter (m), share of the height without leaves
@@ -610,7 +517,7 @@ def conifer(name):
                 W, o = max(0.42 * L, 0.25, 0.55 * h / tiers if per < 8 else 0), np.array([0, 0, z])
                 nm = np.array([[0, 0, 1], d + (0, 0, 0.9), d + (0, 0, 0.9), [0, 0, 1]])
                 parts["free_leaf_fir"].card([o - w * W, o + d * L - w * W, o + d * L + w * W, o + w * W], nm,
-                                            C=(0.72 + 0.28 * q,) * 3, both=True)
+                                            C=(0.85 + 0.15 * q,) * 3, both=True)
         for a in (0, math.pi / 2):
             v = np.array([math.cos(a), math.sin(a), 0]) * 0.06 * wx
             o, top = np.array([0, 0, 0.86 * h]), np.array([0, 0, h])
@@ -834,8 +741,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("out")
     ap.add_argument("--only", nargs="*", help="names of textures or shapes")
+    ap.add_argument("--cc0", default=os.environ.get("GODOT_CC0", ""), help="folder with the files of cc0.json")
     ap.add_argument("--workers", type=int, default=3)
     a = ap.parse_args(argv)
+    os.environ["GODOT_CC0"] = a.cc0
     jobs = [(a.out, "texture", n) for n in TEXTURES] + [(a.out, "mesh", n) for n in shapes()]
     if a.only:
         jobs = [j for j in jobs if j[2] in a.only]

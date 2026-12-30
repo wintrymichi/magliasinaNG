@@ -9,7 +9,9 @@ One section per part (exporter, game, sync, licences); short entries: what went 
 - Magliaso stands at about (1474, -901) and the core of ti_0_0 starts at y = -891: 1 km² there needs ti_0_0 **and** ti_0_m1.
 - Of the 992 materials of the two zones, 43 use a file of the game: 30 wholly, 13 only through a detail map (keep our texture, drop the map).
 - `baseColorFactor` in BeamNG is linear, `color` in `materials.json` is sRGB: convert, or the asphalt gets too dark.
-- polyhaven.com and ambientcg.com are blocked in the cloud container (403).
+- polyhaven.com and ambientcg.com are blocked in the cloud container (403). `godot_assets.yml` fetches what `shared/assets/fetch.json` names into the DRAFT
+  release `godot-free-assets` (michi's yes, 2026-12-30); `python shared/assets/fetch.py --release DIR` brings the files here, checked by sha256.
+- The trees of Poly Haven have 300 thousand to 17 million triangles: no use for a forest of a hundred thousand. We draw ours and take their bark.
 - Leaf cards on one two-sided material went black at the edge of the crown: the engine turns the normal of a back face round. Two cards
   back to back with the same normals, culling on (`Part.card(both=True)`). Grass cards showed a line above the blades: the texture repeats, keep v off 0.
 - A texture of a new zone is not cleared until its writer has been looked at: add its family to "textures" by hand. The test
