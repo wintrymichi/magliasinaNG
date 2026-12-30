@@ -486,6 +486,36 @@ def crossings_of(Y):
     return lab, rows, out
 
 
+def across(lines, past=0.8):
+    """Numbers of the white lines that lie right across a longer one and go on at both sides of it: the beam of a sign gantry, its shadow,
+    the joint of a bridge. Paint across a road (stop lines, bars) is a poly, and the line of a side road ends where it meets the other.
+    The bar at the gate of a 30 zone goes with them."""
+    P = [np.asarray(r["p"], float) for r in lines]
+    n = [sum(b - a for a, b in r["on"]) for r in lines]
+    W = [i for i, r in enumerate(lines) if r["c"] == "w" and len(P[i]) > 1]
+    if not W:
+        return set()
+    S = shapely.linestrings(np.concatenate([P[i] for i in W]), indices=np.repeat(np.arange(len(W)), [len(P[i]) for i in W]))
+    tree, out = shapely.STRtree(S), set()
+    for k, i in enumerate(W):
+        d = P[i][-1] - P[i][0]
+        size = float(np.hypot(*d))
+        if lines[i]["k"] != "solid" or not 4 < n[i] < 40 or size < 0.97 * shapely.length(S[k]):
+            continue
+        for q in tree.query(S[k], predicate="crosses"):
+            j = W[q]
+            c = shapely.get_coordinates(shapely.intersection(S[k], S[q]))
+            if n[j] < 1.5 * n[i] or len(c) != 1:
+                continue
+            s, t = (float(shapely.line_locate_point(S[v], shapely.points(c[0]))) for v in (k, q))
+            u = shapely.get_coordinates(shapely.line_interpolate_point(S[q], [max(t - 1, 0), t + 1]))
+            u = u[1] - u[0]
+            if past < s < size - past and past < t < shapely.length(S[q]) - past and abs(u @ d) < 0.35 * np.hypot(*u) * size:
+                out.add(i)
+                break
+    return out
+
+
 def even_hatch(polys, reach=9.0, most=4):
     """The bars a hatched area lacks between two that were read (worn, or under a car): bars are painted at one distance, so where two
     parallel neighbours stand 2 to `most` + 1 times that distance apart, the ones between them are drawn. New polys."""
@@ -568,10 +598,12 @@ def lay_new(data, G, crossings, bus):
         return ok
     rep = {"lines": len(data["lines"]), "polys": len(data["polys"]), "poly_off_road": 0, "poly_on_crossing": 0}
     out, laid = {"w": [], "y": []}, []
+    beams = across(data["lines"])
+    rep["lines_across"] = len(beams)
     for c in ("w", "y"):
         todo = []
         for i, ln in enumerate(data["lines"]):
-            if ln["c"] != c or c == "y" and ln["k"] == "solid" and sum(b - a for a, b in ln["on"]) < YELLOW_MIN:      # the side of a parking box
+            if ln["c"] != c or i in beams or c == "y" and ln["k"] == "solid" and sum(b - a for a, b in ln["on"]) < YELLOW_MIN:      # the side of a parking box
                 continue
             for p in stretches(ln):
                 if c == "y" and bus is not None and np.isfinite(bus.query(p, distance_upper_bound=0.6)[0]).mean() > 0.5:

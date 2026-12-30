@@ -187,3 +187,11 @@ def test_even_hatch_draws_only_the_bars_between():
     assert at(lo.even_hatch([bar(x) for x in (0, 2, 4, 8, 10)])) == [6.0]
     assert lo.even_hatch([bar(x) for x in (0, 2, 4, 6)]) == []
     assert lo.even_hatch([bar(x) for x in (0, 2, 4, 7)]) == []            # another area, not a row with a hole
+
+
+def test_the_beam_of_a_gantry_is_not_paint():
+    ln = lambda *p: {"c": "w", "w": .15, "k": "solid", "p": [list(q) for q in p], "on": [[0.0, float(np.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]))]]}
+    lane = [ln((0, 0), (0, 80)), ln((4, 0), (4, 80))]
+    assert lo.across(lane + [ln((-2, 40), (7, 41))]) == {2}
+    assert lo.across(lane + [ln((0, 40), (-9, 40))]) == set()             # a side road's line ends at the edge line
+    assert lo.across(lane + [ln((-2, 20), (7, 60))]) == set()             # a lane that crosses at a slant

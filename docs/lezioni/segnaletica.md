@@ -251,6 +251,12 @@ Third reading (2026-12-30), after a look at 139 places of the second one with th
   The sixth reading still lacked lines hundreds of metres long: 0.35 m wide with only 70-80 % free road beside them (verge, hard shoulder).
   For lines over 60 m that share now has to be 60 %, not 90 %. A trial box must be 300 m or more: in one of 100 m the chains are cut and
   other lines come and go. Broad dashes came out as two broken lines side by side: `_export` lays one (nobody paints two).
+- Some beams of sign gantries, their shadows and bridge joints were still read as lines right across the motorway (about 30 in four zones).
+  `lines_orto.across` leaves them out when it lays: they cross a longer line and go on at both sides.
+  In 4 of them checked on the photo 3 were a joint or a lamp post, one was true: the white and blue bar at the gate of a 30 zone, now left out too.
+- ti_1_2 hung twice on GitHub in the seventh reading (65 min in the sixth), cause not found (a killed pool process would look like this).
+  `strisce_orto_raccogli.yml` commits the levels a run has finished; ti_1_2 keeps its sixth reading.
+- Known: on the bridge at 7665, -14145 the dashes are read in a trial box but not in the reading of the whole zone.
 - Known: the parapet of a motorway bridge can be read as an edge line beyond the hard shoulder (`rims`; 8133, -14121).
 - Words: the five worst were false (CHUR in a shadow, PURA on a zebra, NORD on a verge, MANNO on chevrons, BODIO for D'ORO). Not in deep shade,
   not on the coarse photo, not beside yellow bars.
