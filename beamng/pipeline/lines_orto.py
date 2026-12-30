@@ -37,6 +37,7 @@ from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati", "strisce_orto")
+YELLOW_MIN = 6.0       # m: a shorter continuous yellow line is the side of a parking box
 WHITE, YELLOW = sl.WHITE, sl.YELLOW
 STEP = 0.5             # m between the points of a laid line
 SIDE = 0.6             # m beside a line the photo may show the road (a line lies at its edge)
@@ -499,7 +500,7 @@ def lay_new(data, G, crossings, bus):
     for c in ("w", "y"):
         todo = []
         for i, ln in enumerate(data["lines"]):
-            if ln["c"] != c:
+            if ln["c"] != c or c == "y" and ln["k"] == "solid" and sum(b - a for a, b in ln["on"]) < YELLOW_MIN:      # the side of a parking box
                 continue
             for p in stretches(ln):
                 if c == "y" and bus is not None and np.isfinite(bus.query(p, distance_upper_bound=0.6)[0]).mean() > 0.5:
