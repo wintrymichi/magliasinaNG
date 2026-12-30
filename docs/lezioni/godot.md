@@ -137,6 +137,16 @@
   the recorded test crackles. Look at `get_skips()`. With a sound card 50 ms ahead should do; not yet heard on the PC.
 - Since the shaders are compiled before the map loads, menu_test and around_test never go on with `--headless`: run them with
   `xvfb-run` (30.12.2026).
+- Drifting (30.12.2026): turning the aids off is not enough for who drives with keys. The test's clumsy player (keys all or
+  nothing, 0.2 s late) spun the Sportiva at once. What holds the slide in the drift mode: the front wheels follow the way
+  the rear axle goes (0.8 of the angle: with 0.95 the slide ends by itself) and answer how fast the angle grows.
+- The automatic gearbox ruined every drift: it shifted down during the handbrake and up on the spinning wheels. In the
+  drift mode it goes by the car's speed, keeps the gear while the car slides and does not go below second.
+- Clutch pedal on a key: let go at a fixed pace it stalled the Rally 4x4 even with gas (four wheels with full grip). With some
+  gas the clutch now waits for the revs. The idle control of the automatic (0.9 Nm per rpm) never lets an engine stall:
+  with a pedal it has 50 Nm at most.
+- Letting firing-order's engine stop (`hold(0, 0, true)`) makes a blow of up to 0.98 in its last turns: it is faded out.
+- `car.speed` is of the last physics step: after setting `linear_velocity` in a test, wait two steps before reading it.
 - firing-order has a level control like a recorder's: do not make its volume follow the revs a second time.
 - Wikimedia Commons answers 429 after a few quick downloads: `fetch.py` waits 25 s between files and respects Retry-After.
 - Every loop file has 0.1 s of its end before its start, and Godot loops from there (`loop_offset`), away from the unsettled first

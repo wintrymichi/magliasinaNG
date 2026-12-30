@@ -85,7 +85,7 @@ func update(car: Car, world: TicinoWorld) -> void:
 ## An aid that is switched off is not there; one that works now is lit.
 func _aid(key: String, on: bool, works: bool) -> void:
 	_aids[key].visible = on
-	_aids[key].modulate = Color(1.0, 0.75, 0.2) if works else Color(1, 1, 1, 0.45)
+	_aids[key].modulate = Color(1.0, 0.75, 0.2) if works else Color(1, 1, 1, 0.75)
 
 
 func _unhandled_key_input(e: InputEvent) -> void:

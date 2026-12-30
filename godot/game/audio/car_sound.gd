@@ -118,6 +118,7 @@ func _run_engine(to: AudioStreamGeneratorPlayback) -> void:
 	var spare := 0 if AudioServer.get_driver_name() == "Dummy" else maxi(to.get_frames_available() - AHEAD, 0)
 	var asked := false
 	var off := false
+	var fade := 0.0
 	var still := PackedVector2Array()
 	while not _stop:
 		_lock.lock()
@@ -146,9 +147,21 @@ func _run_engine(to: AudioStreamGeneratorPlayback) -> void:
 			continue
 		sim.set_place(2 if Sound.inside_now > 0.5 else 0)
 		if _dead:
-			off = true
-			sim.hold(0.0, 0.0, true, 0.12)
-			to.push_buffer(sim.render(mini(n, 512)))
+			# it dies in half a second; its last turns are louder than its idle, so they are faded
+			if not off:
+				off = true
+				fade = 0.5
+			var last := still
+			if fade > 0.0:
+				sim.hold(0.0, 0.0, true, 0.12)
+				last = sim.render(mini(n, 512))
+				for i in last.size():
+					last[i] *= fade
+					fade = maxf(fade - 0.00002, 0.0)
+			else:
+				last.resize(n)
+				last.fill(Vector2.ZERO)
+			to.push_buffer(last)
 			continue
 		if off:
 			off = false
