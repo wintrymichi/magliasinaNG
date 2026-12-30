@@ -40,6 +40,7 @@ WALL_UP = 0.6                 # m over the ground: the point of a wall looked at
 WALL_CROP = 1.8               # m: the side of the crop
 MIN_CROP = 48                 # px
 ASPHALT = 0.13                # the luminance (linear) of worn asphalt
+PAVED = ("Road", "Service Lane", "Parking")
 MIN_ROAD = 2000               # px of road a photo needs for a colour
 WALL_KINDS = (("stone", "a photo of a wall built of rough natural stones"), ("stone", "a dry stone wall beside a road"),
               ("concrete", "a photo of a bare grey concrete retaining wall"), ("concrete", "a wall of concrete blocks"),
@@ -145,7 +146,7 @@ def rail_votes(cam, pano, cm, names, E, ground):
             seen_all &= ok
             n += 1
     return [(int(idx[j]), 1) if hit[j] >= 2 else (int(idx[j]), 0)
-            for j in range(len(idx)) if seen_all[j] and (hit[j] >= 2 or (hit[j] == 0 and none[j] == n))]
+            for j in range(len(idx)) if hit[j] >= 2 or (seen_all[j] and hit[j] == 0 and none[j] == n)]
 
 
 def _lin(c):
@@ -161,7 +162,7 @@ def _srgb(c):
 def light_of(rgb, cm, names):
     """The gain (3) that turns linear colours of a photo into reflectances: its asphalt is a neutral ASPHALT. None
     without enough road, or where the road is black or burnt out."""
-    road = [i for i, n in names.items() if n == "Road"]
+    road = [i for i, n in names.items() if n in PAVED]
     m = np.isin(cm, road)
     m[: cm.shape[0] // 2] = False
     if m.sum() < MIN_ROAD:
@@ -274,12 +275,10 @@ def tone_of(px):
     return tone, dict(sh)
 
 
-def tone_views(cam, pano, rgb, lab, blds, gain, facades, max_dist=35.0):
-    """{building uuid: (reflectance rgb, cells, {shutter: share})}."""
+def tone_views(cam, pano, rgb, lab, blds, gain, facades, max_dist=50.0, seen=None):
+    """{building uuid: (reflectance rgb, cells, {shutter: share})}. seen: a list that gets the cells of every building."""
     import street_facades as sf
     out = {}
-    if gain is None:
-        return out
     for bi in np.unique(pano.bid[pano.bid >= 0]):
         px = []
         for f in facades(int(bi)):
@@ -288,7 +287,9 @@ def tone_views(cam, pano, rgb, lab, blds, gain, facades, max_dist=35.0):
                 m = r[1] > 0.1
                 px.append(r[0][m])
         n = sum(len(p) for p in px)
-        if n * 4 < MIN_TONE:
+        if seen is not None:
+            seen.append(n)
+        if n * 4 < MIN_TONE or gain is None:
             continue
         tone, sh = tone_of(_lin(np.concatenate(px) / 255.0) * gain)
         out[blds[bi]["uuid"]] = (tone, n, sh)
@@ -328,8 +329,14 @@ class Survey:
             self.res["rails"].append([*E[i, :2].tolist(), v, p["id"]])
         for i, k, q, col in wall_views(cam, pano, rgb, cm, names, W, self.ground, gain, save=self.save):
             self.res["walls"].append([*W[i, :2].tolist(), k, round(q, 3), None if col is None else [round(float(c), 4) for c in col], p["id"]])
-        for uid, (tone, n, sh) in tone_views(cam, pano, rgb, p["lab"], self.blds, gain, self.facades).items():
+        seen = []
+        for uid, (tone, n, sh) in tone_views(cam, pano, rgb, p["lab"], self.blds, gain, self.facades, seen=seen).items():
             self.res["tones"].append([uid, [round(float(c), 4) for c in tone], n, {k: round(v, 3) for k, v in sh.items()}, p["id"]])
+
+        share = lambda kinds: float(np.isin(cm, [i for i, n in names.items() if n in kinds]).mean())
+        print("  survey %s: light %s, paved %.3f, rail %.4f of the picture, houses in view %d, cells of the best %s" % (
+            p["id"], None if gain is None else np.round(gain, 2).tolist(), share(PAVED), share(("Guard Rail",)), len(seen),
+            sorted(seen)[::-1][:4]), flush=True)
 
     def write(self):
         with open(os.path.join(self.out, "survey.json"), "w") as f:
