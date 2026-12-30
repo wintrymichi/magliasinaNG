@@ -306,6 +306,12 @@ class Survey:
         self.blds, self.ground, self.out = scene["buildings"], ground, out
         self.res = {"rails": [], "walls": [], "tones": []}
         self.cache, self.n = {}, Counter()
+        print("survey: %d buildings, %d with walls, %d with roofs, %d edge and %d wall points" % (
+            len(self.blds), sum(len(b["walls"]) > 0 for b in self.blds), sum(len(b["roofs"]) > 0 for b in self.blds),
+            len(self.P["edge"]), len(self.P["wall"])), flush=True)
+        for b in self.blds[:3]:
+            print("  ", b.get("uuid"), b.get("kind"), b.get("bbox"), {k: (np.shape(b[k]), np.asarray(b[k]).dtype) for k in ("walls", "roofs", "floors")},
+                  np.asarray(b["walls"])[:2].tolist())
 
     def facades(self, bi):
         import street_facades as sf
