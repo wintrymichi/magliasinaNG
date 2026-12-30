@@ -220,10 +220,11 @@
   which files arrive must run several times: 6 of 6 passed after the fix.
 - "1 tile without houses" was the test's mistake: a lone hut that the coarser levels leave out is drawn only with the real tile.
 
-### Open: four starts of `far_test` in a row that did not load (30.12.2026)
-- Right after merging the graphics settings, four headless starts stood with 24 jobs running and nothing loaded for 25-55 s. The number
-  of jobs still reading went from 13 to 9 between two looks. About 30 later starts of the same code (after an import, with the packs out
-  of the disk cache, alone and three at once) all loaded in 12-16 s. The cause is NOT known: the slow disk of the container after big
-  exports is only a guess, a lock among the loading threads is not excluded.
-- If it comes back: look at `rchar` in /proc/<pid>/io. If it grows it is the disk; if it stands, take the stacks with
-  `gdb -p <pid> -batch -ex "thread apply all bt 14"` before stopping it.
+### `far_test` that seemed not to load: most likely the slow disk (30.12.2026)
+- Right after merging the graphics settings and big exports, two headless starts had nothing after 55 s. My debug prints looked like a
+  lock, but they were 0.1 s apart and showed only the first 2 seconds: give such prints a time, not a frame count.
+- A start reads 1.1 GB. With the packs out of the disk cache the first seconds look the same (24 running, 13 reading, nothing there)
+  and it goes on. 24 starts four at a time on four cores, and about 30 others, all loaded. No lock was ever caught, so the slow
+  disk is the likely cause, not a proven one.
+- The game now writes a warning to its log (user://logs) when nothing came for 15 s, with the files it waits for
+  (`_tell_stuck` in world.gd). In the cloud: if `rchar` in /proc/<pid>/io grows it is the disk; if not, take the stacks with gdb.
