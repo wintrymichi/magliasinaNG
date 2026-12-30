@@ -758,8 +758,9 @@ jobs:
             param($cfg, $usr)
             & $ticino $cfg $usr
             $races = (Get-Content beamng/launcher/Assets/ticino_races.json -Raw -Encoding UTF8 | ConvertFrom-Json).races
+            Copy-Item beamng/launcher/tests/ticino_spawns.zip (Join-Path $usr 'mods/ticino_base_1.zip') -Force
             Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-            $z = [IO.Compression.ZipFile]::Open((Join-Path $usr 'mods/ticino_base_1.zip'), 'Create')
+            $z = [IO.Compression.ZipFile]::Open((Join-Path $usr 'mods/ticino_base_1.zip'), 'Update')
             foreach ($r in $races) { $null = $z.CreateEntry("gameplay/missions/ticino/timeTrial/$($r.id)/info.json") }
             $z.Dispose()
             $have = ($races | Where-Object { $_.id -like '001-*' -or $_.id -like '111-*' }).zones
