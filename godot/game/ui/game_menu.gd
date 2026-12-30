@@ -319,7 +319,10 @@ func _controls_page() -> Control:
 	grid.add_theme_constant_override("v_separation", 7)
 	for t: String in ["Comando", "Tastiera", "Gamepad o volante"]:
 		grid.add_child(UiTheme.label(t, 15, 650, UiTheme.MUTED))
-	for a: String in Controls.ACTIONS:
+	# the places of the H lever come last, few need them
+	var lever := func(a: String) -> bool: return a.begins_with("gear_")
+	var all := Controls.ACTIONS.keys()
+	for a: String in all.filter(func(k: String) -> bool: return not lever.call(k)) + all.filter(lever):
 		var l := UiTheme.label(Controls.ACTIONS[a][0])
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(l)
