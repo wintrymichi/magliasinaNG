@@ -37,6 +37,7 @@ func _ready() -> void:
 	for a in ["opaque", "scissor", "blend"]:
 		for b in ["", "_2s"]:
 			_kept.append(load("res://shaders/world_%s%s.gdshader" % [a, b]))
+	_kept.append(load("res://shaders/water.gdshader"))
 	WorldOrigin.shifted.connect(_on_shifted)
 
 

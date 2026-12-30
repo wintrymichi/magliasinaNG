@@ -85,6 +85,9 @@ vec3 air(vec3 d) {
 		col += lit * exp(-depth) * smoothstep(0.0, 0.05, -dy);
 	}
 	col += vec3(0.010, 0.014, 0.026) * night * (1.0 - 0.45 * clamp(dy, 0.0, 1.0));
+	// the blue hour: light of the high air, long after sunset
+	float dusk = smoothstep(0.09, -0.05, sun_dir.y) * smoothstep(-0.26, -0.10, sun_dir.y);
+	col += vec3(0.034, 0.060, 0.118) * dusk * (0.55 + 0.45 * smoothstep(-0.3, 0.3, dy));
 	return col;
 }
 

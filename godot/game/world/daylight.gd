@@ -29,6 +29,8 @@ var sky_mat := ShaderMaterial.new()
 var night := 0.0                         ## 0 day, 1 night
 var lamps_on := false
 var _dirty := true
+var _waves: Texture2D
+var _clock := 0.0
 var _drift := Vector2.ZERO
 var _shown_hour := -1.0
 var _frame := 0
@@ -98,6 +100,15 @@ func _noise() -> void:
 	m.fractal_octaves = 4
 	m.frequency = 0.028
 	sky_mat.set_shader_parameter("cloud_map", ImageTexture.create_from_image(m.get_seamless_image(256, 256)))
+	# the water's waves: the slope of a noise, in red and green
+	m.seed = 3
+	m.fractal_octaves = 5
+	m.frequency = 0.02
+	var w := m.get_seamless_image(256, 256)
+	w.bump_map_to_normal_map(14.0)
+	w.generate_mipmaps(true)
+	_waves = ImageTexture.create_from_image(w)
+	RenderingServer.global_shader_parameter_set("wave_normals", _waves)
 
 
 static func _volume(n: FastNoiseLite, side: int) -> ImageTexture3D:
@@ -136,7 +147,7 @@ func _apply_hour() -> void:
 	var s := sun_at(hour, day)
 	var cover: float = COVERAGE[Graphics.get_option("weather")]
 	var haze := 1.0 + 0.9 * cover + 1.2 * smoothstep(9.0, 6.0, hour) * smoothstep(4.0, 6.0, hour)
-	night = smoothstep(-0.02, -0.20, s.y)
+	night = smoothstep(-0.03, -0.17, s.y)
 	# a moon opposite the sun is always there when it is needed
 	var moon := Vector3(-s.x, maxf(-s.y, 0.0) * 0.8 + 0.25, -s.z).normalized()
 	var light := sunlight(s.y, haze) * SUN_POWER / PI
@@ -166,12 +177,15 @@ func _apply_hour() -> void:
 	sky_mat.set_shader_parameter("cloud_light", Color(high.x / hp, high.y / hp, high.z / hp).linear_to_srgb())
 	sky_mat.set_shader_parameter("cloud_light_power", hp * lerpf(1.0, 0.45, smoothstep(0.6, 0.86, cover)))
 	sky_mat.set_shader_parameter("cloud_light_dir", s if hp != top or light != high else moon)
-	env.tonemap_exposure = lerpf(lerpf(0.80, 1.5, smoothstep(0.25, -0.05, s.y)), 2.2, night)
+	env.tonemap_exposure = lerpf(lerpf(0.80, 1.5, smoothstep(0.25, -0.05, s.y)), 1.9, night)
 	env.fog_density = 0.000045 * haze
 	env.fog_aerial_perspective = 1.0
 	env.fog_sun_scatter = 0.12 * (1.0 - night)
 	env.fog_light_color = Color(0.62, 0.70, 0.80)
 	env.volumetric_fog_density = 0.0006 * haze
+	var sound := get_node_or_null("/root/Sound")
+	if sound:
+		sound.set("hour", hour)
 	var on := s.y < 0.02
 	if on != lamps_on:
 		lamps_on = on
@@ -227,6 +241,8 @@ func _process(dt: float) -> void:
 	if _dirty and (time_speed == 0.0 or absf(hour - _shown_hour) > 0.004):
 		_apply_hour()
 	_drift += WIND * dt
+	_clock = fposmod(_clock + dt, 384.0)
+	RenderingServer.global_shader_parameter_set("wave_clock", _clock)
 	_frame = (_frame + 1) % 64
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:

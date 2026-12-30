@@ -63,7 +63,7 @@ Altitude = `z0 + h / 65535 * max_height`. The layer belongs to the square to the
 ```
 
 `"solid": true` on an object: it is not in the `col/` cells and collides with its own finest mesh (houses added by an
-edit). `"lights"` (street lamps: p, q, range, angle, color, lumens) is written and not read yet.
+edit). `"lights"` (street lamps: p, q, range, angle, color, lumens): the pack builder keeps p, color and range for the night.
 `q` and `s` may be left out (identity). `radius` is BeamNG's, in tiles. `instances` is for whatever repeats (trees, rails,
 lamps): one `MultiMesh` each. `id` is the stable identifier defined by `shared/`.
 

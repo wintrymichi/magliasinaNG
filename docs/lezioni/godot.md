@@ -19,3 +19,17 @@ One section per part, so that threads working side by side do not collide.
 - `HeightMapShape3D` in Jolt works at 257 x 257 with a uniform scale of 1.5.
 - `WorldBoundaryShape3D` in Jolt is finite: a car driven for a minute falls off it.
 - Two packages whose tiles overlap draw on top of each other: test zones need tiles of their own.
+
+## Sky, light and water (godot/game/world/daylight.gd, graphics.gd, night_lights.gd, shaders/sky, water)
+
+- A sky shader that uses `TIME` or `POSITION`, or a sky material whose parameter changes, makes the engine draw the
+  sky's reflections again every frame. What moves all the time (the clouds) goes through a global uniform instead; the
+  material changes only when the hour does.
+- A function that leaves a cloud march early must scale colour and cover by the same factor: with only one of the two there
+  is a bright band where the clouds end, just above the horizon.
+- `VERTEX` in `fragment()` is in view space: `normalize(VERTEX).y` is the height on the screen, not in the world. Used as the
+  slope of the view it drew a white line across the middle of the picture on every lake.
+- In the depth texture 0 is the sky: unprojecting it divides by zero.
+- Godot 4.8 has no ready ray traced effect. `RenderingDevice` has the pieces (`blas_create`, `tlas_create`, ray queries), marked
+  experimental. The cloud's software Vulkan (lavapipe, Mesa 25.2) supports ray queries, so such shaders can be tried there.
+- `tests/look.tscn` takes many pictures (hour, quality, place) in one start; `tests/sky_look.tscn` only the sky, in 15 s.

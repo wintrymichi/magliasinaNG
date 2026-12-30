@@ -11,9 +11,12 @@ const CHUNK_M := 96.0          # instances are split into squares of this side, 
 const COVER_CHUNK_M := 32.0
 const COVER_M := 60.0          # BeamNG draws it to 30-50 m
 const LAYER_PX := 1024
-const BUILDER := 8             # raise when the output of this script changes: everything is made again
+const LIGHTS_RADIUS := 6        # tiles: the lamps of a tile go into its scene of this radius
+const BUILDER := 10            # raise when the output of this script changes: everything is made again
 
 var GAME_FILE := RegEx.create_from_string("(?i)(^|\\s|/)(assets/(materials|meshes)|vehicles|gameengine|levels/(?!ticino/))")
+
+var WATER := RegEx.create_from_string("(^|_)water(_|$)")
 
 var src := ""
 var dst := ""
@@ -151,12 +154,14 @@ func _materials() -> void:
 				tex[k] = _texture(d[k], k)
 		var file := "materials/%s.res" % n.validate_filename()
 		if _stale(file, JSON.stringify(d).sha256_text()):
-			_save(_material(d, tex), file)
+			_save(_material(n, d, tex), file)
 		materials[n] = load(dst + "/" + file)
 
 
-func _material(d: Dictionary, tex: Dictionary) -> ShaderMaterial:
+func _material(n: String, d: Dictionary, tex: Dictionary) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
+	if d.get("alpha") == "blend" and WATER.search(n):
+		return _water(n, m)
 	m.shader = load("res://shaders/world_%s%s.gdshader" % [d.get("alpha", "opaque"), "_2s" if d.get("two_sided", false) else ""])
 	var c: Array = d.get("color", [1, 1, 1, 1])
 	var uv: Array = d.get("uv_scale", [1, 1])
@@ -170,7 +175,20 @@ func _material(d: Dictionary, tex: Dictionary) -> ShaderMaterial:
 		m.set_shader_parameter(k + "_tex", tex[k])
 	m.set_shader_parameter("has_normal", tex.has("normal"))
 	m.set_shader_parameter("has_orm", tex.has("orm"))
+	if n == "bld_openings_lit":
+		m.set_shader_parameter("glow", Color(1.0, 0.74, 0.42))
 	m.render_priority = int(d.get("decal_order", 0))
+	return m
+
+
+## Lakes and rivers have a shader of their own; the colour is the shader's.
+func _water(n: String, m: ShaderMaterial) -> ShaderMaterial:
+	m.shader = load("res://shaders/water.gdshader")
+	var river := "river" in n
+	m.set_shader_parameter("river", river)
+	m.set_shader_parameter("tint", Color(0.20, 0.235, 0.17) if river else Color(0.09, 0.24, 0.27))
+	m.set_shader_parameter("clear_m", 2.2 if river else 3.0)
+	m.set_shader_parameter("wave", 0.8 if river else 1.0)
 	return m
 
 
@@ -367,6 +385,9 @@ func _tiles() -> void:
 			by_radius.get_or_add(int(o.radius), [[], []])[0].append(o)
 		for g: Dictionary in t.get("instances", []):
 			by_radius.get_or_add(int(g.radius), [[], []])[1].append(g)
+		var lights: Array = t.get("lights", [])
+		if not lights.is_empty():
+			by_radius.get_or_add(LIGHTS_RADIUS, [[], []])
 		var radii := {}
 		for r: int in by_radius:
 			var file := "tiles/%s_r%d.scn" % [k, r]
@@ -378,8 +399,11 @@ func _tiles() -> void:
 					errors.append("tile %s: unknown mesh %s" % [k, o.mesh])
 					return
 				key += str(mesh_ends[o.mesh])
+			var here: Array = lights if r == LIGHTS_RADIUS else []
+			if not here.is_empty():
+				key += JSON.stringify(here)
 			if _stale(file, key.sha256_text()):
-				_tile_scene(file, by_radius[r][0], by_radius[r][1])
+				_tile_scene(file, by_radius[r][0], by_radius[r][1], here)
 		manifest.tiles[k].radii = radii
 
 
@@ -412,8 +436,19 @@ func _solid(root: Node3D, mi: MeshInstance3D) -> void:
 	cs.owner = root
 
 
-func _tile_scene(file: String, objects: Array, instances: Array) -> void:
+## Street lamps as seven numbers each (place in the tile, colour, range), for night_lights.gd.
+func _lights(list: Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for l: Dictionary in list:
+		var c: Array = l.get("color", [1, 0.8, 0.6])
+		out.append_array([l.p[0], l.p[1], l.p[2], c[0], c[1], c[2], l.get("range", 40.0)])
+	return out
+
+
+func _tile_scene(file: String, objects: Array, instances: Array, lights: Array) -> void:
 	var root := Node3D.new()
+	if not lights.is_empty():
+		root.set_meta("lights", _lights(lights))
 	for o: Dictionary in objects:
 		var q: Array = o.get("q", [0, 0, 0, 1])
 		var b := Basis(Quaternion(q[0], q[1], q[2], q[3]).normalized()).scaled_local(_v3(o.get("s", [1, 1, 1])))

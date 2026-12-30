@@ -9,6 +9,7 @@ var car := Car.new()
 var body := CarBody.new()
 var camera := ChaseCamera.new()
 var daylight := Daylight.new()
+var night_lights := NightLights.new()
 var hud: Hud
 var testing := false                    # the inputs come from a test
 var menu: ControlsMenu
@@ -30,11 +31,15 @@ static func option(name: String, fallback := "") -> String:
 
 
 func _ready() -> void:
-	add_child(daylight)
+	night_lights.world = world
+	night_lights.car = body
+	daylight.lamps_changed.connect(night_lights.set_on)
 	add_child(world)
 	add_child(car)
 	add_child(body)
 	add_child(camera)
+	add_child(night_lights)
+	add_child(daylight)
 	camera.make_current()
 	hud = Hud.new()
 	add_child(hud)
