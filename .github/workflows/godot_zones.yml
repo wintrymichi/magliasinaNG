@@ -41,7 +41,12 @@ jobs:
           builder=$(sed -n 's/^const BUILDER := \([0-9]*\).*/\1/p' godot/game/tools/build_pack.gd); test -n "$builder"
           gh release view "$TAG" --json assets --jq '.assets[].name' > assets.txt
           if ! grep -qx "builder_$builder.txt" assets.txt; then
-            while read -r n; do gh release delete-asset "$TAG" "$n" -y < /dev/null; done < assets.txt
+            for try in 1 2 3 4 5; do          # GitHub answers 500 now and then
+              while read -r n; do gh release delete-asset "$TAG" "$n" -y < /dev/null || sleep 5; done < assets.txt
+              gh release view "$TAG" --json assets --jq '.assets[].name' > assets.txt
+              [ -s assets.txt ] || break
+            done
+            [ ! -s assets.txt ] || { echo "::error::old packages are still on $TAG"; exit 1; }
             echo "Packages made by build_pack.gd with BUILDER $builder" > "builder_$builder.txt"
             gh release upload "$TAG" "builder_$builder.txt"
             : > assets.txt
