@@ -1,5 +1,5 @@
 """The playable area of the map (v2.0): the boundary drawn by the user, widened by AREA_MARGIN,
-joined with the panorama route (ROUTE_MARGIN around it, so the whole original road stays in) and
+joined with the Magliaso-Pura route (ROUTE_MARGIN around it, so the whole original road stays in) and
 with the cantonal road from Magliaso along the lake to Agno and up the Vedeggio valley to Gravesano
 (dati/cantonale_gravesano.json, strade_extra.py): EXTRA_ROAD_MARGIN around it and the strip between
 it and the side P1-P2 of the boundary, so no bare slope is left between the map and the road.
