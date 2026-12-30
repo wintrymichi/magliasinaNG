@@ -16,7 +16,7 @@ func _ready() -> void:
 		if not d.has_holes or tiles >= int(Game.option("tiles", "6")):
 			continue
 		tiles += 1
-		var body := StaticBody3D.new()
+		var body := Node3D.new()
 		TerrainMesh.add_colliders(body, d)
 		var t0 := Time.get_ticks_usec()
 		add_child(body)

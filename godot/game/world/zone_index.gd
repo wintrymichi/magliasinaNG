@@ -4,6 +4,7 @@ extends RefCounted
 
 var zones := {}          # zone name -> manifest
 var tiles := {}          # Vector2i -> zone name
+var radii := {}          # Vector2i -> [radius of each of the tile's object files]
 var cells := {}          # Vector2i -> zone name
 var far := FarView.new()
 var spawns: Array[Dictionary] = []
@@ -37,6 +38,7 @@ func _add(zone: String, there: Dictionary) -> void:
 	zones[zone] = m
 	for k: String in m.tiles:
 		tiles[key(k)] = zone
+		radii[key(k)] = m.tiles[k].get("radii", {}).keys().map(func(r: String) -> int: return int(r))
 	far.add_zone(zone, m)
 	for k: String in m.col:
 		cells[key(k.trim_prefix("c_"))] = zone

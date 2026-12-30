@@ -4,8 +4,8 @@ extends Node3D
 ## what the map has loaded nearby; nothing is placed by hand.
 
 const EAR := 1.0
-const WOOD_BIRDS := ["blackbird", "tit", "finch", "blackbird", "finch", "crow"]
-const TOWN_BIRDS := ["sparrow", "sparrow", "blackbird", "tit"]
+const WOOD_BIRDS := ["blackbird", "blackcap", "robin", "blackcap", "robin", "crow"]
+const TOWN_BIRDS := ["blackbird", "robin", "blackbird"]
 
 var world: TicinoWorld
 var solids: NearSolids
@@ -37,7 +37,7 @@ func _init(w: TicinoWorld, s: NearSolids) -> void:
 
 
 func _ready() -> void:
-	for k in ["leaves", "mountain_wind", "crickets", "town", "tunnel"]:
+	for k in ["leaves", "mountain_wind", "crickets", "town", "tunnel", "day_birds"]:
 		var p := AudioStreamPlayer.new()
 		p.stream = Sound.stream(k, true)
 		p.bus = "Ambiente"
@@ -79,6 +79,7 @@ func update(ear: Vector3, speed: float, dt: float) -> float:
 	# at speed the wind and the tyres cover it all, and the birds of a wood would fly past the ear
 	var calm := 1.0 - smoothstep(8.0, 32.0, speed)
 	_voice(_loops.leaves, 0.42 * pow(forest, 0.7) * open * (0.35 + 0.65 * calm))
+	_voice(_loops.day_birds, 0.6 * forest * open * (1.0 - night) * calm)
 	_voice(_loops.mountain_wind, 0.55 * smoothstep(700.0, 2000.0, height) * open * (1.0 - 0.5 * forest))
 	_voice(_loops.town, 0.30 * town * open * (1.0 - 0.6 * night))
 	_voice(_loops.crickets, 0.22 * night * (1.0 - smoothstep(900.0, 1500.0, height)) * (1.0 - 0.6 * town) * open * calm)
@@ -129,24 +130,24 @@ func _birds(dt: float, night: float, calm: float) -> void:
 			if forest > 0.3 and randf() < 0.12 * calm:
 				kind = "owl"
 		elif water > 0.35 and wild < 0.5 and randf() < 0.35:
-			kind = "gull"
+			kind = "crow"
 		elif height > 1900.0:
 			kind = "crow" if randf() < 0.3 else ""
 		elif calm > 0.1:
 			kind = (TOWN_BIRDS if town > forest else WOOD_BIRDS).pick_random()
 		if kind != "":
 			var a := randf() * TAU
-			var d := randf_range(14.0, 55.0) * (2.0 if kind in ["crow", "gull", "owl"] else 1.0)
+			var d := randf_range(14.0, 55.0) * (2.0 if kind in ["crow", "owl"] else 1.0)
 			_shot("bird_%s_%d" % [kind, randi() % Sound.count("bird_" + kind)], Vector3(cos(a) * d, randf_range(3, 14), sin(a) * d),
 					randf_range(0.35, 0.8) * calm)
 	_cows_in -= dt
 	if _cows_in <= 0.0:
-		_cows_in = randf_range(5.0, 16.0)
+		_cows_in = randf_range(8.0, 20.0)
 		# alpine pastures: open ground, high up, by day
 		if height > 750.0 and height < 2300.0 and forest < 0.35 and town < 0.5 and night < 0.5 and calm > 0.2:
 			var a := randf() * TAU
 			var d := randf_range(60.0, 150.0)
-			_shot("bell_cows", Vector3(cos(a) * d, 0, sin(a) * d), 0.9 * calm)
+			_shot("bell_cows_%d" % (randi() % Sound.count("bell_cows")), Vector3(cos(a) * d, 0, sin(a) * d), 0.9 * calm)
 
 
 ## A church strikes the hours, and once at the half, by the player's clock.

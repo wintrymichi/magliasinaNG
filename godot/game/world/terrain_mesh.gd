@@ -33,10 +33,11 @@ static func grid(step: int) -> ArrayMesh:
 	return m
 
 
-## Adds the ground's shapes to the tile's body, placed from the tile's corner. In a height field a hole is a vertex
+## Adds bodies with the ground's shapes to the tile's node: 4 x 4 height fields, as one of the whole tile takes 10 ms to
+## add. In a height field a hole is a vertex
 ## without a height, which opens the four squares round it; on the map it is one square. The squares opened too much are
 ## closed with triangles. (All in triangles, 131,000 of them, a tile stopped the game for 0.14 s.)
-static func add_colliders(body: StaticBody3D, d: TerrainTileData) -> void:
+static func add_colliders(node: Node3D, d: TerrainTileData) -> void:
 	# the height field's grid has a step of 1: scale everything by 1.5
 	var h := PackedFloat32Array()
 	for j in range(256, -1, -1):
@@ -73,15 +74,26 @@ static func add_colliders(body: StaticBody3D, d: TerrainTileData) -> void:
 		if not f.is_empty():
 			var s := ConcavePolygonShape3D.new()
 			s.set_faces(f)
-			var cs := CollisionShape3D.new()
-			cs.shape = s
-			body.add_child(cs)
-	var hs := HeightMapShape3D.new()
-	hs.map_width = 257
-	hs.map_depth = 257
-	hs.map_data = h
-	var hc := CollisionShape3D.new()
-	hc.shape = hs
-	hc.scale = Vector3.ONE * 1.5
-	hc.position = Vector3(192, 0, -192)
-	body.add_child(hc)
+			_body(node, d, s)
+	for y in 4:
+		for x in 4:
+			var part := PackedFloat32Array()
+			for j in 65:
+				var from := (y * 64 + j) * 257 + x * 64
+				part.append_array(h.slice(from, from + 65))
+			var hs := HeightMapShape3D.new()
+			hs.map_width = 65
+			hs.map_depth = 65
+			hs.map_data = part
+			_body(node, d, hs, 1.5, Vector3(48 + 96 * x, 0, -384 + 48 + 96 * y))
+
+
+static func _body(node: Node3D, d: TerrainTileData, shape: Shape3D, scale := 1.0, at := Vector3.ZERO) -> void:
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	cs.scale = Vector3.ONE * scale
+	cs.position = at
+	var b := StaticBody3D.new()
+	b.set_meta("terrain", d)
+	b.add_child(cs)
+	node.add_child(b)
