@@ -117,13 +117,13 @@ files when a new mistake costs time (see "Documenting errors" below).
 | docs/lezioni/launcher.md | The Windows launcher |
 | docs/lezioni/dati_prestazioni.md | Anonymous performance data: what is measured, sent and kept, the Cloudflare worker and its overview page |
 | docs/lezioni/beammp_server.md | The official BeamMP server and its self-updater |
-| docs/lezioni/godot.md | The Godot port: exporter, game, sync |
 | docs/lezioni/mac.md | The map on a Mac with BeamMac, the install script beamng/mac/install_mac.sh |
 | docs/lezioni/sito.md | The website (web/) |
 | docs/lezioni/luci_e_suoni.md | Night lights and ambient sounds |
 | docs/lezioni/foto_di_riferimento.md | Street photo reference (Mapillary, Panoramax), reference crops |
 | docs/cadenazzo_foto.md, docs/lugano_sud_foto.md, docs/aree_a2_foto.md, docs/ambri_foto.md, docs/mogno_foto.md, docs/corippo_sonogno_foto.md, docs/tamaro_foto.md, docs/faido_foto.md, docs/serfontana_foto.md, docs/gurin_foto.md, docs/brissago_foto.md, docs/foroglio_foto.md, docs/riva_foto.md, docs/manno_foto.md, docs/muralto_foto.md | Photo credits of the places by hand (Ticino) |
 | docs/lezioni/ticino.md | Only on branch `ticino`: the streaming level of all Ticino (zones, slices, base, Lua streamer, helper, installer, tests). Push Ticino work only to `ticino` |
+| docs/lezioni/godot.md | The Godot port (`godot/`, `shared/`): exporter, game, sync, licences |
 | docs/finish_steps.md | The FINISH steps: reads, writes, idempotent, dependencies; the record finish_steps.json and --force |
 | docs/tests.md, docs/lezioni/test_automatici.md | Fast pytest suite of the pipeline (`python -m pytest beamng/pipeline/tests`, ~1 s) and the ruff lint |
 | docs/studi/ | Studies and plans (Malcantone, Ticino, switzerlandNG) copied from the project docs, with an index |
