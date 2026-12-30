@@ -27,6 +27,7 @@ holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the p
 | the other `textures/*.png` drawn by `shared/assets/make.py` (leaves, grass blades, fern, birch bark, wire mesh, road wear) | MagliasinaNG | CC BY-NC 4.0 | our code, no picture read |
 | `meshes/*.tdm` drawn by `shared/assets/make.py` (trees, bushes, rocks, guard rails, street furniture) | MagliasinaNG | CC BY-NC 4.0 | our code; only the outer sizes of the replaced models were measured |
 | Textures of buildings, signs, walls, tracks and shops of the level (list in `shared/asset_map.json`, "textures") | MagliasinaNG | CC BY-NC 4.0 | drawn by `beamng/pipeline`, checked writer by writer |
+| Rock of the waterfall of Foroglio and of the gorge of Lavertezzo | © swisstopo (SWISSIMAGE), changed | open geodata of the Confederation, source to be named | `beamng/dati/foroglio_cascata.jpg`, `lavertezzo_gola.jpg` |
 | Flag and arms of Neggio (in the town hall's texture) | Wikimedia Commons | public domain | `beamng/dati/neggio_bandiera.png`, `neggio_stemma.png` |
 
 The CC0 textures are cut to our sizes and brought to our colours by `shared/assets/make.py`; the asphalt and the kerb carry a drawing of ours on top.

@@ -14,5 +14,8 @@ One section per part (exporter, game, sync, licences); short entries: what went 
 - The trees of Poly Haven have 300 thousand to 17 million triangles: no use for a forest of a hundred thousand. We draw ours and take their bark.
 - Leaf cards on one two-sided material went black at the edge of the crown: the engine turns the normal of a back face round. Two cards
   back to back with the same normals, culling on (`Part.card(both=True)`). Grass cards showed a line above the blades: the texture repeats, keep v off 0.
+- The base (`ticino_base_1.zip`) holds every material and texture of all 87 zones: one pass over it clears the whole canton (6,417 materials,
+  149 with a file of the game, 4,938 textures of ours). The game's shapes are only in the tile files: read those out of the zone zips with range requests,
+  without downloading 30 GB.
 - A texture of a new zone is not cleared until its writer has been looked at: add its family to "textures" by hand. The test
   `test_writers_of_cleared_textures_read_no_new_picture` fails when a checked writer starts to open pictures.

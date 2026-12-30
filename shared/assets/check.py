@@ -21,7 +21,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 MAP = os.path.join(REPO, "shared", "asset_map.json")
 CREDITS = os.path.join(REPO, "godot", "CREDITS.md")
 OURS = "/levels/ticino/"
-LICENCES = {"CC0-1.0", "CC BY 3.0", "CC BY 4.0", "CC BY-NC 4.0", "public domain", "ODbL-1.0", "OFL-1.1", "MIT"}
+LICENCES = {"CC0-1.0", "CC BY 3.0", "CC BY 4.0", "CC BY-NC 4.0", "public domain", "swisstopo OGD", "ODbL-1.0", "OFL-1.1", "MIT"}
 # what may lie in a package, and nothing else
 LAYOUT = [re.compile(p) for p in (r"(manifest|materials|origins)\.json", r"textures/[\w.-]+\.(png|jpg|webp)", r"terrain/-?\d+_-?\d+\.bin",
                                   r"tiles/-?\d+_-?\d+\.json", r"mesh/[\w.-]+\.tdm", r"col/c_-?\d+_-?\d+\.bin")]
