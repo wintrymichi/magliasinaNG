@@ -140,4 +140,9 @@
 - In the depth texture 0 is the sky: unprojecting it divides by zero.
 - Godot 4.8 has no ready ray traced effect. `RenderingDevice` has the pieces (`blas_create`, `tlas_create`, ray queries), marked
   experimental. The cloud's software Vulkan (lavapipe, Mesa 25.2) supports ray queries, so such shaders can be tried there.
+- **The start hung about one time in three on four cores** once there were more and larger shaders: all worker threads
+  waited inside the map's loading. The likely reason: Godot compiles shaders on those same workers, and none was left. `world/shader_warmup.gd`
+  now draws one quad with every shader before the first loading thread starts: 10 starts of 10. A new shader goes into its list.
+- With the loading screen `disable_3d` is false again after `ready_to_drive`; a test that goes on loading must set it once more, or
+  the cloud draws two seconds a frame and seems to hang.
 - `tests/look.tscn` takes many pictures (hour, quality, place) in one start; `tests/sky_look.tscn` only the sky, in 15 s.
