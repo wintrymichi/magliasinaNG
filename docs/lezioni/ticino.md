@@ -4034,3 +4034,7 @@ What went wrong on the way:
 - The survey draws whole pits and yards as `muro` polygons too (900 m2): "on a wall" holds only for thin ones (`THICK`).
 - Tried and dropped: leaving the terrain model's height in a ramp between two walls (one ramp better, 13 % more steps in the whole city).
 - Left: a narrow ramp in a yard is closed, level with the yard (6704, 1630; problemi_noti 47).
+- The first whole build of ti_1_0 (run 52775725683) lost its runner after 78 minutes in the stages ("lost communication with the server", no log:
+  probably memory, not proven) at 16:33Z, and this was seen only at 17:45Z: the job was still taken for running, and michi had been told so. Now the
+  stages put their log and the memory on the release every 5 minutes (`<zone>_live.txt`) with NET_WORKERS 2. Read the state of the JOBS, not of an
+  earlier check, before saying "no failure", and look again an hour after the start.
