@@ -11,6 +11,8 @@ const SHADERS := ["world_opaque", "world_opaque_2s", "world_scissor", "world_sci
 
 
 static func run(host: Node) -> void:
+	if DisplayServer.get_name() == "headless":        # nothing is drawn, and frame_post_draw never comes
+		return
 	var vp := SubViewport.new()
 	vp.size = Vector2i(64, 64)
 	vp.own_world_3d = true

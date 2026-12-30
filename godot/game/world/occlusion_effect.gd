@@ -23,6 +23,9 @@ var _sampler: RID
 var _full: RID
 var _half: RID
 var _size := Vector2i.ZERO
+var _old: Array[RID] = []
+var _old_picture: Texture2DRD
+var _old_for := 0                        # frames
 
 
 func setup(r: Dictionary) -> void:
@@ -48,6 +51,7 @@ func free_all() -> void:
 	enabled = false
 	none()
 	picture.texture_rd_rid = RID()
+	_free_old()
 	for r: RID in [_full, _half, _frame, _sampler, _shader, _soft]:
 		if r.is_valid():
 			_rd.free_rid(r)
@@ -56,7 +60,9 @@ func free_all() -> void:
 
 func _make(size: Vector2i) -> void:
 	_size = size
-	var old := [_full, _half]
+	# the materials of this frame still hold the old picture
+	_old.append_array([_full, _half].filter(func(r: RID) -> bool: return r.is_valid()))
+	_old_for = 10
 	var f := RDTextureFormat.new()
 	f.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_BIT
 	f.format = RenderingDevice.DATA_FORMAT_R8_UNORM
@@ -67,11 +73,17 @@ func _make(size: Vector2i) -> void:
 	f.width = (size.x + 1) / 2
 	f.height = (size.y + 1) / 2
 	_half = _rd.texture_create(f, RDTextureView.new())
+	_old_picture = picture                   # its picture on the card goes with it
+	picture = Texture2DRD.new()
 	picture.texture_rd_rid = _full
 	RenderingServer.global_shader_parameter_set("rt_ao", picture)
-	for r: RID in old:
-		if r.is_valid():
-			_rd.free_rid(r)
+
+
+func _free_old() -> void:
+	_old_picture = null
+	for r: RID in _old:
+		_rd.free_rid(r)
+	_old.clear()
 
 
 func _render_callback(_type: int, data: RenderData) -> void:
@@ -84,6 +96,10 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	var size := b.get_internal_size()
 	if size != _size:
 		_make(size)
+	elif not _old.is_empty():
+		_old_for -= 1
+		if _old_for <= 0:
+			_free_old()
 	if not ready_to_trace:
 		_rd.texture_clear(_full, Color.WHITE, 0, 1, 0, 1)
 		return
