@@ -39,6 +39,8 @@ MIN_FACE_H = 0.3       # m, faces lower than this are skirts and caps
 MAX_DROP = 6.0         # m, never lower a vertex more than this
 KEEP_GROUPS = ("roads/surfaces", "roads/sidewalks", "roads/roundabouts", "roads/islands", "buildings", "railway",
                "bridges")
+PAVED = ("roads/surfaces", "roads/sidewalks")
+PAVED_BEHIND = 2.2     # m (the diagonal of a square) behind a wall: paving that reaches up to it
 FOREST_ON = 0.6        # m: a forest item stood on the ground if its foot was within this of it
 
 
@@ -129,14 +131,27 @@ SUB = 6                # samples across a terrain square (0.25 m) for the cover 
 UP_NZ = 0.5            # normal z of a face that covers the ground from above
 
 
-def floors(zi, lv, n, cand):
+def behind_a_wall(tree, P, O, Q):
+    """Which of the mesh points Q stand behind the face of an exposed wall (its foot: P, outward O), over its foot? One looks under
+    their edge from the low side only, and there the wall stands: a square paved up to the top of a retaining wall held the ground
+    under it, and its corner came out of the wall as a spike 3 m high (Lugano, 5974, 1790; michi's picture, 2026-12-30)."""
+    d, j = tree.query(Q[:, :2], distance_upper_bound=PAVED_BEHIND)
+    out = np.isfinite(d)
+    j = j[out]
+    out[out] = (((Q[out, :2] - P[j, :2]) * O[j]).sum(1) < 0.05) & (Q[out, 2] > P[j, 2] + MIN_FACE_H)
+    return out
+
+
+def floors(zi, lv, n, cand, feet=None):
     """(n, n) float: how low every candidate vertex may go (-inf: no limit, +inf: not at all).
     A square with a face of KEEP_GROUPS in it that its up faces do not cover whole: no lower than the lowest point of
     those meshes in it (else one would look under their edge: a road's skirt, a house's plinth). A square covered
     whole from above: no limit (the terrain under it is never seen). A vertex with a skin vertex within one square:
-    not at all (the skin lies on the terrain at its edge)."""
+    not at all (the skin lies on the terrain at its edge). feet: (P, O) of the exposed walls: paving behind them holds nothing."""
     import forest_mosaic, lod
     from scipy.ndimage import binary_dilation
+    from scipy.spatial import cKDTree
+    tree = cKDTree(feet[0][:, :2]) if feet is not None and len(feet[0]) else None
     near = binary_dilation(cand, np.ones((5, 5), bool))           # the squares of the candidates and one more
     low = np.full(n * n, np.inf, np.float32)            # by flat square id r * n + c: the lowest mesh point in it
     cov = np.zeros(n * n, np.uint64)                     # bits of the SUB x SUB parts covered by an up face
@@ -178,7 +193,10 @@ def floors(zi, lv, n, cand):
                     cell = r0 * n + c0
                     sub = (np.clip(((fr - r0) * SUB).astype(np.int64), 0, SUB - 1) * SUB
                            + np.clip(((fc - c0) * SUB).astype(np.int64), 0, SUB - 1))
-                    np.minimum.at(low, cell[ok], Q[ok, 2].astype(np.float32))
+                    hold = ok.copy()
+                    if tree is not None and g in PAVED:
+                        hold[ok] = ~behind_a_wall(tree, *feet, Q[ok])
+                    np.minimum.at(low, cell[hold], Q[hold, 2].astype(np.float32))
                     o2 = ok & up
                     np.bitwise_or.at(cov, cell[o2], np.left_shift(np.uint64(1), sub[o2].astype(np.uint64)))
     fl = np.full((n, n), -np.inf)
@@ -195,15 +213,21 @@ def floors(zi, lv, n, cand):
     return fl
 
 
+def exposed_faces(H, P, O):
+    """Which of the samples P of the feet of the walls, outward O, have the ground low in front of them?"""
+    zb = P[:, 2]
+    out = height(H, P[:, 0] + EXPOSED_OUT * O[:, 0], P[:, 1] + EXPOSED_OUT * O[:, 1])
+    # the height of the face over this foot is not known per sample: the ground behind (1 m in) stands for it
+    behind = height(H, P[:, 0] - 1.0 * O[:, 0], P[:, 1] - 1.0 * O[:, 1])
+    return out < zb + EXPOSED_SHARE * np.maximum(behind - zb, 0.0) + 0.2
+
+
 def solve(H, P, O, floor=None):
     """New heights (a copy of H) and statistics."""
     n = H.shape[0]
     zb = P[:, 2]
-    zt_out = height(H, P[:, 0] + EXPOSED_OUT * O[:, 0], P[:, 1] + EXPOSED_OUT * O[:, 1])
     far = height(H, P[:, 0] + FAR * O[:, 0], P[:, 1] + FAR * O[:, 1])
-    # the height of the face over this foot is not known per sample: the ground behind (1 m in) stands for it
-    behind = height(H, P[:, 0] - 1.0 * O[:, 0], P[:, 1] - 1.0 * O[:, 1])
-    exposed = zt_out < zb + EXPOSED_SHARE * np.maximum(behind - zb, 0.0) + 0.2
+    exposed = exposed_faces(H, P, O)
     lim = np.maximum(zb, far) + TOL
     ub = np.full(H.shape, np.inf)
     stats = {"foot_samples": int(len(P)), "exposed": int(exposed.sum())}
@@ -297,7 +321,8 @@ def wall_teeth_step(root, report=None):
     H = Z0 + q.astype(np.float64) / 65535.0 * MAXH
     P, O = faces(zi, lv)
     print("wall_teeth: %d foot samples (%.0f s)" % (len(P), time.time() - t0), flush=True)
-    floor = floors(zi, lv, n, solve(H, P, O))
+    e = exposed_faces(H, P, O)
+    floor = floors(zi, lv, n, solve(H, P, O), (P[e], O[e]))
     print("wall_teeth: meshes over the ground read (%.0f s)" % (time.time() - t0), flush=True)
     new, stats = solve(H, P, O, floor)
     del floor

@@ -155,9 +155,20 @@ jobs:
         if: env.STAGES == 'true'
         working-directory: beamng/pipeline
         env:
-          NET_WORKERS: "3"
+          NET_WORKERS: "2"                 # 3 up to 2026-12-30: the runner of ti_1_0 was lost after 78 minutes of this step
           PATCH_WORKERS: "2"
         run: |
+          # the memory and the end of the log on the release every 5 minutes: GitHub keeps no log of a runner it lost
+          LIVE="$RUNNER_TEMP/${Z}_live.txt"; mkdir -p "$MAGLIASO_ROOT/logs"
+          ( n=0; while sleep 60; do
+              echo "$(date -u +%H:%M) [mem] $(free -m | awk '/Mem/{printf "ram %d MB ", $3} /Swap/{printf "swap %d MB", $3}') top $(ps -eo rss=,comm= --sort=-rss | head -1)" >> "$RUNNER_TEMP/mem.txt"
+              n=$((n + 1))
+              if [ $((n % 5)) = 0 ]; then
+                { echo "stages"; tail -n 60 "$MAGLIASO_ROOT/logs/4_build_level.log" | cut -c1-300; tail -n 90 "$RUNNER_TEMP/mem.txt"; df -h . ; } > "$LIVE" 2>&1 || true
+                timeout 60 gh release upload "$ZT" "$LIVE" --clobber > /dev/null 2>&1 || true
+              fi
+            done ) &
+          MEM=$!; trap 'kill $MEM 2>/dev/null || true' EXIT
           /usr/bin/time -v python build_level.py --no-finish 2>&1 | tee "$MAGLIASO_ROOT/logs/4_build_level.log"
           df -h .
 

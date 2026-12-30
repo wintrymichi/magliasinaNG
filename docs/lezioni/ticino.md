@@ -3992,3 +3992,98 @@ about 3 min (before `citta`). Photos: docs/via_zurigo_foto.md.
   (8 GB): run its `check` with `stations` filtered to the roads of the place, 40 s, before and after, and compare.
 - The swap prints "level changed" and goes on with `citta` for two minutes: wait for the end of the process. (Two of them and a drive_check together: out of memory.)
 - `Floors` reads both `.dae` (build, stand-ins of a swap) and `.cdae` (a finished level); without a surface within 1 m the table's height holds.
+
+## A deck over the lower road beside it (`carriageways.py`, `bridges.py`, `network_mesh.py`, 2026-12-29; measures and renders, not seen in the game)
+
+A picture of the same player (supervince07): start of the bridge at Lugano Sud (ti_1_0, 5372, -344), a single block of parapet to crash into
+and a ledge of 1 m across what looks like the left lane. michi: mend it in the pipeline, not by hand. No finish step: it needs the zone built
+whole. The same fault made the ramp of Paradiso (`lugano_corsie`, mended by hand that morning) and a ramp at Chiasso (ti_2_m3 13258, -16807).
+
+- Cause: the survey draws the road beside a bridge as a polygon of its own, its border on the wall between the two. The width was measured
+  in the UNION of the polygons, the lower road counted as carriageway: 15.2 m for 12.4, 17.2 for 12.4. `carriageways.Beside` left out bridges
+  and steps under 1.5 m; the deck then lay over most of the lower road (`network_mesh` cuts the survey's polygons out under a deck, 1 m wider).
+- Rule: `network.step_beside`: metres to the border of the polygon of a road that runs alongside 0.5-3.5 m higher or lower. The one-way lines
+  (`carriageways.fit`) and the edges of the decks (`bridges.deck_edges`) stop there, and the lower road is not cut back there.
+- Parapet: (a) two decks out of one node have the same outer edge for some stations, each found the other just INSIDE its edge and neither had
+  a parapet: only what lies outside counts now; (b) the ray to a twin began on the edge, where the next deck ends; (c) `between_decks` gave
+  a height to a road whose own height is known; (d) the drop was that to the terrain model, which has the foot of the wall 0.4 m under
+  the deck where the road beside is 2 m lower: `_low` takes the lower one. (e) `no_stubs`: a piece under 5 m on its own over a drop under
+  2.5 m is left out: 65 in ti_1_0, 5 in ti_2_m3.
+- Measured before and after with the work data of the draft `zone-probe` (network, surface and all the decks in 3 minutes, no build): ti_1_0 16 of
+  10,630 lines change (most by centimetres), ti_2_m3 1 of 1,335; no new parapet inside a carriageway.
+- Wrong turns: "the lane takes the heights of the footpath": no, the aerial photo shows the road really lower. The first try put the rule
+  in `network.measure_width`: 197 stations changed and not the bridge, whose line is a one-way one (`carriageways.fit`). As a limit INSIDE
+  `measure` it made a width believable that had been refused as too wide (customs at Chiasso, 21 m of A2 for 13): it only narrows now.
+- `lugano_corsie` on a zone built with this finds only slivers of the lower road at Paradiso and cut them, with a second parapet: `Ramp.LEAST` (5 m2).
+- `parapets_on`: the parapet goes on with the road before the deck, on the border of the two roads, while the lower one is 0.3 m below or more, and
+  comes down to 0.25 m at its end (9 m at Lugano Sud, a ledge of up to 0.9 m stood open there; 2 m at Paradiso; none in ti_2_m3).
+- `parapet_runs`: no gap of up to 8 m where the drop is still over 0.3 m (0.55 m between two of 0.8 had left 4 m open on the other side of Paradiso).
+- The asphalt changed its grain in a straight line where the deck begins (same picture, overlooked in the first report): the decks repeated the
+  texture every 6 m, the roads every 4 (`italy_mats.ASPHALT_TILE` since v3.0; bridges.py kept a 6.0 of its own). Now one constant, so the
+  texture also runs on without a joint. Shared code: every bridge of the Malcantone and the Ticino has it until its next build. render3d does
+  not show it: measure metres per repeat from the texture coordinates of the shapes. Wear and tangents were the same on both sides.
+
+## Five more places of Lugano from the same player (`openings.py`, `paved_walls.py`, `tunnels.py`, `network.py`, 2026-12-30; measures and renders, not seen in the game)
+
+Three pictures and two videos, all in ti_1_0, all rules of the pipeline (michi: not by hand). They need the zone built whole.
+
+- **Finding the place**: the minimap in the picture against the AI roads of the level (`main/MissionGroup/AIRoads` or `ai/roads.json`), by masked
+  correlation: heading from the N mark, scale 1.3 m a pixel (1918 px wide picture) while driving and 0.7 standing. The right place scores
+  0.66-0.89, everything else under 0.6. Take a frame with a dark background; the first try with a fixed range of scales missed the
+  picture taken standing. A video: stills with ffmpeg, 16 over the whole, then 6 a second round the crash.
+- **Gaps in the parapet over the Cassarate** (7084, 1705): no new fault. Zones built before d19ef837 (2026-12-28) lost the parapet round a node two decks share;
+  about 18 more gaps of 3-8 m in ti_1_0. The code of v39 (fb25eb15) reproduces them, today's closes them.
+- **Pit in Piazza Manzoni** (6397, 1416): the terrain model has the open stair of an underpass as a hole of 2-3 m, the paving of the square
+  followed it, smoothed to 12 m width. `openings`: the paving goes over it (16 places in ti_1_0, 12 in ti_2_m3). Closing the terrain model
+  was half of it: the footpath down the stair is a line of the network and gave its height to the square, and its GRADE carried on
+  past its end (`Network._lines_over` lifts both). The first try also closed the doors of garage ramps, with the ramp left outside: the `OPEN` test.
+- **Ridge across the street at the station** (6057, 1326; first video): the vault of the Ponte Tresa line stood up to 0.45 m out of the asphalt.
+  `under_roads` lowered a railway tube by 0.6 m at most and did nothing at all where that was not enough. Now down to
+  `LOW_RAIL` (4.3 m inside, 5.4 on the main line: with 4.3 for both a test found the main line's tube bending for roads at its own height).
+- **Ramp at the mouth of the underpass of the station** (5972, 1819; second video): two causes. swissTLM3D has the end point of the line 0.83 m too
+  high (12 % up, 11 % down): `network.portal_spikes` brings such points down (one road in 11,597 lines of ti_1_0, none in ti_2_m3; footpaths
+  left alone). And `Tube.under` took the slope of the terrain model just behind the portal for a road over the box and dug the floor
+  0.5 m deeper there. The floor falls evenly now, 4 %.
+- **Bank of grass on both sides of a wall in a yard** (6456, 1726): the terrain model draws the 3 m between the yard and the garage lane as a slope, the
+  smoothing widened it to 5 m and `steep_yards` took its asphalt off. `paved_walls`: with a survey wall (`muro`) between two level parts of
+  the paving each keeps its height up to the wall. Two sides of ONE surface were not told apart: `wall_sides` cut the filled squares in
+  blocks of 8 m that reached over the wall; a block is now what hangs together in it.
+- Measured on four tiles of 512 m: 16 of 36,000 points on the lanes move by more than 8 cm, all towards their line; no road surface lost.
+- A trap: `tunnels_step` on a `cp -al` copy writes `art/shapes/tunnels/main.materials.json` in place, so in the original too (restored from the zip).
+- render3d draws no tunnels: add "tunnels" to its `GROUPS` for a picture of one.
+- To look at after the build: `rampe_lugano` and `lugano_corsie` were measured on the old ground of ti_1_0.
+
+## Five places of Lugano from michi's own pictures (`paved_walls.py`, `network_mesh.py`, `wall_teeth.py`, 2026-12-30; measures and renders, not seen in the game)
+
+All faults of the ground beside a wall. Rules, no list of places; every zone gets them at its next whole build.
+
+- **Humps of asphalt and pavement in the lane** (Via San Gottardo, 5960, 2215): the terrain model has the wall 2-4 m nearer to the road than the
+  survey, and the pavement climbed on the terrace behind it. `paved_walls.beside`: pavement and road that the lane reaches without crossing a wall,
+  while the ground is as high as BEHIND the wall, stay level with the lane.
+- **Island 1 m over the lane, crack in the asphalt** (5990, 1845): cells took their height from a line on the other side of a wall
+  (`Walls.between`, `_not_over_walls`), and two lines that disagree by less than 1 m were left as a step (`even`: spread where the ground has none).
+- **Teeth of terrain out of a wall** (5975, 1820): a terrain vertex was held up by the paving behind an exposed wall. `wall_teeth.behind_a_wall`:
+  such paving holds nothing. Samples with a tooth over 1 m: 486 before, 370 with the old step, 67 with the new one.
+- **Dark patches on the stone, broken top**: the paving on a retaining wall ended exactly on its face. `off_the_face` sets it back 6 cm, `terrace`
+  keeps it flat up to the wall (it hung 2 m down over the stone).
+- **Pavement in a ring that ended in a cliff** (6250, 2085): already gone with `paved_walls.level` (section above).
+
+What went wrong on the way:
+- `beside` for yards too brought the yard over the portal of a tunnel down to the road in the tunnel (5970, 1815: 334 to 325). Roads and
+  pavements only. Look at a portal whenever a height is handed on from cell to cell: the lane goes on under the terrace.
+- `_not_over_walls` made teeth along the top of a wall: a point ON a wall is on neither side of it (`ON_WALL`).
+- `beside` stopped at the line of the wall and left slivers of high pavement: the edge of a pavement lies half under the wall, the last two
+  rounds go into it.
+- `wall_teeth` cannot read the .cdae of a released zone: try it on a copy through a wrapper that converts first.
+- render3d wants the level folder (`.../levels/ti_1_0`), not the folder of the unpacked zip (IndexError in TerrainBlock).
+- A pavement kept down on the lane drew the whole yard on the terrace 0.6 m down (`harmonic_fill` took it for the yard's edge; 6150, 1430), and
+  `terrace` filled the stairs and ramps between two parallel walls (5960, 574): found only by comparing old and new on 212 tiles, not at the
+  five places. After a height rule compare a few hundred tiles against the terrain model: new cells more than 1 m over both the ground and the
+  old surface, and the number of steps over 0.5 m.
+- The survey draws whole pits and yards as `muro` polygons too (900 m2): "on a wall" holds only for thin ones (`THICK`).
+- Tried and dropped: leaving the terrain model's height in a ramp between two walls (one ramp better, 13 % more steps in the whole city).
+- Left: a narrow ramp in a yard is closed, level with the yard (6704, 1630; problemi_noti 47).
+- The first whole build of ti_1_0 (run 52775725683) lost its runner after 78 minutes in the stages ("lost communication with the server", no log:
+  probably memory, not proven) at 16:33Z, and this was seen only at 17:45Z: the job was still taken for running, and michi had been told so. Now the
+  stages put their log and the memory on the release every 5 minutes (`<zone>_live.txt`) with NET_WORKERS 2. Read the state of the JOBS, not of an
+  earlier check, before saying "no failure", and look again an hour after the start.
