@@ -750,7 +750,7 @@ def encode_details(details, materials, object_name="mesh", smallest=None):
     """Shape bytes for one object drawn at several detail levels, each at its OWN pixel size (the Collada convention:
     the trailing number of a mesh node, bng.write_dae's '<name>_a<size>'; the game draws the finest detail whose size
     is at most the shape's size on screen, nothing under the smallest). details: [(size_px, dict of positions, tris,
-    tri_materials and optional normals / uvs / colors (n, 4) uint8)], any order; materials: the names the
+    tri_materials and optional normals / uvs / uvs2 / colors (n, 4) uint8)], any order; materials: the names the
     tri_materials index. The meshes are laid out as encode() lays out one (and as the engine writes them).
     A level with more than MAX_MESH_VERTS vertices is cut into several objects (<name>, <name>_1, ...), each with one
     mesh per level (a null mesh where that level has fewer parts): drawn as ONE mesh, a road tile of 73,124
@@ -774,7 +774,7 @@ def encode_details(details, materials, object_name="mesh", smallest=None):
             TGo[order] = TG
         parts = []
         for Tp, TMp in runs:
-            body, l, h, ntri = _mesh_data(P, Tp, TMp, nmat, d.get("normals"), d.get("uvs"), None, None,
+            body, l, h, ntri = _mesh_data(P, Tp, TMp, nmat, d.get("normals"), d.get("uvs"), d.get("uvs2"), None,
                                           d.get("colors"), TGo)
             lo = l if lo is None else np.minimum(lo, l)
             hi = h if hi is None else np.maximum(hi, h)
