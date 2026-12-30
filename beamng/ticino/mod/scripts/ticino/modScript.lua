@@ -19,3 +19,7 @@ extensions.load('ticino_lights')
 -- the finished hill climbs and rally stages (tempi.lua): kept for the leaderboards of the launcher and the website
 setExtensionUnloadMode('ticino_tempi', 'manual')
 extensions.load('ticino_tempi')
+
+-- BeamMP sessions (mp.lua): the other players' cars over ground that is not here, the players on the map
+setExtensionUnloadMode('ticino_mp', 'manual')
+extensions.load('ticino_mp')

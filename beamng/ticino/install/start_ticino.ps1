@@ -6,6 +6,9 @@
     start_ticino.ps1                 game + server or helper
     start_ticino.ps1 -NoHelper       game only
     start_ticino.ps1 -Menu           to the game's main menu instead of the map
+    start_ticino.ps1 -Online         for a BeamMP server with the Ticino (beamng/ticino/beammp/README.md): the main menu
+                                     and always the Ticino server. BeamMP switches off every mod its server does not
+                                     send, the zone zips too, and this server gives the game the zones all the same
 
   Every start writes start_log.txt beside this script: the launcher runs it in a hidden window, so the log is the only
   place a failed start can be read (launcher 1.5.0, 2026-12-21: "il Ticino non si avvia", nothing to read). The exit
@@ -14,7 +17,7 @@
   every mod off) are turned on again, and a second folder link in mods to the same zones is removed (the launcher's
   "Zones in" made mods\ticino_zones beside the player's own link to the same folder: every zone zip twice).
 #>
-param([switch]$NoHelper, [switch]$Menu)
+param([switch]$NoHelper, [switch]$Menu, [switch]$Online)
 
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -117,7 +120,12 @@ try {
 
     $serverExe = Join-Path $here 'ticino_server.exe'
     $serveMode = $info.PSObject.Properties['mode'] -and $info.mode -eq 'server'
-    $useHelper = (-not $NoHelper) -and (-not $serveMode)
+    $packsMode = -not $serveMode
+    if ($Online) {
+        if (-not (Test-Path $serverExe)) { throw 'ticino_server.exe is missing: run the installer again. Online the map has no towns and no roads without it.' }
+        $Menu = $true
+    }
+    $useHelper = (-not $NoHelper) -and $packsMode -and (-not $Online)
     $settingsPath = Join-Path $userDir 'settings\ticino.json'
     if (Test-Path $settingsPath) {
         try {
@@ -133,7 +141,7 @@ try {
         $zips = Report-DuplicateZips $mods
         $baseName = "$($info.base)".Split('|')[0].ToLowerInvariant()
         if ($baseName -and -not $zips.ContainsKey($baseName)) {
-            if ($serveMode) { Say "The base zip $baseName is not in mods: the map will not be found. Run the installer again." 'Red' }
+            if ($serveMode -or $Online) { Say "The base zip $baseName is not in mods: the map will not be found. Run the installer again." 'Red' }
             else { throw "The base zip $baseName is not in mods or its folders: run the installer again." }
         }
         $zones = @($zips.Keys | Where-Object { $_ -notlike 'ticino_base_*' }).Count
@@ -171,14 +179,17 @@ try {
         Say "Game running, pid $($proc.Id)"
     }
 
-    if ($serveMode) {
+    if ($serveMode -or $Online) {
         if (-not (Test-Path $serverExe)) {
             Say 'ticino_server.exe is missing: run the installer again (without it the map finds no zones).' 'Red'
         } elseif (Get-Process -Name 'ticino_server' -ErrorAction SilentlyContinue) {
             Say 'The Ticino server is already running (another window or the Ticino app): not started again.' 'Yellow'
         } elseif ($proc) {
             # ticino_server.json beside the exe holds the user and data folders; --game-pid ends it with the game
-            Start-Process -FilePath $serverExe -ArgumentList @('--game-pid', $proc.Id) -WorkingDirectory $here `
+            # (-Online with the zone zips in mods: they are read from there)
+            $srvArgs = @('--game-pid', $proc.Id)
+            if ($packsMode) { $srvArgs += @('--user', "`"$userDir`"", '--data', "`"$mods`"") }
+            Start-Process -FilePath $serverExe -ArgumentList $srvArgs -WorkingDirectory $here `
                 -WindowStyle Minimized | Out-Null
             Say "Ticino server started beside the game (pid $($proc.Id)); it stops when the game ends." 'Green'
         }

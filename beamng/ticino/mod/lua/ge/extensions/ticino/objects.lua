@@ -753,6 +753,15 @@ function M.reloadCollisionIfDirty(clock)
   return clock() - t0
 end
 
+-- Is the collision at (x, y) all there: no cell of the level holds that place, or its cell is in the physics?
+function M.solidAt(x, y)
+  local C, o = S and S.col, S and S.cfg.origin
+  if not C or not C.size then return S ~= nil end
+  local a, b = math.floor((x - o[1]) / C.size), math.floor((y - o[2]) / C.size)
+  if not C.has[nk(a, b)] then return true end
+  return (C.phys or C.live)[a .. '_' .. b] ~= nil
+end
+
 -- Is the pending rebuild for the collision cells (not only props or trees, which may wait for the next one)?
 function M.colUrgent() return S and S.colUrgent end
 

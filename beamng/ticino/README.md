@@ -324,6 +324,12 @@ from the Ticino app), the shortcut does not start another one. By hand:
 Without the server and with the packs in mods nothing changes (packs mode, `-Mode packs`). A base pack without the
 server Lua (`lua/ge/extensions/ticino/files.lua`) cannot be served: the installer then falls back to packs mode.
 
+## With others: BeamMP
+
+The Ticino runs on a BeamMP server of its own: [beammp/README.md](beammp/README.md) says what goes on the server and how a
+player starts the game (`Start Ticino Online.bat`). The mod's side is `mod/lua/ge/extensions/ticino/mp.lua`; the ideas are
+BeamNG.Earth's (`mod/THIRD_PARTY.md`). Tested outside the game only (`tests/test_beammp.py`, `tests/test_hop.py`).
+
 ## State and open work (2026-12-21)
 
 Done: all 87 zones in one level, the streamer with wave loading, 64 m collision cells, the helper, settings, the
