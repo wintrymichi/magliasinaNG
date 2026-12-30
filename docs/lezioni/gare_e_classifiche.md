@@ -135,6 +135,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - Results of 2026-12-31 on the packs of builder 13: 24 driven whole, two in parts: Nara (narrow road: the test driver catches on
   a wall's end at 8,390 m and on a bridge at 10,902 m; the rest was driven from checkpoints 29 and 38) and Penz (the route turns back on itself within 6 m at 4,080 m, too tight for it).
   Also hit, and passed: 109 at 4,655 m (a house corner over the right half of the lane), 107 at 366 m, 003 at 288 m, 002 at 6 m and 3,769 m.
+  003 at 288 m stops a test car that follows the line at 74 km/h (stuck beside the road); at 50 and 65 km/h it gets through.
 - `Engine.time_scale = 0` for a picture gives a step of 0 s and NaN in the car's sound: pause the tree instead (tests/race_look.gd).
 - A pack whose textures are missing ("Can't load dependency res://common/textures") means that `textures_0.pck` is older than the zone: fetch it again.
 - Found by the race test's pause (`--pause=1`): a car frozen by the menu had lost its speed when the menu closed. The game now gives it back (`Game._hold`).
