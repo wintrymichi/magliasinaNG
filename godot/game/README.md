@@ -31,6 +31,7 @@ Esc: menu with the places and the controls (each can be changed; kept in `user:/
 | `world/col_cell.gd` | Reads BeamNG's collision cells (`TCC1`, `TCC2`), one body per ground type |
 | `shaders/world*` | Everything else: our own shaders, because loading `StandardMaterial3D` on threads can hang |
 | `car/` | Ray suspension with six rays a wheel, brush tyres with a relaxation length, engine, clutch, gearbox, the model (made in code, CC0) |
+| `tools/pack_textures.gd` | The textures all zones share, in packs of their own (`build_pack.gd --textures-apart`) |
 | `tools/build_pack.gd` | Exported zone to Godot resources and `.pck`; stops at a material without a licence or from BeamNG |
 | `tools/make_synth.py` | A small made-up zone, to work without the map |
 
@@ -41,5 +42,6 @@ godot --headless --fixed-fps 120 --path godot/game --script res://tests/flat_tes
 godot --headless --fixed-fps 120 --path godot/game res://tests/drive_test.tscn -- --packages=<f>     # drives by itself
 xvfb-run godot --path godot/game res://tests/jump_test.tscn -- --packages=<f>                        # loading never hangs
 godot --headless --path godot/game res://tests/menu_test.tscn -- --packages=<f>                      # the controls
+xvfb-run godot --path godot/game res://tests/flicker.tscn -- --packages=<f> --step=0.002                # pixels that flicker; --order
 xvfb-run godot --path godot/game res://tests/shots.tscn -- --packages=<f> --spawn=magliaso --tag=x   # pictures
 ```

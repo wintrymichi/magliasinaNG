@@ -19,3 +19,11 @@ One section per part, so that threads working side by side do not collide.
 - `HeightMapShape3D` in Jolt works at 257 x 257 with a uniform scale of 1.5.
 - `WorldBoundaryShape3D` in Jolt is finite: a car driven for a minute falls off it.
 - Two packages whose tiles overlap draw on top of each other: test zones need tiles of their own.
+- **Road textures that flicker while driving** had two causes, both invisible in a still picture (the camera moved by
+  2 mm a frame: 0.05 % of the pixels jump). (1) The see-through road wear (blotches, patches, seams, tracks) had one
+  common `decal_order`, so the renderer sorted it by distance and the order changed while turning: 1.8 % of the pixels
+  change, up to 85 of 255 levels; with an order of its own for each kind, 0.004 % (`tests/flicker.tscn -- --order`).
+  (2) The coarse terrain far away came up through the road: at a vertex every 6 m (from 300 m) over 9.7 % of the road
+  surface, every 12 m 26.7 %. The coarse levels are now lowered where they would cover the exact ground (`_drops` in
+  `build_pack.gd`): 0.01 %. The first test, the camera moving 4 cm a frame, showed 27 % "flicker" that was only the
+  texture passing by: move less than a pixel.

@@ -1,7 +1,11 @@
 extends SceneTree
 ## Turns an exported zone (godot/FORMAT.md) into Godot resources and one .pck.
 ##
-##   godot --headless --path godot/game --script res://tools/build_pack.gd -- <exported zone folder> [<out folder>]
+##   godot --headless --path godot/game --script res://tools/build_pack.gd -- <exported zone folder> [<out folder>] [--textures-apart]
+##
+## Textures are named by their content and shared by all zones: res://common/textures/<hash>.res. They go into the
+## zone's .pck, or with --textures-apart into <out>/textures/, for tools/pack_textures.gd to put them in packs of
+## their own.
 ##
 ## The resources go to res://zones/<zone>/ (not in git; the editor can open them) and <out>/<zone>.pck (default:
 ## res://zones/). Files whose hash in the manifest is the one of the last run are not made again.
@@ -11,7 +15,8 @@ const CHUNK_M := 96.0          # instances are split into squares of this side, 
 const COVER_CHUNK_M := 32.0
 const COVER_M := 60.0          # BeamNG draws it to 30-50 m
 const LAYER_PX := 1024
-const BUILDER := 8             # raise when the output of this script changes: everything is made again
+const TEXTURES := 1            # raise when textures are made in another way
+const BUILDER := 9             # raise when the output of this script changes: everything is made again
 
 var GAME_FILE := RegEx.create_from_string("(?i)(^|\\s|/)(assets/(materials|meshes)|vehicles|gameengine|levels/(?!ticino/))")
 
@@ -24,11 +29,16 @@ var done := {}                 # file -> hash, of the last run
 var now := {}
 var made := 0
 var kept := 0
+var apart := false
 var errors: PackedStringArray = []
 
 
 func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
+	var i := a.find("--textures-apart")
+	if i >= 0:
+		apart = true
+		a.remove_at(i)
 	if a.is_empty():
 		printerr("usage: ... -- <exported zone folder> [<out folder>]")
 		quit(2)
@@ -44,8 +54,9 @@ func _run(out: String) -> int:
 		printerr("format %s, this builder reads %d" % [manifest.get("format"), FORMAT])
 		return 1
 	dst = "res://zones/" + str(manifest.zone)
-	for d in ["terrain", "tiles", "mesh", "materials", "textures", "col"]:
+	for d in ["terrain", "tiles", "mesh", "materials", "col"]:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dst + "/" + d))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://common/textures"))
 	if FileAccess.file_exists(dst + "/build.json"):
 		var b: Dictionary = _json(dst + "/build.json")
 		if b.get("builder") == float(BUILDER):
@@ -65,8 +76,8 @@ func _run(out: String) -> int:
 		return 1
 	_write_json(dst + "/manifest.json", manifest)
 	_write_json(dst + "/build.json", {"builder": BUILDER, "files": now})
-	for f in done:
-		if not now.has(f):
+	for f: String in done:
+		if not now.has(f) and not f.begins_with("common/"):        # other zones may use a shared file
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(dst + "/" + f))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
 	var pck := "%s/%s.pck" % [out, manifest.zone]
@@ -91,10 +102,15 @@ func _write_json(path: String, v: Variant) -> void:
 	FileAccess.open(path, FileAccess.WRITE).store_string(JSON.stringify(v))
 
 
+func _abs(file: String) -> String:
+	return "res://" + file if file.begins_with("common/") else dst + "/" + file
+
+
 ## True if `file` (relative to the zone) has to be made; `key` is the hash of all it comes from.
 func _stale(file: String, key: String) -> bool:
 	now[file] = key
-	if done.get(file) == key and FileAccess.file_exists(dst + "/" + file):
+	# a shared file has its content's hash as its name
+	if (done.get(file) == key or file.begins_with("common/")) and FileAccess.file_exists(_abs(file)):
 		kept += 1
 		return false
 	made += 1
@@ -102,7 +118,7 @@ func _stale(file: String, key: String) -> bool:
 
 
 func _save(res: Resource, file: String) -> void:
-	var path := dst + "/" + file
+	var path := _abs(file)
 	var err := ResourceSaver.save(res, path, ResourceSaver.FLAG_COMPRESS)
 	if err != OK:
 		errors.append("%s: %s" % [path, error_string(err)])
@@ -127,8 +143,10 @@ func _check_licences() -> void:
 # ---------------------------------------------------------------- materials
 func _texture(rel: String, kind: String) -> Texture2D:
 	var normal := kind == "normal"
-	var file := "textures/" + rel.get_file().get_basename() + ".res"
-	if _stale(file, FileAccess.get_sha256(src + "/" + rel)):
+	var how := "normal" if normal else ("orm" if kind == "orm" else "colour")
+	var key := (FileAccess.get_sha256(src + "/" + rel) + how + str(TEXTURES)).sha256_text()
+	var file := "common/textures/%s.res" % key.left(24)
+	if _stale(file, key):
 		var img := Image.load_from_file(src + "/" + rel)
 		if img == null:
 			errors.append("texture " + rel)
@@ -139,7 +157,7 @@ func _texture(rel: String, kind: String) -> Texture2D:
 		img.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_NORMAL if normal else
 				(Image.COMPRESS_SOURCE_GENERIC if kind == "orm" else Image.COMPRESS_SOURCE_SRGB))
 		_save(ImageTexture.create_from_image(img), file)
-	return load(dst + "/" + file)
+	return load(_abs(file))
 
 
 func _materials() -> void:
@@ -150,7 +168,10 @@ func _materials() -> void:
 			if d.get(k):
 				tex[k] = _texture(d[k], k)
 		var file := "materials/%s.res" % n.validate_filename()
-		if _stale(file, JSON.stringify(d).sha256_text()):
+		var key := JSON.stringify(d)
+		for k: String in tex:
+			key += (tex[k] as Resource).resource_path if tex[k] else "-"
+		if _stale(file, key.sha256_text()):
 			_save(_material(d, tex), file)
 		materials[n] = load(dst + "/" + file)
 
@@ -284,6 +305,7 @@ func _terrain() -> void:
 		var arr := TerrainLayers.new()
 		arr.images = imgs
 		_save(arr, "terrain/layers.res")
+	var todo: Array[String] = []
 	for k: String in manifest.tiles:
 		var c := Vector2i(int(k.get_slice("_", 0).replace("m", "-")), int(k.get_slice("_", 1).replace("m", "-")))
 		# the border comes from the eight tiles round it
@@ -292,17 +314,29 @@ func _terrain() -> void:
 			for dx in [-1, 0, 1]:
 				around += str(manifest.tiles.get("%d_%d" % [c.x + dx, c.y + dy], {}).get("terrain", "-"))
 		if _stale("terrain/%s.res" % k, around.sha256_text()):
-			_terrain_tile(k, c)
+			todo.append(k)
+	# worked out on all cores, saved here
+	for at in range(0, todo.size(), 32):
+		var some := todo.slice(at, at + 32)
+		var out := []
+		out.resize(some.size())
+		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(
+				func(i: int) -> void: out[i] = _terrain_tile(some[i]), some.size()))
+		for i in some.size():
+			if out[i] == null:
+				errors.append("terrain %s: wrong size" % some[i])
+			else:
+				_save(out[i], "terrain/%s.res" % some[i])
 
 
-func _terrain_tile(k: String, c: Vector2i) -> void:
+func _terrain_tile(k: String) -> TerrainTileData:
+	var c := Vector2i(int(k.get_slice("_", 0)), int(k.get_slice("_", 1)))
 	const V := 257
 	const Q := 256
 	const LAY := V * V * 2
 	var raw := _terrain_raw(k)
 	if raw.size() != LAY + Q * Q:
-		errors.append("terrain %s: %d bytes" % [k, raw.size()])
-		return
+		return null
 	var w := _terrain_raw("%d_%d" % [c.x - 1, c.y])
 	var e := _terrain_raw("%d_%d" % [c.x + 1, c.y])
 	var s := _terrain_raw("%d_%d" % [c.x, c.y - 1])
@@ -355,7 +389,83 @@ func _terrain_tile(k: String, c: Vector2i) -> void:
 			lay[j * 258 + i] = from[LAY + clampi(y, 0, Q - 1) * Q + clampi(x, 0, Q - 1)]
 	d.has_holes = raw.slice(LAY).has(255)
 	d.layers = Image.create_from_data(258, 258, false, Image.FORMAT_R8, lay)
-	_save(d, "terrain/%s.res" % k)
+	var around: Array[PackedByteArray] = []
+	for dy in [-1, 0, 1]:
+		for dx in [-1, 0, 1]:
+			around.append(raw if dx == 0 and dy == 0 else _terrain_raw("%d_%d" % [c.x + dx, c.y + dy]))
+	d.drops = _drops(around, scale)
+	return d
+
+
+## How much the vertices of the coarse detail levels (a sample every 2, 4, 8, 16, 32) go down, so that the coarse ground
+## stays under the exact one: otherwise it comes up through the roads far away, now here and now there while driving.
+## A vertex goes down by the most any square round it is too high, also squares of the next tiles, so that both tiles
+## say the same on their edge. On the edge of the zone, where the next tile is not known, only the edge itself counts,
+## which both zones have.
+func _drops(around: Array[PackedByteArray], scale: float) -> Image:
+	const V := 257
+	var out := PackedFloat32Array()
+	out.resize(129 * 253)
+	var row := 0
+	for step: int in [2, 4, 8, 16, 32]:
+		var n := 256 / step
+		var most := 0.35 * step * 1.5
+		# the squares, with one row more on every side
+		var over := PackedFloat32Array()
+		over.resize((n + 2) * (n + 2))
+		for y in n + 2:
+			for x in n + 2:
+				var tx := 0 if x == 0 else (2 if x == n + 1 else 1)
+				var ty := 0 if y == 0 else (2 if y == n + 1 else 1)
+				var h := around[ty * 3 + tx]
+				if not h.is_empty():
+					over[y * (n + 2) + x] = _over(h, posmod(x - 1, n) * step, posmod(y - 1, n) * step, step)
+		var raw := around[4]
+		for y in n + 1:
+			for x in n + 1:
+				var known := true
+				for ty in [1 if y > 0 else 0, 1 if y < n else 2]:
+					for tx in [1 if x > 0 else 0, 1 if x < n else 2]:
+						known = known and not around[ty * 3 + tx].is_empty()
+				var v := 0.0
+				if known:
+					var a := y * (n + 2) + x
+					v = maxf(maxf(over[a], over[a + 1]), maxf(over[a + n + 2], over[a + n + 3])) * scale
+				elif (x == 0 or x == n) and (y == 0 or y == n):
+					v = most * 0.3
+				else:
+					var stride := V if x == 0 or x == n else 1
+					var at := (y * V + x) * step
+					for from: int in [at, at - stride * step]:
+						var p := raw.decode_u16(from * 2)
+						var q := raw.decode_u16((from + stride * step) * 2)
+						for i in range(1, step):
+							v = maxf(v, (lerpf(p, q, float(i) / step) - raw.decode_u16((from + stride * i) * 2)) * scale)
+				out[(row + y) * 129 + x] = minf(v, most)
+		row += n + 1
+	var img := Image.create_from_data(129, 253, false, Image.FORMAT_RF, out.to_byte_array())
+	img.convert(Image.FORMAT_RH)
+	return img
+
+
+## The most (in the file's units) the two big triangles of a square lie over the samples inside it.
+static func _over(h: PackedByteArray, x0: int, y0: int, step: int) -> float:
+	const V := 257
+	var a := h.decode_u16((y0 * V + x0) * 2)
+	var b := h.decode_u16((y0 * V + x0 + step) * 2)
+	var c := h.decode_u16(((y0 + step) * V + x0) * 2)
+	var d := h.decode_u16(((y0 + step) * V + x0 + step) * 2)
+	var most := 0.0
+	for j in step + 1:
+		var at := ((y0 + j) * V + x0) * 2
+		for i in step + 1:
+			var z: float
+			if i + j <= step:
+				z = a + float((b - a) * i + (c - a) * j) / step
+			else:
+				z = d + float((c - d) * (step - i) + (b - d) * (step - j)) / step
+			most = maxf(most, z - h.decode_u16(at + i * 2))
+	return most
 
 
 # ---------------------------------------------------------------- objects
@@ -488,7 +598,15 @@ func _pack(path: String) -> Error:
 	var err := p.pck_start(path)
 	var files := now.keys()
 	files.append("manifest.json")
+	var folder := path.get_base_dir() + "/textures"
+	if apart:
+		DirAccess.make_dir_recursive_absolute(folder)
 	for f: String in files:
-		if err == OK:
-			err = p.add_file("%s/%s" % [dst, f], ProjectSettings.globalize_path("%s/%s" % [dst, f]))
+		if err != OK:
+			break
+		var from := ProjectSettings.globalize_path(_abs(f))
+		if apart and f.begins_with("common/"):
+			err = DirAccess.copy_absolute(from, folder + "/" + f.get_file())
+		else:
+			err = p.add_file(_abs(f), from)
 	return p.flush() if err == OK else err

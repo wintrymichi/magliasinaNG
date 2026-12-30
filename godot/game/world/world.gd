@@ -283,6 +283,7 @@ func _terrain_node(d: TerrainTileData, par: Dictionary) -> Node3D:
 		m.set_shader_parameter(k, par[k])
 	m.set_shader_parameter("heights", ImageTexture.create_from_image(
 			Image.create_from_data(257, 257, false, Image.FORMAT_RF, d.heights.to_byte_array())))
+	m.set_shader_parameter("drops", ImageTexture.create_from_image(d.drops))
 	m.set_shader_parameter("normals", ImageTexture.create_from_image(d.normals))
 	m.set_shader_parameter("layers", ImageTexture.create_from_image(d.layers))
 	var mi := MeshInstance3D.new()
@@ -337,6 +338,12 @@ func _step_for(t: Vector2i) -> int:
 	return TerrainMesh.STEPS[-1]
 
 
+## The coarsest of the four tiles that meet at a corner of `t`.
+func _step_corner(t: Vector2i, x: int, y: int) -> int:
+	return maxi(maxi(_step_for(t + Vector2i(x - 1, y - 1)), _step_for(t + Vector2i(x, y - 1))),
+			maxi(_step_for(t + Vector2i(x - 1, y)), _step_for(t + Vector2i(x, y))))
+
+
 func _terrain_levels() -> void:
 	for k: String in loaded:
 		var n: Node3D = loaded[k]
@@ -346,14 +353,17 @@ func _terrain_levels() -> void:
 		var s := _step_for(t)
 		var edges := Vector4(_step_for(t + Vector2i.LEFT), _step_for(t + Vector2i.RIGHT),
 				_step_for(t + Vector2i(0, -1)), _step_for(t + Vector2i(0, 1)))
-		if n.get_meta("step") == s and n.get_meta("edges", Vector4.ZERO) == edges:
+		var corners := Vector4(_step_corner(t, 0, 0), _step_corner(t, 1, 0), _step_corner(t, 0, 1), _step_corner(t, 1, 1))
+		if n.get_meta("step") == s and n.get_meta("edges", Vector4.ZERO) == edges and n.get_meta("corners") == corners:
 			continue
+		n.set_meta("corners", corners)
 		n.set_meta("step", s)
 		n.set_meta("edges", edges)
 		(n as MeshInstance3D).mesh = TerrainMesh.grid(s)
 		var m: ShaderMaterial = n.material_override
 		m.set_shader_parameter("step_here", float(s))
 		m.set_shader_parameter("step_edges", edges)
+		m.set_shader_parameter("step_corners", corners)
 
 
 # ---------------------------------------------------------------- questions
