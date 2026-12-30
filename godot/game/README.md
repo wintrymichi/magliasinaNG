@@ -32,6 +32,9 @@ player's PC).
 | `world/world.gd` | Streaming: workers load and put together, the main thread adds nearest first with a time limit a frame |
 | `world/terrain_mesh.gd`, `shaders/terrain.gdshader` | Terrain: six flat grids shared by all tiles, heights from a texture, edges that match the coarser neighbour. Collision: height field, triangles where there are holes |
 | `world/col_cell.gd` | Reads BeamNG's collision cells (`TCC1`, `TCC2`), one body per ground type |
+| `world/far_view.gd`, `shaders/far.gdshader` | What is seen beyond the real tiles, out to the whole canton: a quadtree of coarse ground, woods and houses that gives way to the real tiles without holes |
+| `world/instance_chunk.gd` | Trees, grass, rails: many in one draw, each with its own detail level by its distance (in `shaders/world.gdshaderinc`) |
+| `world/zone_index.gd` | The packs: `<zone>.pck` with its `.part1.pck`..., `far.pck`, `textures_<n>.pck`; put them all in `zones` |
 | `shaders/world*` | Everything else: our own shaders, because loading `StandardMaterial3D` on threads can hang |
 | `world/daylight.gd`, `shaders/sky.gdshader` | Sun, moon, sky, clouds and air, all from the hour and the weather; what each quality level switches on |
 | `world/graphics.gd` | Autoload Graphics: the player's choices for the picture (`OPTIONS`, `get_option`, `set_option`), kept in `user://graphics.cfg` |
