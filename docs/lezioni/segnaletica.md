@@ -244,6 +244,11 @@ Third reading (2026-12-30), after a look at 139 places of the second one with th
   wide have a pass of their own (`broad`). `lines_orto.even_hatch` lays the bars missing between two of an even row (cars, wear).
 - `is_soft` was asked for every window of 100 m: 13 % of the windows of Lugano, sharp ones, looked coarse and lost true arrows under the
   stricter rule. The kind of photo is a matter of square kilometres: `lines_survey.kinds` lets the windows round a place vote.
+- The fifth reading, with that vote, lost 28 km of true lines on the A2 between Chiasso and the Ceneri: motorway lines measure 0.30-0.37 m,
+  over the limit of 0.36 m with much less allowed for a slightly uneven contrast, and only the windows wrongly taken for coarse (0.19 m
+  off) had kept them. A fix that removes a wrong correction shows the fault it hid: compare the lengths per zone and look at a sample of
+  what was LOST with the photo (`orto_ritaglio.yml`), not only at what is there. `is_line` now takes clear, long, straight ones up to 0.42 m.
+- Known: the parapet of a motorway bridge can be read as an edge line beyond the hard shoulder (`rims`; 8133, -14121).
 - Words: the five worst were false (CHUR in a shadow, PURA on a zebra, NORD on a verge, MANNO on chevrons, BODIO for D'ORO). Not in deep shade,
   not on the coarse photo, not beside yellow bars.
 

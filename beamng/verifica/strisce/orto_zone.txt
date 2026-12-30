@@ -4,3 +4,4 @@ all
 # third reading, 2026-12-30: the 25 cm photo of the north, the curves of dashed lines
 # fourth reading, 2026-12-30: only the zones with the 25 cm photo, dashes taken for arrows
 # fifth reading, 2026-12-30: everything, whole hatched areas; it replaces the fourth, which was stopped
+# sixth reading, 2026-12-30: everything, the broad lines of motorways
