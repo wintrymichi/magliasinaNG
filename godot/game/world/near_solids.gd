@@ -17,6 +17,9 @@ var bodies := {}               # chunk -> {number of the instance: body}
 var _tiles := {}               # tile node -> its things: [{chunk, lods, rule}]
 var _rules := {}               # mesh -> {kind, ...}, {} when it has no collision
 var _shapes := {}
+var broken := {}               # key of an entry -> {instance: "gone" or "bent"}, kept when the tile goes
+var _dark: Array[Array] = []    # lamps that are out: [tile, place in it]
+var _changed := {}             # chunks to draw anew
 var _at := Vector3.INF
 var _wait := 0.0
 
@@ -53,6 +56,8 @@ func _scan(a: Vector3, b: Vector3) -> void:
 			for e: Dictionary in _tiles[t]:
 				_drop(e.chunk)
 			_tiles.erase(t)
+	if _dark:
+		_lamps_out()
 	for k: String in world.loaded:
 		if not k.begins_with("objects"):
 			continue
@@ -70,18 +75,114 @@ func _scan(a: Vector3, b: Vector3) -> void:
 func _things(tile: Node3D) -> Array:
 	var out := []
 	var last := {}
+	var at: Vector2i = tile.get_meta("job").at if tile.has_meta("job") else Vector2i.ZERO
 	for c in tile.get_children():
 		if c is not InstanceChunk or c.is_in_group("g_cover") or c.mesh == null:
 			continue
 		if c.get_meta("level", 0) > 0:
+			if last:
+				last.mates.append(c)
 			# a coarser level of the one before
 			if last and last.chunk.position == c.position and last.chunk.xf.size() == c.xf.size():
 				last.lods.append(c)
 			continue
-		last = {"chunk": c, "lods": [c], "rule": _rule(c.mesh)}
+		var key := "%d_%d|%s|%s" % [at.x, at.y, c.mesh.resource_path.get_file(), c.position.snapped(Vector3.ONE * 0.1)]
+		last = {"chunk": c, "lods": [c], "mates": [], "rule": _rule(c.mesh), "key": key, "tile": tile}
 		if last.rule:
 			out.append(last)
+	for e: Dictionary in out:
+		for i: int in broken.get(e.key, {}):
+			_hide(e, i)
 	return out
+
+
+## An instance is not drawn any more, now and when its tile comes back. "gone": it has no body either.
+func hide_one(e: Dictionary, i: int, how: String) -> void:
+	broken.get_or_add(e.key, {})[i] = how
+	_hide(e, i)
+	if how == "gone" and bodies.has(e.chunk) and bodies[e.chunk].has(i):
+		var b: Node = bodies[e.chunk][i]
+		bodies[e.chunk].erase(i)
+		b.queue_free()
+
+
+## The coarser levels may be in other squares: the instance is found there by its place.
+func _hide(e: Dictionary, i: int) -> void:
+	var chunk: InstanceChunk = e.chunk
+	var p := chunk.position + _xf(chunk, i).origin
+	_draw(chunk, i, false)
+	for c: InstanceChunk in e.mates:
+		if not is_instance_valid(c) or c.position.distance_to(p) > c.half + 1.0:
+			continue
+		for k in c.xf.size() / 12:
+			var o := p - c.position
+			if absf(c.xf[k * 12 + 3] - o.x) < 0.02 and absf(c.xf[k * 12 + 11] - o.z) < 0.02:
+				_draw(c, k, false)
+
+
+## MultiMesh.set_instance_transform() first fetches the whole buffer back from the graphics card, which takes 28 ms. So the
+## chunk gets a new MultiMesh, made from its own list, at the end of the frame.
+func _draw(c: InstanceChunk, i: int, shown: bool) -> void:
+	var hidden: Dictionary = c.get_meta("hidden", {})
+	if hidden.has(i) != shown:
+		return
+	if shown:
+		hidden.erase(i)
+	else:
+		hidden[i] = true
+	c.set_meta("hidden", hidden)
+	if _changed.is_empty():
+		_redraw.call_deferred()
+	_changed[c] = true
+
+
+func _redraw() -> void:
+	for c: Variant in _changed:
+		if not is_instance_valid(c):
+			continue
+		var n := InstanceChunk.new()
+		for p in c.get_script().get_script_property_list():
+			if p.usage & PROPERTY_USAGE_STORAGE:
+				n.set(p.name, c.get(p.name))
+		var xf: PackedFloat32Array = c.xf.duplicate()
+		for i: int in c.get_meta("hidden"):
+			for k in [0, 1, 2, 4, 5, 6, 8, 9, 10]:
+				xf[i * 12 + k] = 0.0
+		n.xf = xf
+		n.build()
+		c.multimesh = n.multimesh
+		n.free()
+	_changed.clear()
+
+
+## The street lamp at `p` (scene) is broken: its light goes, also when its tile comes back.
+func lamp_out(p: Vector3) -> void:
+	_dark.append([WorldOrigin.tile_at(p), WorldOrigin.local_at(p)])
+	_lamps_out()
+
+
+func _lamps_out() -> void:
+	for k: String in world.loaded:
+		var n: Node3D = world.loaded[k]
+		if not n.has_meta("lights") or n.get_meta("dark", 0) == _dark.size():
+			continue
+		n.set_meta("dark", _dark.size())
+		var a: PackedFloat32Array = n.get_meta("lights")
+		var left := PackedFloat32Array()
+		for i in range(0, a.size(), 7):
+			var here := n.position + Vector3(a[i], a[i + 1], a[i + 2])
+			var on := true
+			for q: Array in _dark:
+				var d := here - WorldOrigin.to_scene(q[0], q[1])
+				on = on and Vector2(d.x, d.z).length() > 2.6
+			if on:
+				left.append_array(a.slice(i, i + 7))
+		if left.size() != a.size():
+			n.set_meta("lights", left)
+			var h := n.get_node_or_null("Halos")
+			if h:
+				h.name = "Old"
+				h.queue_free()
 
 
 func _near(e: Dictionary, at: Vector3, a: Vector3, b: Vector3) -> void:
@@ -91,6 +192,7 @@ func _near(e: Dictionary, at: Vector3, a: Vector3, b: Vector3) -> void:
 	if have.is_empty() and Vector2(at.x - a.x, at.z - a.z).length_squared() > far * far:
 		return
 	var xf := chunk.xf
+	var gone: Dictionary = broken.get(e.key, {})
 	var la := a - at
 	var lb := b - at
 	for i in xf.size() / 12:
@@ -98,7 +200,7 @@ func _near(e: Dictionary, at: Vector3, a: Vector3, b: Vector3) -> void:
 		var z := xf[i * 12 + 11]
 		var d2 := minf((x - la.x) * (x - la.x) + (z - la.z) * (z - la.z), (x - lb.x) * (x - lb.x) + (z - lb.z) * (z - lb.z))
 		if not have.has(i):
-			if d2 < RADIUS * RADIUS:
+			if d2 < RADIUS * RADIUS and gone.get(i) != "gone":
 				have[i] = _make(e, i, at)
 		elif d2 > (RADIUS + MORE) * (RADIUS + MORE):
 			_free(e.lods, have[i], i)
@@ -119,7 +221,7 @@ func _drop(chunk: Variant) -> void:
 func _free(lods: Array, b: PhysicsBody3D, i: int) -> void:
 	if b is RigidBody3D:
 		for l: InstanceChunk in lods:
-			l.multimesh.set_instance_transform(i, _xf(l, i))
+			_draw(l, i, true)
 	b.queue_free()
 
 
@@ -138,7 +240,7 @@ func _make(e: Dictionary, i: int, at: Vector3) -> PhysicsBody3D:
 		var rb := RigidBody3D.new()
 		rb.mass = r.kg * size * size * size
 		rb.collision_layer = Car.LOOSE
-		rb.collision_mask = Car.GROUND | Car.LOOSE | Car.FIXED
+		rb.collision_mask = Car.GROUND | Car.LOOSE | Car.FIXED | Car.RAILS
 		rb.angular_damp = 0.6
 		rb.sleeping = true       # it stays as it was placed until something touches it
 		var mi := MeshInstance3D.new()
@@ -146,11 +248,13 @@ func _make(e: Dictionary, i: int, at: Vector3) -> PhysicsBody3D:
 		mi.scale = Vector3.ONE * size
 		rb.add_child(mi)
 		for l: InstanceChunk in e.lods:
-			l.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), t.origin))
+			_draw(l, i, false)
 		b = rb
 	else:
 		b = StaticBody3D.new()
-		b.collision_layer = Car.FIXED
+		b.collision_layer = Car.RAILS if r.get("rail", false) else Car.FIXED
+		b.set_meta("e", e)
+		b.set_meta("i", i)
 		b.collision_mask = 0
 	b.set_meta("stuff", r.stuff)
 	var cs := CollisionShape3D.new()
@@ -192,6 +296,9 @@ func _rule(mesh: Mesh) -> Dictionary:
 		return _rules[mesh]
 	var r := rule_for(mesh.resource_path.get_file().get_basename(), mesh.get_aabb())
 	_rules[mesh] = r
+	# what bends when it is hit: its triangles must be there then, and the disk may be slow
+	if r.get("rail", false) or r.get("kind") == "post" and r.stuff == "metal":
+		WorkerThreadPool.add_task(MeshFile.kept.bind(mesh.resource_path))
 	return r
 
 
@@ -216,7 +323,7 @@ static func rule_for(file: String, box: AABB) -> Dictionary:
 		if k in n and tall > 2.0:
 			return {"kind": "post", "size": Vector2(0.11, 3.0), "mid": Vector3(0, 1.4, 0), "stuff": "wood" if "wood" in n else "metal"}
 	if "guardrail" in n:
-		return {"kind": "box", "size": box.size.max(Vector3.ONE * 0.12), "mid": box.get_center(), "stuff": "metal"}
+		return {"kind": "box", "size": box.size.max(Vector3.ONE * 0.12), "mid": box.get_center(), "stuff": "metal", "rail": true}
 	if maxf(box.size.x, box.size.z) > 4.5 or tall < 0.25:
 		return {}
 	return {"kind": "box", "size": box.size.max(Vector3.ONE * 0.08), "mid": box.get_center(), "stuff": "metal"}

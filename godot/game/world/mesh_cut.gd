@@ -1,0 +1,318 @@
+class_name MeshCut
+## Cuts holes into triangle meshes that are already drawn or driven on: the houses of a tile are one baked mesh, and so are
+## the collision cells. A Holder keeps the arrays of one mesh with a grid over it, made once on a worker, so a cut
+## touches only a few dozen triangles.
+
+const CELL := 4.0
+
+
+## A hole: the union of convex prisms, in the axes of the tile `tile` (planes point out of the hole).
+class Hole:
+	var tile := Vector2i.ZERO
+	var prisms: Array[Array] = []        # of Array[Plane]
+	var box := AABB()
+	var floor_y := 0.0                   # flat ground below this stays
+
+	func moved(by: Vector3) -> Hole:
+		var h := Hole.new()
+		h.tile = tile
+		h.box = AABB(box.position + by, box.size)
+		h.floor_y = floor_y + by.y
+		for p in prisms:
+			h.prisms.append(p.map(func(q: Plane) -> Plane: return Plane(q.normal, q.d + q.normal.dot(by))))
+		return h
+
+	func has(p: Vector3, skin := 0.0) -> bool:
+		return prisms.any(func(planes: Array) -> bool: return planes.all(func(q: Plane) -> bool: return q.distance_to(p) < skin))
+
+
+## The arrays of one mesh, or the faces of one collision body.
+class Holder:
+	var node: Node3D                     # MeshInstance3D, or the CollisionShape3D of a body
+	var surfaces: Array[Array] = []      # Mesh arrays; for a body only vertices and indices
+	var mats: Array[Material] = []
+	var kinds := PackedStringArray()     # name of each material
+	var grid := {}                       # Vector2i -> Array of surface << 24 | triangle
+	var ready := false
+	var box := AABB()                    # of a body, in its own axes
+	var boxed := false
+	var path := ""                       # of the mesh as it came
+	var solid := false                   # collision
+	var parts: Array[Dictionary] = []    # with `split`: the things in a mesh of many small ones
+	var split := false
+
+	## Main thread; quick. The arrays of a packaged mesh are read from its file by index().
+	func read() -> void:
+		if solid:
+			var f: PackedVector3Array = (node.shape as ConcavePolygonShape3D).get_faces()
+			var a := []
+			a.resize(Mesh.ARRAY_MAX)
+			a[Mesh.ARRAY_VERTEX] = f
+			surfaces = [a]
+			kinds = ["col"]
+			return
+		var m: ArrayMesh = node.mesh
+		path = m.resource_path
+		for s in m.get_surface_count():
+			mats.append(m.surface_get_material(s))
+			kinds.append(mats[s].resource_path.get_file().get_basename() if mats[s] else "")
+
+	## Any thread.
+	func index() -> void:
+		if surfaces.is_empty():
+			surfaces.assign(MeshFile.read(path))
+		for a in surfaces:
+			if a[Mesh.ARRAY_INDEX] == null:
+				a[Mesh.ARRAY_INDEX] = PackedInt32Array(range(a[Mesh.ARRAY_VERTEX].size()))
+		for s in surfaces.size():
+			var v: PackedVector3Array = surfaces[s][Mesh.ARRAY_VERTEX]
+			var ix: PackedInt32Array = surfaces[s][Mesh.ARRAY_INDEX]
+			for t in ix.size() / 3:
+				_put(s, t, v[ix[t * 3]], v[ix[t * 3 + 1]], v[ix[t * 3 + 2]])
+		if split:
+			_find_parts()
+		ready = true
+
+	func _put(s: int, t: int, a: Vector3, b: Vector3, c: Vector3) -> void:
+		var x0 := floori(minf(a.x, minf(b.x, c.x)) / CELL)
+		var x1 := floori(maxf(a.x, maxf(b.x, c.x)) / CELL)
+		var z0 := floori(minf(a.z, minf(b.z, c.z)) / CELL)
+		var z1 := floori(maxf(a.z, maxf(b.z, c.z)) / CELL)
+		for x in range(x0, x1 + 1):
+			for z in range(z0, z1 + 1):
+				var k := Vector2i(x, z)
+				if not grid.has(k):
+					grid[k] = []
+				grid[k].append(s << 24 | t)
+
+	## The triangles whose box meets `box`: {surface << 24 | triangle: true}.
+	func near(box: AABB) -> Dictionary:
+		var out := {}
+		var e := box.end
+		for x in range(floori(box.position.x / CELL), floori(e.x / CELL) + 1):
+			for z in range(floori(box.position.z / CELL), floori(e.z / CELL) + 1):
+				for k: int in grid.get(Vector2i(x, z), []):
+					if out.has(k):
+						continue
+					var p := corners(k)
+					if p[0] == p[1] or minf(p[0].x, minf(p[1].x, p[2].x)) > e.x or maxf(p[0].x, maxf(p[1].x, p[2].x)) < box.position.x \
+							or minf(p[0].z, minf(p[1].z, p[2].z)) > e.z or maxf(p[0].z, maxf(p[1].z, p[2].z)) < box.position.z \
+							or minf(p[0].y, minf(p[1].y, p[2].y)) > e.y or maxf(p[0].y, maxf(p[1].y, p[2].y)) < box.position.y:
+						continue
+					out[k] = true
+		return out
+
+	func corners(k: int) -> PackedVector3Array:
+		var a: Array = surfaces[k >> 24]
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var t := (k & 0xffffff) * 3
+		return PackedVector3Array([v[ix[t]], v[ix[t + 1]], v[ix[t + 2]]])
+
+	## A thing is what touches or nearly touches: triangles joined by boxes that overlap when grown by 12 cm.
+	func _find_parts() -> void:
+		var boxes: Array[AABB] = []
+		var tris: Array[Array] = []
+		for s in surfaces.size():
+			for t in surfaces[s][Mesh.ARRAY_INDEX].size() / 3:
+				var c := corners(s << 24 | t)
+				var b := AABB(c[0], Vector3.ZERO).expand(c[1]).expand(c[2]).grow(0.06)
+				var mine: Array = [s << 24 | t]
+				var i := 0
+				while i < boxes.size():
+					if boxes[i].intersects(b):
+						b = b.merge(boxes[i])
+						mine.append_array(tris[i])
+						boxes[i] = boxes[-1]
+						boxes.pop_back()
+						tris[i] = tris[-1]
+						tris.pop_back()
+						i = 0                    # it has grown: look at all of them again
+					else:
+						i += 1
+				boxes.append(b)
+				tris.append(mine)
+		for i in boxes.size():
+			parts.append({"box": boxes[i].grow(-0.06), "tris": tris[i]})
+
+	## Cuts the hole (in the mesh's own axes). Returns what came out: [{kind, poly, normal, colour, edges}], edges being
+	## the sides that lie on the border of the hole.
+	func cut(h: Hole) -> Array[Dictionary]:
+		var out: Array[Dictionary] = []
+		# the car's way through is enough for the collision; the ragged border is only seen
+		var prisms := h.prisms.slice(0, 1) if solid else h.prisms
+		for k: int in near(h.box):
+			var s := k >> 24
+			var a: Array = surfaces[s]
+			var c := corners(k)
+			var n := (c[2] - c[0]).cross(c[1] - c[0]).normalized()      # clockwise seen from outside
+			if absf(n.y) > 0.6 and maxf(c[0].y, maxf(c[1].y, c[2].y)) < h.floor_y + 0.4:
+				continue
+			var t := (k & 0xffffff) * 3
+			var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			var keep: Array[Array] = [[_vertex(a, ix[t]), _vertex(a, ix[t + 1]), _vertex(a, ix[t + 2])]]
+			var hit := false
+			for planes: Array in prisms:
+				var next: Array[Array] = []
+				for poly in keep:
+					var parts_of := MeshCut.split_poly(poly, planes)
+					if parts_of.is_empty():
+						next.append(poly)
+						continue
+					hit = true
+					next.append_array(parts_of[1])
+					out.append(_piece(parts_of[0], planes, h, n, s))
+				keep = next
+			if not hit:
+				continue
+			ix[t + 1] = ix[t]
+			ix[t + 2] = ix[t]
+			a[Mesh.ARRAY_INDEX] = ix
+			for poly in keep:
+				_add(s, poly)
+		return out
+
+	func _piece(poly: Array, planes: Array, h: Hole, n: Vector3, s: int) -> Dictionary:
+		var p := PackedVector3Array(poly.map(func(v: Array) -> Vector3: return v[0]))
+		var edges: Array[Array] = []
+		for i in p.size():
+			var u := p[i]
+			var w := p[(i + 1) % p.size()]
+			if u.distance_squared_to(w) < 1e-5:
+				continue
+			for q: Plane in planes:
+				if absf(q.distance_to(u)) < 2e-3 and absf(q.distance_to(w)) < 2e-3:
+					if not h.has((u + w) / 2.0, -4e-3):
+						edges.append([u, w, q.normal])
+					break
+		return {"kind": kinds[s], "poly": p, "normal": n, "colour": poly[0][3] if poly[0][3] != null else Color.WHITE, "edges": edges}
+
+	func _vertex(a: Array, i: int) -> Array:
+		var tg: Variant = null
+		if a[Mesh.ARRAY_TANGENT] != null:
+			var f: PackedFloat32Array = a[Mesh.ARRAY_TANGENT]
+			tg = Vector4(f[i * 4], f[i * 4 + 1], f[i * 4 + 2], f[i * 4 + 3])
+		return [a[Mesh.ARRAY_VERTEX][i], a[Mesh.ARRAY_NORMAL][i] if a[Mesh.ARRAY_NORMAL] != null else null,
+				a[Mesh.ARRAY_TEX_UV][i] if a[Mesh.ARRAY_TEX_UV] != null else null,
+				a[Mesh.ARRAY_COLOR][i] if a[Mesh.ARRAY_COLOR] != null else null, tg,
+				a[Mesh.ARRAY_TEX_UV2][i] if a[Mesh.ARRAY_TEX_UV2] != null else null]
+
+	func _add(s: int, poly: Array) -> void:
+		var a: Array = surfaces[s]
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var first := v.size()
+		const AT := [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_COLOR, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV2]
+		for j in AT.size():
+			if a[AT[j]] == null:
+				continue
+			var arr: Variant = a[AT[j]]
+			for p: Array in poly:
+				if j == 4:
+					arr.append_array(PackedFloat32Array([p[4].x, p[4].y, p[4].z, p[4].w]))
+				else:
+					arr.append(p[j])
+			a[AT[j]] = arr
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for i in range(1, poly.size() - 1):
+			ix.append_array(PackedInt32Array([first, first + i, first + i + 1]))
+			_put(s, ix.size() / 3 - 1, poly[0][0], poly[i][0], poly[i + 1][0])
+		a[Mesh.ARRAY_INDEX] = ix
+
+	## Takes triangles out and gives them back as a mesh of their own with its zero at `zero`.
+	func take(tris: Array, zero: Vector3) -> ArrayMesh:
+		var by := {}
+		for k: int in tris:
+			by.get_or_add(k >> 24, []).append((k & 0xffffff) * 3)
+		var m := ArrayMesh.new()
+		for s: int in by:
+			var a: Array = surfaces[s]
+			var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			var part := Holder.new()
+			var b := []
+			b.resize(Mesh.ARRAY_MAX)
+			for j in Mesh.ARRAY_MAX:
+				if a[j] != null:
+					b[j] = a[j].slice(0, 0)
+			part.surfaces = [b]
+			for t: int in by[s]:
+				if ix[t] == ix[t + 1]:
+					continue
+				var tri := [_vertex(a, ix[t]), _vertex(a, ix[t + 1]), _vertex(a, ix[t + 2])]
+				for p: Array in tri:
+					p[0] -= zero
+				part._add(0, tri)
+				ix[t + 1] = ix[t]
+				ix[t + 2] = ix[t]
+			a[Mesh.ARRAY_INDEX] = ix
+			if part.surfaces[0][Mesh.ARRAY_INDEX].is_empty():
+				continue
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part.surfaces[0])
+			m.surface_set_material(m.get_surface_count() - 1, mats[s])
+		return m
+
+	## Shows what is left. Main thread.
+	func show() -> void:
+		if not is_instance_valid(node):
+			return
+		if solid:
+			var v: PackedVector3Array = surfaces[0][Mesh.ARRAY_VERTEX]
+			var ix: PackedInt32Array = surfaces[0][Mesh.ARRAY_INDEX]
+			var f := PackedVector3Array()
+			for t in range(0, ix.size(), 3):
+				if ix[t] != ix[t + 1]:
+					f.append(v[ix[t]])
+					f.append(v[ix[t + 1]])
+					f.append(v[ix[t + 2]])
+			if f.is_empty():
+				node.disabled = true
+				return
+			var shape := ConcavePolygonShape3D.new()       # the old one may be shared
+			shape.backface_collision = (node.shape as ConcavePolygonShape3D).backface_collision
+			shape.set_faces(f)
+			node.shape = shape
+			return
+		var m := ArrayMesh.new()
+		for s in surfaces.size():
+			if surfaces[s][Mesh.ARRAY_INDEX].is_empty():
+				continue
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surfaces[s])
+			m.surface_set_material(m.get_surface_count() - 1, mats[s])
+		node.mesh = m
+
+
+## [the part inside all planes, [the parts outside]], or [] when nothing is inside. A corner is an array of values.
+static func split_poly(poly: Array, planes: Array) -> Array:
+	var out: Array[Array] = []
+	for q: Plane in planes:
+		var ins := []
+		var outs := []
+		for i in poly.size():
+			var a: Array = poly[i]
+			var b: Array = poly[(i + 1) % poly.size()]
+			var da := q.distance_to(a[0])
+			var db := q.distance_to(b[0])
+			(outs if da > 0.0 else ins).append(a)
+			if (da > 0.0) != (db > 0.0):
+				var m := _between(a, b, da / (da - db))
+				ins.append(m)
+				outs.append(m)
+		if ins.size() < 3:
+			return []
+		if outs.size() >= 3:
+			out.append(outs)
+		poly = ins
+	return [poly, out] if area(poly) > 1e-5 else []
+
+
+static func _between(a: Array, b: Array, t: float) -> Array:
+	var out := []
+	for i in a.size():
+		out.append(null if a[i] == null else a[i] + (b[i] - a[i]) * t)
+	return out
+
+
+static func area(poly: Array) -> float:
+	var s := Vector3.ZERO
+	for i in range(1, poly.size() - 1):
+		s += (poly[i][0] - poly[0][0]).cross(poly[i + 1][0] - poly[0][0])
+	return s.length() / 2.0

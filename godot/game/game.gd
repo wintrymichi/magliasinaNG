@@ -13,6 +13,7 @@ var daylight := Daylight.new()
 var night_lights := NightLights.new()
 var _lamp := OmniLight3D.new()       # lights the car at night while it is being chosen in the menu
 var solids: NearSolids
+var destruction: Destruction
 var car_sound: CarSound
 var damage: CarDamage
 var world_sound: WorldSound
@@ -48,6 +49,9 @@ func _ready() -> void:
 	add_child(car)
 	solids = NearSolids.new(world, car)
 	add_child(solids)
+	destruction = Destruction.new(world, car, solids)
+	add_child(destruction)
+	destruction.on = Driving.get_option("breaking") == 1
 	car_sound = CarSound.new(car)
 	car_sound.ground_of = world.ground_name
 	body.add_child(car_sound)
@@ -88,7 +92,9 @@ func _ready() -> void:
 	Driving.changed.connect(func(key: String) -> void:
 		Driving.apply(car)
 		if key == "damage":
-			damage.set_mode(Driving.get_option("damage")))
+			damage.set_mode(Driving.get_option("damage"))
+		elif key == "breaking":
+			destruction.on = Driving.get_option("breaking") == 1)
 	WorldOrigin.shifted.connect(_on_shifted)
 	process_physics_priority = -10           # the origin moves before the car's step
 	var dirs := PackedStringArray([OS.get_executable_path().get_base_dir().path_join("zones"), "user://zones",

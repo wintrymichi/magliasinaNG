@@ -654,7 +654,7 @@ func _terrain_level(n: Node3D) -> void:
 # ---------------------------------------------------------------- questions
 ## Name of the ground type a ray hit ("ASPHALT", "GRASS"...).
 func ground_name(body: Object, point: Vector3) -> String:
-	if body == null:
+	if body == null or (body is Node and not (body as Node).get_parent().has_meta("job")):
 		return "default"
 	if body.has_meta("ground"):
 		var m: Dictionary = index.zones[body.get_parent().get_meta("job").zone]

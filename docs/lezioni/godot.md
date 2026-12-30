@@ -255,6 +255,16 @@
 - The game now writes a warning to its log (user://logs) when nothing came for 15 s, with the files it waits for
   (`_tell_stuck` in world.gd). In the cloud: if `rchar` in /proc/<pid>/io grows it is the disk; if not, take the stacks with gdb.
 
+### Breaking things at run time (31.12.2026)
+- `ArrayMesh.surface_get_arrays()` and `MultiMesh.set_instance_transform()` fetch the buffer back from the graphics card: 28 ms on an
+  RTX 4070, and it does not show headless. So `mesh_file.gd` reads the triangles from the packed `.res` on a worker, and a changed
+  MultiMesh is built anew from the chunk's own list.
+- The physics stops the car in the step in which it touches a wall. A wall that is to break must be gone one step earlier.
+- Collision made of loose triangles has no thickness: rays along the car's way miss a wall that runs the same way. Those are caught
+  by `Car.struck`, with `give_back(1)` first.
+- Never read a file in the frame of the blow: with a busy hard disk one read took 4.6 s. A wall whose mesh is not there yet holds.
+- What a handler writes into `car.hit` after the car's step is wiped before the sounds read it: `Destruction` runs before the car.
+- `ConcavePolygonShape3D` bodies are cut with one prism, only the picture gets the ragged border: 3 ms instead of 7 to 12.
 ### All 87 zones (31.12.2026)
 - `tests/zone_test.tscn` opened every zone of the draft release at up to four places: ground under each, no tile without it. The disk of
   the cloud does not hold 43 GB: batches of three zones, downloaded and deleted.

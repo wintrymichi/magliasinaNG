@@ -24,6 +24,10 @@ holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the p
 | `textures/{bark_beech}_*.png`: japanese_sycamore | Charlotte Baglioni (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/japanese_sycamore |
 | `textures/{bark_fir}_*.png`: pine_bark | Dimitrios Savva (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/pine_bark |
 | `textures/{ter_rock,rock}_*.png`: rock_boulder_dry | Dimitrios Savva, Rico Cilliers (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/rock_boulder_dry |
+| `game/world/rubble/brick*.jpg`: red_brick | Rob Tuytel (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/red_brick |
+| `game/world/rubble/plaster*.jpg`: white_plaster_02 | Rob Tuytel (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/white_plaster_02 |
+| `game/world/rubble/floor.jpg`: laminate_floor_02 | Dario Barresi, Charlotte Baglioni (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/laminate_floor_02 |
+| `game/world/rubble/rubble*.jpg`: rubble | Amal Kumar (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/rubble |
 | the other `textures/*.png` drawn by `shared/assets/make.py` (leaves, grass blades, fern, birch bark, wire mesh, road wear) | MagliasinaNG | CC BY-NC 4.0 | our code, no picture read |
 | `meshes/*.tdm` drawn by `shared/assets/make.py` (trees, bushes, rocks, guard rails, street furniture) | MagliasinaNG | CC BY-NC 4.0 | our code; only the outer sizes of the replaced models were measured |
 | Textures of buildings, signs, walls, tracks and shops of the level (list in `shared/asset_map.json`, "textures") | MagliasinaNG | CC BY-NC 4.0 | drawn by `beamng/pipeline`, checked writer by writer |
