@@ -11,6 +11,16 @@ python shared/assets/check.py pkg/magliaso
 python -m pytest godot/export/tests
 ```
 
+A whole zone (`fetch_zone.py` downloads what it needs; `--zone far` is the coarse far view of the canton):
+
+```
+python godot/export/fetch_zone.py base base --far-of ti_1_0
+python godot/export/fetch_zone.py ti_1_0 zone --base base
+python godot/export/export_zone.py --src base --src zone --assets free --zone ti_1_0 --out pkg/ti_1_0
+```
+
+On GitHub `.github/workflows/godot_zones.yml` does this, and the `.pck`, for the zones in `zones.txt`; the files go to the draft release `godot-ticino`.
+
 - `--src` may be given several times: the base (`ticino_base_1.zip`) and one or more zones. A file is taken from the first that has it, so a
   package may cross the border of two zones (Magliaso needs `ti_0_0` and `ti_0_m1`).
 - Run it again into the same folder: only what changed is made and written. Without `--name` and `--tiles` it takes those of the package that is there.

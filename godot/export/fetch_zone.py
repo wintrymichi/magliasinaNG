@@ -1,7 +1,8 @@
 """Downloads what export_zone needs of one zone of a Ticino release and unpacks it.
 
     python fetch_zone.py ti_0_0 <folder> [--tag ticino-nightly] [--parts 1,2,3,4]     the zone, and its neighbours' border terrain
-    python fetch_zone.py base <folder> [--parts 1,2,3,4]                              the base: 1 the scene, 2-4 the far view
+    python fetch_zone.py base <folder> [--parts 1,2,3,4] [--far-of ti_0_0]            the base: 1 the scene, 2-4 the far view; of
+                                                          that only the tiles the zone's package holds (far: the coarse ones)
 
 The package carries the ground of the ring of tiles round the zone, so the 20 blocks round it come along, read out of the neighbours'
 zips without downloading those. stream.json (base part 1) must be in <base> for that: --base <folder>."""
@@ -14,7 +15,8 @@ import urllib.request
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(HERE, "..", "..", "beamng", "ticino")]
+sys.path[:0] = [HERE, os.path.join(HERE, "..", "..", "beamng", "ticino")]
+import export_zone  # noqa: E402
 import zipremote  # noqa: E402
 
 LEVEL = "levels/ticino/"
@@ -41,9 +43,17 @@ def download(asset, path):
             out.write(data)
 
 
-def unpack(path, folder):
+def far_filter(folder, zone):
+    """Which members of the base a package needs: all but the far tiles of others."""
+    with open(os.path.join(folder, LEVEL, "stream.json"), encoding="utf-8") as f:
+        stream = json.load(f)
+    keep = {v.lstrip("/") for v in export_zone.far_shapes(stream, [] if zone == "far" else export_zone.zone_tiles(stream, zone)).values()}
+    return lambda n: n in keep or not (n.endswith(".cdae") and n.startswith(tuple(LEVEL + d for d in ("farlod/", "fartrees/", "farbld/"))))
+
+
+def unpack(path, folder, want=None):
     with zipfile.ZipFile(path) as z:
-        z.extractall(folder)            # zipfile keeps every member under folder
+        z.extractall(folder, [n for n in z.namelist() if want(n)] if want else None)            # zipfile keeps every member under folder
     os.remove(path)
 
 
@@ -67,6 +77,7 @@ def main():
     ap.add_argument("--tag", default="ticino-nightly")
     ap.add_argument("--parts", default="", help="only these parts of the zip")
     ap.add_argument("--border-only", action="store_true", help="the zone itself is there already")
+    ap.add_argument("--far-of", help="of the far view only what the package of this zone holds")
     ap.add_argument("--base", help="the unpacked base, for the border")
     a = ap.parse_args()
     have = zipremote.assets(a.tag)
@@ -81,8 +92,8 @@ def main():
         download(have[n], p)
         return p
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
-        for p in pool.map(one, [] if a.border_only else names):
-            unpack(p, a.folder)
+        for p in pool.map(one, [] if a.border_only else names):         # in order: stream.json is in the first part of the base
+            unpack(p, a.folder, far_filter(a.folder, a.far_of) if a.far_of and p.endswith(".zip") and not p.endswith("_1.zip") else None)
     if a.base and a.zone != "base":
         with open(os.path.join(a.base, LEVEL, "stream.json"), encoding="utf-8") as f:
             border = border_blocks(json.load(f), a.zone)

@@ -18,6 +18,14 @@
 - Mesh names once held the `+` of the shape names; `shared/assets/check.py` refuses it, so `mesh_id` drops it.
 - A package of one tile (Airolo) shows windows without their house at its edge. Likely cause, not proved: the walls belong to a neighbour tile.
 - The level's asphalt has a mean of about sRGB 150 on purpose: a road that looks white means the light of the scene is too strong.
+- A zone is exactly 20 x 20 tiles and no tile, ID or collision cell is in two zones. The last row and column of its terrain are the neighbours'
+  first ones: without their blocks (`fetch_zone.py`) the edge repeats itself and the joint is not exact.
+- Drawing the pictures one after another took most of the time of a zone; several workers at the end brought ti_0_0 (400 tiles) to 2.5 minutes.
+- Every overlay of a road needs a `decal_order` of its own: with one number for all, the order they blend in changes from frame to frame and the
+  road flickers. Glass and water are see-through too, but must stay 0.
+- A release also holds `<zip>.<size>.mngpatch` files: look for names that end in `.zip`, not only for the start of the name.
+- The project folder refuses files over about 500 MB ("File too large"): split them.
+- The `.pck` of ti_1_0 (Lugano) is 2.12 GB, just under the 2 GiB GitHub takes for one release file.
 
 ## Licences and free assets (`shared/asset_map.json`, `shared/assets/`)
 
