@@ -14,6 +14,10 @@
   the `update` the package is not found. Good for pictures, not for FPS.
 - A Godot branch starts from `ticino`: when the remote branch already exists on `main`, the first push is compared with `main` and would start the
   release and zone workflows. The last commit of that push needs `[skip ci]`.
+- The level's normal maps are BC5: the third channel reads as 0 and must be made again (`materials.normal`). They are OpenGL (green up) already.
+- Mesh names once held the `+` of the shape names; `shared/assets/check.py` refuses it, so `mesh_id` drops it.
+- A package of one tile (Airolo) shows windows without their house at its edge. Likely cause, not proved: the walls belong to a neighbour tile.
+- The level's asphalt has a mean of about sRGB 150 on purpose: a road that looks white means the light of the scene is too strong.
 
 ## Licences and free assets (`shared/asset_map.json`, `shared/assets/`)
 

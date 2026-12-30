@@ -145,7 +145,7 @@ class Writer:
 def mesh_id(shape):
     """A file name that says where the shape comes from: /levels/ticino/z/ti_0_0/art/shapes/roads/r_1.cdae -> ti_0_0.roads.r_1"""
     s = re.sub(r"^/levels/ticino/(z/)?", "", shape).replace("/art/shapes/", "/").rsplit(".", 1)[0]
-    return re.sub(r"[^\w+\-.]", "_", s.replace("/", "."))
+    return re.sub(r"[^\w\-.]", "_", s.replace("/", ".").replace("+", ""))
 
 
 def material_names(path):

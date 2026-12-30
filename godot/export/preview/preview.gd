@@ -4,10 +4,14 @@ extends Node3D
 ## shots.json: [{"name", "eye": [x, y, z], "look": [x, y, z], "fov"}], BeamNG level coordinates (z up).
 ## Everything is placed relative to the first shot, so no large number reaches the renderer.
 
+const COVER_M := 60.0           ## verge grass farther from every camera is not drawn
+
 var package := ""
 var man := {}
 var mats := {}
 var meshes := {}
+var pictures := {}
+var eyes: Array[Vector3] = []
 var origin := [0.0, 0.0]        # BeamNG x, y of the scene's (0, 0)
 
 
@@ -17,6 +21,8 @@ func _ready() -> void:
 	man = JSON.parse_string(FileAccess.get_file_as_string(package + "/manifest.json"))
 	var shots: Array = JSON.parse_string(FileAccess.get_file_as_string(args[1]))
 	origin = [snappedf(shots[0]["eye"][0], 384.0), snappedf(shots[0]["eye"][1], 384.0)]
+	for s: Dictionary in shots:
+		eyes.append(_place(s["eye"]))
 	_materials()
 	_light()
 	for key: String in man["tiles"]:
@@ -46,18 +52,22 @@ func _light() -> void:
 	sun.rotation_degrees = Vector3(-48, -35, 0)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 500.0
-	sun.light_energy = 2.0
+	sun.light_energy = 1.5
 	add_child(sun)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
-	env.sky.sky_material = ProceduralSkyMaterial.new()
-	env.background_energy_multiplier = 1.5
+	var sky := ProceduralSkyMaterial.new()
+	sky.ground_horizon_color = sky.sky_horizon_color        # nothing under the edge of a small package: haze, not brown earth
+	sky.ground_bottom_color = sky.sky_horizon_color
+	env.sky.sky_material = sky
+	env.background_energy_multiplier = 1.3
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.ambient_light_energy = 1.2
+	env.ambient_light_energy = 0.75
 	env.fog_enabled = true
 	env.fog_density = 0.00015
+	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -71,13 +81,25 @@ func _materials() -> void:
 		m.albedo_color = Color(v["color"][0], v["color"][1], v["color"][2], v["color"][3])
 		m.roughness = v["roughness"]
 		m.metallic = v["metallic"]
-		if v["albedo"]:
-			var im := Image.load_from_file(package + "/" + v["albedo"])
-			im.generate_mipmaps()
-			m.albedo_texture = ImageTexture.create_from_image(im)
+		m.albedo_texture = _picture(v["albedo"])
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		if v["normal"]:
+			m.normal_enabled = true
+			m.normal_texture = _picture(v["normal"])
+		if v["orm"]:
+			m.ao_enabled = true
+			m.ao_texture = _picture(v["orm"])
+			m.roughness_texture = m.ao_texture
+			m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+			m.metallic_texture = m.ao_texture
+			m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
 		m.vertex_color_use_as_albedo = v["vertex_color"]
 		m.vertex_color_is_srgb = true
 		m.uv1_scale = Vector3(v["uv_scale"][0], v["uv_scale"][1], 1)
+		if v["world_m"]:
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			m.uv1_scale = Vector3.ONE / v["world_m"]
 		if v["two_sided"]:
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		if v["alpha"] == "scissor":
@@ -87,6 +109,16 @@ func _materials() -> void:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.render_priority = int(v["decal_order"])
 		mats[k] = m
+
+
+func _picture(name: Variant) -> Texture2D:
+	if not name:
+		return null
+	if not pictures.has(name):
+		var im := Image.load_from_file(package + "/" + name)
+		im.generate_mipmaps()
+		pictures[name] = ImageTexture.create_from_image(im)
+	return pictures[name]
 
 
 func _mesh(id: String) -> ArrayMesh:
@@ -113,6 +145,11 @@ func _mesh(id: String) -> ArrayMesh:
 				col.append(Color8(b[o], b[o + 1], b[o + 2], 255))
 			a[Mesh.ARRAY_COLOR] = col
 		a[Mesh.ARRAY_INDEX] = b.slice(int(s["index"]), int(s["index"]) + int(s["indices"]) * 4).to_int32_array()
+		if mats[s["material"]].normal_enabled and a[Mesh.ARRAY_TEX_UV] != null and a[Mesh.ARRAY_NORMAL] != null:
+			var st := SurfaceTool.new()
+			st.create_from_arrays(a)
+			st.generate_tangents()
+			a = st.commit_to_arrays()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, mats[s["material"]])
 	meshes[id] = mesh
@@ -143,9 +180,12 @@ func _tile(key: String) -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = _mesh(g["mesh"])
-		mm.instance_count = g["xf"].size()
-		for i in g["xf"].size():
-			var x: Array = g["xf"][i]
+		var xf: Array = g["xf"]
+		if g["group"] == "cover":        # the game draws it only near the car
+			xf = xf.filter(func(x: Array) -> bool: return eyes.any(func(e: Vector3) -> bool: return e.distance_to(root.position + Vector3(x[0], x[1], x[2])) < COVER_M))
+		mm.instance_count = xf.size()
+		for i in xf.size():
+			var x: Array = xf[i]
 			mm.set_instance_transform(i, Transform3D(Basis(Quaternion(x[3], x[4], x[5], x[6]).normalized()).scaled(Vector3.ONE * x[7]),
 					Vector3(x[0], x[1], x[2])))
 		var mmi := MultiMeshInstance3D.new()
