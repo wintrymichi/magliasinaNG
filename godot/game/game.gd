@@ -8,6 +8,7 @@ var world := TicinoWorld.new()
 var car := Car.new()
 var body := CarBody.new()
 var camera := ChaseCamera.new()
+var solids: NearSolids
 var hud: Hud
 var testing := false                    # the inputs come from a test
 var menu: ControlsMenu
@@ -32,6 +33,8 @@ func _ready() -> void:
 	add_child(GameSky.make())
 	add_child(world)
 	add_child(car)
+	solids = NearSolids.new(world, car)
+	add_child(solids)
 	add_child(body)
 	add_child(camera)
 	camera.make_current()
