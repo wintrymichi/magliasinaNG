@@ -6,14 +6,16 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 
 ## Rules and sources
 
-- michi (2026-12-20): no Google or Street View anywhere in the repo's docs or root files. The root metadata (cameras.json,
-  panoramas.csv/.geojson/_all_dates.json, download.log) and the download scripts (sv_capture.py, expand.py, finalize.py,
-  sv_fetch.py, sv_coverage.py + dati/sv_coverage.json.gz) were deleted. The nightly build READS the route panoramas
-  (download_swisstopo picks the tiles along the Cantonale, guardrails/lamps/roadside_walls...): panoramas.json moved to
-  beamng/dati/cantonale_route.json (config.ROUTE_JSON), no longer under MAGLIASO_DATASET. Check a deleted root file is
-  not read through DATASET before removing it.
-- Google Street View terms forbid bulk download and derived data: michi asked twice, it was declined. Use Mapillary,
-  Panoramax and KartaView (open licences) plus swisstopo; the step reads extra panoramas only from WORK/sv/pano.
+- Only photos under an open licence are measured: Mapillary, Panoramax and KartaView (CC BY-SA 4.0), plus swisstopo.
+  michi (2026-12-30): every number once read off other panoramas goes, everywhere, and is replaced. Gone with their
+  scripts: the route's poses, house colours, guard rails, wall materials and caps, plates, lamps, poles, fences, street
+  furniture, the 2022 paint, the photo shrubs. test_cantonale.py keeps their file names out of git.
+- What replaced them: the axis of Magliaso - Pura from OpenStreetMap (cantonale_axis.py), its edges from the survey
+  (road_profile.py), the walls beside it from the 0.5 m terrain model (roadside_walls.py), lamps, poles, plates and paint
+  by the rules of the rest of the map, tones, wall materials and rails from the open photos (street_survey.py) and by a
+  rule where no photo shows them.
+- Before deleting data look for ALL readers, the website too: web/model/objects.bin held the lamps and terrain.bin the
+  route (web/tools/make_model.py), the website's texts named the source in nine languages.
 - Mapillary, swisstopo and Hugging Face are blocked from the cloud container: run the network steps in
   street_reference.yml (token from the MAPILLARY_TOKEN secret) and commit only small results. Its devpack job
   commits photos (74 MB): purge them from a branch before it is merged (rebuild the branch without them).

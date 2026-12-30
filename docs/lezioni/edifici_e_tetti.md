@@ -195,7 +195,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   fresh zone. After the hand-made steps, so their houses are gone from the shells; outlines not yet in `luoghi_ticino.json` go under `leave`.
 - **Weight** (eight views in the city, buildings only, 70 degrees, 2.3 km): triangles 0.90-1.64 M before, 0.61-0.90 M after; draw calls 206-283 before,
   274-375 after. All pieces of all houses: 9.5 M near triangles in, 13.3 M (all levels) out. Not measured in the game yet.
-- **Colours**: 5 to 11 tones per kind chosen by eye from the photos, never `facade_colors.json`. Small houses in the city keep their hue, chroma at most 0.42.
+- **Colours**: 5 to 11 tones per kind chosen by eye from the photos, never the measured tones. Small houses in the city keep their hue, chroma at most 0.42.
 
 Errors on the way:
 - Windows missing on whole sides: the neighbour test read the roof heights, and eaves reach 2.5 m out here. Roofs count only over the plans of the houses.

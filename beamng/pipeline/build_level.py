@@ -838,7 +838,7 @@ def stage_groundcover(scene, ctx):
 
 
 def zone_route(ctx):
-    """A Ticino zone (config.ZONE) has no Street View route: the three first spawns go on the main roads nearest
+    """A Ticino zone (config.ZONE) has no Cantonale of its own: the three first spawns go on the main roads nearest
     to the middle of its core and halfway to two of its corners, as [{'pos': (x, y)}] pairs along the road."""
     from config import ZONE
     net = ctx.get("network")

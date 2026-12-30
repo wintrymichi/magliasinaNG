@@ -616,7 +616,7 @@ def stream_zone(grid, s, dst, tiles, kept, stats, roads, shapes=True):
     one of the core's (Src.core_cell): every zone of the slices writes the tiles of its own core only."""
     stale = region_net.stale_cantonale([o for objs in s.scene.values() for o in objs], s, grid)
     if stale:
-        log(s.name, "carries the Malcantone's Street View route beyond its terrain: left out")
+        log(s.name, "carries the Malcantone's Strada Cantonale beyond its terrain: left out")
     uses = collections.Counter(o.get("shapeName", "") for objs in s.scene.values() for o in objs
                                if o.get("class") == "TSStatic")
     cache = {}
