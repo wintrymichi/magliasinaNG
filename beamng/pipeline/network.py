@@ -20,7 +20,7 @@ v3.0.40: a dead end that runs down into the lake (a slipway: the whole Caslano s
 the ground (dtm05) reaches the lake level + WET m, so no road is drawn under the water.
 Output: work/network.npz (stations and segments) and work/network.json (summary).
 """
-import json, os, pickle
+import json, math, os, pickle
 import numpy as np
 import shapely
 from scipy.ndimage import median_filter
@@ -65,13 +65,57 @@ HALF_A = 5.0                        # m from the line of a carriageway of its ow
 UNDER_CLEAR = 1.5           # m beyond the half width of a kept underpass: a line over it is a bridge there
 UNDER_Z = 2.5               # m over the underpass: a line this high crosses over it (lower: it joins it)
 RAIL_KINDS = ("Schmalspur", "Normalspur")
+SPIKE, SPIKE_GRADE = 0.35, 0.06    # m a portal of an underpass stands over its neighbours, and the grade on both sides of it, at least
+SPIKE_REACH = 15.0          # m to those neighbours (portal_spikes)
 BESIDE = 25.0               # m from a line to the next one that may run beside it (step_beside)
 BESIDE_DZ = (0.5, 3.5)      # m between their heights: less is one surface, more passes under a deck
+
+
+def portal_spikes(feats):
+    """swissTLM3D gives some portals the height of the wall over them: the line rises to that one point and falls again. The
+    underpass of the station of Lugano (6 m under the tracks) ended in a jump of 0.8 m on its last 5 m, 12 % up and 11 % down,
+    and threw the cars into the house across the junction (ti_1_0, 5972, 1819; supervince07, 2026-12-30). Such a point comes
+    down to the line between its two neighbours, in every line that ends there. feats: the features, changed in place;
+    returns [(E, N, m it came down)]."""
+    ends = {}
+    for f in feats:
+        for part in f["parts"]:
+            if len(part) > 1:
+                for q in (part, part[::-1]):                # copies of the list, the points are the features' own
+                    ends.setdefault((round(q[0][0], 1), round(q[0][1], 1)), []).append((f["props"], q))
+
+    def way(q):
+        """Distance, height and direction of the next point of the line, at least 0.5 m on."""
+        for p in q[1:]:
+            d = math.hypot(p[0] - q[0][0], p[1] - q[0][1])
+            if d >= 0.5:
+                return d, p[2], ((p[0] - q[0][0]) / d, (p[1] - q[0][1]) / d)
+        return None
+    out = []
+    for at, L in ends.items():
+        road = [(p.get("KUNSTBAUTE") in (UNDER, "Tunnel"), q) for p, q in L if CLASSES.get(p.get("OBJEKTART"), (0, ""))[1] == "road"]
+        if not any(u for u, _ in road) or all(u for u, _ in road):
+            continue
+        z, best = L[0][1][0][2], None
+        for a in (way(q) for u, q in road if u):
+            for b in (way(q) for u, q in road if not u):
+                if a is None or b is None or a[0] > SPIKE_REACH or b[0] > SPIKE_REACH or a[2][0] * b[2][0] + a[2][1] * b[2][1] > -0.7:
+                    continue                                # -0.7: the one goes on where the other ends
+                line = (a[1] * b[0] + b[1] * a[0]) / (a[0] + b[0])
+                if z - line > SPIKE and min((z - a[1]) / a[0], (z - b[1]) / b[0]) > SPIKE_GRADE and (best is None or line > best):
+                    best = line
+        if best is not None:
+            for _, q in L:
+                q[0][2] = best
+            out.append((*at, z - best))
+    return out
 
 
 def load_lines():
     """swissTLM3D lines in the area: [(props, (n, 3) local x, y, z)], each cut to the area + CLIP."""
     d = json.load(open(os.path.join(DATA, "tlm", "TLM_STRASSE.json")))
+    if ZONE:
+        portal_spikes(d["features"])
     kept = {p.get("UUID") for p, _ in underpasses()[0]}
     keep = area.polygon().buffer(CLIP)
     shapely.prepare(keep)

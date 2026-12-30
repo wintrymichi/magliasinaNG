@@ -37,6 +37,8 @@ from geo import Grid
 import area
 import network
 import network_surface
+import openings
+import paved_walls
 import surface_fit
 import json, os, re, shutil, struct, sys, tempfile, time, zipfile
 from concurrent.futures import ProcessPoolExecutor
@@ -199,6 +201,14 @@ class Network:
             lines.append(shapely.LineString(np.column_stack([self.x[a:a + n], self.y[a:a + n]])))
         ltree = shapely.STRtree(lines)
         av = pickle.load(open(os.path.join(WORK, "av_local.pkl"), "rb"))
+        # the open stairs of the underpasses: the paving goes over them (openings.py)
+        self.over, self.walls = None, paved_walls.Walls(av) if ZONE else None
+        if ZONE:
+            holes_down = openings.find(av, [L for s, L in zip(segs, lines) if s["kind"] != "path" and not s["bridge"]])
+            f = os.path.join(WORK, "dtm05.npz")
+            if holes_down and (os.path.exists(f) or os.path.exists(f[:-4] + ".npy")):
+                self.over = openings.Closed(Grid.load(f), holes_down)
+                self._lines_over(segs, lines)
         dry = network.LakeCut(av)             # v3.0.40: no surface under the lake (a slipway at Caslano)
         road_like = []
         for cls, kind in AV_CLASSES.items():
@@ -699,6 +709,23 @@ class Network:
         joined, hw = self.road_ends(g, A)
         return (G >= 0) & ~self.path[g] & (U <= OFF_LINE) & ((E <= 1.0) | (joined & (np.hypot(U * hw, E) <= OFF_LINE * hw)))
 
+    def _lines_over(self, segs, lines):
+        """The footpaths that go down an opening (a line of stairs into the underpass) stay up on the paving over it:
+        their stations gave the paving the height of the steps."""
+        if not self.over.closed:
+            return
+        t = shapely.STRtree(self.over.closed)
+        for s, L in zip(segs, lines):
+            if s["kind"] != "path" or s["bridge"] or not len(t.query(L, predicate="intersects")):
+                continue
+            k = slice(s["first"], s["first"] + s["n"])
+            up = self.over.sample(self.x[k], self.y[k])
+            low = self.z[k] < up - openings.LOW
+            if low.any() and s["n"] > 1:
+                self.z[k] = np.where(low, up, self.z[k])
+                # the grade too: it carries the line's height on past its end
+                self.g[k] = np.where(low, np.gradient(self.z[k], self.arc[k]), self.g[k])
+
     # ------------------------------------------------------------------ tiles
     def tile_surface(self, x0, y0, x1, y1, dtm):
         """surface_fit.Surface of the drivable cells of the window, and the polygon indices in it."""
@@ -740,7 +767,11 @@ class Network:
         Dlo = ndi.minimum_filter(Ds, size=5) - SUNK             # lowest bare ground within 1 m
         rock = None
         if ZONE:
-            Ds, rock = off_the_cliff(Ds, m)
+            # a wall through the paving: two levels, each flat up to it (paved_walls.py)
+            Dw, wside = paved_walls.level(Ds, m, x0, y1, RES, self.walls.points(box))
+            Ds, rock = off_the_cliff(Dw, m)
+            Ds = paved_walls.smooth(Ds, Dw, wside, 4.0, RES)
+            rock &= wside == 0
         else:
             Ds = ndi.gaussian_filter(Ds, 4.0)
         # a survey polygon reaching beyond the carriageway of its line onto ground far above or
@@ -827,6 +858,9 @@ class Network:
                 G[:, :-1], G[:, 1:], x0 + (np.arange(W - 1) + 1.0) * RES, y1 - (np.arange(H) + 0.5) * RES)
             LD[:-1, :] |= m[:-1, :] & m[1:, :] & (np.abs(Z[:-1, :] - Z[1:, :]) < TOUCH_DZ) & self._touch_links(
                 G[:-1, :], G[1:, :], x0 + (np.arange(W) + 0.5) * RES, y1 - (np.arange(H - 1) + 1.0) * RES)
+            cut_r, cut_d = paved_walls.cuts(wside)          # (not between the lanes: the lines know better)
+            LR[:, :-1] &= ~(cut_r & ((G[:, :-1] < 0) | (G[:, 1:] < 0)))
+            LD[:-1, :] &= ~(cut_d & ((G[:-1, :] < 0) | (G[1:, :] < 0)))
         # the carriageways of the main roads keep their surface: the side roads, yards and paths meeting
         # them take up the difference (a main road does not bend to a side road)
         pin_r, pin_d = pin[:, :-1] != pin[:, 1:], pin[:-1, :] != pin[1:, :]
@@ -903,8 +937,13 @@ def wall_sides(Z, G, A, LR, LD, m):
         return side
     a, b, link, wall = a[k], b[k], link[k], wall[k]
     cells = np.flatnonzero(np.isin(C, hit))
-    part = np.where(G.ravel()[cells] >= 0, np.floor(np.nan_to_num(A.ravel()[cells]) / WALL_PIECE),
-                    (cells // W // 16) * 10_000 + cells % W // 16)
+    # the filled squares in blocks of 8 m, and in each block what hangs together (a wall through it: two pieces)
+    br, bc = np.arange(H) // 16, np.arange(W) // 16
+    Lr, Ld = LR.copy(), LD.copy()
+    Lr[:, :-1] &= bc[:-1] == bc[1:]
+    Ld[:-1] &= (br[:-1] == br[1:])[:, None]
+    block = surface_fit.cell_components(m, Lr, Ld).ravel()
+    part = np.where(G.ravel()[cells] >= 0, np.floor(np.nan_to_num(A.ravel()[cells]) / WALL_PIECE), block[cells])
     key = np.column_stack([C[cells], G.ravel()[cells], part]).astype(np.int64)
     _, lab = np.unique(key, axis=0, return_inverse=True)
     pc = np.full(H * W, -1, np.int64)
@@ -1123,6 +1162,7 @@ def mesh_tile(net, dtm, X0, Y0, xs, ys, on_mesh, on_tops):
     ids = net.ptree.query(core, predicate="intersects")
     if len(ids) == 0:
         return 0
+    dtm = net.over.on(dtm) if net.over is not None else dtm
     S, _ = net.tile_surface(X0 - MARGIN, Y0 - MARGIN, X1 + MARGIN, Y1 + MARGIN, dtm)
     if S is None:                    # only strips here: an empty surface for the skirts
         own = -np.ones((4, 4), np.int32)

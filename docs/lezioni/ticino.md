@@ -3973,3 +3973,33 @@ whole. The same fault made the ramp of Paradiso (`lugano_corsie`, mended by hand
   texture every 6 m, the roads every 4 (`italy_mats.ASPHALT_TILE` since v3.0; bridges.py kept a 6.0 of its own). Now one constant, so the
   texture also runs on without a joint. Shared code: every bridge of the Malcantone and the Ticino has it until its next build. render3d does
   not show it: measure metres per repeat from the texture coordinates of the shapes. Wear and tangents were the same on both sides.
+
+## Five more places of Lugano from the same player (`openings.py`, `paved_walls.py`, `tunnels.py`, `network.py`, 2026-12-30; measures and renders, not seen in the game)
+
+Three pictures and two videos, all in ti_1_0, all rules of the pipeline (michi: not by hand). They need the zone built whole.
+
+- **Finding the place**: the minimap in the picture against the AI roads of the level (`main/MissionGroup/AIRoads` or `ai/roads.json`), by masked
+  correlation: heading from the N mark, scale 1.3 m a pixel (1918 px wide picture) while driving and 0.7 standing. The right place scores
+  0.66-0.89, everything else under 0.6. Take a frame with a dark background; the first try with a fixed range of scales missed the
+  picture taken standing. A video: stills with ffmpeg, 16 over the whole, then 6 a second round the crash.
+- **Gaps in the parapet over the Cassarate** (7084, 1705): no new fault. Zones built before d19ef837 (2026-12-28) lost the parapet round a node two decks share;
+  about 18 more gaps of 3-8 m in ti_1_0. The code of v39 (fb25eb15) reproduces them, today's closes them.
+- **Pit in Piazza Manzoni** (6397, 1416): the terrain model has the open stair of an underpass as a hole of 2-3 m, the paving of the square
+  followed it, smoothed to 12 m width. `openings`: the paving goes over it (16 places in ti_1_0, 12 in ti_2_m3). Closing the terrain model
+  was half of it: the footpath down the stair is a line of the network and gave its height to the square, and its GRADE carried on
+  past its end (`Network._lines_over` lifts both). The first try also closed the doors of garage ramps, with the ramp left outside: the `OPEN` test.
+- **Ridge across the street at the station** (6057, 1326; first video): the vault of the Ponte Tresa line stood up to 0.45 m out of the asphalt.
+  `under_roads` lowered a railway tube by 0.6 m at most and did nothing at all where that was not enough. Now down to
+  `LOW_RAIL` (4.3 m inside, 5.4 on the main line: with 4.3 for both a test found the main line's tube bending for roads at its own height).
+- **Ramp at the mouth of the underpass of the station** (5972, 1819; second video): two causes. swissTLM3D has the end point of the line 0.83 m too
+  high (12 % up, 11 % down): `network.portal_spikes` brings such points down (one road in 11,597 lines of ti_1_0, none in ti_2_m3; footpaths
+  left alone). And `Tube.under` took the slope of the terrain model just behind the portal for a road over the box and dug the floor
+  0.5 m deeper there. The floor falls evenly now, 4 %.
+- **Bank of grass on both sides of a wall in a yard** (6456, 1726): the terrain model draws the 3 m between the yard and the garage lane as a slope, the
+  smoothing widened it to 5 m and `steep_yards` took its asphalt off. `paved_walls`: with a survey wall (`muro`) between two level parts of
+  the paving each keeps its height up to the wall. Two sides of ONE surface were not told apart: `wall_sides` cut the filled squares in
+  blocks of 8 m that reached over the wall; a block is now what hangs together in it.
+- Measured on four tiles of 512 m: 16 of 36,000 points on the lanes move by more than 8 cm, all towards their line; no road surface lost.
+- A trap: `tunnels_step` on a `cp -al` copy writes `art/shapes/tunnels/main.materials.json` in place, so in the original too (restored from the zip).
+- render3d draws no tunnels: add "tunnels" to its `GROUPS` for a picture of one.
+- To look at after the build: `rampe_lugano` and `lugano_corsie` were measured on the old ground of ti_1_0.
