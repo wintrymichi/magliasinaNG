@@ -18,12 +18,15 @@ var nodes := {}                  ## key -> Node3D, what is loaded
 var queue: Array[Dictionary] = []        ## wanted and not asked for, first the most urgent
 var real_of: Callable            ## (kind, tile) -> key of the world's node that draws it for real, "" if none
 
+var zone_of: Callable            ## tile -> its zone, "" if none
+var _zones := {}                 # kind -> {zone: true}, those that have level 0 of all their tiles
 var _kinds := {}                 # kind -> {levels: [coarsest first], has: {level: {Vector2i: zone}}}
 var _jobs := {}                  # key -> job, of the nodes
 var _asked := {}                 # key -> true, on its way
 var _want := {}                  # key -> job
 var _old := {}                   # key of a cell that waits to go -> {key of what takes its place: still to load?}
 var _behind := {}                # key hidden behind cells that wait to go -> how many
+var _over := {}                  # key of a finer cell or a real node -> key of the level 2 cell it covers a tile of
 var _held := {}                  # far key -> key of a real node that stays until this cell is there
 var _tile := NOWHERE
 var _task := -1
@@ -42,6 +45,8 @@ func add_zone(zone: String, m: Dictionary) -> void:
 			if not k.has.has(level):
 				k.has[level] = {}
 				k.levels.append(level)
+			if level == 0:
+				_zones.get_or_add(kind, {})[zone] = true
 			for c: String in far[kind][l]:
 				k.has[level].get_or_add(ZoneIndex.key(c), zone)
 		k.levels.sort()
@@ -75,7 +80,7 @@ func forget() -> void:
 		_task = -1
 	for k: String in nodes:
 		nodes[k].free()
-	for d: Dictionary in [nodes, _jobs, _asked, _want, _old, _behind, _held]:
+	for d: Dictionary in [nodes, _jobs, _asked, _want, _old, _behind, _held, _over]:
 		d.clear()
 	queue.clear()
 	_tile = NOWHERE
@@ -98,6 +103,7 @@ func add(job: Dictionary, node: Node3D, loaded: Dictionary) -> bool:
 	_held.erase(job.key)
 	_came(job.key, loaded)
 	_show(job.key, loaded)
+	_cut(job.key, loaded)
 	return true
 
 
@@ -108,6 +114,7 @@ func real_changed(kind: String, tile: Vector2i, key: String, loaded: Dictionary)
 	for k: String in _kinds:
 		if (k == "ground") == (kind == "terrain"):
 			_show(_key(k, 0, tile), loaded)
+	_cut(key, loaded)
 
 
 ## True if this node of the real map must stay, because the far cell for its place is not loaded yet.
@@ -152,13 +159,27 @@ func _show(key: String, loaded: Dictionary) -> void:
 		nodes[key].visible = _behind.get(key, 0) <= 0 and not loaded.has(_jobs[key].real)
 
 
+## A cell of level 2 that finer cells or real tiles cover only in part does not draw there.
+func _cut(key: String, loaded: Dictionary) -> void:
+	key = _over.get(key, key)
+	if not nodes.has(key) or not _want.has(key):
+		return
+	var by: Dictionary = _want[key].get("by", {})
+	var bits := 0
+	for bit: int in by:
+		for k: String in by[bit]:
+			if nodes.has(k) or loaded.has(k):
+				bits |= 1 << bit
+	(nodes[key] as GeometryInstance3D).set_instance_shader_parameter("covered", bits)
+
+
 func _apply(loaded: Dictionary) -> void:
 	var before := _behind
 	_want = _made.want
 	_old = _made.old
 	_behind = _made.behind
+	_over = _made.over
 	queue = _made.queue
-	_made = {}
 	for i in range(queue.size() - 1, -1, -1):
 		if _asked.has(queue[i].key):
 			queue.remove_at(i)
@@ -170,11 +191,14 @@ func _apply(loaded: Dictionary) -> void:
 		for key: String in _old[old]:
 			_old[old][key] = not nodes.has(key) and not loaded.has(key)
 		_settle(old, loaded)
+	for key: String in _made.cut:
+		_cut(key, loaded)
+	_made = {}
 
 
 # ---------------------------------------------------------------- worker thread: only its arguments and what never changes
 func _make(here: Vector2i, there: Dictionary) -> void:
-	var out := {"want": {}, "real": {}, "old": {}, "behind": {}, "queue": [] as Array[Dictionary]}
+	var out := {"want": {}, "real": {}, "old": {}, "behind": {}, "over": {}, "cut": {}, "queue": [] as Array[Dictionary]}
 	for kind: String in _kinds:
 		var k: Dictionary = _kinds[kind]
 		for c: Vector2i in k.has[k.levels[0]]:
@@ -202,6 +226,10 @@ func _make(here: Vector2i, there: Dictionary) -> void:
 		if not there.has(key):
 			out.queue.append(out.want[key])
 	out.queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.prio < b.prio)
+	# cells of level 2 that stay must also be cut anew when they were cut before
+	for key: String in there:
+		if there[key].level == 2 and out.want.has(key):
+			out.cut[key] = true
 	_made = out
 
 
@@ -231,10 +259,32 @@ func _visit(out: Dictionary, here: Vector2i, kind: String, n: int, c: Vector2i) 
 				if has.has(q):
 					some = true
 					_visit(out, here, kind, n + 1, q)
-		if some:
+		if some and level > 2:
 			return
 	var key := _key(kind, level, c)
-	out.want[key] = {"key": key, "kind": "far", "far": kind, "level": level, "cell": c, "at": c * size, "real": real,
+	var by := {}
+	if level == 2 and d <= SPLIT:
+		var whole := true
+		for y in 4:
+			for x in 4:
+				var t := Vector2i(c.x * 4 + x, c.y * 4 + y)
+				var over: Array[String] = []
+				var r: String = real_of.call(kind, t)
+				if r != "":
+					over.append(r)
+				if k.has.has(0) and k.has[0].has(t):
+					over.append(_key(kind, 0, t))
+				if not over.is_empty():
+					by[y * 4 + x] = over
+				# a zone that has the finest level and not this tile has nothing there
+				whole = whole and (k.has.has(0) and k.has[0].has(t) or
+						_zones.get(kind, {}).has(zone_of.call(t)) or r != "" and _dist(here, t, 1) <= near[kind])
+		if whole:
+			return
+		for bit: int in by:
+			for o: String in by[bit]:
+				out.over[o] = key
+	out.want[key] = {"key": key, "kind": "far", "far": kind, "level": level, "cell": c, "at": c * size, "real": real, "by": by,
 			"zone": k.has[level][c], "prio": 1500.0 + 40.0 * d - 100.0 * level}
 
 

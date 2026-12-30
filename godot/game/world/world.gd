@@ -27,6 +27,7 @@ var _run := 0                            # counts the jumps
 var budget_ms := ADD_BUDGET_MS
 var _shaders := {}                      # zone -> {parameter: value} of its terrain
 var _kept: Array[Shader] = []
+var _far_material := ShaderMaterial.new()
 var _last_focus := Vector3.INF
 var _last_cell := Vector2i(1 << 30, 0)
 var stats := {"added": 0, "worst_add_ms": 0.0, "worst_kind": ""}
@@ -38,6 +39,8 @@ func _ready() -> void:
 		for b in ["", "_2s"]:
 			_kept.append(load("res://shaders/world_%s%s.gdshader" % [a, b]))
 	index.far.real_of = _real
+	index.far.zone_of = func(t: Vector2i) -> String: return index.tiles.get(t, "")
+	_far_material.shader = preload("res://shaders/far.gdshader")
 	WorldOrigin.shifted.connect(_on_shifted)
 
 
@@ -319,6 +322,7 @@ func _work(j: Dictionary) -> void:
 			if j.res[0]:
 				node = MeshInstance3D.new()
 				node.mesh = j.res[0]
+				node.material_override = _far_material
 				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		"cell":

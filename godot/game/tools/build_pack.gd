@@ -16,7 +16,7 @@ const COVER_CHUNK_M := 32.0
 const COVER_M := 60.0          # BeamNG draws it to 30-50 m
 const LAYER_PX := 1024
 const TEXTURES := 1            # raise when textures are made in another way
-const BUILDER := 9             # raise when the output of this script changes: everything is made again
+const BUILDER := 10            # raise when the output of this script changes: everything is made again
 
 var GAME_FILE := RegEx.create_from_string("(?i)(^|\\s|/)(assets/(materials|meshes)|vehicles|gameengine|levels/(?!ticino/))")
 
@@ -262,7 +262,7 @@ func _mesh(id: String, surfaces: Array, raw: PackedByteArray, base: int) -> Arra
 
 # ---------------------------------------------------------------- terrain
 func _terrain_raw(k: String) -> PackedByteArray:
-	if not manifest.tiles.has(k):
+	if not manifest.tiles.has(k) and not manifest.get("border", {}).has(k):
 		return PackedByteArray()
 	return FileAccess.get_file_as_bytes("%s/terrain/%s.bin" % [src, k])
 
@@ -312,7 +312,8 @@ func _terrain() -> void:
 		var around := ""
 		for dy in [-1, 0, 1]:
 			for dx in [-1, 0, 1]:
-				around += str(manifest.tiles.get("%d_%d" % [c.x + dx, c.y + dy], {}).get("terrain", "-"))
+				var q := "%d_%d" % [c.x + dx, c.y + dy]
+				around += str(manifest.tiles[q].terrain if manifest.tiles.has(q) else manifest.get("border", {}).get(q, "-"))
 		if _stale("terrain/%s.res" % k, around.sha256_text()):
 			todo.append(k)
 	# worked out on all cores, saved here
