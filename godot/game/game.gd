@@ -26,6 +26,7 @@ var intro: Intro                         # only while the video at the start is 
 var _turn := 0.7                         # of the camera round the car, in the menu at the start
 var _before := Transform3D.IDENTITY      # of the car, one physics step ago
 var _now := Transform3D.IDENTITY
+var _speeds := []                        # of the car while it is held
 var _safe := {}                          # the last good place: tile, local position, yaw
 var _safe_in := 0.0
 var _jump := 0                           # counts the jumps
@@ -206,6 +207,8 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	world.velocity = Vector3.ZERO
 	_moving = true
 	car.freeze = true
+	car.set_physics_process(true)
+	_speeds = []
 	await world.load_now()
 	var under := is_instance_valid(intro) and not intro.over
 	if under:
@@ -256,7 +259,7 @@ func _physics_process(dt: float) -> void:
 		return
 	WorldOrigin.follow(_now.origin)
 	# no ground there yet: wait for it instead of falling through
-	car.freeze = not world.ready_at(car.global_position) or menu.visible
+	_hold(not world.ready_at(car.global_position) or menu.visible)
 	if car.freeze:
 		return
 	_remember(dt)
@@ -268,6 +271,21 @@ func _physics_process(dt: float) -> void:
 	elif _now.origin.y < world.lowest_at(_now.origin) - 40.0:
 		hud.message("Sei caduto sotto il terreno: segnala il punto, tile %s." % t)
 		_rescue()
+
+
+## Stops the car in the middle of its drive, or lets it go on as fast as it was: a frozen body forgets its speed.
+func _hold(on: bool) -> void:
+	if on and not car.freeze:
+		_speeds = [car.linear_velocity, car.angular_velocity] if car.linear_velocity.length() > 0.5 else []
+		car.freeze = true
+		car.set_physics_process(_speeds.is_empty())     # a car that stands goes on finding its ground
+	elif not on and car.freeze:
+		car.freeze = false
+		car.set_physics_process(true)
+		if _speeds:
+			car.linear_velocity = _speeds[0]
+			car.angular_velocity = _speeds[1]
+		_speeds = []
 
 
 func _remember(dt: float) -> void:

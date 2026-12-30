@@ -38,15 +38,20 @@ func _run() -> void:
 	g.daylight.hour = float(Game.option("hour", "15"))
 	get_viewport().disable_3d = true
 	await g.world.load_now(1500.0)
+	var t := g.trial
 	if Game.option("menu") != "":
+		t.stop()
 		g.menu.open()
 		g.menu._show_page("races")
 		for f in 5:
 			await get_tree().process_frame
 		await _shot("menu", Game.option("menu") == "3d")
-		g.menu.close()
-	var t := g.trial
-	t.restart()                               # the lights ran while the map was loading
+		# as a player starts it
+		g.menu.races._buttons[t.race.id].pressed.emit()
+		g.menu.races._go.pressed.emit()
+		printerr("started from the menu: ", t.race.name, ", menu closed: ", not g.menu.visible)
+	else:
+		t.restart()                               # the lights ran while the map was loading
 	await g.ready_to_drive
 	get_viewport().disable_3d = true
 	while t.state != TimeTrial.LIGHTS:

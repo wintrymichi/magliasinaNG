@@ -1,7 +1,8 @@
 extends Node
 ## Drives a hill climb by itself, from the lights to the finish: every checkpoint, the clock, the times kept, the ghost.
 ##   godot --headless --fixed-fps 120 --path godot/game res://tests/race_test.tscn -- --packages=<f> --race=101 --times=<empty folder>
-##       [--speed=22] [--grip=5] [--runs=2]   a second run goes against the ghost of the first; [--recover=1] is put back once
+##       [--speed=22] [--grip=5] [--runs=2]   a second run goes against the ghost of the first; [--recover=1] is put back once, [--pause=1] opens the menu once
+##       [--from=14]   only the road from that checkpoint on
 ##       [--until=60]   stops after so many seconds of race     [--shots=<folder>] pictures (with xvfb-run)
 ## `--times` must be given: the player's own times are not for tests.
 
@@ -52,6 +53,7 @@ func _drive(r: Dictionary, n: int) -> Dictionary:
 	t.finished.connect(func(x: Dictionary) -> void: out[0] = x, CONNECT_ONE_SHOT)
 	var p0 := car.global_position
 	var steps := 0
+	var ticks := 0
 	while t.state != TimeTrial.RUN:
 		await get_tree().physics_frame
 		steps += 1
@@ -59,15 +61,22 @@ func _drive(r: Dictionary, n: int) -> Dictionary:
 			_say(false, "the light never turned green")
 			return {}
 	_say(car.global_position.distance_to(p0) < 0.3, "waits %.1f s at the lights, moved %.2f m" % [steps / 120.0, car.global_position.distance_to(p0)])
+	if Game.option("from") != "":
+		t.next = int(Game.option("from")) + 1
+		t.splits.resize(t.next)
+		t.recover()
+		await g.ready_to_drive
+		await _until_quiet()
+		ticks = 30
 	var way := RaceDriver.new(t.line, float(Game.option("speed", "22")), float(Game.option("grip", "5")))
 	var until := float(Game.option("until", "99999"))
 	var stuck := 0.0
 	var worst_off := 0.0
 	var far := 0.0
 	var pushed := false
+	var paused := false
 	var ghost_moved := 0.0
 	var last := Vector3.INF
-	var ticks := 0
 	var told := -999
 	while t.state == TimeTrial.RUN and t.time < until:
 		way.drive(car)
@@ -81,6 +90,18 @@ func _drive(r: Dictionary, n: int) -> Dictionary:
 			printerr("     %s at %.0f m: %.1f m from the line, %d km/h, wanted %d, hit %.1f %s, slip %.2f, on %s" % [RaceBook.clock(t.total()), t.driven, t.line.off,
 					car.speed * 3.6, way.wanted * 3.6, car.hit, car.hit_on, car.wheels[0].slip, car.wheels[0].ground])
 		worst_off = maxf(worst_off, t.line.off)
+		if Game.option("pause") != "" and not paused and t.next == 2:
+			paused = true
+			var was := [t.time, car.speed, car.global_position]
+			g.menu.open()
+			for i in 240:
+				await get_tree().physics_frame
+			g.menu.close()
+			for i in 3:
+				await get_tree().physics_frame
+			_say(t.time - was[0] < 0.05 and absf(car.speed - was[1]) < 1.0 and car.global_position.distance_to(was[2]) < 2.0,
+					"a pause of 2 s: clock +%.3f s, speed %.1f -> %.1f m/s, moved %.2f m" % [t.time - was[0], was[1], car.speed, car.global_position.distance_to(was[2])])
+			ticks += 3
 		if Game.option("recover") != "" and not pushed and t.next == 3:
 			pushed = true
 			var before := t.total()
