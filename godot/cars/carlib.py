@@ -328,11 +328,9 @@ class Shell:
         return (a + b) / 2
 
     def part(self, labels):
-        """(P, T) of the triangles with these labels, points renumbered, slivers without area dropped."""
+        """(P, T) of the triangles with these labels, points renumbered. Slivers stay: without them there would be cracks."""
         labels = [labels] if isinstance(labels, str) else labels
         t = self.T[np.isin(self.L, labels)]
-        ar = np.linalg.norm(np.cross(self.P[t[:, 1]] - self.P[t[:, 0]], self.P[t[:, 2]] - self.P[t[:, 0]]), axis=1)
-        t = t[ar > 1e-10]
         u, inv = np.unique(t, return_inverse=True)
         return self.P[u], inv.reshape(-1, 3)
 
@@ -456,6 +454,10 @@ def reduce(P, T, f, turn=9.0, longest=.075, straight=.0006, rounds=110, seed=1):
     rnd = np.random.default_rng(seed)
     cosmax = np.cos(np.radians(turn))
     idle = 0
+    # points on a line of the bodywork stay on it: a ragged crease shows from far away
+    line = np.full(len(P), -1)
+    for k, q in enumerate(getattr(f, "lines", ())):
+        line[(np.abs(P[:, 1] - q(P[:, 2])) < 5e-4) & (np.abs(N[:, 1]) < .75)] = k
     fails = np.zeros(len(P))
     for _ in range(rounds):
         n = len(P)
@@ -484,7 +486,7 @@ def reduce(P, T, f, turn=9.0, longest=.075, straight=.0006, rounds=110, seed=1):
         for i, j in ((0, 1), (1, 0)):                 # j goes into i
             J = E[:, j]
             free = np.where(onb[J] == 0, True, isb & (onb[J] == 2) & (sag[J] < straight))
-            q = ok & free
+            q = ok & free & ((line[J] < 0) | (line[J] == line[E[:, i]]))
             cand.append(np.column_stack([E[q][:, i], J[q], np.flatnonzero(q)]))
         cand = np.concatenate(cand)
         if not len(cand):
@@ -540,7 +542,7 @@ def reduce(P, T, f, turn=9.0, longest=.075, straight=.0006, rounds=110, seed=1):
         T = to[T]
         T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 2] != T[:, 0])]
         u, inv = np.unique(T, return_inverse=True)
-        P, N, T, fails = P[u], N[u], inv.reshape(-1, 3), fails[u]
+        P, N, T, fails, line = P[u], N[u], inv.reshape(-1, 3), fails[u], line[u]
     return P, T
 
 
