@@ -74,6 +74,10 @@ lamps={
 "type": "float",
 "value": 0.0
 }
+view_m={
+"type": "float",
+"value": 3840.0
+}
 wave_clock={
 "type": "float",
 "value": 0.0

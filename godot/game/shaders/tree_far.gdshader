@@ -3,13 +3,15 @@ render_mode cull_disabled, alpha_to_coverage, skip_vertex_transform;
 // A tree far away: one upright picture, taken beforehand of the near tree from 8 sides and 3 heights (tools/build_trees.gd), turned to the camera.
 // INSTANCE_CUSTOM: seed, layer, height of the picture (m), 0. The picture is 3 wide to 4 high.
 #include "res://shaders/tree.gdshaderinc"
+#include "res://shaders/fade.gdshaderinc"
 
 uniform sampler2DArray albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2DArray normal_tex : filter_linear_mipmap, repeat_disable;
 uniform float through = 0.75;
-uniform vec2 gone = vec2(0.0);         // the last metres of the woods: fades out from x to y, 0: never
+uniform float last = 1536.0;           // m: the woods' tiles are drawn so far
 
 varying flat float layer;
+varying flat float gone;
 varying flat vec3 pick;                // side, part of the next side, row
 varying flat mat3 turn;
 
@@ -19,7 +21,7 @@ void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
 	float d = distance(root, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
 	fade = smoothstep(FADE_FROM, mix(FADE_FROM, FADE_TO, 0.6), d / detail);
-	if (gone.y > 0.0) fade *= 1.0 - smoothstep(gone.x, gone.y, d);
+	gone = tile_fade(root.xz - MAIN_CAM_INV_VIEW_MATRIX[3].xz, last);
 	seed = INSTANCE_CUSTOM.x;
 	layer = INSTANCE_CUSTOM.y;
 	float size = length(MODEL_MATRIX[1].xyz);
@@ -42,7 +44,7 @@ void vertex() {
 	vec3 p = mid + (right * VERTEX.x * 0.75 + up * VERTEX.y) * h;
 	// in the sun's shadow map the picture stands behind the tree: or it would cut the one that is seen in two
 	if (PROJECTION_MATRIX[3][3] > 0.5) p -= to * h * 0.36;
-	if (fade <= 0.0) p = root;
+	if (fade <= 0.0 || gone >= 1.0) p = root;
 	turn = mat3(VIEW_MATRIX) * spin;
 	VERTEX = (VIEW_MATRIX * vec4(p, 1.0)).xyz;
 	POSITION = PROJECTION_MATRIX * vec4(VERTEX, 1.0);
@@ -51,7 +53,7 @@ void vertex() {
 
 void fragment() {
 	float g = grain(FRAGCOORD.xy);
-	if (fade < 1.0 && fade <= 1.0 - g) discard;
+	if (fade < 1.0 && fade <= 1.0 - g || g < gone) discard;
 	vec2 dx = dFdx(UV), dy = dFdy(UV);
 	vec2 cell = vec2(1.0 / 8.0, 1.0 / 3.0);
 	float s2 = mod(pick.x + 1.0, 8.0);

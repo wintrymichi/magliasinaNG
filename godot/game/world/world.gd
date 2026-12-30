@@ -41,7 +41,7 @@ var _near_all := 0                       # pieces load_now waits for
 var _near_m := 0.0
 var _shaders := {}                      # zone -> {parameter: value} of its terrain
 var _kept: Array[Shader] = []
-var _far_material := ShaderMaterial.new()
+var _far_materials := {}                # kind -> material
 var trees: TreeField
 var _last_focus := Vector3.INF
 var _last_cell := Vector2i(1 << 30, 0)
@@ -70,7 +70,11 @@ func _ready() -> void:
 	add_child(trees)
 	index.far.real_of = _real
 	index.far.zone_of = func(t: Vector2i) -> String: return index.tiles.get(t, "")
-	_far_material.shader = preload("res://shaders/far.gdshader")
+	for kind: String in index.far.near:
+		_far_materials[kind] = ShaderMaterial.new()
+		_far_materials[kind].shader = preload("res://shaders/far.gdshader")
+		_far_materials[kind].set_shader_parameter("last", 0.0 if kind == "ground" else 384.0 * index.far.near[kind])
+	RenderingServer.global_shader_parameter_set("view_m", 384.0 * terrain_radius)
 	WorldOrigin.shifted.connect(_on_shifted)
 
 
@@ -96,6 +100,7 @@ func set_view(tiles: int) -> void:
 	_update_tiles(true)
 	terrain_radius = tiles
 	object_radius = tiles
+	RenderingServer.global_shader_parameter_set("view_m", 384.0 * tiles)
 	_tiles_for = Vector2i(1 << 30, 0)
 	index.far.set_ground(tiles)
 
@@ -499,6 +504,8 @@ func _work(j: Dictionary) -> void:
 				if j.r == TREES_R:
 					TreeLibrary.plant(node, j.at)
 				for c in node.get_children():
+					if c is GeometryInstance3D:
+						InstanceChunk.set_last(c, 384.0 * j.r)
 					if c is InstanceChunk:
 						c.build()
 					if c is GeometryInstance3D:
@@ -507,7 +514,7 @@ func _work(j: Dictionary) -> void:
 			if j.res[0]:
 				node = MeshInstance3D.new()
 				node.mesh = j.res[0]
-				node.material_override = _far_material
+				node.material_override = _far_materials[j.far]
 				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		"cell":
