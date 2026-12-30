@@ -217,6 +217,9 @@ def survey(root, zone, box=None, procs=4, keep=None, log=print):
         lo, hi = np.maximum(road.min((0, 1)), np.array(core[:2]) - EDGE), np.minimum(road.max((0, 1)), np.array(core[2:]) + EDGE)
         box = [*np.floor(lo), *np.ceil(hi)]
     nx, ny = (int(np.ceil((box[k + 2] - box[k]) / lp.WIN)) for k in (0, 1))
+    if nx < 1 or ny < 1:                                  # ti_1_9: all of its road lies outside of its core, a neighbour reads it
+        say(f"{zone}: no road inside the zone, nothing to read")
+        raise SystemExit(0)
     x0, y0 = float(np.floor(box[0])), float(np.floor(box[1]))
     x1, y1 = x0 + nx * lp.WIN, y0 + ny * lp.WIN
     say(f"{zone}: {len(road):,} faces of road, {len(roads):,} AI roads, {nx} x {ny} windows")

@@ -216,6 +216,8 @@ More on the reading (second swarm, 2026-12-30):
   all roads would take hours. ZONA 30 stays with the old paint.
 - `splu` stops with "Factor is exactly singular" on a line with too few seen points: 17 of 48 zones died of it. A run on two boxes does not
   show such a fault: guard every solver.
+- ti_1_9 has road faces only outside of its core: the box came out negative and numpy stopped. Such a zone ends without a file.
+- White areas half under an island were laid as shards beside the kerb: a nose needs 85 % of its points on free road.
 - A script of a trial called area.py shadows the module `area` of the pipeline when it lies in the same folder as the script that runs.
 
 Known gaps: bicycle signs, words outside of the list, some chevrons and very worn bars, the kerb-side end of guide lines at junctions.
