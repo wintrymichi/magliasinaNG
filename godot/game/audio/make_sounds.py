@@ -1,614 +1,239 @@
 #!/usr/bin/env python3
-"""Makes every sound of the game: no recording, only sums made here (our own work, no licence of others).
+"""Cuts every sound of the game out of the free recordings named in source/sources.json.
 
-    python3 godot/game/audio/make_sounds.py [OUT] [--only engine|car|world|menu] [--wav DIR]
+    python3 godot/game/audio/make_sounds.py RECORDINGS [OUT] [--only engine|car|world|menu]
 
-Needs numpy, and ffmpeg with libvorbis. Writes <OUT>/<group>/<name>.ogg (OUT: this folder) and engine/loops.json, the revs of
-the engine loops. A loop is periodic by construction: it is made of whole engine cycles or whole waves and filtered in
-the frequency domain, where the end runs into the beginning. The Ogg has PRE seconds of the loop's end before its start,
-so that the codec is settled at both sides of the jump: the game loops from PRE (Sound.PRE).
+RECORDINGS: the folder with the files of the draft release godot-recordings (source/fetch.py). Needs numpy and ffmpeg. What a
+recording is called there may name a car; the files made here never do. The tools are in recordings.py.
 """
 import argparse
 import json
+import multiprocessing
 import os
-import subprocess
-import tempfile
-import wave
-import zlib
 
 import numpy as np
 
-FS = 44100
-PRE = 0.1
+import recordings as R
+
 HERE = os.path.dirname(os.path.abspath(__file__))
-TAU = 2 * np.pi
 
-
-def rng(name):
-    return np.random.default_rng(zlib.crc32(name.encode()))
-
-
-# ---------------------------------------------------------------- tools; all of them treat the signal as a circle
-def freqs(n):
-    return np.fft.rfftfreq(n, 1 / FS)
-
-
-def shape(x, h):
-    """Filters x with h(f), real or complex."""
-    f = freqs(len(x))
-    return np.fft.irfft(np.fft.rfft(x) * h(f), len(x))
-
-
-def low(fc, order=2):
-    return lambda f: 1 / np.sqrt(1 + (f / fc) ** (2 * order))
-
-
-def high(fc, order=2):
-    return lambda f: 1 / np.sqrt(1 + (fc / np.maximum(f, 1e-3)) ** (2 * order))
-
-
-def band(fc, width):
-    """A bell round fc, `width` in octaves."""
-    return lambda f: np.exp(-0.5 * (np.log2(np.maximum(f, 1.0) / fc) / (width / 2)) ** 2)
-
-
-def noise(r, n, *filters):
-    x = r.standard_normal(n)
-    return norm(shape(x, lambda f: np.prod([h(f) for h in filters], axis=0) if filters else 1.0))
-
-
-def slow(r, n, hz):
-    """A smooth random curve, about N(0, 1), that changes about hz times a second."""
-    return norm(shape(r.standard_normal(n), low(hz, 3)))
-
-
-def norm(x, rms=1.0):
-    s = np.sqrt(np.mean(x ** 2))
-    return x * (rms / s) if s > 0 else x
-
-
-def ring(n, modes, t0=0.0):
-    """Struck body: modes [(Hz, seconds to fall by 60 dB, loudness)]."""
-    t = np.arange(n) / FS - t0
-    on = t >= 0
-    out = np.zeros(n)
-    for hz, t60, a in modes:
-        out += a * np.sin(TAU * hz * t) * np.exp(-6.9 * np.maximum(t, 0) / t60) * on
-    return out
-
-
-def fade(x, a=0.003, b=0.05):
-    n = len(x)
-    e = np.ones(n)
-    i, j = max(int(a * FS), 1), max(int(b * FS), 1)
-    e[:i] = np.linspace(0, 1, i)
-    e[-j:] *= 0.5 + 0.5 * np.cos(np.linspace(0, np.pi, j))
-    return x * e
-
-
-# ---------------------------------------------------------------- engines
+# Engines. `pull`: the engine under load. `slow`: foot off, the revs fall. `idle`: standing. Each is a list of (recording, cylinders,
+# parts in seconds). The rpm of the loops are close where the tone changes most.
 ENGINES = {
-    # rpm of the loops; order: the pipes (m) each cylinder's gas goes through before they meet, in firing order;
-    # box: where the silencer closes, for a closed and an open throttle; drone: hum of the exhaust (Hz)
-    "i4": dict(rpm=[850, 1250, 1750, 2400, 3200, 4200, 5400, 6700], pipes=[0.46, 0.62, 0.50, 0.66], tail=[1.9, 0.9],
-               box=(400, 2300), drone=92, rasp=0.35, uneven=0.05, mech=1.0),
-    "i6": dict(rpm=[900, 1350, 1950, 2700, 3700, 4900, 6200, 7500], pipes=[0.55, 0.60, 0.52, 0.63, 0.57, 0.50], tail=[1.5, 0.75],
-               box=(520, 3800), drone=118, rasp=0.45, uneven=0.03, mech=0.7),
-    "i5": dict(rpm=[950, 1400, 2000, 2700, 3600, 4700, 5900, 6950], pipes=[0.42, 0.80, 0.55, 0.88, 0.48], tail=[1.3, 0.6],
-               box=(560, 4000), drone=105, rasp=0.7, uneven=0.10, mech=1.1),
+    "i4": {"cyl": 4, "idle_rpm": 880, "rpm": [1150, 1500, 1850, 2300, 2900, 3600, 4400, 5300, 6300],
+           "idle": [("lO7T95MOiVI", [(52.6, 54.5)])],
+           "pull": [("RX2MS23ui1A", [(20.2, 21.4), (35.0, 36.4), (40.0, 41.4), (45.3, 46.7), (50.2, 51.5), (79.3, 84.3), (87.5, 96), (100, 108.5), (110.2, 126)])],
+           "slow": [("RX2MS23ui1A", [(21.2, 24.7), (26.4, 29.6), (31.3, 34.4), (36.3, 39.6), (41.3, 44.4), (46.6, 49.1), (51.4, 53.9), (96, 101), (127, 134.6)])]},
+    "i6": {"cyl": 6, "idle_rpm": 850, "rpm": [1250, 1700, 2200, 2800, 3500, 4300, 5200, 6300],
+           "idle": [("TCIx71tVSlo", [(9.6, 12.6), (20.0, 25.2)])],
+           "pull": [("jDmU48PvOlg", [(71.8, 85.2), (88.4, 95.4), (99.6, 104.8)]), ("TCIx71tVSlo", [(12.6, 13.8), (35.0, 38.4)])],
+           "slow": [("TCIx71tVSlo", [(13.6, 15.2), (16.8, 18.3), (18.7, 19.9), (25.9, 27.0), (27.4, 28.8), (29.0, 33.0)]), ("jDmU48PvOlg", [(85.4, 88.3), (95.6, 99.4)])]},
+    "i5": {"cyl": 5, "idle_rpm": 1100, "rpm": [1600, 2050, 2600, 3200, 3900, 4700, 5600, 6500],
+           "idle": [("Yl62vgh8DKM", [(102, 109)])],
+           "pull": [("Yl62vgh8DKM", [(13, 18), (134.6, 141), (163.4, 169.3), (39, 46), (66.5, 73)])],
+           "slow": [("Yl62vgh8DKM", [(134.6, 141), (163.4, 169.3), (39, 46), (66.5, 73)])]},
 }
 
-
-def pipe(length, back, damp):
-    """Gas in a pipe open at its end: part of each pulse comes back, turned over, and again."""
-    c = 520.0                                       # m/s in hot gas
-    return lambda f: 1 / (1 + back * np.exp(-f / damp) * np.exp(-1j * TAU * f * 2 * length / c))
+LOUD = 0.065                # level of every engine loop as the ear weighs it; car_sound.gd does the rest
 
 
-def engine_loop(name, rpm, on, part):
+def engine(rec, out, name):
     e = ENGINES[name]
-    r = rng(f"{name}{rpm}{on}{part}")
-    cyl = len(e["pipes"])
-    cycles = max(int(round(1.9 * rpm / 120)), 12)
-    n = int(round(cycles * 120 / rpm * FS))
-    real = cycles * 120 * FS / n
-    f = freqs(n)
-    cycle = 120 / real
-    # one firing: the valve opens on the hot gas (fast rise, slower fall), then the piston pushes the rest out
-    up = 0.00007 if on else 0.00020
-    grain = 1 / (1 + 1j * TAU * f * up) / (1 + 1j * TAU * f * cycle * 0.012)
-    spec = np.zeros(len(f), complex)
-    puff = np.zeros(n)
-    wobble = 0.035 if on else 0.13                  # no two firings are alike, least of all with a closed throttle
-    if rpm < 1100:
-        wobble += 0.06
-    size = 1 + e["uneven"] * r.standard_normal(cyl)
-    for c in range(cycles):
-        for j in range(cyl):
-            t = (c + j / cyl) * cycle + 0.0006 * cycle * r.standard_normal()
-            a = size[j] * (1 + wobble * r.standard_normal())
-            if part == "exhaust":
-                t += e["pipes"][j] / 520.0
-            spec += a * np.exp(-1j * TAU * f * t)
-            puff[int(t * FS) % n] += a
-    # the rush of the gas follows the firings
-    rush = np.fft.irfft(np.fft.rfft(puff) * grain / (1 + 1j * TAU * f * cycle / cyl * 0.35), n)
-    rush = np.maximum(rush / rush.std(), 0)
-    turn = rpm / e["rpm"][-1]
-    if part == "exhaust":
-        x = np.fft.irfft(spec * grain, n)
-        x = norm(x) + norm(rush * noise(r, n, band(900, 3.0))) * (0.16 + 0.25 * turn) * (1.0 if on else 0.6)
-        for L, back, damp in [(np.mean(e["pipes"]), 0.55, 2600), (e["tail"][0], 0.62, 1500), (e["tail"][1], 0.45, 2200)]:
-            x = shape(x, pipe(L, back, damp))
-        x = norm(x)
-        # loud sound in a pipe grows steep: rasp
-        hard = e["rasp"] * (0.35 + 1.6 * turn) * (1.0 if on else 0.35)
-        x = np.tanh(x * (0.5 + hard) + 0.18 * hard) if hard > 0 else x
-        close, wide = e["box"]
-        fc = (close + (wide - close) * (0.25 + 0.75 * turn)) if on else close * (1 + 0.6 * turn)
-        leak = 0.05 * (1 + 2 * e["rasp"]) * (1 if on else 0.5)
-        x = shape(x, lambda f: (low(fc, 1.0)(f) + leak * low(6500)(f)) * high(45)(f) * (1 + 1.1 * high(500, 1)(f))
-                  * (1 + 0.6 * band(e["drone"], 0.8)(f) + 0.35 * band(e["drone"] * 4.3, 0.7)(f)))
-        if not on and turn > 0.35:                  # unburnt fuel bubbles in the pipe
-            for k in range(int(5 * e["rasp"] * turn * n / FS * 4)):
-                at = r.integers(0, n)
-                m = min(int(0.03 * FS), n)
-                pop = ring(m, [(r.uniform(90, 260), 0.025, 1.0)]) + 0.5 * r.standard_normal(m) * np.exp(-np.arange(m) / FS / 0.004)
-                x[(at + np.arange(m)) % n] += norm(x).std() * x.std() * pop * r.uniform(0.6, 2.2)
-            x = shape(x, low(3200))
-    else:
-        # under the bonnet: the intake, the valves, the belts
-        intake = np.fft.irfft(spec * grain, n)
-        x = norm(shape(intake, lambda f: (band(230, 1.2)(f) + 0.7 * band(520, 1.0)(f) + 0.25 * band(1300, 1.4)(f)))) * (1.0 if on else 0.35)
-        x += norm(rush * noise(r, n, band(1500, 2.2))) * (0.30 if on else 0.10) * (0.4 + turn)
-        tick = np.zeros(n)
-        for c in range(cycles):
-            for j in range(cyl * 4):                # valves closing; the gaps differ a little
-                t = (c + j / (cyl * 4) + 0.004 * np.sin(j * 2.4)) * cycle
-                tick[int(t * FS + r.normal(0, 3)) % n] += 1 + 0.5 * r.standard_normal() + 0.5 * (j % 4 == 0)
-        click = shape(tick, lambda f: band(2700, 0.9)(f) + 0.7 * band(5200, 0.7)(f) + 0.5 * band(1200, 0.6)(f))
-        x += norm(click) * e["mech"] * (0.55 - 0.32 * turn)
-        t = np.arange(n) / FS
-        whine = sum(a * np.sin(TAU * round(o * cycles / 2) * t * FS / n + p) for o, a, p in
-                    [(cyl * 7, 1.0, 0.0), (cyl * 14, 0.3, 1.0), (2.4 * 12, 0.5, 2.0)])
-        x += norm(whine) * 0.10 * e["mech"] * (0.4 + turn)
-        x = shape(norm(x), lambda f: high(60)(f) * low(9000)(f))
-    return norm(x, 0.16), real
+    cut = {k: [t for f, parts in e[k] for t in R.takes(rec, f, e["cyl"], parts)] for k in ("idle", "pull", "slow")}
+    speeds, layers, tones, notes = [], [], [], []
+
+    def pick(kind, rpm, foot):
+        for width in (0.10, 0.14, 0.19, 0.25):
+            g = R.grains(cut[kind], rpm, foot, width)
+            if len(g) >= 10:
+                break
+        if len(g) < 5 and foot:                     # held at a steady speed is better than nothing
+            g = R.grains(cut[kind], rpm, 0, 0.10)
+        return g, width
+
+    idle = pick("idle", e["idle_rpm"], 0)
+    for rpm in [e["idle_rpm"]] + e["rpm"]:
+        row = {}
+        for foot, kind, sign in (("on", "pull", 1), ("off", "slow", -1)):
+            g, width = idle if rpm == e["idle_rpm"] else pick(kind, rpm, sign)
+            row[foot] = [R.even(g), width, len(g)] if len(g) >= 4 else None
+        if row["on"] is None:                       # the first turns above idle: any piece will do
+            row["on"] = row["off"]
+        if row["on"]:
+            layers.append(row)
+            speeds.append(rpm)
+        else:
+            notes.append(f"{rpm}: not recorded, left out")
+    for foot in ("on", "off"):
+        tones.append([np.nanmean([R.colour(g) for g in r[foot][0]], 0) if r[foot] else None for r in layers])
+    # where nobody recorded the engine slowing down: the pulling one, darker by as much as at the last speed that has both
+    last = max(i for i, r in enumerate(layers) if r["off"])
+    dark = np.clip(tones[1][last] - tones[0][last], -14, 3)
+    index = []
+    for i, (rpm, row) in enumerate(zip(speeds, layers)):
+        file = f"{name}_{rpm}"
+        for j, foot in enumerate(("on", "off")):
+            tone = tones[j]
+            gs = row[foot][0] if row[foot] else [R.tint(g, dark) for g in row["on"][0]]
+            own = tone[i] if row[foot] else tones[0][i] + dark
+            near = [t for t in (tone[i - 1] if i else None, tone[i + 1] if i + 1 < len(tone) else None) if t is not None]
+            if near:                                # neighbours of other recordings must not jump in colour
+                gs = [R.tint(g, np.clip(0.5 * (np.mean(near, 0) - own), -7, 7)) for g in gs]
+            x, fit, exact = R.loop(gs, rpm, seed=i * 2 + j)
+            x = R.high(x, 32)
+            x *= min(LOUD / R.heard(x), 0.95 / np.abs(x).max())
+            R.save(out, "engine", f"{file}_{foot}", x, looped=True)
+            notes.append(f"{rpm} {foot}: {row[foot][2] if row[foot] else 'made darker'} pieces, fit {fit:.2f}, peak {np.abs(x).max():.2f}")
+        index.append({"file": file, "rpm": round(exact, 3)})
+    return name, index, notes
 
 
-def engines(out):
-    table = {}
-    for name, e in ENGINES.items():
-        table[name] = []
-        for rpm in e["rpm"]:
-            row = {}
-            for part in ("exhaust", "bay"):
-                for on in (True, False):
-                    x, real = engine_loop(name, rpm, on, part)
-                    file = f"{name}_{rpm}_{part}_{'on' if on else 'off'}"
-                    save(out, "engine", file, x, loop=True, q=4)
-                    row["rpm"] = round(real, 3)
-            table[name].append({"file": f"{name}_{rpm}", **row})
+def engines(rec, out):
+    with multiprocessing.Pool(3) as p:
+        done = p.starmap(engine, [(rec, out, n) for n in ENGINES])
+    for n, _, notes in done:
+        print(n, *notes, sep="\n   ")
     with open(os.path.join(out, "engine", "loops.json"), "w") as fh:
-        json.dump(table, fh, indent=1)
+        json.dump({n: i for n, i, _ in done}, fh, indent=1)
 
 
-# ---------------------------------------------------------------- the rest of the car
-def tyre_roll(kind):
-    r = rng("roll" + kind)
-    n = int(3.0 * FS)
-    if kind == "asphalt":
-        # tread hum round 800 Hz and the low boom of the body
-        x = noise(r, n, band(780, 1.7)) + 0.9 * noise(r, n, band(150, 1.6)) + 0.22 * noise(r, n, band(3000, 2.0))
-        x *= 1 + 0.10 * slow(r, n, 3)
-    elif kind == "cobble":
-        x = 0.6 * noise(r, n, band(300, 2.5))
-        knock = np.zeros(n)
-        k = 72                                      # stones a loop, evenly laid but for a little
-        for i in range(k):
-            knock[int((i + 0.12 * r.standard_normal()) / k * n) % n] += r.uniform(0.5, 1.3)
-        x += 2.0 * norm(shape(knock, lambda f: band(130, 1.2)(f) + 0.6 * band(420, 1.0)(f) + 0.15 * band(1500, 1.0)(f)))
-    elif kind == "gravel":
-        x = 0.8 * noise(r, n, band(240, 2.0))
-        grit = np.zeros(n)
-        at = r.integers(0, n, 5200)
-        np.add.at(grit, at, r.lognormal(0, 0.9, len(at)) * r.choice([-1, 1], len(at)))
-        x += 1.3 * norm(shape(grit, lambda f: band(2300, 1.8)(f) + 0.5 * band(800, 1.2)(f)))
-    else:                                           # grass, earth, leaves
-        x = noise(r, n, band(170, 2.0)) + 0.35 * noise(r, n, band(3500, 2.4)) * (1 + 0.5 * slow(r, n, 9))
-    return norm(shape(x, high(45)), 0.16)
+# ---------------------------------------------------------------- the car, the world, the menu
+# Single sounds: group, name, recording, second where to look, seconds to look at, how many, longest, level (peak), what is done to it.
+# The strongest sounds in that stretch are taken and called name_0, name_1...; a list of recordings goes on counting.
+# "dark": (from this frequency up, dB quieter for each octave)
+SINGLE = [
+    ("car", "hit_body", [("metal-trash-can-s1266", 0, 20, 2), ("car-door-1-s0971", 0, 20, 1), ("car-door-4-s1526", 0, 20, 1), ("car-door-2-s1276", 0, 20, 1),
+                         ("car-door-s0655", 0, 20, 1)], 0.9, 0.9, {}),
+    ("car", "hit_metal", [("falling-sheet-steel-bar-1-s1771", 0, 9, 1), ("falling-sheet-steel-bar-2-s1772", 0, 9, 1), ("falling-sheet-steel-bar-4-s1774", 0, 9, 1),
+                          ("metal-filing-cabinet-s0773", 0, 20, 1)], 0.9, 0.9, {}),
+    ("car", "hit_wood", [("ax-on-log-s0705", 0, 30, 2), ("ax-on-wood-s0536", 0, 30, 2)], 0.7, 0.9, {}),
+    ("car", "hit_stone", [("fall-of-stone-s1022", 0, 20, 2), ("hammer-fall-on-concrete-s1108", 0, 20, 1)], 0.7, 0.9, {}),
+    ("car", "hit_plastic", [("plastic-suitcase-s0801", 0, 30, 2), ("plastic-tube-s0628", 0, 20, 1), ("plastic-bottle-crushed-1-s0775", 0, 20, 1)], 0.6, 0.9, {}),
+    ("car", "hit_leaves", [("broken-twigs-1-s1299", 0, 30, 2), ("steps-on-the-twigs-s1301", 0, 30, 2)], 0.6, 0.8, {}),
+    ("car", "hit_thump", [("body-fall-1-s2452", 0, 20, 1), ("body-fall-2-s2453", 0, 20, 1), ("body-fall-3-s2454", 0, 20, 1), ("jumping-on-grass-1-s1839", 0, 20, 1)], 0.5, 0.9,
+     {"dark": (250, 5)}),
+    ("car", "hit_glass", [("broken-glass-s0771", 0, 8.2, 3), ("glass-burst-s0148", 0, 1.9, 1)], 1.6, 0.8, {}),
+    ("car", "pop", [("bmz77UUEUqc", 1.4, 6.6, 6), ("Yl62vgh8DKM", 77.5, 80.9, 5)], 0.13, 0.85, {"apart": 0.12, "high": 90, "sharp": 1}),
+    ("car", "shift", [("cars-interior-off-s0557", 0, 2.2, 3)], 0.16, 0.7, {"dark": (900, 5)}),
+    ("world", "bird_robin", [("robin-1-s1667", 0, 30, 1), ("robin-3-s1669", 0, 30, 1)], 4.0, 0.7, {"whole": 4.0}),
+    ("world", "bird_blackcap", [("eurasian-blackcap-1-s3466", 0, 30, 1), ("eurasian-blackcap-4-s3469", 0, 30, 1)], 5.0, 0.7, {"whole": 5.0}),
+    ("world", "bird_blackbird", [("common-blackbird-12-s3485", 0, 9, 1), ("common-blackbird-2-s3475", 0, 9, 1), ("common-blackbird-20-s3493", 0, 9, 1),
+                                 ("common-blackbird-5-s3478", 0, 9, 1)], 4.0, 0.7, {"whole": 4.0}),
+    ("world", "bird_crow", [("carrion-crow-1-s3461", 0, 2, 1), ("carrion-crow-3-s3463", 0, 3, 1)], 3.0, 0.7, {"whole": 3.0}),
+    ("world", "bird_owl", [("tawny-owl-1-s1763", 0, 8.5, 1), ("tawny-owl-3-s3459", 0, 2, 1)], 8.5, 0.6, {"whole": 8.5}),
+    ("world", "bell_cows", [("flock-sheep-and-cows-s3220", 36, 45, 1), ("flock-sheep-and-cows-s3220", 48.5, 57.5, 1)], 9.0, 0.7, {"whole": 9.0, "high": 300}),
+]
+# Loops of a noise: group, name, [(recording, from, to)], fade between pieces, level (as the ear weighs it), what is done to it.
+NOISE = [
+    ("car", "roll_asphalt", [("car-on-a-road-s1286", 30, 38)], 0.8, 0.10, {}),
+    ("car", "roll_cabin", [("car-interior-80km-h-s0505", 11, 20)], 0.8, 0.035, {"steady": 1}),
+    ("car", "roll_gravel", [("bike-on-gravel-mtb-2-s1285", 3, 9), ("bike-on-gravel-mtb-1-s1284", 12, 18)], 0.5, 0.055, {"steady": 1, "over": 3}),
+    ("car", "roll_grass", [("bike-on-gravel-mtb-2-s1285", 8.5, 15)], 0.5, 0.04, {"steady": 1, "over": 2, "dark": (500, 5)}),
+    ("car", "roll_cobble", [("trash-can-rolling-on-a-road-1-s1287", 2, 8)], 0.5, 0.06, {"steady": 1, "dark": (700, 5)}),
+    ("car", "skid_asphalt", [("screeching-tires-1-s2368", 0.2, 1.6), ("screeching-tires-2-s2369", 0.7, 1.7), ("screeching-tires-3-s2370", 0.4, 1.4),
+                             ("screeching-tires-4-s2371", 4.8, 6.1)], 0.25, 0.10, {}),
+    ("car", "skid_gravel", [("bike-on-gravel-mtb-1-s1284", 12, 18)], 0.5, 0.075, {"steady": 1, "over": 5, "speed": 0.8}),
+    ("car", "wind", [("strong-wind-2-s0152", 4, 14)], 1.0, 0.10, {"steady": 1}),
+    ("car", "scrape", [("defrost-6-s2224", 0.5, 5.5)], 0.3, 0.10, {"steady": 1, "speed": 0.55}),
+    ("world", "leaves", [("forest-wind-in-the-trees-s0904", 13.8, 28)], 1.5, 0.05, {}),
+    ("world", "mountain_wind", [("strong-wind-1-s0146", 38, 58)], 2.0, 0.03, {}),
+    ("world", "lake", [("small-waves-rocks-and-beach-s1445", 20, 40)], 1.5, 0.06, {}),
+    ("world", "stream", [("mountain-stream-4-s3217", 10, 22)], 1.0, 0.07, {}),
+    ("world", "crickets", [("field-cricket-s1020", 6, 20)], 1.0, 0.05, {"high": 1500}),
+    ("world", "town", [("village-city-center-1-s1346", 4, 30)], 2.0, 0.05, {}),
+    ("world", "tunnel", [("parisian-ring-road-tunnel-s1078", 5, 25)], 2.0, 0.05, {}),
+    ("world", "day_birds", [("forest-3-s2715", 5, 35)], 2.0, 0.03, {}),
+]
 
 
-def skid(kind):
-    r = rng("skid" + kind)
-    n = int(2.4 * FS)
-    if kind == "gravel":
-        grit = np.zeros(n)
-        at = r.integers(0, n, 16000)
-        np.add.at(grit, at, r.lognormal(0, 1.0, len(at)) * r.choice([-1, 1], len(at)))
-        x = norm(shape(grit, band(1900, 2.4))) + 0.8 * noise(r, n, band(330, 2.2)) * (1 + 0.4 * slow(r, n, 7))
-        return norm(x, 0.16)
-    # stick and slip of the tread blocks: a few unsteady tones with their overtones, in a rough hiss
-    x = np.zeros(n)
-    for hz, a in [(640, 1.0), (733, 0.8), (905, 0.45), (1010, 0.3)]:
-        k = round(hz * n / FS)
-        wander = np.cumsum(slow(r, n, 14))
-        wander -= np.linspace(0, wander[-1], n)     # back where it began
-        ph = TAU * k * np.arange(n) / n + wander * TAU * 14 / FS
-        amp = np.maximum(1 + 0.55 * slow(r, n, 11), 0.05)
-        x += a * amp * (np.sin(ph) + 0.45 * np.sin(2 * ph + 0.6) + 0.22 * np.sin(3 * ph + 1.7) + 0.1 * np.sin(4 * ph))
-    x = norm(x) + 0.40 * noise(r, n, band(1300, 2.0)) + 0.25 * noise(r, n, band(260, 1.5))
-    return norm(x, 0.16)
+def treat(x, how):
+    if "speed" in how:
+        x = R.speed(x, how["speed"])
+    x = R.high(x, how.get("high", 35))
+    if "dark" in how:
+        f0, db = how["dark"]
+        x = R.tint(x, -db * np.maximum(np.log2(R.MID / f0), 0))
+    if "steady" in how:
+        x = R.steady(x)
+    return x
 
 
-def wind_loop():
-    r = rng("wind")
-    n = int(4.0 * FS)
-    x = noise(r, n, lambda f: 1 / (1 + (f / 260.0) ** 1.35), high(50)) * (1 + 0.16 * slow(r, n, 1.5))
-    x += 0.16 * noise(r, n, band(2600, 1.8)) * (1 + 0.3 * slow(r, n, 4))
-    return norm(x, 0.16)
+def singles(rec, out, group):
+    for g, name, where, longest, level, how in SINGLE:
+        if g != group:
+            continue
+        k = 0
+        for f, at, secs, n in where:
+            x = treat(R.load(rec, f, at, at + secs), how)
+            if "whole" in how:
+                loud = np.flatnonzero(np.abs(x) > 0.02 * np.abs(x).max())
+                cuts = [R.fade(x[max(0, loud[0] - 400):][:int(longest * R.FS)], 0.01 if longest < 9 else 1.5, 0.2 if longest < 9 else 2.5)]
+            else:
+                cuts = [R.one(x[i:i + int(how.get("apart", 9) * R.FS)], longest) for i in R.onsets(x, n, how.get("apart", 0.35), "sharp" in how)]
+            for c in cuts:
+                R.save(out, group, f"{name}_{k}", c * level / np.abs(c).max(), q=4)
+                k += 1
+        print(f"   {name}: {k}")
 
 
-def scrape():
-    r = rng("scrape")
-    n = int(2.0 * FS)
-    rub = np.maximum(1 + 0.8 * slow(r, n, 25), 0)
-    x = noise(r, n, band(1500, 2.4)) * rub
-    modes = [(410, 0.9), (873, 1.0), (1460, 0.8), (2210, 0.6), (3390, 0.4)]
-    for hz, a in modes:
-        x += a * noise(r, n, band(hz, 0.06)) * rub
-    return norm(x, 0.16)
+def noises(rec, out, group):
+    for g, name, where, mix, level, how in NOISE:
+        if g != group:
+            continue
+        x = R.chain([treat(R.load(rec, f, a, b), how) for f, a, b in where], mix)
+        for i in range(1, how.get("over", 1)):      # denser: the same stretch laid over itself, shifted
+            x = x + np.roll(x, len(x) * i // how["over"] + 997 * i)
+        x = x * level / R.heard(x)
+        R.save(out, group, name, x, looped=True, q=4)
+        print(f"   {name}: {len(x) / R.FS:.1f} s, peak {np.abs(x).max():.2f}")
 
 
-def hit(kind, i):
-    r = rng(f"hit{kind}{i}")
-    d = {"metal": 1.1, "wood": 0.6, "stone": 0.6, "plastic": 0.5, "leaves": 0.8, "thump": 0.35, "glass": 0.9}[kind]
-    n = int(d * FS)
-    t = np.arange(n) / FS
-    white = r.standard_normal(n)
-
-    def burst(tau, h):
-        return norm(shape(white * np.exp(-t / tau), h))
-    u = r.uniform(0.9, 1.12)
-    boom = ring(n, [(62 * u, 0.28, 1.0), (97 * u, 0.2, 0.6)])
-    if kind == "metal":                             # sheet metal gives way: many short modes, crumpling
-        x = 1.6 * boom + ring(n, [(r.uniform(180, 2600), r.uniform(0.08, 0.5), r.uniform(0.1, 0.45)) for _ in range(26)])
-        x += 0.8 * burst(0.05, band(900, 3))
-        for _ in range(9):
-            at = r.exponential(0.09)
-            x += r.uniform(0.1, 0.5) * ring(n, [(r.uniform(300, 1800), 0.06, 1.0), (r.uniform(1500, 4200), 0.04, 0.6)], min(at, d * 0.6))
-    elif kind == "wood":
-        x = 1.5 * boom + ring(n, [(210 * u, 0.12, 1.0), (430 * u, 0.09, 0.6), (820 * u, 0.05, 0.4)]) + 0.8 * burst(0.03, band(1200, 2.5))
-    elif kind == "stone":
-        x = 1.8 * boom + ring(n, [(330 * u, 0.06, 0.8), (1100 * u, 0.04, 0.5)]) + 1.1 * burst(0.035, band(1500, 3))
-    elif kind == "plastic":
-        x = 0.4 * boom + ring(n, [(260 * u, 0.13, 1.0), (590 * u, 0.09, 0.8), (1040 * u, 0.06, 0.4)]) + 0.5 * burst(0.02, band(1900, 2.5))
-    elif kind == "leaves":
-        x = 0.3 * boom + 1.2 * burst(0.16, band(3600, 2.2)) + 0.3 * burst(0.1, band(700, 2))
-    elif kind == "glass":
-        x = 0.6 * burst(0.02, band(3000, 2)) + sum(r.uniform(0.1, 0.5) * ring(n, [(r.uniform(2500, 9000), 0.12, 1.0)], r.uniform(0, 0.4)) for _ in range(40))
-    else:                                           # the suspension on a kerb or a hole
-        x = ring(n, [(54 * u, 0.2, 1.0), (88 * u, 0.13, 0.7), (190 * u, 0.06, 0.35)]) + 0.16 * burst(0.02, band(500, 2))
-    x = fade(shape(np.concatenate([x, np.zeros(FS // 5)]), high(35))[:n], 0.0008, d * 0.3)
-    return 0.85 * x / np.abs(x).max()
+def car(rec, out):
+    noises(rec, out, "car")
+    singles(rec, out, "car")
+    # a horn is one steady chord: the loop is the length after which its wave comes back best
+    x = R.load(rec, "recent-car-horn-1-s0257", 0.13, 0.36)
+    n = int(0.09 * R.FS)
+    lags = range(int(0.08 * R.FS), len(x) - n)
+    k = max(lags, key=lambda i: np.dot(x[:n], x[i:i + n]) / np.linalg.norm(x[i:i + n]))
+    y = x[:k].copy()
+    m = min(int(0.02 * R.FS), len(x) - k)
+    w = np.linspace(0, 1, m)
+    y[:m] = x[k:k + m] * (1 - w) + x[:m] * w
+    y = np.tile(y, 4)
+    R.save(out, "car", "horn", y * 0.14 / R.heard(y), looped=True)
+    x = R.high(R.load(rec, "cars-interior-off-s0557", 3.15, 4.75), 40)
+    R.save(out, "car", "starter", R.fade(x * 0.8 / np.abs(x).max(), 0.01, 0.5))
+    x = R.load(rec, "handbrake-activated-1-s3100")
+    i = R.onsets(x, 1)[0]
+    R.save(out, "car", "ratchet", R.one(x[i:], 0.4) * 0.7)
 
 
-def turbo_loop():
-    r = rng("turbo")
-    n = int(1.6 * FS)
-    t = np.arange(n) / n
-    k = round(5200 * n / FS)
-    x = np.sin(TAU * k * t + 0.8 * slow(r, n, 6)) + 0.9 * noise(r, n, band(5200, 0.35)) + 0.5 * noise(r, n, band(2600, 1.5))
-    return norm(x, 0.16)
+def world(rec, out):
+    noises(rec, out, "world")
+    singles(rec, out, "world")
+    x = R.load(rec, "bell-1-o-clock-s3446")
+    R.save(out, "world", "bell_church", R.fade(x[R.onsets(x, 1)[0]:] * 0.8 / np.abs(x).max(), 0.002, 1.5), q=4)
 
 
-def blow_off(kind):
-    r = rng("bov" + kind)
-    n = int((0.55 if kind == "soft" else 0.75) * FS)
-    t = np.arange(n) / FS
-    e = np.exp(-t / 0.13) * np.minimum(t / 0.012, 1)
-    if kind == "flutter":                           # the gas goes back through the compressor in puffs
-        ph = TAU * np.cumsum(np.linspace(34, 19, n)) / FS
-        e = np.exp(-t / 0.24) * np.minimum(t / 0.01, 1) * np.maximum(np.sin(ph), 0) ** 1.5
-    x = r.standard_normal(n) * e
-    x = shape(x, lambda f: band(3000 if kind == "soft" else 1700, 1.8)(f) + 0.3 * band(700, 1.2)(f))
-    x = fade(x, 0.001, 0.1)
-    return 0.7 * x / np.abs(x).max()
-
-
-def whine():
-    """Gears of the box: tooth frequencies, a little uneven."""
-    n = int(1.5 * FS)
-    r = rng("whine")
-    t = np.arange(n) / n
-    x = sum(a * np.sin(TAU * round(hz * n / FS) * t + p + 0.25 * slow(r, n, 5)) for hz, a, p in
-            [(620, 1.0, 0), (1240, 0.45, 1), (905, 0.35, 2), (1860, 0.12, 0.5)])
-    return norm(x, 0.16)
-
-
-def shift_click(i):
-    r = rng(f"shift{i}")
-    n = int(0.22 * FS)
-    t = np.arange(n) / FS
-    x = ring(n, [(140, 0.07, 1.0), (330, 0.05, 0.6)]) + ring(n, [(210, 0.05, 0.7), (1250, 0.02, 0.35)], 0.045 + 0.01 * i)
-    x += 0.35 * shape(r.standard_normal(n) * np.exp(-t / 0.008), band(1800, 1.5))
-    x = fade(x, 0.001, 0.05)
-    return 0.6 * x / np.abs(x).max()
-
-
-def pop(i):
-    r = rng(f"pop{i}")
-    n = int(0.28 * FS)
-    t = np.arange(n) / FS
-    x = np.zeros(n)
-    for k in range(1 + i % 3):
-        at = 0.05 * k + r.uniform(0, 0.015)
-        b = r.standard_normal(n) * np.exp(-np.maximum(t - at, 0) / 0.007) * (t >= at)
-        x += r.uniform(0.6, 1.0) * (norm(shape(b, band(700, 2.6))) + 1.2 * ring(n, [(r.uniform(110, 170), 0.07, 1.0), (r.uniform(250, 420), 0.04, 0.6)], at))
-    x = fade(x, 0.0005, 0.08)
-    return 0.85 * x / np.abs(x).max()
-
-
-def horn():
-    n = FS
-    t = np.arange(n) / FS
-    x = np.zeros(n)
-    for hz in (415, 523):
-        for k in range(1, 14):
-            x += np.sin(TAU * hz * k * t + 0.7 * k * k) / k ** 0.75 * band(1900, 3.4)(np.array([hz * k * 1.0]))[0]
-    return norm(np.tanh(0.8 * norm(x)), 0.2)
-
-
-def ratchet():
-    r = rng("ratchet")
-    n = int(0.36 * FS)
-    x = sum(ring(n, [(1800 * r.uniform(0.95, 1.05), 0.018, 1.0), (3300, 0.012, 0.6), (600, 0.02, 0.5)], 0.02 + 0.045 * k) for k in range(6))
-    return 0.6 * fade(x, 0.001, 0.05) / np.abs(x).max()
-
-
-def starter():
-    """Cranking with the pumping of the cylinders, until the engine catches."""
-    r = rng("starter")
-    n = int(0.85 * FS)
-    t = np.arange(n) / FS
-    pump = 1 + 0.55 * np.sin(TAU * 9.5 * t - 1.2)
-    ph = TAU * np.cumsum(178 + 16 * np.sin(TAU * 9.5 * t)) / FS
-    x = pump * (np.sin(ph) + 0.6 * np.sin(2 * ph) + 0.5 * np.sin(5 * ph) + 0.3 * np.sin(8.02 * ph)) + 0.5 * pump * noise(r, n, band(1700, 2))
-    x = fade(x, 0.02, 0.12)
-    x[:int(0.03 * FS)] += 1.5 * ring(int(0.03 * FS), [(900, 0.02, 1.0), (250, 0.03, 1.0)])
-    return 0.55 * x / np.abs(x).max()
-
-
-def car(out):
-    for k in ("asphalt", "cobble", "gravel", "grass"):
-        save(out, "car", "roll_" + k, tyre_roll(k), loop=True)
-    for k in ("asphalt", "gravel"):
-        save(out, "car", "skid_" + k, skid(k), loop=True)
-    save(out, "car", "wind", wind_loop(), loop=True)
-    save(out, "car", "scrape", scrape(), loop=True)
-    save(out, "car", "turbo", turbo_loop(), loop=True)
-    save(out, "car", "whine", whine(), loop=True)
-    save(out, "car", "horn", horn(), loop=True)
-    for k, c in (("metal", 4), ("wood", 3), ("stone", 3), ("plastic", 3), ("leaves", 2), ("thump", 4), ("glass", 1)):
-        for i in range(c):
-            save(out, "car", f"hit_{k}_{i}", hit(k, i))
-    save(out, "car", "blowoff_soft", blow_off("soft"))
-    save(out, "car", "blowoff_flutter", blow_off("flutter"))
-    for i in range(2):
-        save(out, "car", f"shift_{i}", shift_click(i))
-    for i in range(5):
-        save(out, "car", f"pop_{i}", pop(i))
-    save(out, "car", "ratchet", ratchet())
-    save(out, "car", "starter", starter())
-
-
-# ---------------------------------------------------------------- the world
-def leaves():
-    r = rng("leaves")
-    n = int(9.0 * FS)
-    gust = np.maximum(1 + 0.5 * slow(r, n, 0.35) + 0.12 * slow(r, n, 3), 0.15)
-    x = noise(r, n, band(4200, 2.2)) * gust ** 1.4 + 0.5 * noise(r, n, band(1100, 2.4)) * gust + 0.4 * noise(r, n, band(230, 2.0)) * gust
-    return norm(x, 0.12)
-
-
-def mountain_wind():
-    r = rng("mountain")
-    n = int(10.0 * FS)
-    g = slow(r, n, 0.3)
-    x = noise(r, n, band(180, 2.4)) * np.maximum(1 + 0.45 * g, 0.1)
-    for hz in (310, 440, 590):                      # it whistles at the edges when it grows
-        x += 0.35 * noise(r, n, band(hz, 0.22)) * np.maximum(g + 0.3 * slow(r, n, 0.8), 0) ** 1.5
-    return norm(x, 0.12)
-
-
-def lake():
-    r = rng("lake")
-    n = int(11.0 * FS)
-    x = 0.12 * noise(r, n, band(420, 2.4))
-    t = np.arange(n) / FS
-    for k in range(9):                              # small waves on the stones of the shore
-        at = (k + r.uniform(-0.25, 0.25)) * n / FS / 9
-        d = (t - at) % (n / FS)
-        e = np.minimum(d / 0.28, 1) * np.exp(-np.maximum(d - 0.28, 0) / r.uniform(0.35, 0.6))
-        x += r.uniform(0.5, 1.0) * e * noise(r, n, band(r.uniform(600, 1100), 2.2))
-    for k in range(120):                            # drops: bubbles that ring upwards
-        m = int(0.05 * FS)
-        u = np.arange(m) / FS
-        hz = r.uniform(500, 1700)
-        b = np.sin(TAU * (hz * u + hz * 4 * u * u)) * np.exp(-u / 0.012)
-        x[(r.integers(0, n) + np.arange(m)) % n] += r.uniform(0.05, 0.35) * b
-    return norm(x, 0.12)
-
-
-def stream():
-    r = rng("stream")
-    n = int(8.0 * FS)
-    x = 0.7 * noise(r, n, band(700, 3.2)) + 0.35 * noise(r, n, band(2600, 2.0))
-    m = int(0.04 * FS)
-    u = np.arange(m) / FS
-    for k in range(1500):
-        hz = r.uniform(350, 2400)
-        b = np.sin(TAU * (hz * u + hz * r.uniform(1, 5) * u * u)) * np.exp(-u / r.uniform(0.004, 0.012))
-        x[(r.integers(0, n) + np.arange(m)) % n] += r.uniform(0.1, 0.8) * b
-    return norm(x, 0.12)
-
-
-def crickets():
-    r = rng("crickets")
-    n = int(8.0 * FS)
-    x = np.zeros(n)
-    t = np.arange(n) / FS
-    for k in range(9):
-        hz, rate, amp = r.uniform(3900, 5100), round(r.uniform(1.6, 3.1) * 8) / 8, r.uniform(0.2, 1.0) ** 1.5
-        d = ((t + r.uniform(0, 1)) * rate) % 1.0 / rate
-        chirp = sum(np.exp(-0.5 * ((d - 0.02 - 0.034 * q) / 0.007) ** 2) for q in range(3))
-        x += amp * chirp * np.sin(TAU * round(hz * 8) / 8 * t + k)
-    return norm(x + 0.05 * noise(r, n, band(2500, 3)), 0.10)
-
-
-def town():
-    """A place a few hundred metres away: traffic without shape."""
-    r = rng("town")
-    n = int(10.0 * FS)
-    x = noise(r, n, band(110, 2.0)) * (1 + 0.25 * slow(r, n, 0.4)) + 0.35 * noise(r, n, band(600, 2.0)) * np.maximum(1 + 0.6 * slow(r, n, 0.3), 0)
-    return norm(x, 0.12)
-
-
-def tunnel():
-    r = rng("tunnel")
-    n = int(7.0 * FS)
-    x = noise(r, n, band(75, 1.6)) + 0.4 * noise(r, n, band(240, 0.8)) * (1 + 0.3 * slow(r, n, 0.5)) + 0.1 * noise(r, n, band(1400, 2))
-    return norm(x, 0.12)
-
-
-def bird(kind, i):
-    """Songs drawn as (start s, length s, Hz at the start, middle and end, loudness, flutter Hz)."""
-    r = rng(f"bird{kind}{i}")
-    p = 2 ** r.uniform(-0.08, 0.08)
-    if kind == "blackbird":                         # slow, round, low for a bird, a squeaky end
-        s, t = [], 0.0
-        for k in range(r.integers(4, 7)):
-            d = r.uniform(0.11, 0.28)
-            a = r.uniform(1750, 2700)
-            s.append((t, d, a, a * r.uniform(0.85, 1.25), a * r.uniform(0.8, 1.2), 1.0, 0))
-            t += d + r.uniform(0.02, 0.08)
-        s += [(t + 0.05 * k, 0.045, 5200 + 700 * r.uniform(-1, 1), 6300, 5000, 0.22, 0) for k in range(4)]
-    elif kind == "tit":                             # tea-cher, tea-cher
-        s = [(0.32 * k + 0.13 * j, 0.10, hz, hz * 1.03, hz * 0.98, 0.8, 0) for k in range(4) for j, hz in enumerate((5600, 4200))]
-    elif kind == "finch":                           # falls faster and faster, then a flourish
-        s, t = [], 0.0
-        for k in range(13):
-            hz = 5200 - 170 * k
-            s.append((t, 0.055, hz * 1.12, hz, hz * 0.8, 0.5 + 0.03 * k, 0))
-            t += 0.115 - 0.004 * k
-        s += [(t, 0.09, 2600, 3600, 2900, 1.0, 0), (t + 0.11, 0.13, 3900, 4700, 3300, 1.0, 0)]
-    elif kind == "sparrow":
-        s = [(0.27 * k + r.uniform(0, 0.08), 0.07, 3300, 4300 * r.uniform(0.9, 1.1), 3100, r.uniform(0.5, 1), 0) for k in range(5)]
-    elif kind == "crow":
-        s = [(0.42 * k, 0.26, 720, 880, 640, 1.0, 74) for k in range(3)]
-    elif kind == "owl":
-        s = [(0, 0.55, 360, 400, 350, 1.0, 0), (1.25, 0.12, 370, 380, 370, 0.5, 0), (1.55, 0.95, 390, 400, 330, 1.0, 13)]
-    else:                                           # gull at the lake
-        s = [(0.36 * k, 0.28, 1500, 2050 - 60 * k, 1150, 1.0, 38) for k in range(4)]
-    n = int((max(a[0] + a[1] for a in s) + 0.9) * FS)
-    x = np.zeros(n)
-    over = {"crow": [1, 0.9, 0.8, 0.7, 0.5, 0.35, 0.2], "gull": [1, 0.6, 0.4, 0.25, 0.1], "sparrow": [1, 0.35, 0.1]}.get(kind, [1, 0.10])
-    for t0, d, a, b, c, amp, fl in s:
-        m = int(d * FS)
-        u = np.linspace(0, 1, m)
-        hz = p * (a * (1 - u) * (1 - 2 * u) + 4 * b * u * (1 - u) + c * u * (2 * u - 1))
-        ph = TAU * np.cumsum(hz) / FS
-        e = np.sin(np.pi * u ** 0.75) ** 1.2
-        if fl:
-            e = e * (1 - 0.6 * (0.5 + 0.5 * np.sin(TAU * fl * u * d)) ** 2)
-        y = sum(g * np.sin((k + 1) * ph) for k, g in enumerate(over))
-        i0 = int(t0 * FS)
-        x[i0:i0 + m] += amp * e * y
-    # it sings among trees and houses: a short tail
-    echo = r.standard_normal(n) * np.exp(-np.arange(n) / FS / 0.17)
-    echo[:200] = 0
-    wet = np.fft.irfft(np.fft.rfft(x, 2 * n) * np.fft.rfft(echo, 2 * n), 2 * n)[:n]
-    x = norm(x) + 0.22 * norm(shape(wet, low(5000)))
-    return 0.7 * fade(x, 0.002, 0.2) / np.abs(x).max()
-
-
-def bell(kind):
-    if kind == "church":
-        # the partials of a church bell: hum, prime, tierce (a minor third), quint, nominal...
-        hz, n = 392.0, int(6.5 * FS)
-        m = [(0.5, 9, 0.55), (1, 5.5, 0.6), (1.19, 4.2, 0.7), (1.5, 2.6, 0.3), (2.0, 3.2, 0.9), (2.51, 1.6, 0.35), (2.66, 1.4, 0.3),
-             (3.01, 1.2, 0.35), (4.02, 0.8, 0.25), (5.4, 0.4, 0.15)]
-        x = ring(n, [(hz * k * w, t, a / 2) for k, t, a in m for w in (0.9992, 1.0008)])
-        x += 0.25 * ring(n, [(2900, 0.03, 1), (4300, 0.02, 0.6)])
-    else:                                           # cows grazing: dull strokes, uneven
-        r = rng("cow")
-        n = int(6.0 * FS)
-        x = np.zeros(n)
-        t = 0.05
-        while t < 4.9:
-            for hz, q in ((610, 1.0), (505, 0.7)):
-                if r.uniform() < 0.62:
-                    x += q * r.uniform(0.3, 1.0) * ring(n, [(hz, 0.5, 1.0), (hz * 1.63, 0.35, 0.6), (hz * 2.41, 0.22, 0.45), (hz * 3.7, 0.12, 0.25)], t + r.uniform(0, 0.08))
-            t += r.uniform(0.28, 0.75)
-    return 0.7 * fade(x, 0.001, 0.8) / np.abs(x).max()
-
-
-BIRDS = {"blackbird": 4, "tit": 2, "finch": 2, "sparrow": 3, "crow": 2, "owl": 1, "gull": 2}
-
-
-def world(out):
-    for f in (leaves, mountain_wind, lake, stream, crickets, town, tunnel):
-        save(out, "world", f.__name__, f(), loop=True, q=3)
-    for k, c in BIRDS.items():
-        for i in range(c):
-            save(out, "world", f"bird_{k}_{i}", bird(k, i), q=3)
-    save(out, "world", "bell_church", bell("church"), q=3)
-    save(out, "world", "bell_cows", bell("cows"), q=3)
-
-
-def menu(out):
-    n = int(0.16 * FS)
-    a = {"hover": [(1320, 0.05, 0.25)], "click": [(660, 0.09, 0.7), (990, 0.07, 0.4)], "back": [(494, 0.10, 0.7), (370, 0.10, 0.4)]}
-    for k, m in a.items():
-        save(out, "menu", k, fade(0.5 * ring(n, m), 0.002, 0.05))
-
-
-# ---------------------------------------------------------------- files
-WAV = None
-
-
-def save(out, group, name, x, loop=False, q=4):
-    if loop:
-        x = np.concatenate([x[-int(PRE * FS):], x])
-    top = np.abs(x).max()
-    if top > 0.97:                                  # never clipped: the few highest peaks are rounded
-        x = np.where(np.abs(x) > 0.7, np.sign(x) * (0.7 + 0.27 * np.tanh((np.abs(x) - 0.7) / 0.27)), x)
-    os.makedirs(os.path.join(out, group), exist_ok=True)
-    with tempfile.TemporaryDirectory() as d:
-        w = os.path.join(d, "x.wav")
-        with wave.open(w, "wb") as fh:
-            fh.setnchannels(1)
-            fh.setsampwidth(2)
-            fh.setframerate(FS)
-            fh.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", w, "-c:a", "libvorbis", "-q:a", str(q), "-map_metadata", "-1", "-fflags", "+bitexact",
-                        "-flags:a", "+bitexact", "-serial_offset", str(zlib.crc32(name.encode()) % 100000), os.path.join(out, group, name + ".ogg")], check=True)
-        if WAV:
-            os.makedirs(WAV, exist_ok=True)
-            os.replace(w, os.path.join(WAV, name + ".wav"))
+def menu(rec, out):
+    x = R.load(rec, "computer-mouse-s0029")
+    y = R.load(rec, "switch-5-s0321")
+    for name, z, i, level in (("hover", x, 0, 0.12), ("click", x, 1, 0.5), ("back", y, 0, 0.45)):
+        c = R.one(R.high(z[R.onsets(z, 2, 0.15)[i]:], 150), 0.14)
+        R.save(out, "menu", name, c * level / np.abs(c).max(), q=4)
 
 
 def main():
-    global WAV
     a = argparse.ArgumentParser()
+    a.add_argument("recordings")
     a.add_argument("out", nargs="?", default=HERE)
     a.add_argument("--only", choices=["engine", "car", "world", "menu"])
-    a.add_argument("--wav")
     a = a.parse_args()
-    WAV = a.wav
     for k, f in (("engine", engines), ("car", car), ("world", world), ("menu", menu)):
         if a.only in (None, k):
-            f(a.out)
+            print(k)
+            f(a.recordings, a.out)
 
 
 if __name__ == "__main__":
