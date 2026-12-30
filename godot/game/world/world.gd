@@ -8,6 +8,7 @@ extends Node3D
 
 const ADD_BUDGET_MS := 3.0
 const MAX_JOBS := 4
+const SLICE := 24                       # nodes added or freed at once: a tile can have 2,000 (verge grass)
 ## Distance (m, from the point to the tile) up to which the terrain is drawn with a vertex every 1, 2, 4... samples.
 const LOD_M: Array[float] = [90.0, 300.0, 800.0, 2000.0, 4500.0]
 
@@ -21,10 +22,14 @@ var _jobs := {}                         # key -> job, asked and not in the scene
 var _queue: Array[Dictionary] = []      # wanted and not started, nearest first
 var _reading: Array[Dictionary] = []    # their files are being read
 var _ready_list: Array[Dictionary] = []
+var _growing: Array[Dictionary] = []    # jobs whose nodes are partly in the scene
+var _leaving: Array[Node3D] = []        # big tiles that are not wanted any more
 var _lock := Mutex.new()
 var _running := 0
 var _run := 0                            # counts the jumps
 var budget_ms := ADD_BUDGET_MS
+var _near_all := 0                       # pieces load_now waits for
+var _near_m := 0.0
 var _shaders := {}                      # zone -> {parameter: value} of its terrain
 var _kept: Array[Shader] = []
 var _far_material := ShaderMaterial.new()
@@ -38,6 +43,13 @@ func _ready() -> void:
 	for a in ["opaque", "scissor", "blend"]:
 		for b in ["", "_2s"]:
 			_kept.append(load("res://shaders/world_%s%s.gdshader" % [a, b]))
+	_kept.append(preload("res://shaders/terrain.gdshader"))
+	_kept.append(preload("res://shaders/far.gdshader"))
+	# load() alone does not make the shader on the GPU side: its first user does, holding the shader's lock while it waits
+	# for the main thread. When that was a worker and a frame needed the same shader, the game stopped for ever.
+	for s: Shader in _kept:
+		s.get_rid()
+		s.get_shader_uniform_list()
 	index.far.real_of = _real
 	index.far.zone_of = func(t: Vector2i) -> String: return index.tiles.get(t, "")
 	_far_material.shader = preload("res://shaders/far.gdshader")
@@ -133,12 +145,26 @@ func _refresh() -> void:
 	_terrain_levels()
 
 
+## Big tiles leave the scene as they come, a few nodes a frame.
+func _free_slowly(until: int) -> void:
+	while not _leaving.is_empty() and Time.get_ticks_usec() < until:
+		var n: Node3D = _leaving[-1]
+		for i in mini(SLICE, n.get_child_count()):
+			n.get_child(-1).free()
+		if n.get_child_count() == 0:
+			_leaving.pop_back()
+			n.queue_free()
+
+
 func _drop(key: String) -> void:
 	var n: Node3D = loaded[key]
 	var j: Dictionary = n.get_meta("job")
 	loaded.erase(key)
 	n.hide()
-	n.queue_free()
+	if n.get_child_count() > SLICE:
+		_leaving.append(n)
+	else:
+		n.queue_free()
 	index.far.real_changed(j.kind, j.at, key, loaded)
 
 
@@ -164,7 +190,8 @@ func _process(_dt: float) -> void:
 		_last_focus = focus
 		_last_cell = _cell_at(focus)
 		_refresh()
-	index.far.update(WorldOrigin.tile_at(focus), loaded)
+	if index.far.update(WorldOrigin.tile_at(focus), loaded):
+		_refresh()
 	_start_jobs()
 	_add_ready(budget_ms)
 
@@ -218,20 +245,32 @@ func _start_jobs() -> void:
 func _add_ready(limit_ms: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	var later: Array[Dictionary] = []
+	_free_slowly(t0 + 1000)
 	while (Time.get_ticks_usec() - t0) / 1000.0 <= limit_ms:
-		_lock.lock()
-		var j: Dictionary = _ready_list.pop_front() if not _ready_list.is_empty() else {}
-		_lock.unlock()
+		var j := {}
+		if not _growing.is_empty():
+			j = _growing.pop_front()
+		else:
+			_lock.lock()
+			if not _ready_list.is_empty():
+				j = _ready_list.pop_front()
+			_lock.unlock()
 		if j.is_empty():
 			break
 		if j.run != _run:
 			_running -= 1
+			for c: Node in j.get("kids", []):
+				c.free()
 			if j.node:
 				j.node.free()
 			continue
 		if j.kind == "far" and index.far.thinking():
 			later.append(j)
 			continue
+		if j.has("kids"):
+			if _grow(j, t0 + int(limit_ms * 1000.0)):
+				_growing.push_front(j)
+				break
 		_running -= 1
 		_jobs.erase(j.key)
 		if j.node == null:
@@ -242,6 +281,7 @@ func _add_ready(limit_ms: float) -> void:
 		j.erase("node")
 		n.position = _place(j)
 		n.set_meta("job", j)
+		j.erase("kids")
 		if j.kind == "far":
 			if not index.far.add(j, n, loaded):
 				n.free()
@@ -252,7 +292,8 @@ func _add_ready(limit_ms: float) -> void:
 		else:
 			if j.kind == "terrain":
 				_terrain_level(n)
-			add_child(n)
+			if not n.is_inside_tree():
+				add_child(n)
 			loaded[j.key] = n
 			if j.kind == "terrain" or j.kind == "objects":
 				index.far.real_changed(j.kind, j.at, j.key, loaded)
@@ -267,18 +308,47 @@ func _add_ready(limit_ms: float) -> void:
 		_lock.unlock()
 
 
+## Adds nodes of a big tile until the time `until`. True if some are left.
+func _grow(j: Dictionary, until: int) -> bool:
+	var n: Node3D = j.node
+	if not n.is_inside_tree():
+		add_child(n)
+	n.position = _place(j)
+	var kids: Array[Node] = j.kids
+	while not kids.is_empty() and Time.get_ticks_usec() < until:
+		for i in mini(SLICE, kids.size()):
+			n.add_child(kids.pop_back())
+	return not kids.is_empty()
+
+
 ## Loads all that is wanted at `focus` within `dist`, over several frames: await it (a start or a jump). It must not
 ## block the main thread, which the workers need for what they make on the GPU.
 func load_now(dist := 500.0) -> void:
 	_last_focus = focus
 	_last_cell = _cell_at(focus)
 	_refresh()
-	index.far.update(WorldOrigin.tile_at(focus), loaded, true)
+	if index.far.update(WorldOrigin.tile_at(focus), loaded, true):
+		_refresh()
 	budget_ms = 100.0
+	_near_m = dist
+	_near_all = _count_near()
 	while not index.zones.is_empty() and (_near(_queue, dist) or _near(index.far.queue, dist) or _near(_jobs.values(), dist)):
 		await get_tree().process_frame
 	budget_ms = ADD_BUDGET_MS
 	stats = {"added": 0, "worst_add_ms": 0.0, "worst_kind": ""}
+
+
+func _count_near() -> int:
+	var n := 0
+	for jobs: Array in [_queue, _jobs.values()]:
+		for j: Dictionary in jobs:
+			n += int(j.prio <= _near_m)
+	return n
+
+
+## How much of what load_now waits for is there, 0 to 1.
+func progress() -> float:
+	return 1.0 - float(_count_near()) / _near_all if _near_all > 0 else 0.0
 
 
 static func _near(jobs: Array, dist: float) -> bool:
@@ -290,6 +360,7 @@ func clear() -> void:
 	_run += 1
 	_queue.clear()
 	_jobs.clear()
+	_near_all = 0
 	for k: String in loaded:
 		loaded[k].free()
 	loaded.clear()
@@ -309,7 +380,7 @@ func _work(j: Dictionary) -> void:
 			var d: TerrainTileData = j.res[0]
 			if d:
 				node = StaticBody3D.new()
-				node.add_child(TerrainMesh.collider(d))
+				TerrainMesh.add_colliders(node, d)
 				node.set_meta("terrain", d)
 		"objects":
 			var ps: PackedScene = j.res[0]
@@ -318,6 +389,11 @@ func _work(j: Dictionary) -> void:
 				for c in node.get_children():
 					if c is InstanceChunk:
 						c.build()
+				if node.get_child_count() > SLICE:
+					j.kids = node.get_children()
+					for c: Node in j.kids:
+						c.owner = null
+						node.remove_child(c)
 		"far":
 			if j.res[0]:
 				node = MeshInstance3D.new()

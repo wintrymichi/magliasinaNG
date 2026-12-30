@@ -90,8 +90,24 @@ One section per part, so that threads working side by side do not collide.
   GDScript, on the cloud's CPU). A worker works it out from copies and the main thread only takes over the changes: the longest
   frame of `tests/far_test.tscn` went from 66 to 15 ms. While the worker thinks no far cell may be added or let go, or its
   plan speaks of cells that are gone.
+- **Steps while loading a full zone** (`tests/far_test.tscn` flies over it and names the slowest pieces): a terrain tile with
+  holes made of 131,000 collision triangles stopped the game for 0.14 s (now a height field with open vertices plus a few triangles,
+  4 ms); a tile's verge grass is up to 2,000 nodes, 46 ms in one frame (now 24 nodes at a time within the budget; they
+  also leave slowly).
+- Jolt's height field cuts its squares from south-west to north-east (rows from the north), not the other way as a comment of
+  ours said: the drawn ground and the one the wheels felt differed by up to 2.8 m on cliffs. `tests/holes_test.tscn` checks
+  the height with rays.
 - A new `class_name` is unknown to `godot res://scene` until `godot --headless --import` has run once ("Could not resolve
   external class member").
+- **`load()` of a shader does not make it on the GPU side; its first user does, and holds the shader's lock while it waits for
+  the main thread.** With a loading screen (two quick frames before the zones are read) the first user was a worker: 2 starts
+  of 9 stopped for ever at "progress 0", main thread waiting for a lock (gdb). `world.gd` now calls `get_rid()` on every
+  shader first: 24 starts of 24 went through. The cause was read from the stacks without symbols, the fix from the count.
+- `get_viewport().disable_3d` must be put back as it was, not to `false`: the jump test turns the 3D off itself and became
+  ten times slower.
+- `timeout -s KILL xvfb-run godot` leaves the Godot process alive: the next runs share the CPU with it and all look slow.
+  Put the timeout on `godot` itself.
+- Output of `print` stays in a buffer when a run is killed: use `printerr` in a test that may hang.
 
 ## Cars and sound (godot/game/car, godot/game/audio)
 
