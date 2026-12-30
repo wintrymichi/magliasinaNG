@@ -1,0 +1,140 @@
+"""The exporter on a made-up level of one tile (testcube.level): no map to download, a second or two."""
+import json
+import math
+import os
+import sys
+
+import numpy as np
+import pytest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.join(HERE, "..")]
+import axes  # noqa: E402
+import export_zone  # noqa: E402
+import materials  # noqa: E402
+import tdm  # noqa: E402
+import testcube  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def cube(tmp_path_factory):
+    d = tmp_path_factory.mktemp("cube")
+    man, _, _ = testcube.main(str(d))
+    return str(d), man
+
+
+def read(folder, name):
+    with open(os.path.join(folder, "pkg", name), "rb") as f:
+        b = f.read()
+    return json.loads(b) if name.endswith(".json") else b
+
+
+def outward(s):
+    """Per triangle, the normal its clockwise order gives, against its vertices' normals."""
+    P, T = s["pos"].astype(float), s["index"].reshape(-1, 3)
+    n = np.cross(P[T[:, 2]] - P[T[:, 0]], P[T[:, 1]] - P[T[:, 0]])
+    return (n * s["normal"][T].sum(1)).sum(1)
+
+
+def test_box_stands_where_beamng_has_it(cube):
+    """Every corner of both boxes, from the package's quaternion and place, against the plain matrix in BeamNG's axes."""
+    folder, _ = cube
+    tile = read(folder, "tiles/0_0.json")
+    s = tdm.decode(read(folder, "mesh/t.test.box.tdm"))["lods"][0]["surfaces"][0]
+    corners, _, _, _ = testcube.box()
+    for o, place, R in zip(tile["objects"], testcube.PLACES, (np.eye(3), testcube.rotation())):
+        want = axes.vec(corners @ R.T + place)
+        got = s["pos"] @ axes.quat_mat(o.get("q", [0, 0, 0, 1])).T + o["p"]
+        assert max(np.linalg.norm(got - w, axis=1).min() for w in want) < 1e-3
+    assert (outward(s) > 0).all()
+
+
+def test_texture_is_upright(cube):
+    """The top edge of the south face has v = 0, and its east end the larger u."""
+    s = tdm.decode(read(cube[0], "mesh/t.test.box.tdm"))["lods"][0]["surfaces"][0]
+    south = s["normal"][:, 2] > 0.9
+    P, UV = s["pos"][south], s["uv"][south]
+    assert np.allclose(UV[P[:, 1] > 0, 1], 0) and np.allclose(UV[P[:, 1] < 0, 1], 1)
+    assert UV[P[:, 0] > 0, 0].min() > UV[P[:, 0] < 0, 0].max()
+
+
+def test_second_run_changes_nothing(cube):
+    folder, _ = cube
+    src = os.path.join(folder, "src")
+    _, changed, made = export_zone.run([src], "testcube", [(0, 0)], os.path.join(folder, "pkg"), 1, os.path.join(src, "asset_map.json"),
+                                         assets=os.path.join(src, "free"))
+    assert (changed, made) == ([], 0)
+
+
+def test_every_hash_is_the_files(cube):
+    folder, man = cube
+    for mid, h in man["meshes"].items():
+        assert export_zone.sha(read(folder, f"mesh/{mid}.tdm")) == h
+    assert export_zone.sha(read(folder, "terrain/0_0.bin")) == man["tiles"]["0_0"]["terrain"]
+    assert len(read(folder, "terrain/0_0.bin")) == 257 * 257 * 2 + 256 * 256
+
+
+def test_forest_angles_are_the_inverse_of_the_slice():
+    import region
+    for yaw, ex, ey in ((30, 0, 0), (-120, 25, 0), (75, -10, 35), (200, 40, -20)):
+        R = axes.forest_matrix(yaw, ex, ey)
+        assert np.allclose(R @ R.T, np.eye(3)) and np.linalg.det(R) > 0
+        back = axes.forest_matrix(*region.forest_turn(R.T.reshape(-1).tolist()))
+        assert np.allclose(R, back, atol=1e-6)
+        assert np.allclose(axes.quat_mat(axes.mat_quat(R)), R)
+        v = np.array([1.0, 2, 3])
+        assert np.allclose(axes.vec(R @ v), axes.to_godot(R) @ axes.vec(v))
+
+
+def test_spawn_faces_minus_its_y_row():
+    import bng
+    for th in (0.0, 1.0, 2.5, -2.0):
+        yaw = axes.spawn_yaw(bng.rot_local_x_to(th + math.pi / 2))       # a car that drives towards th
+        assert np.allclose([-math.sin(yaw), math.cos(yaw)], [math.cos(th), math.sin(th)])
+
+
+def test_nothing_of_the_game_is_cleared():
+    g = materials.Gate()
+    g.tables["textures"] = {"*": {"licence": "CC0", "source": "x"}}
+    assert g.texture("/levels/ticino/art/a.png") and not g.texture("/assets/materials/a.png") and not g.texture("/levels/italy/a.png")
+    g.tables["textures"] = {}
+    assert not g.texture("/levels/ticino/art/a.png")
+
+
+def test_only_what_collides_by_itself_is_solid(cube):
+    a, b = read(cube[0], "tiles/0_0.json")["objects"]
+    assert "solid" not in a and b["solid"] and a["id"] != b["id"]
+
+
+def test_two_folders_are_one_level(cube, tmp_path):
+    """The level split over two folders gives the package of the whole one, hashes of the sources included."""
+    import shutil
+    folder, man = cube
+    a, b = tmp_path / "a", tmp_path / "b"
+    shutil.copytree(os.path.join(folder, "src"), a)
+    for d in ("z", "tiles"):
+        os.makedirs(b / "levels/ticino", exist_ok=True)
+        shutil.move(a / "levels/ticino" / d, b / "levels/ticino" / d)
+    got, _, _ = export_zone.run([str(a), str(b)], "testcube", [(0, 0)], str(tmp_path / "pkg"), 1, str(a / "asset_map.json"), assets=str(a / "free"))
+    assert got == man
+
+
+def test_free_files_take_the_place_of_the_games(cube):
+    """The one tree is the free post, and the licence check knows where every file comes from."""
+    sys.path[:0] = [os.path.join(HERE, "..", "..", "..", "shared", "assets")]
+    import check
+    folder, _ = cube
+    inst, = read(folder, "tiles/0_0.json")["instances"]
+    assert inst["mesh"] == "free.post" and len(inst["ids"]) == len(inst["xf"]) == 1
+    assert read(folder, "materials.json")["free_post"]["albedo"] == "textures/post.png"
+    assert read(folder, "origins.json")["mesh/free.post.tdm"] == "meshes/post.tdm"
+    with open(os.path.join(folder, "src", "asset_map.json")) as f:
+        assert check.check_package(os.path.join(folder, "pkg"), json.load(f)) == []
+
+
+def test_pictures_for_godot():
+    from PIL import Image
+    a = np.asarray(materials.normal(Image.new("RGB", (2, 2), (128, 128, 0))))
+    assert a[0, 0, 2] >= 254                    # a flat normal map without its blue channel
+    b = np.asarray(materials.orm(Image.new("L", (2, 2), 90), None))
+    assert b[0, 0].tolist() == [255, 90, 255]

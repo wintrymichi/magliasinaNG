@@ -941,6 +941,21 @@ def dirt_roads(root, report=None):
     fg.save(lv, reg)
 
 
+def shared_edits(root, report=None):
+    """The step shared_edits on the finished level: the lines of the things michi changed, the ground, the new houses."""
+    import finish_guard as fg
+    import shared_edits as se
+    import zone_names
+    if not ZONE:
+        raise SwapError("shared_edits: Ticino zones only")
+    lv = os.path.join(root, "levels", LEVEL_NAME)
+    reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
+    if se.shared_edits_step(root, report)["applied"]:
+        zone_names.zone_names_step(root)
+    fg.mark(reg, "shared_edits", "done", note="swapped in on the finished level (swap_buildings.py)")
+    fg.save(lv, reg)
+
+
 def dds_textures(root, report=None):
     """The step textures_dds on the finished level. The last of all: the other steps write and read PNG."""
     import finish_guard as fg
@@ -981,7 +996,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         hand = [n for n in a.steps if n not in ("zebra_photo", "lines_orto", "citta", "under_decks", "mouth_ramps", "lugano_corsie", "acqua", "one_tree", "trees_off_houses",
-                                                "entrance_signs", "dirt_roads", "textures_dds")]      # these after the others, in this order
+                                                "entrance_signs", "dirt_roads", "shared_edits", "textures_dds")]      # these after the others, in this order
         if hand:
             swap(a.root, hand, a.redo, a.report)
         if "zebra_photo" in a.steps:                         # works on the compiled paint itself
@@ -1008,6 +1023,8 @@ def main(argv=None):
             entrance_signs(a.root, a.report.replace(".json", "_entrance_signs.json") if a.report else None)
         if "dirt_roads" in a.steps:
             dirt_roads(a.root, a.report.replace(".json", "_dirt_roads.json") if a.report else None)
+        if "shared_edits" in a.steps:                        # after every step that places something
+            shared_edits(a.root, a.report.replace(".json", "_shared_edits.json") if a.report else None)
         if "textures_dds" in a.steps:                        # always the last: from here on the level has no PNG to read
             dds_textures(a.root, a.report.replace(".json", "_textures_dds.json") if a.report else None)
         fit_meshes(a.root)

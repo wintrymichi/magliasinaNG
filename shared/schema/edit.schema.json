@@ -1,0 +1,382 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Shared edit",
+ "description": "shared/edits/<zone>/<id>.json. shared/edits.py check() is the authority: it also knows the zones, forest types and layers.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema",
+  "id",
+  "zone",
+  "tile",
+  "type",
+  "map_version",
+  "author",
+  "created",
+  "origin"
+ ],
+ "properties": {
+  "schema": {
+   "const": 1
+  },
+  "id": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+  },
+  "zone": {
+   "type": "string"
+  },
+  "tile": {
+   "type": "array",
+   "items": {
+    "type": "integer"
+   },
+   "minItems": 2,
+   "maxItems": 2
+  },
+  "type": {
+   "enum": [
+    "object",
+    "terrain",
+    "data",
+    "note"
+   ]
+  },
+  "target": {
+   "type": "string",
+   "pattern": "^[in]:"
+  },
+  "before": {
+   "oneOf": [
+    {
+     "type": "null"
+    },
+    {
+     "$ref": "#/$defs/state"
+    }
+   ]
+  },
+  "after": {
+   "oneOf": [
+    {
+     "type": "null"
+    },
+    {
+     "$ref": "#/$defs/state"
+    }
+   ]
+  },
+  "linked": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "target",
+     "before",
+     "after"
+    ],
+    "properties": {
+     "target": {
+      "type": "string",
+      "pattern": "^[in]:"
+     },
+     "before": {
+      "oneOf": [
+       {
+        "type": "null"
+       },
+       {
+        "$ref": "#/$defs/state"
+       }
+      ]
+     },
+     "after": {
+      "oneOf": [
+       {
+        "type": "null"
+       },
+       {
+        "$ref": "#/$defs/state"
+       }
+      ]
+     }
+    }
+   }
+  },
+  "terrain": {
+   "type": "object",
+   "additionalProperties": false,
+   "minProperties": 1,
+   "properties": {
+    "height": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "prefixItems": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        },
+        "minItems": 1
+       },
+       {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        },
+        "minItems": 1
+       }
+      ]
+     }
+    },
+    "layer": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "prefixItems": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        },
+        "minItems": 1
+       },
+       {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        },
+        "minItems": 1
+       }
+      ]
+     }
+    }
+   },
+   "description": "runs [first x, y, [before...], [after...]] of global sample numbers; heights in steps of 3500 / 65535 m over 150 m, layers by number in the plan"
+  },
+  "note": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "p",
+    "text"
+   ],
+   "properties": {
+    "p": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 3,
+     "maxItems": 3
+    },
+    "text": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  },
+  "data": {
+   "type": "object",
+   "required": [
+    "kind",
+    "key",
+    "before",
+    "after"
+   ],
+   "properties": {
+    "kind": {
+     "enum": [
+      "spawn",
+      "race",
+      "sign",
+      "light"
+     ]
+    },
+    "key": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  },
+  "map_version": {
+   "type": "string",
+   "minLength": 1
+  },
+  "author": {
+   "type": "string",
+   "minLength": 1
+  },
+  "created": {
+   "type": "string",
+   "minLength": 1
+  },
+  "origin": {
+   "type": "string",
+   "minLength": 1
+  },
+  "comment": {
+   "type": "string"
+  }
+ },
+ "allOf": [
+  {
+   "if": {
+    "properties": {
+     "type": {
+      "const": "object"
+     }
+    }
+   },
+   "then": {
+    "required": [
+     "target",
+     "before",
+     "after"
+    ]
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "type": {
+      "const": "terrain"
+     }
+    }
+   },
+   "then": {
+    "required": [
+     "terrain"
+    ]
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "type": {
+      "const": "note"
+     }
+    }
+   },
+   "then": {
+    "required": [
+     "note"
+    ]
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "type": {
+      "const": "data"
+     }
+    }
+   },
+   "then": {
+    "required": [
+     "data"
+    ]
+   }
+  }
+ ],
+ "$defs": {
+  "state": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "asset",
+    "kind",
+    "p"
+   ],
+   "properties": {
+    "asset": {
+     "type": "string",
+     "minLength": 1,
+     "description": "forest type, shape path of the game, class of a light, or model:<file in shared/models>.glb"
+    },
+    "kind": {
+     "enum": [
+      "tree",
+      "object"
+     ],
+     "description": "tree: a row of tiles/t_*.trees.json; object: an entry of tiles/o_*.json"
+    },
+    "p": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 3,
+     "maxItems": 3,
+     "description": "metres, BeamNG axes: x east, y north, z up"
+    },
+    "q": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 4,
+     "maxItems": 4,
+     "description": "true local-to-world quaternion x, y, z, w in BeamNG axes; left out: not turned"
+    },
+    "s": {
+     "oneOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "type": "array",
+       "items": {
+        "type": "number",
+        "exclusiveMinimum": 0
+       },
+       "minItems": 3,
+       "maxItems": 3
+      }
+     ]
+    },
+    "group": {
+     "type": "string",
+     "description": "scene group of an object, e.g. props/street_life"
+    },
+    "fields": {
+     "type": "object",
+     "description": "other fields of a tile entry (range and colour of a light ...); those left out stay"
+    },
+    "sha256": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{64}$",
+     "description": "of the .glb"
+    },
+    "materials": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     },
+     "description": "material name in the .glb -> material of the catalogue"
+    }
+   }
+  }
+ }
+}

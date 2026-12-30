@@ -1,0 +1,62 @@
+shader_type spatial;
+// One 384 m tile. The mesh is a flat grid shared by all tiles; heights, normals and layers come from the tile's
+// textures. Only tile coordinates are used (0..384), never the scene's or the world's: see world_origin.gd.
+
+uniform sampler2D heights : filter_nearest, repeat_disable;      // 257 x 257, metres, row 0 = south
+uniform sampler2D normals : filter_linear, repeat_disable;       // 257 x 257, x and z
+uniform sampler2D layers : filter_nearest, repeat_disable;       // 258 x 258, one square of border; 255 = hole
+uniform sampler2DArray albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec4 layer_tint[32] : source_color;
+uniform float layer_repeat[32];                                  // repeats of the texture in a tile
+uniform float layer_rough[32];
+uniform float step_here = 1.0;                                   // samples between two vertices of this level
+uniform vec4 step_edges = vec4(1.0);                             // the same of the tile to the west, east, south, north
+
+varying vec2 smp;                                                // samples from the south-west corner
+
+void vertex() {
+	vec2 s = round(UV * 256.0);
+	// on an edge with a coarser tile, use only the vertices that tile has: no cracks
+	if (s.x < 0.5 && step_edges.x > step_here) s.y = floor(s.y / step_edges.x) * step_edges.x;
+	else if (s.x > 255.5 && step_edges.y > step_here) s.y = floor(s.y / step_edges.y) * step_edges.y;
+	if (s.y < 0.5 && step_edges.z > step_here) s.x = floor(s.x / step_edges.z) * step_edges.z;
+	else if (s.y > 255.5 && step_edges.w > step_here) s.x = floor(s.x / step_edges.w) * step_edges.w;
+	smp = s;
+	VERTEX = vec3(s.x * 1.5, texelFetch(heights, ivec2(s), 0).r, -s.y * 1.5);
+	NORMAL = vec3(0.0, 1.0, 0.0);
+}
+
+vec4 layer_colour(int l, vec2 uv, vec2 dx, vec2 dy) {
+	float r = layer_repeat[l];
+	return vec4(textureGrad(albedo, vec3(uv * r, float(l)), dx * r, dy * r).rgb * layer_tint[l].rgb, layer_rough[l]);
+}
+
+void fragment() {
+	ivec2 sq = clamp(ivec2(floor(smp)), ivec2(0), ivec2(255));
+	int here = int(texelFetch(layers, sq + 1, 0).r * 255.0 + 0.5);
+	if (here == 255) discard;
+	vec2 uv = vec2(smp.x, 256.0 - smp.y) / 256.0;
+	vec2 dx = dFdx(uv), dy = dFdy(uv);
+	// the four squares round the point, blended between their middles
+	vec2 q = smp + 0.5;
+	ivec2 q0 = ivec2(floor(q));
+	vec2 f = smoothstep(0.15, 0.85, fract(q));
+	int l00 = int(texelFetch(layers, clamp(q0, ivec2(0), ivec2(257)), 0).r * 255.0 + 0.5);
+	int l10 = int(texelFetch(layers, clamp(q0 + ivec2(1, 0), ivec2(0), ivec2(257)), 0).r * 255.0 + 0.5);
+	int l01 = int(texelFetch(layers, clamp(q0 + ivec2(0, 1), ivec2(0), ivec2(257)), 0).r * 255.0 + 0.5);
+	int l11 = int(texelFetch(layers, clamp(q0 + ivec2(1, 1), ivec2(0), ivec2(257)), 0).r * 255.0 + 0.5);
+	l00 = l00 > 31 ? here : l00; l10 = l10 > 31 ? here : l10; l01 = l01 > 31 ? here : l01; l11 = l11 > 31 ? here : l11;
+	vec4 c;
+	if (l00 == l10 && l00 == l01 && l00 == l11) {
+		c = layer_colour(l00, uv, dx, dy);
+	} else {
+		c = mix(mix(layer_colour(l00, uv, dx, dy), layer_colour(l10, uv, dx, dy), f.x),
+				mix(layer_colour(l01, uv, dx, dy), layer_colour(l11, uv, dx, dy), f.x), f.y);
+	}
+	ALBEDO = c.rgb;
+	ROUGHNESS = c.a;
+	SPECULAR = 0.25;
+	vec2 n = texture(normals, (smp + 0.5) / 257.0).rg;
+	vec3 nn = vec3(n.x, sqrt(max(0.0, 1.0 - dot(n, n))), n.y);
+	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(nn, 0.0)).xyz);
+}

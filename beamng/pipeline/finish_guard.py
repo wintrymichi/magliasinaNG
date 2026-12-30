@@ -273,7 +273,8 @@ STEPS = {
     "one_tree": step(True, after=["*", "far_trees", "perf_race"]),
     "trees_off_houses": step(True, after=["*", "perf_race", "citta", "under_decks", "one_tree"]),
     "entrance_signs": step(True, after=["*", "perf_race", "citta"]),
-    "zone_names": step(True, after=["*", "perf_race", "citta", "entrance_signs"]),
+    "shared_edits": step(True, after=["*", "perf_race", "citta", "mouth_ramps", "one_tree", "trees_off_houses", "entrance_signs", "dirt_roads"]),
+    "zone_names": step(True, after=["*", "perf_race", "citta", "entrance_signs", "shared_edits"]),
     "textures_dds": step(True, after=["*", "perf_race", "perf_atlas", "one_tree", "trees_off_houses", "entrance_signs", "dirt_roads", "zone_names"]),
 }
 
