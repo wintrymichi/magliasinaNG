@@ -13,6 +13,7 @@ import numpy as np
 from . import edits as ed
 from . import glb, turn
 from .edits import MODEL, changes, digest, distance
+from .level import FIND_M
 
 LAMP_LIGHT = {"prop_italy_light_single": ("props/street_lights/SpotLight", (1.2, 0.0, 8.4))}     # the light in the lamp's axes
 LIGHT_M = 0.5
@@ -146,7 +147,7 @@ def _objects(level, live, bad, pos, actions):
             states.append(a1)
         if any(e["id"] in bad for e, _, _ in chain):
             continue
-        th, found = level.by_id(target), None
+        th, found, moved = level.by_id(target), None, False
         if th is not None:
             found = level.state(th)
             j = _which(found, states)
@@ -162,10 +163,12 @@ def _objects(level, live, bad, pos, actions):
                 gone = [k for k, s in enumerate(states) if s is None]
                 j = gone[-1] if gone else None
                 if j is None:
-                    hint = [n for s in states if s for _, n in level.near(s, 5.0) if n.id not in taken]
-                    found = level.state(hint[0]) if hint else None
+                    hint = min(((d, n.id, n) for s in states if s for d, n in level.near(s, 5.0) if n.id not in taken), default=None)
+                    found = level.state(hint[2]) if hint else None
+                    moved = hint is not None and hint[0] <= FIND_M
         if j is None:
-            why = "the map changed it meanwhile" if th is not None else "it is no longer in the map"
+            why = "the map changed it meanwhile" if th is not None or moved else \
+                "it is no longer in its place" + (" (the nearest like it is shown)" if found else "")
             for e, b, a in chain:
                 bad.setdefault(e["id"], {"target": target, "reason": why, "map": found, "before": b, "after": a})
             continue
