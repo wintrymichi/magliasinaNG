@@ -260,4 +260,10 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
   needs its mean in `farbld.TEX_MEAN` and its name in `farbld.WALL`, or the far houses take the wrong colour.
 - render3d draws a finished Ticino zone too (textures, normal maps, sun and shadows; no orthophoto needed): `three.module.js`
   comes from `npm pack three@0.170.0` where jsdelivr is blocked. perf_view has no shadows and hides the relief.
+- The newest finished zones are on the draft `ticino-zones-swap`, not `ticino-zones-v39`: the city blocks of citta.py are only
+  there. The step ran on ti_1_7 (Olivone, 31 s) and ti_1_0 (Lugano, 123 s, 1.78 million triangles in the zone) too.
+- The build knows a roof only by its colour, so the slab roofs of the upper valleys were grey tiles: `slab_roofs`.
+- Every vertex of buildings/house_looks carries the plan centre of its house in the second uv, for games that break one house.
+  `cdae_cut.py` dropped the second uv at tile borders (fixed by the exporter's thread).
+- Two render3d scenes of Lugano at once run a 15 GB container out of memory: one at a time.
 - Not checked yet: the look in BeamNG and in the Godot game, and the FPS.
