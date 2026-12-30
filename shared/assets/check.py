@@ -28,7 +28,7 @@ LAYOUT = [re.compile(p) for p in (r"(manifest|materials|origins)\.json", r"textu
 GAME_PATH = re.compile(r"(?<![\w/])/?(levels/(?!ticino/)\w+/|assets/|art/|vehicles/|core/|gameengine)[\w./-]*", re.I)
 IMAGE = {"png": b"\x89PNG\r\n\x1a\n", "jpg": b"\xff\xd8\xff", "webp": b"RIFF"}
 BINARY = (".png", ".ico", ".svg", ".jpg", ".jpeg", ".webp", ".dds", ".tga", ".exr", ".hdr", ".ktx", ".glb", ".gltf", ".tdm", ".dae", ".cdae", ".fbx", ".obj", ".blend",
-          ".ogg", ".wav", ".mp3", ".ttf", ".otf", ".woff2", ".pck", ".res", ".scn", ".mesh", ".zip")
+          ".ogg", ".ogv", ".webm", ".mp4", ".wav", ".mp3", ".ttf", ".otf", ".woff2", ".pck", ".res", ".scn", ".mesh", ".zip", ".dll", ".so", ".dylib", ".exe")
 
 
 def load(path):

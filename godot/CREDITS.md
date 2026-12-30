@@ -31,7 +31,8 @@ holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the p
 | `godot/game/bin/engine_sim.*`: engine sound simulation firing-order, linked with godot-cpp | Meenic; Godot Engine contributors | MIT, both texts in `godot/game/audio/CREDITS.md` (they must ship with the game) | https://github.com/Meenic/firing-order, https://github.com/godotengine/godot-cpp |
 | `godot/game/ui/fonts/archivo.woff2`: Archivo | The Archivo Project Authors (Omnibus-Type) | SIL OFL 1.1, text in `godot/game/ui/fonts/OFL.txt` | https://github.com/Omnibus-Type/Archivo |
 | `godot/game/ui/brand/contours.png` | MagliasinaNG; heights © swisstopo (swissALTI3D) | CC BY-NC 4.0; heights: open geodata of the Confederation, source to be named | `godot/game/tools/make_contours.py` |
-| `godot/game/ui/brand/*` (logo, icon, boot picture) | MagliasinaNG | CC BY-NC 4.0 | our code, `godot/game/tools/make_logo.py` |
+| `godot/game/ui/brand/intro.ogv` (the video at the start) | picture: MagliasinaNG, letters in Archivo; sound: Joseph Sardin, BigSoundBank.com | picture CC BY-NC 4.0, letters SIL OFL 1.1, sound free of rights (commercial use allowed) | our own renderer; every recording in `godot/game/ui/brand/INTRO_SOURCES.md` |
+| `godot/game/ui/brand/*` (logo, icon) | MagliasinaNG | CC BY-NC 4.0 | our code, `godot/game/tools/make_logo.py` |
 | Rock of the waterfall of Foroglio and of the gorge of Lavertezzo | © swisstopo (SWISSIMAGE), changed | open geodata of the Confederation, source to be named | `beamng/dati/foroglio_cascata.jpg`, `lavertezzo_gola.jpg` |
 | Flag and arms of Neggio (in the town hall's texture) | Wikimedia Commons | public domain | `beamng/dati/neggio_bandiera.png`, `neggio_stemma.png` |
 
