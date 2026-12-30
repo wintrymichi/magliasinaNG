@@ -65,7 +65,6 @@ jobs:
       MAGLIASO_DATASET: ${{ github.workspace }}
       MAGLIASO_BEAMNG_USER: ${{ github.workspace }}/../bm/beamng_user
       MAGLIASO_BEAMNG_GAME: /nonexistent
-      MAGLIASO_NO_PHOTO_TEXTURES: "1"
       MAGLIASO_REFERENCE_ZIP: ${{ github.workspace }}/../bm/dist/magliaso_pura_v1.1.zip
       MAGLIASO_ZONE: ${{ github.workspace }}/beamng/ticino/zones/ti/${{ matrix.zone }}.json
       MAGLIASO_CDAE: "1"

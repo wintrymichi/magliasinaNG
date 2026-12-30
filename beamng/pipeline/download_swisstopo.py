@@ -122,10 +122,8 @@ def main(route_extras=False, names_only=False):
         add("ch.swisstopo.swissimage-dop10", "_2_2056.tif", "swissimage_2", blk, block_tiles)
         add("ch.swisstopo.swissalti3d", "_2_2056_5728.tif", "swissalti3d_2", far, far_tiles)
         if route_extras:
-            import json
-            from config import ROUTE_JSON, wgs_to_lv95
-            panos = json.load(open(ROUTE_JSON))
-            route = np.array([wgs_to_lv95(p["lat"], p["lon"]) for p in panos])
+            import cantonale_axis
+            route = np.column_stack(local_to_lv95(*cantonale_axis.axis().T))
 
             def near_route(tile):
                 e, n = (int(v) * 1000 for v in tile.split("-"))

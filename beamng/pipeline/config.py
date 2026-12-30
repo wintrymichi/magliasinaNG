@@ -70,9 +70,8 @@ def _must_exist(var, path, what="folder"):
 # on Windows BEAMNG_USER defaults to the game's user folder).
 ROOT = _path("MAGLIASO_ROOT")                                         # heavy data / cache (created if missing)
 _must_exist("MAGLIASO_ROOT", os.path.dirname(os.path.normpath(ROOT)), "parent folder of")
-DATASET = _path("MAGLIASO_DATASET", REPO)                             # local panorama images (panorami/, viste/)
+DATASET = _path("MAGLIASO_DATASET", REPO)                             # the checkout (old: the folder of local images)
 _must_exist("MAGLIASO_DATASET", DATASET)
-ROUTE_JSON = os.path.join(PROJECT, "dati", "cantonale_route.json")   # positions and angles of the 366 route panoramas
 DATA = os.path.join(ROOT, "data")
 WORK = os.path.join(ROOT, "work")
 # Ticino a blocchi (beamng/ticino/zones.py): MAGLIASO_ZONE names a zone file that moves the playable area, the terrain
@@ -100,11 +99,11 @@ REFERENCE_ZIP = _path("MAGLIASO_REFERENCE_ZIP", os.path.join(ROOT, "dist", "magl
 # personal one installed in the game)
 LEVEL_DIR = _path("MAGLIASO_LEVEL_DIR", os.path.join(BEAMNG_USER, "levels", LEVEL_NAME))
 
-# map origin (LV95) = centre of the panorama route, rounded to the metre
+# map origin (LV95) = centre of the road Magliaso - Pura, rounded to the metre
 E0, N0 = 2710830.0, 1094360.0
 K = 1.0001374973449562          # LV95 scale factor at the origin (pyproj get_factors)
 # playable area (v2.0, Malcantone): the boundary drawn by the user (WGS84 lat, lon), widened by
-# AREA_MARGIN m and joined with the panorama route (ROUTE_MARGIN m around it) and with the
+# AREA_MARGIN m and joined with the road Magliaso - Pura (ROUTE_MARGIN m around it) and with the
 # cantonal road Magliaso - Agno - Bioggio - Manno - Gravesano (dati/cantonale_gravesano.json,
 # strade_extra.py: EXTRA_ROAD_MARGIN m around it and the strip between it and the side P1-P2 of the
 # boundary); v2.2: with a corridor of EXTRA_CORRIDOR m around the roads of dati/strade_extra_v22.json (the
@@ -155,14 +154,6 @@ def wgs_to_local(lat, lon):
 for _d in (DATA, WORK):
     os.makedirs(_d, exist_ok=True)
 _must_exist("MAGLIASO_BEAMNG_USER", os.path.dirname(os.path.normpath(BEAMNG_USER)), "parent folder of")
-
-
-# No imagery taken from the street panoramas goes into the level (facade/wall photo textures,
-# sign plates): the photos are a reference only, what they show is redrawn (bld_textures.py,
-# props_osm.py) and only numbers measured in them (facade tone, shutter colour, wall material,
-# guard rails) are used. v2.2: this is the default; MAGLIASO_NO_PHOTO_TEXTURES=0 brings back the
-# photo textures of the local v1.x builds, for private study only.
-NO_PHOTO = os.environ.get("MAGLIASO_NO_PHOTO_TEXTURES", "1") != "0"
 
 
 # GEOS's constrained Delaunay gives up on some degenerate survey polygons ("Unable to find a convex corner", a wall of

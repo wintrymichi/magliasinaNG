@@ -10,7 +10,7 @@
 
 The layout runs as buildings_mesh.build runs it for one building, with what is at hand outside a build: the register
 of dati/gwr_area.json.gz by its reference points, the roads and the shops of OSM (the extracts in dati), the shutters
-seen in the panoramas (dati/facade_colors.json); a block of several houses of the cadastral survey is one house here.
+of the open street photos (dati/street_tones.json); a block of several houses of the cadastral survey is one house here.
 Every facade is also laid out without the measurements and compared with the level's (agree: the share of the
 openings of either drawn on both), which tells where the reconstruction is not the level's.
 

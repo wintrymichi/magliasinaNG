@@ -77,12 +77,12 @@ def boundary():
 
 
 def route():
-    """The panorama route (main run of the calibrated poses)."""
+    """The axis of the Strada Cantonale Magliaso - Pura (cantonale_axis.py)."""
     if ZONE:
-        return shapely.LineString()                  # the panorama route is the Malcantone's
+        return shapely.LineString()                  # the Malcantone's
     if "route" not in _cache:
-        poses = json.load(open(os.path.join(DATI, "poses.json")))
-        _cache["route"] = shapely.LineString([p["pos"][:2] for p in poses if p["main_run"]])
+        import cantonale_axis
+        _cache["route"] = shapely.LineString(cantonale_axis.axis())
     return _cache["route"]
 
 

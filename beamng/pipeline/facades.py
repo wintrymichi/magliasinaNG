@@ -9,9 +9,9 @@ Until v2.1 every building was a block of plaster in one tone without a window. N
   old houses with granite surrounds and wooden shutters, houses of the 1920s-1980s with painted
   surrounds and shutters or roller shutters, recent houses with aluminium windows and external blinds,
   rustici in rubble stone with boarded openings, workshops with ribbon windows and large doors,
-  churches with arched windows; the shutter colours and plaster tones are drawn from the ones seen
-  along the streets of the area (the tone measured in the street panoramas where the building
-  was seen, sv_facades.py -> dati/facade_colors.json);
+  churches with arched windows; the shutter colours and plaster tones are drawn from the ones usual
+  in the area (the tone and the shutters of the open street photos where they show the building,
+  street_survey.py -> dati/street_tones.json);
 - every planar facade is divided into floors (from the eaves down, the floor height from the height
   of the building and its number of floors) and bays; an opening is placed only where it fits inside
   the wall, above the ground in front of it and not against a neighbouring building (party walls stay
@@ -51,7 +51,8 @@ BAL_MODE = {"mid": {"each": 60, "pair": 40}, "late": {"each": 30, "pair": 40, "r
             "new": {"each": 20, "pair": 30, "run": 50}}
 BAL_RAILS = {"mid": {"dark": 50, "green": 20, "light": 30}, "late": {"dark": 40, "light": 40, "glass": 20},
              "new": {"glass": 50, "light": 30, "dark": 20}}
-FACADE_COLORS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati", "facade_colors.json")
+# the tones and shutters of the houses the open street photos show (street_survey.py): {uuid: {"rgb", "shutter", "shutter_frac"}}
+STREET_TONES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati", "street_tones.json")
 # v3.0.40: the facades measured in the open street photos (street_reference.py): their openings and where the photos
 # see them; a facade found there gets its own windows, doors, shop fronts, garage doors and balconies
 STREET_FACADES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati", "street_facades.json")
@@ -315,27 +316,27 @@ def age_class(year):
     return "new"
 
 
-SV_SAT = 1.25          # the tones measured in the panoramas come out greyer than the facades (haze, shade)
-SV_BLUE = 0.35         # ... but a blue cast is the light of the sky in the shade: less saturation there
-SV_LIFT = 0.60         # ... and darker: the luminance L becomes 1 - (1 - L) SV_LIFT (a facade in the shade, the
+PHOTO_SAT = 1.25          # the tones measured in street photos come out greyer than the facades (haze, shade)
+PHOTO_BLUE = 0.35         # ... but a blue cast is the light of the sky in the shade: less saturation there
+PHOTO_LIFT = 0.60         # ... and darker: the luminance L becomes 1 - (1 - L) PHOTO_LIFT (a facade in the shade, the
                        # exposure of the camera against the sky), the hue and saturation stay
-SV_SHUTTERS = ("verde", "verde_scuro", "bordeaux", "grigio")   # shutter colours the measurement tells apart
-SV_BROWN = ("marrone", "legno")                                 # brown: also dark glass and shade, so more is needed
+PHOTO_SHUTTERS = ("verde", "verde_scuro", "bordeaux", "grigio")   # shutter colours the measurement tells apart
+PHOTO_BROWN = ("marrone", "legno")                                 # brown: also dark glass and shade, so more is needed
 SHOP_FRONT = ("shop=", "craft=", "office=", "amenity=restaurant", "amenity=cafe", "amenity=bar", "amenity=pub",
               "amenity=bank", "amenity=pharmacy", "amenity=post_office", "amenity=fast_food", "amenity=ice_cream",
               "tourism=hotel", "tourism=guest_house")
 
 
-def sv_tone(rgb):
-    """A tone measured in the panoramas: its saturation brought back (SV_SAT around its luminance) and its
-    luminance lifted (SV_LIFT). A blue or violet tone is the sky in the shade on a white or grey facade
-    (blue facades are rare here): its saturation goes down to SV_BLUE instead."""
+def photo_tone(rgb):
+    """A tone measured in the street photos: its saturation brought back (PHOTO_SAT around its luminance) and its
+    luminance lifted (PHOTO_LIFT). A blue or violet tone is the sky in the shade on a white or grey facade
+    (blue facades are rare here): its saturation goes down to PHOTO_BLUE instead."""
     import colorsys
     c = np.asarray(rgb, float)
     y = float(c @ np.array([0.2126, 0.7152, 0.0722]))
     hue = colorsys.rgb_to_hsv(*np.clip(c, 0, 1))[0] * 360.0
-    c = y + (c - y) * (SV_BLUE if 180.0 <= hue < 290.0 else SV_SAT)
-    y2 = 1.0 - (1.0 - y) * SV_LIFT
+    c = y + (c - y) * (PHOTO_BLUE if 180.0 <= hue < 290.0 else PHOTO_SAT)
+    y2 = 1.0 - (1.0 - y) * PHOTO_LIFT
     return np.clip(c * (y2 / max(y, 1e-3)), 0, 1)
 
 
@@ -399,7 +400,7 @@ def style_of(b, rec, area, height, roof_rgb, measured=None, shutter=None, shop=F
         tone_set = "work"
     tone = np.array(TONES[tone_set][int(rng.integers(len(TONES[tone_set])))], float)
     tone *= 1 + rng.normal(0, 0.025, 3)
-    if measured is not None:                           # the tone seen in the panoramas
+    if measured is not None:                           # the tone the street photos show
         tone = np.asarray(measured, float)
     stone = use in ("rural", "shed") and age in ("old", "interwar") and rng.random() < 0.8
     if use == "house" and age == "old" and rng.random() < 0.08:
@@ -409,11 +410,11 @@ def style_of(b, rec, area, height, roof_rgb, measured=None, shutter=None, shop=F
                                                            ("mid" if age == "mid" else "late"))])
     older = age in ("old", "interwar", "mid")
     col, frac = shutter if shutter else (None, 0.0)
-    if col in SV_SHUTTERS and frac >= 0.05:            # the shutters seen in the panoramas
+    if col in PHOTO_SHUTTERS and frac >= 0.05:            # the shutters the street photos show
         sh = col
         if fam in ("roller", "modern") and older:
             fam = "shutters"
-    elif col in SV_BROWN and frac >= 0.10 and fam in ("shutters", "granite"):
+    elif col in PHOTO_BROWN and frac >= 0.10 and fam in ("shutters", "granite"):
         sh = col
     return {"use": use, "age": age, "year": year, "stone": stone, "tone": np.clip(tone, 0, 1), "family": fam,
             "shutter": sh, "closed": float(rng.uniform(0.0, 0.25)), "floors": rec.get("gastw"),

@@ -1,25 +1,21 @@
 """Building meshes from swissBUILDINGS3D 3.0 (LOD2), grouped into 256 m tiles.
 
-Facades seen in the street panoramas of the original route carry their projected photo texture
-in the personal build (texture_buildings.py -> work/facades, packed here into 4096 px atlases). All
-other walls (all of them in the public build) use the original procedural textures of
-bld_textures.py (v2.2): plaster tinted (vertex colour) with the building's own facade tone (measured
-in the photos where the building was seen, otherwise the style of its age and use, facades.py) or
-rubble stone, with windows, doors, garage doors, shop fronts and a plinth band laid out on every
-facade (facades.py). Roofs: canal tiles, flat tiles, stone slabs, metal sheet or gravel after their
-slope, colour and age, laid along the slope and tinted with the median SWISSIMAGE colour of the roof
+The walls use the original procedural textures of bld_textures.py (v2.2): plaster tinted (vertex colour) with
+the building's own facade tone (measured in open street photos where they show the building, otherwise the style
+of its age and use, facades.py) or rubble stone, with windows, doors, garage doors, shop fronts and a plinth band
+laid out on every facade (facades.py). Roofs: canal tiles, flat tiles, stone slabs, metal sheet or gravel after
+their slope, colour and age, laid along the slope and tinted with the median SWISSIMAGE colour of the roof
 (footprint eroded 1.5 m against relief displacement). Collision on (visible mesh).
 v2.0: a passage is cut under every building that stands on a road or path of the network
 (PASSAGE_CLEAR m high, closed by a ceiling and side walls; network_ways, passages).
 """
-import json, os, pickle
+import pickle
 import numpy as np
-import cv2
 import rasterio
 import shapely
 from PIL import Image
 import bng
-from config import NO_PHOTO, WORK
+from config import WORK
 from passage_cut import _polys, _triangulate, cut_passage
 import argparse, gzip, hashlib, io, json, math, os, re, sys, time, zipfile
 import optimize_level
@@ -30,7 +26,6 @@ import walls as pw
 from config import LEVEL_NAME
 
 TILE = 256.0
-V1_DEFAULT = np.array([0.84, 0.80, 0.72])        # plaster tone of v1.x buildings without photos
 SHOP_NEAR = 3.0        # m, a shop of OSM this close to a building is in it (the point is often on the street side)
 GROUND_AO = 0.14            # v2.4: darkening of the walls at the ground (vertex colour)
 GROUND_AO_H = 4.0           # m above the foot of the building where it ends
@@ -543,7 +538,7 @@ def split_u(tris, a, cuts):
     return out[area > 1e-6]
 
 
-def houses(b, rest, style, rec, height, roof_rgb, wall_col, sv, pp, by_egid, shop_pts):
+def houses(b, rest, style, rec, height, roof_rgb, wall_col, photo, pp, by_egid, shop_pts):
     """(walls, [(mask of the wall triangles, style)]) of a building: one group, or one per house of the
     survey (pp: facades.mu_parts): the facades are cut where one house ends and the next begins (seen 0.3 m
     inside the wall), every piece goes to its house, which has its own record of the register (by EGID),
@@ -585,7 +580,7 @@ def houses(b, rest, style, rec, height, roof_rgb, wall_col, sv, pp, by_egid, sho
             ptone = np.clip(np.asarray(wall_col) * (1 + prng.normal(0, 0.045)) + prng.normal(0, 0.02, 3), 0, 1)
         shop = bool(shapely.intersects(poly.buffer(SHOP_NEAR), shop_pts)) if shop_pts is not None else False
         pst = facades.style_of(b, prec or rec, poly.area, height, roof_rgb, measured=ptone,
-                               shutter=(sv["shutter"], sv.get("shutter_frac", 0.0)) if sv.get("shutter") else None,
+                               shutter=(photo["shutter"], photo.get("shutter_frac", 0.0)) if photo.get("shutter") else None,
                                shop=shop, key=b["uuid"] + "/" + (egid or str(k)))
         out.append((sel, pst))
     return rest, out
@@ -746,19 +741,12 @@ def street_index(net):
 def build(level_dir, level_name, keep=None, ways=None, net=None):
     """ways: network_ways, the passages to cut; net: the network (network_mesh.Network) for the
     facades' streets."""
-    import texturing
     import facades
     import bld_textures
     from geo import Grid
     blds = load_buildings()
     shp_dir = os.path.join(level_dir, "art", "shapes", "buildings")
     os.makedirs(shp_dir, exist_ok=True)
-    import vanilla
-    v1_walls = None
-    if not vanilla.have_game():              # the facade tones of the released level (measured in the photos)
-        from scipy.spatial import cKDTree
-        wp, wc = vanilla.wall_colors()
-        v1_walls = (cKDTree(wp), wc) if len(wp) else None
     # v2.2: original procedural textures (bld_textures.py): plaster, stone, plinth, openings, roofs
     index, means = bld_textures.build(shp_dir)
     # v3.0.40: the churches, chapels and bell towers (landmarks.py) and their textures (landmark_textures.py)
@@ -773,8 +761,9 @@ def build(level_dir, level_name, keep=None, ways=None, net=None):
     gwr = facades.gwr_join(blds, fps)
     landmarks.prepare(blds, fps, gwr)
     measured = {}
-    if os.path.exists(facades.FACADE_COLORS):
-        measured = json.load(open(facades.FACADE_COLORS))
+    if os.path.exists(facades.STREET_TONES):
+        with open(facades.STREET_TONES, encoding="utf-8") as fh:
+            measured = json.load(fh)["houses"]
     dtm = Grid.load(os.path.join(WORK, "dtm05.npz"))
     ctx = facades.Context(blds, fps, lambda x, y: dtm.sample(x, y), street_index(net))
     # the buildings with a shop, bar, office ... of OSM (within SHOP_NEAR m of the footprint): shop fronts
@@ -790,14 +779,13 @@ def build(level_dir, level_name, keep=None, ways=None, net=None):
     by_egid = facades.gwr_by_egid()
     print("blocks of several houses", len(parts), "houses", sum(len(v) for v in parts.values()), flush=True)
     em = facades.Emitter(index)
-    atlas = texturing.Atlas(4096)
     tiles = {}
     for b in blds:
         if keep is not None and not keep(b):
             continue
         c = (np.array(b["bbox"][0]) + np.array(b["bbox"][1])) / 2
         tiles.setdefault((int(np.floor(c[0] / TILE)), int(np.floor(c[1] / TILE))), []).append(b)
-    out, n_photo, n_pass = [], 0, 0
+    out, n_pass = [], 0
     stats0 = {"openings": 0, "gwr": 0, "measured": 0, "roofs": {}, "use": {}, "stone": 0}
     stats = {k: {} if isinstance(v, dict) else v for k, v in stats0.items()}
     wtree = shapely.STRtree([w[1] for w in ways]) if ways else None
@@ -811,67 +799,34 @@ def build(level_dir, level_name, keep=None, ways=None, net=None):
     mean = lambda k: np.array(means[k], float)
 
     def tile(item):
-        """The buildings of a tile, written to its shape: ((shape, origin, triangles) or None, counts, photo facades,
-        passages)."""
+        """The buildings of a tile, written to its shape: ((shape, origin, triangles) or None, counts, passages)."""
         (tx, ty), bl = item
         stats = {k: {} if isinstance(v, dict) else v for k, v in stats0.items()}
-        n_photo = n_pass = 0
+        n_pass = 0
         mb = bng.MeshBuilder()
         origin = np.array([(tx + 0.5) * TILE, (ty + 0.5) * TILE, 0.0])
         for b in bl:
             ob = orient(b)
             walls, roofs = ob["walls"], ob["roofs"]
-            assigned = np.zeros(len(walls), bool)
-            wall_col = None
-            f = os.path.join(WORK, "facades", f"{b['uuid'].strip('{}')}.npz")
-            if len(walls) and os.path.exists(f):
-                d = np.load(f)
-                meds = []
-                for k in range(int(d["n"]) if "n" in d else 0):
-                    img, idx, mp = d[f"img{k}"], d[f"idx{k}"], d[f"map{k}"]
-                    if NO_PHOTO:                               # keep only the measured facade tone
-                        meds.append(np.median(img.reshape(-1, 3), 0))
-                        continue
-                    u0, ul, v0, vl = mp[:4]; axis = mp[4:7]
-                    page, (ax, ay, aw, ah) = atlas.add(img)
-                    t = walls[idx].reshape(-1, 3)
-                    U = ax + ((t @ axis) - u0) / max(ul, 1e-6) * aw
-                    V = ay + ((v0 + vl) - t[:, 2]) / max(vl, 1e-6) * ah
-                    mb.add(f"mp_bld_photo_{page}", t, uvs=np.column_stack([U, 1.0 - V]),
-                           normals=bng.flat_normals_soup(t))
-                    assigned[idx] = True
-                    meds.append(np.median(img.reshape(-1, 3), 0))
-                    n_photo += 1
-                if meds:
-                    wall_col = np.median(np.array(meds), 0) / 255.0
-            if wall_col is None and v1_walls is not None and len(walls):
-                V0 = walls.reshape(-1, 3)
-                dd, jj = v1_walls[0].query(V0[::3][:50])
-                if (dd < 0.05).mean() > 0.5:               # the same building in the released level
-                    c1 = np.median(v1_walls[1][jj[dd < 0.05]], 0)
-                    # the default tone of the buildings never photographed is no measurement
-                    if np.abs(c1 - V1_DEFAULT / 0.9).max() > 0.01:
-                        wall_col = np.clip(c1 * 0.9, 0, 1)
-            sv = measured.get(b["uuid"], {})
-            if wall_col is None and sv:                     # the tone seen in the panoramas (sv_facades.py)
-                wall_col = facades.sv_tone(sv["rgb"])
+            photo = measured.get(b["uuid"], {})            # the tone the open street photos show
+            wall_col = facades.photo_tone(photo["rgb"]) if photo else None
             rec = gwr.get(b["uuid"], {})
             fp = fps[pos[b["uuid"]]]
             height = float(b["bbox"][1][2] - b["bbox"][0][2])
             style = facades.style_of(b, rec, fp.area, height, rcol.get(b["uuid"]), measured=wall_col,
-                                     shutter=(sv["shutter"], sv.get("shutter_frac", 0.0)) if sv.get("shutter") else None,
+                                     shutter=(photo["shutter"], photo.get("shutter_frac", 0.0)) if photo.get("shutter") else None,
                                      shop=b["uuid"] in with_shop)
             style = landmarks.apply(style, b, fp, wall_col)
             stats["gwr"] += bool(rec)
             stats["measured"] += wall_col is not None
             stats["use"][style["use"]] = stats["use"].get(style["use"], 0) + 1
-            rest = walls[~assigned]
+            rest = walls
             # the passages of the ways under the building first: the openings and the plinth go on the walls
             # that are left (none hangs in a passage over a road)
             rest, roofs, shell = passages(b, rest, roofs, ways, wtree)
             # the houses of the survey in a block of swissBUILDINGS3D: every one with the walls nearest to it,
             # its own record of the register, style, floors, door and tone (a row of houses of a village core)
-            rest, groups = houses(b, rest, style, rec, height, rcol.get(b["uuid"]), wall_col, sv, parts.get(b["uuid"]),
+            rest, groups = houses(b, rest, style, rec, height, rcol.get(b["uuid"]), wall_col, photo, parts.get(b["uuid"]),
                                   by_egid, shop_pts)
             groups = [(sel, landmarks.apply(pst, b, fp, wall_col)) for sel, pst in groups]
             groups = landmarks.split_tower(b, rest, groups, fp, roofs)
@@ -988,22 +943,20 @@ def build(level_dir, level_name, keep=None, ways=None, net=None):
             mb.add("bld_iron", V, normals=bng.flat_normals_soup(V))
         lem.clear()
         if mb.empty():
-            return None, stats, n_photo, n_pass
+            return None, stats, n_pass
         rel = f"art/shapes/buildings/bld_{tx:+03d}_{ty:+03d}.dae"
         mb.write_dae(os.path.join(level_dir, rel), name="bld", origin=origin)
-        return (f"/levels/{level_name}/{rel}", origin, mb.triangle_count()), stats, n_photo, n_pass
+        return (f"/levels/{level_name}/{rel}", origin, mb.triangle_count()), stats, n_pass
 
-    # the tiles in forked workers (TILE_WORKERS); not with photo facades, which share the pages of the atlas
+    # the tiles in forked workers (TILE_WORKERS)
     import tilepool
-    photos = not NO_PHOTO and os.path.isdir(os.path.join(WORK, "facades"))
-    for shape, part, a, b in tilepool.pmap(tile, sorted(tiles.items()), 1 if photos else tilepool.workers(),
-                                           label="building tiles"):
+    for shape, part, a in tilepool.pmap(tile, sorted(tiles.items()), tilepool.workers(), label="building tiles"):
         if shape is not None:
             out.append(shape)
         for k in ("roofs", "use"):
             tilepool.merge_report(stats[k], part.pop(k))
         tilepool.merge_report(stats, part)
-        n_photo, n_pass = n_photo + a, n_pass + b
+        n_pass += a
     T = lambda n, k: f"{L}/{n}_{k}"
     mats = [bng.material("bld_plaster", T("t_bld_plaster", "b.color.png"), T("t_bld_plaster", "nm.normal.png"),
                          T("t_bld_plaster", "r.data.png"), T("t_bld_plaster", "ao.data.png"), vert_color=True, extra=WALL_TWO_SIDED),
@@ -1040,20 +993,14 @@ def build(level_dir, level_name, keep=None, ways=None, net=None):
         mats.append(bng.material(f"bld_roof_{kind}", T(n, "b.color.png"), T(n, "nm.normal.png"), T(n, "r.data.png"),
                                  ao, vert_color=True, metallic=0.3 if kind == "metal" else None,
                                  extra=ROOF_TWO_SIDED))
-    for i, page in enumerate(atlas.pages if n_photo else []):     # no empty page without photo facades
-        rel = f"art/shapes/buildings/bld_photo_{i}.jpg"
-        cv2.imwrite(os.path.join(level_dir, rel), cv2.cvtColor(page, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])
-        mats.append(bng.material(f"mp_bld_photo_{i}", f"/levels/{level_name}/{rel}", roughness=0.85, extra=WALL_TWO_SIDED))
     bng.write_materials(os.path.join(shp_dir, "main.materials.json"), mats)
     # the atlas index and the texture means are for this build only (not level files)
     for fn in ("bld_openings.json", "bld_textures.json", "bld_landmark.json"):
         if os.path.exists(os.path.join(shp_dir, fn)):
             os.replace(os.path.join(shp_dir, fn), os.path.join(WORK, fn))
-    stats["photo_facades"] = n_photo
     stats["passages"] = n_pass
     json.dump(stats, open(os.path.join(WORK, "buildings_stats.json"), "w"), indent=1)
-    print("building photo facades", n_photo, "atlas pages", len(atlas.pages) if n_photo else 0,
-          "buildings with a passage", n_pass, "stats", {k: v for k, v in stats.items()})
+    print("buildings with a passage", n_pass, "stats", dict(stats))
     return out
 
 

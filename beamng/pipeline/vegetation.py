@@ -351,18 +351,6 @@ def build(level_dir, level_name, scene, rng_seed=7, drivable=None, net_xy=None):
                 name = os.path.splitext(os.path.basename(p))[0]
                 items.setdefault((name, p), []).append((x_, y_, z_ - 0.1, rng.uniform(0, 2 * np.pi),
                                                        float(np.clip(h_ / H0[k], 0.4, 2.5)), None, "bush"))
-        # shrubs the photos show and the game lacked (missing_veg.py, full-dataset comparison)
-        ps_f = os.path.join(WORK, "photo_shrubs.npz")
-        if not ZONE and os.path.exists(ps_f):
-            ps = np.load(ps_f)
-            H0 = np.array([dims[p][0] for p in bush_models])
-            for x_, y_, z_, h_ in zip(ps["x"], ps["y"], ps["z"], ps["h"]):
-                k = int(np.argmin(np.abs(np.log(np.maximum(h_, 0.5) / H0))))
-                p = bush_models[k]
-                name = os.path.splitext(os.path.basename(p))[0]
-                items.setdefault((name, p), []).append((x_, y_, z_ - 0.1, rng.uniform(0, 2 * np.pi),
-                                                       float(np.clip(h_ / H0[k], 0.4, 2.5)), None, "bush"))
-            print("photo shrubs", len(ps["x"]))
     # nothing on the paved surfaces
     entries, where = [], []
     for key, lst in items.items():

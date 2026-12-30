@@ -1,4 +1,5 @@
-"""Guardrails along the measured polylines (work/guardrails_final.json) and the ones seen in the panoramas.
+"""Guard rails on the edge of the roads as built: along the motorways and their ramps, and in the Malcantone along the
+main roads where the ground falls away beside them (road_rails).
 
 v2.8: the rails are the guard rail modules of the game's own Italy level (italy_guardrails_basic: a 3 m W-beam
 on its posts, with its collision mesh), as Italy places them: forest items every MODULE_STEP m along the line,
@@ -8,13 +9,11 @@ to in /levels/italy/, not copied; the definitions of their materials that only I
 level (dati/italy_guardrail_materials.json). Up to v2.7 the rails were drawn here (the A-profile swept along the
 line, C-posts every 2 m) with the visible mesh as collision: a car caught on the thin beam and its posts.
 rail() still draws the rails of the fences (fences.py).
-The foot of the rail is re-based on the road surface of roadheight.py as guardrails2.py does: the ground, but
-never lower than the road edge next to it minus 0.1 m (rails on valley-side walls and on the bridge stand at
-road level).
+A rail stands on the edge of the asphalt as built, at its height, and moves onto the asphalt along a drop.
 """
 import json, os
 import numpy as np
-from config import WORK, ZONE
+from config import WORK
 import bng
 
 # (depth towards the road, height below the top) of the rail face, top -> bottom
@@ -77,52 +76,9 @@ def rail(mb, P, side):
                normals=bng.flat_normals_soup(box))
 
 
-def foot_fn():
-    """Foot of a rail: max(DTM, road surface continued to the rail - 0.1 m)."""
-    from geo import Grid
-    import roadheight
-    dtm = Grid.load(os.path.join(WORK, "dtm05.npz"))
-    S = roadheight.load()
-
-    def fn(x, y):
-        return np.maximum(dtm.sample(x, y), S.height(x, y) - 0.1)
-    return fn
-
-
-EDGE_IN, EDGE_SEARCH, EDGE_OUT = 1.5, 3.0, 0.3     # m: search the road's edge from inside to outside, rail beyond it
-SMOOTH_LINE = 9.0        # m: the line of a rail smoothed over this length before it goes to the edge
-SMOOTH_E = 10.0          # m: its distance from the road's edge smoothed over this length
-SMOOTH_Z = 6.0           # m: its foot smoothed over this length
-JOIN_GAP = 12.0          # m: two runs of the panoramas on one side of a road this far apart, in line, are one rail
+EDGE_OUT = 0.3           # m: a rail beyond the edge of the asphalt
 GAP_CROSS = 1.0          # m beyond the half width of a line that crosses a rail: the rail is open there
 MIN_PIECE = 4.0          # m, shorter pieces of a rail cut at a crossing are dropped
-SV_RUNS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati", "guardrails_sv.json")
-
-
-def sv_runs(existing):
-    """Guard rails of the rest of the network seen in the street panoramas (sv_guardrails.py, v2.2):
-    [{pts: [[x, y, z of the road edge, top height]], side}], without the ones along the rails of the
-    original route (existing runs, within 1.5 m): a run is cut there into the pieces before and after (up to
-    v2.8 the points left were joined, and the rail went on across the stretch along the existing one)."""
-    if not os.path.exists(SV_RUNS):
-        return []
-    import area
-    import shapely
-    old = shapely.union_all([shapely.LineString(np.array(r["pts"])[:, :2]).buffer(1.5) for r in existing
-                             if len(r["pts"]) > 1]) if existing else None
-    out = []
-    for r in json.load(open(SV_RUNS)):
-        P = np.array(r["pts"], float)
-        if len(P) < 2:
-            continue
-        keep = ~shapely.contains_xy(old, P[:, 0], P[:, 1]) if old is not None else np.ones(len(P), bool)
-        keep &= area.in_zone(P[:, 0], P[:, 1])
-        for piece in pieces(keep):
-            if len(piece) >= 3:
-                out.append({"pts": P[piece], "side": r["side"], "seg": r.get("seg", -1), "votes": r.get("votes", 0)})
-    return out
-
-
 def pieces(keep):
     """The runs of consecutive True of a mask, as index arrays."""
     idx = np.flatnonzero(keep)
@@ -141,9 +97,7 @@ def drop_doubles(runs, laid=()):
     """The runs (in the order of trust: the first kept whole) without the stretches that lie along a rail
     already laid (laid: (k, 2, 2) segments, e.g. the modules in the level) or along a run kept before them:
     every point within DOUBLE m of such a rail, its direction within 35 degrees, goes and the run is cut there;
-    pieces shorter than MIN_PIECE m are dropped. Two sources (the measured rails of the cantonal road, the
-    panoramas of the rest of the network, the rails on the walls of fences.py) saw some rails twice, and the
-    game had two rows of modules on one line. Returns (runs, metres dropped)."""
+    pieces shorter than MIN_PIECE m are dropped. Returns (runs, metres dropped)."""
     import shapely
     lines = [shapely.LineString(np.asarray(s, np.float64)) for s in laid]
     tree = shapely.STRtree(lines) if lines else None
@@ -243,100 +197,6 @@ def open_crossings(runs, gap=GAP_CROSS):
             Q = P[piece]
             if len(Q) >= 2 and np.linalg.norm(np.diff(Q[:, :2], axis=0), axis=1).sum() >= MIN_PIECE:
                 out.append({**r, "pts": Q})
-    return out
-
-
-def to_edge(P, side, road_fn, ground):
-    """A rail moved onto the edge of the road as built: the line of the rail smoothed (savgol over SMOOTH_LINE m),
-    then every point on the line across the road through it goes to EDGE_OUT m outside the last road face
-    (searching from EDGE_IN m inside to EDGE_SEARCH m outside), that distance smoothed along the rail (a median
-    over SMOOTH_E m, then a quadratic fit: a side road or a lay-by does not pull the rail in or out), its foot at
-    the height of the road's edge, smoothed over SMOOTH_Z m; and the ground under it for the posts. Where no road
-    face is found along a stretch the distance of the points around it holds. P: (n, 4) x, y, z, top -> (n, 5)
-    x, y, z, top, ground. v3.0: up to v2.8 road_fn held only the corridor of the cantonal road, and the rails of
-    the rest of the network stood where the panoramas put them, off the asphalt as built and not along it."""
-    from scipy.ndimage import median_filter
-    from scipy.signal import savgol_filter
-    P, _ = resample(np.array(P, float), 0.5)
-    n = len(P)
-    if n >= 7:
-        w = min(int(SMOOTH_LINE / 0.5) | 1, n if n % 2 else n - 1)
-        P[:, :2] = savgol_filter(P[:, :2], w, 2, axis=0, mode="interp")
-    T = np.gradient(P[:, :2], axis=0)
-    T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
-    out = side * np.column_stack([-T[:, 1], T[:, 0]])          # away from the road
-    offs = np.arange(-EDGE_IN, EDGE_SEARCH + 1e-6, 0.1)
-    X = P[:, None, 0] + out[:, None, 0] * offs[None]
-    Y = P[:, None, 1] + out[:, None, 1] * offs[None]
-    Z = road_fn(X.ravel(), Y.ravel()).reshape(X.shape)
-    # a face far under or over the rail is another road (under a bridge, above a wall), not this one's edge
-    on = np.isfinite(Z) & (np.abs(Z - P[:, None, 2]) < 1.5)
-    has = on.any(1)
-    last = np.where(has, on.shape[1] - 1 - np.argmax(on[:, ::-1], axis=1), 0)
-    e = np.where(has, offs[last], np.nan)
-    ze = np.where(has, Z[np.arange(n), last], np.nan)
-    if not has.any():
-        e, ze = np.zeros(n), P[:, 2] + 0.03
-    elif not has.all():
-        i = np.arange(n)
-        e = np.interp(i, i[has], e[has])
-        ze = np.interp(i, i[has], ze[has])
-    if n >= 5:
-        e = median_filter(e, size=min(int(SMOOTH_E / 0.5) | 1, n if n % 2 else n - 1), mode="nearest")
-        ze = median_filter(ze, size=5, mode="nearest")
-        w = min(int(SMOOTH_E / 0.5) | 1, n if n % 2 else n - 1)
-        if w >= 5:
-            e = savgol_filter(e, w, 2, mode="interp")
-        w = min(int(SMOOTH_Z / 0.5) | 1, n if n % 2 else n - 1)
-        if w >= 5:
-            ze = savgol_filter(ze, w, 2, mode="interp")
-    Q = P.copy()
-    Q[:, :2] = P[:, :2] + out * (e + EDGE_OUT)[:, None]
-    Q[:, 2] = ze - 0.03
-    g = ground(Q[:, 0], Q[:, 1])
-    return np.column_stack([Q, g])
-
-
-def join_runs(runs, gap=JOIN_GAP):
-    """Runs of the panoramas on the same side of the same road line whose end lies within `gap` m of the start
-    of the next one, in line with both, joined into one: the panoramas see a rail in pieces (a car, a bush in
-    front), and the game had holes of a few metres in rails that run on. Where a road or path really crosses
-    the gap, open_crossings opens it again."""
-    by = {}
-    for r in runs:
-        by.setdefault((r.get("seg", -1), r["side"]), []).append(r)
-    out = []
-    for (seg, side), rs in by.items():
-        if seg < 0 or len(rs) == 1:
-            out += rs
-            continue
-        rs = [dict(r, pts=np.asarray(r["pts"], float)) for r in rs]
-        merged = True
-        while merged:
-            merged = False
-            for i, a in enumerate(rs):
-                for j, b in enumerate(rs):
-                    if i == j:
-                        continue
-                    A, B = a["pts"], b["pts"]
-                    if len(A) < 2 or len(B) < 2:
-                        continue
-                    d = B[0, :2] - A[-1, :2]
-                    L = float(np.hypot(*d))
-                    ta = A[-1, :2] - A[-2, :2]
-                    tb = B[1, :2] - B[0, :2]
-                    ta /= max(np.hypot(*ta), 1e-9)
-                    tb /= max(np.hypot(*tb), 1e-9)
-                    inline = L < 1e-6 or (float(d @ ta) / L > 0.9 and float(d @ tb) / L > 0.9)
-                    if L < gap and inline and float(ta @ tb) > 0.8:
-                        rs[i] = dict(a, pts=np.vstack([A, B]), votes=max(np.ravel(a.get("votes", 0))[0],
-                                                                         np.ravel(b.get("votes", 0))[0]))
-                        del rs[j]
-                        merged = True
-                        break
-                if merged:
-                    break
-        out += rs
     return out
 
 
@@ -498,29 +358,6 @@ def module_points(src, step=0.25):
     return np.concatenate([p[None, :2] + u[:, None] * r[0, :2] for p, r in zip(P, R)])
 
 
-def edge_fn(level_dir, near=8.0):
-    """(x, y) -> height of the highest road face of the level (folder as being built: the road meshes written
-    by the stage roads, corridor and network) there, NaN off the roads; only the faces within `near` m of a
-    rail of guardrails_final.json or of the panoramas are kept (the whole network would not fit the memory)."""
-    import markings_net
-    import osm_surface
-    from road_mesh import TriSurface
-    from scipy.spatial import cKDTree
-    pts = [np.array(r["pts"], float)[:, :2] for r in json.load(open(os.path.join(WORK, "guardrails_final.json")))]
-    if os.path.exists(SV_RUNS):
-        pts += [np.array(r["pts"], float)[:, :2] for r in json.load(open(SV_RUNS)) if len(r["pts"])]
-    import area
-    pts = [p for p in pts if len(p) > 1 and area.in_zone(p[:, 0], p[:, 1]).all()]
-    if not pts:                                      # a Ticino zone with no photo rails
-        return None
-    pts = np.concatenate([resample(np.column_stack([p, np.zeros(len(p))]), 1.0)[0][:, :2] for p in pts])
-    mats = osm_surface.ROAD_MATS + osm_surface.HARD_MATS + ("mp_road_asphalt_fresh", "mp_sidewalk", "mp_island")
-    tops = markings_net.road_tops(level_dir, mats)
-    d, _ = cKDTree(pts).query(tops.mean(1)[:, :2], distance_upper_bound=near)
-    S = TriSurface(tops[np.isfinite(d)])
-    return lambda x, y: S.height(x, y, "high")
-
-
 MOTORWAY_CLASSES = ("Autobahn", "Autostrasse")
 RAMP_CLASSES = ("Ausfahrt", "Einfahrt", "Zufahrt", "Verbindung")
 MOTORWAY_TOP = 0.75      # m, top of the rail over its foot (as the measured ones)
@@ -534,6 +371,15 @@ MW_ON, MW_DROP = -0.25, 0.4     # m: where the ground lies MW_DROP under the foo
 MW_SLIT = 1.0            # m: a gap of the asphalt this narrow across a ramp is the joint of two pieces (a bridge, a tile), not its edge
 MW_APART = 3.0           # m of height: a rail this far over or under a motorway belongs to another road
 RAMP_FALL = 1.2          # m the ground falls within 6 m beside a ramp: a rail there
+# the main roads of the Malcantone: a rail where a car that leaves the road falls ROAD_FALL m or more within 6 m (an
+# embankment or a valley wall higher than about 3 m, steeper than 1:2)
+ROAD_CLASSES = ("10m Strasse", "8m Strasse", "6m Strasse")
+ROAD_FALL = 3.0
+ROAD_JOIN = 20.0         # m: two falls this close are one rail
+ROAD_RUN = 20.0          # m: a shorter fall gets no rail (a stair, a culvert, a cellar door)
+HOUSE_CLEAR = 1.5        # m from a house: no rail (the house stands in the way of the fall)
+PHOTO_NEAR = 3.0         # m: what the open street photos show of a road's edge holds this far
+STREET_RAILS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati", "street_rails.json")
 
 
 def _bridged(on, H, n):
@@ -581,22 +427,28 @@ def edge_offset(drop):
     return np.where(hung, MW_ON, (q[:-2] + q[1:-1] + q[2:]) / 3)
 
 
-def off_motorways(runs, xy, z, half):
-    """The runs seen in the panoramas (sv_runs) without the points on a motorway carriageway or beside it, within MW_OUT m of its
-    edge (stations xy, their heights z and half widths): motorway_rails lays the rails of the motorways, and the panoramas, set by
-    the lines of the first survey, had put one of the A2 at Gravesano in the middle of the lanes (2026-12-25)."""
+def fall_mask(fall, step, join=ROAD_JOIN, run=ROAD_RUN):
+    """The stations (step m apart) of a road side that get a rail: the falls, those within `join` m of each other one,
+    the ones shorter than `run` m left out."""
+    m = np.asarray(fall, bool).copy()
+    ps = pieces(m)
+    for a, b in zip(ps[:-1], ps[1:]):
+        if (b[0] - a[-1]) * step <= join:
+            m[a[-1]:b[0]] = True
+    for p in pieces(m):
+        if (p[-1] - p[0]) * step < run:
+            m[p] = False
+    return m
+
+
+def photo_verdicts():
+    """(tree, rail there or not) of the points of road edges the open street photos show (street_survey.py), or None."""
     from scipy.spatial import cKDTree
-    if not len(xy):
-        return runs
-    tree = cKDTree(xy)
-    out = []
-    for r in runs:
-        P = np.asarray(r["pts"], float)
-        near = tree.query_ball_point(P[:, :2], float(half.max()) + MW_OUT)
-        keep = np.array([not any(abs(z[j] - p[2]) < MW_APART and np.hypot(*(p[:2] - xy[j])) < half[j] + MW_OUT for j in js)
-                         for p, js in zip(P, near)], bool)
-        out += [{**r, "pts": P[q]} for q in pieces(keep) if len(q) >= 3]
-    return out
+    if not os.path.exists(STREET_RAILS):
+        return None
+    with open(STREET_RAILS, encoding="utf-8") as f:
+        rows = np.array(json.load(f)["edges"], np.float64).reshape(-1, 3)
+    return (cKDTree(rows[:, :2]), rows[:, 2] > 0.5) if len(rows) else None
 
 
 def motorway_rails(level_dir, ground, built=None):
@@ -604,10 +456,13 @@ def motorway_rails(level_dir, ground, built=None):
     ramps where the ground falls away beside them (RAMP_FALL): the Ticino zones' motorways had none, nothing measured
     them (2026-10-28). [{pts (n, 5) x, y, z, top, ground, side, seg}].
     v3.8: up to v3.7 they stood half the width off the line of swissTLM3D at its height, and to_edge brought them to the
-    road only where edge_fn had read road faces, near the rails of the panoramas: the motorways have none, so the rails
+    road only where edge_fn had read road faces, near the rails seen in photos: the motorways have none, so the rails
     floated beside and over the asphalt. Now the edge is the end of the asphalt of the line's own road as built, at its
     own height; where there is none, no rail. None on a bridge (its deck has parapets), nor where another road comes
     within its half width + MOTORWAY_CLEAR (the ramps leave and join there) or the asphalt goes on.
+    The main roads of the Malcantone (ROAD_CLASSES) get theirs in the same way where the ground falls ROAD_FALL m
+    (fall_mask) and where the open street photos show one, none where they show none (photo_verdicts), beside a house,
+    along a pavement or across a drive or a path (open_crossings).
     built: (x, y) -> height of the terrain as built (`ground` is the survey's: it does not know the cut of an underpass)."""
     built = built or ground
     import network
@@ -625,8 +480,24 @@ def motorway_rails(level_dir, ground, built=None):
     kind = np.array([segs[k]["kind"] for k in st["seg"]])
     mine = [s for s in segs if s["kind"] == "road" and s["n"] >= 3 and not s["bridge"]
             and (s["class"] in MOTORWAY_CLASSES or s["class"] in RAMP_CLASSES)]
+    import area
+    import pickle
+    import shapely
+    malcantone = area.malcantone()
+    shapely.prepare(malcantone)
+    streets = {s["id"] for s in segs if s["kind"] == "road" and s["n"] >= 3 and not s["bridge"] and s["class"] in ROAD_CLASSES
+               and shapely.contains_xy(malcantone, xy[s["first"]:s["first"] + s["n"], 0], xy[s["first"]:s["first"] + s["n"], 1]).any()}
+    mine += [s for s in segs if s["id"] in streets]
     if not mine:
         return []
+    blocked = None
+    if streets:
+        with open(os.path.join(WORK, "av_local.pkl"), "rb") as f:
+            lc = pickle.load(f)["LCSF"]
+        blocked = shapely.union_all([p.buffer(HOUSE_CLEAR) for p, _ in lc.get("edificio", [])]
+                                    + [p.buffer(0.5) for p, _ in lc.get("marciapiede", [])])
+        shapely.prepare(blocked)
+    photos = photo_verdicts()
     idx = np.concatenate([np.arange(s["first"], s["first"] + s["n"]) for s in mine])
     mats = osm_surface.ROAD_MATS + osm_surface.HARD_MATS + ("mp_road_asphalt_fresh",)
     tops = markings_net.road_tops(level_dir, mats)
@@ -636,7 +507,8 @@ def motorway_rails(level_dir, ground, built=None):
     out = []
     for sg in mine:
         a, n = sg["first"], sg["n"]
-        ramp = sg["class"] in RAMP_CLASSES
+        street = sg["id"] in streets
+        ramp = sg["class"] in RAMP_CLASSES or street
         Q, _s = resample(np.column_stack([xy[a:a + n], zl[a:a + n], st["width"][a:a + n]]), MOTORWAY_STEP)
         if len(Q) < 4:
             continue
@@ -670,7 +542,14 @@ def motorway_rails(level_dir, ground, built=None):
                             break
                 if ramp:
                     g = np.min([ground(*(P + side * Nl[piece] * m).T) for m in (2.0, 4.0, 6.0)], axis=0)
-                    fall = h - g > RAMP_FALL
+                    fall = h - g > (ROAD_FALL if street else RAMP_FALL)
+                    if street:
+                        fall &= shapely.contains_xy(malcantone, P[:, 0], P[:, 1])
+                        fall = fall_mask(fall, MOTORWAY_STEP)
+                        if photos is not None:
+                            d, j = photos[0].query(P)
+                            fall = np.where(d <= PHOTO_NEAR, photos[1][np.minimum(j, len(photos[1]) - 1)], fall)
+                        keep &= ~shapely.contains_xy(blocked, P[:, 0], P[:, 1])
                     near = np.flatnonzero(fall)      # 6 m on past the fall
                     keep &= np.abs(np.arange(len(P))[:, None] - near[None]).min(1) <= 3 if len(near) else False
                 for q in pieces(keep):
@@ -678,59 +557,15 @@ def motorway_rails(level_dir, ground, built=None):
                         R = np.column_stack([P[q], h[q] - 0.03, np.full(len(q), MOTORWAY_TOP)])
                         R, _s = resample(R, 0.5)
                         out.append({"pts": np.column_stack([R, ground(R[:, 0], R[:, 1])]), "side": side, "seg": sg["id"]})
-    return out
+    return [r for r in out if r["seg"] not in streets] + open_crossings([r for r in out if r["seg"] in streets])
 
 
-def build(level_dir, level_name, scene, road_fn=None, built=None):
-    import area
-    runs = [r for r in json.load(open(os.path.join(WORK, "guardrails_final.json")))
-            if len(r["pts"]) and area.in_zone(np.array(r["pts"])[:, 0], np.array(r["pts"])[:, 1]).all()]
-    foot = foot_fn()
-    items = []
-    measured = []
-    for r in runs:
-        P = np.array(r["pts"])
-        P[:, 2] = foot(P[:, 0], P[:, 1])
-        measured.append({**r, "pts": P})
-    # v3.0: the measured rails of the cantonal road on the edge of the road as built too (the corridor surfaces of
-    # v1.1 under them were rebuilt since; up to v2.8 they stood on the measured line, here and there off the
-    # asphalt or into it)
+def build(level_dir, level_name, scene, built=None):
     from geo import Grid
     dtm = Grid.load(os.path.join(WORK, "dtm05.npz"))
-    if road_fn is not None:
-        for r in measured:
-            r["pts"] = to_edge(r["pts"], r["side"], road_fn, dtm.sample)
-    # the rails of the cantonal road, measured: a stretch measured twice is laid once
-    measured, gone = drop_doubles(measured)
-    for r in measured:
-        items += modules(r["pts"], r["side"])
-    # the rest of the network: the rails seen in the panoramas, on the edge of the road as built
-    seen = sv_runs(runs)
-    if ZONE:
-        import network
-        import network_surface
-        segs, st, _ = network.load()
-        m = np.isin([segs[k]["class"] for k in st["seg"]], MOTORWAY_CLASSES)
-        seen = off_motorways(seen, np.column_stack([st["x"], st["y"]])[m], network_surface.load()["z"][m], 0.5 * st["width"][m])
-    extra = join_runs(seen)
-    if road_fn is not None and extra:
-        for r in extra:
-            r["pts"] = to_edge(r["pts"], r["side"], road_fn, dtm.sample)
-    extra = open_crossings(extra)
-    if ZONE:                                  # the motorways of a Ticino zone (not in the Malcantone build)
-        mw = motorway_rails(level_dir, dtm.sample, built)
-        extra += mw
-        print("motorway guard rails: %d runs, %.1f km" % (len(mw), sum(length(r["pts"]) for r in mw) / 1000))
-    # where a panorama run lies along a rail laid already (on the edge of the road as built, two runs can
-    # come onto one line): only the first; the runs with more votes first
-    extra.sort(key=lambda r: -np.ravel(r.get("votes", 0))[0])
-    extra, gone2 = drop_doubles(extra, [r["pts"][:, :2] for r in measured])
-    print(f"guard rails laid twice, left out: {gone + gone2:.0f} m")
-    for r in extra:
-        items += modules(r["pts"], r["side"])
-    if extra:
-        print("guard rails seen in the panoramas:", len(extra), "runs,",
-              round(sum(np.linalg.norm(np.diff(r["pts"][:, :2], axis=0), axis=1).sum() for r in extra) / 1000, 2), "km")
-    counts = write_forest(level_dir, items)
-    print("guardrails", len(runs) + len(extra), "runs:", counts)
+    runs, gone = drop_doubles(motorway_rails(level_dir, dtm.sample, built))
+    print("guard rails: %d runs, %.1f km (laid twice, left out: %.0f m)"
+          % (len(runs), sum(length(r["pts"]) for r in runs) / 1000, gone))
+    counts = write_forest(level_dir, [m for r in runs for m in modules(r["pts"], r["side"])])
+    print("guardrails", len(runs), "runs:", counts)
     return counts
