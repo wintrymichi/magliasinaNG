@@ -5,6 +5,7 @@ import math
 import numpy as np
 
 SINGLE_YAW = 1080.0         # fartrees.mark_single: a yaw from 1000 up marks a tree that stands alone
+UPRIGHT = math.cos(math.radians(0.3))        # region.TILT_MIN
 
 
 def norm(q):
@@ -80,13 +81,17 @@ def mat_quat(m):
 
 
 def quat_row(q):
-    """(yaw, lean x, lean y) in degrees of a true quaternion (the inverse of row_quat, as region.forest_turn)."""
-    m = quat_mat(norm(q))
-    if m[2, 2] >= math.cos(math.radians(0.3)):
-        return math.degrees(math.atan2(m[1, 0], m[0, 0])), 0.0, 0.0
-    a = math.asin(max(-1.0, min(1.0, m[1, 2])))
-    if abs(m[1, 2]) > 0.99999:
-        b, c = 0.0, math.atan2(m[0, 1], m[0, 0])
+    """(yaw, lean x, lean y) in degrees of a true quaternion (the inverse of row_quat)."""
+    return axes_row(quat_mat(norm(q)).T.ravel().tolist())
+
+
+def axes_row(r):
+    """The same of a level's rotationMatrix, whose rows are the item's axes in the world (region.forest_turn)."""
+    if r[8] >= UPRIGHT:
+        return math.degrees(math.atan2(r[1], r[0])), 0.0, 0.0
+    a = math.asin(max(-1.0, min(1.0, r[7])))
+    if abs(r[7]) > 0.99999:
+        b, c = 0.0, math.atan2(r[3], r[0])
     else:
-        b, c = math.atan2(-m[0, 2], m[2, 2]), math.atan2(-m[1, 0], m[1, 1])
+        b, c = math.atan2(-r[6], r[8]), math.atan2(-r[1], r[4])
     return -math.degrees(c), math.degrees(a), math.degrees(b)

@@ -320,4 +320,4 @@ def write_in_place(level):
 
 
 def _round(q):
-    return [round(v, 7) for v in q]
+    return [round(float(v), 7) + 0.0 for v in q]

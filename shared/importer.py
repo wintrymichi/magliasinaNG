@@ -76,8 +76,7 @@ class PlainZone(Level):
                         continue
                     if it["type"] not in self.grid.type_index:
                         raise ValueError(f"forest type {it['type']} is not in the plan (region_plan.py --add)")
-                    q = turn.mat_quat(np.array(it.get("rotationMatrix") or np.eye(3), float).reshape(3, 3).T)
-                    yaw, a, b = turn.quat_row(q)
+                    yaw, a, b = turn.axes_row(it.get("rotationMatrix") or (1, 0, 0, 0, 1, 0, 0, 0, 1))
                     s = it.get("scale", 1)
                     x, y, z = it["pos"]
                     row = [self.grid.type_index[it["type"]], round(x, 2), round(y, 2), round(z, 3), round(yaw, 1),
