@@ -116,16 +116,22 @@ class Skin:
         return self
 
     def crease(self, line, among="body"):
-        """Puts points of the mesh on a line of the bodywork, so that its light edge is clean."""
-        self.s.cut("_", lambda P: P[:, 1] - line(P[:, 2]), among)
+        """Puts points of the mesh on a line of the bodywork (where line(P) is 0), so that its light edge is clean."""
+        self.s.cut("_", line, among)
         self.s.L[self.s.L == "_"] = among
 
-    def flow(self, *off):
-        """Lines along the shoulder and on both sides of every crease: the mesh then follows the bodywork's bends."""
+    def flow(self, *off, arcs=()):
+        """Lines along the shoulder, across every crease and, if wanted, round the arches: the mesh then follows the
+        bodywork's bends."""
         b = self.f
-        b.lines = [lambda z, d=d: b.shoulder(z) + d for d in off]
+
+        def level(q, d):
+            return lambda P: P[:, 1] - q(P[:, 2]) - d
+        b.lines = [level(b.shoulder, d) for d in off]
         for line, depth, soft, side in b.creases:
-            b.lines += [lambda z, d=d, line=line: line(z) + d for d in (-soft, -soft / 2, 0, soft / 2, soft)]
+            b.lines += [level(line, d) for d in (-soft, -soft / 2, 0, soft / 2, soft)]
+        for a in (-AXLE, AXLE):
+            b.lines += [lambda P, a=a, e=e: np.hypot(P[:, 1] - HUB - b.arch_dy, P[:, 2] - a) - b.arch - e for e in arcs]
         for q in b.lines:
             self.crease(q)
 
@@ -738,6 +744,30 @@ def whole(skin, steering, wheel, calipers, hinges):
             P = np.concatenate([i[1] for i in v[0].items])
             v[1] = np.zeros(3) if n in ("body", "interior") else (P.min(0) + P.max(0)) / 2
     return dict(parts=out, steering=steering, wheel=wheel, calipers=calipers)
+
+
+def sheet(mesh, mat, pts, x, t, edge=.002):
+    """A flat plate across the x axis: a convex outline of (z, y), t thick to each side, with a small bevel."""
+    q = np.array(pts, float)
+    mid = q.mean(0)
+    d = unit(np.roll(q, -1, 0) - np.roll(q, 1, 0))
+    out = np.stack([d[:, 1], -d[:, 0]], 1)
+    out *= np.sign((out * (q - mid)).sum(1))[:, None]
+    n = len(q)
+    at = lambda v, X: np.column_stack([np.full(len(v), X), v[:, 1], v[:, 0]])
+    j = np.arange(n)
+    k = (j + 1) % n
+    for s in (-1, 1):
+        P = at(q - out * edge, x + s * t)
+        N = np.tile([float(s), 0, 0], (n, 1))
+        mesh.add(mat, P, N, c.orient(P, N, np.array([[0, i, i + 1] for i in range(1, n - 1)])))
+        P2 = np.concatenate([P, at(q, x + s * (t - edge))])
+        N2 = np.concatenate([N, unit(np.column_stack([np.zeros(n), out[:, 1], out[:, 0]]) + N * .3)])
+        T = np.concatenate([np.stack([j, k, j + n], 1), np.stack([k, k + n, j + n], 1)])
+        mesh.add(mat, P2, N2, c.orient(P2, N2, T))
+    P = np.concatenate([at(q, x - t + edge), at(q, x + t - edge)])
+    N = np.concatenate([np.column_stack([np.zeros(n), out[:, 1], out[:, 0]])] * 2)
+    mesh.add(mat, P, N, c.orient(P, N, np.concatenate([np.stack([j, k, j + n], 1), np.stack([k, k + n, j + n], 1)])))
 
 
 def badge(mesh, f, at, r=.036):
