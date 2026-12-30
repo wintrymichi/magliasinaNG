@@ -105,3 +105,15 @@ is `shared/assets/check.py`, which reads `origins.json`.
 
 Copied as they are (`beamng/ticino/collision.py`: `TCC1`, `TCC2`): centimetres from the 64 m cell's corner, BeamNG axes,
 clockwise. The ground type indexes `ground_types`.
+
+## The far view: `far` in manifest.json
+
+```json
+"far": {"ground": {"0": ["12_8"], "2": ["3_2"], "5": ["0_0"]}, "trees": {"0": [], "2": []}, "houses": {"0": [], "2": []}}
+```
+
+What is drawn beyond the real tiles. A cell `i_j` of level k covers `2^k x 2^k` tiles from tile `(i, j) * 2^k`; its mesh is
+`mesh/far.<kind>.<k>.<i>_<j>.tdm` (one detail level, vertex colours, no collision), relative to the south-west corner at
+height 0 of its first tile. A level is split into the next finer one that exists while it is near (`world/far_view.gd`).
+Level 0 gives way to the real terrain within 10 tiles, to the real woods within 4 and the real houses within 6. A cell
+may be in several packages (the first one mounted is used) or all in one package without `tiles`.

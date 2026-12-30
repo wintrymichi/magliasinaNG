@@ -41,6 +41,7 @@ Esc: menu with the places and the controls (each can be changed; kept in `user:/
 godot --headless --fixed-fps 120 --path godot/game --script res://tests/flat_test.gd                 # the car on a plane
 godot --headless --fixed-fps 120 --path godot/game res://tests/drive_test.tscn -- --packages=<f>     # drives by itself
 xvfb-run godot --path godot/game res://tests/jump_test.tscn -- --packages=<f>                        # loading never hangs
+godot --headless --fixed-fps 60 --path godot/game res://tests/far_test.tscn -- --packages=<f>        # no holes in the far view
 godot --headless --path godot/game res://tests/menu_test.tscn -- --packages=<f>                      # the controls
 xvfb-run godot --path godot/game res://tests/flicker.tscn -- --packages=<f> --step=0.002                # pixels that flicker; --order
 xvfb-run godot --path godot/game res://tests/shots.tscn -- --packages=<f> --spawn=magliaso --tag=x   # pictures

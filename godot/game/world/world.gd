@@ -37,15 +37,17 @@ func _ready() -> void:
 	for a in ["opaque", "scissor", "blend"]:
 		for b in ["", "_2s"]:
 			_kept.append(load("res://shaders/world_%s%s.gdshader" % [a, b]))
+	index.far.real_of = _real
 	WorldOrigin.shifted.connect(_on_shifted)
 
 
 func _on_shifted(delta: Vector3) -> void:
 	focus += delta
 	_last_focus += delta
-	for k: String in loaded:
-		var n: Node3D = loaded[k]
-		n.position = _place(n.get_meta("job"))
+	for all: Dictionary in [loaded, index.far.nodes]:
+		for k: String in all:
+			var n: Node3D = all[k]
+			n.position = _place(n.get_meta("job"))
 
 
 func _place(job: Dictionary) -> Vector3:
@@ -85,6 +87,19 @@ func _want() -> Dictionary:
 	return out
 
 
+## The node that draws tile `t` for real, "" if there is none (see FarView).
+func _real(kind: String, t: Vector2i) -> String:
+	var zone: String = index.tiles.get(t, "")
+	if zone == "":
+		return ""
+	if kind == "ground":
+		return "terrain_%d_%d_0" % [t.x, t.y]
+	var r: int = index.far.near[kind]
+	if not index.zones[zone].tiles["%d_%d" % [t.x, t.y]].get("radii", {}).has(str(r)):
+		return ""
+	return "objects_%d_%d_%d" % [t.x, t.y, r]
+
+
 func _add_job(out: Dictionary, kind: String, at: Vector2i, zone: String, r: int, prio: float) -> void:
 	out["%s_%d_%d_%d" % [kind, at.x, at.y, r]] = {"kind": kind, "at": at, "zone": zone, "r": r, "prio": prio}
 
@@ -104,8 +119,7 @@ func _refresh() -> void:
 	var want := _want()
 	for k: String in loaded.keys():
 		if not want.has(k) and not _keep(loaded[k].get_meta("job")):
-			loaded[k].queue_free()
-			loaded.erase(k)
+			_drop(k)
 	_queue.clear()
 	for k: String in want:
 		if not loaded.has(k) and not _jobs.has(k):
@@ -116,6 +130,15 @@ func _refresh() -> void:
 	_terrain_levels()
 
 
+func _drop(key: String) -> void:
+	var n: Node3D = loaded[key]
+	var j: Dictionary = n.get_meta("job")
+	loaded.erase(key)
+	n.hide()
+	n.queue_free()
+	index.far.real_changed(j.kind, j.at, key, loaded)
+
+
 ## A little more than what is wanted stays, so that driving along an edge does not load and unload.
 func _keep(j: Dictionary) -> bool:
 	if j.kind == "cell":
@@ -123,6 +146,8 @@ func _keep(j: Dictionary) -> bool:
 		return maxi(absi(j.at.x - c.x), absi(j.at.y - c.y)) <= 2
 	if j.kind == "ground":
 		return _tile_dist(j.at) < 150.0
+	if index.far.holds(j):
+		return true
 	var d: Vector2i = j.at - WorldOrigin.tile_at(focus)
 	var r: int = terrain_radius if j.kind == "terrain" else mini(j.r, object_radius)
 	return maxi(absi(d.x), absi(d.y)) <= r + 1
@@ -136,6 +161,7 @@ func _process(_dt: float) -> void:
 		_last_focus = focus
 		_last_cell = _cell_at(focus)
 		_refresh()
+	index.far.update(WorldOrigin.tile_at(focus), loaded)
 	_start_jobs()
 	_add_ready(budget_ms)
 
@@ -155,13 +181,16 @@ func _files(j: Dictionary) -> PackedStringArray:
 			return [index.path(j.zone, "terrain/%d_%d.res" % [j.at.x, j.at.y])]
 		"objects":
 			return [index.path(j.zone, "tiles/%d_%d_r%d.scn" % [j.at.x, j.at.y, j.r])]
+		"far":
+			return [index.path(j.zone, "mesh/far.%s.%d.%d_%d_0.res" % [j.far, j.level, j.cell.x, j.cell.y])]
 	return []
 
 
 func _start_jobs() -> void:
 	var most := MAX_JOBS if budget_ms <= ADD_BUDGET_MS else 24
-	while _running < most and not _queue.is_empty():
-		var j: Dictionary = _queue.pop_front()
+	while _running < most and not (_queue.is_empty() and index.far.queue.is_empty()):
+		var far: bool = _queue.is_empty() or not index.far.queue.is_empty() and index.far.queue[0].prio < _queue[0].prio
+		var j: Dictionary = index.far.next() if far else _queue.pop_front()
 		_jobs[j.key] = j
 		j.run = _run
 		_running += 1
@@ -185,17 +214,22 @@ func _start_jobs() -> void:
 
 func _add_ready(limit_ms: float) -> void:
 	var t0 := Time.get_ticks_usec()
-	while true:
+	var later: Array[Dictionary] = []
+	while (Time.get_ticks_usec() - t0) / 1000.0 <= limit_ms:
 		_lock.lock()
 		var j: Dictionary = _ready_list.pop_front() if not _ready_list.is_empty() else {}
 		_lock.unlock()
 		if j.is_empty():
-			return
-		_running -= 1
+			break
 		if j.run != _run:
+			_running -= 1
 			if j.node:
 				j.node.free()
 			continue
+		if j.kind == "far" and index.far.thinking():
+			later.append(j)
+			continue
+		_running -= 1
 		_jobs.erase(j.key)
 		if j.node == null:
 			push_error("could not load " + j.key)
@@ -203,19 +237,31 @@ func _add_ready(limit_ms: float) -> void:
 		var t1 := Time.get_ticks_usec()
 		var n: Node3D = j.node
 		j.erase("node")
-		n.set_meta("job", j)
 		n.position = _place(j)
-		add_child(n)
-		loaded[j.key] = n
-		if j.kind == "terrain":
-			_terrain_levels()
+		n.set_meta("job", j)
+		if j.kind == "far":
+			if not index.far.add(j, n, loaded):
+				n.free()
+				continue
+			if loaded.has(j.frees):
+				_drop(j.frees)
+			add_child(n)
+		else:
+			if j.kind == "terrain":
+				_terrain_level(n)
+			add_child(n)
+			loaded[j.key] = n
+			if j.kind == "terrain" or j.kind == "objects":
+				index.far.real_changed(j.kind, j.at, j.key, loaded)
 		var ms := (Time.get_ticks_usec() - t1) / 1000.0
 		stats.added += 1
 		if ms > stats.worst_add_ms:
 			stats.worst_add_ms = ms
 			stats.worst_kind = j.key
-		if (Time.get_ticks_usec() - t0) / 1000.0 > limit_ms:
-			return
+	if not later.is_empty():
+		_lock.lock()
+		_ready_list = later + _ready_list
+		_lock.unlock()
 
 
 ## Loads all that is wanted at `focus` within `dist`, over several frames: await it (a start or a jump). It must not
@@ -224,8 +270,9 @@ func load_now(dist := 500.0) -> void:
 	_last_focus = focus
 	_last_cell = _cell_at(focus)
 	_refresh()
+	index.far.update(WorldOrigin.tile_at(focus), loaded, true)
 	budget_ms = 100.0
-	while not index.zones.is_empty() and (_near(_queue, dist) or _near(_jobs.values(), dist)):
+	while not index.zones.is_empty() and (_near(_queue, dist) or _near(index.far.queue, dist) or _near(_jobs.values(), dist)):
 		await get_tree().process_frame
 	budget_ms = ADD_BUDGET_MS
 	stats = {"added": 0, "worst_add_ms": 0.0, "worst_kind": ""}
@@ -243,6 +290,7 @@ func clear() -> void:
 	for k: String in loaded:
 		loaded[k].free()
 	loaded.clear()
+	index.far.forget()
 	_last_focus = Vector3.INF
 
 
@@ -267,6 +315,12 @@ func _work(j: Dictionary) -> void:
 				for c in node.get_children():
 					if c is InstanceChunk:
 						c.build()
+		"far":
+			if j.res[0]:
+				node = MeshInstance3D.new()
+				node.mesh = j.res[0]
+				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		"cell":
 			node = _cell_node(FileAccess.get_file_as_bytes(index.path(j.zone, "col/c_%d_%d.bin" % [j.at.x, j.at.y])))
 	j.erase("res")
@@ -346,24 +400,28 @@ func _step_corner(t: Vector2i, x: int, y: int) -> int:
 
 func _terrain_levels() -> void:
 	for k: String in loaded:
-		var n: Node3D = loaded[k]
-		if n is not MeshInstance3D or not n.has_meta("step"):
-			continue
-		var t: Vector2i = n.get_meta("job").at
-		var s := _step_for(t)
-		var edges := Vector4(_step_for(t + Vector2i.LEFT), _step_for(t + Vector2i.RIGHT),
-				_step_for(t + Vector2i(0, -1)), _step_for(t + Vector2i(0, 1)))
-		var corners := Vector4(_step_corner(t, 0, 0), _step_corner(t, 1, 0), _step_corner(t, 0, 1), _step_corner(t, 1, 1))
-		if n.get_meta("step") == s and n.get_meta("edges", Vector4.ZERO) == edges and n.get_meta("corners") == corners:
-			continue
-		n.set_meta("corners", corners)
-		n.set_meta("step", s)
-		n.set_meta("edges", edges)
-		(n as MeshInstance3D).mesh = TerrainMesh.grid(s)
-		var m: ShaderMaterial = n.material_override
-		m.set_shader_parameter("step_here", float(s))
-		m.set_shader_parameter("step_edges", edges)
-		m.set_shader_parameter("step_corners", corners)
+		if k.begins_with("terrain_"):
+			_terrain_level(loaded[k])
+
+
+func _terrain_level(n: Node3D) -> void:
+	if not n.has_meta("step"):
+		return
+	var t: Vector2i = n.get_meta("job").at
+	var s := _step_for(t)
+	var edges := Vector4(_step_for(t + Vector2i.LEFT), _step_for(t + Vector2i.RIGHT),
+			_step_for(t + Vector2i(0, -1)), _step_for(t + Vector2i(0, 1)))
+	var corners := Vector4(_step_corner(t, 0, 0), _step_corner(t, 1, 0), _step_corner(t, 0, 1), _step_corner(t, 1, 1))
+	if n.get_meta("step") == s and n.get_meta("edges") == edges and n.get_meta("corners") == corners:
+		return
+	n.set_meta("step", s)
+	n.set_meta("edges", edges)
+	n.set_meta("corners", corners)
+	(n as MeshInstance3D).mesh = TerrainMesh.grid(s)
+	var m: ShaderMaterial = n.material_override
+	m.set_shader_parameter("step_here", float(s))
+	m.set_shader_parameter("step_edges", edges)
+	m.set_shader_parameter("step_corners", corners)
 
 
 # ---------------------------------------------------------------- questions
