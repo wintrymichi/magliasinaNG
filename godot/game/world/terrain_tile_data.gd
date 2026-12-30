@@ -24,7 +24,12 @@ func height_at(x: float, n: float) -> float:
 	fx -= i
 	fy -= j
 	var k := j * 257 + i
-	return lerpf(lerpf(heights[k], heights[k + 1], fx), lerpf(heights[k + 257], heights[k + 258], fx), fy)
+	var b := heights[k + 1]
+	var c := heights[k + 257]
+	var d := heights[k + 258]
+	if fy >= fx:
+		return heights[k] + (d - c) * fx + (c - heights[k]) * fy
+	return heights[k] + (b - heights[k]) * fx + (d - b) * fy
 
 
 func layer_at(x: float, n: float) -> int:

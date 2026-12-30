@@ -9,23 +9,31 @@ var far := FarView.new()
 var spawns: Array[Dictionary] = []
 
 
-## Mounts every <zone>.pck of the folders, then reads the manifests. Returns the number of zones.
+## Mounts every .pck of the folders, then reads the zones' manifests. Returns the number of zones. A pack is
+## <zone>.pck, <zone>.part1.pck... of a big zone, or textures_0.pck... (tools/pack_textures.gd).
 func load_from(dirs: PackedStringArray) -> int:
+	var there := {}
 	for dir in dirs:
 		for f in DirAccess.get_files_at(dir) if DirAccess.dir_exists_absolute(dir) else PackedStringArray():
-			if f.ends_with(".pck") and not zones.has(f.get_basename()):
-				if not ProjectSettings.load_resource_pack(dir.path_join(f)):
+			if f.ends_with(".pck") and not there.has(f):
+				there[f] = ProjectSettings.load_resource_pack(dir.path_join(f))
+				if not there[f]:
 					push_error("cannot open the package " + f)
-					continue
-				_add(f.get_basename())
+	for f: String in there:
+		if there[f] and not f.begins_with("textures") and not ".part" in f:
+			_add(f.get_basename(), there)
 	return zones.size()
 
 
-func _add(zone: String) -> void:
+func _add(zone: String, there: Dictionary) -> void:
 	var m: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://zones/%s/manifest.json" % zone))
 	if m is not Dictionary or m.get("format") != 1.0:
 		push_error("package %s: no manifest of format 1" % zone)
 		return
+	for i in range(1, int(m.get("parts", 1))):
+		if not there.get("%s.part%d.pck" % [zone, i], false):
+			push_error("package %s: part %d is missing" % [zone, i])
+			return
 	zones[zone] = m
 	for k: String in m.tiles:
 		tiles[key(k)] = zone

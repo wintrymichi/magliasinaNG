@@ -1,6 +1,56 @@
-# Godot (godot/): lessons
+# Godot port: lessons
 
-One section per part, so that threads working side by side do not collide.
+## Exporter (`godot/export/`)
+
+- Magliaso village lies on the border of two zones: the core of `ti_0_0` starts at y = -891, the village is at about (1474, -901). A square
+  kilometre round it needs `ti_0_0` and `ti_0_m1`.
+- Axes, winding, texture v and the conjugate `q` of the tile files were proved with a lettered box (`testcube.py`) drawn by Godot 4.8 from two
+  sides, unrotated and with a known double rotation. Nothing has to be flipped: a `.cdae` already has clockwise triangles and v = 0 at the top.
+- A trees.json yaw may carry +1080 (`fartrees.SINGLE_YAW`, a tree that stands alone): the same turn, but not a value to store.
+- `WaterBlock` positions are the middle of the block, not its corner.
+- `scipy` is needed only by the check; the drawn shapes and the collision cells come from different code, so their agreement is a real test
+  (98.6 % of the road corners within 2 cm; the cells are rounded to 1 cm).
+- Godot renders in the cloud with `apt-get update && apt-get install mesa-vulkan-drivers` (lavapipe) under `xvfb-run`, Forward+ included. Without
+  the `update` the package is not found. Good for pictures, not for FPS.
+- A Godot branch starts from `ticino`: when the remote branch already exists on `main`, the first push is compared with `main` and would start the
+  release and zone workflows. The last commit of that push needs `[skip ci]`.
+- The level's normal maps are BC5: the third channel reads as 0 and must be made again (`materials.normal`). They are OpenGL (green up) already.
+- Mesh names once held the `+` of the shape names; `shared/assets/check.py` refuses it, so `mesh_id` drops it.
+- A package of one tile (Airolo) shows windows without their house at its edge. Likely cause, not proved: the walls belong to a neighbour tile.
+- The level's asphalt has a mean of about sRGB 150 on purpose: a road that looks white means the light of the scene is too strong.
+
+## Licences and free assets (`shared/asset_map.json`, `shared/assets/`)
+
+- **The first push of a branch cut from `ticino` can start about 17 workflows** (release.yml, zone_build.yml, swap_buildings.yml...): when the remote branch still
+  stands on main, the push contains every file that differs between main and ticino. End the first push with a commit that has `[skip ci]`.
+- Magliaso stands at about (1474, -901) and the core of ti_0_0 starts at y = -891: 1 km² there needs ti_0_0 **and** ti_0_m1.
+- Of the 992 materials of the two zones, 43 use a file of the game: 30 wholly, 13 only through a detail map (keep our texture, drop the map).
+- `baseColorFactor` in BeamNG is linear, `color` in `materials.json` is sRGB: convert, or the asphalt gets too dark.
+- polyhaven.com and ambientcg.com are blocked in the cloud container (403). `godot_assets.yml` fetches what `shared/assets/fetch.json` names into the DRAFT
+  release `godot-free-assets` (michi's yes, 2026-12-30); `python shared/assets/fetch.py --release DIR` brings the files here, checked by sha256.
+- The trees of Poly Haven have 300 thousand to 17 million triangles: no use for a forest of a hundred thousand. We draw ours and take their bark.
+- Leaf cards on one two-sided material went black at the edge of the crown: the engine turns the normal of a back face round. Two cards
+  back to back with the same normals, culling on (`Part.card(both=True)`). Grass cards showed a line above the blades: the texture repeats, keep v off 0.
+- A texture of a new zone is not cleared until its writer has been looked at: add its family to "textures" by hand. The test
+  `test_writers_of_cleared_textures_read_no_new_picture` fails when a checked writer starts to open pictures.
+
+## Sync (`shared/`)
+
+- An ID holds the forest type, so a build that renames types loses them: between the zone draft v39 and the nightly of 2026-12-29 the trees away
+  from the roads went from `far_narrow_a` to `far_tree_oak_forest_b` (about 31,000 in 49 tiles of ti_0_0). Everything else had the same ID in the
+  built zone and in the streaming level, at the same place to the digit. An edit of a renamed tree becomes a conflict, not a wrong change.
+- A street lamp is a forest row and, apart from it, a `SpotLight` 1.2 m in front and 8.4 m up. Moving only the post left the light in the air.
+- The yaw of a tree that stands alone carries +1080 and gets or loses it with its neighbours: it must not count in the order of equal IDs.
+- `s:` shapes are not all merged pieces: the speed camera box (`props/radars/radar_box`) is one model used five times in ti_0_0.
+- Rows of `t_*.trees.json` cannot carry an ID (they are plain lists) and `objects.lua` gives every unknown field of an entry to the engine. So the
+  first ID of a moved thing is in a file beside them (`z/<zone>/shared_edits.json`).
+- 2.2 million forest items through numpy one by one: over 2 minutes; with plain `math` 21 s.
+- **The editor panel.** `override.cfg` does not switch on editor plugins: the panel's test runs in `godot/game_panel_test`, links to the game's
+  folders with a `project.godot` of its own. A `.glb` read with `GLTFDocument` in the editor gives `ImporterMeshInstance3D` nodes, which are
+  not drawn: they must become `MeshInstance3D`. A dock in the Inspector's slot is hidden behind its tabs: the panel has a column of its own.
+- Edits are not written in GDScript: `Vector3` has 32 bits and the package does not know the asset, group and fields of a thing. The panel writes
+  what moved, Python takes the rest from the map.
+- `shared/assets/fetch.py --help` takes `--help` for a folder and starts to download into it.
 
 ## The game (godot/game/)
 
@@ -31,8 +81,30 @@ One section per part, so that threads working side by side do not collide.
   GDScript, on the cloud's CPU). A worker works it out from copies and the main thread only takes over the changes: the longest
   frame of `tests/far_test.tscn` went from 66 to 15 ms. While the worker thinks no far cell may be added or let go, or its
   plan speaks of cells that are gone.
+- **Steps while loading a full zone** (`tests/far_test.tscn` flies over it and names the slowest pieces): a terrain tile with
+  holes made of 131,000 collision triangles stopped the game for 0.14 s (now a height field with open vertices plus a few triangles,
+  4 ms); a tile's verge grass is up to 2,000 nodes, 46 ms in one frame (now 24 nodes at a time within the budget; they
+  also leave slowly).
+- Jolt's height field cuts its squares from south-west to north-east (rows from the north), not the other way as a comment of
+  ours said: the drawn ground and the one the wheels felt differed by up to 2.8 m on cliffs. `tests/holes_test.tscn` checks
+  the height with rays.
+- **Repeated things (trees, grass) in squares of one size** made 80,000 nodes and 16,400 draws for a full zone: 34 kinds of tree a
+  tile, most with fewer than 4 in a square. The detail level is now chosen for each instance in the vertex shader (`InstanceChunk.lod`
+  in the MultiMesh's custom data), so a square can be as big as its triangles allow: 7,900 draws at the same place.
+- A full zone crashed the software renderer in the cloud ("mem is null" with 10 GB free): it maps every small buffer, and
+  Linux allows 65,530 maps a process. `sysctl -w vm.max_map_count=1000000` in the container; a real graphics card has no such limit.
+- The lakes ended at 6 tiles while the ground goes to 10: a dry brown bed. Water now has the ground's radius.
 - A new `class_name` is unknown to `godot res://scene` until `godot --headless --import` has run once ("Could not resolve
   external class member").
+- **`load()` of a shader does not make it on the GPU side; its first user does, and holds the shader's lock while it waits for
+  the main thread.** With a loading screen (two quick frames before the zones are read) the first user was a worker: 2 starts
+  of 9 stopped for ever at "progress 0", main thread waiting for a lock (gdb). `world.gd` now calls `get_rid()` on every
+  shader first: 24 starts of 24 went through. The cause was read from the stacks without symbols, the fix from the count.
+- `get_viewport().disable_3d` must be put back as it was, not to `false`: the jump test turns the 3D off itself and became
+  ten times slower.
+- `timeout -s KILL xvfb-run godot` leaves the Godot process alive: the next runs share the CPU with it and all look slow.
+  Put the timeout on `godot` itself.
+- Output of `print` stays in a buffer when a run is killed: use `printerr` in a test that may hang.
 
 ## Cars and sound (godot/game/car, godot/game/audio)
 
