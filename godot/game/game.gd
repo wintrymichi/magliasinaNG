@@ -110,6 +110,9 @@ func _ready() -> void:
 		car.freeze = true
 		return
 	menu.set_spawns(world.index.spawns, map_version())
+	var ahead := ReadAhead.new()
+	ahead.world = world
+	add_child(ahead)
 	await ShaderWarmup.run(self)
 	Graphics.changed.connect(_on_graphics)
 	for k: String in ["ao", "view", "detail"]:
