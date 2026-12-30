@@ -77,6 +77,16 @@ func update(here: Vector2i, loaded: Dictionary, wait := false) -> bool:
 	return again
 
 
+## Another radius for the real ground. The worker reads `near`: it finishes first.
+func set_ground(tiles: int) -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+	near = near.duplicate()
+	near.ground = tiles
+	_tile = NOWHERE
+
+
 ## While the worker thinks, nothing may be added: it knows what was there when it began.
 func thinking() -> bool:
 	return _task >= 0

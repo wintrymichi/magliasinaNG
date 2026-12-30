@@ -22,7 +22,7 @@ func _ready() -> void:
 	_halo.shader = load("res://shaders/lamp_halo.gdshader")
 	_quad.size = Vector2.ONE
 	_quad.material = _halo
-	Graphics.changed.connect(func(k: String) -> void: if k == "quality": _build())
+	Graphics.changed.connect(func(k: String) -> void: if k == "lights": _build())
 	_build()
 
 
@@ -30,7 +30,7 @@ func _build() -> void:
 	for l in _pool:
 		l.queue_free()
 	_pool.clear()
-	var q := Graphics.get_option("quality")
+	var q := Graphics.get_option("lights")
 	for i in POOL[q]:
 		var l := SpotLight3D.new()
 		l.rotation_degrees.x = -90
@@ -71,7 +71,7 @@ func _headlights() -> void:
 			l.spot_angle = 34.0
 			l.spot_angle_attenuation = 1.6
 			l.spot_attenuation = 1.0
-			l.shadow_enabled = Graphics.get_option("quality") >= Graphics.ALTA
+			l.shadow_enabled = Graphics.get_option("lights") >= 2
 			car.add_child(l)
 			_heads.append(l)
 	for l in _heads:

@@ -1,7 +1,7 @@
 class_name RayTracing
 extends Node
-## Ray traced reflections: what stands round the car (houses, walls, roads, ground, trees) is given to the graphics card
-## a second time, as a structure that rays can search, and rt_reflections.glsl asks it what every smooth surface mirrors.
+## Ray tracing, for reflections (ReflectionEffect) and ambient occlusion (OcclusionEffect): what stands round the car (houses, walls, roads, ground, trees) is given to the graphics card
+## a second time, as a structure that rays can search, and the effects ask it what every smooth surface mirrors and how open every place is to the sky.
 ##
 ## Godot 4.8 has the functions for it in RenderingDevice (experimental) but no effect of its own. It needs Vulkan and a card
 ## with ray queries: see `possible()`. Everything here happens on the main thread, a few meshes a frame.
@@ -23,7 +23,10 @@ const AS_INPUT := RenderingDevice.BUFFER_CREATION_ACCELERATION_STRUCTURE_BUILD_I
 
 var world: TicinoWorld
 var daylight: Daylight
-var effect: ReflectionEffect
+var effect: ReflectionEffect              ## null: switched off
+var occlusion: OcclusionEffect
+var _repeats := PackedFloat32Array()
+var _parts := {}
 var stats := {"meshes": 0, "instances": 0, "surfaces": 0, "vertices": 0}
 
 var _rd: RenderingDevice
@@ -39,6 +42,7 @@ var _copy_pipe: RID
 var _tlas: RID
 var _used := {"v": 0, "w": 0, "i16": 0, "i32": 0, "s": 0, "p": 32}
 var _full := false
+var _wanted := []                        # meshes to add, the nearest last
 var _meshes := {}                        # Mesh -> [blas, first surface] ([] = nothing to trace)
 var _picture_of := {}                    # Texture2D -> layer
 var _tiles := {}                         # key of world.loaded -> {node, list}
@@ -46,6 +50,7 @@ var _ground := {}                        # key -> blas entry
 var _ground_layers := ""
 var _in := 0.0
 var _sky_in := 0.0
+var _sky_seen := -1
 var _sky: ImageTexture
 
 
@@ -79,18 +84,39 @@ func _ready() -> void:
 	_copy = _rd.shader_create_from_spirv((load("res://shaders/rt_picture.glsl") as RDShaderFile).get_spirv())
 	_copy_pipe = _rd.compute_pipeline_create(_copy)
 	_tlas = _rd.tlas_create(MAX_INSTANCES, RenderingDevice.ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT)
-	effect = ReflectionEffect.new()
-	effect.setup({"tlas": _tlas, "pictures": _pictures, "positions": _positions, "words": _words, "i16": _index16,
-			"i32": _index32, "surfaces": _surfaces, "sampler": _sampler})
-	daylight.add_effect(effect)
+	_parts = {"tlas": _tlas, "pictures": _pictures, "positions": _positions, "words": _words, "i16": _index16,
+			"i32": _index32, "surfaces": _surfaces, "sampler": _sampler}
 	WorldOrigin.shifted.connect(_on_shifted)
 
 
+## Which effects are wanted. After the node is in the scene.
+func show_effects(reflections: bool, ambient: bool, rays: int) -> void:
+	if reflections and effect == null:
+		effect = ReflectionEffect.new()
+		effect.setup(_parts)
+		effect.repeats = _repeats
+		_sky_in = 0.0
+		daylight.add_effect(effect)
+	elif not reflections and effect:
+		daylight.remove_effect(effect)
+		effect.free_all()
+		effect = null
+	if ambient and occlusion == null:
+		occlusion = OcclusionEffect.new()
+		occlusion.setup(_parts)
+		occlusion.repeats = _repeats
+		daylight.add_effect(occlusion)
+	elif not ambient and occlusion:
+		daylight.remove_effect(occlusion)
+		occlusion.free_all()
+		occlusion = null
+	if occlusion:
+		occlusion.rays = rays
+	_in = 0.0
+
+
 func _exit_tree() -> void:
-	if effect == null:
-		return
-	daylight.remove_effect(effect)
-	effect.free_all()
+	show_effects(false, false, 0)
 	_forget()
 	for r: RID in [_tlas, _positions, _index16, _index32, _words, _surfaces, _pictures, _sampler, _copy]:
 		if r.is_valid():
@@ -106,6 +132,7 @@ func _forget() -> void:
 		if not e.is_empty():
 			_rd.free_rid(e[0])
 	_meshes.clear()
+	_wanted.clear()
 	_ground.clear()
 	_picture_of.clear()
 	_ground_layers = ""
@@ -115,19 +142,32 @@ func _forget() -> void:
 
 func _process(dt: float) -> void:
 	_sky_in -= dt
-	if _sky_in <= 0.0 and daylight.changed_at > 0 and (_sky == null or Time.get_ticks_msec() - daylight.changed_at > 200):
-		_sky_in = 3.0
-		if daylight.changed_at != effect.sky_of:
+	if effect:
+		if daylight.changed_at != _sky_seen:
+			_sky_seen = daylight.changed_at
+			effect.drawn = 0
+		# the engine takes some frames to draw its reflected sky anew; reading it back is slow, so not all the time
+		if _sky_seen != effect.sky_of and _sky_in <= 0.0 and (effect.drawn > 8 or effect.sky and daylight.time_speed > 0.0):
+			_sky_in = 3.0
 			_bake_sky()
 	_in -= dt
 	if _in <= 0.0:
 		_in = EVERY
 		_build()
+		return
+	# new meshes, the nearest first; they are drawn from the next _build on
+	var until := Time.get_ticks_usec() + int(MS_A_FRAME * 1000.0)
+	while not _wanted.is_empty() and not _full:
+		var m: Mesh = _wanted.pop_back()
+		if not _meshes.has(m):
+			_meshes[m] = _add_mesh(m)
+		if Time.get_ticks_usec() > until:
+			break
 
 
-## The sky as the engine mirrors it, small: the shader exchanges this light for that of what stands in front.
+## The sky as the engine mirrors it, as sharp as that is: the shader exchanges this light for that of what stands in front.
 func _bake_sky() -> void:
-	var img := RenderingServer.environment_bake_panorama(daylight.env.get_rid(), false, Vector2i(128, 64))
+	var img := RenderingServer.environment_bake_panorama(daylight.env.get_rid(), false, Vector2i(512, 256))
 	if img == null or img.is_empty():
 		return
 	_sky = ImageTexture.create_from_image(img)
@@ -153,6 +193,7 @@ func _build() -> void:
 			_ground.erase(k)
 	var out: Array[RDAccelerationStructureInstance] = []
 	var late := false
+	var new := {}                        # Mesh -> distance
 	for k: String in world.loaded:
 		var n: Node3D = world.loaded[k]
 		var kind: String = n.get_meta("job").kind
@@ -178,10 +219,10 @@ func _build() -> void:
 			if at.distance_to(eye) - a[3] > RADIUS:
 				continue
 			if not _meshes.has(a[0]):
-				if late or _full:
-					continue
-				_meshes[a[0]] = _add_mesh(a[0])
-				late = Time.get_ticks_usec() - t0 > MS_A_FRAME * 1000.0
+				var d: float = at.distance_to(eye) - a[3]
+				if d < new.get(a[0], INF):
+					new[a[0]] = d
+				continue
 			var e: Array = _meshes[a[0]]
 			if e.is_empty():
 				continue
@@ -189,14 +230,22 @@ func _build() -> void:
 				_put(out, e, Transform3D(a[1].basis, n.position + a[1].origin))
 			else:
 				_put_many(out, e, n.position + a[1].origin, a[4], eye)
+	_wanted = new.keys()
+	_wanted.sort_custom(func(a: Mesh, b: Mesh) -> bool: return new[a] > new[b])
 	if out.is_empty():
-		effect.ready_to_trace = false
+		_ready_to_trace(false)
 		return
 	_rd.tlas_build(_tlas, out)
-	effect.ready_to_trace = true
+	_ready_to_trace(true)
 	stats = {"meshes": _meshes.size(), "instances": out.size(), "surfaces": _used.s, "vertices": _used.v}
 	if late:
-		_in = 0.0                        # more is waiting: go on in the next frame
+		_in = 0.0                        # more ground is waiting: go on in the next frame
+
+
+func _ready_to_trace(yes: bool) -> void:
+	for e: CompositorEffect in [effect, occlusion]:
+		if e:
+			e.ready_to_trace = yes
 
 
 static func _box(corner: Vector3, eye: Vector3) -> float:
@@ -421,4 +470,7 @@ func _ground_pictures(zone: String) -> void:
 		var one := _rd.texture_create_shared_from_slice(RDTextureView.new(), from, i, 0, 1)
 		_copy_picture(one, i, SIDE)
 		_rd.free_rid(one)
-	effect.repeats = par.layer_repeat
+	_repeats = par.layer_repeat
+	for e: CompositorEffect in [effect, occlusion]:
+		if e:
+			e.repeats = _repeats

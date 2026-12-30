@@ -64,6 +64,32 @@ func _ready() -> void:
 	WorldOrigin.shifted.connect(_on_shifted)
 
 
+## The player's choices: how far the verge grass goes, and by what the distances of the detail levels are multiplied.
+func set_detail(grass: float, detail: float) -> void:
+	if grass == InstanceChunk.grass and detail == InstanceChunk.detail:
+		return
+	InstanceChunk.grass = grass
+	InstanceChunk.detail = detail
+	RenderingServer.global_shader_parameter_set("grass", grass)
+	RenderingServer.global_shader_parameter_set("detail", detail)
+	for k: String in loaded:
+		if loaded[k].get_meta("job").kind == "objects":
+			for c in loaded[k].get_children():
+				if c is GeometryInstance3D:
+					InstanceChunk.apply(c)
+
+
+## How many tiles round the car are the real ones; the far view takes the others' place. Not less than its houses' ring.
+func set_view(tiles: int) -> void:
+	if tiles == terrain_radius:
+		return
+	_update_tiles(true)
+	terrain_radius = tiles
+	object_radius = tiles
+	_tiles_for = Vector2i(1 << 30, 0)
+	index.far.set_ground(tiles)
+
+
 func _on_shifted(delta: Vector3) -> void:
 	focus += delta
 	_last_focus += delta
@@ -459,6 +485,8 @@ func _work(j: Dictionary) -> void:
 				for c in node.get_children():
 					if c is InstanceChunk:
 						c.build()
+					if c is GeometryInstance3D:
+						InstanceChunk.apply(c)
 		"far":
 			if j.res[0]:
 				node = MeshInstance3D.new()

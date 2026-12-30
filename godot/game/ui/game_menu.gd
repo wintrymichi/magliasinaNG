@@ -385,6 +385,8 @@ func _options(grid: Control, from: Node) -> void:
 		o.item_selected.connect(func(i: int) -> void: from.call("set_option", k, i))
 		# it can change elsewhere (F11)
 		o.visibility_changed.connect(func() -> void: o.selected = from.call("get_option", k))
+		if from.has_signal("changed"):                 # one choice can change others (the quality levels)
+			from.connect("changed", func(_k: String) -> void: o.selected = from.call("get_option", k))
 		_hook(o)
 		grid.add_child(o)
 

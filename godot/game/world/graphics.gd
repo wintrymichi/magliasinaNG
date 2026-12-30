@@ -6,14 +6,35 @@ extends Node
 signal changed(key: String)
 
 const FILE := "user://graphics.cfg"
-enum { BASSA, MEDIA, ALTA, ULTRA }
-## key -> [Italian name, choices, default]
+enum { BASSA, MEDIA, ALTA, ULTRA, CUSTOM }
+enum { AO_OFF, AO_SCREEN, AO_HIGH, AO_RAYS }
+enum { SKY_ONLY, SCREEN, RAYS }                 ## reflections
+## key -> [Italian name, choices, default]. "quality" sets all those of PRESETS; changing one of them makes it CUSTOM.
 const OPTIONS := {
-	"quality": ["Qualità grafica", ["Bassa", "Media", "Alta", "Ultra"], 2],
-	"ray_tracing": ["Riflessi in ray tracing", ["Spenti", "Accesi (sperimentale)"], 0],
+	"quality": ["Qualità grafica", ["Bassa", "Media", "Alta", "Ultra", "Personalizzata"], 2],
+	"scale": ["Risoluzione 3D", ["50%", "59%", "67%", "77%", "100%"], 4],
+	"aa": ["Anti-aliasing", ["Nessuno", "FXAA", "SMAA", "MSAA 2x", "MSAA 4x", "MSAA 8x"], 4],
+	"shadows": ["Ombre", ["Basse", "Medie", "Alte", "Ultra"], 2],
+	"ao": ["Occlusione ambientale", ["Spenta", "Normale", "Alta", "Ray tracing (sperimentale)"], 1],
+	"reflections": ["Riflessi", ["Solo cielo", "Normali", "Ray tracing (sperimentale)"], 1],
+	"bounce": ["Luce riflessa dalle superfici", ["No", "Sì"], 1],
+	"view": ["Distanza visiva", ["Breve", "Media", "Lunga"], 2],
+	"detail": ["Dettaglio di case e alberi", ["Basso", "Medio", "Alto"], 1],
+	"grass": ["Erba", ["No", "Vicina", "Lontana"], 2],
+	"textures": ["Nitidezza delle superfici", ["Bassa", "Media", "Alta", "Massima"], 2],
+	"clouds": ["Nuvole", ["Basse", "Medie", "Alte", "Ultra"], 2],
+	"lights": ["Luci notturne", ["Poche", "Medie", "Tante", "Massime"], 2],
+	"glow": ["Bagliore delle luci", ["No", "Sì"], 1],
+	"mist": ["Raggi di luce nella foschia", ["No", "Sì"], 0],
 	"time": ["Ora del giorno", ["Alba", "Mattina", "Mezzogiorno", "Pomeriggio", "Tramonto", "Crepuscolo", "Notte"], 3],
 	"time_flow": ["Il tempo passa", ["No", "Lento (un giorno in 2 ore)", "Veloce (un giorno in 24 minuti)"], 0],
 	"weather": ["Cielo", ["Sereno", "Poco nuvoloso", "Nuvoloso", "Coperto"], 1],
+}
+## What Bassa, Media, Alta and Ultra mean. Ray tracing is never part of them: it is the player's own choice.
+const PRESETS := {
+	"scale": [3, 4, 4, 4], "aa": [1, 3, 4, 4], "shadows": [0, 1, 2, 3], "ao": [0, 1, 1, 2], "reflections": [0, 0, 1, 1],
+	"bounce": [0, 0, 1, 1], "view": [0, 1, 2, 2], "detail": [0, 1, 1, 2], "grass": [1, 2, 2, 2], "textures": [0, 1, 2, 3],
+	"clouds": [0, 1, 2, 3], "lights": [0, 1, 2, 3], "glow": [0, 1, 1, 1], "mist": [0, 0, 0, 1],
 }
 
 var _values := {}
@@ -21,13 +42,26 @@ var _values := {}
 
 func _enter_tree() -> void:
 	var c := ConfigFile.new()
-	var ok := c.load(FILE) == OK
+	c.load(FILE)
+	var given := {}
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--") and OPTIONS.has(a.get_slice("=", 0).substr(2)):
+			given[a.get_slice("=", 0).substr(2)] = a.get_slice("=", 1).to_int()
 	for k: String in OPTIONS:
-		var v: Variant = c.get_value("graphics", k, OPTIONS[k][2]) if ok else OPTIONS[k][2]
-		for a in OS.get_cmdline_user_args():
-			if a.begins_with("--%s=" % k):
-				v = a.get_slice("=", 1).to_int()
-		_values[k] = _valid(k, int(v))
+		_values[k] = _valid(k, int(c.get_value("graphics", k, OPTIONS[k][2])))
+	_values.quality = _valid("quality", given.get("quality", _values.quality))
+	if _values.quality != CUSTOM:
+		_preset(_values.quality)
+	given.erase("quality")
+	for k: String in given:
+		_values[k] = _valid(k, given[k])
+		if PRESETS.has(k):
+			_values.quality = CUSTOM
+
+
+func _preset(q: int) -> void:
+	for k: String in PRESETS:
+		_values[k] = PRESETS[k][q]
 
 
 func _valid(key: String, i: int) -> int:
@@ -38,12 +72,19 @@ func get_option(key: String) -> int:
 	return _values[key]
 
 
-## Applies and, unless `keep` is false, saves.
+## Applies and, unless `keep` is false, saves. `changed` comes for every key that is another one now.
 func set_option(key: String, index: int, keep := true) -> void:
+	var before := _values.duplicate()
 	_values[key] = _valid(key, index)
+	if key == "quality" and _values.quality != CUSTOM:
+		_preset(_values.quality)
+	elif PRESETS.has(key) and _values[key] != before[key]:
+		_values.quality = CUSTOM
 	if keep:
 		var c := ConfigFile.new()
-		c.load(FILE)
-		c.set_value("graphics", key, _values[key])
+		for k: String in _values:
+			c.set_value("graphics", k, _values[k])
 		c.save(FILE)
-	changed.emit(key)
+	for k: String in _values:
+		if k == key or _values[k] != before[k]:
+			changed.emit(k)

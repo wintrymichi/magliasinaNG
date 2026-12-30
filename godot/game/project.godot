@@ -58,6 +58,18 @@ day_light={
 "type": "color",
 "value": Color(1, 1, 1, 1)
 }
+rt_ao={
+"type": "sampler2D",
+"value": ""
+}
+grass={
+"type": "float",
+"value": 1.0
+}
+detail={
+"type": "float",
+"value": 1.0
+}
 lamps={
 "type": "float",
 "value": 0.0

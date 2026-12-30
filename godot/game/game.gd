@@ -82,7 +82,8 @@ func _ready() -> void:
 	menu.set_spawns(world.index.spawns, map_version())
 	await ShaderWarmup.run(self)
 	Graphics.changed.connect(_on_graphics)
-	_on_graphics("ray_tracing")
+	for k: String in ["ao", "view", "detail"]:
+		_on_graphics(k)
 	var start := get_tree().current_scene == self and option("spawn") == "" and option("shot") == ""
 	var where := option("spawn", "magliaso_paese")
 	if start and Settings.last_place != "":
@@ -100,20 +101,28 @@ func _ready() -> void:
 
 
 func _on_graphics(key: String) -> void:
-	if key != "ray_tracing":
-		return
-	var want := Graphics.get_option(key) == 1
-	if want and not RayTracing.possible():
-		hud.message("Questa scheda grafica non può usare il ray tracing.")
-		want = false
-	if want and ray_tracing == null:
-		ray_tracing = RayTracing.new()
-		ray_tracing.world = world
-		ray_tracing.daylight = daylight
-		add_child(ray_tracing)
-	elif not want and ray_tracing:
-		ray_tracing.queue_free()
-		ray_tracing = null
+	match key:
+		"view":
+			world.set_view([6, 8, 10][Graphics.get_option(key)])
+		"detail", "grass":
+			world.set_detail([0.0, 0.5, 1.0][Graphics.get_option("grass")], [0.6, 1.0, 1.6][Graphics.get_option("detail")])
+		"ao", "reflections":
+			var ao := Graphics.get_option("ao") == Graphics.AO_RAYS
+			var reflections := Graphics.get_option("reflections") == Graphics.RAYS
+			if (ao or reflections) and not RayTracing.possible():
+				if Graphics.get_option(key) == (Graphics.AO_RAYS if key == "ao" else Graphics.RAYS):
+					hud.message("Questa scheda grafica non può usare il ray tracing.")
+				return
+			if (ao or reflections) and ray_tracing == null:
+				ray_tracing = RayTracing.new()
+				ray_tracing.world = world
+				ray_tracing.daylight = daylight
+				add_child(ray_tracing)
+			if ray_tracing:
+				ray_tracing.show_effects(reflections, ao, 4)
+			if ray_tracing and not ao and not reflections:
+				ray_tracing.queue_free()
+				ray_tracing = null
 
 
 func map_version() -> String:
