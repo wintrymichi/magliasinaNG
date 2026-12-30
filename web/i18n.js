@@ -6,7 +6,7 @@
    the canonical link names that address, as the page's hreflang links list it. Loaded in the head without defer, so the html class is set before the first paint. */
 (function () {
   var LANGS = { en: 'English', it: 'Italiano', de: 'Deutsch', fr: 'Français', es: 'Español', pt: 'Português', pl: 'Polski', ru: 'Русский', uk: 'Українська' };
-  var VERSION = '3.7-2';
+  var VERSION = '3.7-3';
   var KEY = 'mng-lang';
   var root = document.documentElement;
   var fromQuery = false;
@@ -55,8 +55,10 @@
     reveal();
   }
   function picker() {
-    var sel = document.getElementById('lang');
-    if (!sel) return;
+    var all = document.querySelectorAll('select.lang');
+    for (var i = 0; i < all.length; i++) fill(all[i]);
+  }
+  function fill(sel) {
     for (var l in LANGS) {
       var o = document.createElement('option');
       o.value = l; o.textContent = LANGS[l]; o.selected = l === lang;
@@ -69,7 +71,29 @@
     });
   }
 
-  document.addEventListener('DOMContentLoaded', function () { ready = true; picker(); apply(); });
+  /* Phones and narrow windows (style.css, up to 900 px): the pages, the language and the social links open from a button in the
+     bar. Without this script the pages stay a row that scrolls sideways. */
+  var MENU = { de: 'Menü', es: 'Menú', ru: 'Меню', uk: 'Меню' };
+  root.classList.add('has-menu');
+  function menu() {
+    var bar = document.querySelector('.bar'), nav = bar && bar.querySelector('nav.pages'), tools = bar && bar.querySelector('.tools');
+    if (!nav || !tools) return;
+    var b = document.createElement('button'), foot = document.createElement('div'), sel = tools.querySelector('select.lang');
+    b.type = 'button'; b.className = 'menu'; b.setAttribute('aria-label', MENU[lang] || 'Menu');
+    nav.id = 'pages'; b.setAttribute('aria-controls', 'pages');
+    foot.className = 'menu-foot';
+    [].forEach.call(tools.querySelectorAll('a.ig, a.dc'), function (a) { foot.appendChild(a.cloneNode(true)); });
+    if (sel) { sel = sel.cloneNode(false); sel.removeAttribute('id'); foot.appendChild(sel); }
+    nav.appendChild(foot); tools.appendChild(b);
+    function open(on) { root.classList.toggle('menu-open', on); b.setAttribute('aria-expanded', on); }
+    open(false);
+    b.addEventListener('click', function () { open(!root.classList.contains('menu-open')); });
+    nav.addEventListener('click', function (e) { if (e.target.closest('a')) open(false); });
+    document.addEventListener('click', function (e) { if (!bar.contains(e.target)) open(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && root.classList.contains('menu-open')) { open(false); b.focus(); } });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () { ready = true; menu(); picker(); apply(); });
   if (lang === 'en') return;
   root.classList.add('i18n-wait');
   setTimeout(reveal, 2500);

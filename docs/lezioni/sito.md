@@ -184,6 +184,17 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   Chiasso falls out of the picture at 1440x850.
 - Tests: `localStorage['mng-consent-v2'] = 'none'` hides the cookie banner; any other word than `none`/`stats` shows it.
 - The border comes from the npm package swiss-maps (BFS GEOSTAT); the package swiss-atlas does not exist under that name.
+## The site on a phone (2026-12-30)
+
+- michi's iPhone screenshot: the canton lay under the top bar with a hole of 100 px below it. Its place was a fixed share of the window
+  (`sy` 0.5), so it fitted one height and one language only. Now `room()` / `poseOf()` in home3d.js measure the room between the bar and the
+  text of each stage and fit the whole-model poses into it (up to 900 px wide; wider windows are drawn as before, pixel for pixel).
+- Up to 900 px the pages, the language and the social links are in a menu made by i18n.js (`button.menu`, `.menu-foot`): the bar is one
+  row of 57 px. A new item of the bar goes into `nav.pages` or, for an icon, into the selector of `menu()`.
+- "Keep exploring" was unreadable on phones since the 3D home: `li:nth-child(-n+2) { grid-column: span 3 }` also held in the
+  two-column grid of a phone, which then grew columns of a letter's width. scrollWidth did not show it: look at the whole page at 390 px, not only the top.
+- Check a phone at 393x740, 375x553 (small, with Safari's bars), 360x600 in Ukrainian and sideways at 844x390 and 740x340.
+
 ## The name of the project (stage `name`, 2026-12-29)
 
 - michi: the name comes from the road. The stage before the drive says it: the Cantonale from Magliaso through Pura in orange, the river

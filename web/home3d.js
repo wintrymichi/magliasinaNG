@@ -224,6 +224,8 @@
       if (i) ringSeg.push([r[i * 2 - 2], r[i * 2 - 1], r[i * 2], r[i * 2 + 1], 2, i / (r.length / 2)]);
     }
     d.side = [mesh(P.side, { a: [s, 3] }), r.length];
+    d.edge = [];                                                    // some points of that edge, top and bottom: how big the model looks
+    for (i = 0; i < r.length / 2; i += Math.max(1, r.length / 240 | 0)) for (j = 0; j < 2; j++) d.edge.push(s.subarray(i * 6 + j * 3, i * 6 + j * 3 + 3));
     d.ringSeg = ringSeg;
   }
   function buildCanton(d) {
@@ -372,6 +374,8 @@
     var w = Math.round(W * dpr), h = Math.round(H * dpr);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     tops = stages.map(function (s) { return [s.offsetTop, s.offsetHeight]; });
+    room();
+    if (way) way.names.forEach(function (n) { n.w = n.el.offsetWidth; });
     [Q, G].forEach(function (d) { if (d && d.names) d.names.forEach(function (n) { n.w = n.el.offsetWidth; }); });
   }
   /* where the page is: the number of the stage plus how far it has gone (0..1) */
@@ -388,9 +392,44 @@
     var s = G ? G.size : [9500, 8800];
     return [s[0] / 2 + at[0], s[1] / 2 + at[1], Q.lake + 150];
   }
+  /* On a phone the text lies under the model, so the model takes the room left between the top bar and the text, whatever the
+     window and the language: poses that show a whole model are fitted into that room, the others are centred in it. */
+  var WHOLE = /^(top|canton|races|map|ground|roads)$/, LENS = 1 / Math.tan(14 * Math.PI / 180), rooms = [], fitted = {};
+  function broad() { return Math.min(0.62, W / H); }
+  function room() {
+    var b = document.querySelector('.bar'), top = b ? b.offsetHeight : 0;
+    fitted = {};
+    var low = W > H * 1.3 && H < 500;                               // a phone held sideways: beside the text, not over it (style.css)
+    rooms = says.map(function (s) {
+      return low ? [top, H, s.offsetLeft + s.offsetWidth] : [top, Math.max(top + 120, H - s.offsetHeight - (parseFloat(getComputedStyle(s).bottom) || 0)), 0];
+    });
+  }
+  function poseOf(i) {
+    var s = stages[i], name = s.dataset.stage, a = POSES[name], o, k;
+    if (W > 900 || name === 'drive' || name === 'game') return a;
+    if (fitted[name]) return fitted[name];
+    o = {}; for (k in a) o[k] = a[k];
+    var r = rooms[i], d = a.canton ? Q : G;
+    o.sx = r[2] / W; o.sy = 1 - (r[0] + r[1]) / H;
+    if (!WHOLE.test(name)) return fitted[name] = o;
+    if (!d) return o;
+    var az = a.az * Math.PI / 180, t = a.tilt * Math.PI / 180, ca = Math.cos(az), sa = Math.sin(az), ct = Math.cos(t), st = Math.sin(t), c = point(a.at);
+    var dist = a.far / 2 * LENS / broad(), n, x0, x1, y0, y1;
+    for (n = 0; n < 5; n++) {
+      x0 = y0 = 1e9; x1 = y1 = -1e9;
+      d.edge.forEach(function (p) {
+        var x = p[0] - c[0], y = p[1] - c[1], z = (p[2] - c[2]) * a.up, q = LENS / (dist - (sa * ct * x - ca * ct * y + st * z));
+        var u = (ca * x + sa * y) * q * H / W, v = (-sa * st * x + ca * st * y + ct * z) * q;
+        x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v);
+      });
+      dist *= Math.max((x1 - x0) / (2 - (2 * r[2] + 48) / W), (y1 - y0) / (2 * Math.max(110, r[1] - r[0] - 44) / H));
+    }
+    o.far = dist * 2 * broad() / LENS; o.sx -= (x0 + x1) / 2; o.sy -= (y0 + y1) / 2;
+    return fitted[name] = o;
+  }
   var car = 0;
   function blend(s) {
-    var i = Math.min(s | 0, stages.length - 1), f = s - i, a = POSES[stages[i].dataset.stage], b = POSES[(stages[i + 1] || stages[i]).dataset.stage];
+    var i = Math.min(s | 0, stages.length - 1), f = s - i, a = poseOf(i), b = poseOf(Math.min(i + 1, stages.length - 1));
     // a stage keeps its pose for a while and then passes into the next one
     var long = stages[i].dataset.stage === 'drive', hold = long ? 0.8 : 0.42;
     var t = smooth((f - hold) / (1 - hold)), o = {}, k;
@@ -402,6 +441,7 @@
     // behind the car: the camera follows the mean heading of the road ahead, so hairpins do not spin it
     var r = road(car - 0.05), e = road(car + 0.09), az = Math.atan2(e.y - r.y, e.x - r.x) * 180 / Math.PI - 90;
     o.az = turn(a.at === 'car' ? az : a.az, b.at === 'car' ? az : b.az, t);
+    o.sx = mix(a.sx || 0, b.sx || 0, t); o.sy = mix(a.sy === undefined ? 0.36 : a.sy, b.sy === undefined ? 0.36 : b.sy, t);
     // layers come in one after the other, not all at once
     o.stage = i; o.t = t;
     return o;
@@ -460,8 +500,8 @@
     az = (az + idle) * Math.PI / 180;
     var fov = 28 * Math.PI / 180, focal = 1 / Math.tan(fov / 2), aspect = W / H;
     // the model stands beside the text on a wide window, above it on a phone
-    var sx = wideWin ? 0.36 * (1 - o.photo) : 0, sy = wideWin ? (o.stage + o.t < driveAt - 0.5 ? 0.04 : 0.12) : mix(0.36, 0.5, o.stage === 0 ? 1 - o.t : 0);
-    var free = wideWin ? Math.min(1, aspect * 0.72) : Math.min(0.62, aspect);
+    var sx = wideWin ? 0.36 * (1 - o.photo) : o.sx, sy = wideWin ? (o.stage + o.t < driveAt - 0.5 ? 0.04 : 0.12) : o.sy;
+    var free = wideWin ? Math.min(1, aspect * 0.72) : broad();
     var dist = o.far / 2 * focal / free, ct = Math.cos(tilt), st = Math.sin(tilt);
     var dir = [Math.sin(az) * ct, -Math.cos(az) * ct, st], T = [o.at[0], o.at[1], (o.at[2] - Q.lake) * o.up];
     var E = [T[0] + dir[0] * dist, T[1] + dir[1] * dist, T[2] + dir[2] * dist];
@@ -534,12 +574,12 @@
     if (much <= 0.01 && d.labels.style.opacity === '0') return;
     d.labels.style.opacity = much > 0.01 ? much.toFixed(2) : '0';
     if (much <= 0.01) return;
-    var boxes = [], textBox = W > 900 ? [0, H * 0.52, W * 0.46, H] : [0, H * 0.5, W, H];
+    var boxes = [], textBox = W > 900 ? [0, H * 0.52, W * 0.46, H] : rooms[o.stage][2] ? [0, 0, rooms[o.stage][2], H] : [0, rooms[o.stage][1] - 6, W, H], top = W > 900 ? 80 : rooms[o.stage][0] + 12;
     d.names.forEach(function (n) {
       var p = n.p, z = (p[2] - Q.lake) * o.up, w = m[3] * p[0] + m[7] * p[1] + m[11] * z + m[15];
       var x = ((m[0] * p[0] + m[4] * p[1] + m[8] * z + m[12]) / w * 0.5 + 0.5) * W, y = (0.5 - (m[1] * p[0] + m[5] * p[1] + m[9] * z + m[13]) / w * 0.5) * H;
       var b = [x - 6, y - 12, x + n.w + 6, y + 12];
-      var ok = w > 0 && b[0] > 0 && b[2] < W && y > 80 && y < H - 20 && !(b[0] < textBox[2] && b[2] > textBox[0] && b[3] > textBox[1]) &&
+      var ok = w > 0 && b[0] > 0 && b[2] < W && y > top && y < H - 20 && !(b[0] < textBox[2] && b[2] > textBox[0] && b[3] > textBox[1]) &&
         boxes.every(function (q) { return b[0] > q[2] || b[2] < q[0] || b[1] > q[3] || b[3] < q[1]; });
       if (ok) { boxes.push(b); n.el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)'; }
       n.el.style.visibility = ok ? '' : 'hidden';
@@ -587,7 +627,9 @@
   addEventListener('scroll', bar, { passive: true }); bar();
   // draw only while the journey is in the window
   new IntersectionObserver(function (l) { l.forEach(function (e) { if (e.isIntersecting) wake(); else asleep = true; }); }, { rootMargin: '10%' }).observe(journey);
-  new ResizeObserver(function () { measure(); draw.dirty = true; }).observe(journey);
+  var sizes = new ResizeObserver(function () { measure(); draw.dirty = true; });
+  sizes.observe(journey);
+  says.forEach(function (s) { sizes.observe(s); });                 // a translation or a font that comes in late changes the room
   canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); asleep = true; flat(); });
 
   load('canton.bin').then(function (d) {
