@@ -530,7 +530,7 @@ def lay_new(data, G, crossings, bus):
             rep["poly_off_road"] += 1
             continue
         zh = float(np.nanmedian(z))
-        if G.free(*V.T, np.full(len(V), zh)).mean() < 0.6:
+        if G.free(*V.T, np.full(len(V), zh)).mean() < (0.85 if o["t"] == "nose" else 0.6):      # half a nose beside an island is a shard
             rep["poly_off_road"] += 1
             continue
         out[o["c"]].append(sl.polygon_tris(g, zh, G.S))
