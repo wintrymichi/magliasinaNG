@@ -7,10 +7,11 @@ the fit leaves no doubt: a missing arrow is better than a wrong one. The shapes 
 import itertools
 import math
 from multiprocessing import get_context
-import numpy as np
+
 import cv2
-from scipy.spatial import cKDTree
 import lines_photo as lp
+import numpy as np
+from scipy.spatial import cKDTree
 
 PX = lp.PX
 def _mirror(P):

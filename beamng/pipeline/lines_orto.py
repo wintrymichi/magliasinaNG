@@ -12,13 +12,19 @@ photo shows. Here
    one that goes on is led to it over BLEND m;
 3. the new paint is laid on the topmost road faces. A line keeps to its level: one that runs along a bridge does not drop off it, one that
    goes on under a bridge goes under it. Where the kerb or the end of the asphalt of the level lies over a line it moves in by up to SHIFT m."""
-import base64, gzip, json, math, os, re, sys, time, zlib
+import base64
+import gzip
+import json
+import math
+import os
+import re
+import sys
+import time
+import zlib
+
+import bng
 import numpy as np
 import shapely
-from scipy.ndimage import binary_erosion, gaussian_filter1d, grey_dilation
-from scipy.sparse.csgraph import connected_components
-from scipy.spatial import cKDTree
-import bng
 import straight_lines as sl
 import zebra_photo as zp
 from config import LEVEL_NAME
@@ -26,6 +32,9 @@ from level_shapes import LevelShapes, Terrain, parts_of, plain, write_files
 from markings_net import CARRIAGE_MATS, LIFT, ROAD_MATS
 from markings_rules import runs
 from road_mesh import TriSurface
+from scipy.ndimage import binary_erosion, gaussian_filter1d, grey_dilation
+from scipy.sparse.csgraph import connected_components
+from scipy.spatial import cKDTree
 
 FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati", "strisce_orto")
 WHITE, YELLOW = sl.WHITE, sl.YELLOW

@@ -2,12 +2,11 @@
 through each, and where along it there is paint: continuous, or dashes of one of the Swiss patterns."""
 import math
 
+import lines_photo as lp
 import numpy as np
 from scipy import sparse
 from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
-
-import lines_photo as lp
 
 STEP = 0.25            # m between the points of a curve
 DS = 0.05              # m between the samples along it

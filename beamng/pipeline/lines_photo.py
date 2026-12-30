@@ -53,6 +53,7 @@ class Photo:
         self.thing = cv2.morphologyEx((~plain).astype(np.uint8), cv2.MORPH_OPEN, k) > 0
 
 
+WHITE = 0.30           # log: paint is so much brighter than the road
 HARD = 0.55            # log: asphalt so much darker than the road round it lies in deep shade
 WORKS = 60             # pixels of thin orange line within 12 m: road works, their lines are not the road's
 SAME = 0.25            # share of the paint both flights see that must lie in the same place
@@ -113,7 +114,11 @@ def fuse(P, O, road):
     # where the paint round it agrees, or round most of the hidden spot
     k, spot = cv2.connectedComponents((hidden & seen).astype(np.uint8))
     share = np.bincount(spot.ravel(), same.ravel(), k) / np.maximum(np.bincount(spot.ravel(), minlength=k), 1)
-    use = seen & (works | hidden & (same | (share[spot] > .5)))
+    # wide white paint (noses, chevrons) looks like a van: white at the same place in both flights is paint, no car
+    white = lambda Q, m: (cv2.blur(Q.lg, (3, 3)) > m + WHITE) & (Q.sat < .14)
+    paint = cv2.morphologyEx((white(P, ref) & near(white(O, was))).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    paint = cv2.dilate(paint, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (21, 21))) > 0
+    use = seen & (works | hidden & ~paint & (same | (share[spot] > .5)))
     for name in ("sat", "grey", "warm", "red", "thing"):
         setattr(P, name, np.where(use, getattr(O, name), getattr(P, name)))
     P.lg = np.where(use, O.lg + ref - was, P.lg).astype(np.float32)

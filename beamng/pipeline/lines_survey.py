@@ -9,8 +9,19 @@ runs it; for a trial without the network MAGLIASO_ORTHO_TILES names two folders 
 
 Data: level metres, the same frame in every level. "lines": [{"c", "w", "k", "p", "on"}], "polys": [{"c", "t", "p"}], "seen": the
 road asphalt that lies open to the photo, one bit a square metre (seen_mask reads it back)."""
-import argparse, base64, gzip, json, os, re, resource, sys, tempfile, time, zlib
+import argparse
+import base64
+import gzip
+import json
+import os
+import re
+import resource
+import sys
+import tempfile
+import time
+import zlib
 from multiprocessing import get_context
+
 import numpy as np
 
 UNDER = 2.5            # m: asphalt so far under the terrain is a tunnel: the photo shows what lies on top
@@ -159,12 +170,13 @@ def flights(tiles):
 def survey(root, zone, box=None, procs=4, keep=None, log=print):
     """The data of a level; keep: a folder for the pieces and the canvas (trials)."""
     import pickle
+
     import area
+    import config
     import lines_chain as lc
     import lines_photo as lp
     import lines_symbols
     import ortho10
-    import config
     t = time.time()
     say = lambda s: log(f"{time.time() - t:6.0f} s  {s}", flush=True)
     tiles = ortho10.tile_index(), ortho10.before_index()          # found once, before the processes start
