@@ -1,0 +1,11 @@
+{
+ "catalogue": [
+  {"key": "wall", "polyhaven": {"type": "textures", "categories": "wall"}, "top": 48},
+  {"key": "plaster", "polyhaven": {"type": "textures", "categories": "plaster-concrete"}, "ambientcg": "plaster", "top": 24},
+  {"key": "roof", "polyhaven": {"type": "textures", "categories": "roofing"}, "ambientcg": "roofing", "top": 24},
+  {"key": "tiles", "ambientcg": "rooftiles", "top": 18},
+  {"key": "bricks", "ambientcg": "bricks stone", "top": 24},
+  {"key": "wood", "polyhaven": {"type": "textures", "categories": "wood"}, "ambientcg": "planks", "top": 24}
+ ],
+ "download": []
+}
