@@ -1,5 +1,6 @@
 # 1 km tiles of the 10 cm SWISSIMAGE for trying the line survey off line (strisce_orto_prova.yml): LV95 km, one "E N [year]" a line
-# 2026-12-30: hatched areas with bars of 0.8 m, north-west of Lugano
-2715 1099
-2714 1098
-2714 1097
+# 2026-12-30: the A2 at Mendrisio, broad lines
+2719 1081
+2719 1081 2021
+2718 1080
+2718 1080 2021

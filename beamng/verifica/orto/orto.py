@@ -14,7 +14,7 @@ for ln in open(os.path.join(HERE, "list.txt"), encoding="utf-8"):
     x, y, h = map(float, p[1:])
     e, n, r = E0 + x * K, N0 + y * K, h * K
     q = dict(SERVICE="WMS", VERSION="1.3.0", REQUEST="GetMap", LAYERS="ch.swisstopo.swissimage", STYLES="", CRS="EPSG:2056",
-             BBOX=f"{e - r},{n - r},{e + r},{n + r}", WIDTH=600, HEIGHT=600, FORMAT="image/jpeg")
+             BBOX=f"{e - r},{n - r},{e + r},{n + r}", WIDTH=1000, HEIGHT=1000, FORMAT="image/jpeg")
     for t in range(3):
         a = requests.get("https://wms.geo.admin.ch/", params=q, timeout=60)
         if a.ok and a.headers.get("content-type", "").startswith("image/"):

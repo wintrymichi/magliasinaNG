@@ -826,6 +826,9 @@ def is_line(r):
         return True
     if _lane(r):
         return True
+    # the lines of motorways are 0.2 to 0.25 m wide and look wider still beside the dark drain or the guard rail
+    if not r["orange"] and not r["twin"] and n > 15 and c > .2 and .14 < w < .42 and r["clear"] > 3 and min(r["within"], r["room"]) > .9 and al > .99 and r["lean"] < .28 and r["open"] > .4:
+        return True
     if r["orange"] or n < 1 or r["road"] < 0 or r["room"] < .5 or r["clear"] < 1 and n < 12 or r["clear"] < .7:
         return False
     if n < 15 and r["open"] < .4 and r["within"] < .5 or n < 40 and r["open"] < .2:

@@ -31,7 +31,7 @@ def _with_branch(branch):
 ARROWS = {"straight": S, "left": LEFT, "right": _mirror(LEFT), "straight_left": _with_branch(BRANCH), "straight_right": _with_branch(_mirror(BRANCH))}
 _B = [((4.1, .31), (4.75, .21)), ((4.1, -.31), (4.75, -.21))]
 _L = [((3.9, .53), (4.7, .53)), ((5.25, -.17), (5.5, .02))]
-LONG = (1.3, 1.6)                    # the arrow of motorways: 8 m long, with a broader head; looked for in the 25 cm photo only
+LONG = (1.3, 1.6)                    # the arrow of motorways: 8 m long, with a broader head
 ARROWS["long"] = [(u * LONG[0], v * LONG[1]) for u, v in S]
 BARBS = {"long": [tuple((u * LONG[0], v * LONG[1]) for u, v in q) for q in _B], "straight": _B, "straight_left": _B, "straight_right": _B, "left": _L, "right": [_mirror(q) for q in _L]}
 # give-way sign 6.14: outline, the tip towards the driver who comes (here: tail), 3.65 m long and 1.22 m wide; as two halves
@@ -200,12 +200,10 @@ def _strips(field, X, T, half, step=2 * PX):
     return d, P, D, t
 
 
-def _coarse(soft):
+def _coarse():
     """[(kind, scale, turn against the road, picture at 0.2 m, where the tail lies in it)]"""
     out = []
     for kind, P in ARROWS.items():
-        if kind == "long" and not soft:
-            continue
         for sc, turn in [(s, 0) for s in SCALES] + [(.92, -13), (.92, 13)]:
             for back in (0, 180):
                 a = math.radians(turn + back)
@@ -218,10 +216,10 @@ def _coarse(soft):
 
 def arrows(field, axes, half=2.0):
     """[(kind, scale, x, y, heading, score, yellow)]"""
-    bank, cand = _coarse(field.cv.soft.any()), []
+    bank, cand = _coarse(), []
     plain = [cv2.resize(Shape([[(3 - n / 2, -.08), (3 + n / 2, -.08), (3 + n / 2, .08), (3 - n / 2, .08)], [(0, 0)] * 3, [(6.2, 0)] * 3], margin=.6, blur=.1).im,
                         None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA) for n in (3, 6, 12)]
-    look = {b: {(k, s): Shape([P], scale=s, blur=b) for k, P in ARROWS.items() if k != "long" or b == COARSE for s in SCALES} for b in ((SHARP, COARSE) if field.cv.soft.any() else (SHARP,))}
+    look = {b: {(k, s): Shape([P], scale=s, blur=b) for k, P in ARROWS.items() for s in SCALES} for b in ((SHARP, COARSE) if field.cv.soft.any() else (SHARP,))}
     for X, T, hw in _pieces(axes, field.cv):
         r = _strips(field, X, T, float(hw.max()) + half)
         if r is None or r[0].shape[1] < 40 or (r[0] > .1).sum() < 20:
@@ -265,7 +263,6 @@ def arrows(field, axes, half=2.0):
             continue
         done = np.vstack([done, [mx, my, h, .5 ** 2]])                      # looked at, this way round
         b = COARSE if field.cv.blur([mx], [my]) else SHARP
-        kind = "straight" if kind == "long" and b == SHARP else kind
         r = _arrow(field, look[b], x, y, h, sc, kind, b)
         if r:
             mx, my = r[2] + 3 * math.cos(r[4]), r[3] + 3 * math.sin(r[4])
@@ -1246,6 +1243,9 @@ def chevrons(field, axes, taken):
                     if not q or math.hypot(2 * e[0] - b[0] - q[0], 2 * e[1] - b[1] - q[1]) > .6 or math.cos(q[2] - e[2]) < .95:
                         break
                     G.insert(len(G) if turn else 0, q)
+            at = np.array([q[:2] for q in G]).T
+            if field.cv.blur(*at) and (len(G) < 3 or np.median(field.cv.sample(field.cv.lg, *at)) / 45 < DARK + .3):
+                continue                                                 # specks of light under trees, in the 25 cm photo
             groups.append(([(*q[:3], half, *q[4:6]) for q in G], float(np.median([q[6] for q in G]))))
     return groups
 
