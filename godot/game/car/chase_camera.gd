@@ -37,7 +37,7 @@ func follow(car: Transform3D, velocity: Vector3, dt: float, look_back: bool, spa
 	_pitch = lerpf(_pitch, clampf(-asin(clampf(car.basis.z.y, -1, 1)), -0.35, 0.35), 1.0 - exp(-dt * 3.0))
 	var b := Basis(Vector3.UP, _yaw + (PI if look_back else 0.0))
 	var target := car.origin + Vector3(0, 1.15, 0)
-	var dist := 5.0 + speed * 0.018
+	var dist := 5.9 + speed * 0.018
 	var dir := (b * Vector3(0, 0.27 - _pitch * 0.8, 1)).normalized()
 	var at := target + dir * dist
 	if space:

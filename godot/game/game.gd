@@ -2,18 +2,20 @@ class_name Game
 extends Node3D
 ## Puts the map, the car, the camera and the panels together.
 ##
-## Command line (after --): --spawn=<part of the name>  --packages=<folder>  --drive=<seconds> (drives by itself)
+## Command line (after --): --spawn=<part of the name>  --packages=<folder>  --shot=<png> (one picture, then quits)
 
 var world := TicinoWorld.new()
 var car := Car.new()
 var body := CarBody.new()
 var camera := ChaseCamera.new()
 var hud: Hud
+var testing := false                    # the inputs come from a test
 var menu: ControlsMenu
 var _before := Transform3D.IDENTITY      # of the car, one physics step ago
 var _now := Transform3D.IDENTITY
 var _safe := {}                          # the last good place: tile, local position, yaw
 var _safe_in := 0.0
+var _jump := 0                           # counts the jumps
 var _moving := false                     # during a jump
 
 signal ready_to_drive
@@ -51,6 +53,13 @@ func _ready() -> void:
 		return
 	menu.set_spawns(world.index.spawns)
 	jump_to.call_deferred(_find_spawn(option("spawn", "magliaso_paese")))
+	if option("shot") != "":
+		await ready_to_drive
+		await world.load_now(1e9)
+		for i in 5:
+			await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(option("shot"))
+		get_tree().quit()
 
 
 func _find_spawn(part: String) -> Dictionary:
@@ -62,6 +71,8 @@ func _find_spawn(part: String) -> Dictionary:
 
 ## Loads what is round the place and puts the car there.
 func jump_to(place: Dictionary) -> void:
+	_jump += 1
+	var mine := _jump
 	world.clear()
 	WorldOrigin.reset(place.tile)
 	world.focus = place.p
@@ -72,6 +83,8 @@ func jump_to(place: Dictionary) -> void:
 	# the physics server has the new ground from the next step on
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	if mine != _jump:
+		return                              # another jump began meanwhile
 	var at: Vector3 = place.p
 	var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, 3, 0), at - Vector3(0, 30, 0), 1, [car.get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
@@ -100,8 +113,17 @@ func _physics_process(dt: float) -> void:
 	WorldOrigin.follow(_now.origin)
 	# no ground there yet: wait for it instead of falling through
 	car.freeze = not world.ready_at(car.global_position) or menu.visible
-	if not car.freeze:
-		_remember(dt)
+	if car.freeze:
+		return
+	_remember(dt)
+	var t := WorldOrigin.tile_at(_now.origin)
+	if not world.index.tiles.has(t) and not _safe.is_empty():
+		hud.message("Qui finisce la mappa installata.")
+		_safe.yaw += PI
+		jump_to(_safe)
+	elif _now.origin.y < world.lowest_at(_now.origin) - 40.0:
+		hud.message("Sei caduto sotto il terreno: segnala il punto, tile %s." % t)
+		jump_to(_safe)
 
 
 func _remember(dt: float) -> void:
@@ -124,7 +146,7 @@ func _process(dt: float) -> void:
 		world.focus = _now.origin
 	world.velocity = car.linear_velocity
 	hud.update(car, world)
-	if option("drive") == "":
+	if not testing:
 		car.gas = Input.get_action_strength("gas")
 		car.brake = Input.get_action_strength("brake")
 		car.handbrake = Input.get_action_strength("handbrake")

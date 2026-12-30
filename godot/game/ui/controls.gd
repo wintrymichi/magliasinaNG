@@ -116,6 +116,8 @@ static func label(c: String) -> String:
 	match c.left(2):
 		"k:":
 			# the letter printed on the player's own keyboard (QWERTZ in Switzerland)
+			if DisplayServer.get_name() == "headless":
+				return v
 			var k := DisplayServer.keyboard_get_label_from_physical(OS.find_keycode_from_string(v))
 			return OS.get_keycode_string(k) if k != KEY_NONE else v
 		"b:":

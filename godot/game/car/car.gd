@@ -7,6 +7,9 @@ const SUBSTEPS := 4
 const TRAVEL := 0.20
 const WHEELBASE := 2.60
 const TRACK := 1.54
+## Where the rays of a wheel stand, along its rolling direction: the wheel rests on the highest ground under its
+## round shape, so it climbs a kerb over several steps and does not see a crack narrower than itself.
+const FAN: Array[float] = [0.0, 0.11, -0.11, 0.21, -0.21, 0.28]
 const MAX_STEER := 0.61
 const BRAKE_FRONT := 2300.0
 const BRAKE_REAR := 1050.0
@@ -186,12 +189,23 @@ func _suspension(xf: Transform3D, dt: float) -> void:
 		var top := xf.basis * w.hub
 		var reach := TRAVEL + w.radius
 		var q := _rays[i]
-		# from a little above, so that a wheel pressed into the ground still finds it
-		q.from = xf.origin + top - down * 0.25
-		q.to = xf.origin + top + down * reach
-		var hit := space.intersect_ray(q)
+		var ahead := -xf.basis.z.rotated(xf.basis.y, -w.steer)
 		var before := w.length
-		w.contact = not hit.is_empty()
+		var best := INF
+		var hit := {}
+		for d in FAN:
+			if speed < 0.0:
+				d = -d
+			# from a little above, so that a wheel pressed into the ground still finds it
+			q.from = xf.origin + top + ahead * d - down * 0.25
+			q.to = q.from + down * (reach + 0.25)
+			var h := space.intersect_ray(q)
+			if h:
+				var l: float = (h.position - xf.origin - top).dot(down) - sqrt(w.radius * w.radius - d * d)
+				if l < best - (0.0 if d == 0.0 else 0.0005):
+					best = l
+					hit = h
+		w.contact = best <= TRAVEL
 		if not w.contact:
 			w.length = minf(before + 2.0 * dt, TRAVEL)
 			w.compression = TRAVEL - w.length
@@ -200,8 +214,9 @@ func _suspension(xf: Transform3D, dt: float) -> void:
 			w.point = top + down * (w.length + w.radius)
 			continue
 		w.point = hit.position - xf.origin
-		w.normal = hit.normal
-		w.length = clampf((w.point - top).dot(down) - w.radius, -0.25, TRAVEL)
+		# the side of a kerb is not ground to roll on
+		w.normal = hit.normal if hit.normal.dot(xf.basis.y) > 0.6 else xf.basis.y
+		w.length = clampf(best, -0.25, TRAVEL)
 		w.compression = TRAVEL - w.length
 		var rate := clampf((before - w.length) / dt, -4.0, 4.0)
 		var f := w.spring * w.compression + (w.bump if rate > 0.0 else w.rebound) * rate

@@ -15,6 +15,8 @@ const SHIFT_M := 576.0
 
 var tile := Vector2i.ZERO
 var shifts := 0
+## Tests only: never move.
+var pinned := false
 
 
 ## Position in the scene of `local` in tile `t`.
@@ -37,7 +39,7 @@ func reset(t: Vector2i) -> void:
 
 ## Call once per physics step, before anything uses positions, with the car's position. True if the origin moved.
 func follow(p: Vector3) -> bool:
-	if absf(p.x - TILE_M / 2) < SHIFT_M and absf(p.z + TILE_M / 2) < SHIFT_M:
+	if pinned or absf(p.x - TILE_M / 2) < SHIFT_M and absf(p.z + TILE_M / 2) < SHIFT_M:
 		return false
 	var t := tile_at(p)
 	var delta := -to_scene(t)

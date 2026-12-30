@@ -10,6 +10,7 @@ folder into Godot resources and one `<zone>.pck`. Python never writes Godot file
 <zone>/
   manifest.json
   materials.json
+  origins.json              {"textures/<file>" or "mesh/<id>.tdm": where it comes from}
   textures/<name>.(png|jpg|webp)
   terrain/<cx>_<cy>.bin
   tiles/<cx>_<cy>.json
@@ -66,6 +67,8 @@ edit). `"lights"` (street lamps: p, q, range, angle, color, lumens) is written a
 `q` and `s` may be left out (identity). `radius` is BeamNG's, in tiles. `instances` is for whatever repeats (trees, rails,
 lamps): one `MultiMesh` each. `id` is the stable identifier defined by `shared/`.
 
+The group `cover` (verge grass, radius 1, no `ids`) is drawn only to about 60 m and without shadows.
+
 ## mesh/<mesh id>.tdm
 
 `"TDM1"`, uint32 length of the JSON header, the header (UTF-8, padded with spaces so that the data starts at a multiple of 4),
@@ -94,7 +97,8 @@ V = 0 at the top of the image. The game does not flip anything.
 `color` is sRGB and multiplies the texture. `alpha` is `opaque`, `scissor` or `blend`. Normal maps are OpenGL (green up).
 `world_m` is the size in metres of one repeat when the texture is laid from above in the ground plane (terrain layers).
 `decal_order` above 0 is for paint lying on another surface: higher draws over lower. `licence` and `source` are
-required: the pack builder refuses a material without them.
+required: the pack builder refuses a material without them, or one that comes from the game's folders. The complete check
+is `shared/assets/check.py`, which reads `origins.json`.
 
 ## col/c_<i>_<j>.bin
 

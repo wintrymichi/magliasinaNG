@@ -265,11 +265,11 @@ func _details() -> void:
 	_box(Vector3(0.86, 0.055, 0.06), Vector3(0, 0.60, -2.01), _mats.trim)
 	_box(Vector3(0.50, 0.11, 0.02), Vector3(0, 0.485, -2.055), _mats.plate)
 	_box(Vector3(0.50, 0.11, 0.02), Vector3(0, 0.62, 2.012), _mats.plate)
-	_box(Vector3(1.20, 0.14, 0.08), Vector3(0, 0.40, 1.975), _mats.trim)
+	_box(Vector3(1.06, 0.13, 0.06), Vector3(0, 0.44, 1.985), _mats.trim)
 	_box(Vector3(1.04, 0.022, 0.16), Vector3(0, 1.318, 1.44), _mats.paint, Vector3(0.16, 0, 0))   # spoiler
 	for s: float in [-1.0, 1.0]:
 		_box(Vector3(0.27, 0.075, 0.16), Vector3(0.575 * s, 0.632, -1.895), _mats.lamp, Vector3(0.35, -0.50 * s, 0.10 * s))
-		_box(Vector3(0.24, 0.14, 0.12), Vector3(0.62 * s, 0.80, 1.905), brake_lights, Vector3(0, 0.55 * s, 0))
+		_box(Vector3(0.25, 0.13, 0.10), Vector3(0.595 * s, 0.815, 1.957), brake_lights, Vector3(-0.05, 0.42 * s, 0))
 		_box(Vector3(0.17, 0.105, 0.08), Vector3(0.925 * s, 1.02, -0.60), _mats.paint)              # mirrors
 		_box(Vector3(0.145, 0.082, 0.01), Vector3(0.925 * s, 1.02, -0.558), _mats.glass)
 		_box(Vector3(0.10, 0.03, 0.05), Vector3(0.84 * s, 1.0, -0.62), _mats.trim)

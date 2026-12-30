@@ -23,6 +23,10 @@ func _ready() -> void:
 	mid.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(mid)
 	mid.add_child(_panel)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.09, 0.10, 0.12, 0.94)
+	bg.set_corner_radius_all(8)
+	_panel.add_theme_stylebox_override("panel", bg)
 	var margin := MarginContainer.new()
 	for m in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + m, 24)

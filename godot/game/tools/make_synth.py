@@ -158,7 +158,7 @@ def collision_cells(tris_by_type, col_dir):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
-    ap.add_argument("--tile", nargs=2, type=int, default=[18, 7])
+    ap.add_argument("--tile", nargs=2, type=int, default=[60, 60])
     ap.add_argument("--zone", default="synth")
     ap.add_argument("--n", type=int, default=5)
     a = ap.parse_args()

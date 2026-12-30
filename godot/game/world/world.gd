@@ -2,11 +2,12 @@ class_name TicinoWorld
 extends Node3D
 ## Streams the map round a point: terrain, objects and collision, from the zone packages.
 ##
-## Files are read and nodes are put together on worker threads; the main thread only adds what is ready, nearest
-## first, for at most ADD_BUDGET_MS a frame. Every tile is one node, placed from its whole tile coordinates.
+## Resources are read by ResourceLoader's own threads and nodes are put together on worker threads; the main thread only
+## adds what is ready, nearest first, for at most ADD_BUDGET_MS a frame. Nothing calls load() while others load: a
+## load() in a worker or on the main thread can wait for the other one for ever. Every tile is one node, placed from its whole tile coordinates.
 
 const ADD_BUDGET_MS := 3.0
-const MAX_JOBS := 3
+const MAX_JOBS := 4
 ## Distance (m, from the point to the tile) up to which the terrain is drawn with a vertex every 1, 2, 4... samples.
 const LOD_M: Array[float] = [90.0, 300.0, 800.0, 2000.0, 4500.0]
 
@@ -18,18 +19,24 @@ var velocity := Vector3.ZERO
 var loaded := {}                        # String key -> Node
 var _jobs := {}                         # key -> job, asked and not in the scene yet
 var _queue: Array[Dictionary] = []      # wanted and not started, nearest first
+var _reading: Array[Dictionary] = []    # their files are being read
 var _ready_list: Array[Dictionary] = []
 var _lock := Mutex.new()
 var _running := 0
 var _run := 0                            # counts the jumps
 var budget_ms := ADD_BUDGET_MS
-var _shaders := {}                      # zone -> [material parameters]
+var _shaders := {}                      # zone -> {parameter: value} of its terrain
+var _kept: Array[Shader] = []
 var _last_focus := Vector3.INF
 var _last_cell := Vector2i(1 << 30, 0)
 var stats := {"added": 0, "worst_add_ms": 0.0, "worst_kind": ""}
 
 
 func _ready() -> void:
+	# compiled and kept from the start: a worker must never be the first to need them
+	for a in ["opaque", "scissor", "blend"]:
+		for b in ["", "_2s"]:
+			_kept.append(load("res://shaders/world_%s%s.gdshader" % [a, b]))
 	WorldOrigin.shifted.connect(_on_shifted)
 
 
@@ -133,13 +140,46 @@ func _process(_dt: float) -> void:
 	_add_ready(budget_ms)
 
 
+func _files(j: Dictionary) -> PackedStringArray:
+	match j.kind:
+		"terrain":
+			var out := PackedStringArray([index.path(j.zone, "terrain/%d_%d.res" % [j.at.x, j.at.y])])
+			if not _shaders.has(j.zone):
+				out.append(index.path(j.zone, "terrain/layers.res"))
+				for l: Dictionary in index.zones[j.zone].layers:
+					var m := index.path(j.zone, "materials/%s.res" % str(l.material).validate_filename())
+					if not m in out:
+						out.append(m)
+			return out
+		"ground":
+			return [index.path(j.zone, "terrain/%d_%d.res" % [j.at.x, j.at.y])]
+		"objects":
+			return [index.path(j.zone, "tiles/%d_%d_r%d.scn" % [j.at.x, j.at.y, j.r])]
+	return []
+
+
 func _start_jobs() -> void:
-	while _running < MAX_JOBS and not _queue.is_empty():
+	var most := MAX_JOBS if budget_ms <= ADD_BUDGET_MS else 24
+	while _running < most and not _queue.is_empty():
 		var j: Dictionary = _queue.pop_front()
 		_jobs[j.key] = j
 		j.run = _run
 		_running += 1
-		j.shader = _zone_shader(j.zone)
+		j.files = _files(j)
+		for f: String in j.files:
+			ResourceLoader.load_threaded_request(f)
+		_reading.append(j)
+	for j: Dictionary in _reading.duplicate():
+		if Array(j.files).any(func(f: String) -> bool:
+				return ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS):
+			continue
+		_reading.erase(j)
+		j.res = Array(j.files).map(func(f: String) -> Resource: return ResourceLoader.load_threaded_get(f))
+		if j.kind == "terrain":
+			if not _shaders.has(j.zone):
+				_zone_shader(j.zone, j.files, j.res)
+			j.shader = _shaders[j.zone]
+		j.erase("files")
 		WorkerThreadPool.add_task(_work.bind(j))
 
 
@@ -211,21 +251,25 @@ func _work(j: Dictionary) -> void:
 	var node: Node3D = null
 	match j.kind:
 		"terrain":
-			var d: TerrainTileData = load(index.path(j.zone, "terrain/%d_%d.res" % [j.at.x, j.at.y]))
+			var d: TerrainTileData = j.res[0]
 			if d:
 				node = _terrain_node(d, j.shader)
 		"ground":
-			var d: TerrainTileData = load(index.path(j.zone, "terrain/%d_%d.res" % [j.at.x, j.at.y]))
+			var d: TerrainTileData = j.res[0]
 			if d:
 				node = StaticBody3D.new()
 				node.add_child(TerrainMesh.collider(d))
 				node.set_meta("terrain", d)
 		"objects":
-			var ps: PackedScene = load(index.path(j.zone, "tiles/%d_%d_r%d.scn" % [j.at.x, j.at.y, j.r]))
+			var ps: PackedScene = j.res[0]
 			if ps:
 				node = ps.instantiate()
+				for c in node.get_children():
+					if c is InstanceChunk:
+						c.build()
 		"cell":
 			node = _cell_node(FileAccess.get_file_as_bytes(index.path(j.zone, "col/c_%d_%d.bin" % [j.at.x, j.at.y])))
+	j.erase("res")
 	j.node = node
 	_lock.lock()
 	_ready_list.append(j)
@@ -264,9 +308,7 @@ func _cell_node(data: PackedByteArray) -> Node3D:
 
 
 # ---------------------------------------------------------------- terrain look
-func _zone_shader(zone: String) -> Dictionary:
-	if _shaders.has(zone):
-		return _shaders[zone]
+func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	var m: Dictionary = index.zones[zone]
 	var tint := PackedColorArray()
 	var rep := PackedFloat32Array()
@@ -275,16 +317,16 @@ func _zone_shader(zone: String) -> Dictionary:
 	rep.resize(32)
 	rough.resize(32)
 	for i in mini(m.layers.size(), 32):
-		var mat: StandardMaterial3D = load(index.path(zone, "materials/%s.res" % str(m.layers[i].material).validate_filename()))
-		tint[i] = mat.albedo_color
-		rough[i] = mat.roughness
+		var mat: ShaderMaterial = res[files.find(
+				index.path(zone, "materials/%s.res" % str(m.layers[i].material).validate_filename()))]
+		tint[i] = mat.get_shader_parameter("tint")
+		rough[i] = mat.get_shader_parameter("roughness_k")
 		# a whole number of repeats in a tile: no seam and no global coordinate
 		rep[i] = roundf(384.0 / float(m.layers[i].get("world_m", 6.0)))
 	var arr := Texture2DArray.new()
-	arr.create_from_images((load(index.path(zone, "terrain/layers.res")) as TerrainLayers).images)
+	arr.create_from_images((res[1] as TerrainLayers).images)
 	_shaders[zone] = {"albedo": arr, "layer_tint": tint,
 			"layer_repeat": rep, "layer_rough": rough}
-	return _shaders[zone]
 
 
 func _step_for(t: Vector2i) -> int:
@@ -334,3 +376,10 @@ func ground_name(body: Object, point: Vector3) -> String:
 func ready_at(p: Vector3) -> bool:
 	var t := WorldOrigin.tile_at(p)
 	return not index.tiles.has(t) or loaded.has("ground_%d_%d_0" % [t.x, t.y])
+
+
+## The lowest ground of the tile at `p`; far below the map while it is not loaded.
+func lowest_at(p: Vector3) -> float:
+	var t := WorldOrigin.tile_at(p)
+	var n: Node = loaded.get("ground_%d_%d_0" % [t.x, t.y])
+	return (n.get_meta("terrain") as TerrainTileData).low if n and n.has_meta("terrain") else -1000.0

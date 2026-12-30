@@ -8,13 +8,17 @@ extends SceneTree
 
 const FORMAT := 1
 const CHUNK_M := 96.0          # instances are split into squares of this side, so that their detail levels work
+const COVER_CHUNK_M := 32.0
+const COVER_M := 60.0          # BeamNG draws it to 30-50 m
 const LAYER_PX := 1024
-const BUILDER := 3             # raise when the output of this script changes: everything is made again
+const BUILDER := 8             # raise when the output of this script changes: everything is made again
+
+var GAME_FILE := RegEx.create_from_string("(?i)(^|\\s|/)(assets/(materials|meshes)|vehicles|gameengine|levels/(?!ticino/))")
 
 var src := ""
 var dst := ""
 var manifest := {}
-var materials := {}            # name -> StandardMaterial3D
+var materials := {}            # name -> ShaderMaterial
 var mat_defs := {}
 var done := {}                 # file -> hash, of the last run
 var now := {}
@@ -110,12 +114,19 @@ func _check_licences() -> void:
 		var d: Dictionary = mat_defs[n]
 		if str(d.get("licence", "")) == "" or str(d.get("source", "")) == "":
 			errors.append("material %s: no licence or source" % n)
-		elif "beamng" in (str(d.licence) + str(d.source)).to_lower():
+		elif GAME_FILE.search(str(d.source)) or "bcdl" in str(d.licence).to_lower():
 			errors.append("material %s comes from BeamNG: %s" % [n, d.source])
+	# origins.json says where every texture and mesh file comes from; shared/assets/check.py is the full check
+	if FileAccess.file_exists(src + "/origins.json"):
+		var origins := _json(src + "/origins.json")
+		for f: String in origins:
+			if GAME_FILE.search(str(origins[f])):
+				errors.append("%s comes from BeamNG: %s" % [f, origins[f]])
 
 
 # ---------------------------------------------------------------- materials
-func _texture(rel: String, normal := false) -> Texture2D:
+func _texture(rel: String, kind: String) -> Texture2D:
+	var normal := kind == "normal"
 	var file := "textures/" + rel.get_file().get_basename() + ".res"
 	if _stale(file, FileAccess.get_sha256(src + "/" + rel)):
 		var img := Image.load_from_file(src + "/" + rel)
@@ -125,7 +136,8 @@ func _texture(rel: String, normal := false) -> Texture2D:
 		# BC1/BC3/BC5/BC7 want sides that are multiples of 4
 		img.resize(maxi(4, (img.get_width() + 3) / 4 * 4), maxi(4, (img.get_height() + 3) / 4 * 4))
 		img.generate_mipmaps(normal)
-		img.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_NORMAL if normal else Image.COMPRESS_SOURCE_SRGB)
+		img.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_NORMAL if normal else
+				(Image.COMPRESS_SOURCE_GENERIC if kind == "orm" else Image.COMPRESS_SOURCE_SRGB))
 		_save(ImageTexture.create_from_image(img), file)
 	return load(dst + "/" + file)
 
@@ -136,45 +148,28 @@ func _materials() -> void:
 		var tex := {}
 		for k in ["albedo", "normal", "orm"]:
 			if d.get(k):
-				tex[k] = _texture(d[k], k == "normal")
+				tex[k] = _texture(d[k], k)
 		var file := "materials/%s.res" % n.validate_filename()
 		if _stale(file, JSON.stringify(d).sha256_text()):
 			_save(_material(d, tex), file)
 		materials[n] = load(dst + "/" + file)
 
 
-func _material(d: Dictionary, tex: Dictionary) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
+func _material(d: Dictionary, tex: Dictionary) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/world_%s%s.gdshader" % [d.get("alpha", "opaque"), "_2s" if d.get("two_sided", false) else ""])
 	var c: Array = d.get("color", [1, 1, 1, 1])
-	m.albedo_color = Color(c[0], c[1], c[2], c[3])
-	m.albedo_texture = tex.get("albedo")
-	m.roughness = d.get("roughness", 0.9)
-	m.metallic = d.get("metallic", 0.0)
-	m.metallic_specular = 0.4
-	if tex.has("normal"):
-		m.normal_enabled = true
-		m.normal_texture = tex.normal
-	if tex.has("orm"):
-		m.ao_enabled = true
-		m.ao_texture = tex.orm
-		m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-		m.roughness_texture = tex.orm
-		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
-		m.metallic_texture = tex.orm
-		m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
-	match d.get("alpha", "opaque"):
-		"scissor":
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-			m.alpha_scissor_threshold = d.get("cutoff", 0.5)
-		"blend":
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	if d.get("two_sided", false):
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	if d.get("vertex_color", false):
-		m.vertex_color_use_as_albedo = true
-		m.vertex_color_is_srgb = true
 	var uv: Array = d.get("uv_scale", [1, 1])
-	m.uv1_scale = Vector3(uv[0], uv[1], 1)
+	m.set_shader_parameter("tint", Color(c[0], c[1], c[2], c[3]))
+	m.set_shader_parameter("uv_scale", Vector2(uv[0], uv[1]))
+	m.set_shader_parameter("roughness_k", d.get("roughness", 0.9))
+	m.set_shader_parameter("metallic_k", d.get("metallic", 0.0))
+	m.set_shader_parameter("cutoff", d.get("cutoff", 0.5))
+	m.set_shader_parameter("vertex_colour", d.get("vertex_color", false))
+	for k: String in tex:
+		m.set_shader_parameter(k + "_tex", tex[k])
+	m.set_shader_parameter("has_normal", tex.has("normal"))
+	m.set_shader_parameter("has_orm", tex.has("orm"))
 	m.render_priority = int(d.get("decal_order", 0))
 	return m
 
@@ -265,13 +260,23 @@ func _terrain() -> void:
 		key += FileAccess.get_sha256(src + "/" + names[-1]) if names[-1] != "" else "-"
 	if _stale("terrain/layers.res", key.sha256_text()):
 		var imgs: Array[Image] = []
-		var px := LAYER_PX if "".join(names) != "" else 4
+		var px := LAYER_PX if "".join(names) != "" else 512
+		# a layer that has only a colour gets a soft grain of our own, so that the ground is not one flat patch
+		var fnl := FastNoiseLite.new()
+		fnl.frequency = 0.02
+		fnl.fractal_octaves = 6
+		fnl.fractal_gain = 0.75
+		var grain := fnl.get_seamless_image(512, 512)
+		grain.convert(Image.FORMAT_RGB8)
+		for y in 512:
+			for x in 512:
+				grain.set_pixel(x, y, Color.WHITE * clampf(0.93 + (grain.get_pixel(x, y).r - 0.5) * 0.42, 0.0, 1.0))
 		for n in names:
-			var img := Image.create(4, 4, false, Image.FORMAT_RGB8)
-			img.fill(Color.WHITE)
+			var img := grain
 			if n != "":
 				img = Image.load_from_file(src + "/" + n)
 				img.convert(Image.FORMAT_RGB8)
+			img = img.duplicate()
 			img.resize(px, px, Image.INTERPOLATE_LANCZOS)
 			img.generate_mipmaps()
 			img.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_SRGB)
@@ -429,28 +434,34 @@ func _tile_scene(file: String, objects: Array, instances: Array) -> void:
 	for g: Dictionary in instances:
 		var chunks := {}
 		var xf: Array = g.xf
+		var cover: bool = g.group == "cover"         # verge grass: tens of thousands, seen only near
+		var side := COVER_CHUNK_M if cover else CHUNK_M
 		for i in xf.size():
-			var c := Vector2i(floori(xf[i][0] / CHUNK_M), floori(xf[i][2] / CHUNK_M))
+			var c := Vector2i(floori(xf[i][0] / side), floori(xf[i][2] / side))
 			chunks.get_or_add(c, []).append(i)
 		var ends: Array = mesh_ends[g.mesh]
+		if cover:
+			ends = ends.map(func(e: float) -> float: return COVER_M if e == 0.0 else minf(e, COVER_M))
 		for c: Vector2i in chunks:
 			var list: Array = chunks[c]
 			# in the middle of the chunk: the detail levels go by the distance to the node
-			var mid := Vector3((c.x + 0.5) * CHUNK_M, xf[list[0]][1], (c.y + 0.5) * CHUNK_M)
+			var mid := Vector3((c.x + 0.5) * side, xf[list[0]][1], (c.y + 0.5) * side)
 			var ids := PackedStringArray()
 			for l in ends.size():
-				var mm := MultiMesh.new()
-				mm.transform_format = MultiMesh.TRANSFORM_3D
-				mm.mesh = load("%s/mesh/%s_%d.res" % [dst, g.mesh, l])
-				mm.instance_count = list.size()
+				var node := InstanceChunk.new()
+				node.mesh = load("%s/mesh/%s_%d.res" % [dst, g.mesh, l])
+				var buf := PackedFloat32Array()
 				for n in list.size():
 					var v: Array = xf[list[n]]
 					var b := Basis(Quaternion(v[3], v[4], v[5], v[6]).normalized()).scaled(Vector3.ONE * v[7])
-					mm.set_instance_transform(n, Transform3D(b, _v3(v) - mid))
+					var o := _v3(v) - mid
+					buf.append_array([b.x.x, b.y.x, b.z.x, o.x, b.x.y, b.y.y, b.z.y, o.y, b.x.z, b.y.z, b.z.z, o.z])
 					if l == 0 and g.has("ids"):
 						ids.append(g.ids[list[n]])
-				var node := MultiMeshInstance3D.new()
-				node.multimesh = mm
+				node.xf = buf
+				if cover:
+					node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 				node.position = mid
 				_level(node, ends, l)
 				if l == 0:
