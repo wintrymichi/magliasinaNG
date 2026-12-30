@@ -39,6 +39,7 @@ import optimize_level
 import pura_cantonale as pc
 import tilepool
 from config import LEVEL_NAME, PROJECT, ZONE
+from house_photos import MEANS, UV_M
 from level_shapes import plain
 
 GROUP = "house_looks"
@@ -61,6 +62,7 @@ EAVE_DIRT, FOOT_DIRT, SILL_DIRT = 0.9, 0.75, 0.95         # m: heights of the st
 BLANK_MIN, BLANK_HOUSE = 4.0, 45.0       # m of front, m2 of plan: smaller ones stay blank
 BAY = 3.1                       # m of front per window at least
 FREE = (2.4, 3.4)               # m in front of a blank wall that must not be roofed (a neighbour)
+SLABS_ABOVE, GREY = 450.0, 0.15         # m of altitude; saturation: a grey tiled roof up there (or on an old house) is stone slabs
 FRAME, GRANITE = (232, 230, 224), (150, 148, 142)
 OUT = 0.012                     # m: the dirt stands this far in front of the wall
 
@@ -528,11 +530,36 @@ class Ctx:
     pass
 
 
+def slab_roofs(G, near, mats, pos, wtree, lab, house):
+    """{mesh: its triangles of tiles that are stone slabs}: the build knows a roof's colour only, and a grey one became tiles.
+    High up, or on an old house, it is slabs."""
+    out, x = {}, "bld_roof_tegole"
+    for k, (m, (V, N, UV, C, T, M)) in enumerate(G):
+        if id(m) not in near or x not in mats or C is None:
+            continue
+        j = np.flatnonzero(M == mats.index(x))
+        if not len(j):
+            continue
+        P = V[T[j]].astype(float) + pos
+        h = lab[wtree.query(P.mean(1))[1]]
+        tone = C[T[j, 0], :3] * np.array(MEANS["tegole"])
+        s = 1 - tone.min(1) / np.maximum(tone.max(1), 1e-6)
+        keep = []
+        for a in np.unique(h):
+            i, kind = np.flatnonzero(h == a), house.get(a)
+            old = (kind[0] if isinstance(kind, tuple) else kind) == "old"
+            if kind is not None and np.median(s[i]) < GREY and (old or P[i, :, 2].mean() > SLABS_ABOVE):
+                keep.append(j[i])
+        if keep:
+            out[k] = np.concatenate(keep)
+    return out
+
+
 def shape_work(job):
     """(new bytes of a building shape, {tile: Quads}, counts)."""
     X, f, pos = CTX, job[0], np.asarray(job[1], float)
     d = cdae.read(f)
-    rep = dict(houses=0, left=0, rafters=0, boards=0, old=0, trowel=0, fine=0, windows=0)
+    rep = dict(houses=0, left=0, rafters=0, boards=0, old=0, trowel=0, fine=0, windows=0, slabs=0)
     nm = Names(d)
     mats = [plain(x) for x in nm.names]
     near = {id(m) for m in cdae.finest_meshes(d)}
@@ -611,6 +638,7 @@ def shape_work(job):
                 rep["boards"] += int(under.sum())
                 rep["rafters"] += rafters(t[under], tint, q)
             tiles.setdefault((int(c.x // TILE), int(c.y // TILE)), Quads()).merge(q)
+    slabs = slab_roofs(G, near, mats, pos, wtree, lab, house) if len(W) else {}
     # the meshes: materials of the near ones by house, colours everywhere
     of_house = {}
     if len(at):
@@ -623,6 +651,14 @@ def shape_work(job):
             if x in SAME and (M0 == i).any():
                 keep = X.left_at(P[T[M0 == i]].mean(1)) if X.some_left else False
                 M[np.flatnonzero(M0 == i)[~keep if X.some_left else slice(None)]] = nm.number(SURFACES[SAME[x]])
+        if k in slabs:
+            j = slabs[k][M[slabs[k]] == nm.number(SURFACES["tegole"])]
+            M[j] = nm.number(SURFACES["piode"])
+            v = np.unique(T[j])
+            UV[v] *= UV_M["tegole"] / UV_M["piode"]
+            if C is not None:
+                C[v, :3] = np.clip(np.round(C[v, :3] * np.divide(MEANS["tegole"], MEANS["piode"])), 0, 255).astype(np.uint8)
+            rep["slabs"] += len(j)
         wood = np.zeros(len(V), bool)
         for j, h in of_house.get(k, ()):
             s = house.get(h)
