@@ -4,9 +4,10 @@ cannot reach the two sites.
 
     python3 godot/game/audio/source/fetch.py OUT
 
-fetch.json: {"commons_search": ["words"...], "commons": ["File:..."], "bigsoundbank": [505, ...]}. A search only lists what
+fetch.json: {"commons_search": ["words"...], "commons": ["File:..."], "bigsoundbank_search": ["words"...],
+"bigsoundbank": ["car-interior-80km-h-s0505", ...]}. A search only lists what
 it finds (OUT/found.json: title, licence, author, seconds); files are taken only by name. A Commons file is taken only when the
-site's own data give a licence in ALLOWED. OUT/sources.json has author, licence, address and sha256 of every file.
+site's own data give a licence in ALLOWED, a BigSoundBank one only when its page says that it is free. OUT/sources.json has author, licence, address and sha256 of every file.
 """
 import hashlib
 import json
@@ -89,6 +90,9 @@ def main():
 
     for q in want.get("commons_search", []):
         found[q] = commons(generator="search", gsrsearch="filetype:audio " + q, gsrnamespace=6, gsrlimit=50)
+    for q in want.get("bigsoundbank_search", []):
+        page = get("https://bigsoundbank.com/search?" + urllib.parse.urlencode({"q": q})).decode("utf-8", "replace")
+        found["bsb " + q] = sorted(set(re.findall(r"[a-z0-9-]+-s\d{4}(?=\.html)", page)))
     for t in want.get("commons", []):
         rows = commons(titles=t)
         if not rows or not ALLOWED.search(rows[0]["licence"]):
@@ -99,8 +103,13 @@ def main():
         keep(name, get(r["url"]), licence=r["licence"], author=r["author"], page=r["page"], title=r["title"])
     for n in want.get("bigsoundbank", []):
         try:
-            keep(f"bsb_{n:04d}.mp3", get(f"https://bigsoundbank.com/UPLOAD/mp3/{n:04d}.mp3"), licence="CC0 1.0", author="Joseph Sardin (BigSoundBank)",
-                 page=f"https://bigsoundbank.com/search?q={n}", title=f"No. {n}")
+            url = f"https://bigsoundbank.com/{n}.html"
+            page = get(url).decode("utf-8", "replace")
+            if not re.search(r"CC0|royalty[- ]free", page, re.I):
+                bad.append(f"{n}: its page names no free licence")
+                continue
+            keep(n + ".mp3", get(f"https://bigsoundbank.com/UPLOAD/mp3/{n[-4:]}.mp3"), licence="CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+                 author="Joseph Sardin (BigSoundBank)", page=url, title=n)
         except urllib.error.HTTPError as e:
             bad.append(f"bigsoundbank {n}: {e.code}")
     for f, d in (("found.json", found), ("sources.json", sources)):
