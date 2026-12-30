@@ -32,6 +32,9 @@
   height in each when the zone beyond was missing (`Source.terrain`), and `check_package.py` could not take a zone without collision.
 - `check_package.py` stopped seven mountain zones (2 to 3 % of the collision corners not on anything drawn). Almost all were the foot of the vertical
   sides, 0.5 m high, that roads have in the collision only: they are recognised now, and 99.9 % of the corners lie on what is drawn.
+- Beyond the end of the map there are ground blocks in no zone's core, each in the zip of one zone only. Its neighbours did not see them: 19 of 5016
+  tiles differed across a joint in their last row, 1.5 m at the outer end of the map. `fetch_zone.py` asks every zone beside such a block now;
+  the packages of 30.12.2026 still have the old rows.
 - `ti_0_0`, `ti_0_m1`, `ti_m1_0` and `ti_1_0` are to be exported again when their rebuilt sources are ready.
 
 ## Licences and free assets (`shared/asset_map.json`, `shared/assets/`)

@@ -58,16 +58,20 @@ def unpack(path, folder, want=None):
 
 
 def border_blocks(stream, zone):
-    """{zone: [(bx, by)]}: the blocks of the neighbours all round the zone."""
+    """{zone: [(bx, by)]}: the blocks of the neighbours all round the zone; and the set of the blocks that are in no zone's core.
+    Those lie beyond the end of the map, and the zip of any one zone that touches them may hold them: all of these are asked."""
     o, m = stream["origin"], stream["block"] * stream["square"]
     core = {z: [int(round((v - o[k % 2]) / m)) for k, v in enumerate(c)] for z, c in stream["zoneCores"].items()}
     x0, y0, x1, y1 = core[zone]
+    loose = set()
     want, out = [(x, y) for x in range(x0 - 1, x1 + 1) for y in range(y0 - 1, y1 + 1) if not (x0 <= x < x1 and y0 <= y < y1)], {}
     for b in want:
         z = next((z for z, c in core.items() if c[0] <= b[0] < c[2] and c[1] <= b[1] < c[3]), None)
-        if z:
-            out.setdefault(z, []).append(b)
-    return out
+        if not z:
+            loose.add(b)
+        for n in [z] if z else [n for n, c in core.items() if n != zone and c[0] - 1 <= b[0] <= c[2] and c[1] - 1 <= b[1] <= c[3]]:
+            out.setdefault(n, []).append(b)
+    return out, loose
 
 
 def main():
@@ -96,7 +100,7 @@ def main():
             unpack(p, a.folder, far_filter(a.folder, a.far_of) if a.far_of and p.endswith(".zip") and not p.endswith("_1.zip") else None)
     if a.base and a.zone != "base":
         with open(os.path.join(a.base, LEVEL, "stream.json"), encoding="utf-8") as f:
-            border = border_blocks(json.load(f), a.zone)
+            border, loose = border_blocks(json.load(f), a.zone)
 
         def edge(item):
             z, blocks = item
@@ -106,7 +110,8 @@ def main():
                 got = sorted(left & set(zf.namelist()))
                 zipremote.extract(zf, got, a.folder)
                 left -= set(got)
-            return z, len(blocks), sorted(left)
+            sure = set(blocks) - loose
+            return z, len(sure), sorted(left & {LEVEL + "blocks/terrain/t_%d_%d.bin" % b for b in sure})
         with concurrent.futures.ThreadPoolExecutor(3) as pool:
             for z, n, left in pool.map(edge, border.items()):
                 print(f"border: {n - len(left)} of {n} blocks of {z}", *left)
