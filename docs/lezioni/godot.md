@@ -94,6 +94,13 @@
 - A full zone crashed the software renderer in the cloud ("mem is null" with 10 GB free): it maps every small buffer, and
   Linux allows 65,530 maps a process. `sysctl -w vm.max_map_count=1000000` in the container; a real graphics card has no such limit.
 - The lakes ended at 6 tiles while the ground goes to 10: a dry brown bed. Water now has the ground's radius.
+- **PhysicsServer3D called from a worker thread only queues the call**: the main thread does the work later, so building Jolt shapes
+  in a worker (even through a space of our own) wins nothing. The shape is made when the body enters the scene, 10 to 27 ms
+  for a full collision cell. Cells are now cut into bodies of at most 1,200 triangles and a tile's ground into 16
+  height fields, added one at a time within the frame's budget.
+- Letting go of a dictionary with 3,000 dictionaries takes 6 ms: hand it to the next worker task.
+- Measured flying from the Malcantone into Lugano at 180 m a second (cloud, 4 cores): 187 frames of 1,172 took over 6 ms before
+  these changes, 27 of 873 after.
 - A new `class_name` is unknown to `godot res://scene` until `godot --headless --import` has run once ("Could not resolve
   external class member").
 - **`load()` of a shader does not make it on the GPU side; its first user does, and holds the shader's lock while it waits for
