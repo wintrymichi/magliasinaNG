@@ -18,7 +18,9 @@ What it leaves alone: the houses made by hand (case_auto.skip_regions: luoghi_ti
 in groups of their own anyway), everything inside the Malcantone level (area.malcantone()), and the houses of citta.py (their own
 group, walls and tones). Walls, roofs, collision shapes and the numbers of triangles of the building shapes stay as they are.
 
-New pieces: MissionGroup/buildings/house_looks, a shape per TILE m, drawn up to DRAW m, no collision.
+New pieces: MissionGroup/buildings/house_looks, a shape per TILE m, drawn up to DRAW m, no collision. The second uv of
+every vertex is the mark of its house: the house's plan centre in metres from the shape's origin (east, north), the same
+for all its pieces, so a game that breaks one house can hide them.
 
 A finish step for the Ticino zones, after compile_shapes and citta: it reads and writes .cdae only, so it runs on a finished zone
 too (zone_patch.yml). Not idempotent: it refuses a level that has its group.
@@ -200,35 +202,36 @@ def _file(level, shape):
 
 # ------------------------------------------------------------------ new pieces
 class Quads:
-    """Quads by material: corners counter-clockwise seen from their normal."""
+    """Quads by material: corners counter-clockwise seen from their normal. mark: the plan centre of the house they hang on."""
 
-    def __init__(self):
-        self.q = {}
+    def __init__(self, mark=(0.0, 0.0)):
+        self.q, self.mark = {}, mark
 
     def add(self, mat, P, uv, c=(255, 255, 255, 255)):
-        self.q.setdefault(mat, []).append((np.asarray(P, float), np.asarray(uv, float), c))
+        self.q.setdefault(mat, []).append((np.asarray(P, float), np.asarray(uv, float), c, self.mark))
 
     def merge(self, other):
         for k, v in other.q.items():
             self.q.setdefault(k, []).extend(v)
 
     def arrays(self, origin, mats, only=None):
-        P, U, C, N, TM = [], [], [], [], []
+        P, U, H, C, N, TM = [], [], [], [], [], []
         for i, m in enumerate(mats):
             if only is not None and not only(m):
                 continue
-            for q, uv, c in self.q.get(m, ()):
+            for q, uv, c, mark in self.q.get(m, ()):
                 n = np.cross(q[1] - q[0], q[2] - q[0])
                 ln = np.linalg.norm(n)
                 if ln < 1e-9:
                     continue
                 P.append(q - origin), U.append(uv), C.append([c] * 4), N.append([n / ln] * 4), TM.append(i)
+                H.append([(mark[0] - origin[0], 1.0 - (mark[1] - origin[1]))] * 4)          # (cdae stores 1 - v)
         if not P:
             return None
         k = len(P)
         T = (np.arange(k)[:, None, None] * 4 + np.array([[0, 1, 2], [0, 2, 3]])[None]).reshape(-1, 3)
         return dict(positions=np.concatenate(P), tris=T, tri_materials=np.repeat(TM, 2), uvs=np.concatenate(U),
-                    normals=np.concatenate(N), colors=np.concatenate(C).astype(np.uint8))
+                    uvs2=np.concatenate(H), normals=np.concatenate(N), colors=np.concatenate(C).astype(np.uint8))
 
 
 def rafters(tris, tint, out):
@@ -589,7 +592,7 @@ def shape_work(job):
                     "shed": "old" if u < 0.4 else "trowel"}[age]
             house[h] = kind
             rep[kind] += 1
-            q = Quads()
+            q = Quads((round(c.x * 4) / 4, round(c.y * 4) / 4))
             n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
             ln = np.linalg.norm(n, axis=1)
             n = n / np.maximum(ln, 1e-9)[:, None]

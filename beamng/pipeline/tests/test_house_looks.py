@@ -5,6 +5,7 @@ import uuid
 
 import numpy as np
 
+import cdae
 import house_looks as hl
 import house_photos
 
@@ -57,3 +58,17 @@ def test_every_picture_is_in_the_repository():
 def test_a_level_that_has_it_is_left_alone(tmp_path):
     os.makedirs(os.path.join(tmp_path, "levels", hl.LEVEL_NAME, *hl.D.split("/")))
     assert hl.house_looks_step(str(tmp_path)) == 0
+
+
+def test_every_piece_carries_the_mark_of_its_house():
+    square = [(0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1)]
+    uv = [(0, 0), (1, 0), (1, 1), (0, 1)]
+    all_q = hl.Quads()
+    for mark, z in (((70.25, 40.5), 0.0), ((90.0, 10.0), 5.0)):
+        q = hl.Quads(mark)
+        q.add("m", np.array(square) + [mark[0], mark[1], z], uv)
+        all_q.merge(q)
+    d = cdae.decode(cdae.encode_details([(50, all_q.arrays(np.array([64.0, 64.0, 0.0]), ["m"]))], ["m"]))
+    a = cdae.mesh_arrays(cdae.finest_meshes(d)[0])
+    low = a["verts"][:, 2] < 2
+    assert np.allclose(a["tverts2"][low], (6.25, -23.5)) and np.allclose(a["tverts2"][~low], (26.0, -54.0))
