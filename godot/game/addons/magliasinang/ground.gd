@@ -14,6 +14,7 @@ const STEP := 1.5
 
 var _tex: ImageTexture
 var _nor: ImageTexture
+var _roads := PackedByteArray()          ## 1: a sample that carries a road or a pavement
 
 
 func setup(dir: String, tile: String, layers: Array) -> void:
@@ -157,6 +158,53 @@ func hit(from: Vector3, dir: Vector3) -> Variant:
 	return null
 
 
+## The samples a road stands on. A road is a surface of its own a little over the ground: ground raised there comes through
+## the asphalt (seen in BeamNG on 2026-12-30: grass on half of a road beside a raised meadow), so the brush leaves them alone.
+func roads() -> PackedByteArray:
+	if _roads.size() == N * N:
+		return _roads
+	_roads.resize(N * N)
+	var fixed := get_parent().get_node_or_null("Fissi_della_pipeline") if get_parent() else null
+	for n: Node in (fixed.get_children() if fixed else []):
+		var id := str(n.get_meta("mng_id", ""))
+		if n is MeshInstance3D and n.mesh and ("/roads/road_m" in id or "/roads/sidewalks" in id):
+			var f: PackedVector3Array = n.mesh.get_faces()
+			for k in range(0, f.size(), 3):
+				_road(n.transform * f[k], n.transform * f[k + 1], n.transform * f[k + 2])
+	return _roads
+
+
+## Every cell a triangle passes over, looked at every half cell, with its four corners.
+func _road(a: Vector3, b: Vector3, c: Vector3) -> void:
+	if maxf(a.x, maxf(b.x, c.x)) < 0 or minf(a.x, minf(b.x, c.x)) > 384 or minf(a.z, minf(b.z, c.z)) > 0 or maxf(a.z, maxf(b.z, c.z)) < -384:
+		return
+	var n := ceili(maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a))) / (STEP / 2)) + 1
+	for u in n + 1:
+		for v in n + 1 - u:
+			var p := a + (b - a) * (float(u) / n) + (c - a) * (float(v) / n)
+			var i := floori(p.x / STEP)
+			var j := floori(-p.z / STEP)
+			if i >= 0 and j >= 0 and i < N - 1 and j < N - 1:
+				var k := j * N + i
+				_roads[k] = 1
+				_roads[k + 1] = 1
+				_roads[k + N] = 1
+				_roads[k + N + 1] = 1
+
+
+## How far the lowest ground under a box lies below its foot (positive: it hangs), and the highest above it.
+func under(box: AABB) -> Vector2:
+	var lo := INF
+	var hi := -INF
+	for v in 9:
+		for u in 9:
+			var h := height_at(box.position.x + box.size.x * u / 8.0, -(box.position.z + box.size.z * v / 8.0))
+			if not is_nan(h):
+				lo = minf(lo, h)
+				hi = maxf(hi, h)
+	return Vector2.ZERO if lo == INF else Vector2(box.position.y - lo, hi - box.position.y)
+
+
 enum Mode { RAISE, LOWER, FLATTEN, SMOOTH }
 
 
@@ -166,12 +214,16 @@ func brush(at: Vector3, radius: float, metres: float, mode: Mode, from: PackedFl
 	var out := now.duplicate()
 	var level := height_at(clampf(at.x, 0, 384), clampf(-at.z, 0, 384)) if not done.has("level") else float(done.level)
 	done.level = level
+	var road := roads()
 	for j in range(maxi(0, ceili((-at.z - radius) / STEP)), mini(N - 1, floori((-at.z + radius) / STEP)) + 1):
 		for i in range(maxi(0, ceili((at.x - radius) / STEP)), mini(N - 1, floori((at.x + radius) / STEP)) + 1):
 			var d := Vector2(i * STEP - at.x, j * STEP + at.z).length()
 			if d > radius:
 				continue
 			var k := j * N + i
+			if road[k]:
+				done.road = true
+				continue
 			var w := 1.0 - smoothstep(radius * 0.6, radius, d)
 			if w <= done.get(k, 0.0):
 				continue

@@ -4,6 +4,7 @@ class_name MngTile
 ## in it as the draft that shared/sync.py from-godot reads (shared/draft.py describes it).
 
 const MOVED := 0.002
+const HANGS := 0.3                    ## metres a new house may hang or be buried before the panel tells
 
 
 static func json(path: String) -> Dictionary:
@@ -107,6 +108,35 @@ static func add_house(root: Node3D, path: String, at: Vector3) -> Node3D:
 		c.owner = root
 	n.set_meta("_edit_group_", true)
 	return n
+
+
+## What to know about a new house on a slope, or "".
+static func house_stands(root: Node3D, n: Node3D) -> String:
+	var g := root.get_node_or_null("Terreno")
+	if g is not MngGround:
+		return ""
+	var box := AABB()
+	for c in _all(n):
+		if c is MeshInstance3D and c.mesh:
+			var b: AABB = _in_tile(root, c) * c.mesh.get_aabb()
+			box = b if box.size == Vector3.ZERO else box.merge(b)
+	var u: Vector2 = g.under(box)
+	var t: Array[String] = []
+	if u.x > HANGS:
+		t.append("resta sospesa fino a %s m a valle" % ("%.1f" % u.x).replace(".", ","))
+	if u.y > HANGS:
+		t.append("è interrata fino a %s m a monte" % ("%.1f" % u.y).replace(".", ","))
+	return "" if t.is_empty() else "La casa %s: spiana il terreno, abbassala o dalle uno zoccolo più alto." % " ed ".join(t)
+
+
+static func houses(root: Node3D) -> Array[String]:
+	var out: Array[String] = []
+	for n in _all(root):
+		if n is Node3D and n.has_meta("mng_model"):
+			var t := house_stands(root, n)
+			if t != "":
+				out.append(t)
+	return out
 
 
 ## In the editor a model read from a file has ImporterMeshInstance3D nodes, which are not drawn.

@@ -50,6 +50,8 @@ files for BeamNG go, the free assets, a Python with numpy). They stay in `user:/
 
 1. Choose a tile and press **Apri**. Every tree, lamp and bench is a node: move, turn, scale, delete (Canc), copy (Ctrl+D) with Godot's own tools,
    undo included. The panel adds what Godot lacks: new things, replacement, a house from a `.glb`, the ground brush, notes.
+   The brush leaves the ground under roads and pavements alone (it would come through the asphalt), and a new house that hangs or is buried
+   by more than 30 cm is told, when it is selected and before sending.
 2. A piece the pipeline made (houses merged by the block, roads, walls) goes back to its place when it is dragged, and the panel says why.
 3. **Invia modifiche** lists what changed; *Procedi* saves it in `shared/edits`, writes the files for BeamNG and brings the package up to date.
    **Aggiorna** lists the tiles the map changed; *Procedi* makes them again. **Controlla** compares the two maps and writes nothing.
@@ -145,4 +147,3 @@ Roads are changed in the pipeline, because the ground, walls, paint and traffic 
 
 - The far view (`farlod`, `farbld`, `fartrees`, in the base) is not made again after an edit.
 - The index of the houses. Neighbouring tiles are not shown beside an opened one.
-- Trying the overlay in BeamNG itself.

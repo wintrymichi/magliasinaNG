@@ -74,3 +74,5 @@ func _touch(g: MngGround, cam: Camera3D, at: Vector2) -> void:
 	var p: Variant = g.hit(cam.project_ray_origin(at), cam.project_ray_normal(at))
 	if p != null:
 		g.set_heights(g.brush(p, dock.radius.value, dock.metres.value, dock.mode.selected, _from, _done))
+		if _done.get("road", false):
+			dock.say("Il pennello non tocca il terreno sotto strade e marciapiedi: l'erba uscirebbe dall'asfalto.")

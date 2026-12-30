@@ -322,6 +322,8 @@ func send() -> void:
 			t += "\nNon si può cambiare, torna com'era: " + MngTile.asset_name(n[1])
 		else:
 			t += "\nMateriale della casa: %s diventa %s" % Array(str(n[1]).split("="))
+	for h in MngTile.houses(tile_root()):
+		t += "\nAttenzione: " + h
 	_done(t, _send_now if not r.edits.is_empty() else Callable())
 
 
@@ -461,6 +463,8 @@ func selected(nodes: Array) -> void:
 			about.text = MngTile.why_not(id)
 	elif n is MngGround:
 		about.text = "Il terreno: si cambia con Modella con il mouse, qui sotto."
+	elif n.has_meta("mng_model") and tile_root():
+		about.text = "Casa nuova: si può spostare, girare e togliere. " + MngTile.house_stands(tile_root(), n)
 	else:
 		about.text = str(n.name)
 
