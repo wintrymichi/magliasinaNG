@@ -96,3 +96,4 @@
 2026-12-29T07:42:47Z five zones without the ledge at a side road of a bridge (mouth_ramps), no base
 2026-12-29T15:06:42Z Lugano with lugano_corsie, and the base (takes mouth_ramps of five zones too)
 2026-12-30T15:07:55Z only the base: traffic round the car (ai/cells), multiplayer
+2026-12-30T17:04:36Z only the base: 12 to 20 traffic cars, traffic beside BeamMP
