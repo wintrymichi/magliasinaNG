@@ -3966,3 +3966,29 @@ michi: "poter trasportarti dove vuoi, non solo nei landmark". A click on the bar
   (`magliaso/traffico.lua`) took every car of the game's traffic list that is AI, and nothing there told another player's car
   apart: it could have been teleported on this PC. `othersCar` leaves them out. `map.reset` in a session is local (roads of this
   game only) and does not pause.
+
+## Via Zurigo at Lugano and its tunnel by hand (`via_zurigo*.py`, 2026-12-30; renders and measures, not seen in the game)
+
+82 houses, the street's things and the road tunnel under the station in ti_1_0. On a finished zone: `swap_buildings.py ROOT --steps via_zurigo via_zurigo_tunnel`,
+about 3 min (before `citta`). Photos: docs/via_zurigo_foto.md.
+
+- **OpenStreetMap outlines up to 5 m off the roofs of the survey**: ten houses (4, 6, 9, 10, 13, 22, 23, 25, 40, 66), some with a corner on the carriageway. Lay the
+  outlines over the surface model and over the road mesh before drawing. The outlines were moved by hand; the old ones stay in `MOVED`, or parts of the old
+  houses stay beside the new ones. luoghi_ticino.json holds old and new together, so that `citta` leaves both alone.
+- **The terrain is no floor beside a road on a slope**: it lies up to 4 m under the pavement (retaining walls). Railings, boards and posts take their height from the
+  road and pavement meshes (`via_zurigo_kit.Floors`), measured at each run: the zone was being built again with other heights in the same evening. The heights in
+  the tables only say which of two surfaces is meant.
+- **The tube of the step `tunnels` is a box 4.7 m high; the real one is a vault of 6.5 m.** Its road, pavements, paint and lights stay, the rest is made again. What came
+  through the new vault at first:
+  1. the old rim (`mp_steep_bank`): slivers up to 8 m long with their centre outside the tube. A test on centres misses them: `banks()` looks at 45 points of each
+     (`rewrite_dae(..., corners=True)`).
+  2. squares of the ground behind the mouths that were outside the box but inside the vault: `open_ground` makes them holes, `lid` closes the top above them.
+  3. a green post in the carriageway that was not there: perf_view drew the skirt of a terrain block along a hole. Mended in perf_view.
+- Mistakes on the way: (1) a cornice at the height of the gable's top hung in the air at the eaves (church, 96): take the roof's height at the corner. (2) Corner stones over a
+  lower wing stood free (35): only where the wall is. (3) The survey's own tower inside the new one (89): cut the roof triangles above the eaves. (4) Renders taken
+  while the swap still ran showed a level without roads: wait for "level changed" in the log. (5) Two names cut off at the edge of their picture ("HOTEL
+  ZURIGHETTO", "GARAGE SCARAMUCCIA"): found by the test, not in the renders.
+- A petrol price pillar stood in the exit lane of the station: no render showed it as a fault. `drive_check` on the whole zone runs out of memory beside other work
+  (8 GB): run its `check` with `stations` filtered to the roads of the place, 40 s, before and after, and compare.
+- The swap prints "level changed" and goes on with `citta` for two minutes: wait for the end of the process. (Two of them and a drive_check together: out of memory.)
+- `Floors` reads both `.dae` (build, stand-ins of a swap) and `.cdae` (a finished level); without a surface within 1 m the table's height holds.
