@@ -54,3 +54,6 @@ The map is free for non-commercial use under [CC BY-NC 4.0](https://creativecomm
 - © ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0 (land
   cover beyond the border, `beamng/pipeline/download_worldcover.py`).
 - Billboard positions: Mapillary map features (https://www.mapillary.com).
+- House colours, wall materials and guard rails of the Malcantone, where measured in photos: street photos by Mapillary contributors
+  (https://www.mapillary.com) and Panoramax contributors (https://panoramax.fr), CC BY-SA 4.0. Only colours, materials and positions are kept, no picture
+  is in the game.
