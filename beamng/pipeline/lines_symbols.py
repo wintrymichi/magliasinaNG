@@ -31,7 +31,9 @@ def _with_branch(branch):
 ARROWS = {"straight": S, "left": LEFT, "right": _mirror(LEFT), "straight_left": _with_branch(BRANCH), "straight_right": _with_branch(_mirror(BRANCH))}
 _B = [((4.1, .31), (4.75, .21)), ((4.1, -.31), (4.75, -.21))]
 _L = [((3.9, .53), (4.7, .53)), ((5.25, -.17), (5.5, .02))]
-BARBS = {"straight": _B, "straight_left": _B, "straight_right": _B, "left": _L, "right": [_mirror(q) for q in _L]}
+LONG = (1.3, 1.6)                    # the arrow of motorways: 8 m long, with a broader head; looked for in the 25 cm photo only
+ARROWS["long"] = [(u * LONG[0], v * LONG[1]) for u, v in S]
+BARBS = {"long": [tuple((u * LONG[0], v * LONG[1]) for u, v in q) for q in _B], "straight": _B, "straight_left": _B, "straight_right": _B, "left": _L, "right": [_mirror(q) for q in _L]}
 # give-way sign 6.14: outline, the tip towards the driver who comes (here: tail), 3.65 m long and 1.22 m wide; as two halves
 GIVE_L, GIVE_W = 3.65, 1.22
 _HALF = [(0, 0), (GIVE_L, GIVE_W / 2), (GIVE_L, 0), (3.02, 0), (3.02, .32), (1.06, 0)]
@@ -39,7 +41,8 @@ GIVE = [_HALF, _mirror(_HALF)]
 TOOTH = (.5, .65)                    # base, height of a give-way tooth
 BAR = .5                             # m, stop line and bars of a hatched area
 SCALES = (.82, .92, 1.0, 1.08)       # 5 m arrows in towns, 6 and 7 m ones on faster roads
-FIT, HEAD = {"straight": .86, "left": .82, "right": .82, "straight_left": .79, "straight_right": .79}, .70                 # correlation with the photo: of the whole arrow, and of its head alone
+FIT, HEAD = {"straight": .86, "long": .86, "left": .82, "right": .82, "straight_left": .79, "straight_right": .79}, .70                 # correlation with the photo: of the whole arrow, and of its head alone
+SURE = .90, .06                      # in the photo of 25 cm: of the whole arrow, and how much better than the best dash
 DARK = 3.9                           # log brightness of asphalt in the shade: its noise looks like paint
 SHARP, COARSE = .07, .17             # m the photo blurs, of 10 cm and of 25 cm (lines_photo.is_soft)
 LEAST = .10                          # log contrast of paint to the asphalt beside it
@@ -196,10 +199,12 @@ def _strips(field, X, T, half, step=2 * PX):
     return d, P, D, t
 
 
-def _coarse():
+def _coarse(soft):
     """[(kind, scale, turn against the road, picture at 0.2 m, where the tail lies in it)]"""
     out = []
     for kind, P in ARROWS.items():
+        if kind == "long" and not soft:
+            continue
         for sc, turn in [(s, 0) for s in SCALES] + [(.92, -13), (.92, 13)]:
             for back in (0, 180):
                 a = math.radians(turn + back)
@@ -212,10 +217,10 @@ def _coarse():
 
 def arrows(field, axes, half=2.0):
     """[(kind, scale, x, y, heading, score, yellow)]"""
-    bank, cand = _coarse(), []
+    bank, cand = _coarse(field.cv.soft.any()), []
     plain = [cv2.resize(Shape([[(3 - n / 2, -.08), (3 + n / 2, -.08), (3 + n / 2, .08), (3 - n / 2, .08)], [(0, 0)] * 3, [(6.2, 0)] * 3], margin=.6, blur=.1).im,
                         None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA) for n in (3, 6, 12)]
-    look = {b: {(k, s): Shape([P], scale=s, blur=b) for k, P in ARROWS.items() for s in SCALES} for b in ((SHARP, COARSE) if field.cv.soft.any() else (SHARP,))}
+    look = {b: {(k, s): Shape([P], scale=s, blur=b) for k, P in ARROWS.items() if k != "long" or b == COARSE for s in SCALES} for b in ((SHARP, COARSE) if field.cv.soft.any() else (SHARP,))}
     for X, T, hw in _pieces(axes, field.cv):
         r = _strips(field, X, T, float(hw.max()) + half)
         if r is None or r[0].shape[1] < 40 or (r[0] > .1).sum() < 20:
@@ -259,6 +264,7 @@ def arrows(field, axes, half=2.0):
             continue
         done = np.vstack([done, [mx, my, h, .5 ** 2]])                      # looked at, this way round
         b = COARSE if field.cv.blur([mx], [my]) else SHARP
+        kind = "straight" if kind == "long" and b == SHARP else kind
         r = _arrow(field, look[b], x, y, h, sc, kind, b)
         if r:
             mx, my = r[2] + 3 * math.cos(r[4]), r[3] + 3 * math.sin(r[4])
@@ -266,6 +272,18 @@ def arrows(field, axes, half=2.0):
                 out.append(r)
                 done = np.vstack([done, [mx, my, np.nan, 2.2 ** 2]])            # taken
     return out
+
+
+def _as_dash(sh, e):
+    """How well the best dash fits what an arrow (Shape sh, contrast e at its points) was read in: of any width up to the blurred ones
+    of the 25 cm photo, ending where it likes."""
+    soft, top, best = lambda d: np.clip(d / .35 + .5, 0, 1), float(sh.u.max()), -1.0
+    U = [soft(sh.u - a) * soft(b - sh.u) for a in (-1, 0, 1, 2) for b in (top + 1, top - .6, top - 1.6, top - 2.6)]
+    for w in (.15, .3, .45):
+        for o in (-.2, -.1, 0, .1, .2):
+            V = soft(w / 2 - np.abs(sh.v - o))
+            best = max(best, max(ncc(e, u * V) for u in U))
+    return best
 
 
 def _arrow(field, shapes, x, y, h, sc, kind, blur=SHARP):
@@ -279,7 +297,7 @@ def _arrow(field, shapes, x, y, h, sc, kind, blur=SHARP):
     if v < ncc(p.shape(sh, x, y, h), line(sh)) + .02:
         return None
     best = {}
-    for o in ARROWS:
+    for o in {k for k, _ in shapes}:
         best[o] = max((p.fit(shapes[o, s], x, y, h, (.1, .05)) + (s,) for s in SCALES if abs(s - sc) < .12), key=lambda r: r[0])
     kind = max(best, key=lambda k: best[k][0])
     r = best[kind]
@@ -293,9 +311,11 @@ def _arrow(field, shapes, x, y, h, sc, kind, blur=SHARP):
         if done is None or q[0] > done[0]:
             done = q + (r[4] + f, sh)
     v, x, y, a, sc, sh = done
-    if v < FIT[kind]:
+    if v < (FIT[kind] if blur == SHARP else SURE[0]):
         return None
     e = p.shape(sh, x, y, a)
+    if blur != SHARP and v < _as_dash(sh, e) + SURE[1]:
+        return None
     head = sh.u > 3.7 * sc
     on, off = sh.t > (.8 if blur == SHARP else .3), sh.t < .05
     color = Patch.at(p, x + sh.u[on] * math.cos(a) - sh.v[on] * math.sin(a), y + sh.u[on] * math.sin(a) + sh.v[on] * math.cos(a), p.k)

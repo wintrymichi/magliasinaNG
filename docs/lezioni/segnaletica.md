@@ -232,6 +232,12 @@ Third reading (2026-12-30), after a look at 139 places of the second one with th
 - `sane`: a sign gantry over a motorway is no stop line (the lines run on under it), a stop line does not lie along the road, an arrow does not
   stand between two lines 2 m apart.
 - `painted` sorted (from, to, None or pattern): two equal pieces stop it (ti_1_4, one zone of 88). Sort by the numbers only.
+- The third reading had 2,400 km of paint but 3 of 4 arrows of the north were false: in the 25 cm photo a dash of 6 m correlates with a blurred
+  arrow by .87 (.90 at most) and passed the .86 made for the sharp photo; every such arrow also took its dash out of the lane line. In
+  that photo an arrow needs .90 and .06 more than the best plain dash of any width (`SURE`, `_as_dash`). The true ones lost by that were
+  motorway arrows, 8 m long with a broad head: shape `long`. After a change that lets more through, count every kind per zone against the
+  reading before and look at a sample of the kind that grew (arrows 34 -> 410 in ti_1_4), not only at the lines one wanted.
+- A helper was called `_bar`, a name the file had 500 lines below: the later one wins without a word. `grep "def name"` first.
 - Words: the five worst were false (CHUR in a shadow, PURA on a zebra, NORD on a verge, MANNO on chevrons, BODIO for D'ORO). Not in deep shade,
   not on the coarse photo, not beside yellow bars.
 
