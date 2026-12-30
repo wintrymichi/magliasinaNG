@@ -189,3 +189,6 @@
   it shows what the export left out. The engine library is only for Windows there, so "bin/engine_sim is not there" is right.
 - The loading screen switches 3D on again when it goes: set `disable_3d` after `ready_to_drive`, or the rest loads at the software
   renderer's speed (377 of 880 pieces in 177 s against all in 33 s).
+- The start video (1920x1080, 60 fps, 6.4 s) plays in time in Godot 4.8 even without a graphics card, with its sound at the
+  level of the file (checked with `--write-movie`), and its last picture lies on the sign of the loading screen to the pixel.
+  It is in git (15 MB): change it rarely, every version stays in the history.

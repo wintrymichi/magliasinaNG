@@ -1,4 +1,4 @@
-"""Draws the logo of Ticino Drive: the direction sign, the square mark and the boot picture.
+"""Draws the logo of Ticino Drive: the direction sign and the square mark.
 
     python godot/game/tools/make_logo.py [<out folder>]      (needs fonttools, brotli; the PNGs need playwright's chromium)
 
@@ -84,15 +84,6 @@ def mark():
     return svg(s, s, body)
 
 
-def boot(sign_svg):
-    """The first picture, before anything of the game runs: the sign on the dark ground of the loading screen."""
-    w = int(sign_svg.split('width="')[1].split('"')[0])
-    k = 760 / w
-    inner = sign_svg.split(">", 1)[1].rsplit("</svg>", 1)[0]
-    return svg(1920, 1080, f'<rect width="1920" height="1080" fill="#101a22"/>'
-               f'<g transform="translate({960 - 380} {540 - 150 * k}) scale({k})">{inner}</g>')
-
-
 def png(jobs):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
@@ -111,7 +102,7 @@ if __name__ == "__main__":
     (out / "logo_sign.svg").write_text(s)
     (out / "logo_mark.svg").write_text(m)
     w, h = (int(s.split(f'{a}="')[1].split('"')[0]) for a in ("width", "height"))
-    png([(m, 512, 512, out / "icon_512.png"), (s, w, h, out / "logo_sign.png"), (m, 256, 256, out / "icon.png"), (boot(s), 1920, 1080, out / "boot.png")])
+    png([(m, 512, 512, out / "icon_512.png"), (s, w, h, out / "logo_sign.png"), (m, 256, 256, out / "icon.png")])
     from PIL import Image
     big = Image.open(out / "icon_512.png")
     big.save(out / "icon.ico", sizes=[(k, k) for k in (16, 24, 32, 48, 64, 128, 256)])

@@ -1,7 +1,7 @@
 class_name LoadingScreen
 extends CanvasLayer
 ## The screen while a place is loaded, at the start and when one is chosen in the menu. The sign stands exactly where the
-## boot picture (brand/boot.png) has it, so the game seems to start in one go. Never shown while driving.
+## video at the start leaves it, so the game seems to start in one go. Never shown while driving.
 
 const TIPS := [
 	["camera", "%s cambia visuale."],

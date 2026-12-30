@@ -30,7 +30,7 @@ func _run() -> void:
 	if mode == "none":
 		_ok("no video: the start as it was", g.intro == null and g.loading.visible)
 	else:
-		_ok("the boot picture stands until the video plays", g.intro != null and not g.intro._player.visible)
+		_ok("the ground stands until the video plays", g.intro != null and not g.intro._player.visible)
 		while is_instance_valid(g.intro) and not g.intro._player.visible:
 			await get_tree().process_frame
 		var intro := g.intro

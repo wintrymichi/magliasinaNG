@@ -8,6 +8,7 @@ const OPTIONS := {
 	"window": ["Schermo", ["In finestra", "Intero"], 0],
 	"vsync": ["Sincronia verticale", ["No", "Sì"], 1],
 	"fps": ["Limite di fotogrammi", ["Nessuno", "30", "60", "120", "144"], 0],
+	"intro": ["Video all'avvio", ["No", "Sì"], 1],
 }
 const FPS := [0, 30, 60, 120, 144]
 
