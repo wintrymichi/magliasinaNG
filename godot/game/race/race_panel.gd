@@ -116,7 +116,7 @@ func _ready() -> void:
 	gap_card.add_child(_gap)
 	_middle(_flash, 214)
 	_middle(_bend, 84)
-	_middle(_lamps, 190)
+	_middle(_lamps, 40)
 	_flash.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for l: Label in [_flash]:
 		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))

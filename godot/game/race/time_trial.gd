@@ -273,7 +273,7 @@ func _process(dt: float) -> void:
 	if ghost and state in [LIGHTS, RUN]:
 		# the player's car is drawn between the last two steps, and so is the ghost
 		var t := time - (1.0 - Engine.get_physics_interpolation_fraction()) / Engine.physics_ticks_per_second
-		ghost.show_at(maxf(t + penalty, 0.0) if state == RUN else 0.0)
+		ghost.show_at(maxf(t + penalty, 0.0) if state == RUN else 0.0, game.body.global_position)
 	panel.update(self, dt)
 
 

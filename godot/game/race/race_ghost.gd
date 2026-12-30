@@ -64,7 +64,7 @@ class Tape:
 
 var tape: Tape
 var _body: Node3D
-var _name := UiTheme.font(700)
+var _paint := ShaderMaterial.new()
 
 
 func _init(t: Tape) -> void:
@@ -78,9 +78,8 @@ func _init(t: Tape) -> void:
 		b.call("fit", spec)
 	_body = b
 	add_child(b)
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/ghost.gdshader")
-	_dress(b, m)
+	_paint.shader = preload("res://shaders/ghost.gdshader")
+	_dress(b, _paint)
 
 
 func _dress(n: Node, m: Material) -> void:
@@ -94,8 +93,11 @@ func _dress(n: Node, m: Material) -> void:
 		_dress(c, m)
 
 
-func show_at(t: float) -> void:
+## `car`: where the player is, whose car it does not hide.
+func show_at(t: float, car: Vector3) -> void:
 	var x := tape.at(t)
 	x.origin = WorldOrigin.to_scene(tape.tile) + x.origin
 	global_transform = x
-	visible = t < tape.time
+	var there := smoothstep(2.0, 5.5, x.origin.distance_to(car))
+	_paint.set_shader_parameter("there", there)
+	visible = t < tape.time and there > 0.0
