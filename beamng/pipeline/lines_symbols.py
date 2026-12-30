@@ -38,7 +38,7 @@ GIVE = [_HALF, _mirror(_HALF)]
 TOOTH = (.5, .65)                    # base, height of a give-way tooth
 BAR = .5                             # m, stop line and bars of a hatched area
 SCALES = (.82, .92, 1.0, 1.08)       # 5 m arrows in towns, 6 and 7 m ones on faster roads
-FIT, HEAD = {"straight": .84, "left": .82, "right": .82, "straight_left": .79, "straight_right": .79}, .70                 # correlation with the photo: of the whole arrow, and of its head alone
+FIT, HEAD = {"straight": .86, "left": .82, "right": .82, "straight_left": .79, "straight_right": .79}, .70                 # correlation with the photo: of the whole arrow, and of its head alone
 DARK = 3.9                           # log brightness of asphalt in the shade: its noise looks like paint
 LEAST = .10                          # log contrast of paint to the asphalt beside it
 
@@ -688,7 +688,8 @@ def worn(field, axes, half=1.0):
                 if not more or r[2] > 16:
                     break
                 r = max(more, key=lambda w: w[2])
-            if r and _across(axes, r[0], r[1], r[2]) and _junction(axes, r[0]) and _open_sides(field, *r[:3]):
+            # a real one is wide; teeth, dashes and seams of the asphalt in a row are not
+            if r and r[4] > .2 and (r[5] > .5 or r[5] > .4 and r[3] > .8) and _across(axes, r[0], r[1], r[2]) and _junction(axes, r[0]) and _open_sides(field, *r[:3]):
                 keep.append(r)
     return keep
 
@@ -759,7 +760,7 @@ def _chunks(field, m, d, L):
     rough = max(float(np.percentile(q, 85) - np.percentile(q, 15)) for q in side)
     if level < .09 or level > .6 or min(np.median(q) for q in side) < DARK or not .33 < wide < (.78 if on[a:b + 1].mean() > .95 else .92) or skew > .45 * level or rough > max(1.1 * level, .12) or on[a:b + 1].mean() < .62 or (b - a) * .1 < 2.4:
         return None
-    return m + n * off + v * (s[a] + s[b]) / 2, v, float(s[b] - s[a] + .1), float(on[a:b + 1].mean()), level
+    return m + n * off + v * (s[a] + s[b]) / 2, v, float(s[b] - s[a] + .1), float(on[a:b + 1].mean()), level, wide
 
 
 def _pieces(axes, cv, length=1600):
@@ -849,6 +850,17 @@ def _arms(a, b):
     return min(np.hypot(*(p - q)) for p in e[0] for q in e[1]) < .9
 
 
+def _chevron_like(a, others, axes):
+    """The bar a and one of the others point along the road where they meet: a chevron, not a stop line that turns a corner."""
+    t = axes.T[axes.kd.query(a[0])[1]]
+    for b in others:
+        p, q = min(((a[0] + g * a[1] * a[2] / 2, b[0] + k * b[1] * b[2] / 2) for g in (1, -1) for k in (1, -1)), key=lambda e: np.hypot(*(e[0] - e[1])))
+        v = 2 * (p + q) / 2 - a[0] - b[0]
+        if abs(v @ t) > .8 * np.hypot(*v):
+            return True
+    return False
+
+
 def bars(field, traces, axes, taken):
     """(stop lines, hatching bars): [corners (4, 2)] each. taken: places of other signs."""
     B, T = [], np.array(taken).reshape(-1, 2)
@@ -897,11 +909,13 @@ def bars(field, traces, axes, taken):
             i = max(G, key=lambda k: keep[k][2])                         # a good bar with something beside it
             if keep[i][2] < 4:
                 continue
-        m, d, L, w, sc = keep[i][:5]
-        if 2.4 < L < 13 and sc > .7 and .4 < w < .72 and (_across(axes, m, d, L) or L > 4 and sc > .8 and not arm[i] and _clean(axes, m, d, L)) and free(m, 1.5) and _open_sides(field, m, d, L) and _chunks(field, m, d, L):
+        m, d, L, w, sc, level = keep[i]
+        if arm[i] and max(keep[k][2] for k in arm[i]) > .6 * L and max(keep[k][5] for k in arm[i]) > .7 * level and _chevron_like(keep[i], [keep[k] for k in arm[i]], axes):
+            continue
+        if 2.4 < L < 13 and sc > .77 and level > .15 and .4 < w < .72 and (_across(axes, m, d, L) or L > 4 and sc > .8 and not arm[i] and _clean(axes, m, d, L)) and free(m, 1.5) and _open_sides(field, m, d, L) and _chunks(field, m, d, L):
             stops.append((m, d, L))
     old = list(stops)
-    for m, d, L, share, _ in worn(field, axes):
+    for m, d, L, share, *_ in worn(field, axes):
         on = m + d * np.linspace(-.5, .5, 9)[:, None] * L
         if any(_side_by_side((m, d, L), u) or np.hypot(*(on - u[0]).T).min() < .8 for u in used) or \
                 len(T) and sum(np.hypot(*(T - q).T).min() < .9 for q in on) > 2:
@@ -965,7 +979,244 @@ def _hatched(field, G, axes, least):
         for k in (0, 1):
             f = np.polyval(np.polyfit(off, ends[:, k], 1 if len(G) < 6 else 2), off)
             ends[:, k] = np.where(np.abs(f - ends[:, k]) < .25, f, ends[:, k])
+    if len(G) >= 3:
+        off, ends = _go_on(field, o, d, n, off, ends, float(pitch), float(np.median([r[5] for r in G])))
     return [_rect(o + n * a + d * e.mean(), d, float(np.ptp(e))) for a, e in zip(off, ends)]
+
+
+def _go_on(field, o, d, n, off, ends, pitch, level):
+    """The hatched area (bars at off along n, their ends along d) with the bars missing in it and those that go on beyond it."""
+    off, ends = list(off), [np.array(e) for e in ends]
+
+    def at(a, e):
+        """(ends of the paint, how much of it is there, share in sight) of the bar expected at a."""
+        L = np.ptp(e)
+        s = np.arange(e.min() - .8, e.max() + .81, .1)
+        P = o + n * a + d * s[:, None]
+        p = Patch(field, *(o + n * a + d * e.mean()), L / 2 + pitch + 2.5)
+        core = (s > e.min() + .1) & (s < e.max() - .1)
+        best = None
+        for t in np.arange(-.3, .31, .1):
+            mid = np.mean([p.at(*(P + n * (t + w)).T) for w in (-.1, 0, .1)], 0)
+            if best is None or mid[core].mean() > best[1][core].mean():
+                best = (t, mid)
+        t, mid = best
+        side = np.mean([p.at(*(P[core] + n * (t + w)).T).mean() for w in (-.55, .55)])
+        see, road = field.cv.quality(*P[core].T)
+        on = mid > .5 * level
+        i = j = int(np.abs(s - e.mean()).argmin())
+        while i > 0 and on[max(i - 3, 0):i].any():
+            i -= 1
+        while j < len(s) - 1 and on[j + 1:j + 4].any():
+            j += 1
+        return a + t, np.array([s[i], s[j]]), float(on[core].mean()), float(mid[core].mean() - side) / level, float((see & road).mean()), road.mean() > .8
+    k = 0
+    while k < len(off) - 1:                                              # inside it: also what a car or a tree hides
+        m = round((off[k + 1] - off[k]) / pitch)
+        if m > 1 and m < 5:
+            a, e = off[k] + (off[k + 1] - off[k]) / m, ends[k] + (ends[k + 1] - ends[k]) / m
+            r = at(a, e)
+            if r[2] > .6 and r[3] > .35 or r[4] < .5 and r[5]:
+                off.insert(k + 1, a)
+                ends.insert(k + 1, e)
+        k += 1
+    for side in (-1, 0):                                                 # beyond its ends, as long as there is paint
+        for _ in range(40):
+            q = ends[side], ends[-3 if side else 2]
+            e = q[0] + ((q[0] - q[1]) / 2).clip(-.4, .4)
+            if e[1] - e[0] < .5:
+                break
+            a, e1, on, strong, _, road = at(off[side] + (pitch if side else -pitch), e)
+            if on < .7 or strong < .5 or not road or np.abs(e1 - e).max() > .7 or np.ptp(e1) < .5:
+                break
+            off.insert(len(off) if side else 0, a)
+            ends.insert(len(ends) if side else 0, (e + e1) / 2)
+    return off, ends
+
+
+# ---------------------------------------------------------------------- chevrons and noses
+def _chevron(half, left, right, w=BAR):
+    """The tip at 0, the arms back along -u, half the angle between them, their lengths along the middle of the bar."""
+    c, s = math.cos(half), math.sin(half)
+    k = w / 2 / s                                                        # the middles meet k behind the outer tip
+    P = [(k, 0)]
+    for L, g in ((left, 1), (right, -1)):
+        e = np.array([-c, s * g]) * L
+        q = np.array([s, c * g]) * w / 2
+        P += [tuple(e + q), tuple(e - q)] if g == 1 else [tuple(e - q), tuple(e + q)]
+        if g == 1:
+            P.append((-k, 0))
+    return P
+
+
+HALVES = [math.radians(a) for a in (24, 31, 38, 46, 54)]
+
+
+def _vee(field, shapes, x, y, a, halves, least=.66):
+    """(x, y, heading, half angle, left arm, right arm, level, score) of the chevron near the pose, or None."""
+    p = Patch(field, x, y, 6.0)
+    v, x, y, a, h = max((p.fit(shapes[o], x, y, a, (.1, .05)) + (o,) for o in halves), key=lambda q: q[0])
+    e = p.shape(shapes[h], x, y, a)
+    on = shapes[h].t > .8
+    level = float(np.median(e[on]))
+    if v < least or level < LEAST or np.percentile(e[on], 15) < .3 * level:
+        return None
+    arm = []
+    for g in (1, -1):                                                    # each arm as far as the paint goes
+        u = np.array([math.cos(a + g * (math.pi - h)), math.sin(a + g * (math.pi - h))])
+        s = np.arange(.2, 6, .1)
+        z = p.at(*(np.array([x, y]) + u * s[:, None]).T) > .5 * level
+        off = np.flatnonzero(~z & ~np.r_[z[1:], False])
+        arm.append(float(s[off[0]] if len(off) else 6))
+        s = np.arange(.5, max(min(arm[-1], 1.6), .8), .1)                # both arms are bars: not a bar and the thin outline
+        z = [np.median(p.at(*(np.array([x, y]) + u * s[:, None] + np.array([-u[1], u[0]]) * w).T)) for w in (-.15, 0, .15)]
+        if min(z) < .5 * level:
+            return None
+    if min(arm) < .6 or max(arm) > 5.5:
+        return None
+    return x, y, a, h, *arm, level, v
+
+
+def chevrons(field, axes, taken):
+    """[(chevrons of one area [(x, y, heading, half angle, left arm, right arm)], level)]: two at least, one behind the other."""
+    shapes = {h: Shape([_chevron(h, 1.3, 1.3)], margin=.25) for h in HALVES}
+    bank, cand = [], []
+    for h in HALVES[::2]:
+        for a in (0, .25, -.25, .5, -.5, *(math.pi + b for b in (0, .25, -.25, .5, -.5))):
+            q = Shape([place(_chevron(h, 1.3, 1.3), 0, 0, a)], margin=.3, blur=.1)
+            w = cv2.resize(q.im[::-1], None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA)
+            bank.append((h, a, w.astype(np.float32), (-q.lo[0] / .2, (q.im.shape[0] * PX + q.lo[1]) / .2)))
+    for X, T, hw in _pieces(axes, field.cv):
+        r = _strips(field, X, T, float(hw.max()) + 3)
+        if r is None or r[0].shape[1] < 25 or (r[0] > .1).sum() < 20:
+            continue
+        d, P, D, t = r
+        for h, turn, w, tail in bank:
+            if w.shape[0] >= d.shape[0] or w.shape[1] >= d.shape[1]:
+                continue
+            c = cv2.matchTemplate(d, w, cv2.TM_CCOEFF_NORMED)
+            c[~np.isfinite(c)] = -1
+            for y, x in zip(*np.nonzero((c > .64) & (c >= cv2.dilate(c, np.ones((5, 5)))))):
+                k = int(np.clip(x + tail[0], 0, len(P) - 1))
+                a = math.atan2(D[k, 1], D[k, 0])
+                off, al = t[0] - (y + tail[1]) * .2, (x + tail[0] - k) * .2
+                q = P[k] + D[k] * al + np.array([-D[k, 1], D[k, 0]]) * off
+                cand.append((float(c[y, x]), q[0], q[1], a + turn, h))
+    cand.sort(reverse=True)
+    good, tried = [], np.zeros((0, 3))
+    for v, x, y, a, h in cand:
+        if len(tried) and ((np.hypot(tried[:, 0] - x, tried[:, 1] - y) < .5) & (np.cos(tried[:, 2] - a) > .8)).any():
+            continue
+        tried = np.vstack([tried, [x, y, a]])
+        if len(taken) and np.hypot(*(taken - [x, y]).T).min() < 1.0:
+            continue
+        g = _vee(field, shapes, x, y, a, HALVES)
+        if g:
+            good.append(g)
+    chevrons.debug = good
+    groups, used = [], set()
+    good.sort(key=lambda g: -g[7])
+    keep = []
+    for g in good:
+        if all(math.hypot(g[0] - k[0], g[1] - k[1]) > .7 for k in keep):
+            keep.append(g)
+    for i in range(len(keep)):
+        if i in used:
+            continue
+        G, todo = [], [i]
+        while todo:
+            k = todo.pop()
+            if k in used:
+                continue
+            used.add(k)
+            G.append(k)
+            for j in range(len(keep)):
+                q, z = keep[k], keep[j]
+                if j in used or math.cos(q[2] - z[2]) < .93:
+                    continue
+                v = np.array([z[0] - q[0], z[1] - q[1]])
+                u = np.array([math.cos(q[2]), math.sin(q[2])])
+                if .8 < abs(v @ u) < 5 and abs(v[0] * u[1] - v[1] * u[0]) < .22 * abs(v @ u) + .25:
+                    todo.append(j)
+        M = np.array([(np.array(keep[a][:2]) + keep[b][:2]) / 2 for a, b in itertools.pairwise(sorted(G, key=lambda k: keep[k][0] * math.cos(keep[i][2]) + keep[k][1] * math.sin(keep[i][2])))])
+        if len(M):                                                       # on the asphalt of a road, not of a yard
+            see, road = field.cv.quality(*np.concatenate([M + w for w in ((0, 0), (.2, .2), (-.2, .2), (.2, -.2), (-.2, -.2))]).T)
+            far, k = axes.kd.query(M)
+            if (see & road).mean() < .6 or (far > axes.half[k] + 1.5).any():
+                continue
+        if len(G) >= 2 and np.mean([keep[k][7] for k in G]) > .72 and max(keep[k][7] for k in G) > .76:
+            u = np.array([math.cos(keep[i][2]), math.sin(keep[i][2])])
+            G = sorted((keep[k] for k in G), key=lambda q: q[0] * u[0] + q[1] * u[1])
+            half = float(np.median([q[3] for q in G]))
+            near = min(HALVES, key=lambda o: abs(o - half))
+            for turn in (-1, 0):                                         # the worn ones and those partly under a car
+                for _ in range(20):
+                    e, b = (G[-1], G[-2]) if turn else (G[0], G[1])
+                    q = _vee(field, shapes, 2 * e[0] - b[0], 2 * e[1] - b[1], e[2], [near], .5)
+                    if not q or math.hypot(2 * e[0] - b[0] - q[0], 2 * e[1] - b[1] - q[1]) > .6 or math.cos(q[2] - e[2]) < .95:
+                        break
+                    G.insert(len(G) if turn else 0, q)
+            groups.append(([(*q[:3], half, *q[4:6]) for q in G], float(np.median([q[6] for q in G]))))
+    return groups
+
+
+def nose(field, G, level):
+    """The filled wedge ahead of the first chevron of an area, where its outlines meet: polygon, or None. It gets narrower all the way."""
+    x, y, a = G[-1][:3]
+    c, h = np.array([x, y]), a
+    step, rows, blank = .2, [], 0
+    p = Patch(field, x + 8 * math.cos(a), y + 8 * math.sin(a), 12.0)
+    t = np.arange(-1.6, 1.61, .1)
+    for k in range(80):
+        u = np.array([math.cos(h), math.sin(h)])
+        c = c + u * step
+        n = np.array([-u[1], u[0]])
+        on = p.at(*(c + n * t[:, None]).T) > .5 * level
+        if not on[np.abs(t) < .45].any():
+            blank += 1
+            if rows and blank > 2:
+                if len(rows) > 9 or k > 25:
+                    break
+                rows, h = [], a                                          # that was the tip of the chevron itself
+            if not rows and k > 14:
+                return None
+            continue
+        i = int(np.where(on, -np.abs(t), -9).argmax())
+        lo = hi = i
+        while lo > 0 and on[lo - 1]:
+            lo -= 1
+        while hi < len(t) - 1 and on[hi + 1]:
+            hi += 1
+        w = (hi - lo + 1) * .1
+        if not rows and (w < .45 or w > 2.2):                            # the outlines have not met yet
+            if k > 25:
+                return None
+            continue
+        blank = 0
+        o = (t[lo] + t[hi]) / 2
+        rows.append((c + n * o, n, w))
+        c = c + n * o * .3
+        if len(rows) > 6:
+            v = rows[-1][0] - rows[-7][0]
+            h = math.atan2(v[1], v[0])
+        if w < .2 and len(rows) > 5:
+            break
+    if rows:
+        rows = rows[int(np.argmax([r[2] for r in rows])):]               # before it the outlines run together
+    if len(rows) < 10:
+        return None
+    s = np.arange(len(rows)) * step
+    w = np.array([r[2] for r in rows])
+    f = np.polyfit(s, w, 1)
+    if f[0] > -.02 or np.abs(np.polyval(f, s) - w).max() > .35 or w[-3:].mean() > .5 * w[:3].mean() + .05 or w.max() > 2.2:
+        return None
+    C = np.array([r[0] for r in rows])
+    C = np.column_stack([np.polyval(np.polyfit(s, C[:, i], 2), s) for i in (0, 1)])
+    D = np.gradient(C, axis=0)
+    N = np.column_stack([-D[:, 1], D[:, 0]]) / np.hypot(*D.T)[:, None]
+    W = np.polyval(f, s).clip(.12, None)[:, None] / 2
+    k = np.unique(np.linspace(0, len(s) - 1, 6).astype(int))
+    return np.concatenate([(C + N * W)[k], (C - N * W)[k][::-1]])
 
 
 # ----------------------------------------------------------------------
@@ -1018,10 +1269,16 @@ def _read(canvas, traces, axes):
     A = arrows(f, axes)
     rows = teeth(f, axes)
     tri = triangles(f, axes, rows)
-    taken = [np.array([a[2] + u * math.cos(a[4]), a[3] + u * math.sin(a[4])]) for a in A for u in (1, 3, 5)] + \
+    taken = [np.array([a[2] + u * math.cos(a[4]), a[3] + u * math.sin(a[4])]) for a in A for u in (1, 3, 5, 6)] + \
         [np.array([t[0] + u * math.cos(t[2]), t[1] + u * math.sin(t[2])]) for t in tri for u in (1, 2, 3.4)] + [c for r in rows for c in r[0]]
+    V = chevrons(f, axes, np.array(taken).reshape(-1, 2))
+    vee = [place(_chevron(*q[3:]), *q[:3]) for G, _ in V for q in G]
+    noses = [q for q in (nose(f, G, level) for G, level in V) if q is not None]
+    taken += [q for P in vee for q in (P[0], (P[1] + P[2]) / 2, (P[4] + P[5]) / 2)]
     stops, hatch = bars(f, traces, axes, taken)
+    hatch += vee + noses
     stops = [p for p in stops if all(np.hypot(*(p.mean(0) - t[:2])) > 5.5 for t in tri)]      # who gives way has no stop line
+    stops = [p for p in stops if all(np.hypot(*(r[0] - (p[i] + p[j]) / 2).T).min() > 1.5 for r in rows for i, j in ((0, 3), (1, 2)))]      # nor goes a row of teeth on as one
     return [("arrow", a, a[2:4]) for a in A] + [("row", r, r[0].mean(0)) for r in rows] + [("triangle", t, t[:2]) for t in tri] + \
         [("stop", p, p.mean(0)) for p in stops] + [("hatch", p, p.mean(0)) for p in hatch]
 
