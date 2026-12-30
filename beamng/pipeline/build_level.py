@@ -1270,6 +1270,8 @@ FINISH = [
     ("trees_off_houses", "trees_off_houses", "trees_off_houses_step", {"report": True}),   # 2026-12-28: no tree in a house, no crown deep in one (after every step that builds houses)
     ("entrance_signs", "entrance_signs", "entrance_signs_step", {"report": True}),   # Ticino zones only: where each motorway entrance leads, on the roads before it and at the fork
     ("dirt_roads", "dirt_roads", "dirt_roads_step", {"report": True}),   # 2026-12-28: gravel and earth roads with wheel tracks, grass, leaves (on the finished level)
+    ("low_tubes", "low_tubes", "low_tubes_step", {"report": True}),   # 2026-12-31, Ticino zones only: no mound over a shallow railway tunnel on a street or a square
+    ("clean_ground", "clean_ground", "clean_ground_step", {"report": True}),   # 2026-12-31, Ticino zones only: no ground through roads, tracks, floors and roofs, no blades before walls (after every step that moves the ground)
     ("shared_edits", "shared_edits", "shared_edits_step", {"report": True}),   # 2026-12-30, Ticino zones only: the changes made in the Godot editor or the World Editor (shared/edits), after every step that places something
     ("zone_names", "zone_names", "zone_names_step", {"report": True}),   # Ticino zones only: what one zone drew itself named by its content
     ("textures_dds", "textures_dds", "textures_dds_step", {"report": True}),   # 2026-12-29, Malcantone only, ALWAYS the last: the level's PNG textures as DDS (no cooking in the first drive)
