@@ -35,7 +35,8 @@ holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the p
 | Flag and arms of Neggio (in the town hall's texture) | Wikimedia Commons | public domain | `beamng/dati/neggio_bandiera.png`, `neggio_stemma.png` |
 
 The CC0 textures are cut to our sizes and brought to our colours by `shared/assets/make.py`; the asphalt and the kerb carry a drawing of ours on top.
-CC0 asks for no credit: we give it anyway. Allowed licences: CC0, CC BY, OFL (fonts), MIT, public domain.
+CC0 asks for no credit: we give it anyway. Allowed licences: CC0, CC BY, OFL (fonts), MIT, public domain. New assets must allow commercial use: no NC licence, and
+no "royalty free" library that forbids sharing the file.
 Shop signs and posters carry the map's parody names, not real brands.
 
 ## Data of the map
@@ -47,4 +48,9 @@ The map is free for non-commercial use under [CC BY-NC 4.0](https://creativecomm
 - Official survey: Ufficio del catasto e dei riordini fondiari, Canton Ticino (geodienste.ch).
 - Federal Register of Buildings and Dwellings (Federal Statistical Office).
 - © OpenStreetMap contributors, ODbL 1.0.
-- Copernicus DEM GLO-30 (© DLR e.V. / Airbus, provided under COPERNICUS by the EU and ESA).
+- Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by
+  the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not
+  incur any liability for any use of the Copernicus WorldDEM-30.
+- © ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0 (land
+  cover beyond the border, `beamng/pipeline/download_worldcover.py`).
+- Billboard positions: Mapillary map features (https://www.mapillary.com).
