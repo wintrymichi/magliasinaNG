@@ -43,6 +43,13 @@ player's own PC (`ticino_server.exe`), which reads the same zips where they are:
 
 After the session BeamMP leaves the player's own mods off; "Start Ticino" turns the Ticino's on again.
 
+## Traffic
+
+The game's AI traffic (`ticino/traffic.lua`) works on each player's own cars only: the road map is this game's own, and
+another player's car is never put back elsewhere here (`magliaso/traffico.lua`). BeamMP sends every car a player spawns
+to the server, the traffic too (`onVehicleSpawned` in its MPVehicleGE.lua): each one counts towards the server's `MaxCars`
+and is a car more on everybody's PC. First test **without traffic**, then with a few cars for one player.
+
 ## To look at in the first test with two players
 
 - The base from the server together with the zones from `ticino_server.exe` (the log says "zone files from the Ticino server").
