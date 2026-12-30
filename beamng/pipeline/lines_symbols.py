@@ -113,6 +113,18 @@ def contrast(a, q):
     return np.clip(d, -.15, .5)
 
 
+def wide(a):
+    """The contrast for paint up to 2 m wide: to the brightest asphalt that a disc of 2.4 m finds round it. A step of the brightness
+    (a seam of the photo, the edge of a shadow) is no paint."""
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+    g = cv2.medianBlur(a, 5)
+    g = cv2.resize(g, None, fx=.25, fy=.25, interpolation=cv2.INTER_AREA)
+    g = cv2.medianBlur(cv2.morphologyEx(cv2.morphologyEx(g, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)), cv2.MORPH_OPEN, k), 5)
+    d = (a.astype(np.float32) - cv2.resize(g, (a.shape[1], a.shape[0]), interpolation=cv2.INTER_LINEAR)) / 45
+    d[a == 0] = 0
+    return np.clip(d, -.15, .5)
+
+
 class Patch:
     """A piece of the contrast raster with bilinear access in level metres."""
     def __init__(self, field, x, y, half):
@@ -1220,8 +1232,239 @@ def nose(field, G, level):
     return np.concatenate([(C + N * W)[k], (C - N * W)[k][::-1]])
 
 
+# ---------------------------------------------------------------------- filled areas
+SUN = (222, 234.5, 10.5, 238.5, 247.5)  # canvas steps: asphalt around filled paint from, to, its spread, the paint from, to
+THICK = (.21, .95)                   # m, half the width of a filled area where it is widest: more than a line, less than a car
+
+
+def filled(field, axes, known):
+    """[polygon] of the filled white areas that no other sign explains: the tips of islands and hatched areas, chevrons that run
+    together, the wide bars at the edge of a roundabout. known: polygons of the signs found."""
+    out, ball = [], cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    boxes = np.array([[*q.min(0), *q.max(0)] for q in known]).reshape(-1, 4)
+    for c, r, m, p in windows(field.cv, 30.0, 8.0):
+        a, q, col = field.window(c - p, r - p, c + m + p, r + m + p)
+        d = wide(a)
+        x0, y1 = field.cv.x0 + (c - p) * PX, field.cv.y1 - (r - p) * PX
+        pix = lambda P: np.round((np.asarray(P) - [x0, y1]) * [1 / PX, -1 / PX] * 16 - 8).astype(np.int32)
+        on = ((d > .13) & (col == 0) & (q > 127)).astype(np.uint8)
+        if on.sum() < 60:
+            continue
+        taken = np.zeros_like(on)
+        n = len(on) * PX
+        for k in np.flatnonzero((boxes[:, 0] < x0 + n) & (boxes[:, 2] > x0) & (boxes[:, 1] < y1) & (boxes[:, 3] > y1 - n)):
+            cv2.fillPoly(taken, [pix(known[k])], 1, cv2.LINE_8, 4)
+        taken = cv2.dilate(taken, ball)
+        core = cv2.morphologyEx(on, cv2.MORPH_OPEN, ball) & ~taken
+        core = cv2.morphologyEx(core, cv2.MORPH_OPEN, ball[1:4, 1:4])
+        num, lab, st, mid = cv2.connectedComponentsWithStats(core, connectivity=4)
+        _, whole = cv2.connectedComponents(on, connectivity=8)
+        for k in range(1, num):
+            u, v, w, h, area = st[k]
+            if area < 50 or area > 1500 or not (p <= mid[k][0] < p + m and p <= mid[k][1] < p + m):
+                continue
+            s = np.s_[max(v - 12, 0):v + h + 12, max(u - 12, 0):u + w + 12]
+            one = (lab[s] == k).astype(np.uint8)
+            P = _outline(one, d[s], q[s], on[s])
+            if P is not None:
+                P = np.column_stack([x0 + (P[:, 0] + s[1].start) * PX, y1 - (P[:, 1] + s[0].start) * PX])
+                t = _tied(lab == k, whole, on, d)
+                out.append((P, *_paint(P, *t)))
+    out = [o for o in out if (o[1] or o[2]) and _on_asphalt(field, o[0])]
+    # an area without any other sign around is a bright patch of a yard, and the pieces of one sign vouch for each other
+    apart = lambda P, Q: np.hypot(*(P[:, None] - Q[None]).reshape(-1, 2).T).min()
+    good = [P for P, ok, maybe in out if ok and any(apart(P, np.asarray(Q)) < 19 for Q in known)]
+    for P, ok, maybe in out:
+        if maybe and any(0 < apart(P, Q) < .8 for Q in good):
+            good.append(P)
+    return good
+
+
+def _on_asphalt(field, P):
+    """The ground around the area is plain asphalt in the sun and the area is as bright as paint on it: not the edge of a shadow, a car,
+    a roof seen between trees, a lamp base."""
+    m = P.mean(0)
+    n = int((np.ptp(P, axis=0).max() / 2 + 2) / PX)
+    x, y = int((m[0] - field.cv.x0) / PX), int((field.cv.y1 - m[1]) / PX)
+    a, q, col = field.window(x - n, y - n, x + n, y + n)
+    k = np.zeros(q.shape, np.uint8)
+    cv2.fillPoly(k, [np.round((P - m) * [1 / PX, -1 / PX] + n).astype(np.int32)], 1)
+    ring = (cv2.dilate(k, np.ones((25, 25), np.uint8)) > 0) & (cv2.dilate(k, np.ones((7, 7), np.uint8)) == 0)
+    thing = (q & 127) == 0
+    ground = a[ring & (q > 127) & ~thing]
+    if len(ground) < 40 or thing[ring].mean() > .24 or (col[ring] == 2).mean() > .04:
+        return False
+    lo, mid, hi = np.percentile(ground, (25, 50, 75))
+    _, (w, h), _ = cv2.minAreaRect(P.astype(np.float32))
+    full = cv2.contourArea(P.astype(np.float32)) / max(cv2.contourArea(cv2.convexHull(P.astype(np.float32))), .1)
+    if full > .93 and max(w, h) < 1.5 * min(w, h):
+        return False
+    far = (cv2.dilate(k, np.ones((61, 61), np.uint8)) > 0) & (cv2.dilate(k, np.ones((9, 9), np.uint8)) == 0)
+    if (q[k > 0] > 127).mean() < .95 or (a[far] > mid + 6).mean() > .24:  # over the kerb; a part of something bright and big
+        return False
+    return SUN[0] < mid < SUN[1] and hi - lo <= SUN[2] and SUN[3] < np.median(a[k > 0]) < SUN[4]
+
+
+class _Wide(Field):
+    """The field seen with `wide`."""
+    def contrast(self, x, y, half):
+        _, q, k, c0, r0, a = super().contrast(x, y, half + 3)
+        d = wide(a)
+        return d, q, k, c0, r0, a
+
+
+def _overlap(P, Q):
+    """Shared area over the area of both."""
+    o = np.minimum(P.min(0), Q.min(0)) - .1
+    im = [cv2.fillPoly(np.zeros((160, 160), np.uint8), [np.round((K - o) * 20).astype(np.int32)], 1) for K in (P, Q)]
+    return (im[0] & im[1]).sum() / max((im[0] | im[1]).sum(), 1)
+
+
+def _in_rows(field, N, known):
+    """The filled areas N with the chevrons and the bars among them drawn as such, and their rows gone on with, step by step, as long as
+    the next one is there: [polygon]."""
+    f, out, vee, bar = _Wide(field.cv), [], [], []
+    shapes = {h: Shape([_chevron(h, 1.0, 1.0)], margin=.25) for h in HALVES}
+    for P in N:
+        (_, (w, h), _), hull = cv2.minAreaRect(P.astype(np.float32)), cv2.contourArea(cv2.convexHull(P.astype(np.float32)))
+        full = cv2.contourArea(P.astype(np.float32)) / hull
+        if full < .93 and max(w, h) < 4.2:
+            m = P.mean(0)
+            q = []
+            for a in np.arange(0, 2 * math.pi, math.pi / 8):
+                p = Patch(f, *m, 4.0)
+                b = max(((p.like(shapes[o], m[0] + .5 * math.cos(a), m[1] + .5 * math.sin(a), a), o) for o in HALVES[::2]))
+                q.append((b[0], a))
+            for _, a in sorted(q, reverse=True)[:4]:
+                g = _vee(f, shapes, m[0] + .5 * math.cos(a), m[1] + .5 * math.sin(a), a, HALVES, .7)
+                if g and _overlap(place(_chevron(*g[3:6]), *g[:3]), P) > .655:
+                    vee.append(g)
+                    break
+            else:
+                out.append(P)
+        elif full >= .93 and 1.8 * min(w, h) < max(w, h) < 4.5 and .45 < min(w, h) < .9 and not _wedge(P):
+            C = P - P.mean(0)
+            v = np.linalg.svd(C)[2][0]
+            g = _bar(f, P.mean(0) + v * (C @ v).min(), P.mean(0) + v * (C @ v).max())
+            if g and g[4] > .55 and .3 < g[3] < .9:
+                bar.append((*g, P))
+            else:
+                out.append(P)
+        else:
+            out.append(P)
+    beside = lambda a, b: abs(a[1] @ b[1]) > .93 and 1 < abs((b[0] - a[0]) @ [-a[1][1], a[1][0]]) < 3.5 and abs((b[0] - a[0]) @ a[1]) < 1.6   # also a fan
+    alone = [b for b in bar if not any(b is not o and beside(b, o) for o in bar)]
+    out += [b[6] for b in alone]
+    bar = [b[:6] for b in bar if not any(b is o for o in alone)]
+    spots = [np.asarray(k).mean(0) for k in known]
+    free = lambda x, y, r=.9: all(math.hypot(x - k[0], y - k[1]) > r for k in spots)
+    for g in list(vee):                                                  # chevrons: the pitch is not known from one
+        for sign in (1, -1):
+            e, step = g, None
+            for _ in range(12):
+                u = np.array([math.cos(e[2]), math.sin(e[2])]) * sign
+                got = None
+                for t in ([step] if step else np.arange(1.6, 3.7, .3)):
+                    q = _vee(f, shapes, e[0] + u[0] * t, e[1] + u[1] * t, e[2], HALVES, .68)
+                    if q and math.cos(q[2] - e[2]) > .93 and abs(math.hypot(q[0] - e[0], q[1] - e[1]) - t) < .7 and (got is None or q[7] > got[7]):
+                        got = q
+                if not got or not free(*got[:2]) or any(math.hypot(got[0] - o[0], got[1] - o[1]) < .9 for o in vee) or \
+                        abs((got[0] - e[0]) * u[1] - (got[1] - e[1]) * u[0]) > .7 or min(got[4:6]) < .5 * max(got[4:6]) or \
+                        any(np.hypot(*(P - got[:2]).T).min() < .8 for P in out) or not _on_asphalt(field, place(_chevron(*got[3:6]), *got[:3])):
+                    break
+                step = math.hypot(got[0] - e[0], got[1] - e[1])
+                e = got
+                vee.append(got)
+    bar.sort(key=lambda b: b[0][0])
+    for i, j in itertools.permutations(range(len(bar)), 2):              # bars: from two of them on
+        a, b = bar[i], bar[j]
+        if not beside(a, b):
+            continue
+        for _ in range(20):
+            turn = math.asin(float(np.clip(a[1][0] * b[1][1] - a[1][1] * b[1][0], -1, 1)))
+            turn = math.atan(math.tan(turn)) if a[1] @ b[1] > 0 else -turn
+            c, s = math.cos(turn), math.sin(turn)
+            v = b[0] - a[0]
+            m, d = b[0] + np.array([c * v[0] - s * v[1], s * v[0] + c * v[1]]), np.array([c * b[1][0] - s * b[1][1], s * b[1][0] + c * b[1][1]])
+            g = _bar(f, m - d * b[2] / 2, m + d * b[2] / 2) or _bar(f, m - d * b[2] / 2, m + d * b[2] / 2, .65)
+            if not g or g[4] < .5 or not .3 < g[3] < .95 or np.hypot(*(g[0] - m)) > .7 or not .4 < g[2] / b[2] < 2 or not free(*g[0], .7) or \
+                    any(np.hypot(*(g[0] - o[0])) < .7 for o in bar):
+                break
+            bar.append(g)
+            a, b = b, g
+    return out + [place(_chevron(*q[3:6]), *q[:3]) for q in vee] + [_rect(b[0], b[1], b[2], min(max(b[3], .4), .8)) for b in bar]
+
+
+def _paint(P, tied, level, line, dark):
+    """(it is paint, it may be if other paint is beside it): a filled area has the brightness of the lines and lines go out from it,
+    or it is a wedge on open asphalt. A car has neither, but a shadow."""
+    half = cv2.minAreaRect(P.astype(np.float32))[1]
+    bright = level > .21 and level > .72 * min(line, .4)
+    if not bright:
+        return False, False
+    if tied > (10 if dark < .2 else 15) and dark < .28 and (min(half) < 1.6 or tied > 18):
+        return True, True
+    return dark < .05 and _wedge(P), dark < .12
+
+
+def _wedge(P):
+    """The polygon runs out to a point: its width falls evenly along it."""
+    v = np.linalg.svd(P - P.mean(0))[2][0]
+    im = np.zeros((160, 400), np.uint8)
+    q = P - P.mean(0)
+    uv = np.column_stack([q @ v, q @ [-v[1], v[0]]])
+    if np.ptp(uv[:, 0]) < 1.8 or np.ptp(uv[:, 0]) > 19:
+        return False
+    cv2.fillPoly(im, [np.round(uv * 20 + [200, 80]).astype(np.int32)], 1)
+    w = im.sum(0) / 20
+    w = w[np.flatnonzero(w)[0]:np.flatnonzero(w)[-1] + 1]
+    n = len(w) // 4
+    a, b = float(w[:n].mean()), float(w[-n:].mean())
+    x = np.linspace(-1, 1, len(w))
+    f = np.polyfit(x, w, 1)
+    return min(a, b) < .62 * max(a, b) and np.abs(np.polyval(f, x) - w)[n // 2:-n // 2].max() < .4
+
+
+def _tied(one, whole, on, d):
+    """(m of thin line that goes on from the filled area, brightness against that line, share of dark ground beside it)."""
+    k = np.bincount(whole[one]).argmax()
+    fat = cv2.dilate(one.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
+    thin = (whole == k) & ~fat
+    near = cv2.dilate(one.astype(np.uint8), np.ones((61, 61), np.uint8)) > 0
+    thin &= near & (cv2.distanceTransform(on, cv2.DIST_L2, 3) < 2.6)
+    ring = fat & ~(cv2.dilate(one.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0) | cv2.dilate(fat.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+    lines = near & (on > 0) & ~fat & (cv2.distanceTransform(on, cv2.DIST_L2, 3) >= 1)
+    lev = np.percentile(d[lines], 75) if lines.sum() > 40 else 9
+    return thin.sum() * PX * PX / .15, float(np.median(d[one])), float(lev), float((d[ring & ~one] < -.09).mean())
+
+
+def _outline(one, d, q, on):
+    """The clean outline (pixels) of the filled area `one`, or None if it is no paint."""
+    big = cv2.resize(one * 255, None, fx=4, fy=4, interpolation=cv2.INTER_LINEAR)
+    big = (cv2.GaussianBlur(big, (0, 0), 3) > 127).astype(np.uint8)
+    half = float(cv2.distanceTransform(big, cv2.DIST_L2, 5).max()) / 4 * PX
+    if not THICK[0] < half < THICK[1]:
+        return None
+    C, _ = cv2.findContours(big, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    C = max(C, key=cv2.contourArea)
+    P = cv2.approxPolyDP(C, .13 / PX * 4, True)
+    area = cv2.contourArea(P)
+    if len(P) < 3 or area < 50 * 16 or not .85 < area / max(big.sum(), 1) < 1.15:
+        return None
+    (_, _), (w, h), _ = cv2.minAreaRect(P)
+    if max(w, h) / 4 * PX < 1.2:
+        return None
+    level = float(np.median(d[one > 0]))
+    ring = (cv2.dilate(one, np.ones((9, 9), np.uint8)) > 0) & (cv2.dilate(one, np.ones((5, 5), np.uint8)) == 0) & (on == 0)
+    if level < .16 or float(np.std(d[one > 0])) > .35 * level or ring.sum() < 30 or np.median(d[ring]) > .3 * level or (q[ring] > 127).mean() < .6:
+        return None
+    if len(P) > 6 + area / 16 * PX * PX * 2.5:                              # ragged: worn paint, a stain
+        return None
+    return (P[:, 0].astype(float) + .5) / 4
+
+
 # ----------------------------------------------------------------------
-KINDS = ["arrow", "row", "triangle", "stop", "hatch"]
+KINDS = ["arrow", "row", "triangle", "stop", "hatch", "nose"]
 AREA, ROUND = 500.0, 25.0            # m: the canvas is read in squares of AREA, with ROUND of what lies about them
 
 
@@ -1280,7 +1523,10 @@ def _read(canvas, traces, axes):
     hatch += vee + noses
     stops = [p for p in stops if all(np.hypot(*(p.mean(0) - t[:2])) > 5.5 for t in tri)]      # who gives way has no stop line
     stops = [p for p in stops if all(np.hypot(*(r[0] - (p[i] + p[j]) / 2).T).min() > 1.5 for r in rows for i, j in ((0, 3), (1, 2)))]      # nor goes a row of teeth on as one
-    return [("arrow", a, a[2:4]) for a in A] + [("row", r, r[0].mean(0)) for r in rows] + [("triangle", t, t[:2]) for t in tri] + \
+    known = [place(np.asarray(ARROWS[a[0]]) * a[1], *a[2:5]) for a in A] + [np.asarray(t) for w in rows for t in tooth_polys(w)] + \
+        [place(np.asarray(h) * t[3], *t[:3]) for t in tri for h in GIVE] + [np.asarray(p) for p in stops + hatch]
+    N = _in_rows(f, filled(f, axes, known), known)
+    return [("nose", p, p.mean(0)) for p in N] + [("arrow", a, a[2:4]) for a in A] + [("row", r, r[0].mean(0)) for r in rows] + [("triangle", t, t[:2]) for t in tri] + \
         [("stop", p, p.mean(0)) for p in stops] + [("hatch", p, p.mean(0)) for p in hatch]
 
 
