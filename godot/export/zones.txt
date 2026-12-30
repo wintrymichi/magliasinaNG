@@ -1,5 +1,2 @@
-# Zones godot_zones.yml exports and packs when this file is pushed: one a line, "all" for the whole canton, "far" for the coarse far view.
-ti_0_0
-ti_1_0
-far
-# (second try, builder 11)
+# Zones godot_zones.yml exports and packs when this file is pushed: one a line, "all" for the whole canton (with "far"), "far" for the coarse far view.
+all
