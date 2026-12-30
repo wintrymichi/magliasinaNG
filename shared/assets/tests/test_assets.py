@@ -12,8 +12,10 @@ import check  # noqa: E402
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 16
 FREE = {"licence": "CC BY-NC 4.0", "source": "shared/assets/make.py"}
-# pictures the writers of the cleared textures read, all looked at: the pipeline's own textures, and the arms of Neggio (public domain)
-READS = {"bld_textures.py": 1, "cartelloni.py": 1, "case_auto.py": 1, "dirt_roads.py": 1, "edifici_veri.py": 2, "golf_club.py": 1,
+# pictures the writers of the cleared textures read, all looked at: the pipeline's own textures, the arms of Neggio (public domain) and
+# swisstopo's orthophoto on the rock of Foroglio and Lavertezzo
+READS = {"bld_textures.py": 1, "cartelloni.py": 1, "case_auto.py": 1, "dirt_roads.py": 1, "edifici_veri.py": 2, "foroglio_cascata.py": 2, "foroglio_dati.py": 1,
+         "golf_club.py": 1, "lavertezzo_dati.py": 1, "lavertezzo_gola.py": 2,
          "neggio_municipio.py": 2, "ospedale_malcantonese.py": 1, "perf_far.py": 2, "steep_skin.py": 1, "surface_textures.py": 1}
 
 
@@ -107,7 +109,7 @@ def test_the_real_map():
     amap = check.load(check.MAP)
     assert check.check_map(amap) == []
     for v in amap["textures"].values():
-        assert os.path.isfile(os.path.join(check.REPO, v["source"].split(";")[0])), v
+        assert os.path.isfile(os.path.join(check.REPO, re.split("[;:]", v["source"])[0])), v
     pytest.importorskip("scipy")
     pytest.importorskip("pyproj")
     import make
@@ -145,7 +147,7 @@ def test_fetch_stays_on_its_hosts():
 def test_writers_of_cleared_textures_read_no_new_picture():
     """A writer that starts to open a picture must be looked at again before its textures go into the Godot package."""
     found = collections.Counter()
-    for f in {v["source"].split(";")[0] for v in check.load(check.MAP)["textures"].values()}:
+    for f in {re.split("[;:]", v["source"])[0] for v in check.load(check.MAP)["textures"].values()}:
         with open(os.path.join(check.REPO, f), encoding="utf-8") as h:
             n = len(re.findall(r"Image\.open\(|imread\(|urlopen\(", h.read()))
         if n:
