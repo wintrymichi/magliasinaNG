@@ -3,6 +3,7 @@ extends RefCounted
 ## The numbers of one car: engine, gearbox, drive, springs, brakes. Our own cars, not copies of real models.
 
 var name := ""
+var about := ""                        ## how it drives, for the menu
 var sim := "2.0 TSI EA888"             ## which engine of godot/engine_sim it sounds like; never shown
 var paint := Color(0.55, 0.045, 0.04)
 var mass := 1290.0
@@ -39,6 +40,17 @@ var brakes := Vector2(2300, 1050)      ## Nm a wheel
 var handbrake := 2600.0
 
 
+func power_kw() -> float:
+	var most := 0.0
+	for p in curve:
+		most = maxf(most, p.x * PI / 30.0 * p.y / 1000.0)
+	return most
+
+
+func drive_name() -> String:
+	return "Anteriore" if front_drive >= 0.99 else ("Posteriore" if front_drive <= 0.01 else "Integrale")
+
+
 static func all() -> Array[CarSpec]:
 	return [compact(), sport(), rally()]
 
@@ -47,6 +59,7 @@ static func all() -> Array[CarSpec]:
 static func compact() -> CarSpec:
 	var s := CarSpec.new()
 	s.name = "Compatta"
+	s.about = "Trazione anteriore, facile e sicura: nelle curve strette tira verso l'esterno."
 	s.curve = [Vector2(0, 90), Vector2(1000, 150), Vector2(2000, 245), Vector2(3500, 262), Vector2(5000, 250),
 			Vector2(6200, 215), Vector2(6900, 150), Vector2(7200, 0)]
 	s.turbo = 0.42
@@ -58,6 +71,7 @@ static func compact() -> CarSpec:
 static func sport() -> CarSpec:
 	var s := CarSpec.new()
 	s.name = "Sportiva"
+	s.about = "Trazione posteriore, la più potente: con troppo gas in curva parte il retro. La migliore per il drift."
 	s.sim = "Turbo Straight-six"
 	s.paint = Color(0.03, 0.10, 0.30)
 	s.mass = 1390.0
@@ -92,6 +106,7 @@ static func sport() -> CarSpec:
 static func rally() -> CarSpec:
 	var s := CarSpec.new()
 	s.name = "Rally 4x4"
+	s.about = "Trazione integrale e marce corte: tiene anche su ghiaia e strade di montagna."
 	s.sim = "Rally Five-cylinder"
 	s.paint = Color(0.62, 0.64, 0.62)
 	s.mass = 1340.0

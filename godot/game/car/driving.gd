@@ -1,0 +1,61 @@
+extends Node
+## How the car is driven: gearbox, clutch, aids, drift mode (autoload Driving), kept in user://driving.cfg.
+## The same shape as Settings and Graphics, so that the menu makes its page from OPTIONS. The game puts it on the car.
+
+signal changed(key: String)
+
+const FILE := "user://driving.cfg"
+const AUTOMATIC := 0
+const SEQUENTIAL := 1
+const LEVER := 2
+const AIDS := ["abs", "traction", "stability"]
+## key -> [Italian name, names of the choices, default, what it does]
+const OPTIONS := {
+	"mode": ["Modalità di guida", ["Normale", "Drift"], 0,
+			"Drift: più sterzo, freno a mano più forte, retro più leggero; trazione e stabilità restano spente."],
+	"gearbox": ["Cambio", ["Automatico", "Sequenziale", "Leva ad H"], 0,
+			"Sequenziale: una marcia su o giù. Leva ad H: un tasto per ogni marcia, anche di un cambio da volante."],
+	"clutch": ["Frizione", ["Automatica", "Manuale"], 0,
+			"Manuale: per cambiare va premuta, e il motore si può spegnere. Vale solo senza il cambio automatico."],
+	"abs": ["ABS", ["No", "Sì"], 1, "Le ruote non si bloccano in frenata, così l'auto continua a sterzare."],
+	"traction": ["Controllo di trazione", ["No", "Sì"], 1, "Toglie gas quando le ruote pattinano."],
+	"stability": ["Controllo di stabilità", ["No", "Sì"], 1, "Frena una ruota quando l'auto comincia a girarsi."],
+	"steer_help": ["Aiuto al controsterzo", ["No", "Sì"], 1,
+			"Quando il retro scivola, lo sterzo gira un po' da solo dalla parte giusta. Utile con la tastiera."],
+	"damage": ["Danni all'auto", ["No", "Solo da vedere", "Completi"], 2,
+			"Completi: un urto forte rovina anche sterzo, gomme e motore. Rimettere l'auto in strada la ripara."],
+}
+
+var _cfg := ConfigFile.new()
+
+
+func _ready() -> void:
+	_cfg.load(FILE)
+
+
+func get_option(key: String) -> int:
+	return clampi(int(_cfg.get_value("driving", key, OPTIONS[key][2])), 0, OPTIONS[key][1].size() - 1)
+
+
+func set_option(key: String, choice: int) -> void:
+	_cfg.set_value("driving", key, choice)
+	_cfg.save(FILE)
+	changed.emit(key)
+
+
+## The next choice of `key`; returns its Italian name.
+func turn(key: String) -> String:
+	var names: Array = OPTIONS[key][1]
+	set_option(key, (get_option(key) + 1) % names.size())
+	return names[get_option(key)]
+
+
+## Puts all the choices on a car.
+func apply(car: Car) -> void:
+	car.engine.automatic = get_option("gearbox") == AUTOMATIC
+	car.engine.own_clutch = get_option("clutch") == 1 and not car.engine.automatic
+	car.abs_aid = get_option("abs") == 1
+	car.traction_aid = get_option("traction") == 1
+	car.stability_aid = get_option("stability") == 1
+	car.steer_aid = get_option("steer_help") == 1
+	car.drift = get_option("mode") == 1

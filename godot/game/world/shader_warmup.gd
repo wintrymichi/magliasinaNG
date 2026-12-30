@@ -7,7 +7,7 @@ class_name ShaderWarmup
 ## later, and nothing stutters when it is seen for the first time.
 
 const SHADERS := ["world_opaque", "world_opaque_2s", "world_scissor", "world_scissor_2s", "world_blend", "world_blend_2s",
-		"water", "far", "terrain", "lamp_halo", "tree_wood", "tree_leaves", "tree_far"]
+		"water", "far", "terrain", "lamp_halo", "car_bent", "car_bent_2s", "car_bent_blend", "tree_wood", "tree_leaves", "tree_far"]
 
 
 static func run(host: Node) -> void:

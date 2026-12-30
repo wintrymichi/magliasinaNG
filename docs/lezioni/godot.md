@@ -137,6 +137,23 @@
   the recorded test crackles. Look at `get_skips()`. With a sound card 50 ms ahead should do; not yet heard on the PC.
 - Since the shaders are compiled before the map loads, menu_test and around_test never go on with `--headless`: run them with
   `xvfb-run` (30.12.2026).
+- Drifting (30.12.2026): turning the aids off is not enough for who drives with keys. The test's clumsy player (keys all or
+  nothing, 0.2 s late) spun the Sportiva at once. What holds the slide in the drift mode: the front wheels follow the way
+  the rear axle goes (0.8 of the angle: with 0.95 the slide ends by itself) and answer how fast the angle grows.
+- The automatic gearbox ruined every drift: it shifted down during the handbrake and up on the spinning wheels. In the
+  drift mode it goes by the car's speed, keeps the gear while the car slides and does not go below second.
+- Clutch pedal on a key: let go at a fixed pace it stalled the Rally 4x4 even with gas (four wheels with full grip). With some
+  gas the clutch now waits for the revs. The idle control of the automatic (0.9 Nm per rpm) never lets an engine stall:
+  with a pedal it has 50 Nm at most.
+- Letting firing-order's engine stop (`hold(0, 0, true)`) makes a blow of up to 0.98 in its last turns: it is faded out.
+- `car.speed` is of the last physics step: after setting `linear_velocity` in a test, wait two steps before reading it.
+- Damage (30.12.2026): the body bends in the shader and not in the mesh, so a blow costs 0.5 ms and 0.1 ms a frame while the
+  cage swings (measured in the cloud), with any model. `BaseMaterial3D.get_shader_rid` is not open to scripts, so a standard
+  material cannot be extended: `CarCage.bend` copies its values to our own shader. A value it does not copy is lost.
+- An `ImageTexture3D` that was never made is 1 wide, not 0: the test for 0 never made ours, and the car looked crumpled.
+- Particles that are not born yet have the scale 0; with `BILLBOARD_PARTICLES` they are drawn at full size, black, unless the
+  material has `billboard_keep_scale`.
+- The contact impulses of one wall add up to more than the car's change of speed: damage goes by the change of speed.
 - firing-order has a level control like a recorder's: do not make its volume follow the revs a second time.
 - Wikimedia Commons answers 429 after a few quick downloads: `fetch.py` waits 25 s between files and respects Retry-After.
 - Every loop file has 0.1 s of its end before its start, and Godot loops from there (`loop_offset`), away from the unsettled first
@@ -205,6 +222,15 @@
 - Under the video the map loads in steps of 3 ms a frame (`world.gentle`): longest frame 91 ms without a graphics card, and
   Airolo (one tile) was loaded before the 5 s were over.
 
+## The car page of the menu (ui/cars_page.gd)
+
+- The preview is the car in the scene, not a SubViewport: no second copy of the body to keep equal, and the light is the
+  real one. The camera is shifted with `h_offset` and `v_offset`; `ChaseCamera.follow` must put both back to 0.
+- `albedo_color` is sRGB, so the car paints look dark as flat swatches: the swatches are lightened to match the car in the sun.
+- A test must not take or change the car the player chose: `Game` reads and saves it only when it is the current scene.
+- `/root/Driving` (gearbox, assists) belongs to the physics part; without it the menu has no such page, and
+  `cars_test` puts a stand-in there.
+
 ### Trying the exported game in the cloud as a player gets it
 - `godot --main-pack TicinoDrive.exe --script <absolute path>.gd -- --packages=<folder with the packs>` runs the Windows export on Linux:
   it shows what the export left out. The engine library is only for Windows there, so "bin/engine_sim is not there" is right.
@@ -220,10 +246,11 @@
   which files arrive must run several times: 6 of 6 passed after the fix.
 - "1 tile without houses" was the test's mistake: a lone hut that the coarser levels leave out is drawn only with the real tile.
 
-### Open: four starts of `far_test` in a row that did not load (30.12.2026)
-- Right after merging the graphics settings, four headless starts stood with 24 jobs running and nothing loaded for 25-55 s. The number
-  of jobs still reading went from 13 to 9 between two looks. About 30 later starts of the same code (after an import, with the packs out
-  of the disk cache, alone and three at once) all loaded in 12-16 s. The cause is NOT known: the slow disk of the container after big
-  exports is only a guess, a lock among the loading threads is not excluded.
-- If it comes back: look at `rchar` in /proc/<pid>/io. If it grows it is the disk; if it stands, take the stacks with
-  `gdb -p <pid> -batch -ex "thread apply all bt 14"` before stopping it.
+### `far_test` that seemed not to load: most likely the slow disk (30.12.2026)
+- Right after merging the graphics settings and big exports, two headless starts had nothing after 55 s. My debug prints looked like a
+  lock, but they were 0.1 s apart and showed only the first 2 seconds: give such prints a time, not a frame count.
+- A start reads 1.1 GB. With the packs out of the disk cache the first seconds look the same (24 running, 13 reading, nothing there)
+  and it goes on. 24 starts four at a time on four cores, and about 30 others, all loaded. No lock was ever caught, so the slow
+  disk is the likely cause, not a proven one.
+- The game now writes a warning to its log (user://logs) when nothing came for 15 s, with the files it waits for
+  (`_tell_stuck` in world.gd). In the cloud: if `rchar` in /proc/<pid>/io grows it is the disk; if not, take the stacks with gdb.

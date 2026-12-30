@@ -30,6 +30,8 @@ var inertia := 1.1
 var steers := false
 var share := 0.0               ## of the engine's torque
 var grip := 1.0                ## of the tyre itself
+var toe := 0.0                 ## rad, + to the right: bent by a blow
+var flat := false
 var spring := 33000.0
 var bump := 2300.0
 var rebound := 3400.0
@@ -80,7 +82,7 @@ func step(dt: float, v: Vector2, drive: float, brake: float) -> Vector2:
 		spin = move_toward(spin, 0.0, (brake / inertia + 0.2) * dt)
 		return Vector2.ZERO
 	var g: Array = GROUND.get(ground, GROUND.default)
-	var most: float = grip * g[0] * (1.0 - 0.08 * clampf(load / NOMINAL_LOAD - 1.0, -1.0, 2.5)) * load
+	var most: float = grip * (0.6 if flat else 1.0) * g[0] * (1.0 - 0.08 * clampf(load / NOMINAL_LOAD - 1.0, -1.0, 2.5)) * load
 	var vs := Vector2(spin * radius - v.x, -v.y)
 	slide = vs
 	var peak: float = PEAK_M * g[2]
@@ -97,5 +99,5 @@ func step(dt: float, v: Vector2, drive: float, brake: float) -> Vector2:
 	f += vs * 3500.0 * still * (1.0 - minf(slip, 1.0))
 	f = f.limit_length(most)
 	spin += (drive - f.x * radius) / inertia * dt
-	spin = move_toward(spin, 0.0, (brake + g[1] * load * radius) / inertia * dt)
+	spin = move_toward(spin, 0.0, (brake + (g[1] + (0.06 if flat else 0.0)) * load * radius) / inertia * dt)
 	return f

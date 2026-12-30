@@ -9,6 +9,7 @@ extends Node3D
 const ADD_BUDGET_MS := 3.0
 const MAX_JOBS := 4
 const TREES_R := 4                      # tiles: the object files with the trees
+const STUCK_MS := 15000
 const SLICE := 24                       # nodes added or freed at once: a tile can have 2,000 (verge grass)
 ## Distance (m, from the point to the tile) up to which the terrain is drawn with a vertex every 1, 2, 4... samples.
 const LOD_M: Array[float] = [90.0, 300.0, 800.0, 2000.0, 4500.0]
@@ -439,10 +440,30 @@ func load_now(dist := 500.0) -> void:
 	budget_ms = 100.0
 	_near_m = dist
 	_near_all = _count_near()
+	var there := loaded.size()
+	var since := Time.get_ticks_msec()
 	while not index.zones.is_empty() and (_near(_near_queue, dist) or _near(_queue, dist) or _near(index.far.queue, dist) or _near(_jobs.values(), dist)):
 		await get_tree().process_frame
+		if loaded.size() != there:
+			there = loaded.size()
+			since = Time.get_ticks_msec()
+		elif Time.get_ticks_msec() - since > STUCK_MS:
+			since = Time.get_ticks_msec()
+			_tell_stuck()
 	budget_ms = ADD_BUDGET_MS
 	stats = {"added": 0, "worst_add_ms": 0.0, "worst_kind": ""}
+
+
+## Nothing came for a long time: what the loading waits for goes to the log (user://logs), to tell a slow disk from a lock.
+func _tell_stuck() -> void:
+	var files := {}
+	for j: Dictionary in _reading:
+		for f: String in j.files:
+			if ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				files[f] = true
+	push_warning("nothing loaded for %d s: %d there, %d running, %d reading, %d ready, %d growing, far %s; files %s" % [
+			STUCK_MS / 1000, loaded.size(), _running, _reading.size(), _ready_list.size(), _growing.size(),
+			index.far.thinking(), files.keys().slice(0, 30)])
 
 
 func _count_near() -> int:

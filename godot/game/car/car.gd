@@ -3,24 +3,50 @@ extends RigidBody3D
 ## A car with the numbers of a CarSpec: ray suspension, brush tyres (tyre.gd), engine and gearbox (engine.gd).
 ## The car looks along -Z. Inputs come from the game through the variables below.
 
+## What the car touched in the last physics step, once for each body: `impulse` in Ns on the car, `at` in the scene.
+## A handler may call give_back(), when the thing breaks and does not hold the car.
+signal struck(on: Object, impulse: Vector3, at: Vector3)
+## After that, all together: the ends of what touched and the change of speed there (m/s), in the car's axes.
+signal struck_all(a: Vector3, b: Vector3, change: Vector3)
+## The car was put down somewhere.
+signal placed
+
 const SUBSTEPS := 4
 ## Collision layers: wheels and camera see only the ground (the map's cells and terrain).
 const GROUND := 1
 const LOOSE := 2               ## things the car can throw about (world/near_solids.gd)
 const FIXED := 4               ## trees, lamps, rails
 const TRAVEL := 0.20
+const LONG := 3.95             ## of what collides
 const WHEELBASE := 2.60
 const TRACK := 1.54
 ## Where the rays of a wheel stand, along its rolling direction: the wheel rests on the highest ground under its
 ## round shape, so it climbs a kerb over several steps and does not see a crack narrower than itself.
 const FAN: Array[float] = [0.0, 0.11, -0.11, 0.21, -0.21, 0.28]
 const MAX_STEER := 0.61
+const DRIFT_STEER := 0.87       ## with the drift mode
 
 var gas := 0.0
 var brake := 0.0
 var steer := 0.0               ## -1 left ... 1 right
 var handbrake := 0.0
-var assists := true            ## ABS, traction and stability control, help with the counter-steering
+var clutch := 0.0
+## The aids, each on its own; the drift mode does without traction and stability control.
+var abs_aid := true
+var traction_aid := true
+var stability_aid := true
+var steer_aid := true          ## the front wheels help with the counter-steering
+var assists: bool:             ## all of them together
+	get: return abs_aid and traction_aid and stability_aid and steer_aid
+	set(on):
+		abs_aid = on
+		traction_aid = on
+		stability_aid = on
+		steer_aid = on
+var drift := false:            ## more lock, stronger handbrake, a looser tail
+	set(on):
+		drift = on
+		_tune()
 var ground_of := Callable()    ## (body, point) -> ground type
 
 var spec := CarSpec.compact()
@@ -36,8 +62,18 @@ var hit := 0.0                 ## change of speed that the contacts gave the car
 var hit_on: Object = null
 var hit_at := Vector3.ZERO     ## relative to the car's origin
 var scrape := 0.0              ## m/s along what it touches
+var angle := 0.0                ## between where the car points and where the rear axle goes (rad), + to the right
+var _angle_rate := 0.0
 var _shaft_give := 0.0
+var _front_drive := 1.0        ## what the drift mode changes of the spec
+var _lock_rear := 0.0
+var _lock_max := 0.0
+var _handbrake_nm := 0.0
 var _last_v := Vector3.ZERO
+var _last_w := Vector3.ZERO
+var _touch := {}               ## body -> [sum of the impulses, points relative to the origin]
+var _given := 0.0
+var _hull: CollisionShape3D
 var _steer_now := 0.0
 var _rays: Array[PhysicsRayQueryParameters3D] = []
 
@@ -57,7 +93,7 @@ func _ready() -> void:
 	mat.friction = 0.35
 	mat.bounce = 0.05
 	physics_material_override = mat
-	_box(Vector3(1.68, 0.50, 3.95), Vector3(0, 0.55, 0))
+	_hull = _box(Vector3(1.68, 0.50, LONG), Vector3(0, 0.55, 0))
 	_box(Vector3(1.35, 0.55, 2.1), Vector3(0, 1.08, 0.35))
 	for i in 4:
 		var w := Tyre.new()
@@ -76,30 +112,61 @@ func _ready() -> void:
 func fit(s: CarSpec) -> void:
 	spec = s
 	var auto := engine.automatic
+	var pedal := engine.own_clutch
 	engine = CarEngine.new(s)
 	engine.automatic = auto
+	engine.own_clutch = pedal
+	engine.gear = 0 if pedal else 1
 	mass = s.mass
 	center_of_mass = s.com
 	inertia = s.inertia
+	_tune()
+
+
+## The tyres, springs and drive of this car, in the mode it is driven in now.
+func _tune() -> void:
+	var s := spec
+	engine.eager = drift
+	_front_drive = s.front_drive
+	_lock_rear = s.lock_rear
+	_lock_max = s.lock_max
+	_handbrake_nm = s.handbrake
+	var grip := Vector2(s.grip, s.grip)
+	if drift:
+		if s.front_drive < 1.0:
+			_front_drive = s.front_drive * 0.25
+			_lock_rear = maxf(s.lock_rear, 150.0)
+			_lock_max = maxf(s.lock_max, 900.0)
+		_handbrake_nm = maxf(s.handbrake * 1.4, 4200.0)
+		grip *= Vector2(1.04, 0.93)
 	_shaft_give = 0.0
 	for i in wheels.size():
 		var w := wheels[i]
 		var a := 0 if i < 2 else 1
-		w.share = (s.front_drive if i < 2 else 1.0 - s.front_drive) / 2.0
+		w.share = (_front_drive if i < 2 else 1.0 - _front_drive) / 2.0
 		w.spring = s.spring[a]
 		w.bump = s.bump[a]
 		w.rebound = s.rebound[a]
-		w.grip = s.grip
+		w.grip = grip.x if i < 2 else grip.y
 		_shaft_give += w.share * w.share / w.inertia
 
 
-func _box(size: Vector3, at: Vector3) -> void:
+## The nose and the tail are shorter now by so much (m).
+func crush(front: float, rear: float) -> void:
+	var z := LONG - front - rear
+	if not is_equal_approx(z, _hull.shape.size.z):
+		_hull.shape.size.z = z
+		_hull.position.z = (front - rear) / 2.0
+
+
+func _box(size: Vector3, at: Vector3) -> CollisionShape3D:
 	var cs := CollisionShape3D.new()
 	var s := BoxShape3D.new()
 	s.size = size
 	cs.shape = s
 	cs.position = at
 	add_child(cs)
+	return cs
 
 
 ## Puts the car down at rest.
@@ -112,15 +179,20 @@ func place(at: Vector3, yaw: float) -> void:
 	for w in wheels:
 		w.spin = 0.0
 		w.stretch = Vector2.ZERO
-	engine.gear = 1
+	engine.gear = 0 if engine.own_clutch else 1    # in gear with the clutch up it would stall
 	engine.shifting = 0.0
 	engine.boost = 0.0
 	engine.rpm = spec.idle
+	engine.stalled = false
+	engine.starting = 0.0
 	_last_v = Vector3.ZERO
 	acc = Vector3.ZERO
 	hit = 0.0
 	scrape = 0.0
 	_steer_now = 0.0
+	_last_w = Vector3.ZERO
+	_touch.clear()
+	placed.emit()
 
 
 ## The world's origin moved: the same car somewhere else, with its speed.
@@ -132,6 +204,7 @@ func shift(delta: Vector3) -> void:
 
 
 func _physics_process(dt: float) -> void:
+	_tell_blows()
 	var xf := global_transform
 	var fwd := -xf.basis.z
 	speed = linear_velocity.dot(fwd)
@@ -157,11 +230,22 @@ func _physics_process(dt: float) -> void:
 	var h := dt / SUBSTEPS
 	abs_on = false
 	tc_on = false
-	esc = _stability(xf) if assists else 0.0
+	esc = _stability(xf) if stability_aid and not drift else 0.0
+	var hand := handbrake > 0.3
+	engine.open = hand and _front_drive < 1.0
+	engine.keep = drift and (hand or absf(angle) > 0.2)
+	# a foot, and more so a key, does not let the clutch go in no time
+	# and with some gas it waits, or goes down again a little, while the engine is about to stall
+	if clutch > engine.clutch:
+		engine.clutch = move_toward(engine.clutch, clutch, dt * 12.0)
+	elif engine.clutch > 0.02 and gas > 0.1 and absf(engine.rpm_in(engine.gear, shaft())) < spec.idle * 1.3 and engine.gear != 0:
+		engine.clutch = clampf(engine.clutch - dt * 3.5 * clampf((engine.rpm / spec.idle - 1.2 - 1.2 * gas) * 2.0, -1.0, 1.0), clutch, 1.0)
+	else:
+		engine.clutch = move_toward(engine.clutch, clutch, dt * 3.5)
 	for n in SUBSTEPS:
 		var turn := shaft()
 		engine.throttle = pedal.x
-		if assists:
+		if traction_aid and not drift:
 			var slipping := 0.0
 			for w in wheels:
 				if w.share > 0.0 and absf(w.spin) * w.radius > absf(speed) + 0.5:
@@ -169,23 +253,23 @@ func _physics_process(dt: float) -> void:
 			if slipping > 1.1:
 				engine.throttle *= clampf(1.0 - (slipping - 1.1) * 1.2, 0.2, 1.0)
 				tc_on = pedal.x > 0.1
-			engine.throttle *= clampf(1.0 - absf(esc) / 1500.0, 0.3, 1.0)
+		engine.throttle *= clampf(1.0 - absf(esc) / 1500.0, 0.3, 1.0)
 		var t := engine.step(h, turn, _shaft_give)
 		var front := (wheels[0].spin + wheels[1].spin) / 2.0
 		var rear := (wheels[2].spin + wheels[3].spin) / 2.0
-		var centre := _lock(front - rear, spec.lock_centre)
+		var centre := 0.0 if hand else _lock(front - rear, spec.lock_centre)
 		for i in 4:
 			var w := wheels[i]
 			var b := pedal.y * (spec.brakes.x if i < 2 else spec.brakes.y)
-			if assists and w.slip > 1.0 and absf(speed) > 2.0:
+			if abs_aid and w.slip > 1.0 and absf(speed) > 2.0:
 				b *= clampf(1.0 - (w.slip - 1.0) * 1.6, 0.0, 1.0)
 				abs_on = abs_on or pedal.y > 0.2 and w.slip > 1.1 and w.contact
 			if i < 2 and (esc > 0.0) == (i == 1):
 				b += absf(esc)
 			if i >= 2:
-				b += handbrake * spec.handbrake
+				b += handbrake * _handbrake_nm
 			var other := wheels[i + 1 if i % 2 == 0 else i - 1]
-			var drive := t * w.share - _lock(w.spin - other.spin, spec.lock_front if i < 2 else spec.lock_rear) \
+			var drive := t * w.share - _lock(w.spin - other.spin, spec.lock_front if i < 2 else _lock_rear) \
 					+ (-centre if i < 2 else centre) / 2.0
 			total[i] += w.step(h, vel[i], drive, b)
 	for i in 4:
@@ -197,11 +281,14 @@ func _physics_process(dt: float) -> void:
 	var spinning := false
 	for w in wheels:
 		spinning = spinning or w.share > 0.0 and w.slip > 1.3
-	engine.update(dt, shaft(), not spinning, pedal.y if engine.gear > 0 else 0.0)
+	# in a drift the gear follows the car's speed, not the spinning wheels: no shift up in the middle of it
+	var turn := speed / wheels[2].radius if drift and spinning else shaft()
+	engine.update(dt, turn, not spinning, pedal.y if engine.gear > 0 else 0.0)
 
 	var v := linear_velocity
 	apply_central_force(-v * v.length() * spec.drag)
 	apply_force(-xf.basis.y * v.length_squared() * spec.downforce, xf.basis * Vector3(0, 0.5, 0.1))
+	_last_w = angular_velocity
 	acc = acc.lerp((v - _last_v) / dt * xf.basis, 1.0 - exp(-dt * 12.0))
 	_last_v = v
 
@@ -215,7 +302,7 @@ func shaft() -> float:
 
 
 func _lock(difference: float, stiff: float) -> float:
-	return clampf(difference * stiff, -spec.lock_max, spec.lock_max)
+	return clampf(difference * stiff, -_lock_max, _lock_max)
 
 
 ## Brakes one front wheel when the car turns much more than the front wheels ask for: the beginning of a spin.
@@ -235,6 +322,7 @@ func _stability(xf: Transform3D) -> float:
 func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	hit = 0.0
 	scrape = 0.0
+	_touch.clear()
 	var hardest := -1.0
 	for i in st.get_contact_count():
 		var j := st.get_contact_impulse(i).length() / mass
@@ -243,8 +331,59 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 			hardest = j
 			hit_on = st.get_contact_collider_object(i)
 			hit_at = st.get_contact_local_position(i) - st.transform.origin
+		var o := st.get_contact_collider_object(i)
+		if j > 0.0 and o:
+			if not _touch.has(o):
+				_touch[o] = [0.0, []]
+			_touch[o][0] += j
+			_touch[o][1].append(st.get_contact_local_position(i) - st.transform.origin)
 		var v := st.get_contact_local_velocity_at_position(i) - st.get_contact_collider_velocity_at_position(i)
 		scrape = maxf(scrape, v.slide(st.get_contact_local_normal(i)).length())
+
+
+## Says what was hit, with the car's own change of speed in the last step as the measure.
+func _tell_blows() -> void:
+	if _touch.is_empty():
+		return
+	var dv := linear_velocity - _last_v
+	var dw := angular_velocity - _last_w
+	var touch := _touch
+	_touch = {}
+	if dv.length() < 0.2 and dw.length() < 0.2 or _last_v == Vector3.ZERO:
+		return
+	var all := 0.0
+	for o: Object in touch:
+		all += touch[o][0]
+	var points: Array[Vector3] = []
+	_given = 0.0
+	for o: Variant in touch:
+		var mid := Vector3.ZERO
+		for p: Vector3 in touch[o][1]:
+			mid += p / touch[o][1].size()
+			points.append(p)
+		if is_instance_valid(o):
+			struck.emit(o, dv * mass * touch[o][0] / all, global_position + mid)
+	dv *= 1.0 - _given
+	dw *= 1.0 - _given
+	# the two that lie farthest apart are the ends of what touched
+	var a := points[0]
+	var b := points[0]
+	for p in points:
+		for q in points:
+			if p.distance_squared_to(q) > a.distance_squared_to(b):
+				a = p
+				b = q
+	var here := dv + dw.cross((a + b) / 2.0 - global_basis * center_of_mass)
+	struck_all.emit(a * global_basis, b * global_basis, here * global_basis)
+
+
+## For a handler of `struck`: the thing broke. 1: the car goes on as if nothing had been there, 0.7: it loses 30 % of
+## the change of speed.
+func give_back(share: float) -> void:
+	share = clampf(share, 0.0, 1.0) * (1.0 - _given)
+	linear_velocity += (_last_v - linear_velocity) * share
+	angular_velocity += (_last_w - angular_velocity) * share
+	_given += share
 
 
 ## Gas and brake as the wheels see them: with the automatic gearbox the brake pedal reverses once the car stands.
@@ -252,7 +391,7 @@ func _pedals() -> Vector2:
 	if engine.automatic and engine.gear == -1:
 		return Vector2(brake, gas)
 	var hold := 0.0
-	if engine.automatic and absf(speed) < 0.4 and gas < 0.05 and brake < 0.05:
+	if not engine.own_clutch and absf(speed) < 0.4 and gas < 0.05 and brake < 0.05:
 		hold = 0.25            # stands still without a foot on the brake
 	return Vector2(gas, maxf(brake, hold))
 
@@ -260,32 +399,48 @@ func _pedals() -> Vector2:
 func _drive_mode(_dt: float) -> void:
 	if not engine.automatic or engine.shifting > 0.0:
 		return
-	if engine.gear >= 0 and brake > 0.1 and gas < 0.05 and speed < 0.3:
+	if engine.gear == 0 and gas > 0.05 and speed > -0.6:
+		engine.shift_to(1)
+	elif engine.gear >= 0 and brake > 0.1 and gas < 0.05 and speed < 0.3:
 		engine.shift_to(-1)
 	elif engine.gear == -1 and gas > 0.05 and speed > -0.6:
 		engine.shift_to(1)
 
 
 func _steering(dt: float) -> void:
-	# at speed only as much lock as the front tyres can use
 	var v := maxf(absf(speed), 1.0)
-	var limit := minf(MAX_STEER, atan(WHEELBASE * 11.0 / (v * v)) + 0.10)
-	var target := steer * limit
-	if assists and speed > 5.0:
+	# where the car goes, seen from the car: measured at the rear axle, which does not move sideways in a clean bend
+	# however tight
+	var back_axle := global_basis * (Vector3(0, 0, WHEELBASE / 2) - center_of_mass)
+	var side := ((linear_velocity + angular_velocity.cross(back_axle)) * global_basis).x
+	var before := angle
+	angle = atan2(side, speed) if speed > 2.0 else 0.0
+	_angle_rate = lerpf(_angle_rate, clampf((angle - before) / dt, -4.0, 4.0), minf(dt * 20.0, 1.0))
+	# at speed only as much lock as the front tyres can use; in a slide that is much more
+	var most := DRIFT_STEER if drift else MAX_STEER
+	var limit := atan(WHEELBASE * 11.0 / (v * v)) + 0.10
+	if drift:
+		limit += 0.08 + absf(angle) * 0.35
+	elif not steer_aid:
+		limit += absf(angle)
+	var target := steer * minf(limit, most)
+	if steer_aid and speed > 5.0:
 		# in a slide the front wheels turn by themselves towards where the car goes, as the caster of a real one does
-		# measured at the rear axle, which does not move sideways in a clean bend however tight
-		var back_axle := global_basis * (Vector3(0, 0, WHEELBASE / 2) - center_of_mass)
-		var side := ((linear_velocity + angular_velocity.cross(back_axle)) * global_basis).x
-		var drift := atan2(side, speed)
-		target += signf(drift) * maxf(absf(drift) - 0.07, 0.0) * 0.75
-	target = clampf(target, -MAX_STEER, MAX_STEER)
+		target += signf(angle) * maxf(absf(angle) - 0.07, 0.0) * (0.80 if drift else 0.75)
+		if drift:
+			# and against a tail that comes round fast, as a driver who feels it does
+			target += _angle_rate * 0.28 * smoothstep(0.07, 0.25, absf(angle))
+	target = clampf(target, -most, most)
 	var back := signf(target - _steer_now) != signf(_steer_now)     # to the middle it goes faster
-	_steer_now = move_toward(_steer_now, target, dt * lerpf(2.6, 1.1, clampf(v / 40.0, 0.0, 1.0)) * (1.6 if back else 1.0))
+	var pace := lerpf(2.6, 1.1, clampf(v / 40.0, 0.0, 1.0)) * (1.6 if back else 1.0) * (1.6 if drift else 1.0)
+	_steer_now = move_toward(_steer_now, target, dt * pace)
 	# the inner wheel turns more, its circle is smaller
 	var bend := tan(_steer_now) / WHEELBASE
 	for w in wheels:
 		if w.steers:
-			w.steer = atan(bend * WHEELBASE / (1.0 - bend * w.hub.x * 0.7))
+			w.steer = atan(bend * WHEELBASE / (1.0 - bend * w.hub.x * (0.25 if drift else 0.7))) + w.toe
+		else:
+			w.steer = w.toe
 
 
 func _suspension(xf: Transform3D, dt: float) -> void:

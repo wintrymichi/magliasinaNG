@@ -11,8 +11,10 @@ var body := CarBody.new()
 var camera := ChaseCamera.new()
 var daylight := Daylight.new()
 var night_lights := NightLights.new()
+var _lamp := OmniLight3D.new()       # lights the car at night while it is being chosen in the menu
 var solids: NearSolids
 var car_sound: CarSound
+var damage: CarDamage
 var world_sound: WorldSound
 var ray_tracing: RayTracing              # only while it is switched on and the card can do it
 var hud: Hud
@@ -49,11 +51,19 @@ func _ready() -> void:
 	car_sound = CarSound.new(car)
 	car_sound.ground_of = world.ground_name
 	body.add_child(car_sound)
+	damage = CarDamage.new(car, body, car_sound)
+	add_child(damage)
+	damage.set_mode(Driving.get_option("damage"))
+	damage.spoilt.connect(func() -> void: hud.message("Auto danneggiata: %s la ripara" % Controls.label(Controls.codes("reset")[0])))
 	world_sound = WorldSound.new(world, solids)
 	add_child(world_sound)
 	add_child(Rumble.new(car))
 	add_child(body)
 	add_child(camera)
+	_lamp.position = Vector3(-1.5, 2.0, 0.0)
+	_lamp.omni_range = 12.0
+	_lamp.visible = false
+	camera.add_child(_lamp)
 	add_child(night_lights)
 	add_child(daylight)
 	camera.make_current()
@@ -62,6 +72,8 @@ func _ready() -> void:
 	menu = GameMenu.new()
 	add_child(menu)
 	menu.jump.connect(jump_to.bind(true))
+	menu.car_chosen.connect(use_car)
+	menu.cars.show_car(car.spec, car.spec.paint)
 	loading = LoadingScreen.new()
 	add_child(loading)
 	loading.begin("", null)
@@ -72,6 +84,11 @@ func _ready() -> void:
 		add_child(intro)
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	car.ground_of = world.ground_name
+	Driving.apply(car)
+	Driving.changed.connect(func(key: String) -> void:
+		Driving.apply(car)
+		if key == "damage":
+			damage.set_mode(Driving.get_option("damage")))
 	WorldOrigin.shifted.connect(_on_shifted)
 	process_physics_priority = -10           # the origin moves before the car's step
 	var dirs := PackedStringArray([OS.get_executable_path().get_base_dir().path_join("zones"), "user://zones",
@@ -81,6 +98,8 @@ func _ready() -> void:
 	for i in 2:
 		await get_tree().process_frame       # the loading screen is there before the packages are opened
 	var start := get_tree().current_scene == self and alone
+	if get_tree().current_scene == self:     # not in a test, which wants the car it knows
+		_last_car()
 	if intro and not start:
 		intro.end()
 	if world.index.load_from(dirs) == 0:
@@ -241,10 +260,13 @@ func _process(dt: float) -> void:
 	var t := _before.interpolate_with(_now, Engine.get_physics_interpolation_fraction())
 	body.global_transform = t
 	body.pose(car)
+	damage.update(dt)
 	hud.visible = not menu.visible
-	if menu.at_start:
-		_turn += dt * 0.07
-		camera.circle(t, _turn, get_world_3d().direct_space_state, car.get_rid())
+	_lamp.light_energy = daylight.night * 0.6
+	_lamp.visible = menu.shows_car() and daylight.night > 0.0
+	if menu.at_start or menu.shows_car():
+		_turn += dt * 0.07 + menu.take_turn(dt)
+		camera.circle(t, _turn, get_world_3d().direct_space_state, car.get_rid(), menu.shows_car())
 	else:
 		camera.follow(t, car.linear_velocity, dt, Input.is_action_pressed("look_back"),
 				get_world_3d().direct_space_state, car.get_rid())
@@ -258,6 +280,7 @@ func _process(dt: float) -> void:
 		car.gas = Input.get_action_strength("gas")
 		car.brake = Input.get_action_strength("brake")
 		car.handbrake = Input.get_action_strength("handbrake")
+		car.clutch = Input.get_action_strength("clutch")
 		var s := Input.get_action_strength("right") - Input.get_action_strength("left")
 		car_sound.horn(Input.is_action_pressed("horn"))
 		car_sound.handbrake(car.handbrake > 0.5)
@@ -265,7 +288,7 @@ func _process(dt: float) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if menu.visible or _moving:
+	if menu.visible or _moving or _gears(e):
 		return
 	if e.is_action_pressed("menu"):
 		menu.open()
@@ -275,23 +298,68 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("reset") and _safe:
 		jump_to(_safe)
 	elif e.is_action_pressed("gearbox"):
-		car.engine.automatic = not car.engine.automatic
-		hud.message("Cambio automatico" if car.engine.automatic else "Cambio manuale")
-	elif e.is_action_pressed("shift_up"):
-		car.engine.shift_by(1, car.shaft())
-	elif e.is_action_pressed("shift_down"):
-		if not car.engine.shift_by(-1, car.shaft()) and car.engine.gear > 1:
-			hud.message("Troppo veloce per quella marcia")
+		hud.message("Cambio: " + Driving.turn("gearbox"))
 	elif e.is_action_pressed("assists"):
-		car.assists = not car.assists
-		hud.message("Aiuti alla guida: " + ("ABS, trazione e stabilità" if car.assists else "spenti"))
+		var on := 0 if Driving.AIDS.any(func(k: String) -> bool: return Driving.get_option(k) == 1) else 1
+		for k: String in Driving.AIDS:
+			Driving.set_option(k, on)
+		hud.message("ABS, trazione e stabilità " + ("accesi" if on else "spenti"))
+	elif e.is_action_pressed("drift"):
+		var mode := Driving.turn("mode")
+		hud.message("Modalità %s%s" % [mode.to_lower(), ": questa auto scivola con il freno a mano"
+				if car.drift and car.spec.front_drive == 1.0 else ""])
 	elif e.is_action_pressed("next_car"):
 		next_car()
+
+
+## Gears by hand. The buttons of a wheel's H lever stay pressed while a gear is in; keys are only tapped.
+func _gears(e: InputEvent) -> bool:
+	if e.is_echo() or car.engine.automatic:
+		return false
+	var asked := false
+	if Driving.get_option("gearbox") == Driving.LEVER:
+		for g in range(-1, 7):
+			var a := "gear_" + ("r" if g < 0 else ("n" if g == 0 else str(g)))
+			if e.is_action_pressed(a):
+				asked = true
+				car.engine.shift_into(g, car.shaft())
+			elif e is InputEventJoypadButton and e.is_action_released(a) and car.engine.gear == g:
+				car.engine.shift_into(0, car.shaft())
+				return true
+	else:
+		for d: int in [1, -1]:
+			if e.is_action_pressed("shift_up" if d > 0 else "shift_down"):
+				asked = true
+				car.engine.shift_by(d, car.shaft())
+	if asked and car.engine.refused:
+		hud.message(car.engine.refused)
+	return asked
 
 
 func next_car() -> void:
 	var all := CarSpec.all()
 	var i := all.find_custom(func(s: CarSpec) -> bool: return s.name == car.spec.name)
-	car.fit(all[(i + 1) % all.size()])
-	body.repaint(car.spec.paint)
-	hud.message(car.spec.name)
+	var s := all[(i + 1) % all.size()]
+	use_car(s, s.paint)
+	hud.message(s.name)
+
+
+## Changes the car where it stands or drives, and keeps the choice for the next start.
+func use_car(s: CarSpec, paint: Color) -> void:
+	if s.name != car.spec.name:
+		car.fit(s)
+		if body.has_method("fit"):           # a body of its own for each car
+			body.call("fit", s)
+			camera.eyes = body.eyes()
+		damage.bind()
+	body.repaint(paint)
+	menu.cars.show_car(s, paint)
+	if get_tree().current_scene == self:
+		Settings.remember_car(s.name, paint)
+
+
+func _last_car() -> void:
+	var last := Settings.last_car()
+	for s in CarSpec.all():
+		if last and s.name == last[0]:
+			use_car(s, last[1])

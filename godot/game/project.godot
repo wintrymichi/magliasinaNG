@@ -23,6 +23,7 @@ boot_splash/show_image=false
 
 WorldOrigin="*res://world/world_origin.gd"
 Controls="*res://ui/controls.gd"
+Driving="*res://car/driving.gd"
 Graphics="*res://world/graphics.gd"
 Sound="*res://audio/sound.gd"
 Settings="*res://ui/settings.gd"
