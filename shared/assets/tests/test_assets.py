@@ -13,7 +13,7 @@ import check  # noqa: E402
 PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 16
 FREE = {"licence": "CC BY-NC 4.0", "source": "shared/assets/make.py"}
 # pictures the writers of the cleared textures read, all looked at: the pipeline's own textures, and the arms of Neggio (public domain)
-READS = {"bld_textures.py": 1, "cartelloni.py": 1, "case_auto.py": 1, "dirt_roads.py": 1, "edifici_veri.py": 2, "golf_club.py": 1,
+READS = {"bld_textures.py": 1, "cartelloni.py": 1, "case_auto.py": 1, "dirt_roads.py": 1, "edifici_veri.py": 2, "golf_club.py": 1, "house_looks.py": 2, "house_photos.py": 2,
          "neggio_municipio.py": 2, "ospedale_malcantonese.py": 1, "perf_far.py": 2, "steep_skin.py": 1, "surface_textures.py": 1}
 
 
