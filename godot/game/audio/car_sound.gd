@@ -23,6 +23,7 @@ var _want := []                          # engine to make: name, idle, limit
 var _clicks := 0
 var _cut := false
 var _idles := true
+var _dead := false                       # the engine has stalled
 var _loops := {}                         # name -> player
 var _shots: Array[AudioStreamPlayer3D] = []
 var _next_shot := 0
@@ -116,6 +117,7 @@ func _run_engine(to: AudioStreamGeneratorPlayback) -> void:
 	# without a sound card (tests) Godot mixes 4096 frames at once
 	var spare := 0 if AudioServer.get_driver_name() == "Dummy" else maxi(to.get_frames_available() - AHEAD, 0)
 	var asked := false
+	var off := false
 	var still := PackedVector2Array()
 	while not _stop:
 		_lock.lock()
@@ -143,6 +145,14 @@ func _run_engine(to: AudioStreamGeneratorPlayback) -> void:
 			to.push_buffer(still)
 			continue
 		sim.set_place(2 if Sound.inside_now > 0.5 else 0)
+		if _dead:
+			off = true
+			sim.hold(0.0, 0.0, true, 0.12)
+			to.push_buffer(sim.render(mini(n, 512)))
+			continue
+		if off:
+			off = false
+			sim.start()
 		if _start < 0.4 or sim.is_starting() or _idles:
 			sim.free_idle(_gas)
 		else:
@@ -207,6 +217,7 @@ func _play_engine(_dt: float) -> void:
 	_rpm = e.rpm
 	_gas = e.throttle
 	_cut = e.cut
+	_dead = e.stalled
 	if e.shifting > 0.0:                   # up: the spark is cut; down: a dab of gas
 		_cut = e.load < 0.2
 		_gas = 0.0 if _cut else 0.45

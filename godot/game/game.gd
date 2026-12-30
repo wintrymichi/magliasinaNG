@@ -72,6 +72,8 @@ func _ready() -> void:
 		add_child(intro)
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	car.ground_of = world.ground_name
+	Driving.apply(car)
+	Driving.changed.connect(func(_key: String) -> void: Driving.apply(car))
 	WorldOrigin.shifted.connect(_on_shifted)
 	process_physics_priority = -10           # the origin moves before the car's step
 	var dirs := PackedStringArray([OS.get_executable_path().get_base_dir().path_join("zones"), "user://zones",
@@ -258,6 +260,7 @@ func _process(dt: float) -> void:
 		car.gas = Input.get_action_strength("gas")
 		car.brake = Input.get_action_strength("brake")
 		car.handbrake = Input.get_action_strength("handbrake")
+		car.clutch = Input.get_action_strength("clutch")
 		var s := Input.get_action_strength("right") - Input.get_action_strength("left")
 		car_sound.horn(Input.is_action_pressed("horn"))
 		car_sound.handbrake(car.handbrake > 0.5)
@@ -265,7 +268,7 @@ func _process(dt: float) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if menu.visible or _moving:
+	if menu.visible or _moving or _gears(e):
 		return
 	if e.is_action_pressed("menu"):
 		menu.open()
@@ -275,18 +278,42 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("reset") and _safe:
 		jump_to(_safe)
 	elif e.is_action_pressed("gearbox"):
-		car.engine.automatic = not car.engine.automatic
-		hud.message("Cambio automatico" if car.engine.automatic else "Cambio manuale")
-	elif e.is_action_pressed("shift_up"):
-		car.engine.shift_by(1, car.shaft())
-	elif e.is_action_pressed("shift_down"):
-		if not car.engine.shift_by(-1, car.shaft()) and car.engine.gear > 1:
-			hud.message("Troppo veloce per quella marcia")
+		hud.message("Cambio: " + Driving.turn("gearbox"))
 	elif e.is_action_pressed("assists"):
-		car.assists = not car.assists
-		hud.message("Aiuti alla guida: " + ("ABS, trazione e stabilità" if car.assists else "spenti"))
+		var on := 0 if Driving.AIDS.any(func(k: String) -> bool: return Driving.get_option(k) == 1) else 1
+		for k: String in Driving.AIDS:
+			Driving.set_option(k, on)
+		hud.message("ABS, trazione e stabilità " + ("accesi" if on else "spenti"))
+	elif e.is_action_pressed("drift"):
+		var mode := Driving.turn("mode")
+		hud.message("Modalità %s%s" % [mode.to_lower(), ": questa auto scivola con il freno a mano"
+				if car.drift and car.spec.front_drive == 1.0 else ""])
 	elif e.is_action_pressed("next_car"):
 		next_car()
+
+
+## Gears by hand. The buttons of a wheel's H lever stay pressed while a gear is in; keys are only tapped.
+func _gears(e: InputEvent) -> bool:
+	if e.is_echo() or car.engine.automatic:
+		return false
+	var asked := false
+	if Driving.get_option("gearbox") == Driving.LEVER:
+		for g in range(-1, 7):
+			var a := "gear_" + ("r" if g < 0 else ("n" if g == 0 else str(g)))
+			if e.is_action_pressed(a):
+				asked = true
+				car.engine.shift_into(g, car.shaft())
+			elif e is InputEventJoypadButton and e.is_action_released(a) and car.engine.gear == g:
+				car.engine.shift_into(0, car.shaft())
+				return true
+	else:
+		for d: int in [1, -1]:
+			if e.is_action_pressed("shift_up" if d > 0 else "shift_down"):
+				asked = true
+				car.engine.shift_by(d, car.shaft())
+	if asked and car.engine.refused:
+		hud.message(car.engine.refused)
+	return asked
 
 
 func next_car() -> void:
