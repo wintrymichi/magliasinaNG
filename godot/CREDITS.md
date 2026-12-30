@@ -28,6 +28,9 @@ holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the p
 | `meshes/*.tdm` drawn by `shared/assets/make.py` (trees, bushes, rocks, guard rails, street furniture) | MagliasinaNG | CC BY-NC 4.0 | our code; only the outer sizes of the replaced models were measured |
 | Textures of buildings, signs, walls, tracks and shops of the level (list in `shared/asset_map.json`, "textures") | MagliasinaNG | CC BY-NC 4.0 | drawn by `beamng/pipeline`, checked writer by writer |
 | `godot/game/audio/*/*.ogg` (engines, tyres, blows, birds, bells, water) | MagliasinaNG | CC BY-NC 4.0 | our code, `godot/game/audio/make_sounds.py`; no recording used |
+| `godot/game/ui/fonts/archivo.woff2`: Archivo | The Archivo Project Authors (Omnibus-Type) | SIL OFL 1.1, text in `godot/game/ui/fonts/OFL.txt` | https://github.com/Omnibus-Type/Archivo |
+| `godot/game/ui/brand/contours.png` | MagliasinaNG; heights © swisstopo (swissALTI3D) | CC BY-NC 4.0; heights: open geodata of the Confederation, source to be named | `godot/game/tools/make_contours.py` |
+| `godot/game/ui/brand/*` (logo, icon, boot picture) | MagliasinaNG | CC BY-NC 4.0 | our code, `godot/game/tools/make_logo.py` |
 | Rock of the waterfall of Foroglio and of the gorge of Lavertezzo | © swisstopo (SWISSIMAGE), changed | open geodata of the Confederation, source to be named | `beamng/dati/foroglio_cascata.jpg`, `lavertezzo_gola.jpg` |
 | Flag and arms of Neggio (in the town hall's texture) | Wikimedia Commons | public domain | `beamng/dati/neggio_bandiera.png`, `neggio_stemma.png` |
 
