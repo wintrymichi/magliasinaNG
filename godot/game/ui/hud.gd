@@ -20,7 +20,7 @@ func _ready() -> void:
 	_style(_gear, 24)
 	_speed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_gear.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_rpm.max_value = CarEngine.LIMIT
+	_rpm.max_value = 7000.0
 	_rpm.show_percentage = false
 	_rpm.custom_minimum_size = Vector2(230, 8)
 	for c: Control in [_speed, _gear, _rpm]:
@@ -50,6 +50,7 @@ func update(car: Car, world: TicinoWorld) -> void:
 	_speed.text = "%d km/h" % roundi(absf(car.speed) * 3.6)
 	var g := car.engine.gear
 	_gear.text = ("R" if g < 0 else ("N" if g == 0 else str(g))) + (" auto" if car.engine.automatic else " man")
+	_rpm.max_value = car.spec.limit
 	_rpm.value = car.engine.rpm
 	_left -= get_process_delta_time()
 	if _left < 0.0:

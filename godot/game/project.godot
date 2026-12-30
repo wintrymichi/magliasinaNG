@@ -12,6 +12,7 @@ config/features=PackedStringArray("4.8", "Forward Plus")
 
 WorldOrigin="*res://world/world_origin.gd"
 Controls="*res://ui/controls.gd"
+Sound="*res://audio/sound.gd"
 
 [display]
 

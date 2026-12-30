@@ -341,6 +341,10 @@ static func _turn(st: SurfaceTool, prof: Array, n: int) -> void:
 				st.add_vertex(v[m])
 
 
+func repaint(c: Color) -> void:
+	_mats.paint.albedo_color = c
+
+
 ## Shows the wheels where the suspension has them, and the brake lights.
 func pose(car: Car) -> void:
 	for i in 4:
