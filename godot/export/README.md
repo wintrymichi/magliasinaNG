@@ -3,7 +3,8 @@
 Reads the released zips, unpacked (nothing is built again), and writes the folder `godot/FORMAT.md` describes. Python with numpy and Pillow (scipy for the check).
 
 ```
-python shared/assets/make.py free
+python shared/assets/fetch.py --release cc0
+python shared/assets/make.py free --cc0 cc0
 python godot/export/export_zone.py --src zone --src base --assets free --name magliaso --tiles 21:23,9:11 --out pkg/magliaso
 python godot/export/check_package.py pkg/magliaso --src zone --src base
 python shared/assets/check.py pkg/magliaso
