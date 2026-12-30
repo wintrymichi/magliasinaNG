@@ -156,6 +156,7 @@ jobs:
           "$G" --headless --path godot/game --export-release Windows "$PWD/w/TicinoDrive/TicinoDrive.exe" > export.log 2>&1 || { tail -50 export.log; exit 1; }
           "$G" --headless --path godot/game --export-pack Windows "$PWD/w/content.zip" > pack.log 2>&1 || { tail -50 pack.log; exit 1; }
           test -s w/TicinoDrive/TicinoDrive.exe
+          [ -s w/TicinoDrive/engine_sim.dll ] || { echo "::error::engine_sim.dll is not beside the game: the engine would be silent"; exit 1; }
           unzip -Z1 w/content.zip > w/content.txt
           grep -q '^project.binary$' w/content.txt
           if grep -E '^(addons|tests|tools|zones|common)/' w/content.txt; then echo "::error::the game holds files it must not"; exit 1; fi
@@ -180,7 +181,9 @@ jobs:
           mv "$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64" "$RUNNER_TEMP/godot"
           echo "$GODOT_SHA256  $RUNNER_TEMP/godot" | sha256sum -c
           mkdir -p w/all w/out
-          for n in $(gh release view "$TAG" --json assets --jq '.assets[].name | select(endswith("_textures.zip"))'); do
+          gh release view "$TAG" --json assets --jq '.assets[].name' > w/names.txt
+          for n in $(grep '_textures\.zip$' w/names.txt); do
+            grep -qxF "${n%_textures.zip}.manifest.json" w/names.txt || continue       # left by a run that was stopped
             gh release download "$TAG" -p "$n" -D w
             unzip -q -n "w/$n" -d w/all && rm "w/$n"
           done
