@@ -132,6 +132,8 @@
 - Many videos have music under them: an rpm tracker then "finds" an engine that stands still on the notes of a scale.
 - AudioStreamGenerator: headless Godot (Dummy driver) mixes 4096 frames at once, so a buffer of 0.06 s is empty for part of each turn and
   the recorded test crackles. Look at `get_skips()`. With a sound card 50 ms ahead should do; not yet heard on the PC.
+- Since the shaders are compiled before the map loads, menu_test and around_test never go on with `--headless`: run them with
+  `xvfb-run` (30.12.2026).
 - firing-order has a level control like a recorder's: do not make its volume follow the revs a second time.
 - Wikimedia Commons answers 429 after a few quick downloads: `fetch.py` waits 25 s between files and respects Retry-After.
 - Every loop file has 0.1 s of its end before its start, and Godot loops from there (`loop_offset`), away from the unsettled first
