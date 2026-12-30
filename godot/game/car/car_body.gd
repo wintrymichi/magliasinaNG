@@ -10,7 +10,7 @@ const FOLDER := "res://car/models/"
 const PAINT := Color(0.55, 0.045, 0.04)
 const AXLE := 1.30
 const WHEEL_TURNS := 7.0                ## how much more the steering wheel turns than the wheels
-const LOD_BIAS := 4.0                   ## the normal maps belong to the full mesh: coarser ones only farther away
+const LOD_BIAS := 16.0                  ## the normal maps belong to the full mesh: coarser ones only farther away
 const DRL := 1.4                        ## light of the front lamps by day
 const TAIL := 0.30                      ## and of the rear ones, the brakes let go
 
@@ -23,7 +23,8 @@ var _steering: Node3D
 var _steering_rest := Basis.IDENTITY
 var _lit := false
 ## Where the eyes are for the views from the bonnet and from the driver's seat.
-const EYES := {"compatta": [Vector3(0, 1.10, -0.98), Vector3(-0.36, 1.13, 0.16)]}
+const EYES := {"compatta": [Vector3(0, 1.10, -0.98), Vector3(-0.36, 1.13, 0.16)],
+		"sportiva": [Vector3(0, 1.02, -0.88), Vector3(-0.36, 1.065, 0.08)]}
 static var _scenes := {}                ## what has been loaded once stays
 
 

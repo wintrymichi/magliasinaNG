@@ -265,3 +265,8 @@
 - Never read a file in the frame of the blow: with a busy hard disk one read took 4.6 s. A wall whose mesh is not there yet holds.
 - What a handler writes into `car.hit` after the car's step is wiped before the sounds read it: `Destruction` runs before the car.
 - `ConcavePolygonShape3D` bodies are cut with one prism, only the picture gets the ragged border: 3 ms instead of 7 to 12.
+### All 87 zones (31.12.2026)
+- `tests/zone_test.tscn` opened every zone of the draft release at up to four places: ground under each, no tile without it. The disk of
+  the cloud does not hold 43 GB: batches of three zones, downloaded and deleted.
+- What no zone alone shows: the 87 manifests are 110 MB of JSON, 3 s and 950 MB at each start. The game keeps only what it needs in
+  `user://zones.cache`, by name, length and date of each pack. Parsing on all threads did not make it faster.

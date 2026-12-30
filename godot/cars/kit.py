@@ -50,6 +50,18 @@ def screen_view(shape, low, high, off, bend=0.0):
     return field
 
 
+def rear_view(shape, low, high, off):
+    """The rear window of a sloping back, `off` inside the cabin's side edges."""
+    c0 = shape.cab
+
+    def field(P):
+        x, y, z = P.T
+        h = np.maximum(y - c0["belt"], 0)
+        w = c0["plan"](z) - c0["lean"] * h - c0["curve"] * h ** 2 - off
+        return np.maximum(smax(smax(x - w, low - y, .04), y - (high - .03 * x ** 2), .04), .4 - z)
+    return field
+
+
 def behind_screen(shape, field, off):
     """A side window that keeps `off` behind the windscreen's face."""
     (z0, y0), (z1, y1), bow, _ = shape.cab["screen"]
@@ -103,21 +115,19 @@ class Skin:
         self.s.cut(label, field, among)
         return self
 
-    def crease(self, line, z0, z1, among="body"):
+    def crease(self, line, among="body"):
         """Puts points of the mesh on a line of the bodywork, so that its light edge is clean."""
-        self.s.cut("_", lambda P: np.maximum(np.maximum(P[:, 1] - line(P[:, 2]), z0 - P[:, 2]), P[:, 2] - z1), among)
+        self.s.cut("_", lambda P: P[:, 1] - line(P[:, 2]), among)
         self.s.L[self.s.L == "_"] = among
 
-    def flow(self, *off, z0=-1.8, z1=1.85):
+    def flow(self, *off):
         """Lines along the shoulder and on both sides of every crease: the mesh then follows the bodywork's bends."""
         b = self.f
-        for d in off:
-            self.crease(lambda z, d=d: b.shoulder(z) + d, z0, z1)
+        b.lines = [lambda z, d=d: b.shoulder(z) + d for d in off]
         for line, depth, soft, side in b.creases:
-            on = np.linspace(-2, 2, 81)
-            on = on[depth(on) > .001]
-            for d in (-soft, 0, soft):
-                self.crease(lambda z, d=d: line(z) + d, max(on[0], z0), min(on[-1], z1))
+            b.lines += [lambda z, d=d, line=line: line(z) + d for d in (-soft, -soft / 2, 0, soft / 2, soft)]
+        for q in b.lines:
+            self.crease(q)
 
     def arches(self):
         r, dy = self.f.arch, self.f.arch_dy
@@ -163,7 +173,7 @@ class Skin:
         a = np.linspace(-.35, np.pi + .35, 15)
         for z in (-AXLE, AXLE):
             pts = np.stack([np.sin(a) * r + y0, np.cos(a) * r + z], 1)
-            P = np.concatenate([np.column_stack([np.full(len(a), x), pts]) for x in (inner, outer)])
+            P = np.concatenate([np.column_stack([np.full(len(a), x), pts]) for x in (inner, outer if np.isscalar(outer) else outer[int(z > 0)])])
             n = np.stack([np.zeros(len(a)), -np.sin(a), -np.cos(a)], 1)
             k = np.arange(len(a) - 1)
             m = len(a)
@@ -649,7 +659,7 @@ def cabin(skin, dash_z=-.44, dash_y=.93, seat_z=.42, seat_y=.47, sport=0.0, rear
     # the floor, and the shelf behind
     tub = lambda P: smax(np.maximum(.24 - P[:, 1], P[:, 1] - 9), -1, .001)
     z0, z1 = -1.05, 1.80
-    P = np.array([(-.70, .26, z0), (.70, .26, z0), (.70, .26, z1), (-.70, .26, z1), (-.70, .84, z0), (.70, .84, z0)], float)
+    P = np.array([(-.70, .26, z0), (.70, .26, z0), (.70, .26, z1), (-.70, .26, z1), (-.62, body.cab["belt"] - .11, z0), (.62, body.cab["belt"] - .11, z0)], float)
     m.add("carpet", P[:4], np.tile([0, 1.0, 0], (4, 1)), c.orient(P[:4], np.tile([0, 1.0, 0], (4, 1)), np.array([[0, 1, 2], [0, 2, 3]])))
     w = P[[0, 1, 5, 4]]
     n = np.tile([0, 0, 1.0], (4, 1))
@@ -658,7 +668,7 @@ def cabin(skin, dash_z=-.44, dash_y=.93, seat_z=.42, seat_y=.47, sport=0.0, rear
         c.slab("alu", (x, .40, -.74), (.030, .040, .006), .004, rot(-25), m, 1)
         c.tube("black", [(x, .43, -.755), (x, .58, -.80)], .008, 6, m, caps=False)
     # mirror
-    top = c.march(body, np.array([[0, 1.30, -1.6]]), (0, 0, 1))[0]
+    top = c.march(body, np.array([[0, body.cab["screen"][1][1] - .12, -1.6]]), (0, 0, 1))[0]
     c.solid("dash", lambda P: smax(box(P, top + (0, -.005, .10), (.115, .032, .016), .015), np.abs(P[:, 0]) - .118, .01), top + (-.15, -.06, .05), top + (.15, .05, .15), .011, m)
     c.slab("mirror", top + (0, -.005, .1165), (.106, .024, .001), .0008, rot(-3), m, 1)
     c.tube("dash", [top + (0, .02, .095), top + (0, .055, .06)], .008, 6, m)
@@ -692,13 +702,14 @@ def bones(skin, bonnet_y=.74, pillar=.347):
         c.slab("bone", (s * .40, .47, zf + .38), (.035, .055, .20), .012, None, m, 1)
         c.slab("bone", (s * .775, .262, 0), (.035, .055, .90), .012, None, m, 1)
         if pillar:
-            c.slab("bone", (s * .735, .60, pillar), (.022, .30, .055), .012, None, m, 1)
+            top = skin.f.cab["belt"] - .03
+            c.slab("bone", (s * .735, (.30 + top) / 2, pillar), (.022, (top - .30) / 2, .055), .012, None, m, 1)
     c.slab("under", (0, .46, zf + .26), (.38, .17, .020), .01, None, m, 1)
     c.slab("bone", (0, .47, zr - .12), (.56, .050, .030), .012, None, m, 1)
     c.slab("bone", (0, .50, -1.33), (.25, .15, .19), .04, None, m, 1)
     c.slab("rim_dark", (.02, bonnet_y - .055, -1.30), (.21, .028, .16), .02, None, m, 1)
     c.slab("under", (.32, .56, -1.22), (.06, .10, .11), .02, None, m, 1)
-    c.slab("under", (0, .52, -1.05), (.66, .30, .012), .01, None, m, 1)
+    c.slab("under", (0, skin.f.cab["belt"] - .39, -1.05), (.60, .27, .012), .01, None, m, 1)
     P = np.array([(-.62, .28, zr - .17), (.62, .28, zr - .17), (.60, .78, zr - .17), (-.60, .78, zr - .17)])
     N = np.tile([0, 0, 1.0], (4, 1))
     m.add("under", P, N, c.orient(P, N, np.array([[0, 1, 2], [0, 2, 3]])))

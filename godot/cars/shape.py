@@ -46,7 +46,7 @@ class Shape:
             d = np.hypot(y - HUB - self.arch_dy, z - a) - self.arch
             w = w + fl * (1 - smooth(0.012, self.flare_w, d)) * smooth(.12, .3, y)
         for line, depth, soft, side in self.creases:
-            w = w - depth(z) * smooth(-soft, soft, side * (y - line(z))) * (1 - smooth(.05, .30, side * (y - line(z))))
+            w = w - np.maximum(depth(z), 0) * smooth(-soft, soft, side * (y - line(z))) * (1 - smooth(.05, .30, side * (y - line(z))))
         side = (x - w) * .985
         top = self.deck(z) - self.crown(z) * (x / .8) ** 2
         if self.bonnet:
