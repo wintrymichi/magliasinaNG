@@ -49,6 +49,7 @@ player's PC).
 | `audio/CREDITS.md`, `audio/source/` | Authors and licences; `fetch.py` downloads the recordings on GitHub (`godot_sounds.yml`) into the draft release `godot-recordings` |
 | `tools/pack_textures.gd` | The textures all zones share, in packs of their own (`build_pack.gd --textures-apart`) |
 | `ui/game_menu.gd` | The menu, at the start and in a pause; mouse, keyboard and gamepad. Its pages are made from the autoloads: `Controls.ACTIONS`, `Settings.OPTIONS`, and `Sound.VOLUMES` and `Graphics.OPTIONS` when there |
+| `ui/intro.gd` | The video at the start: `ui/brand/intro.ogv` (Ogg Theora), only when the file is there; any key skips it, the map loads under it. `--intro=<file.ogv>` tries another one, `--intro=0` none. `ui/brand/boot.png` should be its first picture |
 | `ui/loading_screen.gd` | At the start and when a place is chosen, never while driving. The 3D picture is off meanwhile |
 | `ui/credits.gd` | The credits page. Godot's licence and the font's must stay in it: the boot picture of Godot is replaced by ours |
 | `tools/make_logo.py`, `tools/make_contours.py` | Draw `ui/brand/` (sign, icon, boot picture; height lines behind the loading screen) |
@@ -68,6 +69,7 @@ godot --headless --fixed-fps 60 --path godot/game res://tests/far_test.tscn -- -
 xvfb-run godot --path godot/game res://tests/flicker.tscn -- --packages=<f> --step=0.002                # pixels that flicker; --order
 godot --headless --path godot/game res://tests/holes_test.tscn -- --packages=<f>                     # collision of tiles with holes
 godot --headless --path godot/game res://tests/menu_test.tscn -- --packages=<f>                      # menu and controls (needs Magliaso)
+xvfb-run godot --path godot/game res://tests/intro_test.tscn -- --packages=<f> --intro=<v.ogv> --mode=play   # the video at the start; also --mode=skip, and --mode=none --intro=0
 xvfb-run godot --path godot/game res://tests/start_test.tscn -- --packages=<f> --out=<folder>        # start, menu, a place, with pictures
 xvfb-run godot --path godot/game res://tests/shots.tscn -- --packages=<f> --spawn=magliaso --tag=x   # pictures
 xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=magliaso "--list=day;hour=20.7/evening;hour=23/night"

@@ -159,3 +159,14 @@
 - With the loading screen `disable_3d` is false again after `ready_to_drive`; a test that goes on loading must set it once more, or
   the cloud draws two seconds a frame and seems to hang.
 - `tests/look.tscn` takes many pictures (hour, quality, place) in one start; `tests/sky_look.tscn` only the sky, in 15 s.
+
+## The video at the start (ui/intro.gd)
+
+- A Control inside a `CanvasGroup` (needed to fade several layers as one picture) gets no size from its anchors: it stayed
+  0 x 0 and the video played without being seen, with every check of the test green. The size is set by hand, and the test
+  now compares it with the window.
+- Without the group the fade lets the picture under the video (the still sign) shine through.
+- `RenderingServer.frame_post_draw` never comes in `--headless`: `ShaderWarmup` waited for it and every headless test of
+  the whole game stopped before the map. It returns at once there now.
+- Under the video the map loads in steps of 3 ms a frame (`world.gentle`): longest frame 91 ms without a graphics card, and
+  Airolo (one tile) was loaded before the 5 s were over.

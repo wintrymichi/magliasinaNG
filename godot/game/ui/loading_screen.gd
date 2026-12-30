@@ -113,10 +113,14 @@ func _process(_dt: float) -> void:
 		_road.value = maxf(_road.value, _world.progress())
 
 
-func finish() -> void:
+## `at_once`: something else covers it and fades.
+func finish(at_once := false) -> void:
 	_world = null
 	_road.value = 1.0
 	get_viewport().disable_3d = not _had_3d
+	if at_once:
+		visible = false
+		return
 	_fade = create_tween()
 	_fade.tween_interval(0.15)               # the first pictures of a new place are the slow ones
 	_fade.tween_property(_root, "modulate:a", 0.0, 0.45)
