@@ -486,6 +486,74 @@ def crossings_of(Y):
     return lab, rows, out
 
 
+def even_hatch(polys, reach=9.0, most=4):
+    """The bars a hatched area lacks between two that were read (worn, or under a car): bars are painted at one distance, so where two
+    parallel neighbours stand 2 to `most` + 1 times that distance apart, the ones between them are drawn. New polys."""
+    B = []
+    for o in polys:
+        if o["t"] not in ("hatch", "nose") or o["c"] != "w":
+            continue
+        R = shapely.get_coordinates(shapely.minimum_rotated_rectangle(shapely.polygons(o["p"])))[:4]
+        if len(R) < 4:
+            continue
+        if np.hypot(*(R[1] - R[0])) < np.hypot(*(R[2] - R[1])):
+            R = np.roll(R, 1, axis=0)
+        a, b, w = (R[0] + R[3]) / 2, (R[1] + R[2]) / 2, float(np.hypot(*(R[3] - R[0])))
+        n = float(np.hypot(*(b - a)))
+        if 0.3 < w < 0.8 and n > 1.2 * w and n > 1 and shapely.area(shapely.polygons(o["p"])) > 0.7 * n * w:
+            B.append((*a, *b, w, n))
+    if len(B) < 3:
+        return []
+    B = np.array(B)
+    a, b, w, n = B[:, :2], B[:, 2:4], B[:, 4], B[:, 5]
+    flip = (b - a)[:, 0] < 0                                               # one way round, so that the ends match
+    a, b = np.where(flip[:, None], b, a), np.where(flip[:, None], a, b)
+    d, m = (b - a) / n[:, None], (a + b) / 2
+    pairs = {}
+    for i, j in cKDTree(m).query_pairs(reach):
+        side = float(np.sign(d[i] @ d[j]))
+        if abs(d[i] @ d[j]) < 0.985 or max(n[i], n[j]) > 2 * min(n[i], n[j]):
+            continue
+        u = d[i] + side * d[j]
+        u /= np.hypot(*u)
+        v = m[j] - m[i]
+        gap, slip = float(v @ [-u[1], u[0]]), float(v @ u)
+        if 0.7 < abs(gap) and abs(slip) < 1.5 * abs(gap) + 0.5:
+            pairs[i, j] = abs(gap), slip / gap, float(np.hypot(*v)), side
+    # the next bar on either side of each
+    next_ = {}
+    for (i, j), (gap, *_) in pairs.items():
+        for p, q in ((i, j), (j, i)):
+            k = p, bool((m[q] - m[p]) @ [-d[p][1], d[p][0]] > 0)
+            if k not in next_ or pairs[tuple(sorted((p, next_[k])))][0] > gap:
+                next_[k] = q
+    near = {tuple(sorted((k[0], q))) for k, q in next_.items()}
+    out = []
+    for i, j in near:
+        gap, lean, far, side = pairs[i, j]
+        # the distance of the bars there: the least of neighbours that lean alike
+        by = [pairs[p][0] for p in near if p != (i, j) and np.hypot(*(m[p[0]] - m[i])) < 15 and abs(pairs[p][1] - lean) < 0.35 and abs(d[p[0]] @ d[i]) > 0.985]
+        if not by:
+            continue
+        pitch = min(by)
+        pitch = float(np.mean([g / round(g / pitch) for g in by if abs(g / pitch - round(g / pitch)) < 0.2 and round(g / pitch) <= 2] or [pitch]))
+        k = round(gap / pitch)
+        if not 2 <= k <= most + 1 or abs(gap / pitch - k) > 0.12 * k + 0.08:
+            continue
+        aj, bj = (a[j], b[j]) if side > 0 else (b[j], a[j])
+        for t in np.arange(1, k) / k:
+            p, q, h = a[i] + t * (aj - a[i]), b[i] + t * (bj - b[i]), (w[i] + t * (w[j] - w[i])) / 2
+            e = (q - p) / np.hypot(*(q - p))
+            v = np.array([-e[1], e[0]]) * h
+            out.append({"c": "w", "t": "hatch", "p": [list(map(float, x)) for x in (p - v, q - v, q + v, p + v)]})
+    # not over anything that was read
+    if out:
+        G = [shapely.make_valid(shapely.Polygon(o["p"])) for o in polys if len(o["p"]) > 2]
+        tree = shapely.STRtree(G)
+        out = [o for o in out if not len(tree.query(shapely.Polygon(o["p"]), predicate="intersects"))]
+    return out
+
+
 def lay_new(data, G, crossings, bus):
     """({"w": triangles, "y": triangles}, the lines as laid [(P, z, width)], figures) of the paint in the data."""
     tree = shapely.STRtree(crossings) if crossings else None
@@ -515,7 +583,9 @@ def lay_new(data, G, crossings, bus):
         out[c] += [sl.strip_tris(P, z, w, G.S) for P, z, w in got]
         rep[f"laid_{c}_m"] = round(sum(float(np.hypot(*np.diff(P, axis=0).T).sum()) for P, *_ in got))
         rep[f"asked_{c}_m"] = round(sum(float(np.hypot(*np.diff(P, axis=0).T).sum()) for P, *_ in todo))
-    for o in data["polys"]:
+    more = even_hatch(data["polys"])
+    rep["bars_between"] = len(more)
+    for o in data["polys"] + more:
         g = shapely.Polygon(o["p"])
         if not g.is_valid:
             g = g.buffer(0)
