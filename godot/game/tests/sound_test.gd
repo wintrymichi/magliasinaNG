@@ -87,7 +87,7 @@ func _ready() -> void:
 	if Game.option("out"):
 		wav.save_to_wav(Game.option("out"))
 	_measure(wav)
-	print("most sounds at once: %d" % voices)
+	print("most sounds at once: %d; times the engine's thread was late: %d" % [voices, s._motor.get_stream_playback().get_skips()])
 	get_tree().quit()
 
 
