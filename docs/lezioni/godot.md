@@ -159,3 +159,9 @@
 - With the loading screen `disable_3d` is false again after `ready_to_drive`; a test that goes on loading must set it once more, or
   the cloud draws two seconds a frame and seems to hang.
 - `tests/look.tscn` takes many pictures (hour, quality, place) in one start; `tests/sky_look.tscn` only the sky, in 15 s.
+
+### Loading looked hung after the graphics merge (it was the software renderer)
+- Symptom in the cloud: a jump took 58 s and "running 24" stood still for seconds. Cause: `Sky.PROCESS_MODE_REALTIME` with
+  volumetric clouds is drawn also with `disable_3d`, and lavapipe needs seconds for each frame; finished jobs wait for a frame.
+- The tests (`look`, `shots`, `jump_test`) load with `BG_COLOR` as background and switch the sky on only for the picture:
+  Lugano (880 pieces) is then complete after 31 s. This says nothing about the game on a real card.

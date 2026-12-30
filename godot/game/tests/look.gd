@@ -24,12 +24,14 @@ func _run() -> void:
 	g.testing = true
 	add_child(g)
 	await g.ready_to_drive
+	g.daylight.env.background_mode = Environment.BG_COLOR      # the software renderer needs seconds for the sky
 	get_viewport().disable_3d = true          # the loading screen has switched it on again
 	await g.world.load_now(float(Game.option("reach", "1500")))
 	for i in 60:
 		await get_tree().physics_frame
 	g.hud.visible = false
 	get_viewport().disable_3d = false
+	g.daylight.env.background_mode = Environment.BG_SKY
 	var cam := Camera3D.new()
 	cam.far = 30000
 	add_child(cam)
