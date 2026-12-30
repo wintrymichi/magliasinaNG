@@ -1,3 +1,3 @@
 # street_survey.yml starts when this file changes: photos per tile, tiles at most (the busiest first), first tile
 photos=16 tiles=1 skip=0
-# run 4: the tile of run 3 again (its photos are in the cache), with what the buildings hold
+# run 5: the same tile, with the roofs joined to their walls

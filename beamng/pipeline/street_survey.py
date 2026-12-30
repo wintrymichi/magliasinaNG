@@ -21,7 +21,7 @@ One photo (`observe`):
     python street_survey.py points                      (the survey in DATA/av: download_av.py)
     python street_survey.py gather | sheet <zone result folder> [...]
 """
-import gzip, json, math, os, sys
+import gzip, json, math, os, re, sys
 from collections import Counter, defaultdict
 import numpy as np
 
@@ -309,9 +309,13 @@ class Survey:
         print("survey: %d buildings, %d with walls, %d with roofs, %d edge and %d wall points" % (
             len(self.blds), sum(len(b["walls"]) > 0 for b in self.blds), sum(len(b["roofs"]) > 0 for b in self.blds),
             len(self.P["edge"]), len(self.P["wall"])), flush=True)
-        for b in self.blds[:3]:
-            print("  ", b.get("uuid"), b.get("kind"), b.get("bbox"), {k: (np.shape(b[k]), np.asarray(b[k]).dtype) for k in ("walls", "roofs", "floors")},
-                  np.asarray(b["walls"])[:2].tolist())
+        known = set()
+        for f in ("dati/street_facades.json", "dati/buildings_diff.json", "verifica/street/roofs_measured.json"):
+            with open(os.path.join(REPO, f)) as h:
+                known |= set(re.findall(r"\{[0-9A-F]{8}-[0-9A-F-]{27}\}", h.read()))
+        mine = {b["uuid"] for b in self.blds}
+        roofs = {u for b in self.blds for u in b.get("uuids", [])[1:]}
+        print("survey: UUIDs of houses named in the repository: %d of %d are walls' here, %d roofs'" % (len(known & mine), len(known), len(known & roofs)))
 
     def facades(self, bi):
         import street_facades as sf
