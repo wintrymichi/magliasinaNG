@@ -9,6 +9,8 @@ var world := TicinoWorld.new()
 var car := Car.new()
 var body := CarBody.new()
 var camera := ChaseCamera.new()
+var daylight := Daylight.new()
+var night_lights := NightLights.new()
 var solids: NearSolids
 var car_sound: CarSound
 var world_sound: WorldSound
@@ -35,7 +37,9 @@ static func option(name: String, fallback := "") -> String:
 
 
 func _ready() -> void:
-	add_child(GameSky.make())
+	night_lights.world = world
+	night_lights.car = body
+	daylight.lamps_changed.connect(night_lights.set_on)
 	add_child(world)
 	add_child(car)
 	solids = NearSolids.new(world, car)
@@ -48,6 +52,8 @@ func _ready() -> void:
 	add_child(Rumble.new(car))
 	add_child(body)
 	add_child(camera)
+	add_child(night_lights)
+	add_child(daylight)
 	camera.make_current()
 	hud = Hud.new()
 	add_child(hud)
@@ -73,6 +79,7 @@ func _ready() -> void:
 		car.freeze = true
 		return
 	menu.set_spawns(world.index.spawns, map_version())
+	await ShaderWarmup.run(self)
 	var start := get_tree().current_scene == self and option("spawn") == "" and option("shot") == ""
 	var where := option("spawn", "magliaso_paese")
 	if start and Settings.last_place != "":

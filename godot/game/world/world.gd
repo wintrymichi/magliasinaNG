@@ -50,6 +50,7 @@ func _ready() -> void:
 	for a in ["opaque", "scissor", "blend"]:
 		for b in ["", "_2s"]:
 			_kept.append(load("res://shaders/world_%s%s.gdshader" % [a, b]))
+	_kept.append(load("res://shaders/water.gdshader"))
 	_kept.append(preload("res://shaders/terrain.gdshader"))
 	_kept.append(preload("res://shaders/far.gdshader"))
 	# load() alone does not make the shader on the GPU side: its first user does, holding the shader's lock while it waits

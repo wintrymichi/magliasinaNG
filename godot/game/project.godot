@@ -23,6 +23,7 @@ boot_splash/image="res://ui/brand/boot.png"
 
 WorldOrigin="*res://world/world_origin.gd"
 Controls="*res://ui/controls.gd"
+Graphics="*res://world/graphics.gd"
 Sound="*res://audio/sound.gd"
 Settings="*res://ui/settings.gd"
 
@@ -42,6 +43,29 @@ enabled=PackedStringArray("res://addons/magliasinang/plugin.cfg")
 common/physics_ticks_per_second=120
 common/max_physics_steps_per_frame=12
 3d/physics_engine="Jolt Physics"
+
+[shader_globals]
+
+sky_clouds={
+"type": "vec4",
+"value": Vector4(0, 300, 0, 0)
+}
+wave_normals={
+"type": "sampler2D",
+"value": ""
+}
+day_light={
+"type": "color",
+"value": Color(1, 1, 1, 1)
+}
+lamps={
+"type": "float",
+"value": 0.0
+}
+wave_clock={
+"type": "float",
+"value": 0.0
+}
 
 [rendering]
 

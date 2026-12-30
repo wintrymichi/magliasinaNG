@@ -134,3 +134,22 @@
 - With a real-time clock the audio of a `--fixed-fps` run is wrong: run sound tests without it.
 - drive_test's driver follows the asphalt blindly: after any change of the car it may hit a wall that it missed before (Magliaso,
   29 s). It now prints what it hits; look there before blaming the physics.
+
+## Sky, light and water (godot/game/world/daylight.gd, graphics.gd, night_lights.gd, shaders/sky, water)
+
+- A sky shader that uses `TIME` or `POSITION`, or a sky material whose parameter changes, makes the engine draw the
+  sky's reflections again every frame. What moves all the time (the clouds) goes through a global uniform instead; the
+  material changes only when the hour does.
+- A function that leaves a cloud march early must scale colour and cover by the same factor: with only one of the two there
+  is a bright band where the clouds end, just above the horizon.
+- `VERTEX` in `fragment()` is in view space: `normalize(VERTEX).y` is the height on the screen, not in the world. Used as the
+  slope of the view it drew a white line across the middle of the picture on every lake.
+- In the depth texture 0 is the sky: unprojecting it divides by zero.
+- Godot 4.8 has no ready ray traced effect. `RenderingDevice` has the pieces (`blas_create`, `tlas_create`, ray queries), marked
+  experimental. The cloud's software Vulkan (lavapipe, Mesa 25.2) supports ray queries, so such shaders can be tried there.
+- **The start hung about one time in three on four cores** once there were more and larger shaders: all worker threads
+  waited inside the map's loading. The likely reason: Godot compiles shaders on those same workers, and none was left. `world/shader_warmup.gd`
+  now draws one quad with every shader before the first loading thread starts: 10 starts of 10. A new shader goes into its list.
+- With the loading screen `disable_3d` is false again after `ready_to_drive`; a test that goes on loading must set it once more, or
+  the cloud draws two seconds a frame and seems to hang.
+- `tests/look.tscn` takes many pictures (hour, quality, place) in one start; `tests/sky_look.tscn` only the sky, in 15 s.
