@@ -30,6 +30,7 @@ jobs:
     outputs:
       tiles: ${{ steps.tiles.outputs.tiles }}
       photos: ${{ steps.tiles.outputs.photos }}
+      trial: ${{ steps.tiles.outputs.trial }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -62,6 +63,7 @@ jobs:
           t=$(python street_tiles.py $((most + skip)) | python -c "import json, sys; print(json.dumps(json.load(sys.stdin)[$skip:]))")
           echo "tiles=$t" >> "$GITHUB_OUTPUT"
           echo "photos=$photos" >> "$GITHUB_OUTPUT"
+          [ "$most" -le 2 ] && echo "trial=true" >> "$GITHUB_OUTPUT" || true
 
   area:
     needs: plan
@@ -95,7 +97,15 @@ jobs:
         with:
           name: street-catalog
           path: /home/runner/work/magliasinaNG/bm/work/street
+      - name: Photos and scene from an earlier trial
+        id: pack
+        if: needs.plan.outputs.trial == 'true'        # a trial only: all the tiles would push the builds' downloads out of the cache
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/work/magliasinaNG/bm/packs/${{ matrix.tile.name }}
+          key: street-pack-${{ matrix.tile.name }}-${{ needs.plan.outputs.photos }}
       - name: Photos and scene of ${{ matrix.tile.name }}
+        if: steps.pack.outputs.cache-hit != 'true'
         working-directory: beamng/pipeline
         timeout-minutes: 170
         run: python street_devpack.py ${{ matrix.tile.name }} ${{ matrix.tile.rect }} ${{ needs.plan.outputs.photos }}

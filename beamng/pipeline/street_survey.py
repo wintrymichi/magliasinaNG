@@ -280,15 +280,17 @@ def tone_views(cam, pano, rgb, lab, blds, gain, facades, max_dist=50.0, seen=Non
     import street_facades as sf
     out = {}
     for bi in np.unique(pano.bid[pano.bid >= 0]):
-        px = []
+        px, tot = [], np.zeros(4, int)
         for f in facades(int(bi)):
-            r = sf.observe(cam, pano, rgb, lab, int(bi), f, res=0.08, max_dist=max_dist)
+            st = []
+            r = sf.observe(cam, pano, rgb, lab, int(bi), f, res=0.08, max_dist=max_dist, stages=st)
+            tot[:len(st)] += st
             if r is not None:
                 m = r[1] > 0.1
                 px.append(r[0][m])
         n = sum(len(p) for p in px)
         if seen is not None:
-            seen.append(n)
+            seen.append((n, *tot.tolist(), len(facades(int(bi)))))
         if n * 4 < MIN_TONE or gain is None:
             continue
         tone, sh = tone_of(_lin(np.concatenate(px) / 255.0) * gain)
@@ -334,9 +336,9 @@ class Survey:
             self.res["tones"].append([uid, [round(float(c), 4) for c in tone], n, {k: round(v, 3) for k, v in sh.items()}, p["id"]])
 
         share = lambda kinds: float(np.isin(cm, [i for i, n in names.items() if n in kinds]).mean())
-        print("  survey %s: light %s, paved %.3f, rail %.4f of the picture, houses in view %d, cells of the best %s" % (
+        print("  survey %s: light %s, paved %.3f, rail %.4f of the picture, houses in view %d, best (cells, 4 tests, facades) %s" % (
             p["id"], None if gain is None else np.round(gain, 2).tolist(), share(PAVED), share(("Guard Rail",)), len(seen),
-            sorted(seen)[::-1][:4]), flush=True)
+            sorted(seen)[::-1][:3]), flush=True)
 
     def write(self):
         with open(os.path.join(self.out, "survey.json"), "w") as f:
