@@ -11,6 +11,7 @@ var body := CarBody.new()
 var camera := ChaseCamera.new()
 var daylight := Daylight.new()
 var night_lights := NightLights.new()
+var _lamp := OmniLight3D.new()       # lights the car at night while it is being chosen in the menu
 var solids: NearSolids
 var car_sound: CarSound
 var world_sound: WorldSound
@@ -54,6 +55,10 @@ func _ready() -> void:
 	add_child(Rumble.new(car))
 	add_child(body)
 	add_child(camera)
+	_lamp.position = Vector3(-1.5, 2.0, 0.0)
+	_lamp.omni_range = 12.0
+	_lamp.visible = false
+	camera.add_child(_lamp)
 	add_child(night_lights)
 	add_child(daylight)
 	camera.make_current()
@@ -62,6 +67,8 @@ func _ready() -> void:
 	menu = GameMenu.new()
 	add_child(menu)
 	menu.jump.connect(jump_to.bind(true))
+	menu.car_chosen.connect(use_car)
+	menu.cars.show_car(car.spec, car.spec.paint)
 	loading = LoadingScreen.new()
 	add_child(loading)
 	loading.begin("", null)
@@ -81,6 +88,8 @@ func _ready() -> void:
 	for i in 2:
 		await get_tree().process_frame       # the loading screen is there before the packages are opened
 	var start := get_tree().current_scene == self and alone
+	if get_tree().current_scene == self:     # not in a test, which wants the car it knows
+		_last_car()
 	if intro and not start:
 		intro.end()
 	if world.index.load_from(dirs) == 0:
@@ -242,9 +251,11 @@ func _process(dt: float) -> void:
 	body.global_transform = t
 	body.pose(car)
 	hud.visible = not menu.visible
-	if menu.at_start:
-		_turn += dt * 0.07
-		camera.circle(t, _turn, get_world_3d().direct_space_state, car.get_rid())
+	_lamp.light_energy = daylight.night * 0.6
+	_lamp.visible = menu.shows_car() and daylight.night > 0.0
+	if menu.at_start or menu.shows_car():
+		_turn += dt * 0.07 + menu.take_turn(dt)
+		camera.circle(t, _turn, get_world_3d().direct_space_state, car.get_rid(), menu.shows_car())
 	else:
 		camera.follow(t, car.linear_velocity, dt, Input.is_action_pressed("look_back"),
 				get_world_3d().direct_space_state, car.get_rid())
@@ -292,6 +303,25 @@ func _unhandled_input(e: InputEvent) -> void:
 func next_car() -> void:
 	var all := CarSpec.all()
 	var i := all.find_custom(func(s: CarSpec) -> bool: return s.name == car.spec.name)
-	car.fit(all[(i + 1) % all.size()])
-	body.repaint(car.spec.paint)
-	hud.message(car.spec.name)
+	var s := all[(i + 1) % all.size()]
+	use_car(s, s.paint)
+	hud.message(s.name)
+
+
+## Changes the car where it stands or drives, and keeps the choice for the next start.
+func use_car(s: CarSpec, paint: Color) -> void:
+	if s.name != car.spec.name:
+		car.fit(s)
+		if body.has_method("fit"):           # a body of its own for each car
+			body.call("fit", s)
+	body.repaint(paint)
+	menu.cars.show_car(s, paint)
+	if get_tree().current_scene == self:
+		Settings.remember_car(s.name, paint)
+
+
+func _last_car() -> void:
+	var last := Settings.last_car()
+	for s in CarSpec.all():
+		if last and s.name == last[0]:
+			use_car(s, last[1])
