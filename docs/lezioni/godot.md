@@ -45,6 +45,9 @@
 - Rows of `t_*.trees.json` cannot carry an ID (they are plain lists) and `objects.lua` gives every unknown field of an entry to the engine. So the
   first ID of a moved thing is in a file beside them (`z/<zone>/shared_edits.json`).
 - 2.2 million forest items through numpy one by one: over 2 minutes; with plain `math` 21 s.
+- **Seen only in BeamNG** (2026-12-30, beamng/verifica/sync_godot): the ground raised beside a wall came through half of the road behind it, and
+  a house with a flat foot hung 3.3 m over a slope. `check` was right all the same: it compares the two maps, not how they look. Look at the
+  picture of each edit in Godot too before sending; both faults were there. The panel now holds the brush off roads and tells of such houses.
 - **The editor panel.** `override.cfg` does not switch on editor plugins: the panel's test runs in `godot/game_panel_test`, links to the game's
   folders with a `project.godot` of its own. A `.glb` read with `GLTFDocument` in the editor gives `ImporterMeshInstance3D` nodes, which are
   not drawn: they must become `MeshInstance3D`. A dock in the Inspector's slot is hidden behind its tabs: the panel has a column of its own.

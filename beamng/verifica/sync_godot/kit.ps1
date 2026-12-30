@@ -172,7 +172,7 @@ switch ($Step) {
         Copy-Item (Join-Path $bak "settings\*") (Join-Path $User "settings") -Recurse -Force
         if (Test-Path (Join-Path $out "done.txt")) { "$What : done" } else { "$What : NOT finished (is the game still open? pid $($p.Id)), look at beamng.log" }
         "lines of the log about the edits:"
-        Select-String -Path (Join-Path $out "beamng.log") -Pattern "casa-cc8d87|mngsync.*(FAILED|error)|Failed to load.*ticino" | Select-Object -First 15 | ForEach-Object { $_.Line }
+        Select-String -Path (Join-Path $out "beamng.log") -Pattern "casa-cc8d87|mngsync.*FAILED|Failed to load.*ticino" | Select-Object -First 15 | ForEach-Object { $_.Line }
         New-Item -ItemType Directory -Force (Join-Path $Work "results") | Out-Null
         Copy-Item $out (Join-Path $Work "results") -Recurse -Force
         Get-Content (Join-Path $out "log.txt")
