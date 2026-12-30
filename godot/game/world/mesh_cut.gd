@@ -139,6 +139,8 @@ class Holder:
 	## the sides that lie on the border of the hole.
 	func cut(h: Hole) -> Array[Dictionary]:
 		var out: Array[Dictionary] = []
+		# the car's way through is enough for the collision; the ragged border is only seen
+		var prisms := h.prisms.slice(0, 1) if solid else h.prisms
 		for k: int in near(h.box):
 			var s := k >> 24
 			var a: Array = surfaces[s]
@@ -150,7 +152,7 @@ class Holder:
 			var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 			var keep: Array[Array] = [[_vertex(a, ix[t]), _vertex(a, ix[t + 1]), _vertex(a, ix[t + 2])]]
 			var hit := false
-			for planes in h.prisms:
+			for planes: Array in prisms:
 				var next: Array[Array] = []
 				for poly in keep:
 					var parts_of := MeshCut.split_poly(poly, planes)

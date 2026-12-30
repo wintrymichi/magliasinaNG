@@ -51,7 +51,7 @@ func _find(what: String, nth: int) -> Dictionary:
 		g.destruction._watch()
 		g.destruction._prepare()
 		await get_tree().physics_frame
-		if i > 20 and g.destruction._busy == null:
+		if i > 20 and g.destruction._tasks.is_empty():
 			break
 	if what in ["house", "inner", "wall"]:
 		for t: Node3D in g.destruction._holders:
@@ -150,7 +150,7 @@ func _run(s: Dictionary, what: String) -> void:
 		await get_tree().physics_frame
 		g.car.place(s.from + Vector3(0, 0.03, 0), atan2(-dir.x, -dir.z))
 		if i > 40 and g.world._near_queue.is_empty() and not g.world._jobs.values().any(func(j: Dictionary) -> bool: return j.kind in ["cell", "ground"]) \
-				and g.destruction._busy == null:
+				and g.destruction._tasks.is_empty():
 			break
 	g.solids._scan(s.at, s.at)
 	for i in 20:
@@ -167,6 +167,9 @@ func _run(s: Dictionary, what: String) -> void:
 	for i in 60:
 		await get_tree().process_frame
 		times.append(Performance.get_monitor(Performance.TIME_PROCESS))
+	if Game.option("damage") == "0":
+		g.damage.set_mode(CarDamage.OFF)
+	g.destruction.on = true
 	g.car.linear_velocity = dir * kmh / 3.6
 	for w in g.car.wheels:
 		w.spin = kmh / 3.6 / w.radius
@@ -182,7 +185,7 @@ func _run(s: Dictionary, what: String) -> void:
 		var k := [0]
 		get_tree().physics_frame.connect(func() -> void:
 			k[0] += 1
-			if (g.destruction.rails.held > 0.0 or Game.option("trace") == "2") and k[0] % 3 == 0:
+			if (g.destruction.rails.held > 0.0 or Game.option("trace") == "2") and k[0] % int(Game.option("each", "3")) == 0:
 				var c := g.car
 				var deep := 0.0
 				for p: Rails.Piece in g.destruction.rails.pieces.values():
@@ -220,3 +223,47 @@ func _run(s: Dictionary, what: String) -> void:
 			frames[frames.size() / 2], frames[int(frames.size() * 0.99)], frames[-1], d.rubble.live.size(), d.rubble.kept.size(), d._rooms.size(), d.rails.pieces.size(), d.breaking.fallen])
 	if solid.is_empty() != (Game.option("holds") != ""):
 		fails += 1
+	if Game.option("again") != "":
+		await _again(s, eye, aim)
+
+
+## Drives far away and comes back: the damage must still be there.
+func _again(s: Dictionary, eye: Vector3, aim: Vector3) -> void:
+	var before := _state(s.from, s.dir)
+	var t := WorldOrigin.tile_at(s.from)
+	var keep := [WorldOrigin.local_at(s.from), WorldOrigin.local_at(eye), WorldOrigin.local_at(aim), WorldOrigin.tile_at(eye), WorldOrigin.tile_at(aim)]
+	await g.jump_to({"tile": t + Vector2i(0, 4), "p": Vector3(190, s.from.y, -190), "yaw": 0.0, "name": "far"})
+	print("   far away: %d tiles watched" % g.destruction._holders.size())
+	await g.jump_to({"tile": t, "p": keep[0], "yaw": 0.0, "name": "back"})
+	for i in 900:
+		await get_tree().physics_frame
+		if i > 60 and g.destruction._tasks.is_empty():
+			break
+	var from := WorldOrigin.to_scene(t, keep[0])
+	var after := _state(from, s.dir)
+	print("   before %s, after %s" % [before, after])
+	for k: String in before:
+		if absf(float(before[k]) - float(after[k])) > 0.3:
+			fails += 1
+			printerr("FAIL %s did not stay" % k)
+	g.car.place(from - s.dir * 6.0, 0.0)
+	_look(WorldOrigin.to_scene(keep[3], keep[1]), WorldOrigin.to_scene(keep[4], keep[2]))
+	for i in 20:
+		await get_tree().process_frame
+	await _shot("9_z_again")
+
+
+## How far one can see through the place, and how many trees, poles and rails near it are gone.
+func _state(from: Vector3, dir: Vector3) -> Dictionary:
+	var out := {"gone": 0}
+	for h: float in [0.6, 1.0, 1.4]:
+		var a := from + Vector3(0, h, 0)
+		var q := _ray(a, a + dir * 40.0)
+		out["free_%.1f" % h] = snappedf(a.distance_to(q.position), 0.01) if q else 40.0
+	for t: Variant in g.solids._tiles:
+		for e: Dictionary in g.solids._tiles[t]:
+			for i: int in g.solids.broken.get(e.key, {}):
+				var p: Vector3 = t.position + e.chunk.position + NearSolids._xf(e.chunk, i).origin
+				if p.distance_to(from) < 60.0 and e.chunk.get_meta("hidden", {}).has(i):
+					out.gone += 1
+	return out

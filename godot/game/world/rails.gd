@@ -29,7 +29,9 @@ var d: Destruction
 var pieces := {}                       # key -> Piece, only bent ones
 var held := 0.0                        ## N, now
 var _arrays := {}                      # mesh -> its arrays
-var _hidden := {}
+var _blow := Vector3.ZERO              # change of the car's speed that its damage does not know yet (m/s)
+var _blow_a := Vector3.ZERO            # where it began and is now, in the car's axes
+var _blow_b := Vector3.ZERO
 
 
 func _init(owner_: Destruction) -> void:
@@ -41,6 +43,7 @@ func forget() -> void:
 		if is_instance_valid(p.drawn):
 			p.drawn.queue_free()
 	pieces.clear()
+	_blow = Vector3.ZERO
 
 
 ## Called for the rails near the car: [{entry, i, xf (scene)}].
@@ -70,6 +73,7 @@ func press(near: Array, dt: float) -> void:
 				continue
 			worst.append([deep, r, key, l, side, q, t])
 	if worst.is_empty():
+		_tell()
 		_redraw()
 		return
 	# one contact at each end of the car: the deepest
@@ -94,6 +98,7 @@ func press(near: Array, dt: float) -> void:
 			_push(near, w[5], n, w[0] - most / SPRING, w[4])
 			force = most
 			if absf(_at(pieces.get(w[2]), w[3].x)) > MOST:
+				_tell()
 				_part(near, w[5], v)
 				d.broke.emit("rail", w[5], 0.0)
 				return
@@ -107,9 +112,22 @@ func press(near: Array, dt: float) -> void:
 		where.y = com.y - car.global_position.y + 0.03
 		car.apply_force(f, where)
 		held += force
+		if w == first:
+			_blow_b = xf.affine_inverse() * w[5]
+			if _blow == Vector3.ZERO:
+				_blow_a = _blow_b
+		_blow += f * dt / car.mass
 		d.hit_heard(force / car.mass * dt * (6.0 if into > 1.5 else 1.0), w[5], "metal")
 		car.scrape = maxf(car.scrape, along.length())
 	_redraw()
+
+
+## The bodywork gets the blow as a whole, once it is over.
+func _tell() -> void:
+	if _blow.length() > 1.0:
+		var xf := d.car.global_transform
+		d.bend_car(xf * _blow_a, xf * _blow_b, _blow)
+	_blow = Vector3.ZERO
 
 
 func _key(r: Array) -> String:

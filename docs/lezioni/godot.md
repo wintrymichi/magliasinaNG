@@ -147,6 +147,13 @@
   with a pedal it has 50 Nm at most.
 - Letting firing-order's engine stop (`hold(0, 0, true)`) makes a blow of up to 0.98 in its last turns: it is faded out.
 - `car.speed` is of the last physics step: after setting `linear_velocity` in a test, wait two steps before reading it.
+- Damage (30.12.2026): the body bends in the shader and not in the mesh, so a blow costs 0.5 ms and 0.1 ms a frame while the
+  cage swings (measured in the cloud), with any model. `BaseMaterial3D.get_shader_rid` is not open to scripts, so a standard
+  material cannot be extended: `CarCage.bend` copies its values to our own shader. A value it does not copy is lost.
+- An `ImageTexture3D` that was never made is 1 wide, not 0: the test for 0 never made ours, and the car looked crumpled.
+- Particles that are not born yet have the scale 0; with `BILLBOARD_PARTICLES` they are drawn at full size, black, unless the
+  material has `billboard_keep_scale`.
+- The contact impulses of one wall add up to more than the car's change of speed: damage goes by the change of speed.
 - firing-order has a level control like a recorder's: do not make its volume follow the revs a second time.
 - Wikimedia Commons answers 429 after a few quick downloads: `fetch.py` waits 25 s between files and respects Retry-After.
 - Every loop file has 0.1 s of its end before its start, and Godot loops from there (`loop_offset`), away from the unsettled first
@@ -247,3 +254,14 @@
   disk is the likely cause, not a proven one.
 - The game now writes a warning to its log (user://logs) when nothing came for 15 s, with the files it waits for
   (`_tell_stuck` in world.gd). In the cloud: if `rchar` in /proc/<pid>/io grows it is the disk; if not, take the stacks with gdb.
+
+### Breaking things at run time (31.12.2026)
+- `ArrayMesh.surface_get_arrays()` and `MultiMesh.set_instance_transform()` fetch the buffer back from the graphics card: 28 ms on an
+  RTX 4070, and it does not show headless. So `mesh_file.gd` reads the triangles from the packed `.res` on a worker, and a changed
+  MultiMesh is built anew from the chunk's own list.
+- The physics stops the car in the step in which it touches a wall. A wall that is to break must be gone one step earlier.
+- Collision made of loose triangles has no thickness: rays along the car's way miss a wall that runs the same way. Those are caught
+  by `Car.struck`, with `give_back(1)` first.
+- Never read a file in the frame of the blow: with a busy hard disk one read took 4.6 s. A wall whose mesh is not there yet holds.
+- What a handler writes into `car.hit` after the car's step is wiped before the sounds read it: `Destruction` runs before the car.
+- `ConcavePolygonShape3D` bodies are cut with one prism, only the picture gets the ragged border: 3 ms instead of 7 to 12.

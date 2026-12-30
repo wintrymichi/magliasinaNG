@@ -13,6 +13,7 @@ signal broke(what: String, at: Vector3, lost: float)   ## lost: m/s the car lost
 const J_M2 := {"wall": 13000.0, "stone": 21000.0, "inner": 3500.0}   ## to break a square metre
 const NEAR_M := 45.0
 const WATCH_S := 0.25
+const TASKS := 3                        ## meshes read at a time
 const DOWN := Vector3(0, 40, 0)
 
 var world: TicinoWorld
@@ -21,16 +22,19 @@ var solids: NearSolids
 var rubble: Rubble
 var rails: Rails
 var breaking: Breaking
-var on := true
+var on := true:
+	set(v):
+		on = v
+		car.collision_mask = car.collision_mask & ~Car.RAILS if v else car.collision_mask | Car.RAILS
 var holes := {}                         # tile -> Array[MeshCut.Hole]
 var posts: Array[Dictionary] = []       # signs that are gone: {hole, mesh}
 var stats := {"walls": 0, "worst_ms": 0.0, "step_ms": 0.0}
 var _holders := {}                      # node of a tile -> Array[MeshCut.Holder]
 var _rooms: Array[Dictionary] = []      # {tile, at, side, n, half, holders}
 var _wait := 0.0
-var _task := -1
+var _tasks := {}                        # MeshCut.Holder -> task that reads it
+var _urgent := {}                       # holders that wait for a hole, however far they are
 var _later: Array[Callable] = []        # the rest of a blow, a little every frame
-var _busy: MeshCut.Holder
 var _run := {}                          # what `broke` is told once a blow
 
 
@@ -38,9 +42,11 @@ func _init(w: TicinoWorld, c: Car, s: NearSolids) -> void:
 	world = w
 	car = c
 	solids = s
+	car.struck.connect(_touched)
 
 
 func _ready() -> void:
+	process_physics_priority = -5            # before the car's step, and before sounds and vibration look at its blows
 	rubble = Rubble.new(car)
 	add_child(rubble)
 	rails = Rails.new(self)
@@ -60,9 +66,9 @@ func _physics_process(dt: float) -> void:
 	t.append(Time.get_ticks_usec())
 	_prepare()
 	t.append(Time.get_ticks_usec())
-	if car.linear_velocity.length_squared() > 4.0:
-		breaking.look(dt)
-		t.append(Time.get_ticks_usec())
+	breaking.look(dt)
+	t.append(Time.get_ticks_usec())
+	if car.linear_velocity.length_squared() > 9.0:
 		_walls(dt)
 	t.append(Time.get_ticks_usec())
 	var ms: float = (t[-1] - t[0]) / 1000.0
@@ -97,9 +103,23 @@ func strike(at: Vector3, n: Vector3, energy: float, kg: float, what: String) -> 
 	var j := m * (vn - left)
 	car.linear_velocity += n * j / car.mass
 	car.angular_velocity += turn * j
+	car._last_v += n * j / car.mass          # it is not the blow of what the body touches in the same step
+	car._last_w += turn * j
 	hit_heard(j / car.mass, at, what)
+	var wide := Vector3.UP.cross(n) * (0.7 if what in ["wall", "stone", "inner"] else 0.08)
+	bend_car(at - wide, at + wide, n * j / car.mass)
 	broke.emit(what, at, j / car.mass)
 	return true
+
+
+## The car's own damage (car_damage.gd): the ends of what it met and its change of speed there, all in the scene.
+func bend_car(a: Vector3, b: Vector3, change: Vector3) -> void:
+	var to := car.global_transform.affine_inverse()
+	car.struck_all.emit(_on_car(to * a), _on_car(to * b), change * car.global_basis)
+
+
+func _on_car(p: Vector3) -> Vector3:
+	return p.clamp(Vector3(-0.86, 0.2, -2.0), Vector3(0.86, 1.4, 2.0))
 
 
 ## For the sounds and the vibration, which look at what the body touched.
@@ -144,7 +164,7 @@ func _see(n: Node3D, tile: Vector2i) -> void:
 			if c.visibility_range_begin > 0.0 or c.mesh is not ArrayMesh or not c.basis.is_equal_approx(Basis.IDENTITY):
 				continue
 			var props: bool = c.is_in_group("g_props")
-			if not (props or c.is_in_group("g_buildings") or c.is_in_group("g_walls")):
+			if not (props or c.is_in_group("g_buildings") or c.is_in_group("g_walls") or c.is_in_group("g_house_looks")):
 				continue
 			var h := MeshCut.Holder.new()
 			h.node = c
@@ -189,22 +209,28 @@ func _meets(h: MeshCut.Holder, b: AABB) -> bool:
 
 ## Gets the next mesh near the car ready, one at a time on a worker.
 func _prepare() -> void:
-	if _task >= 0:
-		if not WorkerThreadPool.is_task_completed(_task):
-			return
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
-		_again(_busy)
+	for h: MeshCut.Holder in _tasks.keys():
+		if WorkerThreadPool.is_task_completed(_tasks[h]):
+			WorkerThreadPool.wait_for_task_completion(_tasks[h])
+			_tasks.erase(h)
+			_urgent.erase(h)
+			_again(h)
+	if _tasks.size() >= TASKS:
+		return
 	var p := car.global_position + car.linear_velocity * 1.0
 	var best := NEAR_M * NEAR_M
-	_busy = null
+	var next: MeshCut.Holder = null
 	var boxes := 2                           # a body's box takes a while: a few a step
 	for n: Variant in _holders:
 		if not is_instance_valid(n):
 			continue
 		for h: MeshCut.Holder in _holders[n]:
-			if h.ready or not is_instance_valid(h.node):
+			if h.ready or not is_instance_valid(h.node) or _tasks.has(h):
 				continue
+			if _urgent.has(h):
+				next = h
+				best = -1.0
+				break
 			if h.solid and not h.boxed:
 				boxes -= 1
 				if boxes < 0:
@@ -214,15 +240,15 @@ func _prepare() -> void:
 			var d := Vector2(q.x - p.x, q.z - p.z).length_squared()
 			if d < best:
 				best = d
-				_busy = h
-	if _busy:
-		_busy.read()
-		_task = WorkerThreadPool.add_task(_busy.index)
+				next = h
+	if next:
+		next.read()
+		_tasks[next] = WorkerThreadPool.add_task(next.index)
 
 
 func _exit_tree() -> void:
-	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+	for h: MeshCut.Holder in _tasks:
+		WorkerThreadPool.wait_for_task_completion(_tasks[h])
 
 
 ## Cuts the holes that a mesh that came back does not have yet.
@@ -243,20 +269,16 @@ func _again(h: MeshCut.Holder) -> void:
 				if not _meets(h, a):
 					continue
 				if not h.ready:
-					if h == _busy and _task >= 0:
+					if not _now_ready(h):
 						return
-					h.read()
-					h.index()
 				changed = not h.cut(hole.moved(d)).is_empty() or changed
 	if h.solid:
 		for q in posts:
 			var by := WorldOrigin.to_scene(q.hole.tile)
 			if _meets(h, AABB(q.hole.box.position + by, q.hole.box.size)):
 				if not h.ready:
-					if h == _busy and _task >= 0:
+					if not _now_ready(h):
 						return
-					h.read()
-					h.index()
 				changed = not h.cut(q.hole.moved(by - h.node.global_position)).is_empty() or changed
 	if changed:
 		h.show()
@@ -315,6 +337,22 @@ func _walls(dt: float) -> void:
 			return
 
 
+## The rays look for walls that stand across the way. The end of a wall that runs along it is met only when the car
+## touches it: then the car gets its speed back and the wall breaks.
+func _touched(body: Object, impulse: Vector3, at: Vector3) -> void:
+	var push := Vector3(impulse.x, 0, impulse.z)
+	if not on or not (body.has_meta("ground") or body.has_meta("room")) or push.length() < 3.0 * car.mass or push.length() < absf(impulse.y):
+		return
+	var was := [car.linear_velocity, car.angular_velocity, car._given]
+	car.give_back(1.0)
+	var v := car.linear_velocity
+	var n := -Vector3(v.x, 0, v.z).normalized()
+	if n == Vector3.ZERO or not _break_wall(at, n, v, true):
+		car.linear_velocity = was[0]
+		car.angular_velocity = was[1]
+		car._given = was[2]
+
+
 ## What stands at a place: "wall" (house), "stone" (a wall along a road or garden), "inner", or "" for what does not break.
 func _what(at: Vector3, n: Vector3) -> Dictionary:
 	var box := AABB(at, Vector3.ZERO).grow(0.35)
@@ -329,8 +367,8 @@ func _what(at: Vector3, n: Vector3) -> Dictionary:
 			if h.solid or h.split or not _meets(h, box):
 				continue
 			if not h.ready:
-				_now_ready(h)
-				_again(h)
+				_urgent[h] = true                # what the disk has not given yet holds
+				continue
 			var k := _flat_on(h, box, n)
 			if k:
 				var stone: bool = h.node.is_in_group("g_walls")
@@ -343,7 +381,8 @@ func _flat_on(h: MeshCut.Holder, box: AABB, n: Vector3) -> int:
 	for k: int in h.near(AABB(box.position - h.node.global_position, box.size)):
 		var c := h.corners(k)
 		var m := (c[2] - c[0]).cross(c[1] - c[0]).normalized()
-		if absf(m.dot(n)) > 0.9 and absf(m.dot(box.get_center() - h.node.global_position - c[0])) < 0.3:
+		if n == Vector3.ZERO and absf(m.y) < 0.2 and absf(m.dot(box.get_center() - h.node.global_position - c[0])) < 0.3 \
+				or absf(m.dot(n)) > 0.9 and absf(m.dot(box.get_center() - h.node.global_position - c[0])) < 0.3:
 			return k + 1
 	return 0
 
@@ -374,8 +413,8 @@ func _ground(p: Vector3, up := 1.2) -> float:
 	return h.position.y if h and h.normal.y > 0.5 else -INF
 
 
-func _break_wall(at: Vector3, n: Vector3, v: Vector3) -> bool:
-	var what := _what(at, n)
+func _break_wall(at: Vector3, n: Vector3, v: Vector3, end_on := false) -> bool:
+	var what := _what(at, Vector3.ZERO if end_on else n)
 	if what.is_empty():
 		return false
 	var side := n.cross(Vector3.UP).normalized()
@@ -394,11 +433,13 @@ func _break_wall(at: Vector3, n: Vector3, v: Vector3) -> bool:
 	if what.kind != "inner" and _earth(c - n * 0.9, ground):
 		return false                         # a slope behind it holds it
 	var energy: float = J_M2[what.kind] * wide * high * _left(c, side, wide, high)
+	if end_on:
+		energy = J_M2[what.kind] * 1.4 * high
 	if not strike(at, n, energy, 60.0, what.kind):
 		return false
 	var t0 := Time.get_ticks_usec()
 	var took := PackedInt32Array()
-	var hole := _hole(c, side, n, wide, high)
+	var hole := _hole(c, side, n, wide, high, 1.4 if end_on else 0.75)
 	took.append(Time.get_ticks_usec() - t0)
 	var bare := {"edges": [], "glass": 0.0}
 	cut(hole, bare)
@@ -448,7 +489,7 @@ func _left(c: Vector3, side: Vector3, wide: float, high: float) -> float:
 
 
 ## The shape of the hole: two uneven convex pieces, straight at the ground.
-func _hole(c: Vector3, side: Vector3, n: Vector3, wide: float, high: float) -> MeshCut.Hole:
+func _hole(c: Vector3, side: Vector3, n: Vector3, wide: float, high: float, deep := 0.75) -> MeshCut.Hole:
 	var h := MeshCut.Hole.new()
 	h.tile = WorldOrigin.tile_at(c)
 	var zero := WorldOrigin.to_scene(h.tile)
@@ -468,7 +509,7 @@ func _hole(c: Vector3, side: Vector3, n: Vector3, wide: float, high: float) -> M
 			pts.append(Vector2(-w * 0.98, -0.1))
 			pts.append(Vector2(w * 0.98, -0.1))
 		pts = Geometry2D.convex_hull(pts)
-		var planes: Array = [Plane(n, n.dot(o) + 1.1), Plane(-n, -n.dot(o) + 0.75)]
+		var planes: Array = [Plane(n, n.dot(o) + 1.1), Plane(-n, -n.dot(o) + deep)]
 		for i in pts.size() - 1:
 			var a := pts[i]
 			var b := pts[i + 1]
@@ -479,7 +520,7 @@ func _hole(c: Vector3, side: Vector3, n: Vector3, wide: float, high: float) -> M
 			var p := o + side * a.x + Vector3.UP * a.y
 			planes.append(Plane(m, m.dot(p)))
 		for i in pts.size() - 1:
-			for d: float in [1.1, -0.75]:
+			for d: float in [1.1, -deep]:
 				var p := o + side * pts[i].x + Vector3.UP * pts[i].y + n * d
 				h.box = AABB(p, Vector3.ZERO) if first else h.box.expand(p)
 				first = false
@@ -513,7 +554,8 @@ func _cut_one(h: MeshCut.Holder, hole: MeshCut.Hole, out: Dictionary) -> void:
 		return
 	if not h.ready:
 		stats.late = stats.get("late", 0) + 1
-		_now_ready(h)
+		if not _now_ready(h):
+			return                               # it gets the hole when it has been read
 	var d := WorldOrigin.to_scene(hole.tile) - h.node.global_position
 	var bits := h.cut(hole.moved(d))
 	if bits.is_empty():
@@ -530,13 +572,18 @@ func _cut_one(h: MeshCut.Holder, hole: MeshCut.Hole, out: Dictionary) -> void:
 
 
 ## A mesh is needed at once that no worker has prepared yet.
-func _now_ready(h: MeshCut.Holder) -> void:
-	if h == _busy and _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
+## The frame never waits for the disk: false when it has to be read first. The triangles of a body are in memory.
+func _now_ready(h: MeshCut.Holder) -> bool:
+	if not h.solid:
+		_urgent[h] = true
+		return false
+	if _tasks.has(h):
+		WorkerThreadPool.wait_for_task_completion(_tasks[h])
+		_tasks.erase(h)
 	else:
 		h.read()
 		h.index()
+	return true
 
 
 ## Takes the collision triangles inside a box (scene) away: of a sign that has flown off.
@@ -722,6 +769,7 @@ func _room(c: Vector3, side: Vector3, n: Vector3, what: Dictionary, hole: MeshCu
 	mi.visibility_range_end = 300.0
 	var b := StaticBody3D.new()
 	b.set_meta("stuff", "stone")
+	b.set_meta("room", true)
 	var cs := CollisionShape3D.new()
 	var shape := ConcavePolygonShape3D.new()
 	shape.backface_collision = true
@@ -731,6 +779,7 @@ func _room(c: Vector3, side: Vector3, n: Vector3, what: Dictionary, hole: MeshCu
 	# the floor carries the wheels
 	var fb := StaticBody3D.new()
 	fb.set_meta("stuff", "stone")
+	fb.set_meta("room", true)
 	var fs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(left + right, 0.3, front.distance_to(back))
@@ -772,6 +821,7 @@ func forget() -> void:
 	posts.clear()
 	_rooms.clear()
 	_holders.clear()
+	_urgent.clear()
 	rubble.forget()
 	rails.forget()
 	breaking.forget()

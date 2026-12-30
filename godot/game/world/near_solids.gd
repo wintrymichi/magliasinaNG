@@ -18,6 +18,7 @@ var _tiles := {}               # tile node -> its things: [{chunk, lods, rule}]
 var _rules := {}               # mesh -> {kind, ...}, {} when it has no collision
 var _shapes := {}
 var broken := {}               # key of an entry -> {instance: "gone" or "bent"}, kept when the tile goes
+var _dark: Array[Array] = []    # lamps that are out: [tile, place in it]
 var _changed := {}             # chunks to draw anew
 var _at := Vector3.INF
 var _wait := 0.0
@@ -55,6 +56,8 @@ func _scan(a: Vector3, b: Vector3) -> void:
 			for e: Dictionary in _tiles[t]:
 				_drop(e.chunk)
 			_tiles.erase(t)
+	if _dark:
+		_lamps_out()
 	for k: String in world.loaded:
 		if not k.begins_with("objects"):
 			continue
@@ -152,20 +155,30 @@ func _redraw() -> void:
 	_changed.clear()
 
 
-## The street lamp at `p` (scene) is broken: its light goes.
+## The street lamp at `p` (scene) is broken: its light goes, also when its tile comes back.
 func lamp_out(p: Vector3) -> void:
+	_dark.append([WorldOrigin.tile_at(p), WorldOrigin.local_at(p)])
+	_lamps_out()
+
+
+func _lamps_out() -> void:
 	for k: String in world.loaded:
 		var n: Node3D = world.loaded[k]
-		if not n.has_meta("lights"):
+		if not n.has_meta("lights") or n.get_meta("dark", 0) == _dark.size():
 			continue
+		n.set_meta("dark", _dark.size())
 		var a: PackedFloat32Array = n.get_meta("lights")
-		var out := PackedFloat32Array()
+		var left := PackedFloat32Array()
 		for i in range(0, a.size(), 7):
-			var d := n.position + Vector3(a[i], a[i + 1], a[i + 2]) - p
-			if Vector2(d.x, d.z).length() > 2.6:
-				out.append_array(a.slice(i, i + 7))
-		if out.size() != a.size():
-			n.set_meta("lights", out)
+			var here := n.position + Vector3(a[i], a[i + 1], a[i + 2])
+			var on := true
+			for q: Array in _dark:
+				var d := here - WorldOrigin.to_scene(q[0], q[1])
+				on = on and Vector2(d.x, d.z).length() > 2.6
+			if on:
+				left.append_array(a.slice(i, i + 7))
+		if left.size() != a.size():
+			n.set_meta("lights", left)
 			var h := n.get_node_or_null("Halos")
 			if h:
 				h.name = "Old"
@@ -283,6 +296,9 @@ func _rule(mesh: Mesh) -> Dictionary:
 		return _rules[mesh]
 	var r := rule_for(mesh.resource_path.get_file().get_basename(), mesh.get_aabb())
 	_rules[mesh] = r
+	# what bends when it is hit: its triangles must be there then, and the disk may be slow
+	if r.get("rail", false) or r.get("kind") == "post" and r.stuff == "metal":
+		WorkerThreadPool.add_task(MeshFile.kept.bind(mesh.resource_path))
 	return r
 
 

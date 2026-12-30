@@ -3,6 +3,14 @@ extends RigidBody3D
 ## A car with the numbers of a CarSpec: ray suspension, brush tyres (tyre.gd), engine and gearbox (engine.gd).
 ## The car looks along -Z. Inputs come from the game through the variables below.
 
+## What the car touched in the last physics step, once for each body: `impulse` in Ns on the car, `at` in the scene.
+## A handler may call give_back(), when the thing breaks and does not hold the car.
+signal struck(on: Object, impulse: Vector3, at: Vector3)
+## After that, all together: the ends of what touched and the change of speed there (m/s), in the car's axes.
+signal struck_all(a: Vector3, b: Vector3, change: Vector3)
+## The car was put down somewhere.
+signal placed
+
 const SUBSTEPS := 4
 ## Collision layers: wheels and camera see only the ground (the map's cells and terrain).
 const GROUND := 1
@@ -10,6 +18,7 @@ const LOOSE := 2               ## things the car can throw about (world/near_sol
 const FIXED := 4               ## trees, lamps
 const RAILS := 8               ## guard rails: the car does not see them, world/rails.gd pushes it back
 const TRAVEL := 0.20
+const LONG := 3.95             ## of what collides
 const WHEELBASE := 2.60
 const TRACK := 1.54
 ## Where the rays of a wheel stand, along its rolling direction: the wheel rests on the highest ground under its
@@ -62,6 +71,10 @@ var _lock_rear := 0.0
 var _lock_max := 0.0
 var _handbrake_nm := 0.0
 var _last_v := Vector3.ZERO
+var _last_w := Vector3.ZERO
+var _touch := {}               ## body -> [sum of the impulses, points relative to the origin]
+var _given := 0.0
+var _hull: CollisionShape3D
 var _steer_now := 0.0
 var _rays: Array[PhysicsRayQueryParameters3D] = []
 
@@ -81,7 +94,7 @@ func _ready() -> void:
 	mat.friction = 0.35
 	mat.bounce = 0.05
 	physics_material_override = mat
-	_box(Vector3(1.68, 0.50, 3.95), Vector3(0, 0.55, 0))
+	_hull = _box(Vector3(1.68, 0.50, LONG), Vector3(0, 0.55, 0))
 	_box(Vector3(1.35, 0.55, 2.1), Vector3(0, 1.08, 0.35))
 	for i in 4:
 		var w := Tyre.new()
@@ -139,13 +152,22 @@ func _tune() -> void:
 		_shaft_give += w.share * w.share / w.inertia
 
 
-func _box(size: Vector3, at: Vector3) -> void:
+## The nose and the tail are shorter now by so much (m).
+func crush(front: float, rear: float) -> void:
+	var z := LONG - front - rear
+	if not is_equal_approx(z, _hull.shape.size.z):
+		_hull.shape.size.z = z
+		_hull.position.z = (front - rear) / 2.0
+
+
+func _box(size: Vector3, at: Vector3) -> CollisionShape3D:
 	var cs := CollisionShape3D.new()
 	var s := BoxShape3D.new()
 	s.size = size
 	cs.shape = s
 	cs.position = at
 	add_child(cs)
+	return cs
 
 
 ## Puts the car down at rest.
@@ -169,6 +191,9 @@ func place(at: Vector3, yaw: float) -> void:
 	hit = 0.0
 	scrape = 0.0
 	_steer_now = 0.0
+	_last_w = Vector3.ZERO
+	_touch.clear()
+	placed.emit()
 
 
 ## The world's origin moved: the same car somewhere else, with its speed.
@@ -180,6 +205,7 @@ func shift(delta: Vector3) -> void:
 
 
 func _physics_process(dt: float) -> void:
+	_tell_blows()
 	var xf := global_transform
 	var fwd := -xf.basis.z
 	speed = linear_velocity.dot(fwd)
@@ -263,6 +289,7 @@ func _physics_process(dt: float) -> void:
 	var v := linear_velocity
 	apply_central_force(-v * v.length() * spec.drag)
 	apply_force(-xf.basis.y * v.length_squared() * spec.downforce, xf.basis * Vector3(0, 0.5, 0.1))
+	_last_w = angular_velocity
 	acc = acc.lerp((v - _last_v) / dt * xf.basis, 1.0 - exp(-dt * 12.0))
 	_last_v = v
 
@@ -296,6 +323,7 @@ func _stability(xf: Transform3D) -> float:
 func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	hit = 0.0
 	scrape = 0.0
+	_touch.clear()
 	var hardest := -1.0
 	for i in st.get_contact_count():
 		var j := st.get_contact_impulse(i).length() / mass
@@ -304,8 +332,59 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 			hardest = j
 			hit_on = st.get_contact_collider_object(i)
 			hit_at = st.get_contact_local_position(i) - st.transform.origin
+		var o := st.get_contact_collider_object(i)
+		if j > 0.0 and o:
+			if not _touch.has(o):
+				_touch[o] = [0.0, []]
+			_touch[o][0] += j
+			_touch[o][1].append(st.get_contact_local_position(i) - st.transform.origin)
 		var v := st.get_contact_local_velocity_at_position(i) - st.get_contact_collider_velocity_at_position(i)
 		scrape = maxf(scrape, v.slide(st.get_contact_local_normal(i)).length())
+
+
+## Says what was hit, with the car's own change of speed in the last step as the measure.
+func _tell_blows() -> void:
+	if _touch.is_empty():
+		return
+	var dv := linear_velocity - _last_v
+	var dw := angular_velocity - _last_w
+	var touch := _touch
+	_touch = {}
+	if dv.length() < 0.2 and dw.length() < 0.2 or _last_v == Vector3.ZERO:
+		return
+	var all := 0.0
+	for o: Object in touch:
+		all += touch[o][0]
+	var points: Array[Vector3] = []
+	_given = 0.0
+	for o: Variant in touch:
+		var mid := Vector3.ZERO
+		for p: Vector3 in touch[o][1]:
+			mid += p / touch[o][1].size()
+			points.append(p)
+		if is_instance_valid(o):
+			struck.emit(o, dv * mass * touch[o][0] / all, global_position + mid)
+	dv *= 1.0 - _given
+	dw *= 1.0 - _given
+	# the two that lie farthest apart are the ends of what touched
+	var a := points[0]
+	var b := points[0]
+	for p in points:
+		for q in points:
+			if p.distance_squared_to(q) > a.distance_squared_to(b):
+				a = p
+				b = q
+	var here := dv + dw.cross((a + b) / 2.0 - global_basis * center_of_mass)
+	struck_all.emit(a * global_basis, b * global_basis, here * global_basis)
+
+
+## For a handler of `struck`: the thing broke. 1: the car goes on as if nothing had been there, 0.7: it loses 30 % of
+## the change of speed.
+func give_back(share: float) -> void:
+	share = clampf(share, 0.0, 1.0) * (1.0 - _given)
+	linear_velocity += (_last_v - linear_velocity) * share
+	angular_velocity += (_last_w - angular_velocity) * share
+	_given += share
 
 
 ## Gas and brake as the wheels see them: with the automatic gearbox the brake pedal reverses once the car stands.
@@ -360,7 +439,9 @@ func _steering(dt: float) -> void:
 	var bend := tan(_steer_now) / WHEELBASE
 	for w in wheels:
 		if w.steers:
-			w.steer = atan(bend * WHEELBASE / (1.0 - bend * w.hub.x * (0.25 if drift else 0.7)))
+			w.steer = atan(bend * WHEELBASE / (1.0 - bend * w.hub.x * (0.25 if drift else 0.7))) + w.toe
+		else:
+			w.steer = w.toe
 
 
 func _suspension(xf: Transform3D, dt: float) -> void:
