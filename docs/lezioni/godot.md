@@ -38,6 +38,12 @@ One section per part, so that threads working side by side do not collide.
 - Jolt's height field cuts its squares from south-west to north-east (rows from the north), not the other way as a comment of
   ours said: the drawn ground and the one the wheels felt differed by up to 2.8 m on cliffs. `tests/holes_test.tscn` checks
   the height with rays.
+- **Repeated things (trees, grass) in squares of one size** made 80,000 nodes and 16,400 draws for a full zone: 34 kinds of tree a
+  tile, most with fewer than 4 in a square. The detail level is now chosen for each instance in the vertex shader (`InstanceChunk.lod`
+  in the MultiMesh's custom data), so a square can be as big as its triangles allow: 7,900 draws at the same place.
+- A full zone crashed the software renderer in the cloud ("mem is null" with 10 GB free): it maps every small buffer, and
+  Linux allows 65,530 maps a process. `sysctl -w vm.max_map_count=1000000` in the container; a real graphics card has no such limit.
+- The lakes ended at 6 tiles while the ground goes to 10: a dry brown bed. Water now has the ground's radius.
 - A new `class_name` is unknown to `godot res://scene` until `godot --headless --import` has run once ("Could not resolve
   external class member").
 - **`load()` of a shader does not make it on the GPU side; its first user does, and holds the shader's lock while it waits for

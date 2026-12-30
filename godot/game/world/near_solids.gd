@@ -73,7 +73,7 @@ func _things(tile: Node3D) -> Array:
 	for c in tile.get_children():
 		if c is not InstanceChunk or c.is_in_group("g_cover") or c.mesh == null:
 			continue
-		if c.visibility_range_begin > 0.0:
+		if c.get_meta("level", 0) > 0:
 			# a coarser level of the one before
 			if last and last.chunk.position == c.position and last.chunk.xf.size() == c.xf.size():
 				last.lods.append(c)
@@ -87,7 +87,7 @@ func _things(tile: Node3D) -> Array:
 func _near(e: Dictionary, at: Vector3, a: Vector3, b: Vector3) -> void:
 	var chunk: InstanceChunk = e.chunk
 	var have: Dictionary = bodies.get(chunk, {})
-	var far := 68.0 + RADIUS + MORE
+	var far := chunk.half + RADIUS + MORE
 	if have.is_empty() and Vector2(at.x - a.x, at.z - a.z).length_squared() > far * far:
 		return
 	var xf := chunk.xf

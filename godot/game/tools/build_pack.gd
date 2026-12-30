@@ -11,13 +11,13 @@ extends SceneTree
 ## res://zones/). Files whose hash in the manifest is the one of the last run are not made again.
 
 const FORMAT := 1
-const CHUNK_M := 96.0          # instances are split into squares of this side, so that their detail levels work
-const COVER_CHUNK_M := 32.0
+const CHUNK_TRIS := 8000        # triangles of repeated things in one node, about
+const WATER_RADIUS := 10       # tiles: as far as the real ground, whose lake bed is dry
 const COVER_M := 60.0          # BeamNG draws it to 30-50 m
 const LAYER_PX := 1024
 const MAX_BYTES := 1_500_000_000        # of a pack: GitHub takes files up to 2 GiB
 const TEXTURES := 1            # raise when textures are made in another way
-const BUILDER := 11            # raise when the output of this script changes: everything is made again
+const BUILDER := 12            # raise when the output of this script changes: everything is made again
 
 var GAME_FILE := RegEx.create_from_string("(?i)(^|\\s|/)(assets/(materials|meshes)|vehicles|gameengine|levels/(?!ticino/))")
 
@@ -207,6 +207,8 @@ func _meshes() -> void:
 		var hl := raw.decode_u32(4)
 		var head: Dictionary = JSON.parse_string(raw.slice(8, 8 + hl).get_string_from_utf8())
 		var lods: Array = head.lods
+		mesh_tris[id] = lods.map(func(l: Dictionary) -> int: return int(l.surfaces.reduce(
+				func(n: float, u: Dictionary) -> float: return n + u.indices, 0.0) / 3))
 		mesh_ends[id] = lods.map(func(l: Dictionary) -> float: return l.end_m)
 		for i in lods.size():
 			var file := "mesh/%s_%d.res" % [id, i]
@@ -214,6 +216,7 @@ func _meshes() -> void:
 				_save(_mesh(id, lods[i].surfaces, raw, 8 + hl), file)
 
 
+var mesh_tris := {}            # mesh id -> [triangles of each level]
 var mesh_ends := {}            # mesh id -> [end_m of each level]
 
 
@@ -475,6 +478,8 @@ func _tiles() -> void:
 		var t: Dictionary = _json("%s/tiles/%s.json" % [src, k])
 		var by_radius := {}
 		for o: Dictionary in t.get("objects", []):
+			if str(o.group).begins_with("water") or str(o.group).begins_with("level_objects/Water"):
+				o.radius = WATER_RADIUS
 			by_radius.get_or_add(int(o.radius), [[], []])[0].append(o)
 		for g: Dictionary in t.get("instances", []):
 			by_radius.get_or_add(int(g.radius), [[], []])[1].append(g)
@@ -488,7 +493,7 @@ func _tiles() -> void:
 				if not mesh_ends.has(o.mesh):
 					errors.append("tile %s: unknown mesh %s" % [k, o.mesh])
 					return
-				key += str(mesh_ends[o.mesh])
+				key += str(mesh_ends[o.mesh]) + str(mesh_tris[o.mesh])
 			if _stale(file, key.sha256_text()):
 				_tile_scene(file, by_radius[r][0], by_radius[r][1])
 		manifest.tiles[k].radii = radii
@@ -543,47 +548,76 @@ func _tile_scene(file: String, objects: Array, instances: Array) -> void:
 			root.add_child(mi)
 			mi.owner = root
 	for g: Dictionary in instances:
-		var chunks := {}
-		var xf: Array = g.xf
-		var cover: bool = g.group == "cover"         # verge grass: tens of thousands, seen only near
-		var side := COVER_CHUNK_M if cover else CHUNK_M
-		for i in xf.size():
-			var c := Vector2i(floori(xf[i][0] / side), floori(xf[i][2] / side))
-			chunks.get_or_add(c, []).append(i)
-		var ends: Array = mesh_ends[g.mesh]
-		if cover:
-			ends = ends.map(func(e: float) -> float: return COVER_M if e == 0.0 else minf(e, COVER_M))
-		for c: Vector2i in chunks:
-			var list: Array = chunks[c]
-			# in the middle of the chunk: the detail levels go by the distance to the node
-			var mid := Vector3((c.x + 0.5) * side, xf[list[0]][1], (c.y + 0.5) * side)
-			var ids := PackedStringArray()
-			for l in ends.size():
-				var node := InstanceChunk.new()
-				node.mesh = load("%s/mesh/%s_%d.res" % [dst, g.mesh, l])
-				var buf := PackedFloat32Array()
-				for n in list.size():
-					var v: Array = xf[list[n]]
-					var b := Basis(Quaternion(v[3], v[4], v[5], v[6]).normalized()).scaled(Vector3.ONE * v[7])
-					var o := _v3(v) - mid
-					buf.append_array([b.x.x, b.y.x, b.z.x, o.x, b.x.y, b.y.y, b.z.y, o.y, b.x.z, b.y.z, b.z.z, o.z])
-					if l == 0 and g.has("ids"):
-						ids.append(g.ids[list[n]])
-				node.xf = buf
-				if cover:
-					node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-				node.position = mid
-				_level(node, ends, l)
-				if l == 0:
-					node.set_meta("ids", ids)
-				node.add_to_group("g_" + str(g.group).get_slice("/", 0), true)
-				root.add_child(node)
-				node.owner = root
+		_instances(root, g)
 	var ps := PackedScene.new()
 	ps.pack(root)
 	_save(ps, file)
 	root.free()
+
+
+## Side of the squares for `n` instances of `tris` triangles in a tile: the biggest with few enough triangles in one, as
+## every square is a node and a draw.
+static func _side(n: int, tris: int, most: int) -> float:
+	for parts: int in [1, 2, 4]:
+		if n * tris <= most * parts * parts:
+			return 384.0 / parts
+	return 48.0
+
+
+## Repeated things: a node for every detail level and square. Which instances of a node are drawn is decided one by one in
+## the shader (InstanceChunk.lod), so the squares can be big, and bigger for the coarse levels.
+func _instances(root: Node3D, g: Dictionary) -> void:
+	var xf: Array = g.xf
+	var cover: bool = g.group == "cover"         # verge grass: tens of thousands, seen only near
+	var ends: Array = mesh_ends[g.mesh]
+	if cover and g.radius <= 1:
+		ends = ends.map(func(e: float) -> float: return COVER_M if e == 0.0 else minf(e, COVER_M))
+	var side := 0.0
+	for l in ends.size():
+		# what can be thrown about needs the same squares in all levels (near_solids.gd)
+		if l == 0 or g.group == "forest" or cover:
+			side = _side(xf.size(), mesh_tris[g.mesh][l], CHUNK_TRIS)
+		var chunks := {}
+		for i in xf.size():
+			chunks.get_or_add(Vector2i(floori(xf[i][0] / side), floori(xf[i][2] / side)), []).append(i)
+		var begin: float = ends[l - 1] if l > 0 else 0.0
+		for c: Vector2i in chunks:
+			var list: Array = chunks[c]
+			# in the middle of its instances: the node's distance goes by it
+			var low := _v3(xf[list[0]])
+			var high := low
+			for n: int in list:
+				low = low.min(_v3(xf[n]))
+				high = high.max(_v3(xf[n]))
+			var mid := (low + high) / 2
+			var half := low.distance_to(high) / 2 + 5.0
+			var node := InstanceChunk.new()
+			node.mesh = load("%s/mesh/%s_%d.res" % [dst, g.mesh, l])
+			var buf := PackedFloat32Array()
+			var ids := PackedStringArray()
+			for n: int in list:
+				var v: Array = xf[n]
+				var b := Basis(Quaternion(v[3], v[4], v[5], v[6]).normalized()).scaled(Vector3.ONE * v[7])
+				var o := _v3(v) - mid
+				buf.append_array([b.x.x, b.y.x, b.z.x, o.x, b.x.y, b.y.y, b.z.y, o.y, b.x.z, b.y.z, b.z.z, o.z])
+				if l == 0 and g.has("ids"):
+					ids.append(g.ids[n])
+			node.xf = buf
+			node.half = half
+			node.position = mid
+			if begin > 0.0 or ends[l] > 0.0:
+				node.lod = Vector3(begin, ends[l], 12.0 if cover and g.radius <= 1 else 0.0)
+			node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			node.visibility_range_begin = maxf(0.0, begin - half)
+			node.visibility_range_end = ends[l] + half if ends[l] > 0.0 else 0.0
+			if cover:
+				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.set_meta("level", l)
+			if l == 0:
+				node.set_meta("ids", ids)
+			node.add_to_group("g_" + str(g.group).get_slice("/", 0), true)
+			root.add_child(node)
+			node.owner = root
 
 
 # ---------------------------------------------------------------- collision and pck

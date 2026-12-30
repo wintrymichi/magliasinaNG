@@ -13,7 +13,7 @@ const SLICE := 24                       # nodes added or freed at once: a tile c
 const LOD_M: Array[float] = [90.0, 300.0, 800.0, 2000.0, 4500.0]
 
 @export var terrain_radius := 10        ## tiles
-@export var object_radius := 6          ## tiles: the limit over each object's own radius
+@export var object_radius := 10         ## tiles: the limit over each object's own radius
 var index := ZoneIndex.new()
 var focus := Vector3.ZERO               ## set by the game every frame
 var velocity := Vector3.ZERO
