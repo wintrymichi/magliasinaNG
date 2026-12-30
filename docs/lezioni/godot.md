@@ -124,13 +124,15 @@
 - The clutch bit at 1,300 rpm with the gas down, where a turbo gives nothing: 0-100 in 6.2 s with 300 hp. It now holds
   more revs the more gas there is (5.0 s).
 - Contact impulses: a wall touches the box in several points and each has a part of the blow; add them up.
-- **Sounds made by code sound like a robot** (michi, 30.12.2026, about all of them): measures of levels and spectra said that they were
-  fine. Only recordings now, `audio/make_sounds.py`; do not go back to synthesis, also not for a missing sound: leave it out.
-- Nobody records an engine at one steady speed. A short loop out of a pull repeats every few tenths of a second and buzzes: the loops
-  are 3.6 s of pieces in random order, each stretched to the same rpm and laid on the waves of the one before.
-- Pieces of several takes side by side flicker in colour (another microphone place, a cut in the video): `even()` gives all the same tone.
-- Many videos have music under them: the rpm tracker then "finds" an engine that stands still on the notes of a scale (1,230, 1,460, 1,640 rpm).
-  Look at the spectrogram before using a stretch.
+- **Sounds: what michi thought** (30.12.2026). Our own synthesis (`make_sounds.py`, first version): "tutti robotici". Engine loops out of
+  recordings, glued from pieces of 0.1 s: "ancora troppo elettronico". The program firing-order: liked, so the engines are that simulation,
+  live, in `godot/engine_sim`; everything else is cut out of recordings. Measures of levels and spectra had called all of them fine.
+- Why the glued loops sounded electronic: each turn of a real engine is 0.7 to 0.9 like the one before (correlation), in the loops only
+  0.5 to 0.7. Long untouched stretches of the recording that follow the revs reach the real value; written, then not needed.
+- Many videos have music under them: an rpm tracker then "finds" an engine that stands still on the notes of a scale.
+- AudioStreamGenerator: headless Godot (Dummy driver) mixes 4096 frames at once, so a buffer of 0.06 s is empty for part of each turn and
+  the recorded test crackles. Look at `get_skips()`. With a sound card 50 ms ahead should do; not yet heard on the PC.
+- firing-order has a level control like a recorder's: do not make its volume follow the revs a second time.
 - Wikimedia Commons answers 429 after a few quick downloads: `fetch.py` waits 25 s between files and respects Retry-After.
 - Every loop file has 0.1 s of its end before its start, and Godot loops from there (`loop_offset`), away from the unsettled first
   block of the codec.
