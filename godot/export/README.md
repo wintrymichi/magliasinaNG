@@ -1,0 +1,26 @@
+# Exporter: the BeamNG level as a package for the Godot game
+
+Reads the released zips, unpacked (nothing is built again), and writes the folder `godot/FORMAT.md` describes. Python with numpy and Pillow (scipy for the check).
+
+```
+python godot/export/export_zone.py --src zone --src base --name magliaso --tiles 21:23,9:11 --out pkg/magliaso
+python godot/export/check_package.py pkg/magliaso --src zone --src base
+python -m pytest godot/export/tests
+```
+
+- `--src` may be given several times: the base (`ticino_base_1.zip`) and one or more zones. A file is taken from the first that has it, so a
+  package may cross the border of two zones (Magliaso needs `ti_0_0` and `ti_0_m1`).
+- Run it again into the same folder: only what changed is made and written. Without `--name` and `--tiles` it takes those of the package that is there.
+- `--tiles` is all of the package's tiles; one left out is removed.
+
+| File | What |
+|---|---|
+| `axes.py` | the one place where BeamNG's axes and quaternions become Godot's |
+| `shapes.py` | `.cdae` to levels and surfaces; `tdm.py` writes and reads the mesh file |
+| `materials.py` | materials and the licence gate: what `shared/asset_map.json` does not clear goes out as a flat colour or not at all |
+| `placeholders.py` | plain trees of our own, as high and wide as the game's, until a free mesh is named |
+| `testcube.py` | the asymmetric box with letters: axes, winding, texture v, rotations |
+| `check_package.py` | terrain, seams, counts, names, and the drawing against the collision cells |
+| `preview/` | a bare Godot viewer for pictures of a package (not the game) |
+
+What does not go out is counted in the manifest's `skipped`; the textures held back are in `withheld`.

@@ -1,0 +1,119 @@
+"""The exporter on a made-up level of one tile (testcube.level): no map to download, a second or two."""
+import json
+import math
+import os
+import sys
+
+import numpy as np
+import pytest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.join(HERE, "..")]
+import axes  # noqa: E402
+import export_zone  # noqa: E402
+import materials  # noqa: E402
+import placeholders  # noqa: E402
+import tdm  # noqa: E402
+import testcube  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def cube(tmp_path_factory):
+    d = tmp_path_factory.mktemp("cube")
+    man, _, _ = testcube.main(str(d))
+    return str(d), man
+
+
+def read(folder, name):
+    with open(os.path.join(folder, "pkg", name), "rb") as f:
+        b = f.read()
+    return json.loads(b) if name.endswith(".json") else b
+
+
+def outward(s):
+    """Per triangle, the normal its clockwise order gives, against its vertices' normals."""
+    P, T = s["pos"].astype(float), s["index"].reshape(-1, 3)
+    n = np.cross(P[T[:, 2]] - P[T[:, 0]], P[T[:, 1]] - P[T[:, 0]])
+    return (n * s["normal"][T].sum(1)).sum(1)
+
+
+def test_box_stands_where_beamng_has_it(cube):
+    """Every corner of both boxes, from the package's quaternion and place, against the plain matrix in BeamNG's axes."""
+    folder, _ = cube
+    tile = read(folder, "tiles/0_0.json")
+    s = tdm.decode(read(folder, "mesh/t.test.box.tdm"))["lods"][0]["surfaces"][0]
+    corners, _, _, _ = testcube.box()
+    for o, place, R in zip(tile["objects"], testcube.PLACES, (np.eye(3), testcube.rotation())):
+        want = axes.vec(corners @ R.T + place)
+        got = s["pos"] @ axes.quat_mat(o.get("q", [0, 0, 0, 1])).T + o["p"]
+        assert max(np.linalg.norm(got - w, axis=1).min() for w in want) < 1e-3
+    assert (outward(s) > 0).all()
+
+
+def test_texture_is_upright(cube):
+    """The top edge of the south face has v = 0, and its east end the larger u."""
+    s = tdm.decode(read(cube[0], "mesh/t.test.box.tdm"))["lods"][0]["surfaces"][0]
+    south = s["normal"][:, 2] > 0.9
+    P, UV = s["pos"][south], s["uv"][south]
+    assert np.allclose(UV[P[:, 1] > 0, 1], 0) and np.allclose(UV[P[:, 1] < 0, 1], 1)
+    assert UV[P[:, 0] > 0, 0].min() > UV[P[:, 0] < 0, 0].max()
+
+
+def test_second_run_changes_nothing(cube):
+    folder, _ = cube
+    src = os.path.join(folder, "src")
+    _, changed, made = export_zone.run([src], "testcube", [(0, 0)], os.path.join(folder, "pkg"), 1, os.path.join(src, "asset_map.json"))
+    assert (changed, made) == ([], 0)
+
+
+def test_every_hash_is_the_files(cube):
+    folder, man = cube
+    for mid, h in man["meshes"].items():
+        assert export_zone.sha(read(folder, f"mesh/{mid}.tdm")) == h
+    assert export_zone.sha(read(folder, "terrain/0_0.bin")) == man["tiles"]["0_0"]["terrain"]
+    assert len(read(folder, "terrain/0_0.bin")) == 257 * 257 * 2 + 256 * 256
+
+
+def test_forest_angles_are_the_inverse_of_the_slice():
+    import region
+    for yaw, ex, ey in ((30, 0, 0), (-120, 25, 0), (75, -10, 35), (200, 40, -20)):
+        R = axes.forest_matrix(yaw, ex, ey)
+        assert np.allclose(R @ R.T, np.eye(3)) and np.linalg.det(R) > 0
+        back = axes.forest_matrix(*region.forest_turn(R.T.reshape(-1).tolist()))
+        assert np.allclose(R, back, atol=1e-6)
+        assert np.allclose(axes.quat_mat(axes.mat_quat(R)), R)
+        v = np.array([1.0, 2, 3])
+        assert np.allclose(axes.vec(R @ v), axes.to_godot(R) @ axes.vec(v))
+
+
+def test_spawn_faces_minus_its_y_row():
+    import bng
+    for th in (0.0, 1.0, 2.5, -2.0):
+        yaw = axes.spawn_yaw(bng.rot_local_x_to(th + math.pi / 2))       # a car that drives towards th
+        assert np.allclose([-math.sin(yaw), math.cos(yaw)], [math.cos(th), math.sin(th)])
+
+
+def test_nothing_of_the_game_is_cleared():
+    g = materials.Gate()
+    g.tables["textures"] = {"*": {"licence": "CC0", "source": "x"}}
+    assert g.texture("/levels/ticino/art/a.png") and not g.texture("/assets/materials/a.png") and not g.texture("/levels/italy/a.png")
+    g.tables["textures"] = {}
+    assert not g.texture("/levels/ticino/art/a.png")
+
+
+def test_ids():
+    rows = [[0, 1.005, 2.0, 5, 0, 1], [0, 1.005, 2.0, 4, 0, 1], [0, -3.386, 2.0, 5, 0, 1]]
+    assert export_zone.object_ids(rows, ["oak"]) == ["i:oak@100,200~2", "i:oak@100,200", "i:oak@-339,200"]
+    o = [{"class": "TSStatic", "g": "roads", "p": [0, 0, 0], "shapeName": "/levels/ticino/z/ti_0_0/art/shapes/roads/r_1.cdae"},
+         {"class": "SpotLight", "g": "props/street_lights", "p": [1, 2, 3]}]
+    assert export_zone.object_ids(o) == ["s:ti_0_0/roads/r_1", "i:props/street_lights/SpotLight@100,200"]
+
+
+def test_placeholder_trees_face_outwards_and_have_the_real_height():
+    box = placeholders.bounds()
+    lods = placeholders.tree("far_tree_oak_large_a", box)
+    for s in lods[0]["surfaces"]:
+        assert (outward(s) > 0).all()
+    top = max(s["pos"][:, 1].max() for s in lods[0]["surfaces"])
+    assert top == pytest.approx(box["tree_oak_large_a"][1][2])
+    assert placeholders.tree("italy_guardrails_basic", box) is None
