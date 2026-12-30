@@ -40,6 +40,18 @@ func remember_place(spawn_name: String) -> void:
 	_cfg.save(FILE)
 
 
+## The car chosen last: [name, colour], or [] when none was.
+func last_car() -> Array:
+	var n := str(_cfg.get_value("game", "car", ""))
+	return [n, _cfg.get_value("game", "paint", Color.WHITE)] if n != "" else []
+
+
+func remember_car(car_name: String, paint: Color) -> void:
+	_cfg.set_value("game", "car", car_name)
+	_cfg.set_value("game", "paint", paint)
+	_cfg.save(FILE)
+
+
 func _apply(key: String) -> void:
 	var v := get_option(key)
 	match key:

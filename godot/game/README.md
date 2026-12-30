@@ -21,7 +21,8 @@ godot --headless --path godot/game --export-release Windows <folder>/TicinoDrive
 
 It opens on the menu, over the car at the last place; with `--spawn` it goes straight to driving. Esc: menu with the places,
 the controls (each can be changed; kept in `user://controls.cfg`), picture, volumes and credits. F3: diagnostics. F11: full screen.
-V changes the car, T turns the driving aids off, H is the horn. `--mute=1` and `--rumble=0`: no sound and no vibration (tests on a
+V changes the car, T turns ABS, traction and stability control off, F is the drift mode, G the kind of gearbox (automatic, sequential, H lever), E and Q shift,
+X is the clutch, 1 to 6, 9 (reverse) and 0 (neutral) are the lever, H is the horn. `--mute=1` and `--rumble=0`: no sound and no vibration (tests on a
 player's PC).
 
 ## Parts
@@ -51,7 +52,9 @@ player's PC).
 | `bin/engine_sim.*` | The engine's sound, simulated while you drive: GDExtension made from `godot/engine_sim` (firing-order, MIT). The `.dll` must lie beside the exe; the Windows export puts it there |
 | `audio/CREDITS.md`, `audio/source/` | Authors and licences; `fetch.py` downloads the recordings on GitHub (`godot_sounds.yml`) into the draft release `godot-recordings` |
 | `tools/pack_textures.gd` | The textures all zones share, in packs of their own (`build_pack.gd --textures-apart`) |
-| `ui/game_menu.gd` | The menu, at the start and in a pause; mouse, keyboard and gamepad. Its pages are made from the autoloads: `Controls.ACTIONS`, `Settings.OPTIONS`, and `Sound.VOLUMES` and `Graphics.OPTIONS` when there |
+| `car/driving.gd` | The player's choices for gearbox, clutch, each aid and the drift mode (autoload `Driving`, saved in `user://driving.cfg`). `Driving.apply(car)` puts them on a car |
+| `ui/game_menu.gd` | The menu, at the start and in a pause; mouse, keyboard and gamepad. Its pages are made from the autoloads: `Controls.ACTIONS`, `Settings.OPTIONS`, and `Sound.VOLUMES`, `Graphics.OPTIONS` and `Driving.OPTIONS` (gearbox and assists; a 4th entry of a row is its explanation) when there |
+| `ui/cars_page.gd` | The page "Auto": a card for each car of `CarSpec.all()` and the colours. The preview is the car itself, in the place behind the menu, so it shows whatever body it has (`CarBody.fit(spec)`, when there, gives each car its own); drag or right stick to turn. The choice is kept in `user://settings.cfg` |
 | `ui/intro.gd` | The video at the start: `ui/brand/intro.ogv` (Ogg Theora), only when the file is there; any key skips it, the map loads under it. `--intro=<file.ogv>` tries another one, `--intro=0` none; it can be turned off in the menu. It begins on the ground #101a22, as the boot picture, and ends on the sign of the loading screen |
 | `ui/loading_screen.gd` | At the start and when a place is chosen, never while driving. The 3D picture is off meanwhile |
 | `ui/credits.gd` | The credits page. Godot's licence and the font's must stay in it: Godot's own boot picture is off |
@@ -63,6 +66,8 @@ player's PC).
 
 ```
 godot --headless --fixed-fps 120 --path godot/game --script res://tests/flat_test.gd -- --car=0      # a car (0, 1, 2) on a plane
+godot --headless --fixed-fps 120 --path godot/game --script res://tests/drift_test.gd -- --part=gears  # gearbox, clutch, aids; --part=drift: the drift mode
+xvfb-run godot --fixed-fps 60 --path godot/game res://tests/driving_test.tscn -- --packages=<f>          # the keys of all that in the game
 godot --headless --fixed-fps 120 --path godot/game res://tests/drive_test.tscn -- --packages=<f>     # drives by itself
 godot --headless --fixed-fps 60 --path godot/game res://tests/solids_test.tscn -- --packages=<f>     # tree, lamp, bin
 godot --headless --path godot/game res://tests/sound_test.tscn -- --car=0 --out=<wav>                # records a drive, 32 s
@@ -74,6 +79,7 @@ godot --headless --path godot/game res://tests/holes_test.tscn -- --packages=<f>
 godot --headless --path godot/game res://tests/menu_test.tscn -- --packages=<f>                      # menu and controls (needs Magliaso)
 xvfb-run godot --path godot/game res://tests/intro_test.tscn -- --packages=<f> --intro=<v.ogv> --mode=play   # the video at the start; also --mode=skip, and --mode=none --intro=0
 xvfb-run godot --path godot/game res://tests/graphics_test.tscn -- --packages=<f> --spawn=magliaso     # every graphics setting, picture of the page
+xvfb-run godot --path godot/game res://tests/cars_test.tscn -- --packages=<f> --out=<folder>         # car, colour, gearbox and assists in the menu
 xvfb-run godot --path godot/game res://tests/start_test.tscn -- --packages=<f> --out=<folder>        # start, menu, a place, with pictures
 xvfb-run godot --path godot/game res://tests/shots.tscn -- --packages=<f> --spawn=magliaso --tag=x   # pictures
 xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=magliaso "--list=day;hour=20.7/evening;hour=23/night"
