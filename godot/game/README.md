@@ -36,8 +36,10 @@ player's PC).
 | `world/instance_chunk.gd` | Trees, grass, rails: many in one draw, each with its own detail level by its distance (in `shaders/world.gdshaderinc`) |
 | `world/zone_index.gd` | The packs: `<zone>.pck` with its `.part1.pck`..., `far.pck`, `textures_<n>.pck`; put them all in `zones` |
 | `shaders/world*` | Everything else: our own shaders, because loading `StandardMaterial3D` on threads can hang |
-| `world/daylight.gd`, `shaders/sky.gdshader` | Sun, moon, sky, clouds and air, all from the hour and the weather; what each quality level switches on |
-| `world/graphics.gd` | Autoload Graphics: the player's choices for the picture (`OPTIONS`, `get_option`, `set_option`), kept in `user://graphics.cfg` |
+| `world/daylight.gd`, `shaders/sky.gdshader` | Sun, moon, sky, clouds and air, all from the hour and the weather; shadows and the engine's effects as the player chose |
+| `world/graphics.gd` | Autoload Graphics: the player's choices for the picture (`OPTIONS`, `get_option`, `set_option`), kept in `user://graphics.cfg`. The four levels are `PRESETS`; changing a single row makes it "Personalizzata" |
+| `world/ray_tracing.gd`, `shaders/rt_world.glslinc` | Experimental, off at the start: gives houses, roads, ground and trees near the car to the card as a structure for ray queries. Needs Vulkan and a card with ray queries, of any maker |
+| `world/reflection_effect.gd`, `world/occlusion_effect.gd`, `shaders/rt_*.glsl` | What is traced: mirrors on smooth surfaces, and ambient occlusion within 6 m |
 | `world/shader_warmup.gd` | Draws one thing with every shader before the map loads: a new shader must be in its list |
 | `world/night_lights.gd` | Street lamps (a fixed number of real lights near the car, bright points beyond) and headlights |
 | `shaders/water.gdshader` | Lakes and rivers: depth, mirror, waves |
@@ -68,6 +70,7 @@ godot --headless --fixed-fps 60 --path godot/game res://tests/far_test.tscn -- -
 xvfb-run godot --path godot/game res://tests/flicker.tscn -- --packages=<f> --step=0.002                # pixels that flicker; --order
 godot --headless --path godot/game res://tests/holes_test.tscn -- --packages=<f>                     # collision of tiles with holes
 godot --headless --path godot/game res://tests/menu_test.tscn -- --packages=<f>                      # menu and controls (needs Magliaso)
+xvfb-run godot --path godot/game res://tests/graphics_test.tscn -- --packages=<f> --spawn=magliaso     # every graphics setting, picture of the page
 xvfb-run godot --path godot/game res://tests/start_test.tscn -- --packages=<f> --out=<folder>        # start, menu, a place, with pictures
 xvfb-run godot --path godot/game res://tests/shots.tscn -- --packages=<f> --spawn=magliaso --tag=x   # pictures
 xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=magliaso "--list=day;hour=20.7/evening;hour=23/night"

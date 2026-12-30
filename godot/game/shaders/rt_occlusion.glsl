@@ -68,6 +68,7 @@ void main() {
 			shut += there * near * (2.0 - near);
 		}
 	}
-	float open = pow(1.0 - shut / float(p.rays), p.strength);
+	// never black: leaves and walls also throw light at each other
+	float open = mix(0.2, 1.0, pow(1.0 - shut / float(p.rays), p.strength));
 	imageStore(result, cell, vec4(mix(open, 1.0, smoothstep(p.far * 0.8, p.far, dist)), dist, 0.0, 0.0));
 }
