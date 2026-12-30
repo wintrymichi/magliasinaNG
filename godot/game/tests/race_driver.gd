@@ -14,6 +14,7 @@ var _road := ""                          # the ground the car drives on, when it
 var _other := false
 var _still := 0                           # steps without moving
 var _back := 0                            # steps left in reverse
+var _blind := 0.0                         # does not look up to here (m)
 var backs := 0
 var _way := PackedVector2Array()          # the line, smooth: its points are whole metres
 var _fast := PackedFloat32Array()         # m/s at each point
@@ -105,11 +106,13 @@ func drive(car: Car) -> void:
 		_still = 0
 		_back = 420 + 150 * mini(backs % 4, 3)
 		backs += 1
-		if backs % 2 == 0:
-			_want = -_want                    # this side did not do
+		if backs % 5 > 1:
+			# looking did not do: round it by feeling
+			_want = [2.8, -2.8, 4.0, -4.0][(backs - 2) % 5 % 4]
+			_blind = at + 15.0
 	if absf(_aside) < 0.3 and _want == 0.0 and _tick % 60 == 0:
 		_road = car.wheels[0].ground
-	if _tick % 12 == 0:
+	if _tick % 12 == 0 and at > _blind:
 		_look(car, i)
 	_aside = move_toward(_aside, _want, 0.03)
 	var k := mini(i + 2 + int(absf(car.speed) * 0.32 / STEP + 0.5), _way.size() - 2)
