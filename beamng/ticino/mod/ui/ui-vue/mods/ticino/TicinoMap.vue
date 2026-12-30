@@ -68,6 +68,16 @@
         </div>
       </template>
       <div v-if="finish" class="finish" :style="{ left: finish.x + 'px', top: finish.y + 'px' }"></div>
+      <!-- the other players of a BeamMP session: a click takes the car beside theirs -->
+      <div v-for="p in playerMarks" :key="'pl' + p.pid" class="player" :class="{ hot: hoverPlayer === p.pid }"
+           :style="{ left: p.sx + 'px', top: p.sy + 'px' }"
+           @mousedown.stop @click.stop="goPlayer(p)" @mouseenter="hoverPlayer = p.pid" @mouseleave="hoverPlayer = null">
+        <svg class="arrow" viewBox="0 0 24 24" :style="{ transform: 'rotate(' + (p.h || 0) + 'deg)' }">
+          <path v-if="p.h !== undefined && p.h !== null" d="M12 1.500L20.500 22 12 17.500 3.500 22z" />
+          <circle v-else cx="12" cy="12" r="7" />
+        </svg>
+        <div class="label">{{ p.name }}</div>
+      </div>
       <!-- the car -->
       <div v-if="carScreen" class="car" :style="{ left: carScreen.x + 'px', top: carScreen.y + 'px' }">
         <div class="halo"></div>
@@ -89,6 +99,14 @@
         <button :class="{ on: tab === 'sights' }" @click="tab = 'sights'">Sights <b>{{ sights.length }}</b></button>
         <button :class="{ on: tab === 'races' }" @click="tab = 'races'">Races <b>{{ races.length }}</b></button>
         <button :class="{ on: tab === 'places' }" @click="tab = 'places'">Places <b>{{ places.length }}</b></button>
+      </div>
+      <div v-if="players.length && !query" class="online">
+        <div class="group"><span class="chip mate"></span>Players online</div>
+        <div v-for="p in players" :key="'lp' + p.pid" class="race" :class="{ hot: hoverPlayer === p.pid }" title="Show the player"
+             @click="showPlayer(p)" @mouseenter="hoverPlayer = p.pid" @mouseleave="hoverPlayer = null">
+          <div class="rtext"><div class="rname">{{ p.name }}</div></div>
+          <button class="gobtn" title="Take the car beside theirs" @click.stop="goPlayer(p)">Go</button>
+        </div>
       </div>
       <div class="list">
         <template v-if="(query && foundSights.length) || (!query && tab === 'sights')">
@@ -421,6 +439,24 @@ const carScreen = computed(() => {
   return { x: s.x, y: s.y, h: car.value.h }
 })
 
+// ---- the other players (BeamMP)
+const players = ref([])
+const hoverPlayer = ref(null)
+const playerMarks = computed(() => players.value.map(p => {
+  const s = toScreen(p.x, p.y)
+  return { ...p, sx: s.x, sy: s.y }
+}))
+function showPlayer(p) {
+  const mpp = Math.min(view.value.mpp, 12)
+  view.value = clampView({ x: p.x - (SIDE / 2) * mpp, y: p.y, mpp })
+}
+function goPlayer(p) {
+  msg.value = "Travelling to " + p.name + "..."
+  engineLua(`ticino_worldmap and ticino_worldmap.uiGoPlayer(${JSON.stringify(String(p.pid))}) or nil`, r => {
+    if (!r || !r.ok) msg.value = (r && r.error) || "Failed"
+  })
+}
+
 const scale = computed(() => {
   const max = view.value.mpp * 130
   const e = Math.pow(10, Math.floor(Math.log10(max)))
@@ -547,6 +583,7 @@ function poll() {
     if (!s) return
     car.value = s.car || null
     tourOn.value = !!s.tour
+    players.value = Array.isArray(s.players) ? s.players : Object.values(s.players || {})
     if (!centred && info.value && car.value) {
       centred = true
       // the whole of Ticino first, as the stock map shows the whole level; the car in the middle
@@ -653,6 +690,15 @@ onUnmounted(() => {
 .car .arrow { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; }
 .car .arrow path { fill: var(--accent); stroke: #fff; stroke-width: 1.8; stroke-linejoin: round; }
 
+.player { position: absolute; width: 0; height: 0; z-index: 5; cursor: pointer; }
+.player .arrow { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; }
+.player .arrow path, .player .arrow circle { fill: #35c4f0; stroke: #fff; stroke-width: 2; stroke-linejoin: round; }
+.player .label { position: absolute; left: 14px; top: -10px; padding: 0 7px; font-size: 13px; line-height: 20px; font-weight: 700; white-space: nowrap;
+  color: #fff; background: rgba(12, 62, 80, 0.9); border-radius: 4px; }
+.player.hot { z-index: 6; }
+.player.hot .label { background: #0f7ea3; }
+.online { flex: none; max-height: 30%; overflow-y: auto; padding-bottom: 6px; border-bottom: 1px solid var(--edge); }
+
 .side { position: absolute; left: 14px; top: 14px; bottom: 46px; width: 316px; display: flex; flex-direction: column; z-index: 6;
   background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
 .head { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 8px 16px; }
@@ -673,6 +719,7 @@ onUnmounted(() => {
 .chip.malcantone { background: var(--accent); }
 .chip.rally { background: var(--rally); }
 .chip.sight { background: var(--sight); }
+.chip.mate { background: #35c4f0; }
 .drive { display: flex; align-items: center; gap: 8px; margin: 4px 12px; padding: 8px 10px; border-radius: 6px; cursor: pointer;
   background: rgba(31, 163, 107, 0.28); }
 .drive.hot, .drive:hover { background: rgba(31, 163, 107, 0.5); }

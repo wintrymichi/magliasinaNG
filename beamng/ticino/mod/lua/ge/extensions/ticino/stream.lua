@@ -41,6 +41,7 @@ local texwarm = require('ticino/texwarm')
 local gcpace = require('ticino/gcpace')
 local lamps = require('ticino/lamps')
 local pieces = require('ticino/terpieces')
+local simhold = require('ticino/simhold')
 
 local M = {}
 
@@ -291,7 +292,8 @@ local function clockFn()
 end
 local clock = clockFn()
 
-local function sta() return rawget(_G, 'simTimeAuthority') end
+-- the game's pause; in a BeamMP session the player's own car held instead (simhold.lua)
+local function sta() return simhold.authority() end
 
 local function pause(on)
   local s = sta()
@@ -1004,6 +1006,7 @@ local function carToFloor(when)
     local veh = getPlayerVehicle and getPlayerVehicle(0)
     if not veh then return out('I', 'no car') end
     if st.away then return out('I', 'the free camera has the streaming, not checked') end
+    if not simhold.own(veh) then return out('I', 'another player\'s car, not checked') end
     local cfg, p = st.cfg, veh:getPosition()
     local sx, sy = (p.x - cfg.origin[1]) / cfg.square, (p.y - cfg.origin[2]) / cfg.square
     if sx < st.window[1] or sy < st.window[2] or sx > st.window[1] + cfg.window or sy > st.window[2] + cfg.window then
@@ -1476,6 +1479,7 @@ local function stop()
   texwarm.rollClear()
   terkeep.clear()
   objects.warmReady = function() return true end
+  simhold.stop()
   st = nil
 end
 
@@ -1699,6 +1703,7 @@ end
 
 local function onUpdate(dtReal)
   if not st then return end
+  simhold.frame(dtReal)
   frameStats()
   if st.terCheck then checkGround() end
   if st.late then lateGround() end
@@ -2157,6 +2162,20 @@ function M.status()
   return { window = st.window, cell = st.cell, moves = st.moves, job = st.job and { st.job.wx, st.job.wy } or nil,
            act = st.act, pieces = pieces.status(), freeCameraAway = st.away or false, carHeld = st.carHold ~= nil, objects = s, forest = forest.stats(), last = st.perf[#st.perf], helper = helper.stats(), files = files.stats(), tcacheMisses = st.tcache.misses, bcacheMisses = st.bcache.misses }
 end
+
+-- For ticino_mp (a BeamMP session): is the streaming on; the place it follows; is a place m inside the terrain window; is
+-- the ground there whole (the terrain, and the collision cell where the level has one); is the first jump done
+function M.running() return st ~= nil end
+function M.place() if st and st.lastXY then return st.lastXY[1], st.lastXY[2] end end
+function M.inWindow(x, y, m)
+  if not st or st.started then return false end
+  local c = st.cfg
+  local sx, sy, e = (x - c.origin[1]) / c.square - st.window[1], (y - c.origin[2]) / c.square - st.window[2], (m or 0) / c.square
+  return sx >= e and sy >= e and sx <= c.window - e and sy <= c.window - e
+end
+function M.solid(x, y) return M.inWindow(x, y, 0) and objects.solidAt(x, y) end
+function M.ready() return st ~= nil and not st.started and not st.resumeIn end
+function M.noZones() return files.missing() end
 
 -- Collision at run time (tests): radius in tiles, list of groups that never collide (e.g. {'level_objects/terrain_skin'}).
 function M.setCollision(radius, groupsOff)

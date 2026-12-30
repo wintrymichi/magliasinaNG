@@ -3943,3 +3943,22 @@ michi: "poter trasportarti dove vuoi, non solo nei landmark". A click on the bar
   5. LevelFiles on a folder that is not there gives an empty level without a word (HOME was not where the level was).
   6. A loop over triangles in Python for the wall search ran out of 5 minutes; with numpy 30 s.
 - `rampe_lugano` on a level that has it: `swap_buildings.py --steps rampe_lugano --redo rampe_lugano` (1 min 40 s). Good for trying, the swap from the full build needs no redo.
+
+## Multiplayer after BeamNG.Earth's (`mp.lua`, `beammp/`, 2026-12-30; tests outside the game, not seen in it)
+
+- What it does and how a server is set up: beamng/ticino/beammp/README.md. BeamNG.Earth's code read at v1.11.6-beta (MIT).
+- **BeamMP switches off every mod the server does not send**, the 87 zones too, and nobody downloads 27 GB from a home server:
+  the server sends the base only, the zones come from `ticino_server.exe` on the player's PC. The public release had no such
+  program: `ticino_tools.yml` now makes `online_ticino.zip`. It is not called `server_ticino.zip` on purpose: with that name on
+  the release the installer's `-Mode auto` moves everybody's zones out of mods.
+- BeamMP deletes its copies in `mods/multiplayer` when the player leaves; Windows refuses while the helper or the server holds
+  them open. `LevelFiles` leaves that folder out when there is another base.
+- The streamer's pause at a jump would stop the other players' cars on this screen: in a session `simhold.authority()` holds the
+  own car instead. New code that pauses must go through it, never through `simTimeAuthority`.
+- "Is there ground under this car" is `ticino_stream.solid(x, y)`: inside the terrain window and, where the level has a
+  collision cell, that cell in the physics (`objects.solidAt`). The window alone is not enough: a bridge outside the nearest
+  cells is drawn and holds nothing.
+- Mistakes on the way: (1) a packet with `nan` is no JSON, and the first version handed it to BeamMP as it came (as
+  BeamNG.Earth does): now dropped. (2) `tests/hop.lua` counts a frame at every `getPlayerVehicle()`: a second call in the frame
+  that holds the car looked like three frames without ground. (3) A page without `<meta charset>` breaks the map's search
+  regex in a test render; the mod's file is right.

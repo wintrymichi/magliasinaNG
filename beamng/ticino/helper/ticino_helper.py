@@ -89,8 +89,13 @@ class LevelFiles:
         self.loose = os.path.join(user, "levels", LEVEL)
         self.index = {}                          # name under levels/ticino/ -> (zip path, ZipInfo)
         self.zips = {}
-        paths = sorted(glob.glob(os.path.join(user, "mods", "**", "ticino_*.zip"), recursive=True)) + list(extra_zips)
-        for p in paths:
+        paths = sorted(glob.glob(os.path.join(user, "mods", "**", "ticino_*.zip"), recursive=True))
+        # BeamMP's copies of the base (mods/multiplayer) are deleted when the player leaves the server, which Windows
+        # refuses while they are open here: only when there is no other base
+        own = [p for p in paths if os.path.basename(os.path.dirname(p)).lower() != "multiplayer"]
+        if any(os.path.basename(p).startswith("ticino_base") for p in own):
+            paths = own
+        for p in paths + list(extra_zips):
             try:
                 zf = zipfile.ZipFile(p)
             except (OSError, zipfile.BadZipFile) as e:

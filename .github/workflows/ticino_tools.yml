@@ -1,7 +1,8 @@
 # Ticino: the player's tools on the Ticino release named in beamng/ticino/tools_release.txt (a draft until michi
 # publishes it): helper_ticino.zip (ticino_helper.exe, PyInstaller with numpy, no Python needed on the PC) and
 # installer_ticino.zip (Install Ticino.bat, install_ticino.ps1, Start Ticino.bat, start_ticino.ps1, release.txt with
-# the tag, so the installer finds its own release). Started by a push that changes the helper, the installer or
+# the tag, so the installer finds its own release), and online_ticino.zip (ticino_server.exe for the Ticino on a BeamMP
+# server: beamng/ticino/beammp/README.md). Started by a push that changes the helper, the server, the installer or
 # tools_release.txt (the cloud session cannot dispatch a workflow off the default branch).
 name: ticino tools
 
@@ -12,6 +13,7 @@ on:
     paths:
       - beamng/ticino/helper/**
       - beamng/ticino/install/**
+      - beamng/ticino/server/ticino_server.py
       - beamng/ticino/tools_release.txt
 
 permissions:
@@ -55,12 +57,22 @@ jobs:
           cd beamng/ticino/helper
           pyinstaller --onefile --name ticino_helper ticino_helper.py
           ./dist/ticino_helper.exe --help > /dev/null
+      - name: Server exe (as in ticino_server_exe.yml)
+        shell: bash
+        run: |
+          cd beamng/ticino/server
+          pyinstaller --onefile --name ticino_server --paths ../helper --paths .. --paths ../../pipeline \
+            --hidden-import dae2cdae --hidden-import cdae --hidden-import ticino_helper ticino_server.py
+          ./dist/ticino_server.exe --help > /dev/null
       - name: Pack
         shell: bash
         run: |
           TAG=$(tr -d ' \r\n' < beamng/ticino/tools_release.txt)
           echo "TAG=$TAG" >> "$GITHUB_ENV"
-          mkdir -p helper installer
+          mkdir -p helper installer online
+          cp beamng/ticino/server/dist/ticino_server.exe online/
+          echo "commit ${GITHUB_SHA}" > online/VERSION.txt
+          (cd online && 7z a -tzip ../online_ticino.zip . > /dev/null)
           cp beamng/ticino/helper/dist/ticino_helper.exe beamng/ticino/helper/avvia_helper.bat beamng/ticino/helper/ticino_helper.py helper/
           echo "commit ${GITHUB_SHA}" > helper/VERSION.txt
           cp beamng/ticino/install/* installer/
@@ -74,4 +86,4 @@ jobs:
         run: |
           gh release view "$TAG" > /dev/null 2>&1 || \
             gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Ticino ($TAG, draft)" --notes "Draft."
-          gh release upload "$TAG" helper_ticino.zip installer_ticino.zip --clobber
+          gh release upload "$TAG" helper_ticino.zip installer_ticino.zip online_ticino.zip --clobber

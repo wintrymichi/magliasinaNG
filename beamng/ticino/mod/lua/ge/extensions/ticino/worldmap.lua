@@ -26,6 +26,7 @@
 local M = {}
 local minimap = require('ticino/minimap')
 local landings = require('ticino/landings')
+local simhold = require('ticino/simhold')
 
 M.LEVEL = 'ticino'
 M.ROUTE = 'ticinoMap'
@@ -65,6 +66,7 @@ end
 
 local function setPause(on)
   if not M.PAUSE or on == paused then return end
+  if on and simhold.inSession() then return end       -- (BeamMP: the others drive on)
   local sta = rawget(_G, 'simTimeAuthority')
   if sta and sta.pushPauseRequest then
     if on then sta.pushPauseRequest('ticinoMap') else sta.popPauseRequest('ticinoMap') end
@@ -125,6 +127,8 @@ end
 
 function M.uiState()
   local out = { open = open, tour = tour ~= nil }
+  local mp = rawget(_G, 'ticino_mp')
+  if mp and mp.online() then out.players = mp.others() end
   local veh = rawget(_G, 'getPlayerVehicle') and getPlayerVehicle(0)
   if veh then
     local p = veh:getPosition()
@@ -225,6 +229,13 @@ function M.uiGoTo(x, y)
   if not p then return { ok = false, error = 'no road there' } end
   local rot = quatFromDir(vec3(-math.cos(p.h), -math.sin(p.h), 0), vec3(0, 0, 1))      -- (a car looks along its -y)
   return putCar(veh, vec3(p.x, p.y, p.z + M.LIFT), rot, string.format('%.0f, %.0f', p.x, p.y))
+end
+
+-- BeamMP: the car beside another player's (ticino_mp)
+function M.uiGoPlayer(pid)
+  local mp = rawget(_G, 'ticino_mp')
+  if not mp then return { ok = false, error = 'not in a BeamMP session' } end
+  return mp.goTo(pid)
 end
 
 -- ---------------------------------------------------------------- hooks

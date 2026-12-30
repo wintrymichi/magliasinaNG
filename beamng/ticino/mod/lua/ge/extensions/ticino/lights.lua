@@ -273,6 +273,13 @@ function M.near(n)
   return out
 end
 
+-- BeamMP (ticino_mp): the same clock for every player, corrected when it is more than tol seconds off
+function M.setClock(t, tol)
+  if not inLevel or math.abs(clock - t) <= (tol or 0) then return false end
+  clock, lastAI = t, nil                     -- (the AI's signals start from the clock: given again)
+  return true
+end
+
 function M.onClientPostStartMission(levelPath)
   inLevel = type(levelPath) == 'string' and levelPath:find('/levels/' .. M.LEVEL .. '/', 1, true) ~= nil
   L, sig, live, liveCount, queue, lastXY, lastAI, clock, tick = nil, nil, {}, 0, nil, nil, nil, 0, 0

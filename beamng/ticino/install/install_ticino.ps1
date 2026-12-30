@@ -271,6 +271,9 @@ for ($page = 1; $page -le 20; $page++) {
 $zips = @($assets | Where-Object { $_.name -like 'ticino_*.zip' } | Sort-Object name)
 $helperAsset = $assets | Where-Object { $_.name -eq 'helper_ticino.zip' } | Select-Object -First 1
 $serverAsset = $assets | Where-Object { $_.name -eq 'server_ticino.zip' } | Select-Object -First 1
+# the same program for the Ticino on a BeamMP server only: a release with this one alone stays in packs mode
+$exeAsset = $serverAsset
+if (-not $exeAsset) { $exeAsset = $assets | Where-Object { $_.name -eq 'online_ticino.zip' } | Select-Object -First 1 }
 if ($Mode -eq 'server' -and -not $serverAsset) { throw "The release '$Tag' has no server_ticino.zip: install with -Mode packs." }
 if ($zips.Count -eq 0) { throw "The release '$Tag' has no ticino_*.zip." }
 $base = $zips | Where-Object { $_.name -like 'ticino_base_*' } | Select-Object -First 1
@@ -641,7 +644,7 @@ if (-not $game) { Say 'BeamNG.drive not found in the Steam libraries: give it wi
 
 # ------------------------------------------------------------------------------------------------ helper, shortcut
 New-Item -ItemType Directory -Force -Path $tools | Out-Null
-foreach ($f in @('start_ticino.ps1', 'Start Ticino.bat')) {
+foreach ($f in @('start_ticino.ps1', 'Start Ticino.bat', 'Start Ticino Online.bat')) {
     $src = Join-Path $scriptDir $f
     if (Test-Path $src) { Copy-Item $src (Join-Path $tools $f) -Force }
 }
@@ -661,15 +664,16 @@ if (-not $NoHelper -and $helperAsset) {
         } else { Say '  helper not downloaded: the map works without it (a bit slower at terrain moves).' 'Yellow' }
     }
 }
-if ($serveMode) {
-    $skey = Sha $serverAsset
+# (packs mode takes the exe too: "Start Ticino Online" needs it, start_ticino.ps1 -Online)
+if ($exeAsset) {
+    $skey = Sha $exeAsset
     $sstamp = Join-Path $tools 'server.sha256'
     $have = $null
     if (Test-Path $sstamp) { $have = (Get-Content $sstamp -Raw).Trim() }
     if ($have -ne $skey -or -not (Test-Path (Join-Path $tools 'ticino_server.exe'))) {
         Say 'Ticino server ...' 'Cyan'
         $szip = Join-Path $work 'server_ticino.zip'
-        if (Get-Asset $serverAsset $szip) {
+        if (Get-Asset $exeAsset $szip) {
             $sdir = Join-Path $work 'server_unpacked'
             if (Test-Path $sdir) { Remove-Item $sdir -Recurse -Force }
             Expand-Archive -Path $szip -DestinationPath $sdir -Force
@@ -679,11 +683,13 @@ if ($serveMode) {
             Remove-Item $szip -Force
             if ($skey) { Set-Content -Path $sstamp -Value $skey -Encoding ASCII }
             Say '  ok' 'Green'
-        } else {
+        } elseif ($serveMode) {
             Say '  server not downloaded: run the installer again (the map cannot find its zones without it).' 'Red'
             $failed += 'server_ticino.zip'
-        }
+        } else { Say '  server not downloaded: only the map online (BeamMP) needs it.' 'Yellow' }
     }
+}
+if ($serveMode) {
     $srvCfg = Join-Path $tools 'ticino_server.json'
     $sc = [ordered]@{}
     if (Test-Path $srvCfg) {
