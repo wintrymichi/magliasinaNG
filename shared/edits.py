@@ -36,6 +36,12 @@ def now():
     return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 
+def after(edits):
+    """A time for a new edit: now, but later than every edit there is (the clock of another PC may be ahead)."""
+    last = max((order(e)[0] for e in edits), default=0.0) + 0.001
+    return max(now(), datetime.datetime.fromtimestamp(last, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ"))
+
+
 def new(zone, tile, type_, author, map_version, origin="godot", **kw):
     return {"schema": SCHEMA, "id": str(uuid.uuid4()), "zone": zone, "tile": list(tile), "type": type_, "author": author,
             "created": now(), "map_version": map_version, "origin": origin, **kw}
