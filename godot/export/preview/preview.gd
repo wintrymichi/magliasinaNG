@@ -46,15 +46,16 @@ func _light() -> void:
 	sun.rotation_degrees = Vector3(-48, -35, 0)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 500.0
-	sun.light_energy = 1.0
+	sun.light_energy = 2.0
 	add_child(sun)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
 	env.sky.sky_material = ProceduralSkyMaterial.new()
+	env.background_energy_multiplier = 1.5
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.ambient_light_energy = 0.7
+	env.ambient_light_energy = 1.2
 	env.fog_enabled = true
 	env.fog_density = 0.00015
 	var we := WorldEnvironment.new()

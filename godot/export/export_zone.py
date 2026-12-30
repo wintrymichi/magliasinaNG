@@ -16,7 +16,6 @@ import json
 import math
 import os
 import re
-import struct
 import sys
 from concurrent.futures import ProcessPoolExecutor
 
