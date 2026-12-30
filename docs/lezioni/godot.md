@@ -173,6 +173,8 @@
   - The engine's SSAO picture cannot be replaced: the engine draws it after PRE_OPAQUE. Ours goes to the shaders as a global texture (`rt_ao`).
   - Giving a `Texture2DRD` another texture inside a render callback breaks the materials of that frame ("Uniforms supplied for set"): make a
     new `Texture2DRD` and keep the old one for some frames.
+  - On `WorldOrigin.shifted` the camera has not moved yet: choosing what is near in that moment leaves out everything. Choose in the next
+    `_process`. `shift=x,y` in `tests/look.tscn` takes the first picture after a shift: it is the same as before it.
   - Time limit a frame: one limit over the walk through the tiles and the copying of meshes left nothing for the copying on a slow CPU, and
     the nearest house could come last. Now the walk runs every 0.35 s, the copying every frame, nearest first.
 - Forks of Godot with NVIDIA's path tracer (NVIDIA-RTX/godot, bailaiOWO/rtx-godot, Phreakyx/godot), read on 2026-12-30, not tried: full

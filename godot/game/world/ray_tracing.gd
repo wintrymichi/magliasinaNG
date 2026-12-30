@@ -123,8 +123,9 @@ func _exit_tree() -> void:
 			_rd.free_rid(r)
 
 
+## Not at once: the camera has not moved yet, and everything would seem too far away. _process comes after it, before the picture.
 func _on_shifted(_d: Vector3) -> void:
-	_build()
+	_in = 0.0
 
 
 func _forget() -> void:
