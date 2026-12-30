@@ -80,6 +80,7 @@ func _ready() -> void:
 	driving.set_option("gearbox", before)
 	g.menu._show_page("controls")
 	await _shot("controls")
+	_ok("a row for each action", g.menu._rows.size() == Controls.ACTIONS.size() and g.menu._rows.keys()[-1].begins_with("gear_"))
 	g.menu.close()
 	await get_tree().process_frame
 	await get_tree().process_frame
