@@ -34,6 +34,12 @@ def is_collision(d):
     return bool(len(size) and size.min() < 0)
 
 
+class Level(tuple):
+    """(size, P, T, TM, N, U, C) of a level, and beside them the second uvs (v up) in .uv2: None where the shape has none.
+    house_looks keeps the house of every vertex there."""
+    uv2 = None
+
+
 def _mesh_levels(d, wanted):
     """[(size, positions, tris counter-clockwise, tri materials, normals, uvs (v up), colours)] of the details whose size
     `wanted` takes, finest first, the objects of a level (the 65k split) joined."""
@@ -45,7 +51,7 @@ def _mesh_levels(d, wanted):
         if not wanted(sizes[k]):
             continue
         lvl = int(det[k, 2])
-        cols, o = [[], [], [], [], [], []], 0
+        cols, seconds, o = [[], [], [], [], [], []], [], 0
         for ob in objs:
             m = d["meshes"][ob[2] + lvl] if lvl < ob[1] else {"type": 4}
             if m["type"] != 0:
@@ -61,6 +67,7 @@ def _mesh_levels(d, wanted):
             for lst, v in zip(cols, (a["verts"], I[:, ::-1] + o, tm, a["norms"],
                                      np.stack([uv[:, 0], np.float32(1.0) - uv[:, 1]], 1), col)):
                 lst.append(v)
+            seconds.append(np.stack([a["tverts2"][:, 0], np.float32(1.0) - a["tverts2"][:, 1]], 1) if n and len(a["tverts2"]) == n else None)
             o += n
         if cols[0]:
             P, T, TM, N, U = (np.concatenate(c) for c in cols[:5])
@@ -68,7 +75,9 @@ def _mesh_levels(d, wanted):
             if any(c is not None for c in cols[5]):         # a part without colours is white
                 C = np.concatenate([c if c is not None else np.full((len(p), 4), 255, np.uint8)
                                     for c, p in zip(cols[5], cols[0])])
-            out.append((float(sizes[k]), P, T, TM, N, U, C))
+            out.append(Level((float(sizes[k]), P, T, TM, N, U, C)))
+            if any(c is not None for c in seconds):
+                out[-1].uv2 = np.concatenate([c if c is not None else np.zeros((len(p), 2), np.float32) for c, p in zip(seconds, cols[0])])
     return sorted(out, key=lambda L: -L[0])
 
 
@@ -106,7 +115,8 @@ def write_kept(d, col, levels, masks, dst, near=None, cs=None, same_distance=Fal
     whole piece on screen: half the piece, half the distance)."""
     mats = [m["name"] for m in d["materials"]]
     out = []
-    for i, ((size, P, T, TM, N, U, C), ok) in enumerate(zip(levels, masks)):
+    for i, (level, ok) in enumerate(zip(levels, masks)):
+        (size, P, T, TM, N, U, C), U2 = level, getattr(level, "uv2", None)
         Tk, Mk = T[ok], TM[ok]
         if not len(Tk):
             if col:
@@ -115,7 +125,7 @@ def write_kept(d, col, levels, masks, dst, near=None, cs=None, same_distance=Fal
             Tk, Mk = np.repeat(T[k:k + 1, :1], 3, 1), TM[k:k + 1]
         used, inv = np.unique(Tk, return_inverse=True)
         out.append((size, dict(positions=P[used], tris=inv.reshape(-1, 3), tri_materials=Mk, normals=N[used],
-                               uvs=U[used], colors=None if C is None else C[used])))
+                               uvs=U[used], uvs2=None if U2 is None else U2[used], colors=None if C is None else C[used])))
     if col:
         m = out[0][1]
         data = cdae.encode(m["positions"], m["tris"], normals=m["normals"], material=mats,
