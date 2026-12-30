@@ -19,6 +19,7 @@ python -m pytest godot/export/tests
 | `shapes.py` | `.cdae` to levels and surfaces; `tdm.py` writes and reads the mesh file |
 | `materials.py` | materials and the licence gate: what `shared/asset_map.json` does not clear goes out as a flat colour or not at all |
 | `placeholders.py` | plain trees of our own, as high and wide as the game's, until a free mesh is named |
+| `../../shared/` | the names (`ids`) and the hashes of the sources (`manifest`), one level made of links when there are several `--src` |
 | `testcube.py` | the asymmetric box with letters: axes, winding, texture v, rotations |
 | `check_package.py` | terrain, seams, counts, names, and the drawing against the collision cells |
 | `preview/` | a bare Godot viewer for pictures of a package (not the game) |

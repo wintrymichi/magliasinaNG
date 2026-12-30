@@ -13,21 +13,24 @@ import collections
 import glob
 import hashlib
 import json
-import math
 import os
 import re
 import sys
+import tempfile
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+sys.path[:0] = [HERE, os.path.join(HERE, "..", "..")]
 import axes  # noqa: E402
 import materials  # noqa: E402
 import placeholders  # noqa: E402
 import shapes  # noqa: E402
 import tdm  # noqa: E402
+from shared import ids, manifest  # noqa: E402
+from shared.grid import Grid  # noqa: E402
+from shared.level import Level  # noqa: E402
 
 FORMAT = 1
 EXPORTER = "1"              # raise when the same source gives another mesh
@@ -154,28 +157,17 @@ def convert(job):
     return mid, tdm.encode(lods) if lods else None, [float(v) for v in off]
 
 
-def object_ids(rows, forest=None):
-    """The stable names of a tile's things, as shared/ids.py defines them: i:<forest type or group/shape>@x,y in cm for a thing
-    of its own, s:<zone>/<shape> for a merged piece of the pipeline's; the same name again in the tile gets ~2, ~3 by (z, yaw)."""
-    names = []
-    for r in rows:
-        cm = lambda v: math.floor(v * 100 + 0.5)            # noqa: E731
-        if forest:
-            names.append((f"i:{forest[int(r[0])]}@{cm(r[1])},{cm(r[2])}", (r[3], r[4])))
-            continue
-        sh, p = r.get("shapeName", ""), r["p"]
-        if sh.startswith("/levels/ticino/z/"):
-            zone, rest = sh[len("/levels/ticino/z/"):].rsplit(".", 1)[0].split("/", 1)
-            names.append((f"s:{zone}/{rest.removeprefix('art/shapes/')}", (p[2], *p[:2])))
+def merge(roots, out):
+    """One level of links out of several source folders, for shared.level, which reads a single folder; the first folder that has
+    a file wins, as in Source. A folder only one of them has is one link."""
+    os.makedirs(out)
+    for name in sorted({n for r in roots for n in os.listdir(r)}):
+        have = [p for p in (os.path.join(r, name) for r in roots) if os.path.exists(p)]
+        dirs = [p for p in have if os.path.isdir(p)]
+        if len(dirs) > 1:
+            merge(dirs, os.path.join(out, name))
         else:
-            stem = os.path.basename(sh).rsplit(".", 1)[0] or r["class"]
-            names.append((f"i:{r['g']}/{stem}@{cm(p[0])},{cm(p[1])}", (p[2], r.get("q", [0, 0, 0, 1])[2])))
-    out, seen = [None] * len(names), collections.Counter()
-    for i in sorted(range(len(names)), key=lambda i: names[i]):
-        n = names[i][0]
-        seen[n] += 1
-        out[i] = n if seen[n] == 1 else f"{n}~{seen[n]}"
-    return out
+            os.symlink(os.path.abspath(have[0]), os.path.join(out, name))
 
 
 def water_quad(src, blocks, cx, cy):
@@ -204,7 +196,15 @@ def parse_tiles(s):
 
 
 def run(roots, name, tiles, out, workers=4, asset_map=ASSET_MAP, version="", commit=""):
-    src, w = Source(roots), Writer(out)
+    with tempfile.TemporaryDirectory() as tmp:
+        if len(roots) > 1:
+            merge(roots, os.path.join(tmp, "level"))
+        return _run(Source(roots), Level(os.path.join(tmp, "level") if len(roots) > 1 else roots[0], Grid()),
+                    name, tiles, out, workers, asset_map, version, commit)
+
+
+def _run(src, level, name, tiles, out, workers, asset_map, version, commit):
+    w, hasher = Writer(out), manifest.Hasher(level)
     plan, S = src.stream, src.stream
     origin, tile_m = S["origin"], S["cell"] * S["square"]
     old = json.load(open(os.path.join(out, "manifest.json"))) if os.path.exists(os.path.join(out, "manifest.json")) else {}
@@ -262,7 +262,7 @@ def run(roots, name, tiles, out, workers=4, asset_map=ASSET_MAP, version="", com
         H, L = src.terrain(cx, cy)
         ter = w.write(f"terrain/{key}.bin", H.tobytes() + L.tobytes())
         entries, lights, inst = [], [], collections.defaultdict(lambda: ([], []))
-        for o, oid in zip(objs[(cx, cy)], object_ids(objs[(cx, cy)])):
+        for o, oid in zip(objs[(cx, cy)], ids.object_ids(objs[(cx, cy)], level.alias((cx, cy)))):
             p = axes.vec(np.array(o["p"], float) - anchor)
             q = axes.tile_quat(o["q"]) if "q" in o else [0, 0, 0, 1]
             if o["class"] == "SpotLight":
@@ -281,7 +281,9 @@ def run(roots, name, tiles, out, workers=4, asset_map=ASSET_MAP, version="", com
             s = np.array(o.get("s", [1, 1, 1]), float)[[0, 2, 1]]
             R = axes.quat_mat(q)
             e = {"id": oid, "mesh": mid,
-                 "p": np.round(p + R @ (s * offsets[mid]), 4).tolist(), "group": o["g"], "radius": o["r"], "editable": oid.startswith("i:")}
+                 "p": np.round(p + R @ (s * offsets[mid]), 4).tolist(), "group": o["g"], "radius": o["r"], "editable": ids.editable(oid)}
+            if o.get("collisionType", "None") != "None":
+                e["solid"] = True           # a house of an edit: it collides with its own mesh, not through the cells
             if "q" in o:
                 e["q"] = np.round(q, 7).tolist()
             if "s" in o:
@@ -292,7 +294,7 @@ def run(roots, name, tiles, out, workers=4, asset_map=ASSET_MAP, version="", com
             meshes[mid] = w.write(f"mesh/{mid}.tdm", tdm.encode(lods))
             entries.append({"id": f"water|{key}|{z}", "mesh": mid, "p": [0, z, 0], "group": "water", "radius": 6, "editable": False})
         rows = src.json(LEVEL + f"tiles/t_{key}.trees.json", [])
-        for r, oid in zip(rows, object_ids(rows, types)):
+        for r, oid in zip(rows, ids.tree_ids(rows, types, level.alias((cx, cy)))):
             t = types[int(r[0])]
             if t not in trees:
                 trees[t] = placeholders.tree(t, box)
@@ -303,8 +305,8 @@ def run(roots, name, tiles, out, workers=4, asset_map=ASSET_MAP, version="", com
                 continue
             yaw = r[4] - SINGLE_YAW if r[4] >= SINGLE_YAW - 360 else r[4]
             q = axes.mat_quat(axes.to_godot(axes.forest_matrix(yaw, *r[6:8])))
-            ids, xf = inst[t]
-            ids.append(oid)
+            names, xf = inst[t]
+            names.append(oid)
             xf.append(np.round([*axes.vec(np.array(r[1:4], float) - anchor), *q, r[5]], 4).tolist())
         tile = {"objects": entries, "lights": lights, "instances": [
             {"mesh": "gen.tree_" + t, "group": "forest", "radius": FOREST_RADIUS, "ids": i, "xf": x} for t, (i, x) in sorted(inst.items())]}
@@ -343,7 +345,7 @@ def run(roots, name, tiles, out, workers=4, asset_map=ASSET_MAP, version="", com
             spawns.append({"name": o["name"], "tile": t, "p": np.round(p, 3).tolist(), "yaw": round(axes.spawn_yaw(o.get("rotationMatrix", [1, 0, 0, 0, 1, 0, 0, 0, 1])), 5)})
     man = {"format": FORMAT, "zone": name, "map_version": version, "commit": commit, "exporter": EXPORTER, "origin": origin, "tile_m": tile_m,
            "square": S["square"], "tile_samples": S["cell"], "z0": S["z0"], "max_height": S["maxHeight"], "layers": layers,
-           "ground_types": plan["colGroundTypes"], "col_cell_m": S["colCell"], "tiles": hashes, "meshes": meshes,
+           "ground_types": plan["colGroundTypes"], "col_cell_m": S["colCell"], "tiles": hashes, "meshes": meshes, "sources": {f"{x}_{y}": hasher.tile_sources(x, y) for x, y in tiles},
            "materials": w.write("materials.json", dumps(table)), "col": col, "spawns": spawns, "counts": counts, "mesh_src": mesh_src,
            "offsets": {k: v for k, v in offsets.items() if any(v)}, "empty": sorted(k for k, d in drawn.items() if not d),
            "skipped": dict(skipped.most_common()), "withheld": sorted(mats.withheld), "unknown_materials": sorted(mats.missing)}

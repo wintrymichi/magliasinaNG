@@ -59,7 +59,7 @@ def level(root):
         with open(os.path.join(L, name), "wb") as f:
             f.write(data if isinstance(data, bytes) else json.dumps(data).encode())
 
-    B = 256
+    B = 1280
     put("stream.json", {"origin": [0.0, 0.0], "square": 1.5, "cell": 256, "block": B, "z0": 150.0, "maxHeight": 3500.0, "colCell": 64.0,
                         "materials": ["Grass"], "baseFlat": {"Grass": [107, 103, 72]}, "forestTypes": ["tree_oak_large_a"], "colGroundTypes": ["default", "GRASS"]})
     h = int(round(50 / 3500 * 65535))
@@ -76,7 +76,7 @@ def level(root):
         {"baseColorMap": "/levels/ticino/z/t/art/shapes/test/t_box.png", "roughnessFactor": 0.9}]}})
     o = {"class": "TSStatic", "shapeName": "/levels/ticino/z/t/art/shapes/test/box.cdae", "g": "buildings", "r": 6}
     q = blocks.quat_conj_from_rows(rotation().T.reshape(-1).tolist())            # a level's rotationMatrix: the axes in its rows
-    put("tiles/o_0_0.json", [dict(o, p=list(PLACES[0])), dict(o, p=list(PLACES[1]), q=q)])
+    put("tiles/o_0_0.json", [dict(o, p=list(PLACES[0]), collisionType="None"), dict(o, p=list(PLACES[1]), q=q, collisionType="Visible Mesh Final")])
     put("tiles/t_0_0.trees.json", [[0, 60.0, 60.0, 200.0, 30.0, 1.0]])
     put("main/MissionGroup/level_objects/Water/items.level.json", b"")
     put("main/MissionGroup/PlayerDropPoints/items.level.json", b"")

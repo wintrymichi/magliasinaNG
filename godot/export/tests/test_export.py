@@ -101,12 +101,22 @@ def test_nothing_of_the_game_is_cleared():
     assert not g.texture("/levels/ticino/art/a.png")
 
 
-def test_ids():
-    rows = [[0, 1.005, 2.0, 5, 0, 1], [0, 1.005, 2.0, 4, 0, 1], [0, -3.386, 2.0, 5, 0, 1]]
-    assert export_zone.object_ids(rows, ["oak"]) == ["i:oak@100,200~2", "i:oak@100,200", "i:oak@-339,200"]
-    o = [{"class": "TSStatic", "g": "roads", "p": [0, 0, 0], "shapeName": "/levels/ticino/z/ti_0_0/art/shapes/roads/r_1.cdae"},
-         {"class": "SpotLight", "g": "props/street_lights", "p": [1, 2, 3]}]
-    assert export_zone.object_ids(o) == ["s:ti_0_0/roads/r_1", "i:props/street_lights/SpotLight@100,200"]
+def test_only_what_collides_by_itself_is_solid(cube):
+    a, b = read(cube[0], "tiles/0_0.json")["objects"]
+    assert "solid" not in a and b["solid"] and a["id"] != b["id"]
+
+
+def test_two_folders_are_one_level(cube, tmp_path):
+    """The level split over two folders gives the package of the whole one, hashes of the sources included."""
+    import shutil
+    folder, man = cube
+    a, b = tmp_path / "a", tmp_path / "b"
+    shutil.copytree(os.path.join(folder, "src"), a)
+    for d in ("z", "tiles"):
+        os.makedirs(b / "levels/ticino", exist_ok=True)
+        shutil.move(a / "levels/ticino" / d, b / "levels/ticino" / d)
+    got, _, _ = export_zone.run([str(a), str(b)], "testcube", [(0, 0)], str(tmp_path / "pkg"), 1, str(a / "asset_map.json"))
+    assert got == man
 
 
 def test_placeholder_trees_face_outwards_and_have_the_real_height():
