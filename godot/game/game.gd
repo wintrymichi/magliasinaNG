@@ -3,6 +3,7 @@ extends Node3D
 ## Puts the map, the car, the camera and the panels together.
 ##
 ## Command line (after --): --spawn=<part of the name>  --packages=<folder>  --shot=<png> (one picture, then quits)
+## Without a place it opens on the menu; tests, which put this scene inside their own, always start in the car.
 
 var world := TicinoWorld.new()
 var car := Car.new()
@@ -10,13 +11,15 @@ var body := CarBody.new()
 var camera := ChaseCamera.new()
 var hud: Hud
 var testing := false                    # the inputs come from a test
-var menu: ControlsMenu
+var menu: GameMenu
+var loading: LoadingScreen
+var _turn := 0.7                         # of the camera round the car, in the menu at the start
 var _before := Transform3D.IDENTITY      # of the car, one physics step ago
 var _now := Transform3D.IDENTITY
 var _safe := {}                          # the last good place: tile, local position, yaw
 var _safe_in := 0.0
 var _jump := 0                           # counts the jumps
-var _moving := false                     # during a jump
+var _moving := true                      # during a jump
 
 signal ready_to_drive
 
@@ -37,9 +40,13 @@ func _ready() -> void:
 	camera.make_current()
 	hud = Hud.new()
 	add_child(hud)
-	menu = ControlsMenu.new()
+	menu = GameMenu.new()
 	add_child(menu)
-	menu.jump.connect(jump_to)
+	menu.jump.connect(jump_to.bind(true))
+	loading = LoadingScreen.new()
+	add_child(loading)
+	loading.begin("", null)
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	car.ground_of = world.ground_name
 	WorldOrigin.shifted.connect(_on_shifted)
 	process_physics_priority = -10           # the origin moves before the car's step
@@ -47,12 +54,21 @@ func _ready() -> void:
 			"res://zones"])
 	if option("packages") != "":
 		dirs = [option("packages")]
+	for i in 2:
+		await get_tree().process_frame       # the loading screen is there before the packages are opened
 	if world.index.load_from(dirs) == 0:
-		hud.message("Nessuna zona trovata: metti i file .pck nella cartella zones accanto al gioco.")
+		loading.fail("Nessuna zona trovata", "Metti i file .pck delle zone nella cartella \"zones\" accanto al gioco, poi riavvialo.")
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		car.freeze = true
 		return
-	menu.set_spawns(world.index.spawns)
-	jump_to.call_deferred(_find_spawn(option("spawn", "magliaso_paese")))
+	menu.set_spawns(world.index.spawns, map_version())
+	var start := get_tree().current_scene == self and option("spawn") == "" and option("shot") == ""
+	var where := option("spawn", "magliaso_paese")
+	if start and Settings.last_place != "":
+		where = Settings.last_place
+	if start:
+		ready_to_drive.connect(menu.open.bind(true), CONNECT_ONE_SHOT)
+	jump_to.call_deferred(_find_spawn(where), true)
 	if option("shot") != "":
 		await ready_to_drive
 		await world.load_now(1e9)
@@ -62,6 +78,14 @@ func _ready() -> void:
 		get_tree().quit()
 
 
+func map_version() -> String:
+	var out := PackedStringArray()
+	for m: Dictionary in world.index.zones.values():
+		if not str(m.map_version) in out:
+			out.append(str(m.map_version))
+	return ", ".join(out)
+
+
 func _find_spawn(part: String) -> Dictionary:
 	for s in world.index.spawns:
 		if part.to_lower() in str(s.name).to_lower():
@@ -69,10 +93,17 @@ func _find_spawn(part: String) -> Dictionary:
 	return world.index.spawns[0]
 
 
-## Loads what is round the place and puts the car there.
-func jump_to(place: Dictionary) -> void:
+## Loads what is round the place and puts the car there. With `screen` the loading screen covers it.
+func jump_to(place: Dictionary, screen := false) -> void:
 	_jump += 1
 	var mine := _jump
+	if screen:
+		loading.begin(GameMenu.pretty(place.name), world, "Mappa " + map_version())
+		if get_tree().current_scene == self:
+			Settings.remember_place(place.name)
+		await get_tree().process_frame
+		if mine != _jump:
+			return
 	world.clear()
 	WorldOrigin.reset(place.tile)
 	world.focus = place.p
@@ -96,6 +127,8 @@ func jump_to(place: Dictionary) -> void:
 	_safe = {"tile": WorldOrigin.tile_at(at), "p": WorldOrigin.local_at(at), "yaw": place.yaw}
 	camera.snap(_now)
 	_moving = false
+	if loading.visible:
+		loading.finish()
 	ready_to_drive.emit()
 
 
@@ -140,8 +173,13 @@ func _process(dt: float) -> void:
 	var t := _before.interpolate_with(_now, Engine.get_physics_interpolation_fraction())
 	body.global_transform = t
 	body.pose(car)
-	camera.follow(t, car.linear_velocity, dt, Input.is_action_pressed("look_back"), get_world_3d().direct_space_state,
-			car.get_rid())
+	hud.visible = not menu.visible
+	if menu.at_start:
+		_turn += dt * 0.07
+		camera.circle(t, _turn, get_world_3d().direct_space_state, car.get_rid())
+	else:
+		camera.follow(t, car.linear_velocity, dt, Input.is_action_pressed("look_back"),
+				get_world_3d().direct_space_state, car.get_rid())
 	if not _moving:
 		world.focus = _now.origin
 	world.velocity = car.linear_velocity
@@ -155,10 +193,10 @@ func _process(dt: float) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e.is_action_pressed("menu"):
-		menu.toggle()
-	elif menu.visible:
+	if menu.visible or _moving:
 		return
+	if e.is_action_pressed("menu"):
+		menu.open()
 	elif e.is_action_pressed("camera"):
 		camera.mode = (camera.mode + 1) % 3
 		hud.message(ChaseCamera.NAMES[camera.mode])

@@ -25,6 +25,8 @@ var _lock := Mutex.new()
 var _running := 0
 var _run := 0                            # counts the jumps
 var budget_ms := ADD_BUDGET_MS
+var _near_all := 0                       # pieces load_now waits for
+var _near_m := 0.0
 var _shaders := {}                      # zone -> {parameter: value} of its terrain
 var _kept: Array[Shader] = []
 var _last_focus := Vector3.INF
@@ -37,6 +39,12 @@ func _ready() -> void:
 	for a in ["opaque", "scissor", "blend"]:
 		for b in ["", "_2s"]:
 			_kept.append(load("res://shaders/world_%s%s.gdshader" % [a, b]))
+	_kept.append(preload("res://shaders/terrain.gdshader"))
+	# load() alone does not make the shader on the GPU side: its first user does, holding the shader's lock while it waits
+	# for the main thread. When that was a worker and a frame needed the same shader, the game stopped for ever.
+	for s: Shader in _kept:
+		s.get_rid()
+		s.get_shader_uniform_list()
 	WorldOrigin.shifted.connect(_on_shifted)
 
 
@@ -225,10 +233,25 @@ func load_now(dist := 500.0) -> void:
 	_last_cell = _cell_at(focus)
 	_refresh()
 	budget_ms = 100.0
+	_near_m = dist
+	_near_all = _count_near()
 	while not index.zones.is_empty() and (_near(_queue, dist) or _near(_jobs.values(), dist)):
 		await get_tree().process_frame
 	budget_ms = ADD_BUDGET_MS
 	stats = {"added": 0, "worst_add_ms": 0.0, "worst_kind": ""}
+
+
+func _count_near() -> int:
+	var n := 0
+	for jobs: Array in [_queue, _jobs.values()]:
+		for j: Dictionary in jobs:
+			n += int(j.prio <= _near_m)
+	return n
+
+
+## How much of what load_now waits for is there, 0 to 1.
+func progress() -> float:
+	return 1.0 - float(_count_near()) / _near_all if _near_all > 0 else 0.0
 
 
 static func _near(jobs: Array, dist: float) -> bool:
@@ -240,6 +263,7 @@ func clear() -> void:
 	_run += 1
 	_queue.clear()
 	_jobs.clear()
+	_near_all = 0
 	for k: String in loaded:
 		loaded[k].free()
 	loaded.clear()
