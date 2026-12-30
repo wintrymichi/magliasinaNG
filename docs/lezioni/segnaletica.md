@@ -170,3 +170,39 @@ before the entrance, a pointer at it and signs where a ramp forks, on free groun
 - No place found is written in the log (`motorway entrance {... "missing": [...]}`). Known: In Tirada (Bellinzona Sud, the road lies
   between walls), Via alla Sguancia (13 m of road), Melide from the south (28 m),
   the pointers at the roundabout of Airolo (its board says both directions).
+
+## Lines, arrows, stop lines, teeth and hatching as the aerial photo has them (lines_orto, 2026-12-30)
+michi: "non vedi come fanno schifo... prendile da swisstopo". The old paint came from rules on the measured edge of the asphalt: at
+the junction of Paradiso arrows and stop lines stood in invented places, on the A2 a lane was missing. Now `lines_survey.py` (workflow
+`strisce_orto.yml`, stamp `beamng/verifica/strisce/orto_zone.txt`) reads the 10 cm SWISSIMAGE and writes `dati/strisce_orto/<level>.json.gz`;
+the finish step `lines_orto` lays it and keeps the old paint only where the photo sees no asphalt. Parts: `lines_photo` (traces of thin
+bright lines), `lines_chain` (chains, smooth curves, dash patterns, double lines), `lines_symbols` (arrows, bars, teeth, hatching).
+
+Two flights (`fuse`):
+- The latest photo of the A2 at Lugano shows ROAD WORKS with orange lines. Orange is never laid: there, and under cars and in shade, the
+  flight before is read. Dry grass at the edge and red cars looked like works too: orange counts only with grey asphalt round it.
+- Taking the older flight wherever the new one is hidden mixed two layouts at junctions. The paint round the spot must agree first (loosely:
+  repainted dashes move along the line), and the two photos are aligned to each other (up to 0.4 m).
+
+Lines:
+- Points of a trace compared with their curve by index instead of by length along it: every long line was thrown away.
+- One pattern forced on a whole line made mixed solid/dashed lines wrong. Continuous runs first, then patterns per stretch; a dash seen whole
+  keeps its real ends, the pattern only fills hidden ones.
+- In shade the colour of the pixels is noise, asphalt failed the test for grey: average the colour over 0.7 m where it is dark.
+- A kerb close by hides a line from a filter with one distance to its sides: two distances (3.1 and 4.6 px) and a case for double lines.
+- Kerbs: different ground on the two sides. Guard rails: a dark metre behind, or too close to the edge of the AI road. Not complete.
+
+Symbols:
+- A plain dash scores 0.87 against the template of an arrow: an arrow must beat the plain line and show paint at its barbs.
+- A give-way tooth is nearly equilateral, its own direction flips by 120 degrees: take it from the row. Railway sleepers look like teeth.
+- Turning axes run along stop lines at junctions: the nearest axis alone gives the wrong direction.
+- Seams of the photo and noise in the shade look like worn bars: the asphalt on both sides must be the same.
+
+Laying:
+- "Hidden, so keep the old paint" left the invented layout behind every parked car. A hidden patch under 25 m follows the new lines round it.
+- The longest side of a strip triangle 0.5 x 0.15 m is its diagonal, 17 degrees off the line: a test of direction at cosine 0.96 failed.
+- Letters (ZONA 30) are told from bars by outline length over reach; by width the words were wiped.
+- Trials: scripts that cache the triangles take 6 s, the step on a level about 110 s.
+
+Known gaps: filled white noses of islands, texts and bicycle signs (not read, the old words stay), some chevrons and very worn bars, the
+kerb-side end of guide lines at junctions.
