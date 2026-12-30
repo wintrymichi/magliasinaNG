@@ -8,12 +8,15 @@ extends CanvasLayer
 
 signal jump(place: Dictionary)
 signal closed
+signal race_chosen(race: Dictionary)
+signal race_left
 signal car_chosen(spec: CarSpec, paint: Color)
 
 const KEYS_IT := {"Up": "Freccia su", "Down": "Freccia giù", "Left": "Freccia sinistra", "Right": "Freccia destra",
 	"Space": "Spazio", "Escape": "Esc", "Enter": "Invio", "Shift": "Maiusc", "Backspace": "Cancella"}
 
 var at_start := false            ## the menu at the start: there is no drive to go back to
+var races := RacePage.new(_hook)
 var _root := Control.new()
 var _go := Button.new()
 var _entries := {}               # page -> Button
@@ -79,6 +82,13 @@ func _ready() -> void:
 	all.add_child(around)
 
 	_add_page(left, "places", "Luoghi", _places_page())
+	_add_page(left, "races", "Cronoscalate", races)
+	races.chosen.connect(func(r: Dictionary) -> void:
+		close()
+		race_chosen.emit(r))
+	races.gave_up.connect(func() -> void:
+		close()
+		race_left.emit())
 	cars.chosen.connect(func(s: CarSpec, c: Color) -> void: car_chosen.emit(s, c))
 	_add_page(left, "cars", "Auto", cars)
 	if has_node("/root/Driving"):

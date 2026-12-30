@@ -29,6 +29,7 @@ const ACTIONS := {
 	"drift": ["Modalità drift", ["k:F", "b:2"]],
 	"look_back": ["Guarda dietro", ["k:B", "b:8"]],
 	"reset": ["Rimetti in strada", ["k:R", "b:4"]],
+	"race": ["Cronoscalata: parti / ricomincia", ["k:Enter", "b:12"]],
 	"menu": ["Menu", ["k:Escape", "b:6"]],
 }
 const DEADZONE := 0.08
