@@ -66,6 +66,18 @@ def main():
         e, nn = H.get((cx + 1, cy)), H.get((cx, cy + 1))
         if e is not None and (h[:, n] != e[:, 0]).any() or nn is not None and (h[n] != nn[0]).any():
             bad.append(f"seam beside {cx}_{cy}")
+    away = []
+    for key in man["far"]["ground"].get("0", []):           # the far ground stands on the ground: its corners inside the skirt
+        cx, cy = (int(v) for v in key.split("_"))
+        P = tdm.decode(load(f"mesh/far.ground.0.{key}.tdm"))["lods"][0]["surfaces"][0]["pos"].astype(float)
+        c, r = np.round(P[:, 0] / man["square"]).astype(int), np.round(-P[:, 2] / man["square"]).astype(int)
+        inside = (c > 0) & (c < n) & (r > 0) & (r < n)
+        away.append(np.abs(man["z0"] + H[(cx, cy)][r[inside], c[inside]] * step - P[inside, 1]))
+    if away:
+        away = np.concatenate(away)
+        print(f"far ground: {len(away)} corners, {np.median(away) * 100:.0f} cm (median) and {np.percentile(away, 99):.2f} m (99 %) from the ground")
+        if np.median(away) > 0.5:
+            bad.append("the far ground does not stand on the ground")
     left = sum(man["skipped"].values())
     if n_src != n_out + left:
         bad.append(f"{n_src} things in the source, {n_out} in the package and {left} left out")

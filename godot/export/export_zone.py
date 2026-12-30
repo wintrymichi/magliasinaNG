@@ -384,6 +384,13 @@ def _run(src, level, name, tiles, out, workers, asset_map, version, commit, asse
                     with open(p, "rb") as f:
                         col[f"c_{i}_{j}"] = w.write(f"col/c_{i}_{j}.bin", f.read())
 
+    border = {}                         # the ground round the package, for the normals and layers along its edge
+    ring = {(x + i, y + j) for x, y in tiles for i in (-1, 0, 1) for j in (-1, 0, 1)} - set(tiles)
+    for cx, cy in sorted(ring):
+        if src.block(cx * S["cell"] // S["block"], cy * S["cell"] // S["block"]) is not None:
+            H, L = src.terrain(cx, cy)
+            border[f"{cx}_{cy}"] = w.write(f"terrain/{cx}_{cy}.bin", H.tobytes() + L.tobytes())
+
     # --- materials and manifest
     table = {k: v for k, v in mats.done.items() if v}
     layers, ter = [], {m.get("internalName"): m for m in src.materials.values() if m.get("class") == "TerrainMaterial"}
@@ -418,7 +425,7 @@ def _run(src, level, name, tiles, out, workers, asset_map, version, commit, asse
            "ground_types": plan["colGroundTypes"], "col_cell_m": S["colCell"], "tiles": hashes, "meshes": meshes, "sources": {f"{x}_{y}": hasher.tile_sources(x, y) for x, y in tiles},
            "materials": w.write("materials.json", dumps(table)), "col": col, "spawns": spawns, "counts": counts, "mesh_src": mesh_src,
            "offsets": {k: v for k, v in offsets.items() if any(v)}, "empty": sorted(k for k, d in drawn.items() if not d),
-           "far": levels, "far_tile_m": tile_m,
+           "border": border, "far": levels, "far_tile_m": tile_m,
            "far_error_m": [round(float(v) * S["maxHeight"] / 65535, 2) for v in np.max(errors, 0)] if errors else None,
            "skipped": dict(skipped.most_common()), "withheld": sorted(mats.withheld), "unknown_materials": sorted(mats.missing)}
     w.sweep()

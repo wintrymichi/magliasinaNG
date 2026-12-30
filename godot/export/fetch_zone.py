@@ -3,8 +3,8 @@
     python fetch_zone.py ti_0_0 <folder> [--tag ticino-nightly] [--parts 1,2,3,4]     the zone, and its neighbours' border terrain
     python fetch_zone.py base <folder> [--parts 1,2,3,4]                              the base: 1 the scene, 2-4 the far view
 
-The zone's last terrain row and column are its northern and eastern neighbours' first ones, so 9 blocks of theirs come along, read out of
-their zips without downloading those. stream.json (base part 1) must be in <base> for that: --base <folder>."""
+The package carries the ground of the ring of tiles round the zone, so the 20 blocks round it come along, read out of the neighbours'
+zips without downloading those. stream.json (base part 1) must be in <base> for that: --base <folder>."""
 import argparse
 import concurrent.futures
 import json
@@ -48,11 +48,11 @@ def unpack(path, folder):
 
 
 def border_blocks(stream, zone):
-    """{zone: [(bx, by)]}: the blocks of the neighbours along the zone's northern and eastern edge."""
+    """{zone: [(bx, by)]}: the blocks of the neighbours all round the zone."""
     o, m = stream["origin"], stream["block"] * stream["square"]
     core = {z: [int(round((v - o[k % 2]) / m)) for k, v in enumerate(c)] for z, c in stream["zoneCores"].items()}
     x0, y0, x1, y1 = core[zone]
-    want, out = [(x, y1) for x in range(x0, x1)] + [(x1, y) for y in range(y0, y1 + 1)], {}
+    want, out = [(x, y) for x in range(x0 - 1, x1 + 1) for y in range(y0 - 1, y1 + 1) if not (x0 <= x < x1 and y0 <= y < y1)], {}
     for b in want:
         z = next((z for z, c in core.items() if c[0] <= b[0] < c[2] and c[1] <= b[1] < c[3]), None)
         if z:
@@ -66,11 +66,12 @@ def main():
     ap.add_argument("folder")
     ap.add_argument("--tag", default="ticino-nightly")
     ap.add_argument("--parts", default="", help="only these parts of the zip")
+    ap.add_argument("--border-only", action="store_true", help="the zone itself is there already")
     ap.add_argument("--base", help="the unpacked base, for the border")
     a = ap.parse_args()
     have = zipremote.assets(a.tag)
     stem = "ticino_%s_" % a.zone
-    names = sorted(n for n in have if n.startswith(stem) and n[len(stem):-4].isdigit() and (not a.parts or n[len(stem):-4] in a.parts.split(",")))
+    names = sorted(n for n in have if n.startswith(stem) and n.endswith(".zip") and n[len(stem):-4].isdigit() and (not a.parts or n[len(stem):-4] in a.parts.split(",")))
     if not names:
         raise SystemExit(f"{a.tag} has no zip of {a.zone}")
     os.makedirs(a.folder, exist_ok=True)
@@ -80,16 +81,16 @@ def main():
         download(have[n], p)
         return p
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
-        for p in pool.map(one, names):
+        for p in pool.map(one, [] if a.border_only else names):
             unpack(p, a.folder)
-    if a.base:
+    if a.base and a.zone != "base":
         with open(os.path.join(a.base, LEVEL, "stream.json"), encoding="utf-8") as f:
             border = border_blocks(json.load(f), a.zone)
 
         def edge(item):
             z, blocks = item
             left = {LEVEL + "blocks/terrain/t_%d_%d.bin" % b for b in blocks}
-            for n in sorted(n for n in have if n.startswith("ticino_%s_" % z)):
+            for n in sorted(n for n in have if n.startswith("ticino_%s_" % z) and n.endswith(".zip")):
                 zf = zipremote.open_zip(have[n])
                 got = sorted(left & set(zf.namelist()))
                 zipremote.extract(zf, got, a.folder)
