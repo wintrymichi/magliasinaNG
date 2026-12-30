@@ -38,10 +38,10 @@ def level(tmp_path_factory):
     return root
 
 
-def drive(root, env, stream=None, ahead=0):
+def drive(root, env, stream=None, ahead=0, prof="hop.lua"):
     settings = {"stream": stream or {}, "objects": {"COL_AHEAD_M": ahead}}
     e = dict(os.environ, SETTINGS=json.dumps(settings), SIMCLOCK="1", DIAG="0", START="%d,%d" % START, DIR="0.8,0.6",
-             SPEED="36", PROF=os.path.join(HERE, "hop.lua"), **env)
+             SPEED="36", PROF=os.path.join(HERE, prof), **env)
     r = subprocess.run([sys.executable, os.path.join(HERE, "luajit.py"), os.path.join(HERE, "sim_stream.lua"), root, "6"],
                        capture_output=True, text=True, env=e)
     m = re.search(r"hop: (\d+) frames driven, (\d+) with a cell missing, car lifted (\d+) times, z (-?\d+)", r.stdout)
@@ -53,6 +53,12 @@ def drive(root, env, stream=None, ahead=0):
 @pytest.mark.parametrize("to", [NEAR, FAR])
 def test_ground_first(level, to, ahead):
     frames, missing, lifted, z = drive(level, {"TELEPORT": "%d,%d,2" % to}, ahead=ahead)
+    assert frames > 200 and missing == 0 and lifted == 0 and z == 300
+
+
+@pytest.mark.parametrize("to", [NEAR, FAR])
+def test_in_a_beammp_session_only_our_car_waits(level, to):
+    frames, missing, lifted, z = drive(level, {"TELEPORT": "%d,%d,2" % to}, ahead=160, prof="mp_hop.lua")
     assert frames > 200 and missing == 0 and lifted == 0 and z == 300
 
 

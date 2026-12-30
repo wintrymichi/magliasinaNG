@@ -390,7 +390,10 @@ def radars_step(root, report=None):
                 "lua/ge/extensions/magliaso/tempi.lua", "scripts/magliaso_tempi/modScript.lua",
                 # no burst tyres on our maps (issue #15)
                 "lua/ge/extensions/magliaso/gomme.lua", "lua/vehicle/extensions/magliaso/gomme.lua",
-                "scripts/magliaso_gomme/modScript.lua"):
+                "scripts/magliaso_gomme/modScript.lua",
+                # the traffic's cars looked after (stuck ones, respawns, overtaking)
+                "lua/ge/extensions/magliaso/traffico.lua", "lua/ge/extensions/magliaso/THIRD_PARTY_traffico.txt",
+                "lua/vehicle/extensions/magliaso/ruote.lua", "scripts/magliaso_traffico/modScript.lua"):
         dst = os.path.join(root, rel)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copyfile(os.path.join(MOD, rel), dst)

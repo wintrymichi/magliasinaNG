@@ -77,6 +77,7 @@ function M.init(cfg, clock, info)
     M.poll(true)
     log('I', 'ticino', 'zone files from the Ticino server (' .. S.root .. '), ' .. #(S.nearList or {}) .. ' tiles ready')
   elseif not inPacks then
+    S.missing = true
     log('E', 'ticino', 'the zone packs are neither in mods nor served: start the Ticino server (ticino_server) '
       .. 'or put the ticino_<zone> zips into mods')
   end
@@ -116,6 +117,9 @@ function M.waitBlocks(wx, wy, ms)
     #late, wx, wy, S.clock() - t0))
   return late
 end
+
+-- Neither the packs nor the server: a level with no towns
+function M.missing() return S ~= nil and S.missing or false end
 
 function M.serving() return S ~= nil and S.serving end
 
