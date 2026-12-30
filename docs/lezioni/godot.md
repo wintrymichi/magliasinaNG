@@ -26,6 +26,8 @@
 - A release also holds `<zip>.<size>.mngpatch` files: look for names that end in `.zip`, not only for the start of the name.
 - The project folder refuses files over about 500 MB ("File too large"): split them.
 - The `.pck` of ti_1_0 (Lugano) is 2.12 GB, just under the 2 GiB GitHub takes for one release file.
+- Rounding the floats of the meshes (`tdm.STEPS`) made the `.pck` of ti_0_0 only 2 % smaller (1.34 to 1.31 GB).
+- `shared/assets/make.py` draws with the pipeline's modules and so needs `pyproj` too: the first run of the GitHub job stopped there.
 
 ## Licences and free assets (`shared/asset_map.json`, `shared/assets/`)
 
