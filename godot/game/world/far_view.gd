@@ -30,6 +30,7 @@ var _over := {}                  # key of a finer cell or a real node -> key of 
 var _held := {}                  # far key -> key of a real node that stays until this cell is there
 var _tile := NOWHERE
 var _task := -1
+var _unsure := false
 var _made := {}                  # what the worker made
 const NOWHERE := Vector2i(1 << 30, 0)
 
@@ -55,18 +56,23 @@ func add_zone(zone: String, m: Dictionary) -> void:
 
 # ---------------------------------------------------------------- main thread
 ## Call every frame. `loaded` are the world's nodes; with `wait` the cells round `here` are known when it returns.
-func update(here: Vector2i, loaded: Dictionary, wait := false) -> void:
+## Returns true if the world should look again at what it keeps.
+func update(here: Vector2i, loaded: Dictionary, wait := false) -> bool:
 	if _kinds.is_empty():
-		return
+		return false
+	var again := false
 	if _task >= 0 and (wait or WorkerThreadPool.is_task_completed(_task)):
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 		_apply(loaded)
+		again = _unsure
+		_unsure = false
 	if _task < 0 and here != _tile:
 		_tile = here
 		_task = WorkerThreadPool.add_task(_make.bind(here, _jobs.duplicate()))
 		if wait:
-			update(here, loaded, true)
+			again = update(here, loaded, true) or again
+	return again
 
 
 ## While the worker thinks, nothing may be added: it knows what was there when it began.
@@ -122,7 +128,8 @@ func holds(j: Dictionary) -> bool:
 	if _kinds.is_empty() or j.kind != "terrain" and j.kind != "objects":
 		return false
 	if thinking():
-		return true                         # not known yet: ask again at the next step
+		_unsure = true                      # not known yet: the world asks again when it is
+		return true
 	for k: String in _kinds:
 		var key := _key(k, 0, j.at)
 		if _want.has(key) and not nodes.has(key) and _want[key].real == j.key:

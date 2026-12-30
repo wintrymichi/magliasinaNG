@@ -15,8 +15,9 @@ const CHUNK_M := 96.0          # instances are split into squares of this side, 
 const COVER_CHUNK_M := 32.0
 const COVER_M := 60.0          # BeamNG draws it to 30-50 m
 const LAYER_PX := 1024
+const MAX_BYTES := 1_500_000_000        # of a pack: GitHub takes files up to 2 GiB
 const TEXTURES := 1            # raise when textures are made in another way
-const BUILDER := 10            # raise when the output of this script changes: everything is made again
+const BUILDER := 11            # raise when the output of this script changes: everything is made again
 
 var GAME_FILE := RegEx.create_from_string("(?i)(^|\\s|/)(assets/(materials|meshes)|vehicles|gameengine|levels/(?!ticino/))")
 
@@ -74,7 +75,6 @@ func _run(out: String) -> int:
 		for e in errors:
 			printerr("ERROR ", e)
 		return 1
-	_write_json(dst + "/manifest.json", manifest)
 	_write_json(dst + "/build.json", {"builder": BUILDER, "files": now})
 	for f: String in done:
 		if not now.has(f) and not f.begins_with("common/"):        # other zones may use a shared file
@@ -461,10 +461,10 @@ static func _over(h: PackedByteArray, x0: int, y0: int, step: int) -> float:
 		var at := ((y0 + j) * V + x0) * 2
 		for i in step + 1:
 			var z: float
-			if i + j <= step:
-				z = a + float((b - a) * i + (c - a) * j) / step
+			if j >= i:
+				z = a + float((d - c) * i + (c - a) * j) / step
 			else:
-				z = d + float((c - d) * (step - i) + (b - d) * (step - j)) / step
+				z = a + float((b - a) * i + (d - b) * j) / step
 			most = maxf(most, z - h.decode_u16(at + i * 2))
 	return most
 
@@ -594,20 +594,37 @@ func _collision() -> void:
 			DirAccess.copy_absolute(src + "/" + file, ProjectSettings.globalize_path(dst + "/" + file))
 
 
+## <zone>.pck, and <zone>.part1.pck and so on when the zone is bigger than MAX_BYTES. "parts" in the manifest is how many
+## there are in all.
 func _pack(path: String) -> Error:
-	var p := PCKPacker.new()
-	var err := p.pck_start(path)
-	var files := now.keys()
-	files.append("manifest.json")
 	var folder := path.get_base_dir() + "/textures"
 	if apart:
 		DirAccess.make_dir_recursive_absolute(folder)
-	for f: String in files:
-		if err != OK:
-			break
+	var parts: Array[Array] = [[]]
+	var size := 0
+	for f: String in now:
 		var from := ProjectSettings.globalize_path(_abs(f))
 		if apart and f.begins_with("common/"):
-			err = DirAccess.copy_absolute(from, folder + "/" + f.get_file())
-		else:
-			err = p.add_file(_abs(f), from)
-	return p.flush() if err == OK else err
+			var err := DirAccess.copy_absolute(from, folder + "/" + f.get_file())
+			if err != OK:
+				return err
+			continue
+		size += FileAccess.open(from, FileAccess.READ).get_length()
+		if size > MAX_BYTES:
+			parts.append([])
+			size = 0
+		parts[-1].append(f)
+	manifest.parts = parts.size()
+	_write_json(dst + "/manifest.json", manifest)
+	parts[0].append("manifest.json")
+	for i in parts.size():
+		var p := PCKPacker.new()
+		var err := p.pck_start(path if i == 0 else "%s.part%d.pck" % [path.get_basename(), i])
+		for f: String in parts[i]:
+			if err == OK:
+				err = p.add_file(_abs(f), ProjectSettings.globalize_path(_abs(f)))
+		if err == OK:
+			err = p.flush()
+		if err != OK:
+			return err
+	return OK
