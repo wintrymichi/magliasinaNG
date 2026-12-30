@@ -5,7 +5,7 @@ extends Node
 const FILE := "user://settings.cfg"
 ## key -> [Italian name, names of the choices, default]
 const OPTIONS := {
-	"window": ["Finestra", ["Finestra", "Schermo intero"], 0],
+	"window": ["Schermo", ["In finestra", "Intero"], 0],
 	"vsync": ["Sincronia verticale", ["No", "Sì"], 1],
 	"fps": ["Limite di fotogrammi", ["Nessuno", "30", "60", "120", "144"], 0],
 }

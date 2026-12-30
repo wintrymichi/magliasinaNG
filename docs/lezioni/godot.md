@@ -19,3 +19,12 @@ One section per part, so that threads working side by side do not collide.
 - `HeightMapShape3D` in Jolt works at 257 x 257 with a uniform scale of 1.5.
 - `WorldBoundaryShape3D` in Jolt is finite: a car driven for a minute falls off it.
 - Two packages whose tiles overlap draw on top of each other: test zones need tiles of their own.
+- **`load()` of a shader does not make it on the GPU side; its first user does, and holds the shader's lock while it waits for
+  the main thread.** With a loading screen (two quick frames before the zones are read) the first user was a worker: 2 starts
+  of 9 stopped for ever at "progress 0", main thread waiting for a lock (gdb). `world.gd` now calls `get_rid()` on every
+  shader first: 24 starts of 24 went through. The cause was read from the stacks without symbols, the fix from the count.
+- `get_viewport().disable_3d` must be put back as it was, not to `false`: the jump test turns the 3D off itself and became
+  ten times slower.
+- `timeout -s KILL xvfb-run godot` leaves the Godot process alive: the next runs share the CPU with it and all look slow.
+  Put the timeout on `godot` itself.
+- Output of `print` stays in a buffer when a run is killed: use `printerr` in a test that may hang.
