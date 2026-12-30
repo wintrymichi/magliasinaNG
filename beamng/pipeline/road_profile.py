@@ -18,6 +18,7 @@ import cantonale_axis
 STEP = 0.5
 MAXW = 9.0
 REACH = 4.0              # m from the axis: the carriageway beside it
+LEAST = 3.0              # m: a narrower run is a sliver of the survey (the edge of a zone cuts the road askew), no carriageway
 FILE = "road_profile.npz"
 
 
@@ -53,7 +54,8 @@ def profile(axis, road):
     pts = C[:, None, :] + N[:, None, :] * tt[None, :, None]
     shapely.prepare(road)
     tR, tL, openR, openL = edges(shapely.contains_xy(road, pts[..., 0], pts[..., 1]), tt)
-    ok = np.isfinite(tL)
+    with np.errstate(invalid="ignore"):
+        ok = tL - tR >= LEAST
     if not ok.any():                                 # no survey here (a zone away from the road): 6 m on the axis
         tL, tR = np.full(len(s), 3.0), np.full(len(s), -3.0)
     elif not ok.all():

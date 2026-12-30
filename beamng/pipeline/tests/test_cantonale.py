@@ -44,6 +44,11 @@ def test_the_profile_of_an_axis_off_the_survey():
     assert np.allclose(p["center"][:, 1], 0)
 
 
+def test_a_sliver_of_the_survey_is_no_carriageway():
+    p = road_profile.profile(np.array([[0.0, 0.0], [100.0, 0.0]]), shapely.union(shapely.box(-5, -3, 60, 3), shapely.box(60, -0.2, 70, 0.2)))
+    assert np.allclose(p["width"], 6, atol=0.12)
+
+
 def bank(kind):
     """The terrain beside a road along x (its edge at y = 3): a vertical face of 2.5 m at y = 4, smeared over 1 m as the
     terrain model does, or a bank of 35 degrees."""

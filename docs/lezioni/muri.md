@@ -59,3 +59,10 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   wall_tops.straight_top (in walls.roadside_runs for a build, step wall_tops on a released level; at most 0.43 m from the old
   line). When the height of a wall changes, its texture must go on with the height (level_shapes.texture_goes_on), or the
   stones are stretched.
+
+## Materials and roadside walls without measured files (2026-12-30)
+
+- roadside_walls.py finds the walls the survey does not have from the 0.5 m terrain model alone: 60 degrees, 1.2 m, 8 m
+  long. The model smears a wall over about 1 m, so a lower threshold takes steep banks for walls. On ti_0_m1: 2 runs, 66 m.
+- The material of a survey wall: the open photos within 1.5 m (dati/street_walls.json), else concrete beside a house
+  since 1960 within 25 m, else stone.

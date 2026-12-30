@@ -309,3 +309,14 @@ road. Runs on a finished level (swap_buildings, last), about 4 minutes a zone (2
 - A "ground" file and a band file with the same name overwrote each other: the ground pictures are called t_sterrata_base_*.
 - `TILE_WORKERS` is 1 unless set: without it the step takes three times as long.
 - mp_ballast (railway) uses t_road_gravel: the old pictures go only when no material names them.
+
+## The Cantonale Magliaso - Pura from open data (cantonale_axis, road_profile, guard rails; 2026-12-30)
+
+- The carriageway of the survey ends askew at the edge of a zone: the profile read a sliver 0.45 m wide there and held it
+  for 1.3 km beyond (ti_0_m1). A run narrower than road_profile.LEAST is no carriageway; test a new profile on a zone,
+  not only on the Malcantone.
+- The guard rails once measured one by one are gone. guardrail_mesh.py puts them on the motorways and ramps, beside the
+  main roads where the ground falls ROAD_FALL m within 6 m, and as the open photos show the edge (street_survey.py). On
+  ti_0_m1 the rule alone gives 7 runs, 275 m, in its part of the Malcantone: few on purpose, a wrong rail is worse.
+- guardrail_mesh reads the roads as Collada: on a released level (cooked .cdae) markings_net.road_tops finds nothing and
+  says so with an empty array, not an error. To try it there, take the faces with level_shapes.LevelShapes.
