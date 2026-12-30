@@ -22,9 +22,10 @@ def fair(P, w, lam):
     if n < 5:
         return P
     D = sparse.diags([-1.0, 3.0, -3.0, 1.0], [0, 1, 2, 3], shape=(n - 3, n)) / STEP ** 3
+    o = P.mean(0)                                          # the numbers stay small far from the middle of the map
     for low in (1e-6, 1e-4, 1e-2):                         # too few points seen leave the system singular: hold the others a little, too
         try:
-            C = splu((lam ** 6 * (D.T @ D) + sparse.diags(w + low)).tocsc()).solve(P * (w + (low if low > 1e-6 else 0))[:, None])
+            C = splu((lam ** 6 * (D.T @ D) + sparse.diags(w + low)).tocsc()).solve((P - o) * (w + low)[:, None]) + o
         except RuntimeError:
             continue
         if np.isfinite(C).all():
@@ -515,7 +516,7 @@ def _single_double(C, seen, canvas, step=3.0):
             two.append(-1)
             continue
         cut = section(C[i:j], seen[i:j], canvas)
-        two.append(2 if twin(*cut) else 1 if broad(*cut) > .33 else 0)
+        two.append(2 if twin(*cut) else 1 if broad(*cut) - canvas.blur(*C[i:j].T) > .33 else 0)
     two = np.array(two)
     if (two >= 0).any():                                   # hidden: as the nearest one that was seen
         k = np.flatnonzero(two >= 0)
@@ -586,7 +587,7 @@ def _line(C, seen, canvas, F, Ls, two=None, ends=(True, True)):
         return None
     mean = lambda name: float(np.average([f[name] for f in F], weights=Ls))
     long = F[int(np.argmax(Ls))]
-    return {"C": C, "L": float(s[-1]), "seen": float(Ls.sum()), "w": mean("w") if off else min(mean("w"), broad(*cut)), "c": mean("c"), "along": mean("along"),
+    return {"C": C, "L": float(s[-1]), "seen": float(Ls.sum()), "w": mean("w") if off else min(mean("w"), max(broad(*cut) - canvas.blur(*C.T), .1)), "c": mean("c"), "along": mean("along"),
             "yellow": long["yellow"], "orange": mean("orange") > .5, "road": long["road"], "level": level, "twin": off, "lean": lean(*cut),
             "pieces": P, "open": float(ok.mean()), "within": float(within.mean()), "clear": clearness(s, high, P, bare),
             "room": float(room), "drop": float(drop)}
@@ -675,25 +676,28 @@ def _rim_paint(C, side, canvas):
     return out
 
 
-def rims(canvas, axes, known=(), other=()):
+def rims(canvas, axes, known=(), other=(), box=None):
     """The continuous lines at the edges of the roads: [{C, seen}]. Beside them lies grass or a wall, not asphalt, so the filter for
     thin lines on asphalt loses many. Along each side of a road the brightest narrow ridge is followed as one path; only where the
     ground beyond it is no asphalt (a kerb has a pavement behind it). known: points of continuous lines read already: the path takes
-    them in, so that they and the stretches between them become one line. other: points of the dashed lines, never the edge."""
+    them in, so that they and the stretches between them become one line. other: points of the dashed lines, never the edge. box: only the
+    roads in it."""
     from markings_rules import runs
     from scipy.ndimage import uniform_filter1d
     off = np.arange(0, RIM_IN + RIM_OUT + .001, .05)
     kd = cKDTree(np.concatenate(known)) if len(known) else None
     no = cKDTree(np.concatenate(other)) if len(other) else None
     out = []
-    for r in range(int(axes.road.max()) + 1 if len(axes.road) else 0):
+    x0, y0, x1, y1 = box or (canvas.x0, canvas.y0, canvas.x1, canvas.y1)
+    here = (axes.X[:, 0] > max(x0, canvas.x0)) & (axes.X[:, 0] < min(x1, canvas.x1)) & (axes.X[:, 1] > max(y0, canvas.y0)) & (axes.X[:, 1] < min(y1, canvas.y1))
+    for r in np.unique(axes.road[here]):
         i = np.flatnonzero(axes.road == r)
         s = axes.s[i]
         if len(i) < 5 or s[-1] - s[0] < 15:
             continue
         X0, T0, h0 = axes.X[i], axes.T[i], axes.half[i]
-        inside = (X0[:, 0] > canvas.x0) & (X0[:, 0] < canvas.x1) & (X0[:, 1] > canvas.y0) & (X0[:, 1] < canvas.y1)
-        if not inside.any() or np.median(h0) < 2.4:
+        inside = here[i]
+        if np.median(h0) < 2.4:
             continue
         s0, s1 = s[inside][0], s[inside][-1]
         g = np.arange(s0, s1, RIM_STEP)
@@ -929,7 +933,7 @@ def tidy(R):
     return keep
 
 
-def export(R, canvas=None, axes=None):
+def export(R, canvas=None, axes=None, box=None):
     """The "lines" of the data file: [{c, w, k, p, on}]. With the canvas and the axes also the lines at the edges of the roads."""
     out = _export(R)
     if canvas is None:
@@ -938,7 +942,7 @@ def export(R, canvas=None, axes=None):
     edge = []
     solid = [_dots(r) for r in out if r["c"] == "w" and r["k"] == "solid"]
     dash = [_dots(r) for r in out if r["c"] == "w" and r["k"] != "solid"]
-    for r in rims(canvas, axes, [p for p in solid if len(p)], [p for p in dash if len(p)]):
+    for r in rims(canvas, axes, [p for p in solid if len(p)], [p for p in dash if len(p)], box):
         L = float(np.hypot(*np.diff(r["C"], axis=0).T).sum())
         P = _simple(r["C"]).round(2)
         edge.append({"c": "y" if r["yellow"] else "w", "w": .15, "k": "solid", "p": P.tolist(), "on": [[0.0, round(min(L, float(np.hypot(*np.diff(P, axis=0).T).sum())), 2)]]})

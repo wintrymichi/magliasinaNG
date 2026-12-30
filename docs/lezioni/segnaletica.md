@@ -220,4 +220,18 @@ More on the reading (second swarm, 2026-12-30):
 - White areas half under an island were laid as shards beside the kerb: a nose needs 85 % of its points on free road.
 - A script of a trial called area.py shadows the module `area` of the pipeline when it lies in the same folder as the script that runs.
 
+Third reading (2026-12-30), after a look at 139 places of the second one with the photo beside them (`orto_ritaglio.yml`):
+- North of Biasca, in the upper Maggia valley and on the San Bernardino the "10 cm" files hold a photo of 25 cm (`lines_photo.is_soft`: no fine
+  detail). Lines look 0.44 m wide instead of 0.25 and every rule on the width threw them away: 0.9 km of lines in ti_1_6, yet 183
+  teeth. The step would then have taken the old lines away and laid none. BLUR is taken off the widths. The trial boxes were all in the south:
+  try one box of every kind of photo before reading everything, and look at the kilometres per zone.
+- `fair` pulled its unseen points towards (0, 0) of the map (the small weight was in the matrix, not on the right side): lane dashes at
+  (6500, 39800) strayed by 4 m, near Magliaso by nothing one could see. Numbers of a solver are taken relative to their middle.
+- `rims` went over all roads of the level for each of 108 blocks: 4 h 40 of the 5 h 35 of the Malcantone (the limit was 5 h 40). It gets the box
+  of the block. numpy with four threads in each of four processes is slower than with one.
+- `sane`: a sign gantry over a motorway is no stop line (the lines run on under it), a stop line does not lie along the road, an arrow does not
+  stand between two lines 2 m apart.
+- Words: the five worst were false (CHUR in a shadow, PURA on a zebra, NORD on a verge, MANNO on chevrons, BODIO for D'ORO). Not in deep shade,
+  not on the coarse photo, not beside yellow bars.
+
 Known gaps: bicycle signs, words outside of the list, some chevrons and very worn bars, the kerb-side end of guide lines at junctions.

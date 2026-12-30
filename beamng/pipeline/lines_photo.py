@@ -11,6 +11,7 @@ RIM = 15               # px, half the filter
 NEAR, FAR = 3.1, 4.6   # px from the middle of a line to the asphalt beside it: of a thin one (a kerb can follow at once), of a bar
 PAIR = 1.8             # px from the middle of a double line to each of its two
 HI, LO = 0.085, 0.045    # contrast (log of the brightness) where a trace may begin, and where it may go on
+SOFT, BLUR = 0.035, 0.19        # north of Biasca the 10 cm files hold a photo of 25 cm: below this share of fine detail; m its lines look wider
 GREY = 0.55            # both sides of a line must be asphalt
 
 
@@ -28,12 +29,23 @@ def _kernels(along):
 KERNELS = _kernels(16.)
 
 
+def is_soft(L):
+    """Whether the photo (brightness, 0.1 m a pixel) was enlarged from a coarser one: nothing in it is finer than 0.4 m."""
+    h, w = L.shape
+    if min(h, w) < 64:
+        return False
+    F = np.abs(np.fft.rfft2((L - L.mean()) * np.hanning(h)[:, None] * np.hanning(w))) ** 2
+    f = np.hypot(np.fft.fftfreq(h, PX)[:, None], np.fft.rfftfreq(w, PX)[None])
+    return bool(F[(f > 2.4) & (f < 4)].mean() < SOFT * F[(f > .8) & (f < 1.6)].mean())
+
+
 class Photo:
     """What the measuring needs of a window of the photo (BGR, row 0 = north)."""
     def __init__(self, im):
         f = im.astype(np.float32)
         self.L = L = f.mean(-1) + 6
         self.lg = np.log(L)
+        self.soft = is_soft(L)
         # the colours of dark pixels are mostly noise: those of the place round them
         dim = np.clip((60 - cv2.blur(L, (5, 5))) / 25, 0, 1)[..., None]
         f = f + dim * (cv2.blur(f, (7, 7)) - f)
@@ -248,6 +260,8 @@ def profile(P, T):
         j = int(np.argmax(q < (q[0] + low) / 2))
         half.append(abs(x[j - 1] - x[0]) + .5 * (q[j - 1] - (q[0] + low) / 2) / max(q[j - 1] - q[j], 1e-6) if j else 9.0)
     wide = min(float(e.sum() * .5 / top), 2 * min(half) + .4) * PX
+    if P.soft:
+        wide = max(wide - BLUR, .1)
     i = np.round(T[:, :2]).astype(int)
     c = tuple(np.clip(i[:, k], 0, s - 1) for k, s in ((1, P.L.shape[0]), (0, P.L.shape[1])))
     return (wide, float(np.median(P.warm[c])), float(np.median(P.red[c])), float(top / max(base, 1)),
@@ -267,6 +281,7 @@ class Canvas:
         self.lg = np.memmap(os.path.join(folder, "lg.bin"), np.uint8, "w+", shape=(self.h, self.w))
         self.q = np.memmap(os.path.join(folder, "q.bin"), np.uint8, "w+", shape=(self.h, self.w))
         self.color = np.memmap(os.path.join(folder, "color.bin"), np.uint8, "w+", shape=(self.h, self.w))     # 1 yellow, 2 orange
+        self.soft = np.memmap(os.path.join(folder, "soft.bin"), np.uint8, "w+", shape=(self.h // 10 + 1, self.w // 10 + 1))     # a square metre: see is_soft
 
     def put(self, P, col, row, road):
         """The inner part of window P whose first pixel lies at (col, row)."""
@@ -278,6 +293,14 @@ class Canvas:
         smooth = np.abs(P.lg - P.bg) < .7
         self.q[s] = (np.where(P.thing, 0, P.grey) * smooth * 120)[i].astype(np.uint8) + 128 * road[i].astype(np.uint8)
         self.color[s] = np.where(P.warm > .13, np.where(P.red < .16, 1, 2), 0)[i].astype(np.uint8)
+
+        self.soft[(row + p) // 10:(row + h - p + 9) // 10, (col + p) // 10:(col + w - p + 9) // 10] = P.soft
+
+    def blur(self, X, Y):
+        """How much wider (m) than on the road lines look in the photo at the level points X, Y."""
+        i = ((np.asarray(X) - self.x0) / (10 * PX)).astype(int).clip(0, self.soft.shape[1] - 1)
+        j = ((self.y1 - np.asarray(Y)) / (10 * PX)).astype(int).clip(0, self.soft.shape[0] - 1)
+        return BLUR * float(np.median(self.soft[j, i]))
 
     def quality(self, X, Y):
         """(asphalt lies open, it is road) at the level points X, Y."""

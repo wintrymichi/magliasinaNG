@@ -48,3 +48,18 @@ def test_filled_wedge_but_no_van():
     N = [np.asarray(p["p"]) for p in ls.symbols(_canvas([wedge, out, van, *row], ground=160, paint=225), [], None, _axes()) if p["t"] == "nose"]
     assert len(N) == 1
     assert np.hypot(*(N[0].mean(0) - [31, 31])) < 1.2 and 30.2 < N[0][:, 1].min() and N[0][:, 1].max() < 31.8
+
+
+def test_a_sign_gantry_and_an_edge_line_are_no_symbols():
+    from scipy.spatial import cKDTree
+    s = np.arange(-30, 30, .25)
+    axes = types.SimpleNamespace(T=np.repeat([[1., 0]], len(s), 0), kd=cKDTree(np.column_stack([s, 0 * s])))
+    line = lambda y, a=-30, b=30: {"k": "solid", "p": [[a, y], [b, y]], "on": [[0, b - a]]}
+    box = lambda x0, y0, x1, y1, t: {"t": t, "p": [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]}
+    gantry, edge, nose = box(0, -5, .5, 5, "stop"), box(5, 2.8, 12, 3.2, "nose"), box(5, -1, 9, .4, "nose")
+    lines = [line(-3), line(0), line(3)]
+    assert ls.sane([gantry, edge, nose], lines, axes) == [nose]
+    assert ls.sane([gantry], [line(-3), line(0, -30, 0)], axes) == [gantry]             # the lines end at a stop line
+    assert ls.sane([box(0, 1, 6, 1.5, "stop")], [], axes) == []                          # along the road
+    arrow = {"t": "arrow", "p": [[0, -.1], [5, -.1], [5, .1], [0, .1]]}
+    assert ls.sane([arrow], [line(-.9), line(.9)], axes) == [] and ls.sane([arrow], [line(-1.6), line(1.6)], axes) == [arrow]

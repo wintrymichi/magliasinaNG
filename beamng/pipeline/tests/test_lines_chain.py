@@ -99,3 +99,19 @@ def test_no_short_bits_on_a_track_far_from_the_road():
     bit = lambda y: {"p": [[30, y], [34, y]], "on": [[0, 4]]}
     out = lc._no_tracks([bit(10), bit(50)], lc.Axes([track, road]))
     assert [r["p"][0][1] for r in out] == [50]
+
+
+def test_dashes_far_from_the_middle_of_the_map_stay_straight():
+    """The spline pulled its unseen points to (0, 0): at (6500, 39800) a lane line strayed by 4 m."""
+    s = np.arange(0, 100, lc.STEP)
+    P = np.column_stack([6500 + .5 * s, 39800 + .866 * s])
+    for lam in (12.0, 2.5):
+        assert np.abs(lc.fair(P, (s % 18 < 5).astype(float), lam) - P).max() < .02
+
+
+def test_a_photo_of_25_cm_is_told_from_one_of_10():
+    import cv2
+    im = cv2.GaussianBlur(np.random.default_rng(3).normal(120, 30, (600, 600)).astype(np.float32), (0, 0), .6)
+    small = cv2.resize(im, (240, 240), interpolation=cv2.INTER_AREA)
+    assert not lp.is_soft(im)
+    assert lp.is_soft(cv2.resize(small, (600, 600), interpolation=cv2.INTER_CUBIC))

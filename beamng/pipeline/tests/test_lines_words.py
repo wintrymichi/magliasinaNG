@@ -14,8 +14,8 @@ def _canvas(polys, n=300, ground=120, paint=190):
     im = cv2.GaussianBlur(cv2.resize(im, (n, n), interpolation=cv2.INTER_AREA), (0, 0), .7) + np.random.default_rng(1).normal(0, 2, (n, n))
     m = n * lw.PX
     cv = types.SimpleNamespace(x0=0., y0=0., x1=m, y1=m, w=n, h=n, lg=(np.log(im) * 45).astype(np.uint8), q=np.full((n, n), 128 + 120, np.uint8),
-                               color=np.zeros((n, n), np.uint8))
-    for f in ("quality", "sample"):
+                               color=np.zeros((n, n), np.uint8), soft=np.zeros((n // 10, n // 10), np.uint8))
+    for f in ("quality", "sample", "blur"):
         setattr(cv, f, types.MethodType(getattr(lw.lp.Canvas, f), cv))
     return cv
 

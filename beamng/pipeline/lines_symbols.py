@@ -41,6 +41,7 @@ BAR = .5                             # m, stop line and bars of a hatched area
 SCALES = (.82, .92, 1.0, 1.08)       # 5 m arrows in towns, 6 and 7 m ones on faster roads
 FIT, HEAD = {"straight": .86, "left": .82, "right": .82, "straight_left": .79, "straight_right": .79}, .70                 # correlation with the photo: of the whole arrow, and of its head alone
 DARK = 3.9                           # log brightness of asphalt in the shade: its noise looks like paint
+SHARP, COARSE = .07, .17             # m the photo blurs, of 10 cm and of 25 cm (lines_photo.is_soft)
 LEAST = .10                          # log contrast of paint to the asphalt beside it
 
 
@@ -214,7 +215,7 @@ def arrows(field, axes, half=2.0):
     bank, cand = _coarse(), []
     plain = [cv2.resize(Shape([[(3 - n / 2, -.08), (3 + n / 2, -.08), (3 + n / 2, .08), (3 - n / 2, .08)], [(0, 0)] * 3, [(6.2, 0)] * 3], margin=.6, blur=.1).im,
                         None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA) for n in (3, 6, 12)]
-    shapes = {(k, s): Shape([P], scale=s) for k, P in ARROWS.items() for s in SCALES}
+    look = {b: {(k, s): Shape([P], scale=s, blur=b) for k, P in ARROWS.items() for s in SCALES} for b in ((SHARP, COARSE) if field.cv.soft.any() else (SHARP,))}
     for X, T, hw in _pieces(axes, field.cv):
         r = _strips(field, X, T, float(hw.max()) + half)
         if r is None or r[0].shape[1] < 40 or (r[0] > .1).sum() < 20:
@@ -257,7 +258,8 @@ def arrows(field, axes, half=2.0):
         if (np.cos(e - h) > .9).any() or np.isnan(e).any():
             continue
         done = np.vstack([done, [mx, my, h, .5 ** 2]])                      # looked at, this way round
-        r = _arrow(field, shapes, x, y, h, sc, kind)
+        b = COARSE if field.cv.blur([mx], [my]) else SHARP
+        r = _arrow(field, look[b], x, y, h, sc, kind, b)
         if r:
             mx, my = r[2] + 3 * math.cos(r[4]), r[3] + 3 * math.sin(r[4])
             if not np.isnan(done[(done[:, 0] - mx) ** 2 + (done[:, 1] - my) ** 2 < done[:, 3], 2]).any():
@@ -266,14 +268,15 @@ def arrows(field, axes, half=2.0):
     return out
 
 
-def _arrow(field, shapes, x, y, h, sc, kind):
+def _arrow(field, shapes, x, y, h, sc, kind, blur=SHARP):
     p = Patch(field, x + 3 * math.cos(h), y + 3 * math.sin(h), 7.0)
     sh = shapes[kind, sc]
     v, x, y, h = p.fit(sh, x, y, h, (.2, .1))
     head = sh.u > 3.7 * sc
     if v < .63 or ncc(p.shape(sh, x, y, h)[head], sh.t[head]) < HEAD - .2:       # a dash, mostly
         return None
-    if v < ncc(p.shape(sh, x, y, h), np.clip((.13 - np.abs(sh.v)) / .1 + .5, 0, 1)) + .02:
+    line = lambda sh: np.clip((.13 - np.abs(sh.v)) / (.1 if blur == SHARP else .3) + .5, 0, 1)
+    if v < ncc(p.shape(sh, x, y, h), line(sh)) + .02:
         return None
     best = {}
     for o in ARROWS:
@@ -285,7 +288,7 @@ def _arrow(field, shapes, x, y, h, sc, kind):
     # the length in small steps
     done = None
     for f in np.arange(-.06, .061, .02):
-        sh = Shape([ARROWS[kind]], scale=max(r[4] + f, .8))
+        sh = Shape([ARROWS[kind]], scale=max(r[4] + f, .8), blur=blur)
         q = p.fit(sh, *r[1:4], (.05, .025))
         if done is None or q[0] > done[0]:
             done = q + (r[4] + f, sh)
@@ -294,13 +297,12 @@ def _arrow(field, shapes, x, y, h, sc, kind):
         return None
     e = p.shape(sh, x, y, a)
     head = sh.u > 3.7 * sc
-    on, off = sh.t > .8, sh.t < .05
+    on, off = sh.t > (.8 if blur == SHARP else .3), sh.t < .05
     color = Patch.at(p, x + sh.u[on] * math.cos(a) - sh.v[on] * math.sin(a), y + sh.u[on] * math.sin(a) + sh.v[on] * math.cos(a), p.k)
     if ncc(e[head], sh.t[head]) < HEAD or np.median(e[on]) - np.median(e[off]) < LEAST:
         return None
     base, level = float(np.median(e[off])), float(np.median(e[on]))
-    line = np.clip((.13 - np.abs(sh.v)) / .1 + .5, 0, 1)
-    if v < ncc(e, line) + .05:                                            # a dash fits as well
+    if v < ncc(e, line(sh)) + .05:                                            # a dash fits as well
         return None
     barb = []
     for q in BARBS[kind]:                                                 # and it has no barbs
@@ -482,6 +484,9 @@ def _row(field, P):
     gap = [float(np.mean(q.at(*(m - n * np.array([[.1], [.2]])).T))) for (q, _, n), m in zip(p, (C[1:] + C[:-1]) / 2)]
     if np.median(gap) > .4 * np.median(paint) or np.median(paint) < 1.5 * LEAST or \
             np.mean(score) < (.86 if len(F) < 4 else .68 if len(F) < 9 else .85):
+        return None
+    # in deep shade the noise of the photo has rows of teeth, too
+    if np.median([np.median(q.raw) for q, _, _ in p]) / 45 < DARK and np.mean(score) < .87:
         return None
     return None if stray > .1 else (C, g * np.column_stack([-D[:, 1], D[:, 0]]), float(np.mean(score)), D, lean)
 
@@ -829,7 +834,7 @@ def _bar(field, a, b, w=BAR):
     t = np.arange(-.6, .61, .05)
     pr = np.median([p.at(m[0] + d[0] * u + n[0] * t, m[1] + d[1] * u + n[1] * t) for u in np.linspace(-.35, .35, 9) * (s[j] - s[i])], 0)
     pr = pr - min(np.median(pr[:4]), np.median(pr[-4:]))
-    return m, d, float(s[j] - s[i]), float((pr.clip(0) / max(level, 1e-3)).clip(0, 1).sum() * .05), r[0], level
+    return m, d, float(s[j] - s[i]), float((pr.clip(0) / max(level, 1e-3)).clip(0, 1).sum() * .05) - field.cv.blur(m[:1], m[1:]), r[0], level
 
 
 def _straight(Q):
@@ -1265,7 +1270,7 @@ def filled(field, axes, known):
                 continue
             s = np.s_[max(v - 12, 0):v + h + 12, max(u - 12, 0):u + w + 12]
             one = (lab[s] == k).astype(np.uint8)
-            P = _outline(one, d[s], q[s], on[s])
+            P = _outline(one, d[s], q[s], on[s], field.cv.blur([x0 + mid[k][0] * PX], [y1 - mid[k][1] * PX]))
             if P is not None:
                 P = np.column_stack([x0 + (P[:, 0] + s[1].start) * PX, y1 - (P[:, 1] + s[0].start) * PX])
                 t = _tied(lab == k, whole, on, d)
@@ -1438,12 +1443,12 @@ def _tied(one, whole, on, d):
     return thin.sum() * PX * PX / .15, float(np.median(d[one])), float(lev), float((d[ring & ~one] < -.09).mean())
 
 
-def _outline(one, d, q, on):
+def _outline(one, d, q, on, blur=0.0):
     """The clean outline (pixels) of the filled area `one`, or None if it is no paint."""
     big = cv2.resize(one * 255, None, fx=4, fy=4, interpolation=cv2.INTER_LINEAR)
     big = (cv2.GaussianBlur(big, (0, 0), 3) > 127).astype(np.uint8)
     half = float(cv2.distanceTransform(big, cv2.DIST_L2, 5).max()) / 4 * PX
-    if not THICK[0] < half < THICK[1]:
+    if not THICK[0] < half - blur / 2 < THICK[1]:
         return None
     C, _ = cv2.findContours(big, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     C = max(C, key=cv2.contourArea)
@@ -1464,6 +1469,55 @@ def _outline(one, d, q, on):
 
 
 # ----------------------------------------------------------------------
+def sane(polys, lines, axes):
+    """The polys without what the lines of the same place show to be something else: a sign gantry over a motorway (the lines run on
+    under it) or a line along the road read as a stop line, a piece of an edge line read as a filled area."""
+    D = []
+    for r in lines:
+        P = np.asarray(r["p"], float)
+        L = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+        s = np.arange(0, L[-1], .25)
+        if r["k"] == "solid" and len(s) > 20:
+            Q = np.column_stack([np.interp(s, L, P[:, i]) for i in (0, 1)])
+            on = np.any([(s >= a) & (s <= b) for a, b in r["on"]], 0)
+            D.append(np.column_stack([Q, np.gradient(Q, axis=0) / .25, np.full(len(s), len(D)), on]))
+    D = np.concatenate(D) if D else np.zeros((0, 6))
+    kd = cKDTree(D[:, :2]) if len(D) else None
+    out = []
+    for p in polys:
+        P = np.asarray(p["p"], float)
+        if p["t"] == "arrow" and kd is not None:             # between two lines no lane fits between: a bar of the hatching there
+            m, d = P.mean(0), np.linalg.svd(P - P.mean(0), full_matrices=False)[2][0]
+            q = D[kd.query_ball_point(m, 3)]
+            q = q[(np.abs((q[:, :2] - m) @ d) < 1) & (q[:, 5] > 0) & (np.abs(q[:, 2:4] @ d) > .8)]
+            v = (q[:, :2] - m) @ np.array([-d[1], d[0]])
+            v = v[np.abs(v) > .45]                           # its own shaft can be read as a line
+            if (v > 0).any() and (v <= 0).any() and v[v > 0].min() - v[v <= 0].max() < 2.2:
+                continue
+        if p["t"] in ("stop", "nose", "hatch"):
+            m, (w, h), _ = cv2.minAreaRect((P - P.mean(0)).astype(np.float32))
+            m, d, L = P.mean(0) + m, np.linalg.svd(P - P.mean(0), full_matrices=False)[2][0], max(w, h)
+            if p["t"] == "stop":
+                near = axes.kd.query_ball_point(m, max(L / 2, 6) + 6)
+                if near and np.abs(axes.T[near] @ d).min() > .75:
+                    continue
+            if kd is not None:
+                n = np.array([-d[1], d[0]])
+                q = D[kd.query_ball_point(m, L / 2 + 5)]
+                u, v, turn = (q[:, :2] - m) @ d, (q[:, :2] - m) @ n, np.abs(q[:, 2:4] @ d)
+                if L > 2.5:
+                    in_ = (np.abs(u) < L / 2 - .6) & (turn < .5) & (q[:, 5] > 0)
+                    through = [k for k in np.unique(q[in_, 4]) if ((q[:, 4] == k) & in_ & (v > 1.5)).any() and ((q[:, 4] == k) & in_ & (v < -1.5)).any()]
+                    if len(through) > 1:
+                        continue
+                if min(w, h) < .75 and L > 1.2:
+                    in_ = (np.abs(u) < L / 2) & (np.abs(v) < .35) & (turn > .97) & (q[:, 5] > 0)
+                    if in_.sum() * .25 > .6 * L:
+                        continue
+        out.append(p)
+    return out
+
+
 KINDS = ["arrow", "row", "triangle", "stop", "hatch", "nose"]
 AREA, ROUND = 500.0, 25.0            # m: the canvas is read in squares of AREA, with ROUND of what lies about them
 
@@ -1478,6 +1532,7 @@ class _View:
         self.lg, self.q = np.array(cv.lg[t]), np.array(cv.q[t])
         color = getattr(cv, "color", None)
         self.color = None if color is None else np.array(color[t])
+        self.soft = np.array(cv.soft[r0 // 10:r1 // 10 + 1, c0 // 10:c1 // 10 + 1]) if hasattr(cv, "soft") else np.zeros((1, 1), np.uint8)
         on = ((axes.X > [self.x0 - 10, self.y0 - 10]) & (axes.X < [self.x1 + 10, self.y1 + 10])).all(1)
         # a road that leaves the square and comes back counts as two
         run = np.flatnonzero(on)
@@ -1486,7 +1541,7 @@ class _View:
         self.name = axes.road[on]
         self.kd = cKDTree(self.X) if len(run) else None
 
-    quality, sample = lp.Canvas.quality, lp.Canvas.sample
+    quality, sample, blur = lp.Canvas.quality, lp.Canvas.sample, lp.Canvas.blur
 
 
 _G = {}

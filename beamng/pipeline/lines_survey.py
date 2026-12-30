@@ -22,6 +22,8 @@ import time
 import zlib
 from multiprocessing import get_context
 
+for _k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS"):       # before numpy: every process has its own core
+    os.environ.setdefault(_k, "1")
 import numpy as np
 
 UNDER = 2.5            # m: asphalt so far under the terrain is a tunnel: the photo shows what lies on top
@@ -181,7 +183,7 @@ def chain(b):
     k = np.flatnonzero((M[:, 0] > x - ROUND) & (M[:, 0] < x + BLOCK + ROUND) & (M[:, 1] > y - ROUND) & (M[:, 1] < y + BLOCK + ROUND))
     R = lc.lines([G["T"][i] for i in k], G["cv"], G["axes"])
     out = []
-    for r in lc.export(R, G["cv"], G["axes"]):
+    for r in lc.export(R, G["cv"], G["axes"], (x - ROUND, y - ROUND, x + BLOCK + ROUND, y + BLOCK + ROUND)):
         P = np.asarray(r["p"], float)
         L = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
         on = []
@@ -256,7 +258,7 @@ def survey(root, zone, box=None, procs=4, keep=None, log=print):
         say(f"{len(lines):,} lines in {len(blocks)} blocks")
         if keep:
             pickle.dump([r for _, R in got for r in R], open(os.path.join(keep, "l.pkl"), "wb"))
-        S = lines_symbols.symbols(cv, T, None, A, procs=procs)
+        S = lines_symbols.sane(lines_symbols.symbols(cv, T, None, A, procs=procs), lines, A)
         # the names of places stand by arrows; ZONA 30 is laid by markings_net, lines_orto keeps it
         W = lines_words.words(cv, None, A, procs, [np.mean(p["p"], 0) for p in S if p["t"] == "arrow"])
         W = [w for w in W if w["s"] not in (*lines_words.ZONES, *lines_words.SPEEDS)]

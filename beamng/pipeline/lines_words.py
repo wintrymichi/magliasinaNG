@@ -16,11 +16,12 @@ from scipy.spatial import cKDTree
 PX = lp.PX
 WORDS = """STOP BUS TAXI ZONA ZONE SCUOLA POSTA LUGANO BELLINZONA LOCARNO CHIASSO MENDRISIO MILANO COMO VARESE AIROLO BIASCA GOTTARDO GOTTHARD
 SAN BERNARDINO PONTE TRESA PURA CASLANO MAGLIASO AGNO BIOGGIO MANNO GRAVESANO BEDANO LAMONE CADEMPINO VEZIA TAVERNE TORRICELLA RIVERA CENERI
-CADENAZZO GIUBIASCO QUARTINO TENERO GORDOLA MINUSIO MURALTO ASCONA LOSONE BRISSAGO CENTRO CITTA NORD SUD PARADISO MELIDE BISSONE MAROGGIA CAPOLAGO
-RANCATE STABIO GAGGIOLO NOVAZZANO BALERNA COLDRERIO MORBIO CASTIONE ARBEDO FAIDO BODIO GIORNICO AMBRI PIOTTA QUINTO CHUR LUZERN ZURICH BASEL
+CADENAZZO GIUBIASCO QUARTINO TENERO GORDOLA MINUSIO MURALTO ASCONA LOSONE BRISSAGO ORSELINA COLLINA DORO CENTRO CITTA NORD SUD PARADISO MELIDE BISSONE MAROGGIA CAPOLAGO
+RANCATE STABIO GAGGIOLO NOVAZZANO BALERNA COLDRERIO MORBIO CASTIONE ARBEDO LUZERN ZURICH BASEL
 ITALIA SVIZZERA AEROPORTO STAZIONE OSPEDALE DOGANA SORENGO MASSAGNO SAVOSA CANOBBIO TESSERETE PREGASSONA VIGANELLO GANDRIA CORNAREDO NOVAGGIO
 CURIO BREGANZONA CADEMARIO CAPRIASCA MUZZANO MONTAGNOLA GENTILINO NORANCO GRANCIA PAZZALLO CARONA MORCOTE FIGINO CAMORINO
-SEMENTINA MONTECARASSO GUDO RIAZZINO MAPPO AVEGNO MAGGIA CENTOVALLI INTRAGNA VERZASCA OLIVONE BLENIO LEVENTINA ACQUAROSSA VACALLO PEDRINATE""".split()
+SEMENTINA MONTECARASSO GUDO RIAZZINO MAPPO AVEGNO MAGGIA CENTOVALLI INTRAGNA VERZASCA VACALLO PEDRINATE""".split()
+# not those of the north (Faido, Bodio, Quinto): the photo of 25 cm shows no letters there, and here they fit the wrong ones
 LETTERS = list(dict.fromkeys(WORDS))
 ZONES, SPEEDS = ("ZONA", "ZONE"), ["30", "20", "50"]      # one counts only beside the other
 STEP = 3.0                                   # m between the places looked at along an axis
@@ -32,9 +33,10 @@ TALL = (38, 42, 46)                          # the same of a number
 SHORT = .3                                   # a short word fits by chance: this over its letters is taken off its agreement
 RELIEF = .07                                 # spread of the brightness under a letter from which it counts whole
 OPEN = .85                                   # share of the block that must lie open to the photo
-FIT, LEAD, HINT, GATE = .65, .03, .62, (.52, .65)            # agreement of a word with the photo, how far the next best must stay behind, first look
+FIT, LEAD, HINT, GATE = .67, .03, .62, (.52, .65)            # agreement of a word with the photo, how far the next best must stay behind, first look
 TURNS = (-6, -4, -2, 0, 2, 4, 6)             # degrees a word may stand off the axis
 ROUGH = (-4, 0, 4), (26, 32)
+DARK, SURE = 3.9, .75                         # log brightness of deep shade, and the agreement a word needs there
 AROUND = 15.0                                # m from an arrow or a stop line to its word
 ROUND = 25.0                                 # m round a word in which the road it belongs to runs
 NEXT = ((-2.4, 0), (-1.9, 0), (1.9, 0), (2.4, 0), (0, -2.9), (0, 2.9), (0, -4.2), (0, 4.2))      # m ahead and right to other words
@@ -269,7 +271,20 @@ def _word(z):
     if s < FIT or lead < LEAD or view(canvas, X, Y, R[w][1], W / 2 + .1, H / 2 + .1)[1].mean() < OPEN:
         return []
     c = colour(canvas, X, Y)                               # 2: orange, road works
+    # deep shade is noise, a coarse photo shows no letters, and between the bars of a yellow crossing stands no word
+    dark = float(np.median(canvas.sample(canvas.lg, *np.array([(X + i * .25, Y + j * .25) for i in range(-4, 5) for j in range(-4, 5)]).T))) / 45 < DARK
+    if dark and s < SURE or canvas.blur([X], [Y]) or c == 0 and yellow(canvas, X, Y) > .08:
+        return []
     return [(s, lead, w, X, Y, R[w][1], W, H, c == 1)] if c < 2 else []
+
+
+def yellow(canvas, x, y, r=22):
+    """The share of yellow within r pixels of (x, y)."""
+    c = getattr(canvas, "color", None)
+    if c is None:
+        return 0.0
+    i, j = int((x - canvas.x0) / PX), int((canvas.y1 - y) / PX)
+    return float((np.asarray(c[max(j - r, 0):j + r + 1, max(i - r, 0):i + r + 1]) == 1).mean())
 
 
 def colour(canvas, x, y):
