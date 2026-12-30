@@ -1,0 +1,5 @@
+.godot/
+zones/
+common/
+*.pck
+override.cfg

@@ -1,0 +1,119 @@
+# Exported package format (version 1)
+
+The contract between `godot/export/` (Python, writes it) and `godot/game/` (reads it). Change it here first and
+raise `format` when a reader of the old version would break.
+
+The exporter writes one plain folder per zone. `godot/game/tools/build_pack.gd` (Godot `--headless`) turns that
+folder into Godot resources and one `<zone>.pck`. Python never writes Godot files, the game never reads BeamNG files.
+
+```
+<zone>/
+  manifest.json
+  materials.json
+  origins.json              {"textures/<file>" or "mesh/<id>.tdm": where it comes from}
+  textures/<name>.(png|jpg|webp)
+  terrain/<cx>_<cy>.bin
+  tiles/<cx>_<cy>.json
+  mesh/<mesh id>.tdm
+  col/c_<i>_<j>.bin          BeamNG's collision cell files, byte for byte
+```
+
+## Axes and positions
+
+- Everything is in **Godot axes, metres**: `godot = (x, z, -y)` of the BeamNG vector, already applied by the exporter to
+  positions, vertices and normals. The one exception is `col/`, which stays as BeamNG has it; the game converts it.
+- Rotations are the object's local-to-world quaternion `[x, y, z, w]` in Godot axes. From a true local-to-world BeamNG
+  quaternion it is `[x, z, -y, w]`. The `q` of the level's tile files is the **conjugate**: undo that first.
+- Tile `(cx, cy)` is BeamNG's 384 m tile. Its anchor is its **south-west corner at height 0** (BeamNG z = 0, so y is the
+  altitude). In BeamNG coordinates: `origin + 384 * (cx, cy)`, with `origin` from the manifest.
+- Every position in a tile file is **relative to its tile's anchor**. x grows east; z is negative going north
+  (0 to -384 inside the tile). No global coordinate is stored anywhere: at Airolo it would not fit a float.
+- Vertices are relative to their object. A shape whose vertices lie far from its origin must be re-centred by the exporter.
+
+## manifest.json
+
+```json
+{"format": 1, "zone": "ti_0_0", "map_version": "...", "commit": "...", "exporter": "...",
+ "origin": [-7230.0, -4731.0], "tile_m": 384.0, "square": 1.5, "tile_samples": 256,
+ "z0": 150.0, "max_height": 3500.0,
+ "layers": [{"name": "Grass", "material": "ter_grass", "ground": "GRASS"}],
+ "ground_types": ["default", "ASPHALT"], "col_cell_m": 64.0,
+ "tiles": {"12_8": {"terrain": "<sha256>", "objects": "<sha256>", "src": "<sha256>"}},
+ "meshes": {"<mesh id>": "<sha256>"}, "materials": "<sha256>", "col": {"c_1_2": "<sha256>"},
+ "spawns": [{"name": "Magliaso", "tile": [12, 8], "p": [100.0, 285.0, -40.0], "yaw": 1.57}]}
+```
+
+`yaw` is the rotation about +Y in radians; 0 looks along -Z (north). Hashes are of the exported file (`src`: of the
+sources that made it).
+
+## terrain/<cx>_<cy>.bin
+
+Little endian: `257 x 257` uint16 heights, then `256 x 256` uint8 layers. Rows from the **south**, west to east in a row.
+The 257th row and column repeat the neighbour's first ones, so tiles close without a seam. Where the neighbour is not
+in the package, its real samples are still written if the source has them, otherwise the last sample is repeated.
+Altitude = `z0 + h / 65535 * max_height`. The layer belongs to the square to the north-east of the sample; 255 = hole.
+
+## tiles/<cx>_<cy>.json
+
+```json
+{"objects": [{"id": "...", "mesh": "...", "p": [0, 0, 0], "q": [0, 0, 0, 1], "s": [1, 1, 1],
+              "group": "buildings", "radius": 6, "editable": true}],
+ "instances": [{"mesh": "...", "group": "forest", "radius": 4, "ids": ["..."],
+                "xf": [[x, y, z, qx, qy, qz, qw, scale]]}]}
+```
+
+`"solid": true` on an object: it is not in the `col/` cells and collides with its own finest mesh (houses added by an
+edit). `"lights"` (street lamps: p, q, range, angle, color, lumens) is written and not read yet.
+`q` and `s` may be left out (identity). `radius` is BeamNG's, in tiles. `instances` is for whatever repeats (trees, rails,
+lamps): one `MultiMesh` each. `id` is the stable identifier defined by `shared/`.
+
+The group `cover` (verge grass, radius 1, no `ids`) is drawn only to about 60 m and without shadows.
+
+## mesh/<mesh id>.tdm
+
+`"TDM1"`, uint32 length of the JSON header, the header (UTF-8, padded with spaces so that the data starts at a multiple of 4),
+then the raw data. Offsets are bytes from the start of the data.
+
+```json
+{"lods": [{"end_m": 150.0, "surfaces": [
+   {"material": "...", "verts": 1200, "indices": 3600,
+    "pos": 0, "normal": 14400, "uv": 28800, "uv2": 38400, "color": null, "index": 48000}]}]}
+```
+
+`pos` and `normal` float32 x 3, `uv` and `uv2` float32 x 2, `color` uint8 x 4 (RGBA, sRGB), `index` uint32.
+`uv2`, `color` and `normal` may be null. Finest level first; `end_m` is the distance where the level stops being drawn
+(0 = no limit). Triangles are **clockwise seen from outside** (as `ArrayMesh` wants and as `.cdae` has them) and UVs have
+V = 0 at the top of the image. The game does not flip anything.
+
+## materials.json
+
+```json
+{"<material>": {"color": [1, 1, 1, 1], "albedo": "textures/x.png", "normal": null, "orm": null,
+                "roughness": 0.9, "metallic": 0.0, "alpha": "opaque", "cutoff": 0.5, "two_sided": false,
+                "vertex_color": false, "uv_scale": [1, 1], "world_m": null, "decal_order": 0,
+                "ground": "ASPHALT", "licence": "...", "source": "..."}}
+```
+
+`color` is sRGB and multiplies the texture. `alpha` is `opaque`, `scissor` or `blend`. Normal maps are OpenGL (green up).
+`world_m` is the size in metres of one repeat when the texture is laid from above in the ground plane (terrain layers).
+`decal_order` above 0 is for paint lying on another surface: higher draws over lower. Two
+see-through materials that can lie over each other must not have the same number, or their order changes while driving. `licence` and `source` are
+required: the pack builder refuses a material without them, or one that comes from the game's folders. The complete check
+is `shared/assets/check.py`, which reads `origins.json`.
+
+## col/c_<i>_<j>.bin
+
+Copied as they are (`beamng/ticino/collision.py`: `TCC1`, `TCC2`): centimetres from the 64 m cell's corner, BeamNG axes,
+clockwise. The ground type indexes `ground_types`.
+
+## The far view: `far` in manifest.json
+
+```json
+"far": {"ground": {"0": ["12_8"], "2": ["3_2"], "5": ["0_0"]}, "trees": {"0": [], "2": []}, "houses": {"0": [], "2": []}}
+```
+
+What is drawn beyond the real tiles. A cell `i_j` of level k covers `2^k x 2^k` tiles from tile `(i, j) * 2^k`; its mesh is
+`mesh/far.<kind>.<k>.<i>_<j>.tdm` (one detail level, vertex colours, no collision), relative to the south-west corner at
+height 0 of its first tile. A level is split into the next finer one that exists while it is near (`world/far_view.gd`).
+Level 0 gives way to the real terrain within 10 tiles, to the real woods within 4 and the real houses within 6. A cell
+may be in several packages (the first one mounted is used) or all in one package without `tiles`.

@@ -1,0 +1,203 @@
+class_name Game
+extends Node3D
+## Puts the map, the car, the camera and the panels together.
+##
+## Command line (after --): --spawn=<part of the name>  --packages=<folder>  --shot=<png> (one picture, then quits)
+
+var world := TicinoWorld.new()
+var car := Car.new()
+var body := CarBody.new()
+var camera := ChaseCamera.new()
+var solids: NearSolids
+var car_sound: CarSound
+var world_sound: WorldSound
+var hud: Hud
+var testing := false                    # the inputs come from a test
+var menu: ControlsMenu
+var _before := Transform3D.IDENTITY      # of the car, one physics step ago
+var _now := Transform3D.IDENTITY
+var _safe := {}                          # the last good place: tile, local position, yaw
+var _safe_in := 0.0
+var _jump := 0                           # counts the jumps
+var _moving := false                     # during a jump
+
+signal ready_to_drive
+
+
+static func option(name: String, fallback := "") -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--%s=" % name):
+			return a.get_slice("=", 1)
+	return fallback
+
+
+func _ready() -> void:
+	add_child(GameSky.make())
+	add_child(world)
+	add_child(car)
+	solids = NearSolids.new(world, car)
+	add_child(solids)
+	car_sound = CarSound.new(car)
+	car_sound.ground_of = world.ground_name
+	body.add_child(car_sound)
+	world_sound = WorldSound.new(world, solids)
+	add_child(world_sound)
+	add_child(Rumble.new(car))
+	add_child(body)
+	add_child(camera)
+	camera.make_current()
+	hud = Hud.new()
+	add_child(hud)
+	menu = ControlsMenu.new()
+	add_child(menu)
+	menu.jump.connect(jump_to)
+	car.ground_of = world.ground_name
+	WorldOrigin.shifted.connect(_on_shifted)
+	process_physics_priority = -10           # the origin moves before the car's step
+	var dirs := PackedStringArray([OS.get_executable_path().get_base_dir().path_join("zones"), "user://zones",
+			"res://zones"])
+	if option("packages") != "":
+		dirs = [option("packages")]
+	if world.index.load_from(dirs) == 0:
+		hud.message("Nessuna zona trovata: metti i file .pck nella cartella zones accanto al gioco.")
+		car.freeze = true
+		return
+	menu.set_spawns(world.index.spawns)
+	jump_to.call_deferred(_find_spawn(option("spawn", "magliaso_paese")))
+	if option("shot") != "":
+		await ready_to_drive
+		await world.load_now(1e9)
+		for i in 5:
+			await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(option("shot"))
+		get_tree().quit()
+
+
+func _find_spawn(part: String) -> Dictionary:
+	for s in world.index.spawns:
+		if part.to_lower() in str(s.name).to_lower():
+			return s
+	return world.index.spawns[0]
+
+
+## Loads what is round the place and puts the car there.
+func jump_to(place: Dictionary) -> void:
+	_jump += 1
+	var mine := _jump
+	world.clear()
+	WorldOrigin.reset(place.tile)
+	world.focus = place.p
+	world.velocity = Vector3.ZERO
+	_moving = true
+	car.freeze = true
+	await world.load_now()
+	# the physics server has the new ground from the next step on
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if mine != _jump:
+		return                              # another jump began meanwhile
+	var at: Vector3 = place.p
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, 3, 0), at - Vector3(0, 30, 0), 1, [car.get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit:
+		at = hit.position + Vector3(0, 0.05, 0)
+	car.place(at, place.yaw)
+	_now = Transform3D(Basis(Vector3.UP, place.yaw), at)
+	_before = _now
+	_safe = {"tile": WorldOrigin.tile_at(at), "p": WorldOrigin.local_at(at), "yaw": place.yaw}
+	camera.snap(_now)
+	_moving = false
+	car_sound.start()
+	ready_to_drive.emit()
+
+
+func _on_shifted(delta: Vector3) -> void:
+	car.shift(delta)
+	_before.origin += delta
+	_now.origin += delta
+
+
+func _physics_process(dt: float) -> void:
+	_before = _now
+	_now = car.global_transform
+	if _moving:
+		return
+	WorldOrigin.follow(_now.origin)
+	# no ground there yet: wait for it instead of falling through
+	car.freeze = not world.ready_at(car.global_position) or menu.visible
+	if car.freeze:
+		return
+	_remember(dt)
+	var t := WorldOrigin.tile_at(_now.origin)
+	if not world.index.tiles.has(t) and not _safe.is_empty():
+		hud.message("Qui finisce la mappa installata.")
+		_safe.yaw += PI
+		jump_to(_safe)
+	elif _now.origin.y < world.lowest_at(_now.origin) - 40.0:
+		hud.message("Sei caduto sotto il terreno: segnala il punto, tile %s." % t)
+		jump_to(_safe)
+
+
+func _remember(dt: float) -> void:
+	_safe_in -= dt
+	var up := car.global_basis.y.y
+	if _safe_in <= 0.0 and up > 0.9 and car.wheels.all(func(w: Tyre) -> bool: return w.contact):
+		_safe_in = 1.0
+		var p := car.global_position
+		_safe = {"tile": WorldOrigin.tile_at(p), "p": WorldOrigin.local_at(p), "yaw": car.global_rotation.y}
+
+
+func _process(dt: float) -> void:
+	# drawn between the last two physics steps, so any frame rate looks smooth
+	var t := _before.interpolate_with(_now, Engine.get_physics_interpolation_fraction())
+	body.global_transform = t
+	body.pose(car)
+	camera.follow(t, car.linear_velocity, dt, Input.is_action_pressed("look_back"), get_world_3d().direct_space_state,
+			car.get_rid())
+	if not _moving:
+		world.focus = _now.origin
+	world.velocity = car.linear_velocity
+	hud.update(car, world)
+	Sound.hush(_moving or menu.visible)
+	Sound.place(1.0 if camera.mode == 2 else 0.0, world_sound.update(camera.global_position, car.linear_velocity.length(), dt), dt)
+	if not testing:
+		car.gas = Input.get_action_strength("gas")
+		car.brake = Input.get_action_strength("brake")
+		car.handbrake = Input.get_action_strength("handbrake")
+		var s := Input.get_action_strength("right") - Input.get_action_strength("left")
+		car_sound.horn(Input.is_action_pressed("horn"))
+		car_sound.handbrake(car.handbrake > 0.5)
+		car.steer = signf(s) * pow(absf(s), 1.4)      # finer near the middle of a stick
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed("menu"):
+		menu.toggle()
+	elif menu.visible:
+		return
+	elif e.is_action_pressed("camera"):
+		camera.mode = (camera.mode + 1) % 3
+		hud.message(ChaseCamera.NAMES[camera.mode])
+	elif e.is_action_pressed("reset") and _safe:
+		jump_to(_safe)
+	elif e.is_action_pressed("gearbox"):
+		car.engine.automatic = not car.engine.automatic
+		hud.message("Cambio automatico" if car.engine.automatic else "Cambio manuale")
+	elif e.is_action_pressed("shift_up"):
+		car.engine.shift_by(1, car.shaft())
+	elif e.is_action_pressed("shift_down"):
+		if not car.engine.shift_by(-1, car.shaft()) and car.engine.gear > 1:
+			hud.message("Troppo veloce per quella marcia")
+	elif e.is_action_pressed("assists"):
+		car.assists = not car.assists
+		hud.message("Aiuti alla guida: " + ("ABS, trazione e stabilità" if car.assists else "spenti"))
+	elif e.is_action_pressed("next_car"):
+		next_car()
+
+
+func next_car() -> void:
+	var all := CarSpec.all()
+	var i := all.find_custom(func(s: CarSpec) -> bool: return s.name == car.spec.name)
+	car.fit(all[(i + 1) % all.size()])
+	body.repaint(car.spec.paint)
+	hud.message(car.spec.name)

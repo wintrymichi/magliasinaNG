@@ -1,0 +1,56 @@
+# Ticino Drive, the Godot game
+
+A driving game on the Ticino map of this repository. It reads zone packages made from the BeamNG level
+(`godot/export/` writes them, [`../FORMAT.md`](../FORMAT.md) is the format); nothing of BeamNG is in here.
+
+**Godot 4.8-stable, pinned.** Forward+, Jolt, GDScript. Move to a 4.8.x fix release when one comes out, on purpose and
+after the tests below.
+
+## Use
+
+```
+# an exported zone folder -> res://zones/<zone>/ (for the editor) and <out>/<zone>.pck; only what changed is made again
+godot --headless --path godot/game --script res://tools/build_pack.gd -- <zone folder> [<out folder>]
+
+# play: the .pck files in a folder `zones` beside the game, in user://zones or given by hand
+godot --path godot/game -- --packages=<folder> --spawn=magliaso --diag=1
+
+# a build for Windows (export templates of 4.8-stable installed); put the .pck files in `zones` beside it
+godot --headless --path godot/game --export-release Windows <folder>/TicinoDrive.exe
+```
+
+Esc: menu with the places and the controls (each can be changed; kept in `user://controls.cfg`). F3: diagnostics. V changes the car, T turns the driving aids
+off, H is the horn. `--mute=1` and `--rumble=0`: no sound and no vibration (tests on a player's PC).
+
+## Parts
+
+| File | What it does |
+|---|---|
+| `world/world_origin.gd` | Floating origin: positions are a whole tile (384 m) plus a local rest; the scene moves by whole tiles |
+| `world/world.gd` | Streaming: workers load and put together, the main thread adds nearest first with a time limit a frame |
+| `world/terrain_mesh.gd`, `shaders/terrain.gdshader` | Terrain: six flat grids shared by all tiles, heights from a texture, edges that match the coarser neighbour. Collision: height field, triangles where there are holes |
+| `world/col_cell.gd` | Reads BeamNG's collision cells (`TCC1`, `TCC2`), one body per ground type |
+| `shaders/world*` | Everything else: our own shaders, because loading `StandardMaterial3D` on threads can hang |
+| `car/` | Ray suspension with six rays a wheel, brush tyres with a relaxation length, small bumps by ground type, engine with turbo lag, clutch, gearbox, stability control, gamepad vibration (`rumble.gd`), the model (made in code, CC0). The numbers of the three cars are in `car_spec.gd` |
+| `world/near_solids.gd` | Collision of trees, lamps, rails and rocks round the car; bins, chairs and the like can be thrown about |
+| `audio/sound.gd` | Autoload `Sound`: volumes (kept in `user://sound.cfg`), buses, menu sounds, `Sound.hour` (birds or crickets) |
+| `audio/car_sound.gd`, `audio/world_sound.gd` | What is heard of the car, and round it: woods, towns, water, mountains, tunnels, from what the map has loaded |
+| `audio/make_sounds.py` | Makes every sound file (needs numpy and ffmpeg); no recording is used |
+| `tools/pack_textures.gd` | The textures all zones share, in packs of their own (`build_pack.gd --textures-apart`) |
+| `tools/build_pack.gd` | Exported zone to Godot resources and `.pck`; stops at a material without a licence or from BeamNG |
+| `tools/make_synth.py` | A small made-up zone, to work without the map |
+
+## Tests
+
+```
+godot --headless --fixed-fps 120 --path godot/game --script res://tests/flat_test.gd -- --car=0      # a car (0, 1, 2) on a plane
+godot --headless --fixed-fps 120 --path godot/game res://tests/drive_test.tscn -- --packages=<f>     # drives by itself
+godot --headless --fixed-fps 60 --path godot/game res://tests/solids_test.tscn -- --packages=<f>     # tree, lamp, bin
+godot --headless --path godot/game res://tests/sound_test.tscn -- --car=0 --out=<wav>                # records a drive, 32 s
+godot --headless --path godot/game res://tests/around_test.tscn -- --packages=<f>                    # what the ambience finds
+xvfb-run godot --path godot/game res://tests/jump_test.tscn -- --packages=<f>                        # loading never hangs
+godot --headless --fixed-fps 60 --path godot/game res://tests/far_test.tscn -- --packages=<f>        # no holes in the far view
+godot --headless --path godot/game res://tests/menu_test.tscn -- --packages=<f>                      # the controls
+xvfb-run godot --path godot/game res://tests/flicker.tscn -- --packages=<f> --step=0.002                # pixels that flicker; --order
+xvfb-run godot --path godot/game res://tests/shots.tscn -- --packages=<f> --spawn=magliaso --tag=x   # pictures
+```
