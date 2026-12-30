@@ -101,6 +101,8 @@ namespace MagliasinaLauncher.Core
             return Towns.Where(t => keys.Contains(t.Key, StringComparer.OrdinalIgnoreCase)).ToList();
         }
 
+        internal static string Zone(int column, int row) => "ti_" + N(column) + "_" + N(row);
+
         static string N(int v) => v < 0 ? "m" + -v : v.ToString();
 
         /// <summary>The zones of a choice that the release has, or null for everything. Each town comes with the zones round
@@ -121,7 +123,7 @@ namespace MagliasinaLauncher.Core
             var zones = new HashSet<string>();
             foreach (var at in t.At)
                 for (int c = -1; c <= 1; c++)
-                    for (int w = -1; w <= 1; w++) zones.Add("ti_" + N(at[0] + c) + "_" + N(at[1] + w));
+                    for (int w = -1; w <= 1; w++) zones.Add(Zone(at[0] + c, at[1] + w));
             return zones;
         }
 

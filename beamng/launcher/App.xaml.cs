@@ -25,6 +25,7 @@ namespace MagliasinaLauncher
     /// MagliasinaNG.exe --ticino-tab on|off             shows or hides the Ticino on this PC (Settings.TicinoHidden), then exits
     /// MagliasinaNG.exe --ticino-play                   the Ticino with its mods on, as the tab's Play (launcher.yml)
     /// MagliasinaNG.exe --ticino-watch &lt;pid&gt;            waits for that game to end, turns the Ticino mods off (TicinoMods.cs)
+    /// MagliasinaNG.exe --ticino-spawn &lt;id&gt;|default    where the Ticino starts, as the box beside Play (launcher.yml)
     /// MagliasinaNG.exe --ticino-off                    the Ticino mods off, as at every start (launcher.yml)
     /// MagliasinaNG.exe --perf-sync | --perf-off        the performance data: the mod in place and what waits sent; the no (launcher.yml)
     /// MagliasinaNG.exe --fast-play                     the map with the other mods off, as «Play» with fast start (launcher.yml)
@@ -74,13 +75,21 @@ namespace MagliasinaLauncher
                 return;
             }
 
-            if (args.Contains("--ticino-play") || args.Contains("--ticino-off") || Arg("--ticino-watch") != null)
+            if (args.Contains("--ticino-play") || args.Contains("--ticino-off") || Arg("--ticino-watch") != null || Arg("--ticino-spawn") != null)
             {
                 int code = 0;
                 try
                 {
                     string user = BeamNG.FindUserFolder(settings, BeamNG.FindGame(settings));
                     if (Arg("--ticino-watch") is string pid) TicinoMods.Watch(user, int.Parse(pid));
+                    else if (Arg("--ticino-spawn") is string at)
+                    {
+                        settings.TicinoSpawn = at == "default" ? null : at;
+                        settings.Save();
+                        var list = TicinoSpawns.Read(Ticino.Places(user, settings.TicinoFolder));
+                        Log.Write($"ticino start: {list.Pick(at)?.Id ?? "none"} = {list.Pick(at)?.Label}");
+                        TicinoSpawns.Apply(user, list, at);
+                    }
                     else if (args.Contains("--ticino-play")) TicinoMods.Play(user);
                     else TicinoMods.Off(user);
                 }

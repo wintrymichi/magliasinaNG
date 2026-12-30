@@ -85,6 +85,8 @@ namespace MagliasinaLauncher.Core
 
         /// <summary>Where «Play» puts the car: a spawn point of the level (objectname), null = the level's own default.</summary>
         public string Spawn { get; set; }
+        /// <summary>The same for the Ticino (Core/TicinoSpawns.cs), null = Lugano, the level's own.</summary>
+        public string TicinoSpawn { get; set; }
 
         // the time trial leaderboards (Core/Leaderboard.cs): off until the player turns them on with a nickname
         public bool BoardSend { get; set; }

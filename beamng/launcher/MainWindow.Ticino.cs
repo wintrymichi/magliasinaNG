@@ -121,6 +121,7 @@ namespace MagliasinaLauncher
             bool installed = TicinoMods.Installed(user);
             TicinoRemoveLink.Visibility = installed && !ticinoBusy ? Visibility.Visible : Visibility.Collapsed;
             TicinoUpdateLink.Visibility = Visibility.Collapsed;
+            TicinoSpawnPanel.Visibility = Visibility.Collapsed;
             TicinoPrimary.IsEnabled = !ticinoBusy;
             TicinoFolderLink.IsEnabled = !ticinoBusy;
             TicinoProgressPanel.Visibility = ticinoStop != null ? Visibility.Visible : Visibility.Collapsed;
@@ -164,6 +165,9 @@ namespace MagliasinaLauncher
                 if (r == null && has != null && has != s.TicinoChannel) TicinoSetState(T.F("state.other", T.Get(has)), "Grey");
                 else TicinoSetState(T.Get("state.ok"), "Green");
                 TicinoPrimary.Content = T.Get("btn.play");
+                TicinoSpawnLabel.Text = T.Get("spawn.label");
+                TicinoSpawnPanel.Visibility = TicinoSpawnBox.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                _ = LoadTicinoSpawns();
                 TicinoUpdateLink.Visibility = r != null ? Visibility.Visible : Visibility.Collapsed;
                 if (ticinoChoose && missing > 0) TicinoUpdateText.Text = T.F("ticino.towns.get", T.Size(missing));
             }
@@ -182,6 +186,55 @@ namespace MagliasinaLauncher
                 TicinoPrimary.Content = T.Get(retry ? "retry" : "btn.install");
                 TicinoPrimary.IsEnabled = r != null || retry;
             }
+        }
+
+        TicinoSpawns.List ticinoSpawns = new TicinoSpawns.List();
+        string ticinoSpawnsKey;
+        Task ticinoSpawnsRead = Task.CompletedTask;
+
+        /// <summary>The start places of the installed Ticino, read in the background once per base, zones and language.</summary>
+        Task LoadTicinoSpawns()
+        {
+            var places = Ticino.Places(user, s.TicinoFolder);
+            string key = TicinoSpawns.Key(places) + "|" + T.Lang;
+            if (key != ticinoSpawnsKey)
+            {
+                ticinoSpawnsKey = key;
+                ticinoSpawnsRead = ReadTicinoSpawns(places, key);
+            }
+            return ticinoSpawnsRead;
+        }
+
+        async Task ReadTicinoSpawns(string[] places, string key)
+        {
+            var list = await Task.Run(() => TicinoSpawns.Read(places));
+            if (key != ticinoSpawnsKey) return;
+            ticinoSpawns = list;
+            var chosen = list.Pick(s.TicinoSpawn);
+            settingUp = true;
+            TicinoSpawnBox.Items.Clear();
+            void Add(string title, System.Collections.Generic.List<SpawnPoint> some)
+            {
+                if (some.Count == 0) return;
+                TicinoSpawnBox.Items.Add(new ComboBoxItem { Content = T.Get(title), IsEnabled = false, FontWeight = FontWeights.SemiBold });
+                foreach (var p in some)
+                {
+                    var it = new ComboBoxItem { Content = p.Id == list.Default ? T.F("spawn.default", p.Label) : p.Label, Tag = p.Id };
+                    TicinoSpawnBox.Items.Add(it);
+                    if (p == chosen) TicinoSpawnBox.SelectedItem = it;
+                }
+            }
+            Add("spawn.sights", list.Sights);
+            Add("spawn.villages", list.Villages);
+            settingUp = false;
+            if (TicinoShown) RenderTicino();
+        }
+
+        void TicinoSpawn_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (settingUp || !(TicinoSpawnBox.SelectedItem is ComboBoxItem it) || !(it.Tag is string id)) return;
+            s.TicinoSpawn = id == ticinoSpawns.Default ? null : id;
+            s.Save();
         }
 
         /// <summary>The zones to download, null for everything (nothing chosen, or an installer that cannot choose).</summary>
@@ -277,7 +330,8 @@ namespace MagliasinaLauncher
                 BeamMP.ClearJoinRequest(user);
                 Perf.Started(s, user, "ticino");
                 FastStart.RestoreIfIdle();
-                if (race != null) Spawns.Apply(user, race.Spawn, "ticino"); else TicinoRaces.ForgetStart(user);
+                if (race != null) Spawns.Apply(user, race.Spawn, "ticino");
+                else { await LoadTicinoSpawns(); TicinoSpawns.Apply(user, ticinoSpawns, s.TicinoSpawn); }
                 var start = TicinoMods.Play(user);     // its mods on, and off again when the game ends
                 s.GameStartedAt = DateTime.UtcNow;
                 s.Save();
