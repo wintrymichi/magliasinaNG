@@ -14,6 +14,7 @@ var night_lights := NightLights.new()
 var _lamp := OmniLight3D.new()       # lights the car at night while it is being chosen in the menu
 var solids: NearSolids
 var car_sound: CarSound
+var damage: CarDamage
 var world_sound: WorldSound
 var ray_tracing: RayTracing              # only while it is switched on and the card can do it
 var hud: Hud
@@ -50,6 +51,10 @@ func _ready() -> void:
 	car_sound = CarSound.new(car)
 	car_sound.ground_of = world.ground_name
 	body.add_child(car_sound)
+	damage = CarDamage.new(car, body, car_sound)
+	add_child(damage)
+	damage.set_mode(Driving.get_option("damage"))
+	damage.spoilt.connect(func() -> void: hud.message("Auto danneggiata: %s la ripara" % Controls.label(Controls.codes("reset")[0])))
 	world_sound = WorldSound.new(world, solids)
 	add_child(world_sound)
 	add_child(Rumble.new(car))
@@ -80,7 +85,10 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	car.ground_of = world.ground_name
 	Driving.apply(car)
-	Driving.changed.connect(func(_key: String) -> void: Driving.apply(car))
+	Driving.changed.connect(func(key: String) -> void:
+		Driving.apply(car)
+		if key == "damage":
+			damage.set_mode(Driving.get_option("damage")))
 	WorldOrigin.shifted.connect(_on_shifted)
 	process_physics_priority = -10           # the origin moves before the car's step
 	var dirs := PackedStringArray([OS.get_executable_path().get_base_dir().path_join("zones"), "user://zones",
@@ -252,6 +260,7 @@ func _process(dt: float) -> void:
 	var t := _before.interpolate_with(_now, Engine.get_physics_interpolation_fraction())
 	body.global_transform = t
 	body.pose(car)
+	damage.update(dt)
 	hud.visible = not menu.visible
 	_lamp.light_energy = daylight.night * 0.6
 	_lamp.visible = menu.shows_car() and daylight.night > 0.0
@@ -342,6 +351,7 @@ func use_car(s: CarSpec, paint: Color) -> void:
 		if body.has_method("fit"):           # a body of its own for each car
 			body.call("fit", s)
 			camera.eyes = body.eyes()
+		damage.bind()
 	body.repaint(paint)
 	menu.cars.show_car(s, paint)
 	if get_tree().current_scene == self:

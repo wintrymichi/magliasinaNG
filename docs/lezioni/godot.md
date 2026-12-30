@@ -147,6 +147,13 @@
   with a pedal it has 50 Nm at most.
 - Letting firing-order's engine stop (`hold(0, 0, true)`) makes a blow of up to 0.98 in its last turns: it is faded out.
 - `car.speed` is of the last physics step: after setting `linear_velocity` in a test, wait two steps before reading it.
+- Damage (30.12.2026): the body bends in the shader and not in the mesh, so a blow costs 0.5 ms and 0.1 ms a frame while the
+  cage swings (measured in the cloud), with any model. `BaseMaterial3D.get_shader_rid` is not open to scripts, so a standard
+  material cannot be extended: `CarCage.bend` copies its values to our own shader. A value it does not copy is lost.
+- An `ImageTexture3D` that was never made is 1 wide, not 0: the test for 0 never made ours, and the car looked crumpled.
+- Particles that are not born yet have the scale 0; with `BILLBOARD_PARTICLES` they are drawn at full size, black, unless the
+  material has `billboard_keep_scale`.
+- The contact impulses of one wall add up to more than the car's change of speed: damage goes by the change of speed.
 - firing-order has a level control like a recorder's: do not make its volume follow the revs a second time.
 - Wikimedia Commons answers 429 after a few quick downloads: `fetch.py` waits 25 s between files and respects Retry-After.
 - Every loop file has 0.1 s of its end before its start, and Godot loops from there (`loop_offset`), away from the unsettled first
