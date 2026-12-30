@@ -102,7 +102,8 @@ class Axes:
     def place(self, t):
         """(road or -1, cosine to it, s and offset of the first and the last point) of the polyline t."""
         m = t[len(t) // 2]
-        d = t[-1] - t[0]
+        k = max(len(t) // 8, 1)
+        d = t[min(len(t) // 2 + k, len(t) - 1)] - t[max(len(t) // 2 - k, 0)]          # a curve: its direction in the middle
         d = d / max(np.hypot(*d), 1e-9)
         i = np.array(self.kd.query_ball_point(m, 11.0), int)
         if not len(i):
@@ -127,12 +128,30 @@ def join(T, F, open_road):
     E, D = (np.concatenate(v) for v in zip(*[ends(t) for t in T]))
     L = np.array([np.hypot(*np.diff(t, axis=0).T).sum() for t in T])
     cand = []
+
+    def bend(a, b, i, j, g):
+        """How well (m) the dashes i and j lie on one arc of a tight bend or a roundabout, or None."""
+        p, q = F[i], F[j]
+        if not (2 < g < 10 and 1.2 < min(L[i], L[j]) and max(L[i], L[j]) < 4.8 and min(p["along"], q["along"]) > .94 and abs(p["w"] - q["w"]) < .08):
+            return None
+        if p["road"] == q["road"] >= 0 and abs(p["st"][2 * (a % 2) + 1] - q["st"][2 * (b % 2) + 1]) > 1.2:       # the kerb inside the bend
+            return None
+        v = E[b] - E[a]
+        turn = lambda u, w: math.atan2(u[0] * w[1] - u[1] * w[0], u @ w)
+        x, y = turn(D[a], v), turn(v, -D[b])
+        if max(abs(x), abs(y)) > .62 or abs(x - y) > .17 or abs(x + y) / (g + 2) > .13:
+            return None
+        return abs(x - y) * g / 2
     for a, b in cKDTree(E).query_pairs(HIDDEN, output_type="ndarray"):
         i, j = a // 2, b // 2
         if i == j or F[i]["yellow"] != F[j]["yellow"]:
             continue
         v = E[b] - E[a]
         g = float(np.hypot(*v))
+        arc = bend(a, b, i, j, g)
+        if arc is not None:
+            cand.append((g + 14 * arc, a, b))
+            continue
         if -(D[a] @ D[b]) < math.cos(math.radians(min(4 + 1.6 * g, 22))):
             continue
         m = D[a] - D[b]
@@ -145,7 +164,10 @@ def join(T, F, open_road):
         if v @ m < -.6 or abs(F[i]["w"] - F[j]["w"]) > (.32 if near else .16):
             continue
         if F[i]["road"] == F[j]["road"] >= 0 and min(F[i]["along"], F[j]["along"]) > .985:      # beside the same road: along it
-            lat = min(lat, abs(F[i]["st"][2 * (a % 2) + 1] - F[j]["st"][2 * (b % 2) + 1]))
+            beside = abs(F[i]["st"][2 * (a % 2) + 1] - F[j]["st"][2 * (b % 2) + 1])
+            if beside > .6 + .04 * g:                      # straight on, but the road bends: that is its kerb
+                continue
+            lat = min(lat, beside)
         if lat > .12 + .016 * g * (1.5 if short < 1.5 else 1):
             continue
         if g > GAP or g > 3.2 * max(short, 1.0) + 1:
@@ -429,6 +451,8 @@ def pieces_of(traces, axes):
     for g, (w, warm, red, top, thing) in traces:
         g = trim(g)
         L = float(np.hypot(*np.diff(g[:, :2], axis=0).T).sum())
+        if warm < -.22 and top < .3:                          # the blue lines of a parking zone
+            continue
         if thing > .35 or L < .5 or w > .75 or top < .07:
             continue
         f, stray = smooth(g[:, :2])
@@ -446,7 +470,29 @@ def pieces_of(traces, axes):
         F.append({"road": road, "along": al, "st": st, "w": w, "yellow": warm > .13 and not lp.is_orange(warm, red),
                   "orange": bool(lp.is_orange(warm, red)),
                   "c": c, "L": L})
-    return T, F
+    strokes = _letters(T, F)
+    return tuple([v for k, v in enumerate(q) if k not in strokes] for q in (T, F))
+
+
+def _letters(T, F):
+    """Which of the pieces T are strokes of words, signs and zigzags on the road: short, with two or more like it close beside."""
+    Y = [k for k, f in enumerate(F) if f["L"] < 5.2]
+    if len(Y) < 3:
+        return set()
+    a, b = (np.array([T[k][i] for k in Y]) for i in (0, -1))
+    m, d = (a + b) / 2, (b - a) / np.maximum(np.hypot(*(b - a).T), 1e-9)[:, None]
+    n, c = (np.array([F[k][q] for k in Y]) for q in ("L", "c"))
+    out = set()
+    for i, near in enumerate(cKDTree(m).query_ball_point(m, 4.0)):
+        near = np.array([k for k in near if k != i], int)
+        if len(near) < 2:
+            continue
+        v = m[near] - m[i]
+        f, l = np.abs(v @ d[i]), np.abs(v[:, 0] * d[i][1] - v[:, 1] * d[i][0])
+        same = (f < .4 * (n[near] + n[i])) & (l > .25) & (l < 1.5) & (np.abs(d[near] @ d[i]) > .94) & (c[near] > .5 * c[i])
+        if len(set(np.round(l[same] * np.sign((v @ [d[i][1], -d[i][0]])[same]) / .4))) >= 2:
+            out.add(Y[i])
+    return out
 
 
 def _single_double(C, seen, canvas, step=3.0):
@@ -479,11 +525,17 @@ def _single_double(C, seen, canvas, step=3.0):
 def longer(C, seen, reach=3.0):
     """The curve C carried on by reach m at both ends, and seen for it: a trace stops early at a shadow or the edge of a window."""
     k = int(reach / STEP)
-    m = min(int(3 / STEP), len(C) - 1)
-    a, b = C[0] - C[m], C[-1] - C[-1 - m]
-    a, b = (v / max(np.hypot(*v), 1e-9) for v in (a, b))
-    t = np.arange(1, k + 1)[:, None] * STEP
-    return np.concatenate([(C[0] + a * t)[::-1], C, C[-1] + b * t]), np.r_[np.zeros(k, bool), seen, np.zeros(k, bool)]
+
+    def on(P):
+        """k points beyond the end of P, bending on as its last metres do."""
+        m = min(int(8 / STEP), len(P) - 1)
+        d = P[-m:] - P[-m - 1:-1]
+        b = np.unwrap(np.arctan2(d[:, 1], d[:, 0]))
+        q = np.arange(len(b)) - len(b) + 1
+        bend, a = np.polyfit(q, b, 1) if m >= int(5 / STEP) else (0.0, float(np.median(b)))
+        t = a + bend * np.arange(1, k + 1)
+        return P[-1] + STEP * np.cumsum(np.column_stack([np.cos(t), np.sin(t)]), 0)
+    return np.concatenate([on(C[::-1])[::-1], C, on(C)]), np.r_[np.zeros(k, bool), seen, np.zeros(k, bool)]
 
 
 def centred(C, seen, canvas):
@@ -570,7 +622,7 @@ def lines(traces, canvas, axes):
             if r:
                 big = r["road"] >= 0 and bool(axes.big[r["road"]]) and r["L"] > 25
                 out.append({**r, "rms": rms, "n": len(q), "edge": axes.edge(C[i0:i1], r["road"]) if big else None})
-    return out
+    return rings(out, canvas)
 
 
 def clearness(s, e, P, ok):
@@ -613,6 +665,16 @@ def _points(r, step=.5):
     return np.column_stack([np.interp(s, L, r["C"][:, i]) for i in (0, 1)])
 
 
+def _lane(r):
+    """Is it lane dashes on open asphalt, even faint ones: as long as dashes are, two in a row, or one that is as clear as can be."""
+    n = [b - a for a, b, _ in r["pieces"]]
+    if r["yellow"] or r["orange"] or r["twin"] or r["road"] < 0 or not .14 < r["w"] < .27 or min(r["within"], r["room"]) < .93 or not all(1.3 < v < 6.8 for v in n):
+        return False
+    if len(n) > 1:
+        return max(n) < 4.8 and r["along"] > .94 and r["clear"] > 2.8 and r["c"] > .07 and r["lean"] < .27
+    return r["along"] > .985 and r["clear"] > 2.5 and r["lean"] < .2 and (r["c"] > .13 or r["c"] > .09 and r["clear"] > 4.5 and n[0] < 4.8)
+
+
 def is_line(r):
     """Is it a painted line of the road: thin or double, clear, and not the edge of a kerb, a car or a shadow, nor a bar."""
     n, w, al, c = _len(r), r["w"], r["along"], r["c"]
@@ -622,11 +684,13 @@ def is_line(r):
     if not r["orange"] and n > 25 and r["edge"] is not None and -2.8 < r["edge"] < .95 and c > .09 and w < (.33 if c > .14 else .285) and r["room"] > .47 and r["clear"] > 1.4 and al > .99 \
             and r["open"] > .3:
         return True
-    if r["orange"] or n < 1 or r["room"] < .5 or r["clear"] < 1 and n < 12 or r["clear"] < .7:
+    if _lane(r):
+        return True
+    if r["orange"] or n < 1 or r["road"] < 0 or r["room"] < .5 or r["clear"] < 1 and n < 12 or r["clear"] < .7:
         return False
     if n < 15 and r["open"] < .4 and r["within"] < .5 or n < 40 and r["open"] < .2:
         return False
-    if r["yellow"] and al > .9 and n < 7 and c < .13:      # the bar of a worn crossing
+    if r["yellow"] and n < 7:                              # a bar of a worn crossing, a stroke of a bus stop's zigzag
         return False
     # a kerb: road on one side, pavement or earth on the other
     if r["lean"] > (.45 if n < 40 or r["within"] < .8 else .3) or n < 40 and r["lean"] > .22 and c < .2:
@@ -634,6 +698,8 @@ def is_line(r):
     if r["lean"] > .25 and c < .14 and r["room"] < .65:
         return False
     if r["lean"] > .14 and c < .16 and n < 40 and len(r["pieces"]) < 5 and (r["clear"] < 2.2 or r["within"] < .6):
+        return False
+    if r["within"] < .05 and r["open"] < .5 and r["clear"] < 1.5:           # the kerb behind the line of the edge
         return False
     if r["drop"] > .35 and n < 45:                         # a guard rail with the dark behind it
         return False
@@ -663,6 +729,43 @@ def _bars(R):
     return out
 
 
+def rings(R, canvas):
+    """R with the rings round the middle of the roundabouts whole: arcs of one small circle become the circle where the photo has
+    paint, however faint, along most of it, and go where it has not."""
+    arcs = []
+    for k, r in enumerate(R):
+        if r["yellow"] or r["orange"] or r["twin"] or _len(r) < max(5, .8 * (r["pieces"][-1][1] - r["pieces"][0][0])) or not .13 < r["w"] < .34:
+            continue
+        P = _points(r)
+        (a, b, c), *_ = np.linalg.lstsq(np.column_stack([2 * P, np.ones(len(P))]), (P ** 2).sum(1), rcond=None)
+        rad = math.sqrt(max(c + a * a + b * b, 0))
+        if 3 < rad < 14 and np.abs(np.hypot(*(P - [a, b]).T) - rad).max() < .15 and _len(r) / rad > 1:
+            arcs.append((k, a, b, rad, _len(r)))
+    gone, new = set(), []
+    for k, a, b, rad, _ in sorted(arcs, key=lambda v: -v[4]):
+        if k in gone:
+            continue
+        n = max(int(2 * math.pi * rad / STEP), 12)
+        t = np.linspace(0, 2 * math.pi, n + 1)
+        C = np.column_stack([a + rad * np.cos(t), b + rad * np.sin(t)])
+        # not quite round: follow the crest of the paint, up to 0.4 m from the circle
+        u = np.column_stack([np.cos(t), np.sin(t)])
+        off = np.arange(-.4, .41, .05)
+        v = np.stack([canvas.sample(canvas.lg, *(C + u * o).T) - .5 * sum(canvas.sample(canvas.lg, *(C + u * (o + q)).T) for q in (-.4, .4)) for o in off]) / 45
+        from scipy.ndimage import gaussian_filter1d, uniform_filter1d
+        v = uniform_filter1d(v, int(2 / STEP), axis=1, mode="wrap") - .1 * np.abs(off)[:, None]
+        C = C + u * gaussian_filter1d(off[v.argmax(0)], 1.5 / STEP, mode="wrap")[:, None]
+        C[-1] = C[0]
+        s, e, ok, *_ = along(C, canvas)
+        there = float((e[ok] > .035).mean()) if ok.any() else 0
+        mine = {q for q, x, y, z, _ in arcs if math.hypot(x - a, y - b) < 1.5 and abs(z - rad) < .8}
+        gone |= mine
+        if there > .62 and ok.mean() > .5:
+            r = R[k]
+            new.append({**r, "C": C, "L": float(s[-1]), "pieces": [(0.0, float(s[-1]), None)], "along": 1.0, "lean": 0.0, "within": 1.0, "ring": True})
+    return [r for k, r in enumerate(R) if k not in gone] + new
+
+
 def tidy(R):
     """The lines of R that go to the level: no second one on another, no short one alone (the shaft of an arrow, a scratch)."""
     bars = _bars(R)
@@ -682,9 +785,7 @@ def tidy(R):
     kd = cKDTree(P)
     keep = []
     for k, r in enumerate(out):
-        dash = (r["along"] > .985 and 1.2 < _len(r) and r["clear"] > 2.5 and r["c"] > .13 and .14 < r["w"] < .27 and r["within"] > .95
-                and r["lean"] < .15 and r["room"] > .85 and not r["yellow"])           # one dash of a lane, its neighbours under cars
-        if _len(r) < 7.5 and len(r["pieces"]) < 3 and not dash:
+        if _len(r) < 7.5 and len(r["pieces"]) < 3 and not _lane(r):
             end = np.stack([X[k][0], X[k][-1]])
             if not any((who[np.array(i, int)] != k).any() for i in kd.query_ball_point(end, .9 if not r["yellow"] else 1.2) if i):
                 continue
@@ -740,6 +841,10 @@ def without(lines, polys, reach=.3):
                     (hit if polys[k]["t"] == "arrow" else inside)[near] |= v
             if inside.mean() > .6:                         # a bar or the side of a tooth; an outline only touches its bars
                 continue
+            e = np.flatnonzero(np.diff(np.r_[0, inside.astype(int), 0]))
+            for i, j in zip(e[::2], e[1::2], strict=True):              # along a row of teeth or a stop line
+                if s[j - 1] - s[i] > 1.7:
+                    hit[i:j] = True
             e = np.flatnonzero(np.diff(np.r_[0, (~hit).astype(int), 0]))
             on += [[round(float(s[i]), 2), round(float(s[j - 1]), 2)] for i, j in zip(e[::2], e[1::2]) if s[j - 1] - s[i] > .4]
         if on:
