@@ -186,7 +186,7 @@ func _water(n: String, m: ShaderMaterial) -> ShaderMaterial:
 	m.shader = load("res://shaders/water.gdshader")
 	var river := "river" in n
 	m.set_shader_parameter("river", river)
-	m.set_shader_parameter("tint", Color(0.20, 0.235, 0.17) if river else Color(0.09, 0.24, 0.27))
+	m.set_shader_parameter("tint", Color(0.20, 0.235, 0.17) if river else Color(0.07, 0.17, 0.17))
 	m.set_shader_parameter("clear_m", 2.2 if river else 3.0)
 	m.set_shader_parameter("wave", 0.8 if river else 1.0)
 	return m
