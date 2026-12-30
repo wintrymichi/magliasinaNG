@@ -13,6 +13,29 @@ extends MultiMeshInstance3D
 ## Every instance is within this many metres of the node.
 @export var half := 0.0
 
+## The player's choices (Graphics "grass" and "detail"), the same numbers as in the shader's global parameters.
+static var grass := 1.0
+static var detail := 1.0
+
+
+## Sets the distances of anything of a tile that has detail levels. `n` keeps the packaged ones as meta.
+static func apply(n: GeometryInstance3D) -> void:
+	var own: Vector2 = n.get_meta("span", Vector2(n.visibility_range_begin, n.visibility_range_end))
+	if own == Vector2.ZERO:
+		return
+	n.set_meta("span", own)
+	var k := detail
+	var h := 0.0
+	var c := n as InstanceChunk
+	if c:
+		h = c.half
+		own = Vector2(c.lod.x, c.lod.y)
+		if c.lod.z > 0.0:
+			k = grass
+			c.visible = k > 0.0
+	n.visibility_range_begin = maxf(own.x * k - h, 0.0)
+	n.visibility_range_end = own.y * k + h if own.y > 0.0 else 0.0
+
 
 ## May run on a worker thread, before the node is in the scene.
 func build() -> void:

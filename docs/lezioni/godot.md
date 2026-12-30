@@ -160,6 +160,25 @@
 - In the depth texture 0 is the sky: unprojecting it divides by zero.
 - Godot 4.8 has no ready ray traced effect. `RenderingDevice` has the pieces (`blas_create`, `tlas_create`, ray queries), marked
   experimental. The cloud's software Vulkan (lavapipe, Mesa 25.2) supports ray queries, so such shaders can be tried there.
+- Ray queries from a compute shader (`world/ray_tracing.gd`), what cost time:
+  - `RDAccelerationStructureInstance.hit_sbt_range` must be -1, or the engine refuses the build ("invalid hit shader binding table range").
+  - `RenderSceneDataRD.get_cam_projection()` is already the corrected one: y down, depth 0 to 1 and reversed. A pixel is
+    `inverse * vec4(uv * 2 - 1, depth, 1)`. With the usual corrections made once more every ray started at the camera, and the
+    pictures still looked almost right. A mirror ball (`ball=` in `tests/look.tscn`) and the occlusion alone (`debug=rt`) showed it.
+  - `RenderingServer.environment_bake_panorama` has north at the left edge, then west. Read it back only some frames after the sky has
+    changed: before that it is black or old. Its content is the engine's own mirrored sky, so light of the hit / light of the sky exchanges
+    one for the other and leaves the material's Fresnel to the engine.
+  - The engine's picture of the reflections (`needs_separate_specular`) can be changed at POST_SKY, with and without MSAA; at POST_OPAQUE only
+    without. A clear coat is not in it.
+  - The engine's SSAO picture cannot be replaced: the engine draws it after PRE_OPAQUE. Ours goes to the shaders as a global texture (`rt_ao`).
+  - Giving a `Texture2DRD` another texture inside a render callback breaks the materials of that frame ("Uniforms supplied for set"): make a
+    new `Texture2DRD` and keep the old one for some frames.
+  - Time limit a frame: one limit over the walk through the tiles and the copying of meshes left nothing for the copying on a slow CPU, and
+    the nearest house could come last. Now the walk runs every 0.35 s, the copying every frame, nearest first.
+- Forks of Godot with NVIDIA's path tracer (NVIDIA-RTX/godot, bailaiOWO/rtx-godot, Phreakyx/godot), read on 2026-12-30, not tried: full
+  path tracing on Vulkan, noisy without DLSS (NVIDIA cards only), whose files have NVIDIA's own licence (name and logo shown, notice before a
+  sale). Custom shaders had open faults (issues 1 to 12 in pcanilho/godot, NVIDIA-RTX/godot issue 19).
+- `await RenderingServer.frame_post_draw` never returns with `--headless`: the shader warm-up made every test without a display wait for ever.
 - **The start hung about one time in three on four cores** once there were more and larger shaders: all worker threads
   waited inside the map's loading. The likely reason: Godot compiles shaders on those same workers, and none was left. `world/shader_warmup.gd`
   now draws one quad with every shader before the first loading thread starts: 10 starts of 10. A new shader goes into its list.
@@ -198,3 +217,11 @@
   tiles that waited behind it, but the level 2 cell at the same place was not cut again (`_cut`). A test that depends on the order in
   which files arrive must run several times: 6 of 6 passed after the fix.
 - "1 tile without houses" was the test's mistake: a lone hut that the coarser levels leave out is drawn only with the real tile.
+
+### Open: four starts of `far_test` in a row that did not load (30.12.2026)
+- Right after merging the graphics settings, four headless starts stood with 24 jobs running and nothing loaded for 25-55 s. The number
+  of jobs still reading went from 13 to 9 between two looks. About 30 later starts of the same code (after an import, with the packs out
+  of the disk cache, alone and three at once) all loaded in 12-16 s. The cause is NOT known: the slow disk of the container after big
+  exports is only a guess, a lock among the loading threads is not excluded.
+- If it comes back: look at `rchar` in /proc/<pid>/io. If it grows it is the disk; if it stands, take the stacks with
+  `gdb -p <pid> -batch -ex "thread apply all bt 14"` before stopping it.

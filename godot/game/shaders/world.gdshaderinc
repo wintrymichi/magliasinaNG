@@ -14,8 +14,14 @@ uniform float metallic_k = 0.0;
 uniform float cutoff = 0.5;
 // lights behind the glass (the smooth parts of orm_tex) when the street lamps are on
 global uniform float lamps;
+// ray traced ambient occlusion (world/occlusion_effect.gd), white without it
+global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disable;
 uniform vec3 glow : source_color = vec3(0.0);
 uniform vec2 uv_scale = vec2(1.0);
+
+// the player's choices: how far the verge grass goes, and where the detail levels change (InstanceChunk.apply)
+global uniform float grass;
+global uniform float detail;
 
 varying vec4 vcol;
 
@@ -24,8 +30,9 @@ void vertex() {
 	// repeated things: this one may be too near or too far for this detail level (InstanceChunk.lod)
 	if (INSTANCE_CUSTOM.x + INSTANCE_CUSTOM.y > 0.0) {
 		float d = distance(MODEL_MATRIX[3].xyz, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
-		if (d < INSTANCE_CUSTOM.x || INSTANCE_CUSTOM.y > 0.0 && d >= INSTANCE_CUSTOM.y) VERTEX = vec3(0.0);
-		else if (INSTANCE_CUSTOM.z > 0.0) VERTEX *= min(1.0, (INSTANCE_CUSTOM.y - d) / INSTANCE_CUSTOM.z);
+		vec2 span = INSTANCE_CUSTOM.xy * (INSTANCE_CUSTOM.z > 0.0 ? grass : detail);
+		if (d < span.x || INSTANCE_CUSTOM.y > 0.0 && d >= span.y) VERTEX = vec3(0.0);
+		else if (INSTANCE_CUSTOM.z > 0.0) VERTEX *= min(1.0, (span.y - d) / INSTANCE_CUSTOM.z);
 	}
 	vcol = vec4(1.0);
 	if (vertex_colour) {
@@ -47,7 +54,7 @@ void fragment() {
 	ALPHA = c.a;
 #endif
 	vec3 orm = has_orm ? texture(orm_tex, UV).rgb : vec3(1.0);
-	AO = orm.r;
+	AO = orm.r * texture(rt_ao, SCREEN_UV).r;
 	ROUGHNESS = orm.g * roughness_k;
 	METALLIC = orm.b * metallic_k;
 	SPECULAR = 0.4;
