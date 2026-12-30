@@ -52,7 +52,7 @@ static func reason(c: Dictionary) -> String:
 		return "due modifiche partono da versioni diverse"
 	if "already" in r:
 		return "nella mappa c'è già una cosa uguale in quel posto"
-	return "nella mappa non c'è più"
+	return "nella mappa non è più al suo posto (mostro la più vicina uguale)" if c.get("map") is Dictionary else "nella mappa non c'è più"
 
 
 static func conflicts(list: Array) -> PackedStringArray:

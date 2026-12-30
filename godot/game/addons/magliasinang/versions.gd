@@ -51,7 +51,8 @@ static func _ghost(box: Node3D, w: Dictionary, col: Color, what: String, zone_di
 	mat.emission_enabled = true
 	mat.emission = col * 0.5
 	n.material_override = mat
-	box.add_child(n)
+	n.name = what.validate_node_name()
+	box.add_child(n, true)
 	var top: float = (n.transform * n.get_aabb()).end.y
 	var l := Label3D.new()
 	l.text = what

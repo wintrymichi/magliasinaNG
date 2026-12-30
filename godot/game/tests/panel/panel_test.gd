@@ -50,7 +50,8 @@ func _look(at: Vector3, from: Vector3) -> void:
 	cam.global_transform = Transform3D(Basis(), at + from).looking_at(at)
 
 
-## The map changed on the other side: PANEL_AT and PANEL_FROM (x,y,z in the tile) are what to look at and from where.
+## The map changed on the other side: PANEL_AT and PANEL_FROM (x,y,z in the tile) are what to look at and from where. PANEL_KEEP:
+## mine or map, to decide a conflict too.
 func _update() -> void:
 	var at := Vector3.ZERO
 	var from := Vector3.ZERO
@@ -72,6 +73,14 @@ func _update() -> void:
 		dock.show_versions()
 		print("PANEL: ", dock.said.text)
 		await _shot("9_due_versioni")
+		if OS.get_environment("PANEL_KEEP") != "":
+			dock.resolve(OS.get_environment("PANEL_KEEP"))
+			await _idle()
+			dock.go.pressed.emit()
+			await _idle()
+			await _shot("10_scelta")
+			dock.check()
+			await _idle()
 
 
 func _run() -> void:

@@ -401,7 +401,14 @@ func show_versions() -> void:
 	if root == null:
 		say("Apri il riquadro del conflitto per vedere le due versioni.")
 		return
-	say(MngVersions.show(root, _conflicts, type_mesh))
+	var t := MngVersions.show(root, _conflicts, type_mesh)
+	var first := root.get_node(MngVersions.NODE).get_child(0) if root.get_node(MngVersions.NODE).get_child_count() > 0 else null
+	if first:
+		var sel := EditorInterface.get_selection()
+		sel.clear()
+		sel.add_node(first)
+		t += "\nCon il mouse sulla vista 3D, F le inquadra."
+	say(t)
 	_versions.visible = true
 
 
