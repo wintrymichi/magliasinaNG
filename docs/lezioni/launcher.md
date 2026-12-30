@@ -488,3 +488,5 @@ runner (backend) and in the game.
   Lugano. Without the default's zone the first sight there is becomes the start.
 - `tests/ticino_spawns.zip` holds the real spawn points of the base of 2026-12-29 for the build's test; `tests/pad_zip.py` makes it as big as the release's base, or the
   tab shows «Update» instead of «Play» (`Ticino.Current` compares sizes).
+- The cases of launcher.yml share the runner's folders: `Shoot 'ticino'` used `user_ticino`, the folder of the install test after it, and it held only by luck while the case
+  left no zip there. Two runs were lost to «already exists»: a new file in a case's folder means a look at every step that uses the same name.

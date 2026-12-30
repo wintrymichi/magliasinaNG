@@ -752,7 +752,7 @@ jobs:
             if ($LASTEXITCODE) { throw 'pad_zip.py' }
           }
           Shoot 'ticino_hidden' 'stable,cleanup' { param($cfg, $usr) & $ticino $cfg $usr; $cfg.TicinoHidden = $true }
-          Shoot 'ticino' 'stable,ticino,ticino_en,ticino_de,ticino_ru,cleanup' { param($cfg, $usr) & $ticino $cfg $usr; $cfg.ShowTicino = $false }
+          Shoot 'ticino_installed' 'stable,ticino,ticino_en,ticino_de,ticino_ru,cleanup' { param($cfg, $usr) & $ticino $cfg $usr; $cfg.ShowTicino = $false }
           # the races of the Ticino (1.21): the base with the missions, every zone of the Monte Bre and the Tremola on the disk, none of the Valcolla's
           Shoot 'ticino_races' 'crono_ticino,crono_ticino_en,crono_ticino_pass,crono_ticino_rally,crono_ticino_rally_de,crono_ticino_rally_ru' {
             param($cfg, $usr)
