@@ -18,7 +18,8 @@ FS = { fileExists = function(_, p) return FILES[p] ~= nil end }
 function readFile(p) return FILES[p] end
 local hooks, told, sent = {}, 0, {}
 guihooks = { trigger = function(n) hooks[#hooks + 1] = n end }
-settings = { getValue = function() return true end }
+local SET = {}
+settings = { getValue = function(k) if SET[k] ~= nil then return SET[k] end return true end }
 local objs, me = {}, 1
 be = { getPlayerVehicleID = function() return me end, queueAllObjectLua = function(_, s) told = told + 1 end }
 function getObjectByID(i) return objs[i] end
@@ -197,6 +198,73 @@ run(3)
 s = table.concat(fast.cmd)
 assert(s:find('ai.laneChange%(nil, 37.5, %-3.60%)'), s)
 assert(not table.concat(slow.cmd):find('laneChange'))
+
+-- 10. the automatic number: more cars than the game's, the rest light ones; fewer when the game is slow
+for id in pairs(T) do T[id] = nil end
+SET = { trafficSimpleVehicles = false, trafficExtraVehicles = false, fpsLimitEnabled = false }
+Engine = { Platform = { getMemoryInfo = function() return { osPhysAvailable = 20 * 2 ^ 30 } end,
+  getCPUInfo = function() return { coresPhysical = 8 } end } }
+deepcopy = function(t) local c = {} for k, v in pairs(t) do c[k] = v end return c end
+local vars = { activeAmount = math.huge, spawnValue = 1 }
+local plain, light = 0, 0
+local function own(n) local g = {} for i = 1, n do g[i] = { model = 'car' } end return g end
+gameplay_traffic_trafficUtils = { createTrafficGroup = own, getBaseGroupParams = function() return { filters = {} } end }
+core_multiSpawn = { createGroup = function(n, p) assert(p.filters.Type.proptraffic == 1) return { { model = 'light' } } end }
+local gt, got = gameplay_traffic, nil
+gt.magliasoAmount, state = nil, 'off'
+gt.getIdealSpawnAmount = function() return 7 end
+gt.getTrafficVars = function() return vars end
+gt.setTrafficVars = function(d) for k, v in pairs(d) do vars[k] = v end end
+gt.setActiveAmount = function(n)
+  vars.activeAmount = n
+  local on = 0
+  for id in pairs(T) do if objs[id].on then on = on + 1 end end
+  for id in pairs(T) do if not objs[id].on and on < n then objs[id].on, on = true, on + 1 end end
+end
+gt.setupTraffic = function(n, op)
+  got = { n = n, op = op, group = gameplay_traffic_trafficUtils.createTrafficGroup(n) }
+  vars.activeAmount, state = op and op.activeAmount or n, 'on'
+  return true
+end
+run(0.05)
+gt.setupTraffic(-1, { police = true })
+assert(got.n == 16 and got.op.police and got.op.activeAmount == 16 and vars.spawnValue == 2)
+for _, v in ipairs(got.group) do if v.model == 'car' then plain = plain + 1 else light = light + 1 end end
+assert(plain == 7 and light == 9 and gameplay_traffic_trafficUtils.createTrafficGroup == own)
+for i = 1, 16 do
+  local o1 = traffic(20 + i, 900 + 20 * i, 0, 0, 10, 0)
+  o1.on = true
+  function o1:getActive() return self.on end
+  function o1:setActive(v) self.on = v == 1 end
+end
+sent = {}
+local function frames(s, fps) for _ = 1, s * fps do B.onUpdate(1 / fps, 1 / fps) end end
+local function active() local n = 0 for id in pairs(T) do if objs[id].on then n = n + 1 end end return n end
+frames(6, 60)
+frames(11, 25)
+assert(B.status().auto.now == 14 and vars.activeAmount == 14 and active() == 14, B.status().auto.now)
+frames(80, 25)
+assert(B.status().auto.now == 7 and active() == 7, 'never under the number of the game')
+sent = {}
+frames(36, 60)
+assert(B.status().auto.now == 8 and active() == 8 and next(sent), 'one more, put back on a road')
+SET.fpsLimitEnabled, SET.fpsLimit = true, 30
+frames(36, 30)
+assert(B.status().auto.now == 9, 'a limited frame rate is not a slow game')
+-- the key off and on: still ours; the player's own number: theirs, the game's own way of coming back
+vars.activeAmount = 0
+frames(6, 30)
+vars.activeAmount = 9
+frames(6, 30)
+assert(B.status().auto)
+gt.setupTraffic(5)
+assert(got.n == 5 and vars.spawnValue == 1 and #got.group == 5 and not B.status().auto)
+MPCoreNetwork = { isMPSession = function() return true end }
+gt.setupTraffic(-1)
+assert(got.n == -1, 'BeamMP: the number of the game')
+MPCoreNetwork = nil
+assert(B.autoAmount(7, 16, 40) == 20 and B.autoAmount(7, 4, 40) == 12 and B.autoAmount(7, 16, 6) == 7 and B.autoAmount(25, 8, 40) == 25)
+for id in pairs(T) do T[id] = nil end
 
 assert(#errors == 0, errors[1])
 assert(A.status().maps >= 4 and next(B.status().broken) == nil)

@@ -3,6 +3,12 @@
 -- Malcantone's mod and in the Ticino's (ticino/package.py SHARED). It never starts traffic: it only looks after the cars
 -- the player asked the game for, and does nothing on other maps.
 --
+-- How many (michi 2026-12-30, first look in the game: "nel traffico non ci sono praticamente macchine"): the game's
+-- automatic number is 7 to 10 cars for the whole area. On our maps "automatic" is AUTO_CORE cars a processor core, at
+-- most AUTO_MAX: the game's own number of full ones, the rest its light traffic models. They come back nearer
+-- (SPAWN_VALUE), and when the game gets slow (SLOW_FPS) they go one at a time, out of sight, down to the game's number.
+-- A number the player has chosen, a mission's and a BeamMP session's stay as they are.
+--
 -- After BeamNG.Earth's navgraph.lua (guard, launch), speeding.lua and overtake.lua, (c) 2026 TecnaGamer, MIT licence
 -- (THIRD_PARTY_traffico.txt):
 --   - a car that has stood still for STUCK_S, away from the player, is put back on the road elsewhere (the game does that
@@ -28,6 +34,7 @@ M.STUCK_SEEN_M = 120
 M.COOLDOWN_S = 8
 M.FALL_MS = 12            -- m/s downwards: the car has no ground under it
 M.BEHIND_M = { 60, 300 }
+M.FRONT_M = { 150, 400 }    -- to a slow player every other one comes back ahead, out of sight, instead of behind
 M.AHEAD_MS = 20
 M.AHEAD_M = { 100, 200 }
 M.ONCOMING_M = { 230, 170, 290 }
@@ -55,13 +62,23 @@ M.PASS_JUNCTION_M = 120
 M.PASS_AGAIN_S = 8
 M.LANE_TOL_M = 1.6
 
+M.AUTO = true
+M.AUTO_CORE, M.AUTO_MIN, M.AUTO_MAX = 2, 12, 20
+M.AUTO_FREE_GB, M.AUTO_CAR_GB = 4, 0.4   -- memory left alone, and what a car takes
+M.SPAWN_VALUE = 2         -- the game's 1: how near and how soon a car comes back
+M.PACE_S = 5
+M.SLOW_FPS, M.FINE_FPS = 40, 55
+M.FINE_S = 30             -- this long fine before one more car
+
 -- ticino/traffic.lua: { inside(x, y, m), toCut(x, y, dx, dy, speed), noFloor(x, y, z, dx, dy, speed) } or nil
 M.world = nil
 
 local ours, clock, last = false, 0, {}
 local still, moved, launchN, launchAt, habits, held, passed = {}, {}, {}, {}, {}, {}, {}
+local auto = nil          -- { low, high, now, spawn } while the number of cars is ours
+local frames, frameS, fineS = 0, 0, 0
 local stats = { stuck = 0, edge = 0, floor = 0, ahead = 0, oncoming = 0, launched = 0, passes = 0 }
-local oncomingTurn = false
+local oncomingTurn, slowTurn = false, false
 
 local function forget()
   still, moved, launchN, launchAt, habits, held, passed = {}, {}, {}, {}, {}, {}, {}
@@ -164,6 +181,18 @@ function M.habit(u1, u2, u3)
   return over, over * p[4]
 end
 
+-- the automatic number of cars: the game's own number, processor cores, free memory in GB
+function M.autoAmount(game, cores, free)
+  local n = math.max(M.AUTO_MIN, math.min(M.AUTO_MAX, math.floor(cores * M.AUTO_CORE)))
+  return math.max(game, math.min(n, math.floor((free - M.AUTO_FREE_GB) / M.AUTO_CAR_GB)))
+end
+
+-- one car less (-1), one more (1) or as it is (0), at fps, fine for so many seconds
+function M.paceStep(fps, fine, now, low, high, slow)
+  if fps < (slow or M.SLOW_FPS) then return now > low and -1 or 0 end
+  return fine >= M.FINE_S and now < high and 1 or 0
+end
+
 -- others: { ahead, side (right +), v } in the car's frame: is the lane `shift` m to the side free?
 function M.laneFree(others, shift, v)
   for _, o in ipairs(others) do
@@ -216,7 +245,7 @@ local function cars()
   return out, gt
 end
 
--- the car put back on the road: ahead of a fast player, else behind the camera
+-- the car put back on the road: ahead of a fast player, else in turn behind the camera and well ahead
 local function putBack(gt, id)
   local pv = playerCar()
   local inside = M.world and M.world.inside
@@ -238,7 +267,12 @@ local function putBack(gt, id)
       return
     end
   end
-  gt.forceTeleport(id, core_camera.getPosition(), core_camera.getForward() * -1, M.BEHIND_M[1], M.BEHIND_M[2])
+  slowTurn = not slowTurn
+  if slowTurn then
+    gt.forceTeleport(id, core_camera.getPosition(), core_camera.getForward() * -1, M.BEHIND_M[1], M.BEHIND_M[2])
+  else
+    gt.forceTeleport(id, core_camera.getPosition(), core_camera.getForward(), M.FRONT_M[1], M.FRONT_M[2])
+  end
 end
 
 local function seen(p, pp)
@@ -246,6 +280,124 @@ local function seen(p, pp)
   local dx, dy = p.x - c.x, p.y - c.y
   local d = math.sqrt(dx * dx + dy * dy)
   return d < M.STUCK_SEEN_M and dx * f.x + dy * f.y > 0.5 * d or (pp and (p - pp):length() < M.STUCK_FAR_M)
+end
+
+-- ------------------------------------------------------------------ how many
+local function online()
+  local n = rawget(_G, 'MPCoreNetwork')
+  local ok, r = pcall(function() return n and n.isMPSession and n.isMPSession() end)
+  return ok and r == true
+end
+
+-- the group of the traffic: `full` of the game's own choice, the rest of its light models
+local function lightGroup(make, full)
+  return function(amount, ...)
+    local g = make(math.min(full, amount), ...)
+    local utils = gameplay_traffic_trafficUtils
+    if amount <= full or type(g) ~= 'table' or not g[1] then return g end
+    local ok, light = pcall(function()
+      local p = utils.getBaseGroupParams()
+      p.allConfigs, p.minPop, p.modelPopPower, p.configPopPower = true, 0, 1, 1
+      p.filters.Type = { proptraffic = 1 }
+      return core_multiSpawn.createGroup(amount - full, p)
+    end)
+    if not ok or type(light) ~= 'table' or not light[1] then return make(amount, ...) end
+    for i = 1, amount - full do g[#g + 1] = deepcopy(light[(i - 1) % #light + 1]) end
+    return g
+  end
+end
+
+local function setupAuto(gt, setup, options)
+  local low = math.max(1, gt.getIdealSpawnAmount(nil, true))
+  local mem = Engine.Platform.getMemoryInfo().osPhysAvailable / 2 ^ 30
+  local high = M.autoAmount(low, Engine.Platform.getCPUInfo().coresPhysical or 1, mem)
+  if high <= low then return setup(-1, options) end
+  local o = {}
+  for k, v in pairs(options or {}) do o[k] = v end
+  o.activeAmount = high
+  local extra = settings.getValue('trafficExtraVehicles') and tonumber(settings.getValue('trafficExtraAmount')) or 0
+  local utils = gameplay_traffic_trafficUtils
+  local make = utils.createTrafficGroup
+  local full = settings.getValue('trafficSimpleVehicles') and math.huge or low
+  utils.createTrafficGroup = lightGroup(make, full)
+  local ok, r = pcall(setup, high + math.max(0, extra), o)
+  utils.createTrafficGroup = make
+  if not ok then error(r) end
+  if r then
+    auto = { low = low, high = high, now = high }
+    frames, frameS, fineS = 0, 0, 0
+    gt.setTrafficVars({ spawnValue = M.SPAWN_VALUE })
+    log('I', 'magliaso_traffico', string.format('automatic: %d cars (the game alone: %d)', high, low))
+  end
+  return r
+end
+
+-- the game's setupTraffic(-1) is ours on our maps (freeroam, the radial menu and ticino/traffic.lua all call it)
+local function takeAmount()
+  local gt = rawget(_G, 'gameplay_traffic')
+  if type(gt) ~= 'table' or not gt.setupTraffic or gt.magliasoAmount then return end
+  gt.magliasoAmount = true
+  local setup, toggle = gt.setupTraffic, gt.toggle
+  gt.setupTraffic = function(amount, options)
+    if auto then
+      auto = nil
+      pcall(gt.setTrafficVars, { spawnValue = 1 })
+    end
+    local o = type(options) == 'table' and options or {}
+    local career = rawget(_G, 'career_career')
+    if ours and M.ON and M.AUTO and (amount or -1) == -1 and not o.vehGroup and not o.keepCurrent and not o.activeAmount
+      and not online() and not (career and career.isActive and career.isActive()) then
+      local ok, r = pcall(setupAuto, gt, setup, options)
+      if ok then return r end
+      log('E', 'magliaso_traffico', 'the game\'s own number of cars: ' .. tostring(r))
+    end
+    return setup(amount, options)
+  end
+  -- (the key for the traffic calls the game's function inside its file, not the one above)
+  if toggle then
+    gt.toggle = function(...)
+      if ours and M.ON and M.AUTO and gt.getState() == 'off' and core_gamestate.state.state == 'freeroam'
+        and not core_input_actionFilter.isActionBlocked('toggleTraffic') then return gt.setupTraffic(-1) end
+      return toggle(...)
+    end
+  end
+end
+
+-- fewer cars when the game is slow, more when it is fine again
+local function pace()
+  local fps = frames / math.max(frameS, 1e-3)
+  frames, frameS = 0, 0
+  local list, gt = cars()
+  if not auto or not list or paused() then return end
+  -- someone else has changed the number (the radial menu, a mission): theirs from now on
+  local n = gt.getTrafficVars().activeAmount
+  if n == 0 then return end                     -- (switched off with the key: the same number comes back)
+  if n ~= auto.now then auto = nil return end
+  -- (a frame rate the player has limited is not a slow game)
+  local cap = settings.getValue('fpsLimitEnabled') and tonumber(settings.getValue('fpsLimit')) or 1000
+  fineS = fps >= math.min(M.FINE_FPS, cap * 0.92) and fineS + M.PACE_S or 0
+  local d = M.paceStep(fps, fineS, auto.now, auto.low, auto.high, math.min(M.SLOW_FPS, cap * 0.8))
+  if d == 0 then return end
+  local pv = playerCar()
+  local pp = pv and pv:getPosition() or core_camera.getPosition()
+  local before, far, farD = {}, nil, 0
+  for _, c in ipairs(list) do
+    before[c.id] = true
+    local p = c.o:getPosition()
+    local l = (p - pp):length()
+    local role = c.t.role
+    if l > farD and not seen(p, pp) and not c.t.reserved and not (role and role.name == 'police') then far, farD = c, l end
+  end
+  if d < 0 then
+    if not far then return end
+    far.o:setActive(0)
+  end
+  auto.now, fineS = auto.now + d, 0
+  gt.setActiveAmount(auto.now)
+  if d > 0 then
+    -- (it wakes where it was put to sleep: the ground may have gone)
+    for _, c in ipairs(cars() or {}) do if not before[c.id] then putBack(gt, c.id) end end
+  end
 end
 
 local function guard(all)
@@ -388,17 +540,21 @@ function M.scatter() safe('guard', guard, true) end
 function M.lookNow() last.guard = nil end
 
 function M.onUpdate(dtReal, dtSim)
+  takeAmount()
   if not ours or not M.ON then return end
+  if (dtReal or 0) <= 0.25 then frames, frameS = frames + 1, frameS + (dtReal or 0) end   -- (longer: a stall of loading)
   clock = clock + (dtSim or 0)                  -- (the simulation's time: a pause makes nobody stuck)
   if not rawget(_G, 'gameplay_traffic') then return end
   if due('guard', M.GUARD_S) then safe('guard', guard) end
   if due('launch', M.LAUNCH_S) then safe('launch', launch) end
   if due('drive', M.HABIT_S) then safe('drive', drive) end
+  if due('pace', M.PACE_S) then safe('pace', pace) end
   if due('pass', M.PASS_S) then safe('pass', pass) end
 end
 
 function M.status()
-  local s = { ours = ours, on = M.ON, cars = #(cars() or {}), broken = broken }
+  local s = { ours = ours, on = M.ON, cars = #(cars() or {}), broken = broken,
+              auto = auto and { now = auto.now, low = auto.low, high = auto.high } }
   for k, v in pairs(stats) do s[k] = v end
   return s
 end
@@ -408,9 +564,12 @@ local function look(path)
   local level = path:match('/?levels/([^/]+)/')
   ours = false
   for _, p in ipairs(LEVELS) do ours = ours or (level and level:find(p) ~= nil) or false end
-  broken = {}
+  broken, auto = {}, nil
   forget()
+  if ours and not rawget(_G, 'gameplay_traffic') and extensions then pcall(extensions.load, 'gameplay_traffic') end
+  takeAmount()
 end
+M.onClientPreStartMission = look
 M.onClientPostStartMission = look
 M.onExtensionLoaded = function() look() end
 M.onClientEndMission = function() ours = false forget() end
