@@ -160,7 +160,7 @@ jobs:
           for k in 1 2 3 4; do gh release upload "$TAG" w/TicinoDrive.zip --clobber && exit 0; sleep $((k * 20)); done; exit 1
   textures:
     needs: [plan, zone]
-    if: always() && needs.plan.result == 'success' && needs.plan.outputs.zones != '[]'
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.zones != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
