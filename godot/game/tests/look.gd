@@ -2,7 +2,7 @@ extends Node
 ## Several pictures of one place in one run, to judge light and quality.
 ##   xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=magliaso --out=/tmp/shots \
 ##       --size=1280x720 --list="day;hour=20.8;hour=23;cam=100,280,-50,180,-5,60"
-## Each picture: name or hour=20.5 or option=index of Graphics, joined by "/" ; cam as in shots.gd. `car` goes back to the car's camera.
+## Each picture: name or hour=20.5 or option=index of Graphics, joined by "/" ; cam as in shots.gd, ball=x,y,z a mirror ball. `car` goes back to the car's camera.
 
 
 func _ready() -> void:
@@ -40,6 +40,16 @@ func _run() -> void:
 		for part in item.split("/"):
 			if part == "car":
 				g.camera.make_current()
+			elif part.begins_with("ball="):
+				# a perfect mirror, to check reflections
+				var b := part.substr(5).split_floats(",")
+				var mi := MeshInstance3D.new()
+				mi.mesh = SphereMesh.new()
+				mi.mesh.material = StandardMaterial3D.new()
+				mi.mesh.material.metallic = 1.0
+				mi.mesh.material.roughness = 0.0
+				mi.position = WorldOrigin.to_scene(g._safe.tile, Vector3(b[0], b[1], b[2]))
+				add_child(mi)
 			elif part.begins_with("cam="):
 				var v := part.substr(4).split_floats(",")
 				cam.fov = v[5] if v.size() > 5 else 60.0
@@ -55,10 +65,12 @@ func _run() -> void:
 			else:
 				name = "%s_%s" % [Game.option("tag", "look"), part]
 		g.hud.visible = false
-		for f in int(Game.option("frames", "4")):
+		for f in int(Game.option("frames", "4")) + (20 if g.ray_tracing else 0):
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_window().get_texture().get_image().save_png("%s/%s.png" % [Game.option("out", "/tmp/shots"), name])
+		if g.ray_tracing:
+			print(name, "  rays: ", g.ray_tracing.stats)
 		print(name, " ", item, "  draws %d" % Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	get_tree().quit()
 
