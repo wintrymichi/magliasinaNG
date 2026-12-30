@@ -1,0 +1,35 @@
+; Engine configuration file. Godot 4.8 (pinned: see README.md).
+config_version=5
+
+[application]
+
+config/name="Ticino Drive"
+config/version="0.1.0"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.8", "Forward Plus")
+
+[autoload]
+
+WorldOrigin="*res://world/world_origin.gd"
+Controls="*res://ui/controls.gd"
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[physics]
+
+common/physics_ticks_per_second=120
+common/max_physics_steps_per_frame=12
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+textures/default_filters/anisotropic_filtering_level=4
+lights_and_shadows/directional_shadow/size=4096
+anti_aliasing/quality/msaa_3d=2
+occlusion_culling/use_occlusion_culling=false
