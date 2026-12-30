@@ -12,7 +12,6 @@ sys.path[:0] = [os.path.join(HERE, "..")]
 import axes  # noqa: E402
 import export_zone  # noqa: E402
 import materials  # noqa: E402
-import placeholders  # noqa: E402
 import tdm  # noqa: E402
 import testcube  # noqa: E402
 
@@ -62,7 +61,8 @@ def test_texture_is_upright(cube):
 def test_second_run_changes_nothing(cube):
     folder, _ = cube
     src = os.path.join(folder, "src")
-    _, changed, made = export_zone.run([src], "testcube", [(0, 0)], os.path.join(folder, "pkg"), 1, os.path.join(src, "asset_map.json"))
+    _, changed, made = export_zone.run([src], "testcube", [(0, 0)], os.path.join(folder, "pkg"), 1, os.path.join(src, "asset_map.json"),
+                                         assets=os.path.join(src, "free"))
     assert (changed, made) == ([], 0)
 
 
@@ -115,15 +115,26 @@ def test_two_folders_are_one_level(cube, tmp_path):
     for d in ("z", "tiles"):
         os.makedirs(b / "levels/ticino", exist_ok=True)
         shutil.move(a / "levels/ticino" / d, b / "levels/ticino" / d)
-    got, _, _ = export_zone.run([str(a), str(b)], "testcube", [(0, 0)], str(tmp_path / "pkg"), 1, str(a / "asset_map.json"))
+    got, _, _ = export_zone.run([str(a), str(b)], "testcube", [(0, 0)], str(tmp_path / "pkg"), 1, str(a / "asset_map.json"), assets=str(a / "free"))
     assert got == man
 
 
-def test_placeholder_trees_face_outwards_and_have_the_real_height():
-    box = placeholders.bounds()
-    lods = placeholders.tree("far_tree_oak_large_a", box)
-    for s in lods[0]["surfaces"]:
-        assert (outward(s) > 0).all()
-    top = max(s["pos"][:, 1].max() for s in lods[0]["surfaces"])
-    assert top == pytest.approx(box["tree_oak_large_a"][1][2])
-    assert placeholders.tree("italy_guardrails_basic", box) is None
+def test_free_files_take_the_place_of_the_games(cube):
+    """The one tree is the free post, and the licence check knows where every file comes from."""
+    sys.path[:0] = [os.path.join(HERE, "..", "..", "..", "shared", "assets")]
+    import check
+    folder, _ = cube
+    inst, = read(folder, "tiles/0_0.json")["instances"]
+    assert inst["mesh"] == "free.post" and len(inst["ids"]) == len(inst["xf"]) == 1
+    assert read(folder, "materials.json")["free_post"]["albedo"] == "textures/post.png"
+    assert read(folder, "origins.json")["mesh/free.post.tdm"] == "meshes/post.tdm"
+    with open(os.path.join(folder, "src", "asset_map.json")) as f:
+        assert check.check_package(os.path.join(folder, "pkg"), json.load(f)) == []
+
+
+def test_pictures_for_godot():
+    from PIL import Image
+    a = np.asarray(materials.normal(Image.new("RGB", (2, 2), (128, 128, 0))))
+    assert a[0, 0, 2] >= 254                    # a flat normal map without its blue channel
+    b = np.asarray(materials.orm(Image.new("L", (2, 2), 90), None))
+    assert b[0, 0].tolist() == [255, 90, 255]

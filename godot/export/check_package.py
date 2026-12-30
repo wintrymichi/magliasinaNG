@@ -55,7 +55,7 @@ def main():
         n_src += len(src.json(export_zone.LEVEL + f"tiles/o_{cx}_{cy}.json", [])) + len(src.json(export_zone.LEVEL + f"tiles/t_{cx}_{cy}.trees.json", []))
         gen = sum(o["group"] == "water" for o in t["objects"])
         n_out += len(t["objects"]) - gen + len(t["lights"]) + sum(len(i["xf"]) for i in t["instances"])
-        ids.update([o["id"] for o in t["objects"] + t["lights"]] + [i for g in t["instances"] for i in g["ids"]])
+        ids.update([o["id"] for o in t["objects"] + t["lights"]] + [i for g in t["instances"] for i in g.get("ids", [])])
         anchor = np.array([man["origin"][0] + cx * man["tile_m"], 0, -(man["origin"][1] + cy * man["tile_m"])])
         for o in t["objects"]:
             if o["mesh"] not in meshes:

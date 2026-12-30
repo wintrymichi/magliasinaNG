@@ -15,8 +15,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "..", "beamng", "ticino")]
+import axes  # noqa: E402
 import blocks  # noqa: E402
 import export_zone  # noqa: E402
+import tdm  # noqa: E402
 from shapes import cdae  # noqa: E402
 
 SIZE = np.array([3.0, 2.0, 1.0])
@@ -81,13 +83,20 @@ def level(root):
     put("main/MissionGroup/level_objects/Water/items.level.json", b"")
     put("main/MissionGroup/PlayerDropPoints/items.level.json", b"")
     with open(os.path.join(root, "asset_map.json"), "w") as f:
-        json.dump({"textures": {"/levels/ticino/z/t/*": {"licence": "CC0", "source": "testcube.py"}}}, f)
+        free = {"licence": "CC0-1.0", "source": "testcube.py"}
+        json.dump({"textures": {"/levels/ticino/z/t/*": free}, "shapes": {"tree_oak_large_a": {"mesh": "meshes/post.tdm", **free}},
+                   "materials": {"free_post": {"color": [0.5, 0.35, 0.2, 1], "albedo": "textures/post.png", **free}}}, f)
+    for d in ("textures", "meshes"):                # the free files: a post for the one tree
+        os.makedirs(os.path.join(root, "free", d), exist_ok=True)
+    Image.new("RGB", (4, 4), "white").save(os.path.join(root, "free/textures/post.png"))
+    with open(os.path.join(root, "free/meshes/post.tdm"), "wb") as f:
+        f.write(tdm.encode([{"end_m": 0, "surfaces": [{"material": "free_post", "pos": axes.vec(P * [0.2, 0.2, 2]), "normal": axes.vec(N), "uv": UV, "index": T[:, ::-1]}]}]))
 
 
 def main(folder):
     src = os.path.join(folder, "src")
     level(src)
-    return export_zone.run([src], "testcube", [(0, 0)], os.path.join(folder, "pkg"), 1, os.path.join(src, "asset_map.json"))
+    return export_zone.run([src], "testcube", [(0, 0)], os.path.join(folder, "pkg"), 1, os.path.join(src, "asset_map.json"), assets=os.path.join(src, "free"))
 
 
 if __name__ == "__main__":

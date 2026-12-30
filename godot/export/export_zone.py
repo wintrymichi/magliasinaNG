@@ -3,7 +3,8 @@
 The input is what the released zips hold, unpacked: nothing is built again. Several folders may be given (the base and one
 or more zones); a file is taken from the first that has it, so a package may cross the border of two zones.
 
-    python export_zone.py --src <folder with levels/ticino> [--src ...] --name magliaso --tiles 21:23,9:11 --out <folder>
+    python shared/assets/make.py <free>                 the free trees, street furniture and textures, once
+    python export_zone.py --src <folder with levels/ticino> [--src ...] --assets <free> --name magliaso --tiles 21:23,9:11 --out <folder>
 
 --tiles: x0:x1,y0:y1, both ends included, or 21_9,22_9 (write --tiles=-36,166 when it starts with a minus). Run again into the same
 folder it writes only what changed: a mesh whose source, material use and exporter are the same is not made again, and a
@@ -25,7 +26,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "..")]
 import axes  # noqa: E402
 import materials  # noqa: E402
-import placeholders  # noqa: E402
 import shapes  # noqa: E402
 import tdm  # noqa: E402
 from shared import ids, manifest  # noqa: E402
@@ -37,8 +37,10 @@ EXPORTER = "1"              # raise when the same source gives another mesh
 LEVEL = "levels/ticino/"
 SINGLE_YAW = 1080           # fartrees.py: added to the yaw of a tree that stands alone
 FOREST_RADIUS = 4           # tiles (forest.lua RADIUS)
+NEAR_RADIUS = 1             # the types of forestNear, verge grass (forest.lua NEAR_RADIUS)
 ENDLESS = ("buildings",)    # groups whose last level never ends by itself (view_dist.NONE)
 ASSET_MAP = os.path.join(HERE, "..", "..", "shared", "asset_map.json")
+WATER_ITEMS = LEVEL + "main/MissionGroup/level_objects/Water/items.level.json"
 WATER = {"color": [0.13, 0.27, 0.30, 0.85], "roughness": 0.08, "alpha": "blend", "ground": "WATER"}
 
 
@@ -195,23 +197,33 @@ def parse_tiles(s):
     return [(x, y) for x in range(r[0][0], r[0][1] + 1) for y in range(r[1][0], r[1][1] + 1)]
 
 
-def run(roots, name, tiles, out, workers=4, asset_map=ASSET_MAP, version="", commit=""):
+def run(roots, name, tiles, out, workers=4, asset_map=ASSET_MAP, version="", commit="", assets=None):
     with tempfile.TemporaryDirectory() as tmp:
         if len(roots) > 1:
             merge(roots, os.path.join(tmp, "level"))
         return _run(Source(roots), Level(os.path.join(tmp, "level") if len(roots) > 1 else roots[0], Grid()),
-                    name, tiles, out, workers, asset_map, version, commit)
+                    name, tiles, out, workers, asset_map, version, commit, assets)
 
 
-def _run(src, level, name, tiles, out, workers, asset_map, version, commit):
+def _run(src, level, name, tiles, out, workers, asset_map, version, commit, assets):
     w, hasher = Writer(out), manifest.Hasher(level)
     plan, S = src.stream, src.stream
     origin, tile_m = S["origin"], S["cell"] * S["square"]
     old = json.load(open(os.path.join(out, "manifest.json"))) if os.path.exists(os.path.join(out, "manifest.json")) else {}
     gate = materials.Gate(asset_map)
-    mats = materials.Materials(src.materials, src.find, gate, out)
+    mats = materials.Materials(src.materials, src.find, gate, w, assets)
     skipped, hashes, meshes, mesh_src, col = collections.Counter(), {}, {}, {}, {}
-    trees, box, types = {}, placeholders.bounds(), S["forestTypes"]
+    types, near, origins, free = S["forestTypes"], set(S.get("forestNear", [])), {}, {}
+
+    def free_id(shape):
+        """The mesh that stands for a shape of the game, or None."""
+        if shape not in free:
+            e = gate.get("shapes", shape)
+            free[shape] = e and "free." + os.path.basename(e["mesh"]).rsplit(".", 1)[0]
+            if e and free[shape] not in meshes:
+                meshes[free[shape]] = w.write(f"mesh/{free[shape]}.tdm", mats.free_mesh(e["mesh"]))
+                origins[f"mesh/{free[shape]}.tdm"] = e["mesh"]
+        return free[shape]
 
     # --- the shapes the tiles use, each once
     objs = {t: src.json(LEVEL + "tiles/o_%d_%d.json" % t, []) for t in tiles}
@@ -221,7 +233,8 @@ def _run(src, level, name, tiles, out, workers, asset_map, version, commit):
         if o["class"] != "TSStatic":
             continue
         if not sh.startswith("/" + LEVEL) or not sh.endswith(".cdae"):
-            skipped["shape " + sh] += 1             # the game's own: only through shared/asset_map.json
+            if not free_id(sh):                     # the game's own: only through shared/asset_map.json
+                skipped["shape " + sh] += 1
             continue
         p = src.find(sh)
         if p is None:
@@ -254,7 +267,7 @@ def _run(src, level, name, tiles, out, workers, asset_map, version, commit):
                 meshes[mid] = w.write(f"mesh/{mid}.tdm", data)
 
     # --- tiles
-    lakes = [json.loads(x) for x in open(src.need(LEVEL + "main/MissionGroup/level_objects/Water/items.level.json"), encoding="utf-8")
+    lakes = [json.loads(x) for x in open(src.need(WATER_ITEMS), encoding="utf-8")
              if '"WaterBlock"' in x]
     counts = {}
     for cx, cy in tiles:
@@ -270,18 +283,18 @@ def _run(src, level, name, tiles, out, workers, asset_map, version, commit):
                                "range": o.get("range"), "angle": o.get("outerAngle"), "color": o.get("color"), "lumens": o.get("intensity")})
                 continue
             sh = o.get("shapeName", "")
-            if sh not in paths:
+            if sh not in paths and not free.get(sh):
                 if o["class"] != "TSStatic":
                     skipped["class " + o["class"]] += 1
                 continue
-            mid = mesh_id(sh)
-            if not drawn[mid]:
+            mid = free.get(sh) or mesh_id(sh)
+            if not drawn.get(mid, True):
                 skipped["nothing drawn without its textures"] += 1
                 continue
             s = np.array(o.get("s", [1, 1, 1]), float)[[0, 2, 1]]
             R = axes.quat_mat(q)
             e = {"id": oid, "mesh": mid,
-                 "p": np.round(p + R @ (s * offsets[mid]), 4).tolist(), "group": o["g"], "radius": o["r"], "editable": ids.editable(oid)}
+                 "p": np.round(p + R @ (s * offsets.get(mid, [0, 0, 0])), 4).tolist(), "group": o["g"], "radius": o["r"], "editable": ids.editable(oid)}
             if o.get("collisionType", "None") != "None":
                 e["solid"] = True           # a house of an edit: it collides with its own mesh, not through the cells
             if "q" in o:
@@ -292,24 +305,21 @@ def _run(src, level, name, tiles, out, workers, asset_map, version, commit):
         for z, lods in water_quad(src, lakes, cx, cy):
             mid = f"gen.water_{key}_{z}"
             meshes[mid] = w.write(f"mesh/{mid}.tdm", tdm.encode(lods))
+            origins[f"mesh/{mid}.tdm"] = "/" + WATER_ITEMS
             entries.append({"id": f"water|{key}|{z}", "mesh": mid, "p": [0, z, 0], "group": "water", "radius": 6, "editable": False})
         rows = src.json(LEVEL + f"tiles/t_{key}.trees.json", [])
         for r, oid in zip(rows, ids.tree_ids(rows, types, level.alias((cx, cy)))):
             t = types[int(r[0])]
-            if t not in trees:
-                trees[t] = placeholders.tree(t, box)
-                if trees[t]:
-                    meshes["gen.tree_" + t] = w.write(f"mesh/gen.tree_{t}.tdm", tdm.encode(trees[t]))
-            if not trees[t]:
+            if not free_id(t):
                 skipped["forest " + t] += 1
                 continue
             yaw = r[4] - SINGLE_YAW if r[4] >= SINGLE_YAW - 360 else r[4]
             q = axes.mat_quat(axes.to_godot(axes.forest_matrix(yaw, *r[6:8])))
-            names, xf = inst[t]
+            names, xf = inst[(free[t], "cover" if ids.is_cover(t) else "forest", NEAR_RADIUS if int(r[0]) in near else FOREST_RADIUS)]
             names.append(oid)
             xf.append(np.round([*axes.vec(np.array(r[1:4], float) - anchor), *q, r[5]], 4).tolist())
         tile = {"objects": entries, "lights": lights, "instances": [
-            {"mesh": "gen.tree_" + t, "group": "forest", "radius": FOREST_RADIUS, "ids": i, "xf": x} for t, (i, x) in sorted(inst.items())]}
+            {"mesh": m, "group": g, "radius": r, "xf": x, **({} if g == "cover" else {"ids": i})} for (m, g, r), (i, x) in sorted(inst.items())]}
         counts[key] = {"source": len(objs[(cx, cy)]), "objects": len(entries), "lights": len(lights), "trees": sum(len(x["xf"]) for x in tile["instances"])}
         hashes[key] = {"terrain": ter, "objects": w.write(f"tiles/{key}.json", dumps(tile)),
                        "src": sha(dumps([sorted((mesh_id(o.get("shapeName", "")), mesh_src.get(mesh_id(o.get("shapeName", "")), "")) for o in objs[(cx, cy)]), ter]))}
@@ -327,13 +337,13 @@ def _run(src, level, name, tiles, out, workers, asset_map, version, commit):
     for lay in S["materials"]:
         g = str(ter.get(lay, {}).get("groundmodelName", "default")).upper()
         layers.append({"name": lay, "material": "ter_" + lay.lower(), "ground": g if g in S["colGroundTypes"] else "default"})
-        table["ter_" + lay.lower()] = gate.get("materials", "ter_" + lay.lower()) or {"color": [round(c / 255, 4) for c in S["baseFlat"].get(lay, (110, 110, 110))] + [1], "roughness": 0.95}
+        table["ter_" + lay.lower()] = mats.given("ter_" + lay.lower()) or {"color": [round(c / 255, 4) for c in S["baseFlat"].get(lay, (110, 110, 110))] + [1], "roughness": 0.95}
     table["gen_water"] = dict(WATER)
-    table.update({k: {"color": [*c, 1]} for k, c in placeholders.GREENS.items()})
     blank = {"color": [1, 1, 1, 1], "albedo": None, "normal": None, "orm": None, "roughness": 0.9, "metallic": 0.0, "alpha": "opaque", "cutoff": 0.5,
              "two_sided": False, "vertex_color": False, "uv_scale": [1, 1], "world_m": None, "decal_order": 0, "ground": "default", **materials.PIPELINE}
     table = {k: {**blank, **v} for k, v in table.items()}
-    w.named.update(v["albedo"] for v in table.values() if v["albedo"])
+    origins.update({f"mesh/{mesh_id(sh)}.tdm": sh for sh in paths if drawn[mesh_id(sh)]}, **mats.origins)
+    w.write("origins.json", dumps(origins))
     spawns = []
     for line in open(src.need(LEVEL + "main/MissionGroup/PlayerDropPoints/items.level.json"), encoding="utf-8"):
         o = json.loads(line) if line.strip() else {}
@@ -362,6 +372,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--asset-map", default=ASSET_MAP)
+    ap.add_argument("--assets", help="the folder shared/assets/make.py filled")
     ap.add_argument("--map-version", default="")
     ap.add_argument("--commit", default="")
     a = ap.parse_args()
@@ -370,7 +381,7 @@ def main():
         ap.error("a new package needs --name and --tiles")
     old = {} if a.name and a.tiles else json.load(open(p))
     a.name = a.name or old["zone"]
-    man, changed, made = run(a.src, a.name, parse_tiles(a.tiles or ",".join(old["tiles"])), a.out, a.workers, a.asset_map, a.map_version, a.commit)
+    man, changed, made = run(a.src, a.name, parse_tiles(a.tiles or ",".join(old["tiles"])), a.out, a.workers, a.asset_map, a.map_version, a.commit, a.assets)
     print(f"{a.name}: {len(man['tiles'])} tiles, {len(man['meshes'])} meshes ({made} made), {len(man['col'])} collision cells, "
           f"{len(changed)} files changed, {sum(man['skipped'].values())} things left out, {len(man['withheld'])} textures withheld")
 
