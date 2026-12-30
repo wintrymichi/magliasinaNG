@@ -99,7 +99,8 @@ when the level starts:
 | `noShadowGroups` | `[]` (default) | for tests: groups of streamed objects that cast no shadow, e.g. `["roads/markings"]` |
 | `pacing` | `false` (default), `true` | even frame pacing (from BeamNG.Earth): a frame shorter than the recent frames' 70th percentile waits the rest, so the frames come evenly and the game speed stays steady; costs a few fps; off below 30 fps. Off by default: the PC flights of 2026-11-01 showed no measurable difference |
 | `frameGate` | `true` (default), `false` | a frame that changes the scene (objects, trees, collision, a terrain move) runs only after two calm frames that changed nothing: each such frame stays a lone spike, which the game's smoothed clock drops instead of slowing down and catching up (the "scatti") |
-| `aiMap` | `false` (default), `true` | `false`: no AI road map at all (no AI traffic, no AI driver, no navigation): the 57,000 AI roads are deleted at the start. The map of all Ticino took ~27 s at the first jump and kept 1.1 GB in the game's Lua, which every garbage collection walks (the remaining stutters). `true` brings it back |
+| `aiMap` | `false` (default), `true` | `false`: no road map of the whole canton (navigation goes as far as `traffic`'s map): the 57,000 AI roads are deleted at the start. The map of all Ticino took ~27 s at the first jump and kept 1.1 GB in the game's Lua, which every garbage collection walks (the remaining stutters). `true` brings it back |
+| `traffic` | `true` (default), `false` | the game's own traffic (chosen at the level's start or from the radial menu): the game gets a map of only the roads on the ground round the car, made again when the ground moves (`traffic.lua`). `false`: no road map, no AI cars |
 | `signWarm` | `true` (default), `false` | `true`: the sign plates of a zone's sign shapes are loaded a few a frame before the shape appears, instead of all in one frame (a 200-300 ms stutter the first time a zone's signs come) |
 | `grassCells` | `true` (default), `false` | `true`: the verge grass (three quarters of the forest's items, drawn to 30-50 m) is made in squares of 128 m within 160 m of the camera; `false`: in whole tiles of 384 m round the car's |
 | `forestPassMs` | number, default `15` | milliseconds of Lua a frame may spend on trees (30 up to 2026-12-23) |
@@ -344,7 +345,7 @@ installer, shapes shipped as .cdae, static streamed objects and bursts (standing
   the window has terrain, so outside it the AI nodes sit at height 0, signals there find no road (left out by `lights.lua`)
   and AI traffic works only round the spawn; the same roads cost the 12 s first window and the 30 s map read. Fix in
   progress: a precomputed AI map loaded with `map.reset(nodes)` and no AI roads in the scene.
-- Floating origin (coordinates reach 75 km from the origin: no jitter seen so far), AI traffic guard at the window edge.
+- Floating origin (coordinates reach 75 km from the origin: no jitter seen so far).
 
 Credits: the terrain swap, ground cover flush, runtime objects, pause and the `.cdae` writer follow BeamNG.Earth
 (TecnaGamer, MIT, `mod/THIRD_PARTY.md`). Data: swisstopo, the cadastral survey of Ticino, OpenStreetMap

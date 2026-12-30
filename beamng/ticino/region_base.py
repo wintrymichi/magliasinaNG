@@ -44,6 +44,7 @@ import region_net  # noqa: E402
 import region_plan  # noqa: E402
 import spawns as spawn_fix  # noqa: E402
 import spots  # noqa: E402
+import traffic_cells  # noqa: E402
 import zipremote  # noqa: E402
 from blocks import LEVEL, log, wopen  # noqa: E402
 
@@ -556,6 +557,8 @@ def main():
     kept.setdefault("MissionGroup/PlayerDropPoints", []).extend(race_spawns + sight_spawns)
     scene, ai, sounds = split_scene(kept)
     log("AI roads out of the scene:", write_ai_roads(ai, os.path.join(dst, *AI_FILE.split("/"))))
+    log("roads of the traffic in squares:", json.dumps(traffic_cells.build(os.path.join(dst, *AI_FILE.split("/")),
+                                                                           os.path.join(dst, "ai", "cells"))))
     log("sound emitters out of the scene:", write_sounds(sounds, os.path.join(dst, SOUNDS_FILE)))
     log("rivers out of the scene:", write_rivers(split_rivers(scene), os.path.join(dst, RIVERS_FILE)), "in it:",
         sum(o.get("class") in ("River", "WaterBlock") for objs in scene.values() for o in objs))

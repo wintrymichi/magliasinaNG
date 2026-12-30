@@ -23,3 +23,7 @@ extensions.load('ticino_tempi')
 -- BeamMP sessions (mp.lua): the other players' cars over ground that is not here, the players on the map
 setExtensionUnloadMode('ticino_mp', 'manual')
 extensions.load('ticino_mp')
+
+-- the road map for the game's traffic, only of the ground round the car (traffic.lua)
+setExtensionUnloadMode('ticino_traffic', 'manual')
+extensions.load('ticino_traffic')

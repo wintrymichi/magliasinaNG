@@ -874,9 +874,23 @@ function M.updateColsAhead(x, y, force)
   elseif C.way then
     for s = size / 4, M.COL_AHEAD_M, size / 4 do within(want, x + C.way[1] * s, y + C.way[2] * s, M.COL_SIDE_M) end
   end
+  -- the bridges and tunnels of the traffic cars near the player (traffic.lua): made with the player's own cells, they
+  -- never ask for a rebuild of their own
+  if M.extraCols then
+    local ok, pts = pcall(M.extraCols)
+    for _, p in ipairs(ok and pts or {}) do within(want, p[1], p[2], 4) end
+  end
   local i, j = math.floor((x - ox) / size), math.floor((y - oy) / size)
   C.cell = { i, j }
   return M._setCols(want, i, j)
+end
+
+-- Would a car find the collision of (x, y) there? true too where the cell has none at all (the terrain is the ground).
+function M.colSolid(x, y)
+  local C = S and S.col
+  if not C then return true end
+  local a, b = math.floor((x - S.cfg.origin[1]) / C.size), math.floor((y - S.cfg.origin[2]) / C.size)
+  return not C.has[nk(a, b)] or (C.phys and C.phys[a .. '_' .. b]) and true or false
 end
 
 -- The set of collision cells becomes want (key -> { a, b }), the car being in cell (i, j): the others are deleted, the

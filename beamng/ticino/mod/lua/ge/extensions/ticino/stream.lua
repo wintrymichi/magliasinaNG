@@ -2177,6 +2177,28 @@ function M.solid(x, y) return M.inWindow(x, y, 0) and objects.solidAt(x, y) end
 function M.ready() return st ~= nil and not st.started and not st.resumeIn end
 function M.noZones() return files.missing() end
 
+-- For traffic.lua. The ground there is now and the one being made: boxes { x0, y0, x1, y1 } in metres (nil: none), and
+-- whether the game is paused by a jump.
+local function boxOf(wx, wy)
+  local c = st.cfg
+  local x, y, w = c.origin[1] + wx * c.square, c.origin[2] + wy * c.square, c.window * c.square
+  return { x, y, x + w, y + w }
+end
+function M.ground()
+  if not st or not st.window or not st.cell then return nil end
+  return boxOf(st.window[1], st.window[2]), st.job and boxOf(st.job.wx, st.job.wy) or nil,
+    (st.resumeIn or st.holdUntil) and true or false
+end
+
+-- Runs fn in a calm frame that changes nothing else (the frame gate); false: not now, ask again in the next one.
+function M.inCalmFrame(fn)
+  if not st then return false end
+  if M.GATE and not st.gate:open() then return false end
+  fn()
+  st.gate:worked()
+  return true
+end
+
 -- Collision at run time (tests): radius in tiles, list of groups that never collide (e.g. {'level_objects/terrain_skin'}).
 function M.setCollision(radius, groupsOff)
   if not st then return 'off' end
