@@ -1,22 +1,58 @@
 # Sounds: where they come from
 
-Every sound of the game is cut out of the free recordings below by `make_sounds.py`: pieces are chosen, stretched to a
-steady engine speed, joined into loops, filtered and set to a level. All licences allow commercial use.
+## The engines
 
-## Engines, CC BY 3.0 (the authors must be named in the game's credits too)
+Simulated live by [firing-order](https://github.com/Meenic/firing-order), unchanged, in `godot/engine_sim`. Its licence:
 
-Changed as said above. Licence: https://creativecommons.org/licenses/by/3.0/. The authors do not endorse the game.
+    MIT License
 
-- "Volkswagen Golf Mk8 with Armytrix exhaust - engine and exhaust sound (YouTube RX2MS23ui1A)" by ARMYTRIX OFFICIAL SECOND CHANNEL (YouTube), [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Volkswagen_Golf_Mk8_with_Armytrix_exhaust_-_engine_and_exhaust_sound_(YouTube_RX2MS23ui1A).opus)
-- "BMW 335i with Fi Exhaust - engine and exhaust sound (YouTube TCIx71tVSlo)" by FiExhaust (YouTube), [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:BMW_335i_with_Fi_Exhaust_-_engine_and_exhaust_sound_(YouTube_TCIx71tVSlo).opus)
-- "Audi RS3 with Armytrix exhaust - engine and exhaust sound (YouTube Yl62vgh8DKM)" by ARMYTRIX OFFICIAL SECOND CHANNEL (YouTube), [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Audi_RS3_with_Armytrix_exhaust_-_engine_and_exhaust_sound_(YouTube_Yl62vgh8DKM).opus)
-- "Volkswagen Golf Mk7 with Armytrix exhaust - engine and exhaust sound (YouTube bmz77UUEUqc)" by ARMYTRIX OFFICIAL SECOND CHANNEL (YouTube), [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Volkswagen_Golf_Mk7_with_Armytrix_exhaust_-_engine_and_exhaust_sound_(YouTube_bmz77UUEUqc).opus)
-- "BMW 335i with Fi Exhaust - engine and exhaust sound (YouTube jDmU48PvOlg)" by FiExhaust (YouTube), [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:BMW_335i_with_Fi_Exhaust_-_engine_and_exhaust_sound_(YouTube_jDmU48PvOlg).opus)
-- "BMW 330i with Fi Exhaust - engine and exhaust sound (YouTube lO7T95MOiVI)" by FiExhaust (YouTube), [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:BMW_330i_with_Fi_Exhaust_-_engine_and_exhaust_sound_(YouTube_lO7T95MOiVI).opus)
+    Copyright (c) 2026 Meenic
 
-## Everything else, free of rights
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
 
-Joseph Sardin, BigSoundBank.com. Free also for commercial use, naming him is not asked for but welcome.
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
+The library that joins it to Godot is linked with [godot-cpp](https://github.com/godotengine/godot-cpp), MIT License:
+
+
+    Copyright (c) 2017-present Godot Engine contributors.
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
+## Everything else
+
+Cut by `make_sounds.py` out of recordings by Joseph Sardin, BigSoundBank.com, free also for commercial use; naming
+him is not asked for but welcome.
 
 - [ax-on-log-s0705](https://bigsoundbank.com/ax-on-log-s0705.html)
 - [ax-on-wood-s0536](https://bigsoundbank.com/ax-on-wood-s0536.html)
@@ -36,7 +72,6 @@ Joseph Sardin, BigSoundBank.com. Free also for commercial use, naming him is not
 - [car-on-a-road-s1286](https://bigsoundbank.com/car-on-a-road-s1286.html)
 - [carrion-crow-1-s3461](https://bigsoundbank.com/carrion-crow-1-s3461.html)
 - [carrion-crow-3-s3463](https://bigsoundbank.com/carrion-crow-3-s3463.html)
-- [cars-interior-off-s0557](https://bigsoundbank.com/cars-interior-off-s0557.html)
 - [common-blackbird-12-s3485](https://bigsoundbank.com/common-blackbird-12-s3485.html)
 - [common-blackbird-2-s3475](https://bigsoundbank.com/common-blackbird-2-s3475.html)
 - [common-blackbird-20-s3493](https://bigsoundbank.com/common-blackbird-20-s3493.html)

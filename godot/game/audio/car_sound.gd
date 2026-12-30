@@ -2,9 +2,8 @@ class_name CarSound
 extends Node3D
 ## All that is heard of the car. It hangs on the drawn car, so a move of the origin cannot be heard.
 
-const TAIL := Vector3(0.45, 0.30, 2.0)
-## The engine loops were recorded behind cars or in them: engine and exhaust together, so they have one place.
-const ENGINE := Vector3(0, 0.5, 1.2)
+const LOUD := 0.8
+const AHEAD := 2400                      ## frames of engine sound made ahead: 50 ms
 const BONNET := Vector3(0, 0.75, -1.4)
 const ROLL := {"ASPHALT": "asphalt", "ASPHALT_OLD": "asphalt", "CONCRETE": "asphalt", "default": "asphalt", "METAL": "asphalt",
 		"PLASTIC": "asphalt", "WOOD": "asphalt", "GLASS": "asphalt", "COBBLESTONE": "cobble", "GRAVEL": "gravel", "ROCK": "gravel"}
@@ -16,16 +15,21 @@ const SILENT := 0.0005
 var car: Car
 var ground_of := Callable()
 var _engine: CarEngine = null
-var _layers: Array[Dictionary] = []      # {rpm, on, off}
+var _motor: AudioStreamPlayer            # plays what the simulated engine makes
+var _thread := Thread.new()
+var _stop := false
+var _lock := Mutex.new()
+var _want := []                          # engine to make: name, idle, limit
+var _clicks := 0
+var _cut := false
+var _idles := true
 var _loops := {}                         # name -> player
 var _shots: Array[AudioStreamPlayer3D] = []
 var _next_shot := 0
 var _rpm := 900.0
-var _load := 0.0
 var _gas := 0.0
 var _start := 0.0                        # seconds since the starter began
 var _started := false
-var _pops := 0.0
 var _loads := PackedFloat32Array([0, 0, 0, 0])
 var _quiet := PackedFloat32Array([0, 0, 0, 0])
 var _hit_wait := 0.0
@@ -84,30 +88,83 @@ static func _voice(p: AudioStreamPlayer3D, volume: float, pitch := 1.0) -> void:
 		p.play(randf() * 1.2)
 
 
-## The loops of the engine the car has now.
+## The engine that the car has now. Making one takes a moment, so its thread does it.
 func _fit() -> void:
-	for l in _layers:
-		for k: String in l:
-			if l[k] is Node:
-				l[k].queue_free()
-	_layers.clear()
 	_engine = car.engine
 	_engine.shifted.connect(_on_shifted)
-	for r: Dictionary in Sound.loops[car.spec.sound]:
-		var l := {"rpm": r.rpm}
-		for foot in ["on", "off"]:
-			var p := _player(ENGINE, "Motore")
-			p.stream = Sound.stream("%s_%s" % [r.file, foot], true)
-			l[foot] = p
-		_layers.append(l)
+	_lock.lock()
+	_want = [car.spec.sim, car.spec.idle, car.spec.limit]
+	_lock.unlock()
+	if _motor == null:
+		_motor = AudioStreamPlayer.new()
+		_motor.bus = "Motore"
+		var g := AudioStreamGenerator.new()
+		g.mix_rate = 48000.0
+		g.buffer_length = 0.10
+		_motor.stream = g
+		add_child(_motor)
+		_motor.play()
+		if ClassDB.class_exists("EngineSim"):
+			_thread.start(_run_engine.bind(_motor.get_stream_playback()))
+		else:
+			push_error("bin/engine_sim is not there for this system: no engine sound")
+
+
+## The engine is simulated here (godot/engine_sim), in its own thread: a slow picture must not break the sound.
+func _run_engine(to: AudioStreamGeneratorPlayback) -> void:
+	var sim: RefCounted = ClassDB.instantiate("EngineSim")
+	# without a sound card (tests) Godot mixes 4096 frames at once
+	var spare := 0 if AudioServer.get_driver_name() == "Dummy" else maxi(to.get_frames_available() - AHEAD, 0)
+	var asked := false
+	var still := PackedVector2Array()
+	while not _stop:
+		_lock.lock()
+		var want := _want
+		_want = []
+		var clicks := _clicks
+		_clicks = 0
+		var go := _started
+		_lock.unlock()
+		if want:
+			if not sim.setup(want[0], want[1], want[2]):
+				push_error("engine_sim has no engine " + str(want[0]))
+			if asked:                      # another car while driving: its engine runs already
+				sim.run()
+		if go and not asked:
+			asked = true
+			sim.start()
+		# as much as AHEAD waits to be heard, not more: the ear must not lag behind the foot
+		var n := to.get_frames_available() - spare
+		if n < 256:
+			OS.delay_msec(2)
+			continue
+		if not asked:
+			still.resize(n)
+			to.push_buffer(still)
+			continue
+		sim.set_place(2 if Sound.inside_now > 0.5 else 0)
+		if _start < 0.4 or sim.is_starting() or _idles:
+			sim.free_idle(_gas)
+		else:
+			sim.hold(_rpm, _gas, _cut, 0.03)
+		if clicks > 0:
+			sim.click(9.0)
+		to.push_buffer(sim.render(mini(n, 512)))
+
+
+func _exit_tree() -> void:
+	_stop = true
+	if _thread.is_started():
+		_thread.wait_to_finish()
 
 
 ## The engine is started when the player gets the car for the first time.
 func start() -> void:
 	if not _started:
-		_started = true
 		_start = 0.0
-		shot("starter", BONNET, 0.5, 1.0, "Motore")
+		_lock.lock()
+		_started = true
+		_lock.unlock()
 
 
 func shot(file: String, at: Vector3, volume: float, pitch := 1.0, bus := "Strada") -> void:
@@ -127,10 +184,10 @@ func _any(file: String) -> String:
 	return "%s_%d" % [file, randi() % Sound.count(file)]
 
 
-func _on_shifted(gear: int, down: bool) -> void:
-	shot(_any("shift"), Vector3(0, 0.5, -0.4), 0.16, 0.9 if down else 1.0, "Motore")
-	if not down and gear > 1 and _rpm > car.spec.limit * 0.7:
-		_pops = maxf(_pops, 0.12)
+func _on_shifted(_gear: int, _down: bool) -> void:
+	_lock.lock()
+	_clicks += 1
+	_lock.unlock()
 
 
 func _process(dt: float) -> void:
@@ -140,40 +197,23 @@ func _process(dt: float) -> void:
 	_play_engine(dt)
 	_play_tyres(dt)
 	var v := car.linear_velocity.length()
-	_voice(_loops.wind, 0.7 * pow(clampf(v / 55.0, 0.0, 1.3), 1.9), 0.65 + v / 75.0)
+	_voice(_loops.wind, 0.45 * pow(clampf(v / 55.0, 0.0, 1.3), 1.9), 0.65 + v / 75.0)
 
 
-func _play_engine(dt: float) -> void:
+## What the car's own engine does, for the thread. The simulation has a level control like a recorder's, so
+## its volume stays as it is; only distance makes it quieter.
+func _play_engine(_dt: float) -> void:
 	var e := _engine
-	var s := car.spec
-	_rpm = lerpf(_rpm, e.rpm, 1.0 - exp(-dt * 40.0))
-	_load = lerpf(_load, e.load, 1.0 - exp(-dt * 30.0))
-	var turn := clampf(_rpm / s.limit, 0.0, 1.1)
-	var master := smoothstep(0.62, 0.9, _start) if _started else 0.0
-	var on := smoothstep(-0.05, 0.55, _load)
-	# all loops are equally loud: an engine is louder with the revs and much louder when it pulls
-	var loud := (0.55 + 1.15 * pow(turn, 1.1)) * lerpf(0.5, 1.0, on) * master
-	var n := _layers.size()
-	var i := 0
-	while i < n - 2 and _rpm > _layers[i + 1].rpm:
-		i += 1
-	var t := clampf(log(_rpm / _layers[i].rpm) / log(_layers[i + 1].rpm / _layers[i].rpm), 0.0, 1.0)
-	for k in n:
-		var l := _layers[k]
-		var g := cos(t * PI / 2) if k == i else (sin(t * PI / 2) if k == i + 1 else 0.0)
-		var pitch: float = _rpm / l.rpm
-		_voice(l.on, g * loud * sqrt(on), pitch)
-		_voice(l.off, g * loud * sqrt(1.0 - on), pitch)
-
-	var gas := e.throttle
-	# fuel that burns in the pipe when the foot leaves the gas at high revs
-	if _gas > 0.6 and gas < 0.2 and turn > 0.6:
-		_pops = {"i5": 0.9, "i6": 0.45}.get(s.sound, 0.0)
-	_gas = move_toward(gas, _gas, dt * 6.0) if gas < _gas else gas
-	if _pops > 0.0:
-		_pops -= dt
-		if randf() < dt * 13.0:
-			shot(_any("pop"), TAIL, randf_range(0.25, 0.7), 1.0, "Motore")
+	_rpm = e.rpm
+	_gas = e.throttle
+	_cut = e.cut
+	if e.shifting > 0.0:                   # up: the spark is cut; down: a dab of gas
+		_cut = e.load < 0.2
+		_gas = 0.0 if _cut else 0.45
+	_idles = _gas < 0.03 and e.rpm < car.spec.idle * 1.12 and absf(car.speed) < 0.6
+	var cam := get_viewport().get_camera_3d()
+	var far := cam.global_position.distance_to(global_position) if cam else 0.0
+	_motor.volume_db = linear_to_db(LOUD * minf(1.0, 9.0 / maxf(far, 0.1)))
 
 
 func _play_tyres(_dt: float) -> void:
@@ -196,7 +236,7 @@ func _play_tyres(_dt: float) -> void:
 		else:
 			skid[2] += a
 	var loud := pow(clampf(v / 38.0, 0.0, 1.4), 1.15)
-	_voice(_loops.roll_asphalt, roll.asphalt * 0.45 * loud, 0.55 + v / 45.0)
+	_voice(_loops.roll_asphalt, roll.asphalt * 0.24 * loud, 0.55 + v / 45.0)
 	# what the cabin hums with is only heard from inside
 	_voice(_loops.roll_cabin, clampf(roll.asphalt + roll.cobble + roll.gravel + roll.grass, 0.0, 1.3) * 1.5 * loud * Sound.inside_now, 0.7 + v / 60.0)
 	_voice(_loops.roll_cobble, roll.cobble * 0.9 * clampf(v / 14.0, 0.0, 1.2), 0.25 + v / 12.0)

@@ -46,6 +46,7 @@ player's PC).
 | `audio/sound.gd` | Autoload `Sound`: volumes (kept in `user://sound.cfg`), buses, menu sounds, `Sound.hour` (birds or crickets) |
 | `audio/car_sound.gd`, `audio/world_sound.gd` | What is heard of the car, and round it: woods, towns, water, mountains, tunnels, from what the map has loaded |
 | `audio/make_sounds.py`, `audio/recordings.py` | Cut every sound file out of free recordings (needs numpy and ffmpeg): the list of what comes from where, and the tools |
+| `bin/engine_sim.*` | The engine's sound, simulated while you drive: GDExtension made from `godot/engine_sim` (firing-order, MIT). The `.dll` must lie beside the exe; the Windows export puts it there |
 | `audio/CREDITS.md`, `audio/source/` | Authors and licences; `fetch.py` downloads the recordings on GitHub (`godot_sounds.yml`) into the draft release `godot-recordings` |
 | `tools/pack_textures.gd` | The textures all zones share, in packs of their own (`build_pack.gd --textures-apart`) |
 | `ui/game_menu.gd` | The menu, at the start and in a pause; mouse, keyboard and gamepad. Its pages are made from the autoloads: `Controls.ACTIONS`, `Settings.OPTIONS`, and `Sound.VOLUMES` and `Graphics.OPTIONS` when there |
@@ -63,7 +64,7 @@ godot --headless --fixed-fps 120 --path godot/game --script res://tests/flat_tes
 godot --headless --fixed-fps 120 --path godot/game res://tests/drive_test.tscn -- --packages=<f>     # drives by itself
 godot --headless --fixed-fps 60 --path godot/game res://tests/solids_test.tscn -- --packages=<f>     # tree, lamp, bin
 godot --headless --path godot/game res://tests/sound_test.tscn -- --car=0 --out=<wav>                # records a drive, 32 s
-godot --headless --path godot/game res://tests/around_test.tscn -- --packages=<f>                    # what the ambience finds
+xvfb-run godot --path godot/game res://tests/around_test.tscn -- --packages=<f>                    # what the ambience finds
 xvfb-run godot --path godot/game res://tests/jump_test.tscn -- --packages=<f>                        # loading never hangs
 godot --headless --fixed-fps 60 --path godot/game res://tests/far_test.tscn -- --packages=<f>        # no holes in the far view
 xvfb-run godot --path godot/game res://tests/flicker.tscn -- --packages=<f> --step=0.002                # pixels that flicker; --order

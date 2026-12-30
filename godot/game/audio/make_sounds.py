@@ -1,14 +1,11 @@
 #!/usr/bin/env python3
-"""Cuts every sound of the game out of the free recordings named in source/sources.json.
+"""Cuts every sound of the game except the engine (godot/engine_sim) out of the free recordings named in source/sources.json.
 
-    python3 godot/game/audio/make_sounds.py RECORDINGS [OUT] [--only engine|car|world|menu]
+    python3 godot/game/audio/make_sounds.py RECORDINGS [OUT] [--only car|world|menu]
 
-RECORDINGS: the folder with the files of the draft release godot-recordings (source/fetch.py). Needs numpy and ffmpeg. What a
-recording is called there may name a car; the files made here never do. The tools are in recordings.py.
+RECORDINGS: the folder with the files of the draft release godot-recordings (source/fetch.py). Needs numpy and ffmpeg. The tools are in recordings.py.
 """
 import argparse
-import json
-import multiprocessing
 import os
 
 import numpy as np
@@ -16,86 +13,6 @@ import numpy as np
 import recordings as R
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-
-# Engines. `pull`: the engine under load. `slow`: foot off, the revs fall. `idle`: standing. Each is a list of (recording, cylinders,
-# parts in seconds). The rpm of the loops are close where the tone changes most.
-ENGINES = {
-    "i4": {"cyl": 4, "idle_rpm": 880, "rpm": [1150, 1500, 1850, 2300, 2900, 3600, 4400, 5300, 6300],
-           "idle": [("lO7T95MOiVI", [(52.6, 54.5)])],
-           "pull": [("RX2MS23ui1A", [(20.2, 21.4), (35.0, 36.4), (40.0, 41.4), (45.3, 46.7), (50.2, 51.5), (79.3, 84.3), (87.5, 96), (100, 108.5), (110.2, 126)])],
-           "slow": [("RX2MS23ui1A", [(21.2, 24.7), (26.4, 29.6), (31.3, 34.4), (36.3, 39.6), (41.3, 44.4), (46.6, 49.1), (51.4, 53.9), (96, 101), (127, 134.6)])]},
-    "i6": {"cyl": 6, "idle_rpm": 850, "rpm": [1250, 1700, 2200, 2800, 3500, 4300, 5200, 6300],
-           "idle": [("TCIx71tVSlo", [(9.6, 12.6), (20.0, 25.2)])],
-           "pull": [("jDmU48PvOlg", [(71.8, 85.2), (88.4, 95.4), (99.6, 104.8)]), ("TCIx71tVSlo", [(12.6, 13.8), (35.0, 38.4)])],
-           "slow": [("TCIx71tVSlo", [(13.6, 15.2), (16.8, 18.3), (18.7, 19.9), (25.9, 27.0), (27.4, 28.8), (29.0, 33.0)]), ("jDmU48PvOlg", [(85.4, 88.3), (95.6, 99.4)])]},
-    "i5": {"cyl": 5, "idle_rpm": 1100, "rpm": [1600, 2050, 2600, 3200, 3900, 4700, 5600, 6500],
-           "idle": [("Yl62vgh8DKM", [(102, 109)])],
-           "pull": [("Yl62vgh8DKM", [(13, 18), (134.6, 141), (163.4, 169.3), (39, 46), (66.5, 73)])],
-           "slow": [("Yl62vgh8DKM", [(134.6, 141), (163.4, 169.3), (39, 46), (66.5, 73)])]},
-}
-
-LOUD = 0.065                # level of every engine loop as the ear weighs it; car_sound.gd does the rest
-
-
-def engine(rec, out, name):
-    e = ENGINES[name]
-    cut = {k: [t for f, parts in e[k] for t in R.takes(rec, f, e["cyl"], parts)] for k in ("idle", "pull", "slow")}
-    speeds, layers, tones, notes = [], [], [], []
-
-    def pick(kind, rpm, foot):
-        for width in (0.10, 0.14, 0.19, 0.25):
-            g = R.grains(cut[kind], rpm, foot, width)
-            if len(g) >= 10:
-                break
-        if len(g) < 5 and foot:                     # held at a steady speed is better than nothing
-            g = R.grains(cut[kind], rpm, 0, 0.10)
-        return g, width
-
-    idle = pick("idle", e["idle_rpm"], 0)
-    for rpm in [e["idle_rpm"]] + e["rpm"]:
-        row = {}
-        for foot, kind, sign in (("on", "pull", 1), ("off", "slow", -1)):
-            g, width = idle if rpm == e["idle_rpm"] else pick(kind, rpm, sign)
-            row[foot] = [R.even(g), width, len(g)] if len(g) >= 4 else None
-        if row["on"] is None:                       # the first turns above idle: any piece will do
-            row["on"] = row["off"]
-        if row["on"]:
-            layers.append(row)
-            speeds.append(rpm)
-        else:
-            notes.append(f"{rpm}: not recorded, left out")
-    for foot in ("on", "off"):
-        tones.append([np.nanmean([R.colour(g) for g in r[foot][0]], 0) if r[foot] else None for r in layers])
-    # where nobody recorded the engine slowing down: the pulling one, darker by as much as at the last speed that has both
-    last = max(i for i, r in enumerate(layers) if r["off"])
-    dark = np.clip(tones[1][last] - tones[0][last], -14, 3)
-    index = []
-    for i, (rpm, row) in enumerate(zip(speeds, layers)):
-        file = f"{name}_{rpm}"
-        for j, foot in enumerate(("on", "off")):
-            tone = tones[j]
-            gs = row[foot][0] if row[foot] else [R.tint(g, dark) for g in row["on"][0]]
-            own = tone[i] if row[foot] else tones[0][i] + dark
-            near = [t for t in (tone[i - 1] if i else None, tone[i + 1] if i + 1 < len(tone) else None) if t is not None]
-            if near:                                # neighbours of other recordings must not jump in colour
-                gs = [R.tint(g, np.clip(0.5 * (np.mean(near, 0) - own), -7, 7)) for g in gs]
-            x, fit, exact = R.loop(gs, rpm, seed=i * 2 + j)
-            x = R.high(x, 32)
-            x *= min(LOUD / R.heard(x), 0.95 / np.abs(x).max())
-            R.save(out, "engine", f"{file}_{foot}", x, looped=True)
-            notes.append(f"{rpm} {foot}: {row[foot][2] if row[foot] else 'made darker'} pieces, fit {fit:.2f}, peak {np.abs(x).max():.2f}")
-        index.append({"file": file, "rpm": round(exact, 3)})
-    return name, index, notes
-
-
-def engines(rec, out):
-    with multiprocessing.Pool(3) as p:
-        done = p.starmap(engine, [(rec, out, n) for n in ENGINES])
-    for n, _, notes in done:
-        print(n, *notes, sep="\n   ")
-    with open(os.path.join(out, "engine", "loops.json"), "w") as fh:
-        json.dump({n: i for n, i, _ in done}, fh, indent=1)
-
 
 # ---------------------------------------------------------------- the car, the world, the menu
 # Single sounds: group, name, recording, second where to look, seconds to look at, how many, longest, level (peak), what is done to it.
@@ -113,8 +30,6 @@ SINGLE = [
     ("car", "hit_thump", [("body-fall-1-s2452", 0, 20, 1), ("body-fall-2-s2453", 0, 20, 1), ("body-fall-3-s2454", 0, 20, 1), ("jumping-on-grass-1-s1839", 0, 20, 1)], 0.5, 0.9,
      {"dark": (250, 5)}),
     ("car", "hit_glass", [("broken-glass-s0771", 0, 8.2, 3), ("glass-burst-s0148", 0, 1.9, 1)], 1.6, 0.8, {}),
-    ("car", "pop", [("bmz77UUEUqc", 1.4, 6.6, 6), ("Yl62vgh8DKM", 77.5, 80.9, 5)], 0.13, 0.85, {"apart": 0.12, "high": 90, "sharp": 1}),
-    ("car", "shift", [("cars-interior-off-s0557", 0, 2.2, 3)], 0.16, 0.7, {"dark": (900, 5)}),
     ("world", "bird_robin", [("robin-1-s1667", 0, 30, 1), ("robin-3-s1669", 0, 30, 1)], 4.0, 0.7, {"whole": 4.0}),
     ("world", "bird_blackcap", [("eurasian-blackcap-1-s3466", 0, 30, 1), ("eurasian-blackcap-4-s3469", 0, 30, 1)], 5.0, 0.7, {"whole": 5.0}),
     ("world", "bird_blackbird", [("common-blackbird-12-s3485", 0, 9, 1), ("common-blackbird-2-s3475", 0, 9, 1), ("common-blackbird-20-s3493", 0, 9, 1),
@@ -202,8 +117,6 @@ def car(rec, out):
     y[:m] = x[k:k + m] * (1 - w) + x[:m] * w
     y = np.tile(y, 4)
     R.save(out, "car", "horn", y * 0.14 / R.heard(y), looped=True)
-    x = R.high(R.load(rec, "cars-interior-off-s0557", 3.15, 4.75), 40)
-    R.save(out, "car", "starter", R.fade(x * 0.8 / np.abs(x).max(), 0.01, 0.5))
     x = R.load(rec, "handbrake-activated-1-s3100")
     i = R.onsets(x, 1)[0]
     R.save(out, "car", "ratchet", R.one(x[i:], 0.4) * 0.7)
@@ -228,9 +141,9 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument("recordings")
     a.add_argument("out", nargs="?", default=HERE)
-    a.add_argument("--only", choices=["engine", "car", "world", "menu"])
+    a.add_argument("--only", choices=["car", "world", "menu"])
     a = a.parse_args()
-    for k, f in (("engine", engines), ("car", car), ("world", world), ("menu", menu)):
+    for k, f in (("car", car), ("world", world), ("menu", menu)):
         if a.only in (None, k):
             print(k)
             f(a.recordings, a.out)

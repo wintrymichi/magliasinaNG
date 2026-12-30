@@ -3,7 +3,7 @@ extends RefCounted
 ## The numbers of one car: engine, gearbox, drive, springs, brakes. Our own cars, not copies of real models.
 
 var name := ""
-var sound := "i4"                      ## folder of its engine loops in res://audio/engine
+var sim := "2.0 TSI EA888"             ## which engine of godot/engine_sim it sounds like; never shown
 var paint := Color(0.55, 0.045, 0.04)
 var mass := 1290.0
 var com := Vector3(0, 0.50, -0.14)     ## centre of mass; -z is forwards
@@ -58,7 +58,7 @@ static func compact() -> CarSpec:
 static func sport() -> CarSpec:
 	var s := CarSpec.new()
 	s.name = "Sportiva"
-	s.sound = "i6"
+	s.sim = "Turbo Straight-six"
 	s.paint = Color(0.03, 0.10, 0.30)
 	s.mass = 1390.0
 	s.com = Vector3(0, 0.47, 0.02)
@@ -92,7 +92,7 @@ static func sport() -> CarSpec:
 static func rally() -> CarSpec:
 	var s := CarSpec.new()
 	s.name = "Rally 4x4"
-	s.sound = "i5"
+	s.sim = "Rally Five-cylinder"
 	s.paint = Color(0.62, 0.64, 0.62)
 	s.mass = 1340.0
 	s.com = Vector3(0, 0.50, -0.06)

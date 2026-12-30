@@ -17,7 +17,7 @@ Copernicus DEM GLO-30, © DLR e.V. / Airbus, fornito nell'ambito di COPERNICUS d
 ambientCG (Lennart Demes) e Poly Haven (Rob Tuytel, Rico Cilliers, Charlotte Baglioni, Dimitrios Savva), CC0 1.0
 
 [font_size=20][b]Suoni[/b][/font_size]
-Motori: registrazioni di ARMYTRIX OFFICIAL SECOND CHANNEL e FiExhaust (YouTube, da Wikimedia Commons), CC BY 3.0, modificate
+Motori: simulati con firing-order di Meenic (github.com/Meenic/firing-order), licenza MIT
 Tutto il resto: Joseph Sardin, BigSoundBank.com
 L'elenco completo, con i link, è più sotto.
 
