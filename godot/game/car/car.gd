@@ -312,7 +312,7 @@ func _pedals() -> Vector2:
 	if engine.automatic and engine.gear == -1:
 		return Vector2(brake, gas)
 	var hold := 0.0
-	if engine.automatic and absf(speed) < 0.4 and gas < 0.05 and brake < 0.05:
+	if not engine.own_clutch and absf(speed) < 0.4 and gas < 0.05 and brake < 0.05:
 		hold = 0.25            # stands still without a foot on the brake
 	return Vector2(gas, maxf(brake, hold))
 
