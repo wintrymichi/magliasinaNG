@@ -4003,3 +4003,34 @@ Three pictures and two videos, all in ti_1_0, all rules of the pipeline (michi: 
 - A trap: `tunnels_step` on a `cp -al` copy writes `art/shapes/tunnels/main.materials.json` in place, so in the original too (restored from the zip).
 - render3d draws no tunnels: add "tunnels" to its `GROUPS` for a picture of one.
 - To look at after the build: `rampe_lugano` and `lugano_corsie` were measured on the old ground of ti_1_0.
+
+## Five places of Lugano from michi's own pictures (`paved_walls.py`, `network_mesh.py`, `wall_teeth.py`, 2026-12-30; measures and renders, not seen in the game)
+
+All faults of the ground beside a wall. Rules, no list of places; every zone gets them at its next whole build.
+
+- **Humps of asphalt and pavement in the lane** (Via San Gottardo, 5960, 2215): the terrain model has the wall 2-4 m nearer to the road than the
+  survey, and the pavement climbed on the terrace behind it. `paved_walls.beside`: pavement and road that the lane reaches without crossing a wall,
+  while the ground is as high as BEHIND the wall, stay level with the lane.
+- **Island 1 m over the lane, crack in the asphalt** (5990, 1845): cells took their height from a line on the other side of a wall
+  (`Walls.between`, `_not_over_walls`), and two lines that disagree by less than 1 m were left as a step (`even`: spread where the ground has none).
+- **Teeth of terrain out of a wall** (5975, 1820): a terrain vertex was held up by the paving behind an exposed wall. `wall_teeth.behind_a_wall`:
+  such paving holds nothing. Samples with a tooth over 1 m: 486 before, 370 with the old step, 67 with the new one.
+- **Dark patches on the stone, broken top**: the paving on a retaining wall ended exactly on its face. `off_the_face` sets it back 6 cm, `terrace`
+  keeps it flat up to the wall (it hung 2 m down over the stone).
+- **Pavement in a ring that ended in a cliff** (6250, 2085): already gone with `paved_walls.level` (section above).
+
+What went wrong on the way:
+- `beside` for yards too brought the yard over the portal of a tunnel down to the road in the tunnel (5970, 1815: 334 to 325). Roads and
+  pavements only. Look at a portal whenever a height is handed on from cell to cell: the lane goes on under the terrace.
+- `_not_over_walls` made teeth along the top of a wall: a point ON a wall is on neither side of it (`ON_WALL`).
+- `beside` stopped at the line of the wall and left slivers of high pavement: the edge of a pavement lies half under the wall, the last two
+  rounds go into it.
+- `wall_teeth` cannot read the .cdae of a released zone: try it on a copy through a wrapper that converts first.
+- render3d wants the level folder (`.../levels/ti_1_0`), not the folder of the unpacked zip (IndexError in TerrainBlock).
+- A pavement kept down on the lane drew the whole yard on the terrace 0.6 m down (`harmonic_fill` took it for the yard's edge; 6150, 1430), and
+  `terrace` filled the stairs and ramps between two parallel walls (5960, 574): found only by comparing old and new on 212 tiles, not at the
+  five places. After a height rule compare a few hundred tiles against the terrain model: new cells more than 1 m over both the ground and the
+  old surface, and the number of steps over 0.5 m.
+- The survey draws whole pits and yards as `muro` polygons too (900 m2): "on a wall" holds only for thin ones (`THICK`).
+- Tried and dropped: leaving the terrain model's height in a ramp between two walls (one ramp better, 13 % more steps in the whole city).
+- Left: a narrow ramp in a yard is closed, level with the yard (6704, 1630; problemi_noti 47).

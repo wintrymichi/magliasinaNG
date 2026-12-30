@@ -203,11 +203,13 @@ class Network:
         av = pickle.load(open(os.path.join(WORK, "av_local.pkl"), "rb"))
         # the open stairs of the underpasses: the paving goes over them (openings.py)
         self.over, self.walls = None, paved_walls.Walls(av) if ZONE else None
+        ground = None
         if ZONE:
             holes_down = openings.find(av, [L for s, L in zip(segs, lines) if s["kind"] != "path" and not s["bridge"]])
             f = os.path.join(WORK, "dtm05.npz")
-            if holes_down and (os.path.exists(f) or os.path.exists(f[:-4] + ".npy")):
-                self.over = openings.Closed(Grid.load(f), holes_down)
+            ground = Grid.load(f) if os.path.exists(f) or os.path.exists(f[:-4] + ".npy") else None
+            if holes_down and ground is not None:
+                self.over = openings.Closed(ground, holes_down)
                 self._lines_over(segs, lines)
         dry = network.LakeCut(av)             # v3.0.40: no surface under the lake (a slipway at Caslano)
         road_like = []
@@ -220,6 +222,8 @@ class Network:
                     continue
                 g = g.difference(holes_av) if not holes_av.is_empty and g.intersects(holes_av) else g
                 g = dry(g)
+                if ground is not None:
+                    g = paved_walls.off_the_face(g, self.walls.near(g), ground)
                 for p in shapely.get_parts(g):
                     if p.geom_type == "Polygon" and p.area >= 0.5:
                         road_like.append((p, kind))
@@ -314,7 +318,7 @@ class Network:
         return st
 
     # ------------------------------------------------------------------ heights
-    def heights(self, X, Y, P, with_seg=False, own=None, with_u=False):
+    def heights(self, X, Y, P, with_seg=False, own=None, with_u=False, ban=None):
         """Heights at points (X, Y) inside polygons P (index into self.polys); NaN where no line
         of the polygon is near (squares, car parks). with_seg: also the line that gave each height
         (-1 for none).
@@ -328,7 +332,8 @@ class Network:
         that line the point lies (m, 0 alongside it).
         A line gives heights only within REACH m of its carriageway, measured as the true distance:
         the offset across the line alone would let a point far ahead of a bend, or far beyond the
-        end, take the height of a line it is nowhere near (a square beside a steep path)."""
+        end, take the height of a line it is nowhere near (a square beside a steep path).
+        ban: (n, b) lines that give a point no height (-1 for none); self.foot: the points of the winning lines."""
         n = len(X)
         out = np.full(n, np.nan)
         segs_out = np.full(n, -1, np.int64)
@@ -351,6 +356,8 @@ class Network:
             ok |= carr
         if own is not None:
             ok &= seg == own
+        for b in ban.T if ban is not None else ():
+            ok &= seg != b[:, None]
         N = len(self.x)
         Xb, Yb = X[:, None], Y[:, None]
         best_d = np.full((n, k), np.inf)
@@ -359,6 +366,7 @@ class Network:
         ext = np.zeros((n, k))
         hw = np.ones((n, k))
         arc = np.zeros((n, k))
+        foot = np.zeros((2, n, k))
         for da, db in ((-1, 0), (0, 1)):
             a = np.clip(jj + da, 0, N - 1)
             b = np.clip(jj + db, 0, N - 1)
@@ -390,6 +398,7 @@ class Network:
             off = np.where(take, t, off)
             ext = np.where(take, e, ext)
             hw = np.where(take, 0.5 * (self.w[a] + s * (self.w[b] - self.w[a])), hw)
+            foot = np.where(take, (qx, qy), foot)
             arc = np.where(take, self.arc[a] + s * (self.arc[b] - self.arc[a]), arc)
         ok &= np.isfinite(h) & (np.abs(off) <= hw + REACH) & (best_d <= hw + REACH)
         ok &= ~carr | ((np.abs(off) <= hw + CARR_REACH) & (best_d <= hw + CARR_REACH))
@@ -420,6 +429,7 @@ class Network:
         score = np.where(ok_o, near + 0.05 * e_o + PATH_YIELD * self.path[seg_o], np.inf)
         best = np.argmin(score, axis=1)
         has = ok_o.any(1)
+        self.foot = foot[:, np.arange(n), order[np.arange(n), best]]
         zb = h_o[np.arange(n), best]
         wt = np.where(ok_o, np.exp(-2.0 * u ** 2) / (1.0 + e_o), 0.0)
         # lines meeting the winning line at a node near the point: one junction, blended whatever their
@@ -709,6 +719,26 @@ class Network:
         joined, hw = self.road_ends(g, A)
         return (G >= 0) & ~self.path[g] & (U <= OFF_LINE) & ((E <= 1.0) | (joined & (np.hypot(U * hw, E) <= OFF_LINE * hw)))
 
+    def _not_over_walls(self, X, Y, rr, cc, owner, out):
+        """The cells beyond the carriageway of the line that gave their height, with a wall of the survey between the two, take it
+        from another line, or from none (a filled square): the triangle island below the wall of an upper lane stood 1 m over the
+        lane it lies in (Lugano, 5996, 1836; michi's picture, 2026-12-30). out: Z, G, U, E, A of the tile, changed in place."""
+        Z, G, U, E, A = out
+        ban = np.full((len(X), 0), -1, np.int64)
+        todo = np.arange(len(X))
+        foot = self.foot
+        for _ in range(3):
+            g = G[rr[todo], cc[todo]]
+            k = (g >= 0) & (U[rr[todo], cc[todo]] > 1.0)
+            k[k] = self.walls.between(np.column_stack([X[todo[k]], Y[todo[k]]]), foot[:, k].T)
+            if not k.any():
+                return
+            ban = np.column_stack([ban[k], g[k]])
+            todo = todo[k]
+            r, c = rr[todo], cc[todo]
+            Z[r, c], G[r, c], U[r, c], E[r, c], A[r, c] = self.heights(X[todo], Y[todo], owner[r, c], with_seg=True, with_u=True, ban=ban)
+            foot = self.foot
+
     def _lines_over(self, segs, lines):
         """The footpaths that go down an opening (a line of stairs into the underpass) stay up on the paving over it:
         their stations gave the paving the height of the steps."""
@@ -757,6 +787,8 @@ class Network:
         E = np.zeros((H, W))
         A = np.full((H, W), np.nan)                          # m along the line that gave the height
         Z[rr, cc], G[rr, cc], U[rr, cc], E[rr, cc], A[rr, cc] = self.heights(X, Y, owner[rr, cc], with_seg=True, with_u=True)
+        if ZONE:
+            self._not_over_walls(X, Y, rr, cc, owner, (Z, G, U, E, A))
         # the smoothed DTM on the cells of the window (sampled: the window may reach past the edge
         # of the DTM raster, near the corners of the area)
         Xc = x0 + (np.arange(W) + 0.5) * RES
@@ -765,13 +797,15 @@ class Network:
         if np.isnan(Ds).any():
             Ds = np.where(np.isnan(Ds), np.nanmean(Ds), Ds)
         Dlo = ndi.minimum_filter(Ds, size=5) - SUNK             # lowest bare ground within 1 m
-        rock = None
+        raw, rock = Ds, None
         if ZONE:
             # a wall through the paving: two levels, each flat up to it (paved_walls.py)
-            Dw, wside = paved_walls.level(Ds, m, x0, y1, RES, self.walls.points(box))
+            pts = self.walls.points(box)
+            Dt, top = paved_walls.terrace(Ds, m, x0, y1, RES, pts)
+            Dw, wside = paved_walls.level(Dt, m, x0, y1, RES, pts)
             Ds, rock = off_the_cliff(Dw, m)
             Ds = paved_walls.smooth(Ds, Dw, wside, 4.0, RES)
-            rock &= wside == 0
+            rock &= (wside == 0) & ~top
         else:
             Ds = ndi.gaussian_filter(Ds, 4.0)
         # a survey polygon reaching beyond the carriageway of its line onto ground far above or
@@ -788,10 +822,21 @@ class Network:
         if getattr(self, "explain", False):           # fix_probe.py: why a cell left its line
             self.tile_explained = dict(Z=Z.copy(), G=G.copy(), U=U.copy(), E=E.copy(), A=A.copy(), Ds=Ds.copy(),
                                        Dlo=Dlo.copy(), off=off.copy(), at_bridge=at_bridge.copy())
+        beside = None
+        if lane is not None:                # the paving between a lane and a wall that the terrain model has too near (paved_walls.py)
+            edge = np.isin(owner, [i for i in ids if self.polys[i]["cls"] in ("road", "sidewalk")])
+            Zb = paved_walls.beside(raw, Z, lane & (U <= 1.0), edge & ~at_bridge, x0, y1, RES, pts)
+            beside = np.isfinite(Zb) & ~lane
+            Z[beside] = Zb[beside]
+            off &= ~beside
         Z[off] = np.nan
         G[off] = -1
+        if beside is not None:
+            G[beside] = FILLED
         # squares and car parks: smoothed DTM, corrected to meet the roads around
         hole = m & np.isnan(Z)
+        if beside is not None:
+            hole &= ~beside
         if ZONE and hole.any():
             r, c = np.nonzero(hole)
             Z[r, c] = self.between_decks(x0 + (c + 0.5) * RES, y1 - (r + 0.5) * RES, Ds[r, c])
@@ -802,7 +847,9 @@ class Network:
                 k = dist[r, c] * RES <= GAP_EDGE
                 Z[r[k], c[k]] = Z[kr[r[k], c[k]], kc[r[k], c[k]]]
         if hole.any():
-            Z = harmonic_fill(Z, m, Ds)
+            # (a pavement kept down on the lane beside a terrace is no edge of the yard on the terrace: it drew all of it 0.6 m down)
+            under = np.zeros(m.shape, bool) if beside is None else beside & (Ds - np.nan_to_num(Z) > paved_walls.RAISED)
+            Z = np.where(under, Z, harmonic_fill(np.where(under, np.nan, Z), m & ~under, Ds))
             G[hole] = FILLED                  # one smooth field: its cells are one surface however steep
         # no paved surface under the ground: a cell given a height far below the bare ground (a line
         # of the polygon that runs lower, a hairpin's lower leg, the fill pulled down by it) comes up
@@ -815,6 +862,7 @@ class Network:
                 lane[r, c] = self.under_a_bridge(x0 + (c + 0.5) * RES, y1 - (r + 0.5) * RES, G[r, c])
             if rock is not None:                # the foot of a cliff: the paving ends in it, it does not climb it (nor in not_sunk)
                 lane |= rock
+            lane |= beside
             low &= ~lane
         Z[low] = Dlo[low]
         G[low] = FILLED
@@ -858,6 +906,9 @@ class Network:
                 G[:, :-1], G[:, 1:], x0 + (np.arange(W - 1) + 1.0) * RES, y1 - (np.arange(H) + 0.5) * RES)
             LD[:-1, :] |= m[:-1, :] & m[1:, :] & (np.abs(Z[:-1, :] - Z[1:, :]) < TOUCH_DZ) & self._touch_links(
                 G[:-1, :], G[1:, :], x0 + (np.arange(W) + 0.5) * RES, y1 - (np.arange(H - 1) + 1.0) * RES)
+            # the lines of two roads that disagree where the ground runs on without a step: one surface (relax_seams spreads it)
+            LR[:, :-1] |= m[:, :-1] & m[:, 1:] & paved_walls.even(raw, Z, 1, self.walls.cells(box, x0, y1, RES, (H, W)))
+            LD[:-1, :] |= m[:-1, :] & m[1:, :] & paved_walls.even(raw, Z, 0, self.walls.cells(box, x0, y1, RES, (H, W)))
             cut_r, cut_d = paved_walls.cuts(wside)          # (not between the lanes: the lines know better)
             LR[:, :-1] &= ~(cut_r & ((G[:, :-1] < 0) | (G[:, 1:] < 0)))
             LD[:-1, :] &= ~(cut_d & ((G[:-1, :] < 0) | (G[1:, :] < 0)))
