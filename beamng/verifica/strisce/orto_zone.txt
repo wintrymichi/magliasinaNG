@@ -1,2 +1,3 @@
 # strisce_orto.yml: the levels whose painted lines, arrows and bars are read in the aerial photo, one a line (ti_1_0, malcantone, "all")
 all
+# 2026-12-30, chained in blocks

@@ -43,7 +43,7 @@ jobs:
     needs: zones
     if: needs.zones.outputs.zones != '[]'
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 340
     strategy:
       fail-fast: false
       max-parallel: 12

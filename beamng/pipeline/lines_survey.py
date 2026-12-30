@@ -167,6 +167,33 @@ def flights(tiles):
     return "+".join(y[0][0] for y in years if y)
 
 
+BLOCK, ROUND = 800.0, 80.0         # m: the lines are chained in blocks, with what lies round them
+
+
+def chain(b):
+    """The exported lines of the block with the lower left corner b: chained with the pieces round it, cut at its border."""
+    import lines_chain as lc
+    x, y = b
+    M = G["mid"]
+    k = np.flatnonzero((M[:, 0] > x - ROUND) & (M[:, 0] < x + BLOCK + ROUND) & (M[:, 1] > y - ROUND) & (M[:, 1] < y + BLOCK + ROUND))
+    R = lc.lines([G["T"][i] for i in k], G["cv"], G["axes"])
+    out = []
+    for r in lc.export(R):
+        P = np.asarray(r["p"], float)
+        L = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+        on = []
+        for a, e in r["on"]:
+            s = np.linspace(a, e, max(int((e - a) / .1), 1) + 1)
+            q = np.column_stack([np.interp(s, L, P[:, i]) for i in (0, 1)])
+            ins = (q[:, 0] >= x) & (q[:, 0] < x + BLOCK) & (q[:, 1] >= y) & (q[:, 1] < y + BLOCK)
+            c = np.flatnonzero(np.diff(np.r_[0, ins.astype(int), 0]))
+            on += [[round(float(s[i]), 2), round(float(s[min(j, len(s) - 1)]), 2)] for i, j in zip(c[::2], c[1::2])]
+        on = [v for v in on if v[1] - v[0] > .05]
+        if on:
+            out.append({**r, "on": on})
+    return out, R if G["keep"] else len(R)
+
+
 def survey(root, zone, box=None, procs=4, keep=None, log=print):
     """The data of a level; keep: a folder for the pieces and the canvas (trials)."""
     import pickle
@@ -213,17 +240,21 @@ def survey(root, zone, box=None, procs=4, keep=None, log=print):
         if keep:
             pickle.dump(((cv.x0, cv.y0, cv.x1, cv.y1), T), open(os.path.join(keep, "t.pkl"), "wb"))
         A = lc.Axes(roads)
-        R = lc.lines(T, cv, A)
-        say(f"{len(R):,} lines")
+        G.update(T=T, axes=A, mid=np.array([t[len(t) // 2, :2] for t, _ in T]), keep=bool(keep))
+        blocks = sorted({(float(i), float(j)) for i, j in np.floor((G["mid"] - [x0, y0]) / BLOCK) * BLOCK + [x0, y0]})
+        with get_context("fork").Pool(procs, maxtasksperchild=4) as pool:
+            got = pool.map(chain, blocks, chunksize=1)
+        lines = [r for g, _ in got for r in g]
+        say(f"{len(lines):,} lines in {len(blocks)} blocks")
         if keep:
-            pickle.dump(R, open(os.path.join(keep, "l.pkl"), "wb"))
-        S = lines_symbols.symbols(cv, T, R, A, procs=procs)
+            pickle.dump([r for _, R in got for r in R], open(os.path.join(keep, "l.pkl"), "wb"))
+        S = lines_symbols.symbols(cv, T, None, A, procs=procs)
         say(f"{len(S):,} symbols")
     seen = seen[::-1]                                      # row 0 = south
     ys, xs = np.flatnonzero(seen.any(1)), np.flatnonzero(seen.any(0))
     a, b = (int(ys[0]), int(xs[0])) if len(ys) else (0, 0)
     seen = seen[a:ys[-1] + 1, b:xs[-1] + 1] if len(ys) else seen[:1, :1]
-    out = {"zone": zone, "photo": flights(tiles), "lines": lc.without(lc.export(R), S), "polys": S,
+    out = {"zone": zone, "photo": flights(tiles), "lines": lc.without(lines, S), "polys": S,
            "seen": pack_mask(seen, x0 - P + b, y0 - P + a)}
     mem = [resource.getrusage(w).ru_maxrss / 2 ** 20 for w in (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN)]
     say(f"{len(out['lines']):,} lines, {int(seen.sum()):,} m2 of open road; peak {mem[0]:.1f} GB, a process {mem[1]:.1f} GB")
