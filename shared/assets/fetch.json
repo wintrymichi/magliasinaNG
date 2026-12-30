@@ -1,0 +1,23 @@
+{
+ "catalogue": [
+  {"key": "asphalt", "polyhaven": {"type": "textures", "categories": "asphalt"}, "ambientcg": "asphalt"},
+  {"key": "concrete", "polyhaven": {"type": "textures", "categories": "concrete"}, "ambientcg": "concrete"},
+  {"key": "cobble", "polyhaven": {"type": "textures", "categories": "cobblestone"}, "ambientcg": "paving stones"},
+  {"key": "grass", "polyhaven": {"type": "textures", "categories": "terrain"}, "ambientcg": "grass", "top": 18},
+  {"key": "forest", "ambientcg": "forest ground leaves"},
+  {"key": "gravel", "ambientcg": "gravel"},
+  {"key": "rock", "polyhaven": {"type": "textures", "categories": "rock"}, "ambientcg": "rock"},
+  {"key": "mud", "ambientcg": "mud"},
+  {"key": "moss", "ambientcg": "moss"},
+  {"key": "bark", "polyhaven": {"type": "textures", "categories": "bark"}, "ambientcg": "bark"},
+  {"key": "leaves", "ambientcg": "leaf atlas foliage"},
+  {"key": "fence", "ambientcg": "fence wire"},
+  {"key": "trees", "polyhaven": {"type": "models", "categories": "trees"}, "top": 36},
+  {"key": "plants", "polyhaven": {"type": "models", "categories": "plants"}, "top": 36},
+  {"key": "rocks", "polyhaven": {"type": "models", "categories": "rocks"}, "top": 24},
+  {"key": "ground_cover", "polyhaven": {"type": "models", "categories": "ground cover"}, "top": 24},
+  {"key": "street", "polyhaven": {"type": "models", "categories": "street"}, "top": 24},
+  {"key": "furniture", "polyhaven": {"type": "models", "categories": "outdoor furniture"}, "top": 24}
+ ],
+ "download": []
+}
