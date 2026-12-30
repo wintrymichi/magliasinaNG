@@ -192,6 +192,16 @@ local function playerCar()
   return id and id >= 0 and getObjectByID(id) or nil, id
 end
 
+-- in a BeamMP session: is it another player's car? (their own game drives it; to move it here pulls it off their road)
+local function othersCar(id)
+  local mp = rawget(_G, 'MPVehicleGE')
+  if type(mp) ~= 'table' or type(mp.getVehicleByGameID) ~= 'function' then return false end
+  local ok, r = pcall(mp.getVehicleByGameID, id)
+  if not ok or type(r) ~= 'table' or not next(r) or r.isLocal then return false end
+  local ok2, own = pcall(mp.isOwn, id)
+  return not (ok2 and own)
+end
+
 -- the traffic's own cars: { id, the game's record, object }; one a player sits in is never touched
 local function cars()
   local gt = rawget(_G, 'gameplay_traffic')
@@ -199,7 +209,7 @@ local function cars()
   local out, me = {}, be:getPlayerVehicleID(0)
   for id, t in pairs(gt.getTrafficData() or {}) do
     local o = id ~= me and type(t) == 'table' and t.isAi ~= false and getObjectByID(id)
-    if o and o:getActive() and not (o.isPlayerControlled and o:isPlayerControlled()) then
+    if o and o:getActive() and not othersCar(id) and not (o.isPlayerControlled and o:isPlayerControlled()) then
       out[#out + 1] = { id = id, t = t, o = o }
     end
   end

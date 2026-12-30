@@ -3962,3 +3962,7 @@ michi: "poter trasportarti dove vuoi, non solo nei landmark". A click on the bar
   BeamNG.Earth does): now dropped. (2) `tests/hop.lua` counts a frame at every `getPlayerVehicle()`: a second call in the frame
   that holds the car looked like three frames without ground. (3) A page without `<meta charset>` breaks the map's search
   regex in a test render; the mod's file is right.
+- **Traffic and multiplayer together** (joined on 2026-12-30, read through, not seen in the game): the look after the traffic cars
+  (`magliaso/traffico.lua`) took every car of the game's traffic list that is AI, and nothing there told another player's car
+  apart: it could have been teleported on this PC. `othersCar` leaves them out. `map.reset` in a session is local (roads of this
+  game only) and does not pause.

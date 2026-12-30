@@ -146,6 +146,15 @@ assert(sent[4], 'no floor ahead')
 assert(#package.loaded['ticino/objects'].extraCols() > 0)
 solid = true
 T[4] = nil
+-- 5b. BeamMP: a car of another player in the game's traffic list is never put back or given commands, our own is
+MPVehicleGE = { isOwn = function(id) return id == 7 end,
+  getVehicleByGameID = function(id) return (id == 6 or id == 7) and { isLocal = id == 7, gameVehicleID = id } or nil end }
+local theirs = traffic(6, 5, 0)
+traffic(7, 5, 0)
+run(0.6)
+assert(not sent[6] and #theirs.cmd == 0, "another player's car left alone")
+assert(sent[7], 'our own car without ground put back')
+T[6], T[7], MPVehicleGE = nil, nil, nil
 -- 6. a car standing still: only after 45 s, away from the player and out of sight
 c = traffic(5, 300, 0)
 run(40)
