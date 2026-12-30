@@ -18,4 +18,4 @@ Run inside Blender 5.3 (add this folder to `sys.path`): `import export; export.o
 half a minute a car. Then let Godot import: `godot --headless --path godot/game --import`.
 
 Axes as in Godot: x right, y up, -z forward, metres. Wheels at x ±0.77, y 0.32, z ∓1.30, radius 0.32, as in the physics.
-A car has about 100,000 triangles with its wheels; Godot makes the coarser levels, and the GPU time is under 0.3 ms.
+A car has about 100,000 triangles with its wheels; Godot makes the coarser levels, and the GPU time is about 0.1 to 0.3 ms (RTX 4070, 1080p).
