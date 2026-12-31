@@ -12,10 +12,9 @@ restaurants, cafés, pharmacies, banks, post offices, hotels...; KIND_OF):
   in between and is nearest the point, for a big store its longest street façade (Facades.choose);
 - a sign over the ground-floor openings of that façade, between their tops and the windows above (SIGN_Z): a board
   or a light box KINDS[kind][0] m high, as long as the shop windows facades.py drew there or the kind's length,
-  shifted along the façade where another place's sign is; on it the name and a logo drawn here: the chains as
-  parodies (BRANDS: Coop -> Coup, Migros -> Migrus, Denner -> Dinner, La Posta -> La Pasta, UBS -> UBZ ..., in
-  similar colours, never their logos), the other places with their OSM name slightly changed (parody_name) or a
-  name of their kind, in the colours and lettering of their kind (STYLES);
+  shifted along the façade where another place's sign is; on it the name and a logo drawn here: the chains with
+  names, colours and marks that belong to nobody (marchi.py), the other places with their OSM name slightly changed
+  (parody_name) or a name of their kind, in the colours and lettering of their kind (STYLES);
 - projecting signs: the green cross of the pharmacies, the yellow sign of the post offices, the banks' signs, a
   blade sign at the bars and cafés, flags over the door of the hotels;
 - an awning over the shop windows of KINDS[kind][3] of the shops, bars and restaurants, in their colours, plain or
@@ -54,6 +53,7 @@ import osm
 import house_extras
 import facades as fc
 import lamps as pl
+import marchi
 import street_life
 from buildings_mesh import NIGHT
 from config import LEVEL_NAME, ZONE, wgs_to_local
@@ -156,101 +156,101 @@ AMENITY_KIND = {"restaurant": "restaurant", "bar": "bar", "pub": "bar", "cafe": 
                 "veterinary": "shop"}
 OFFICES = {"insurance", "estate_agent", "travel_agent", "notary", "architect", "advertising_agency"}
 
-# the chains as parodies: what they are found by (in the brand, name or operator of OSM), their parody's name and
-# second line, colours as seen (sRGB): board, letters, accent; lettering; logo (drawn by sign_logo, never theirs)
-BRANDS = {
-    "coop_city": (r"coop ?city", "Coup City", "", (255, 255, 255), (232, 96, 22), (232, 96, 22), "sans", "bar"),
-    "coop_pronto": (r"coop ?pronto", "Coup", "Pronto", (255, 255, 255), (232, 96, 22), (20, 70, 150), "sans", None),
-    "coop": (r"^coop\b", "Coup", "", (255, 255, 255), (232, 96, 22), (232, 96, 22), "sans", "bar"),
-    "migrolino": (r"migrolino", "migrulino", "", (255, 255, 255), (255, 110, 10), (90, 170, 60), "sans", "dot"),
-    "migrosbank": (r"migros ?bank|banca migros", "Banca MIGRUS", "", (0, 90, 60), (255, 255, 255), (255, 255, 255), "sans", None),
-    "voi": (r"^voi\b", "VUI", "", (255, 102, 0), (255, 255, 255), (255, 255, 255), "sans", None),
-    "migros": (r"^migros", "MIGRUS", "", (255, 255, 255), (255, 102, 0), (255, 102, 0), "sans", "M"),
-    "denner": (r"denner", "DINNER", "", (210, 16, 30), (255, 255, 255), (255, 206, 0), "sans_it", "swoosh"),
-    "lidl": (r"lidl", "LIDAL", "", (0, 72, 160), (255, 214, 0), (226, 0, 26), "sans", "ring"),
-    "aldi": (r"aldi", "ALDA", "", (0, 30, 95), (255, 255, 255), (255, 140, 0), "sans", "stripes"),
-    "manor": (r"manor", "MANOIR", "", (255, 255, 255), (220, 0, 30), (220, 0, 30), "serif", None),
-    "volg": (r"volg", "Valg", "", (255, 206, 0), (205, 20, 35), (205, 20, 35), "sans", None),
-    "spar": (r"\bspar\b", "SPARR", "", (255, 255, 255), (225, 30, 40), (0, 130, 60), "sans", "tree"),
-    "crai": (r"\bcrai\b", "CRAU", "supermercato", (255, 255, 255), (210, 20, 40), (0, 140, 70), "sans", "dot"),
-    "jumbo": (r"jumbo", "JUMBU", "", (255, 214, 0), (230, 70, 10), (230, 70, 10), "sans", None),
-    "postfinance": (r"postfinance", "PastFinance", "", (255, 204, 0), (20, 20, 20), (220, 0, 20), "sans", "fork"),
-    "posta": (r"\bpost[ae]?\b|la posta", "LA PASTA", "", (255, 204, 0), (20, 20, 20), (220, 0, 20), "sans", "fork"),
-    "ubs": (r"\bubs\b", "UBZ", "", (255, 255, 255), (20, 20, 20), (210, 0, 0), "serif", "keys"),
-    "raiffeisen": (r"raiffeisen", "RAIFFBEISEN", "", (255, 255, 255), (20, 20, 20), (225, 0, 25), "sans", "gable"),
-    "bancastato": (r"banca ?stato", "BancaStata", "", (255, 255, 255), (200, 16, 46), (200, 16, 46), "sans", "square"),
-    "mcdonalds": (r"mcdonald", "McDonnell's", "", (205, 10, 20), (255, 196, 30), (255, 196, 30), "sans", "humps"),
-    "ikea": (r"ikea", "IKAE", "", (0, 81, 186), (0, 81, 186), (255, 218, 26), "sans", "oval"),
-    "mediamarkt": (r"media ?markt", "Media Murkt", "", (223, 0, 0), (255, 255, 255), (255, 255, 255), "sans_it", None),
-    "decathlon": (r"decathlon", "DECATHLAN", "", (0, 125, 190), (255, 255, 255), (255, 255, 255), "sans_it", None),
-    "conforama": (r"conforama", "Comforama", "", (225, 0, 30), (255, 255, 255), (255, 255, 255), "sans", None),
-    "poltronesofa": (r"poltronesof", "Poltronasofà", "", (200, 20, 30), (255, 255, 255), (255, 255, 255), "sans_it", None),
-    "zara": (r"\bzara\b", "ZARRA", "", (255, 255, 255), (15, 15, 15), (15, 15, 15), "serif", None),
-    "hm": (r"h&m", "H&N", "", (255, 255, 255), (225, 0, 20), (225, 0, 20), "script", None),
-    "lahalle": (r"la halle", "La Hall", "", (200, 0, 40), (255, 255, 255), (255, 255, 255), "sans", None),
-    "tigota": (r"tigot", "Tigatà", "", (0, 150, 90), (255, 255, 255), (255, 120, 170), "sans", None),
-    "hilti": (r"hilti", "HILTY", "", (210, 5, 30), (255, 255, 255), (255, 255, 255), "sans", None),
-    "salt": (r"^salt$", "sald.", "", (15, 15, 15), (255, 255, 255), (255, 255, 255), "sans", None),
-    "qualipet": (r"qualipet", "Qualipat", "", (0, 140, 70), (255, 255, 255), (255, 210, 0), "sans", "paw"),
-    "mcoptik": (r"mcoptik", "Occhio di Lince", "", (90, 30, 120), (255, 255, 255), (255, 255, 255), "sans", "glasses"),
-    "brico": (r"brico", "BRICKO", "", (240, 120, 0), (255, 255, 255), (255, 255, 255), "sans", None),
-    "pangas": (r"pangas", "PenGas", "Gas & More", (0, 90, 170), (255, 255, 255), (255, 255, 255), "sans", None),
-    "emilfrey": (r"emil[y]? frey", "Emil Fray", "Autocentro", (0, 50, 120), (255, 255, 255), (220, 220, 220), "sans", "car"),
-    "mercedes": (r"mercedes", "Mercedez", "Autosalone", (30, 30, 34), (220, 222, 226), (170, 172, 176), "serif", "star3"),
-    "bmw": (r"\bbmw\b", "BMV", "Garage", (255, 255, 255), (20, 60, 140), (20, 120, 210), "sans", "quarters"),
-    "porsche": (r"porsche", "PORSHE", "Centro", (20, 20, 20), (215, 175, 90), (215, 175, 90), "serif", None),
-    "jeep": (r"\bjeep\b", "Jeepp", "4x4", (50, 70, 45), (255, 255, 255), (255, 255, 255), "sans", "car"),
-    "toyota": (r"toyota", "TOYODA", "", (235, 10, 30), (255, 255, 255), (255, 255, 255), "sans", "oval"),
-    # the chains of the rest of Ticino (2026-12-22), in OpenStreetMap there and none of them in the Malcantone
-    "otto": (r"otto'?s\b", "OTTU'S", "", (215, 20, 30), (255, 255, 255), (255, 220, 0), "sans_it", None),
-    "landi": (r"\blandi\b", "LENDI", "", (0, 105, 60), (255, 255, 255), (255, 210, 0), "sans", None),
-    "topcc": (r"top ?cc", "TopCiCi", "", (0, 80, 160), (255, 255, 255), (230, 40, 40), "sans", None),
-    "aligro": (r"aligro", "Aligru", "", (200, 20, 30), (255, 255, 255), (255, 255, 255), "sans", None),
-    "obi": (r"^obi\b", "UBI", "", (255, 110, 0), (255, 255, 255), (255, 255, 255), "sans", None),
-    "interdiscount": (r"interdiscount", "Interdiscaunt", "", (230, 0, 30), (255, 255, 255), (255, 255, 255), "sans", None),
-    "fust": (r"^(dipl\.? ing\.? )?fust\b", "FUSTO", "", (225, 0, 25), (255, 255, 255), (255, 255, 255), "sans", None),
-    "swisscom": (r"swisscom", "Swisskam", "", (255, 255, 255), (17, 40, 120), (220, 0, 40), "sans", None),
-    "sunrise": (r"^sunrise", "Sunroise", "", (225, 20, 40), (255, 255, 255), (255, 255, 255), "sans", None),
-    "mobilezone": (r"mobilezone", "mobilozone", "", (255, 255, 255), (230, 0, 60), (230, 0, 60), "sans", None),
-    "intersport": (r"intersport", "INTERSPURT", "", (0, 60, 140), (255, 255, 255), (230, 0, 30), "sans_it", None),
-    "ochsner": (r"ochsner", "OXNER", "", (255, 255, 255), (225, 0, 25), (225, 0, 25), "sans", None),
-    "dosenbach": (r"dosenbach", "Dosenbak", "", (0, 90, 60), (255, 255, 255), (255, 255, 255), "sans", None),
-    "ca": (r"^c&a", "C&E", "", (255, 255, 255), (0, 80, 160), (220, 0, 30), "serif", None),
-    "kkiosk": (r"^k kiosk", "k kiusk", "", (255, 220, 0), (20, 20, 20), (20, 20, 20), "sans", "paper"),
-    "burgerking": (r"burger king", "Burger Kong", "", (120, 40, 20), (255, 190, 40), (220, 40, 30), "sans", None),
-    "starbucks": (r"starbucks", "Starbocks", "", (0, 100, 65), (255, 255, 255), (255, 255, 255), "sans", "cup"),
-    "subway": (r"^subway", "Subwoy", "", (0, 120, 60), (255, 205, 0), (255, 255, 255), "sans_it", None),
-    "amavita": (r"amavita", "Amavito", "Farmacia", (255, 255, 255), (0, 140, 65), (0, 140, 65), "sans", "cross"),
-    "sunstore": (r"sun ?store", "Sun Stare", "Farmacia", (255, 255, 255), (0, 140, 65), (255, 190, 0), "sans", "cross"),
-    "fielmann": (r"fielmann", "Fielmunn", "", (0, 110, 70), (255, 255, 255), (255, 255, 255), "sans", "glasses"),
-    "visilab": (r"visilab", "Visilub", "", (255, 255, 255), (0, 90, 170), (0, 90, 170), "sans", "glasses"),
-    "maxizoo": (r"maxi ?zoo|fressnapf", "Maxi Zuu", "", (215, 15, 30), (255, 255, 255), (255, 255, 255), "sans", "paw"),
-    "corner": (r"corn[eè]r", "Cornar Banca", "", (255, 255, 255), (0, 70, 60), (0, 70, 60), "serif", None),
-    "bps": (r"popolare di sondrio|\bbps\b", "Banca Popolare di Sundrio", "", (255, 255, 255), (0, 80, 150), (0, 80, 150), "sans", None),
-    "creditsuisse": (r"credit suisse", "Credit Souisse", "", (255, 255, 255), (0, 50, 100), (0, 50, 100), "sans", None),
-    "ibis": (r"^ibis", "ibiz", "HOTEL", (200, 20, 30), (255, 255, 255), (255, 255, 255), "sans", None),
-    "novotel": (r"novotel", "NOVUTEL", "HOTEL", (0, 60, 140), (255, 255, 255), (255, 255, 255), "sans", None),
-    "volkswagen": (r"volkswagen|^vw\b", "Volkswogen", "Garage", (0, 30, 80), (255, 255, 255), (255, 255, 255), "sans", "car"),
-    "audi": (r"^audi\b", "Audy", "Garage", (20, 20, 20), (255, 255, 255), (220, 0, 40), "sans", "car"),
-    "skoda": (r"[sš]koda", "Skuda", "Garage", (0, 90, 50), (255, 255, 255), (120, 220, 120), "sans", "car"),
-    "renault": (r"renault", "Renoult", "Garage", (255, 210, 0), (20, 20, 20), (20, 20, 20), "sans", "car"),
-    "fiat": (r"^fiat\b", "Fiot", "Garage", (150, 20, 35), (255, 255, 255), (255, 255, 255), "sans", "car"),
-    "ford": (r"^ford\b", "Furd", "Garage", (0, 50, 130), (255, 255, 255), (255, 255, 255), "sans", "car"),
-    "honda": (r"\bhonda\b", "Hondo", "Garage", (255, 255, 255), (210, 0, 20), (210, 0, 20), "sans", "car"),
-    "peugeot": (r"peugeot", "Peugeat", "Garage", (20, 20, 20), (255, 255, 255), (255, 255, 255), "sans", "car"),
-    "lexus": (r"\blexus\b", "Lexos", "Garage", (30, 30, 34), (255, 255, 255), (170, 172, 176), "serif", "car"),
-    "kfc": (r"^kfc\b|kentucky fried", "KFG", "", (200, 16, 30), (255, 255, 255), (255, 255, 255), "sans", None),
-    "axa": (r"^axa\b", "AXO", "", (0, 0, 130), (255, 255, 255), (220, 40, 30), "sans", None),
-    "casa": (r"^casa$", "CESA", "", (255, 255, 255), (20, 20, 20), (220, 0, 40), "sans", None),
-    "volvo": (r"^volvo\b", "Volvu", "Garage", (20, 40, 90), (255, 255, 255), (255, 255, 255), "serif", "car"),
+# the chains: what they are found by (in the brand, name or operator of OSM); their invented name, second line, colours (board,
+# letters, accent), lettering and mark are in marchi.INVENTED, those of the chains without a row here in marchi.CHAINS
+FOUND_BY = {
+    "coop_city": r"coop ?city",
+    "coop_pronto": r"coop ?pronto",
+    "coop": r"^coop\b",
+    "migrolino": r"migrolino",
+    "migrosbank": r"migros ?bank|banca migros",
+    "voi": r"^voi\b",
+    "migros": r"^migros",
+    "denner": r"denner",
+    "lidl": r"lidl",
+    "aldi": r"\baldi\b",
+    "manor": r"manor",
+    "volg": r"volg",
+    "spar": r"\bspar\b",
+    "crai": r"\bcrai\b",
+    "jumbo": r"jumbo",
+    "postfinance": r"postfinance",
+    "posta": r"\bpost[ae]?\b|la posta",
+    "ubs": r"\bubs\b",
+    "raiffeisen": r"raiffeisen",
+    "bancastato": r"banca ?stato",
+    "mcdonalds": r"mcdonald",
+    "ikea": r"ikea",
+    "mediamarkt": r"media ?markt",
+    "decathlon": r"decathlon",
+    "conforama": r"conforama",
+    "poltronesofa": r"poltronesof",
+    "zara": r"\bzara\b",
+    "hm": r"h&m",
+    "lahalle": r"la halle",
+    "tigota": r"tigot",
+    "hilti": r"hilti",
+    "salt": r"^salt$",
+    "qualipet": r"qualipet",
+    "mcoptik": r"mcoptik",
+    "brico": r"brico",
+    "pangas": r"pangas",
+    "emilfrey": r"emil[y]? frey",
+    "mercedes": r"mercedes",
+    "bmw": r"\bbmw\b",
+    "porsche": r"porsche",
+    "jeep": r"\bjeep\b",
+    "toyota": r"toyota",
+    "otto": r"otto'?s\b",
+    "landi": r"\blandi\b",
+    "topcc": r"top ?cc",
+    "aligro": r"aligro",
+    "obi": r"^obi\b",
+    "interdiscount": r"interdiscount",
+    "fust": r"^(dipl\.? ing\.? )?fust\b",
+    "swisscom": r"swisscom",
+    "sunrise": r"^sunrise",
+    "mobilezone": r"mobilezone",
+    "intersport": r"intersport",
+    "ochsner": r"ochsner",
+    "dosenbach": r"dosenbach",
+    "ca": r"^c&a",
+    "kkiosk": r"^k kiosk",
+    "burgerking": r"burger king",
+    "starbucks": r"starbucks",
+    "subway": r"^subway",
+    "amavita": r"amavita",
+    "sunstore": r"sun ?store",
+    "fielmann": r"fielmann",
+    "visilab": r"visilab",
+    "maxizoo": r"maxi ?zoo|fressnapf",
+    "corner": r"corn[eè]r",
+    "bps": r"popolare di sondrio|\bbps\b",
+    "creditsuisse": r"credit suisse",
+    "ibis": r"^ibis",
+    "novotel": r"novotel",
+    "volkswagen": r"volkswagen|^vw\b",
+    "audi": r"^audi\b",
+    "skoda": r"[sš]koda",
+    "renault": r"renault",
+    "fiat": r"^fiat\b",
+    "ford": r"^ford\b",
+    "honda": r"\bhonda\b",
+    "peugeot": r"peugeot",
+    "lexus": r"\blexus\b",
+    "kfc": r"^kfc\b|kentucky fried",
+    "axa": r"^axa\b",
+    "casa": r"^casa$",
+    "volvo": r"^volvo\b",
 }
+BRANDS = {k: (rx, *marchi.INVENTED[k]) for k, rx in FOUND_BY.items()}
 OPERATOR_KINDS = {"post", "bank"}              # an operator names the chain only for these
-# coffee, beer and ice cream as parodies, on the umbrellas: (name, canopy, second panel colour, print letters)
-COFFEE = (("Chicco d'Oru", (95, 50, 25), (205, 160, 70), (240, 210, 130)), ("Lavazzo", (20, 35, 90), (240, 240, 240), (255, 255, 255)),
-          ("Ully", (200, 20, 30), (240, 240, 240), (255, 255, 255)), ("Segafreddo", (25, 25, 25), (200, 20, 30), (255, 255, 255)))
-BEER = (("Feldschlössken", (190, 20, 30), (240, 240, 240), (255, 255, 255)), ("Birra Moretta", (235, 225, 200), (150, 30, 30), (150, 30, 30)),
-        ("Heinekin", (0, 110, 50), (240, 240, 240), (255, 255, 255)), ("Birra Bianchetti", (240, 240, 240), (20, 70, 150), (20, 70, 150)))
-GELATO = (("Gelati Mutta", (240, 120, 160), (255, 255, 255), (255, 255, 255)), ("Algidu", (220, 20, 40), (255, 255, 255), (255, 255, 255)))
+# invented makes of coffee, beer and ice cream, on the umbrellas: (name, canopy, second panel colour, print letters)
+COFFEE = (("Caffè Tostalago", (62, 92, 88), (230, 210, 170), (250, 236, 200)), ("Caffè Mokarella", (96, 60, 84), (240, 230, 236), (255, 255, 255)),
+          ("Caffè Chiccolino", (176, 112, 66), (246, 236, 220), (255, 250, 240)), ("Caffè Nerofumo", (48, 44, 52), (206, 180, 150), (244, 230, 210)))
+BEER = (("Birra Marmotta", (84, 104, 74), (240, 236, 220), (255, 255, 255)), ("Birra Lucertola", (226, 222, 200), (80, 110, 96), (60, 86, 76)),
+        ("Birra Tornante", (60, 84, 110), (236, 236, 236), (255, 255, 255)), ("Birra Bianchetta", (240, 236, 228), (150, 110, 80), (110, 76, 54)))
+GELATO = (("Gelati Pallina", (150, 200, 190), (255, 255, 255), (50, 80, 80)), ("Gelati Stecchino", (190, 130, 170), (255, 255, 255), (255, 255, 255)))
 
 # the other places by kind: colours (board, letters, accent: one of them by place), lettering, logo, the word of the
 # kind under the name when the name lacks it, and names for the places OSM has without one
@@ -294,8 +294,8 @@ STYLES = {
     "garage": ([((60, 60, 65), (255, 255, 255), (230, 60, 40))], "sans", "car", "GARAGE", ("Garage", "Carrozzeria")),
     "hotel": ([((25, 40, 80), (225, 195, 120), (225, 195, 120)), ((120, 25, 35), (240, 215, 150), (240, 215, 150))],
               "serif", "stars", "HOTEL", ("Albergo", "Hotel Bellavista")),
-    "bank": ([((40, 50, 70), (255, 255, 255), (200, 170, 90))], "serif", "square", "BANCA", ("Banca Popolare",)),
-    "post": ([((255, 204, 0), (20, 20, 20), (220, 0, 20))], "sans", "fork", "", ("LA PASTA",)),
+    "bank": ([((40, 50, 70), (255, 255, 255), (200, 170, 90))], "serif", "square", "BANCA", ("Banca del Borgo",)),
+    "post": ([marchi.INVENTED["posta"][2:5]], "sans", "bird", "", (marchi.INVENTED["posta"][0],)),
     "mall": ([((60, 60, 70), (255, 255, 255), (240, 160, 40))], "sans", None, "", ("Centro Commerciale",)),
     "furniture": ([((90, 70, 55), (255, 255, 255), (230, 200, 150))], "sans", None, "ARREDAMENTI", ("Mobili",)),
     "electronics": ([((30, 30, 35), (255, 255, 255), (60, 170, 230))], "sans", None, "", ("Elettronica",)),
@@ -460,7 +460,7 @@ class Place:
             self.title, self.sub = b[1], b[2]
             self.colours, self.font, self.logo = (b[3], b[4], b[5]), b[6], b[7]
         else:
-            self.title = parody_name(name, oid) if name else _pick(st[4], oid, "name")
+            self.title = marchi.chain_name(name, kind) or (parody_name(name, oid) if name else _pick(st[4], oid, "name"))
             low = self.title.lower()
             self.sub = "" if any(w in low for w in STYLE_SUB.get(kind, ())) or not st[3] else st[3]
             self.colours, self.font, self.logo = _pick(st[0], oid, "colours"), st[1], st[2]
@@ -879,7 +879,7 @@ class Sketch:
 
 
 def icon(sk, name, box, fg, bg):
-    """A small picture of the kind (or a chain's logo, never theirs) in the square box."""
+    """A small picture of the kind (or the mark of an invented chain, marchi.mark) in the square box."""
     x0, y0, x1, y1 = box
     s = min(x1 - x0, y1 - y0)
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
@@ -982,56 +982,8 @@ def icon(sk, name, box, fg, bg):
     elif name == "square":
         sk.rect(*U(0.1, 0.1), *U(0.9, 0.9), fill=fg)
         sk.text("B", (*U(0.1, 0.12), *U(0.9, 0.88)), "serif", bg)
-    elif name == "M":
-        sk.text("Mg", (*U(0.0, 0.05), *U(1.0, 0.95)), "sans", fg)     # not the single M of the real mark
-    elif name == "keys":
-        for a in (0.0, 2.094, 4.189):
-            ca, sa = math.cos(a - 1.5708), math.sin(a - 1.5708)
-            sk.line([U(0.5, 0.55), U(0.5 + 0.38 * ca, 0.55 + 0.38 * sa)], fg, w)
-            u, v = 0.5 + 0.38 * ca, 0.55 + 0.38 * sa
-            sk.ellipse(*U(u - 0.09, v - 0.09), *U(u + 0.09, v + 0.09), outline=fg, width=w)
-    elif name == "gable":
-        sk.rect(*U(0.06, 0.06), *U(0.94, 0.94), fill=fg)
-        sk.line([U(0.18, 0.58), U(0.5, 0.24), U(0.82, 0.58)], bg, w * 1.4)   # one gable, not the crossed boards
-        sk.rect(*U(0.3, 0.7), *U(0.7, 0.8), fill=bg)
-    elif name == "tree":
-        sk.ellipse(*U(0.04, 0.04), *U(0.96, 0.96), fill=bg, outline=(225, 30, 40), width=w)
-        sk.poly([U(0.5, 0.14), U(0.78, 0.74), U(0.22, 0.74)], fg)
-        sk.rect(*U(0.46, 0.74), *U(0.54, 0.86), fill=fg)
-    elif name == "ring":
-        sk.ellipse(*U(0.04, 0.04), *U(0.96, 0.96), fill=(255, 214, 0), outline=(226, 0, 26), width=w * 1.2)
-    elif name == "stripes":
-        for i, col in enumerate(((255, 140, 0), (255, 210, 0), (110, 190, 235))):
-            o = 0.22 * i
-            sk.poly([U(0.1 + o, 0.9), U(0.26 + o, 0.9), U(0.56 + o, 0.1), U(0.4 + o, 0.1)], col)
-    elif name == "humps":
-        for i in range(3):
-            sk.arc((*U(0.06 + 0.29 * i, 0.2), *U(0.36 + 0.29 * i, 1.4)), 180, 360, fg, w * 1.6)
-    elif name == "oval":
-        sk.ellipse(*U(0.0, 0.2), *U(1.0, 0.8), fill=fg)
-    elif name == "quarters":
-        sk.ellipse(*U(0.06, 0.06), *U(0.94, 0.94), fill=(20, 20, 20))
-        sk.d.pieslice([v * SS for v in (*U(0.16, 0.16), *U(0.84, 0.84))], 180, 270, fill=(20, 120, 210))
-        sk.d.pieslice([v * SS for v in (*U(0.16, 0.16), *U(0.84, 0.84))], 0, 90, fill=(20, 120, 210))
-        sk.d.pieslice([v * SS for v in (*U(0.16, 0.16), *U(0.84, 0.84))], 90, 180, fill=(255, 255, 255))
-        sk.d.pieslice([v * SS for v in (*U(0.16, 0.16), *U(0.84, 0.84))], 270, 360, fill=(255, 255, 255))
-    elif name == "dot":
-        sk.ellipse(*U(0.3, 0.3), *U(0.7, 0.7), fill=fg)
-    elif name == "swoosh":
-        sk.arc((*U(-0.2, -0.6), *U(1.2, 0.95)), 30, 150, fg, w * 1.5)
-
-
-def fork_logo(sk, box, red, white):
-    """The parody of the post's sign: a red square with a white fork."""
-    x0, y0, x1, y1 = box
-    s = min(x1 - x0, y1 - y0)
-    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    U = lambda u, v: (cx + (u - 0.5) * s, cy + (v - 0.5) * s)
-    sk.rect(*U(0.06, 0.06), *U(0.94, 0.94), fill=tuple(red))
-    sk.rect(*U(0.3, 0.16), *U(0.7, 0.5), fill=tuple(white))
-    for u in (0.38, 0.48, 0.58):
-        sk.rect(*U(u, 0.16), *U(u + 0.04, 0.38), fill=tuple(red))
-    sk.rect(*U(0.45, 0.48), *U(0.55, 0.86), fill=tuple(white))
+    else:
+        marchi.mark(sk, name, box, fg, bg)
 
 
 def sign_image(place, w, h, big=False):
@@ -1042,23 +994,17 @@ def sign_image(place, w, h, big=False):
     if not place.brand and place.kind not in ("post",):
         sk.rect(m * 0.45, m * 0.45, w - m * 0.45, h - m * 0.45, outline=ac, width=max(1.5, h * 0.025))
     x = m * 1.4
-    logo = place.logo
-    if logo:
+    if place.logo:
+        # on a panel (nearly) as high as wide the mark goes over the name
+        if w < 1.6 * h:
+            icon(sk, place.logo, (w * 0.25, h * 0.08, w * 0.75, h * 0.56), ac, bg)
+            sk.text(place.title, (w * 0.06, h * 0.62, w * 0.94, h * (0.8 if place.sub else 0.92)), place.font, fg)
+            if place.sub:
+                sk.text(place.sub, (w * 0.1, h * 0.83, w * 0.9, h * 0.94), "sans_it", ac)
+            return sk.done()
         box = (x, m * 1.2, x + h - 2.4 * m, h - m * 1.2)
-        if logo == "fork":
-            fork_logo(sk, box, ac if place.brand in ("posta", "postfinance") or place.kind == "post" else fg, bg)
-        elif logo == "bar":
-            pass
-        else:
-            icon(sk, logo, box, ac if logo not in ("M", "oval", "dot", "swoosh", "humps") else fg, bg)
-        if logo not in ("bar", "swoosh"):
-            x = box[2] + m
-    if place.brand == "ikea":
-        sk.ellipse(x - 0.4 * m, m * 0.9, w - m, h - m * 0.9, fill=(255, 218, 26))
-        sk.text(place.title, (x + m, m * 1.8, w - 2 * m, h - m * 1.8), place.font, fg)
-        return sk.done()
-    if place.brand == "toyota":
-        sk.ellipse(x - h, m * 0.9, x - m, h - m * 0.9, outline=fg, width=h * 0.04)
+        icon(sk, place.logo, box, ac, bg)
+        x = box[2] + m
     x1 = w - m * 1.4
     if place.sub:
         if place.brand:                       # chains: the second word beside the name, in the accent colour
@@ -1069,13 +1015,6 @@ def sign_image(place, w, h, big=False):
             sk.text(place.sub, (x, h * 0.7, x1, h * 0.88), "sans", ac)
     else:
         sk.text(place.title, (x, h * 0.15, x1, h * 0.85), place.font, fg)
-    if place.brand == "denner":
-        sk.arc((x, h * 0.66, x1, h * 1.1), 200, 340, ac, h * 0.05)
-    if place.brand == "coop":
-        sk.rect(m * 1.4, h * 0.86, w - m * 1.4, h * 0.9, fill=ac)
-    if place.brand == "aldi":
-        for i, col in enumerate(((255, 140, 0), (255, 210, 0), (110, 190, 235))):
-            sk.rect(w - m * 3.6 + i * m, 0, w - m * 2.9 + i * m, h, fill=col)
     return sk.done()
 
 
@@ -1768,9 +1707,10 @@ def ice_rect(tex):
 
 
 def post_box_image():
-    img = Sketch(96, 64, (255, 204, 0))
-    fork_logo(img, (6, 6, 34, 34), (220, 0, 20), (255, 255, 255))
-    img.text("LA PASTA", (38, 10, 92, 30), "sans", (20, 20, 20))
+    name, _, bg, fg, ac, font, logo = marchi.INVENTED["posta"]
+    img = Sketch(96, 64, bg)
+    icon(img, logo, (6, 6, 34, 34), ac, bg)
+    img.text(name, (38, 10, 92, 30), font, fg)
     img.rect(14, 44, 82, 52, fill=(40, 40, 40))
     return img.done()
 
@@ -1951,10 +1891,7 @@ def projecting(place, ctx, kind, u, zc):
     else:
         w = h = 0.62
         img = Sketch(96, 96, bg)
-        if place.logo == "fork" or kind == "post":
-            fork_logo(img, (8, 6, 88, 66), ac, (255, 255, 255))
-            img.text("LA PASTA" if kind == "post" else place.title, (6, 70, 90, 90), "sans", fg)
-        elif place.logo:
+        if place.logo:
             icon(img, place.logo, (14, 8, 82, 64), ac, bg)
             img.text(place.title, (6, 70, 90, 90), place.font, fg)
         else:

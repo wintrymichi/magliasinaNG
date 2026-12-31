@@ -29,6 +29,7 @@ import case_auto as ca
 import catene
 import lamps as pl
 import level_shapes as ls
+import marchi
 import shopfronts as sf
 from config import ZONE
 
@@ -122,51 +123,6 @@ def posters():
     return out[:32]
 
 
-def mark(sk, name, box, c, bg):
-    """The small mark beside the name: plain shapes, one for each kind of shop."""
-    x0, y0, x1, y1 = box
-    s = x1 - x0
-    U = lambda u, v: (x0 + u * s, y0 + v * (y1 - y0))
-    E = lambda u, v, r, col: sk.ellipse(*U(u - r, v - r), *U(u + r, v + r), fill=col)
-    if name == "waves":
-        for v in (0.25, 0.5, 0.75):
-            for u in (0.17, 0.5, 0.83):
-                sk.arc((*U(u - 0.17, v - 0.14), *U(u + 0.17, v + 0.14)), 180 if u != 0.5 else 0, 360 if u != 0.5 else 180, c, s * 0.08)
-    elif name == "bird":
-        E(0.45, 0.55, 0.3, c); E(0.72, 0.3, 0.17, c); E(0.76, 0.27, 0.035, bg)
-        sk.poly([U(0.86, 0.24), U(1.0, 0.32), U(0.86, 0.38)], c); sk.poly([U(0.25, 0.45), U(0.0, 0.85), U(0.35, 0.8)], c)
-    elif name == "barrel":
-        E(0.5, 0.5, 0.42, c); E(0.5, 0.5, 0.33, bg); E(0.5, 0.5, 0.1, c)
-    elif name == "basket":
-        sk.arc((*U(0.2, 0.05), *U(0.8, 0.85)), 180, 360, c, s * 0.08)
-        sk.poly([U(0.05, 0.45), U(0.95, 0.45), U(0.8, 0.95), U(0.2, 0.95)], c)
-    elif name == "moon":
-        E(0.5, 0.5, 0.45, c); E(0.68, 0.4, 0.36, bg)
-    elif name == "house":
-        for u, h in ((0.0, 0.45), (0.35, 0.2), (0.7, 0.55)):
-            sk.poly([U(u, 0.95), U(u, h), U(u + 0.15, h - 0.15), U(u + 0.3, h), U(u + 0.3, 0.95)], c)
-    elif name == "stripes":
-        for q in range(4):
-            sk.poly([U(0.05 + q * 0.24, 0.05), U(0.19 + q * 0.24, 0.05), U(0.19 + q * 0.24, 0.95), U(0.05 + q * 0.24, 0.8)], c)
-    elif name == "hammer":
-        sk.poly([U(0.42, 0.3), U(0.58, 0.3), U(0.58, 0.98), U(0.42, 0.98)], c)
-        sk.poly([U(0.1, 0.08), U(0.8, 0.08), U(0.95, 0.24), U(0.8, 0.36), U(0.1, 0.36)], c)
-    elif name == "plug":
-        for u in (0.3, 0.58):
-            sk.poly([U(u, 0.02), U(u + 0.12, 0.02), U(u + 0.12, 0.35), U(u, 0.35)], c)
-        sk.poly([U(0.15, 0.35), U(0.85, 0.35), U(0.7, 0.72), U(0.3, 0.72)], c); sk.poly([U(0.45, 0.7), U(0.55, 0.7), U(0.55, 1), U(0.45, 1)], c)
-    elif name == "mountain":
-        sk.poly([U(0.0, 0.9), U(0.38, 0.15), U(0.62, 0.58), U(0.74, 0.4), U(1.0, 0.9)], c)
-    elif name == "coins":
-        for v in (0.72, 0.5, 0.28):
-            sk.ellipse(*U(0.1, v - 0.14), *U(0.9, v + 0.14), fill=c, outline=bg, width=s * 0.04)
-    elif name == "signal":
-        for q in range(4):
-            sk.poly([U(0.04 + q * 0.25, 0.95), U(0.04 + q * 0.25, 0.75 - q * 0.2), U(0.2 + q * 0.25, 0.75 - q * 0.2), U(0.2 + q * 0.25, 0.95)], c)
-    else:
-        raise ValueError(name)
-
-
 def poster(p, slogan, k):
     """A plain ad: the chain's sign at the top, the slogan big on its colour, a band with a dot pattern."""
     from PIL import Image
@@ -207,7 +163,7 @@ def poster(p, slogan, k):
     for ln in lines:      # the same letter size on both lines: a shorter line gets a shorter box
         sk.text(ln, (44, y, 44 + (x1 - 44) * len(ln) / longest, y + hl), "sans", txt, align="l")
         y += hl * 1.15
-    mark(sk, p.logo, (44, 44, 154, 154), ac, field)
+    marchi.mark(sk, p.logo, (44, 44, 154, 154), ac, field)
     sk.text(p.title, (184, 44, 184 + min(46 * len(p.title), 640), 154), "sans", fg, align="l")
     return sk.done().convert("RGB")
 
