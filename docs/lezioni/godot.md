@@ -445,3 +445,9 @@
 - The step of 51 to 53 ms at Magliaso with nothing added was the floating origin: every 576 m all 30,000 nodes got a new place in one
   frame (25 to 40 ms headless). It now moves at 1,800 m, or from 576 m on when the car stands.
 - `bench.gd` gives the world the speed of the drive; without it the bench would measure the loading of a standing car.
+- White patches and floating woods and houses across the lake at Lugano in the first 35 s: the far ground was asked for in the order of
+  distance together with the woods and houses. All ground, near and far, now has a `prio` under 500, so `load_now()` waits for it: about
+  one second more a jump, and nothing is missing when the player gets the car.
+- One drive of build eight on the main PC stopped for good (cause open). Not repeated in the cloud: the world alone along road_mag at 70 and
+  140 m/s for 2 x 440 s, the same with a renderer (lavapipe, few frames), the whole game with car, traffic and 45 jumps for 2 x 435 s.
+  Three whole games at once need 15 GB and stop for lack of memory: that is the machine, not a lock.
