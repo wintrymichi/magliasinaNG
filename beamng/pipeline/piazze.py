@@ -59,7 +59,7 @@ FLOORS = ("roads/surfaces", "roads/sidewalks", "roads/islands", "roads/roundabou
 COMMON = re.compile(r"^(roads/(surfaces|sidewalks|islands|roundabouts|markings|guardrails|fences|delineators)|walls|railway|tunnels|level_objects.*|buildings(/(case_auto|relief|extras|"
                     r"house_looks|catene|details))?|props(/(osm|street_life|street_lights|photo_details|shopfronts|cartelloni|fuel|delineators|direction_signs|entrance_signs|"
                     r"bus_shelters|country_poles|motorway|traffic_lights|lake|benzinai_auto))?)$")
-LAMP = {"range": 14.0, "innerAngle": 110.0, "outerAngle": 160.0, "intensity": 1500.0}
+LAMP = {"range": 18.0, "innerAngle": 110.0, "outerAngle": 160.0, "intensity": 3000.0}
 RADIUS = {"fountain": 2.1, "fountain_trough": 1.6, "fountain_bowl": 2.4, "bench_granite": .95, "bench_wood": .95, "table": .4, "chair": .35, "umbrella": .35, "umbrella_closed": .3, "lamp": .25,
           "bollard": .2, "planter": .7, "tree_pot_camellia": .45, "tree_pot_oleander": .5, "tree_pot_tub": .9, "metal_bin": .25, "flagpole_ch": .25, "flagpole_ti": .25, "noticeboard": .8,
           "bike_rack": 1.25, "tree_ring": 1.05}
@@ -942,7 +942,7 @@ def piazze_step(root, report=None, only=None):
     f = os.path.join(g, "items.level.json")
     put(f, enc([o for o in rows_of(f) if o.get("name") != GROUP] + [{"name": GROUP, "class": "SimGroup", "persistentId": bng.pid(), "__parent": "props"}]))
     objs += [{"class": "SpotLight", "persistentId": bng.pid(), "position": [round(float(v), 3) for v in p], "rotationMatrix": [1.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0], **LAMP,
-              "intensityUnit": "lm", "brightness": 0.5, "color": [1.0, 0.68, 0.40, 1.0], "castShadows": False, "isEnabled": False, "nightLight": "1", "__parent": GROUP} for p in lights]
+              "intensityUnit": "lm", "brightness": 0.7, "color": [1.0, 0.68, 0.40, 1.0], "castShadows": False, "isEnabled": False, "nightLight": "1", "__parent": GROUP} for p in lights]
     put(os.path.join(g, GROUP, "items.level.json"), enc(objs))
     place(lvl, items)
     rep.update(things=len(items), lights=len(lights), triangles=ntri, seconds=round(time.time() - t0))
