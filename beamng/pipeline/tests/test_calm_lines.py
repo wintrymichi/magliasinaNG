@@ -176,3 +176,58 @@ def test_a_terrace_beside_a_wall_is_held_but_not_the_patch_under_a_house():
     L = Level({("buildings", "h.cdae"): [("wall", house)]})
     held = cl.beside(L, cl.Near(L, Ground()), P, np.tile([0.0, 1.0], (40, 1)))[2]
     assert (held[x > 22] == 18).all() and (held[x < 18] == 10).all()
+
+
+def straight(y, z, foot, x0=0, x1=40, thick=0.4):
+    """A wall along x as wall_of gives it."""
+    x = np.arange(x0, x1 + 0.1, 1.0)
+    xy = np.r_[np.c_[x, 0 * x + y], np.c_[x[::-1], 0 * x + y + thick]]
+    n = len(xy)
+    return cl.Wall(xy, np.full(n, float(z)), np.full(n, float(foot)), np.full(n, float(z)), np.zeros(n, int), np.zeros((0, 3, 3)))
+
+
+class Flat:
+    def __init__(self, f=lambda x, y: 0 * x):
+        self.f = f
+
+    def at(self, x, y):
+        return self.f(x, y)
+
+
+def two(front, back, parts, ground=lambda x, y: 0 * x):
+    L = Level({("roads/surfaces", "far.cdae"): [("mp_road_asphalt", sheet(0, 40, -60, -58))], **parts})
+    w = [front, back]
+    return cl.doubles(L, cl.Near(L, Flat(ground)), w), w
+
+
+def test_of_two_walls_side_by_side_the_one_at_the_road_stays():
+    road = {("roads/sidewalks", "p.cdae"): [("mp_sidewalk", sheet(0, 40, -4, 0))]}
+    (n, m, _), (front, back) = two(straight(0.2, 3, 0), straight(1.6, 5, 2.5), road)
+    assert n == 1 and m > 75 and not front.sunk.any() and back.sunk.all()
+    assert back.new.max() < 2.5 and np.allclose(back.level, 3)   # out of sight; the ground behind goes by the one that stays
+    # nearly as high: still the one at the road stays, whichever is higher
+    (n, _, _), (front, back) = two(straight(0.2, 3.3, 0), straight(1.6, 3, 1), road)
+    assert n == 1 and not front.sunk.any() and back.sunk.all()
+
+
+def test_two_walls_stay_with_a_terrace_or_a_path_between_or_ground_to_hold():
+    (n, _, _), _ = two(straight(0, 3, 0), straight(2.6, 5, 2.5), {})
+    assert n == 0                                                # 2.2 m of ground: a terrace
+    path = {("roads/surfaces", "p.cdae"): [("mp_path_gravel", sheet(0, 40, 0.4, 1.6, lambda x: 0 * x + 2.5, 0.4))]}
+    (n, _, _), _ = two(straight(0, 3, 0), straight(1.6, 5, 2.5), path)
+    assert n == 0
+    (n, _, _), _ = two(straight(0, 3, 0), straight(1.6, 5, 2.5), {}, lambda x, y: np.where(y > 1.8, 5.0, 2.5))
+    assert n == 0                                                # it holds level ground at its top
+
+
+def test_a_stub_before_a_wall_that_holds_a_road_goes():
+    road = {("roads/surfaces", "r.cdae"): [("mp_road_asphalt", sheet(0, 40, 1.6, 7.6, lambda x: 0 * x + 4.9))]}
+    (n, _, _), (front, back) = two(straight(0, 3, 0), straight(1.1, 5, 2.5), road)
+    assert n == 1 and front.sunk.all() and not back.sunk.any() and np.allclose(back.deep, 0)
+
+
+def test_a_double_piece_goes_and_the_rest_of_the_wall_goes_down_into_the_ground():
+    (n, _, _), (front, back) = two(straight(0, 3, 0, 0, 20), straight(1.4, 5, 2.5), {})
+    x = back.xy[:, 0]
+    assert n == 1 and back.sunk[x < 18].all() and not back.sunk[x > 23].any() and np.allclose(back.new[x > 28], 5)
+    assert (np.abs(np.diff(back.new[:41])) <= 1.01).all()
