@@ -264,6 +264,22 @@ def tree_pot_oleander(p, lod):
     p.leaves("oleander", (0, 0, 1.38), (.56, .56, .72), (52, 26, 12)[lod], (.42, .56, .78)[lod])
 
 
+def tree_pot_tub(p, lod):
+    """A wide dark tub with a small tree and flowers under it, for the big modern squares."""
+    n = 20 if lod == 0 else 12 if lod == 1 else 8
+    p.lathe("iron", [(.52, 0), (.72, .3), (.82, .56), (.8, .6), (.75, .6), (.73, .5)] if lod == 0 else [(.52, 0), (.82, .58), (.75, .58), (.73, .5)], n)
+    p.disc("soil", .74, .5, n)
+    p.tube("wood", (0, 0, .4), (.03, .02, 1.75), .04, .03, n=7 if lod == 0 else 4, cap=False)
+    if lod == 0:
+        for k in range(5):
+            a = k * 1.25
+            p.tube("wood", (.03, .02, 1.6), (.5 * math.cos(a), .5 * math.sin(a), 2.3), .022, .01, n=4, cap=False)
+    p.leaves("camellia", (0, 0, 2.35), (.85, .85, .72), (84, 38, 16)[lod], (.48, .68, 1.0)[lod])
+    for k in range((8, 5, 0)[lod]):
+        a = k * math.tau / (8, 5, 1)[lod]
+        p.leaves("geranium", (.5 * math.cos(a), .5 * math.sin(a), .56), (.17, .17, .14), 4, .3)
+
+
 def metal_bin(p, lod):
     n = 14 if lod == 0 else 8
     p.lathe("green", [(.17, .12), (.2, .16), (.21, .78), (.225, .8), (.225, .84), (.19, .84), (.18, .5)], n)
@@ -318,7 +334,7 @@ THINGS = {"fountain": (fountain, 45, 160, 420), "fountain_trough": (trough, 40, 
           "bench_granite": (bench_granite, 35, 90, 180), "bench_wood": (bench_wood, 22, 70, 180), "table": (table, 20, 55, 140), "chair": (chair, 18, 50, 120),
           "umbrella": (umbrella, 35, 120, 400), "umbrella_closed": (umbrella_closed, 30, 80, 220), "lamp": (lamp, 35, 110, 350), "bollard": (bollard, 20, 60, 160),
           "planter": (planter, 25, 75, 220), "tree_pot_camellia": (tree_pot_camellia, 28, 80, 260), "tree_pot_oleander": (tree_pot_oleander, 28, 80, 260),
-          "metal_bin": (metal_bin, 20, 60, 140), "flagpole_ch": (flagpole_ch, 40, 130, 400), "flagpole_ti": (flagpole_ti, 40, 130, 400),
+          "tree_pot_tub": (tree_pot_tub, 30, 90, 320), "metal_bin": (metal_bin, 20, 60, 140), "flagpole_ch": (flagpole_ch, 40, 130, 400), "flagpole_ti": (flagpole_ti, 40, 130, 400),
           "noticeboard": (noticeboard, 30, 80, 200), "bike_rack": (bike_rack, 25, 70, 150), "tree_ring": (tree_ring, 30, 90, 200)}   # metres each level is drawn to
 
 
