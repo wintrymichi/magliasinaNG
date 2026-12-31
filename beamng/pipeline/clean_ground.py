@@ -1,0 +1,386 @@
+"""No ground through roads, tracks, floors and roofs, no blades of ground in front of walls, no lone spikes (2026-12-31).
+Ticino zones only, on the finished level.
+
+michi, 2026-12-30: "a Lugano certe cose sono mega buggate, anche tipo il terreno che salta fuori ogni tanto". Measured on the
+published Lugano (ti_1_0): the ground came out of the asphalt in 24,000 places, of 1,300 roofs and of the tracks of the station (mounds up to
+3 m), and 444 single vertices stood more than 1 m over everything round them. terrain_spikes and wall_teeth had run, but before one_ground,
+which fits the ground again, and before the hand-made places, which bring floors of their own; some vertices they left alone
+because a mesh was near. This step is the last that touches the ground, and looks at what is drawn in the end:
+
+1. poke: where the ground stands over a floor (roads, pavements, islands, ballast, the hand-made places) or over a roof that is not
+   wholly buried, the vertices under the floor go well below it, and those beside it only as far down as the plane through the
+   others needs to meet the floor: the ground ends at the floor's edge, never in a ditch beside it.
+2. blades: a square of the ground is 1.5 m wide, so between the low side and the high side of a wall a triangle rises in front of
+   the wall. A foot sample in front of a face with the ground BLADE m over where the ground further out goes on to is lowered.
+3. spikes: a vertex more than SPIKE m over the 3 x 3 opening of the ground and over its second highest neighbour goes down to it.
+
+The game cuts the squares along alternate diagonals, the Godot port all along the same one: the ground must be right for both, so
+the higher of the two is looked at. The ground is only ever lowered. Local (blocks with a margin) and without chance, so two zones
+get the same ground at their border where their meshes are the same. A second run finds little more to do and does no harm.
+    python clean_ground.py LEVELROOT [--level ti_1_0] [--report x.json]"""
+import argparse, json, os, re, time
+import numpy as np
+from scipy import ndimage as ndi
+import level_shapes as ls
+import tilepool
+
+STEP = 0.375           # m between the points looked at (a quarter of a square)
+SUB = 4
+BLOCK, MARGIN = 192, 40     # squares: what a block writes, and what it sees round it
+EPS, SEEN = 0.02, 0.01      # m the ground stays under a floor; more than this over one is seen
+OVER = 1.0             # m: a floor this little over the ground hides it
+DEEP = 4.5             # m: ground higher than this over a floor is a hill over a gallery ...
+RIM = 1.5              # ... whose mouth is still looked at, so deep
+INSIDE, EDGE = 0.4, 0.12    # m under a floor: a vertex with floor all round it, one near the edge
+BURIED = 0.97          # of a roof under the ground: a garage under a garden, it stays
+ROOF_EPS = 0.05
+BLADE, BLADE_TOL = 0.35, 0.10
+OUT = (0.12, 1.7, 3.2)      # m in front of a wall: the blade, the ground it should go on from, and that one's slope
+WALL_NZ, WALL_H = 0.3, 0.4
+FOOT_CELL = 0.75       # m: cells in which the lowest point of the walls is their foot
+SPIKE = 0.45
+PASSES = 6
+UP_NZ = 0.6
+AREA = 0.3             # m2 of a face of a hand-made place or a house, at least, to be a floor or a roof
+ROADS = ("roads/surfaces", "roads/sidewalks", "roads/islands", "roads/roundabouts")
+NOT_PLACES = re.compile(r"props/(osm|street_life|shopfronts|delineators|direction_signs|cartelloni|motorway|photo_details|lake|shore|entrance_signs|"
+                        r"radars|fuel|benzinai_auto|country_poles|street_lights|bus_shelters)$")
+WALLS = ("walls", "buildings")
+NOT_WALLS = ("buildings/relief", "buildings/details", "buildings/case_auto", "buildings/extras", "buildings/catene")
+
+
+def kind(group):
+    """What the faces of a scene group are to the ground: road, rail, place, house, wall or None."""
+    if group.startswith(ROADS):
+        return "road"
+    if group == "railway":
+        return "rail"
+    if group == "walls":
+        return "wall"
+    if group == "buildings":
+        return "house"
+    return "place" if group.startswith("props/") and not NOT_PLACES.match(group) else None
+
+
+def corners(u, v):
+    """The corners and weights of the points u, v (in squares) on the game's split and on the other one: [(r (n, 3), c, w)] x 2;
+    the first is the diagonal to the north-east."""
+    c, r = np.floor(u).astype(np.int64), np.floor(v).astype(np.int64)
+    f, g = u - c, v - r
+    lo = f >= g
+    ne = (np.stack([r, np.where(lo, r, r + 1), r + 1], 1), np.stack([c, np.where(lo, c + 1, c), c + 1], 1),
+          np.stack([np.where(lo, 1 - f, 1 - g), np.where(lo, f - g, g - f), np.where(lo, g, f)], 1))
+    lo = f + g <= 1
+    nw = (np.stack([np.where(lo, r, r + 1), r, r + 1], 1), np.stack([np.where(lo, c, c + 1), c + 1, c], 1),
+          np.stack([np.where(lo, 1 - f - g, f + g - 1), np.where(lo, f, 1 - g), np.where(lo, g, 1 - f)], 1))
+    return ne, nw
+
+
+def ground(H, cs):
+    """The higher of the two splits at the points of corners()."""
+    return np.maximum(*((H[r, c] * w).sum(1) for r, c, w in cs))
+
+
+def press(H, cs, L, low, lean=0.0):
+    """Lowers the high corners of H, each in proportion, until the ground at every point is at most L; never below low. True if changed."""
+    done = False
+    for _ in range(PASSES):
+        cap = np.full(H.shape, np.inf)
+        for r, c, w in cs:
+            z = H[r, c]
+            e = z - L[:, None]
+            bad = (w * e).sum(1) > lean + 1e-4
+            if not bad.any():
+                continue
+            e, w = e[bad], w[bad]
+            up = np.where(e > 0, w * e, 0).sum(1)
+            dn = -np.where(e <= 0, w * e, 0).sum(1)
+            to = L[bad][:, None] + np.clip(dn / np.maximum(up, 1e-9), 0, 1)[:, None] * e
+            m = (e > 0) & (w > 1e-3)
+            np.minimum.at(cap, (r[bad][m], c[bad][m]), to[m])
+        new = np.minimum(H, np.maximum(cap, low))
+        if not (new < H - 1e-4).any():
+            break
+        H[:] = new
+        done = True
+    return done
+
+
+def raster(T, x0, y0, n):
+    """(cell, height) of the points of the block's fine grid (n x n, STEP) on the triangles T."""
+    a = T - [x0, y0, 0]
+    lo = np.clip(np.ceil(a[:, :, :2].min(1) / STEP - 0.5), 0, n).astype(np.int64)
+    hi = np.clip(np.floor(a[:, :, :2].max(1) / STEP - 0.5), -1, n - 1).astype(np.int64)
+    w = np.maximum(hi - lo + 1, 0)
+    cnt = w[:, 0] * w[:, 1]
+    k = np.repeat(np.arange(len(a)), cnt)
+    i = np.arange(cnt.sum()) - np.repeat(np.cumsum(cnt) - cnt, cnt)
+    ix, iy = lo[k, 0] + i % np.maximum(w[k, 0], 1), lo[k, 1] + i // np.maximum(w[k, 0], 1)
+    e, f = a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]
+    det = e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]
+    det = np.where(np.abs(det) < 1e-9, np.nan, det)[k]
+    px, py = (ix + 0.5) * STEP - a[k, 0, 0], (iy + 0.5) * STEP - a[k, 0, 1]
+    s, t = (px * f[k, 1] - py * f[k, 0]) / det, (e[k, 0] * py - e[k, 1] * px) / det
+    ok = (s >= -1e-6) & (t >= -1e-6) & (s + t <= 1 + 1e-6)
+    return (iy * n + ix)[ok], (a[k, 0, 2] + s * e[k, 2] + t * f[k, 2])[ok]
+
+
+def seen_floor(cell, z, g, n):
+    """The floor the ground g (n * n points) comes out of, by point: the highest one under it, nan where none is or one over it hides it."""
+    F = np.full(n * n, -np.inf)
+    over = z >= g[cell] - SEEN
+    np.maximum.at(F, cell[~over], z[~over])
+    hidden = np.zeros(n * n, bool)
+    m = over & (z <= g[cell] + OVER)
+    hidden[cell[m]] = True
+    F[hidden | ~np.isfinite(F)] = np.nan
+    return F
+
+
+def poked(F, g, n):
+    """The points where the ground comes out of the floor F, without the hills over galleries."""
+    d = np.nan_to_num(g - F, nan=-1.0)
+    bad = (d > SEEN).reshape(n, n)
+    lab, k = ndi.label(bad, np.ones((3, 3)))
+    if k:
+        deep = np.zeros(k + 1, bool)
+        deep[1:] = ndi.maximum(d.reshape(n, n), lab, np.arange(1, k + 1)) > DEEP
+        bad &= ~(deep[lab] & (d.reshape(n, n) > RIM))
+    return bad.ravel()
+
+
+def lows(F, n, m):
+    """How low the vertices (m x m) may go for a floor F (nan: none): well under it inside, a little near its edge, -inf... inf: not under it."""
+    G = np.where(np.isfinite(F), F, np.inf).reshape(n, n)
+    has = np.isfinite(F).reshape(n, n)
+    small = ndi.minimum_filter(G, 2 * SUB + 1, mode="constant", cval=np.inf)
+    full = ndi.minimum_filter(has.astype(np.uint8), 2 * SUB - 1, mode="constant", cval=0)
+    near = ndi.minimum_filter(G, 2, mode="constant", cval=np.inf)
+    hasv = ndi.minimum_filter(has.astype(np.uint8), 2, mode="constant", cval=0)
+    i = np.minimum(np.arange(m) * SUB, n - 1)                       # the vertex lies between the cells i - 1 and i, as the 2-filter does
+    ix = np.ix_(i, i)
+    return np.where(full[ix] > 0, small[ix] - INSIDE, np.where(hasv[ix] > 0, near[ix] - EDGE, np.nan))
+
+
+def push(H, bad, F, cs, n, low, eps):
+    """Rule 1 for the points bad: H lowered in place."""
+    m = H.shape[0]
+    want = lows(np.where(np.isfinite(F), F, np.nan), n, m)
+    use = np.zeros(H.shape, bool)
+    q = np.flatnonzero(bad)
+    sub = [(r[q], c[q], w[q]) for r, c, w in cs]
+    for r, c, w in sub:
+        use[r, c] = True
+    ok = use & np.isfinite(want) & (want < H)
+    H[ok] = np.maximum(want[ok], low)
+    press(H, sub, F[q] - eps, low)
+
+
+def spikes(H, F0):
+    """Rule 3; F0: the lowest a vertex may go (under a floor's edge), nan: no floor. The number lowered."""
+    cnt = 0
+    for _ in range(PASSES):
+        op = ndi.grey_opening(H, size=(3, 3))
+        nb = np.sort(np.stack([np.roll(H, (a, b), (0, 1)) for a in (-1, 0, 1) for b in (-1, 0, 1) if a or b]), 0)
+        hit = (H - op > SPIKE) & (H - nb[-2] > SPIKE * 0.6)
+        hit[[0, -1]] = hit[:, [0, -1]] = False
+        to = np.maximum(np.maximum(op, nb[3]), np.where(np.isfinite(F0), F0, -np.inf))
+        hit &= to < H - 0.05
+        if not hit.any():
+            break
+        cnt += int(hit.sum())
+        H[hit] = to[hit]
+    return cnt
+
+
+def feet(T):
+    """Points every half metre along the steep faces T: (x, y), the outward direction, the face's foot and top there."""
+    n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    a = np.maximum(np.linalg.norm(n, axis=1), 1e-12)
+    h = np.linalg.norm(n[:, :2], axis=1)
+    zb, zt = T[:, :, 2].min(1), T[:, :, 2].max(1)
+    ok = (np.abs(n[:, 2]) < WALL_NZ * a) & (zt - zb > WALL_H) & (h > 1e-6)
+    T, o, zb, zt = T[ok], n[ok, :2] / h[ok, None], zb[ok], zt[ok]
+    if not len(T):
+        return np.zeros((0, 2)), np.zeros((0, 2)), np.zeros(0), np.zeros(0)
+    along = np.stack([-o[:, 1], o[:, 0]], 1)
+    s = (T[:, :, :2] * along[:, None]).sum(2)
+    mid = T[:, :, :2].mean(1)
+    lo, hi = s.min(1), s.max(1)
+    k = np.clip(np.ceil((hi - lo) / 0.5), 1, 200).astype(np.int64)
+    i = np.repeat(np.arange(len(T)), k)
+    j = np.arange(k.sum()) - np.repeat(np.cumsum(k) - k, k)
+    at = lo[i] + (hi - lo)[i] * (j + 0.5) / k[i]
+    P = mid[i] + along[i] * (at - (mid * along).sum(1)[i])[:, None]
+    return P, o[i], zb[i], zt[i]
+
+
+def blades(H, W, x0, y0, sq, low):
+    """Rule 2: H lowered in place; the number of foot samples with a blade."""
+    P, o, zb, zt = W
+    m = H.shape[0]
+    if not len(P):
+        return 0
+    Q = [(P + o * d - [x0, y0]) / sq for d in OUT]
+    ok = np.all([(q > 0.01).all(1) & (q < m - 1.01).all(1) for q in Q], 0)
+    P, zb, zt, Q = P[ok], zb[ok], zt[ok], [q[ok] for q in Q]
+    if not len(P):
+        return 0
+    cs = [corners(q[:, 0], q[:, 1]) for q in Q]
+    g0, g1, g2 = (ground(H, c) for c in cs)
+    L = g1 + np.clip(g1 - g2, 0, 1.2) + BLADE_TOL
+    bad = (g0 > L + BLADE) & (g0 > zb + 0.1) & (g0 < zt + 1.0) & (zt > L)
+    if bad.any():
+        # never under the wall's own foot: the ground there would show a gap below it (the round wall at 6795, -840)
+        cell = np.floor((P - [x0, y0]) / FOOT_CELL).astype(np.int64)
+        k = int(np.ceil(m * sq / FOOT_CELL)) + 1
+        foot = np.full((k, k), np.inf)
+        np.minimum.at(foot, (cell[:, 1], cell[:, 0]), zb)
+        foot = ndi.minimum_filter(foot, 3, mode="nearest")[cell[:, 1], cell[:, 0]][bad]
+        sub = [(r[bad], c[bad], w[bad]) for r, c, w in cs[0]]
+        floor = np.full(H.shape, low)
+        for r, c, w in sub:
+            near = w > 0.05
+            np.maximum.at(floor, (r[near], c[near]), np.broadcast_to(foot[:, None], r.shape)[near])
+        press(H, sub, np.maximum(L[bad], foot), floor, BLADE * 0.4)
+    return int(bad.sum())
+
+
+def block(S, job):
+    """The new heights of one block (rows r, columns c of its first vertex): (r, c, heights, counts) or None."""
+    r, c = job
+    ter, near = S["ter"], S["near"]
+    r0, c0, r1, c1 = max(r - MARGIN, 0), max(c - MARGIN, 0), min(r + BLOCK + MARGIN, ter.n - 1), min(c + BLOCK + MARGIN, ter.n - 1)
+    m = min(r1 - r0, c1 - c0)
+    r0, c0 = min(r0, ter.n - 1 - m), min(c0, ter.n - 1 - m)
+    x0, y0 = ter.x0 + c0 * ter.sq, ter.y0 + r0 * ter.sq
+    box = (x0, y0, x0 + m * ter.sq, y0 + m * ter.sq)
+    parts = {"road": [], "rail": [], "place": [], "house": [], "wall": []}
+    for s, k in near(box):
+        for mat, T in S["L"].tris(s):
+            lo, hi = T[:, :, :2].min(1), T[:, :, :2].max(1)
+            T = T[(lo < box[2:]).all(1) & (hi > box[:2]).all(1)]
+            if len(T) and (k != "rail" or "ballast" in mat):
+                parts[k].append(T)
+    if not any(parts.values()):
+        return None
+    parts = {k: np.concatenate(v) if v else np.zeros((0, 3, 3)) for k, v in parts.items()}
+    H = ter.heights(r0, r0 + m + 1, c0, c0 + m + 1).copy()
+    H0, n, low = H.copy(), m * SUB, ter.z0
+    v, u = (a.ravel() for a in np.mgrid[0:n, 0:n])
+    cs = corners((u + 0.5) / SUB, (v + 0.5) / SUB)
+    hole = np.repeat(np.repeat(ter.lay[r0:r0 + m, c0:c0 + m] == 255, SUB, 0), SUB, 1).ravel()
+
+    def up(T, area=0.0):
+        q = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+        a = np.linalg.norm(q, axis=1)
+        return T[(q[:, 2] > UP_NZ * a) & (a > max(2 * area, 1e-6))]
+    floors = [raster(up(np.concatenate([parts["road"], parts["rail"]])), x0, y0, n), raster(up(parts["place"], AREA), x0, y0, n)]
+    cell, z = (np.concatenate([f[i] for f in floors]) for i in (0, 1))
+    roofc, roofz = raster(up(parts["house"], AREA), x0, y0, n)
+    walls = feet(np.concatenate([parts["wall"], parts["house"]]))
+    cnt = {"floor_points": 0, "roof_points": 0, "blades": 0, "spikes": 0}
+    F0 = None
+    for turn in range(2):
+        g = ground(H, cs)
+        F = seen_floor(np.r_[cell, roofc], np.r_[z, roofz], g, n)          # what is the highest under the ground
+        onroof = np.full(n * n, -np.inf)
+        np.maximum.at(onroof, roofc, roofz)
+        isroof = np.isfinite(F) & (F <= onroof + 1e-3)
+        bad = poked(np.where(isroof, np.nan, F), g, n) & ~hole
+        if not turn:
+            cnt["floor_points"] = int(bad.sum())
+        if bad.any():
+            push(H, bad, np.where(isroof, np.nan, F), cs, n, low, EPS)
+        # the roofs: by connected roof, how much of it is under the ground
+        top = np.where(np.isfinite(onroof), onroof, np.nan)
+        lab, k = ndi.label(np.isfinite(top).reshape(n, n))
+        if k:
+            under = (np.nan_to_num(g - top, nan=-1.0) > SEEN).reshape(n, n)
+            share = ndi.mean(under, lab, np.arange(k + 1))
+            most = ndi.maximum(np.nan_to_num(g - top, nan=-1.0).reshape(n, n), lab, np.arange(k + 1))
+            take = (share > 0) & (share < BURIED) & (most < 2 * DEEP)
+            take[0] = False
+            bad = ((under & take[lab]).ravel()) & isroof & ~hole
+            if not turn:
+                cnt["roof_points"] = int(bad.sum())
+            if bad.any():
+                push(H, bad, np.where(isroof, F, np.nan), cs, n, low, ROOF_EPS)
+        b = blades(H, walls, x0, y0, ter.sq, low)
+        near_f = np.full(n * n, np.inf)
+        np.minimum.at(near_f, np.r_[cell], np.r_[z])
+        F0 = lows(np.where(np.isfinite(near_f), near_f, np.nan), n, m + 1)
+        s = spikes(H, F0)
+        if not turn:
+            cnt["blades"], cnt["spikes"] = b, s
+        if not (b or s or bad.any()):
+            break
+    a, b = r - r0, c - c0
+    h, w = min(BLOCK, ter.n - r), min(BLOCK, ter.n - c)
+    new, old = H[a:a + h, b:b + w], H0[a:a + h, b:b + w]
+    return (r, c, np.where(new < old - 1e-3, new, np.inf), cnt) if (new < old - 1e-3).any() else None
+
+
+class Near:
+    """The shapes of a kind that matters near a box."""
+
+    def __init__(self, L):
+        self.s = [(s, kind(s.group)) for s in L.shapes if kind(s.group)]
+        b = [L.bounds(s) for s, _ in self.s]
+        self.s = [q for q, v in zip(self.s, b) if v is not None]
+        self.b = np.array([[*v[0][:2], *v[1][:2]] for v in b if v is not None]).reshape(-1, 4)
+
+    def __call__(self, box):
+        b = self.b
+        return [self.s[i] for i in np.flatnonzero((b[:, 0] < box[2]) & (b[:, 2] > box[0]) & (b[:, 1] < box[3]) & (b[:, 3] > box[1]))]
+
+
+def clean_ground_step(root, report=None, level=None, box=None):
+    """box (x0, y0, x1, y1): only the blocks that touch it, for a trial."""
+    import bng
+    from config import LEVEL_NAME
+    from wall_teeth import forest_changes
+    t0 = time.time()
+    level = level or LEVEL_NAME
+    zi, lv = bng.LevelFiles(root), f"levels/{level}"
+    L = ls.LevelShapes(zi, lv)
+    ter = ls.Terrain(zi, lv)
+    jobs = [(r, c) for r in range(0, ter.n, BLOCK) for c in range(0, ter.n, BLOCK)]
+    if box:
+        w = BLOCK * ter.sq
+        jobs = [(r, c) for r, c in jobs if box[0] - w < ter.x0 + c * ter.sq < box[2] and box[1] - w < ter.y0 + r * ter.sq < box[3]]
+    q = ter.q.copy()
+    rep = {"vertices": 0, "drop_m_p50_p90_max": [0, 0, 0], "floor_points": 0, "roof_points": 0, "blades": 0, "spikes": 0, "forest_items": 0}
+    for res in tilepool.imap(block, jobs, {"ter": ter, "L": L, "near": Near(L)}):
+        if res is None:
+            continue
+        r, c, new, cnt = res
+        for k, v in cnt.items():
+            rep[k] += v
+        w = q[r:r + new.shape[0], c:c + new.shape[1]]
+        m = np.isfinite(new)
+        w[m] = np.minimum(w[m], np.clip(np.floor((new[m] - ter.z0) / ter.maxh * 65535), 0, 65535).astype("<u2"))
+    ch = q < ter.q
+    rep["vertices"] = int(ch.sum())
+    if rep["vertices"]:
+        d = (ter.q[ch].astype(float) - q[ch]) * ter.maxh / 65535
+        rep["drop_m_p50_p90_max"] = [round(float(v), 2) for v in (*np.percentile(d, (50, 90)), d.max())]
+        H0, H1 = (ter.z0 + a.astype(np.float64) * (ter.maxh / 65535) for a in (ter.q, q))
+        out, rep["forest_items"] = forest_changes(zi, lv, H0, H1)
+        out[ter.name] = ter.file(q)
+        ls.write_files(zi, out)
+    if report:
+        with open(report, "w") as f:
+            json.dump(rep, f, indent=1)
+    print("clean_ground:", json.dumps(rep), "%.0f s" % (time.time() - t0), flush=True)
+    return rep
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("root")
+    ap.add_argument("--level", help="the level's folder name; or else that of the configuration")
+    ap.add_argument("--report")
+    ap.add_argument("--box", help="x0,y0,x1,y1: only there (a trial)")
+    a = ap.parse_args()
+    clean_ground_step(os.path.abspath(a.root), a.report, a.level, [float(v) for v in a.box.split(",")] if a.box else None)

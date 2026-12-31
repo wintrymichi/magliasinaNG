@@ -25,6 +25,8 @@ ZONE_ONLY = {
     "under_decks": "houses under the viaducts of the zones; no bridge of the Malcantone has a house under it",
     "mouth_ramps": "side roads that begin on the deck of a bridge, five places in the zones by hand; none in the Malcantone",
     "lugano_corsie": "four places of Lugano by hand; none in the Malcantone",
+    "low_tubes": "railway tunnels under a street or a square with a mound over them; the Malcantone has no tunnels",
+    "clean_ground": "ground through floors and blades before walls, in the zones; the look of the Malcantone Nightly is approved as it is",
     "drive_check": "a report on the roads of a zone; the Malcantone has check_level.py and drive_test.py",
     "citta": "the blocks of the cities in dati/citta.json; the Malcantone has villages and its shapes are streamed",
     "entrance_signs": "the green signs before the motorway entrances; the Malcantone has no motorway",

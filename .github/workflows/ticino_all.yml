@@ -114,6 +114,11 @@ jobs:
       # a zone built before the step was there; nothing to do on the others
       - name: Buildings across a road tunnel
         run: MAGLIASO_ROOT="$W" python beamng/pipeline/tunnel_passages.py "$W/src" --level "$Z"
+      - name: No ground through roads, tracks and roofs
+        run: |
+          export MAGLIASO_ROOT="$W" TILE_WORKERS=4
+          python beamng/pipeline/low_tubes.py "$W/src" --level "$Z"
+          python beamng/pipeline/clean_ground.py "$W/src" --level "$Z"
       - name: Slice
         working-directory: beamng/ticino
         run: |
