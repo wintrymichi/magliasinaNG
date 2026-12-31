@@ -29,6 +29,7 @@ m2 of ground over asphalt / earth roads / rails / roofs, before -> after, on the
 
 | Zone | Asphalt | Earth roads | Rails | Roofs |
 |---|---|---|---|---|
+| ti_1_0 Lugano (built 27.12) | 13,581 -> 0 | 5,894 -> 0 | 12,664 -> 0 | 20,439 -> 2,882 |
 | ti_1_3 Bellinzona | 6,254 -> 0 | 3,724 -> 0 | 6,079 -> 69 | 4,478 -> 144 |
 | ti_m1_2 Locarno | 17,215 -> 0 | 7,475 -> 0 | 7,943 -> 0 | 18,081 -> 1,456 |
 | ti_1_2 Magadino plain | 14,013 -> 0 | 6,736 -> 0 | 24,771 -> 83 | 6,934 -> 342 |
@@ -62,6 +63,7 @@ asphalt); the uppermost surface is free.
 |---|---|---|
 | Lugano, cathedral | 6142, 1568 | a patch of rock where the paving has a hole beside the funicular |
 | Giornico, small house | -1874, 47934 | it stands on a track; its foot hangs a little |
+| Lugano, roofs in slopes | 6630, 3510; 8989, 1329 | the ground still over a part of the roof |
 | Monte Ceneri | 5950, 17012 | a track 20 m under a hill without a tunnel round it |
 | Roofs in steep slopes | Locarno -9371, 17577; Morcote 176, -3235 | the ground still over a part of the roof |
 | Feet of houses on slopes | everywhere | they hang over the ground here and there as before: the ground is only lowered, never raised |
