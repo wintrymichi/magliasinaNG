@@ -9,7 +9,7 @@ enum { ASPHALT, CONCRETE, PLASTER, GRASS, LITTER, GRAVEL, ROCK, SOIL }
 ## lies on the map, a thing that moves would swim through it. The hand-made houses (mp_<name>_...) keep their own look, and
 ## mp_kerb_stone has none: the air holes of the concrete look wrong on granite.
 const KINDS := {
-	ASPHALT: ["mp_road_asphalt", "mp_far_asphalt", "mp_hard_asphalt", "mp_path_paved", "mp_sidewalk", "mp_walk_asphalt", "ter_asphalt"],
+	ASPHALT: ["mp_road_asphalt", "mp_far_asphalt", "mp_hard_asphalt", "mp_path_paved", "mp_sidewalk", "mp_walk_asphalt", "mp_yard_asphalt", "ter_asphalt"],
 	CONCRETE: ["mp_bridge_parapet", "mp_rail_deck", "mp_sidewalk_kerb", "mp_island_kerb", "bld_plinth", "ter_concrete"],
 	PLASTER: ["bld_plaster", "mp_wall_plaster*"],
 	GRASS: ["mp_rb_grass", "ter_grass*", "ter_gardengrass*", "ter_moss"],

@@ -31,6 +31,7 @@ ZONE_ONLY = {
     "citta": "the blocks of the cities in dati/citta.json; the Malcantone has villages and its shapes are streamed",
     "entrance_signs": "the green signs before the motorway entrances; the Malcantone has no motorway",
     "house_looks": "the generated houses outside the Malcantone; those of the Malcantone keep their look (michi, 2026-12-30)",
+    "street_ground": "the paint and the yards of the Ticino map; the look of the Malcantone Nightly is approved as it is",
     "stone_kerbs": "the pavements of the Ticino map; the look of the Malcantone Nightly is approved as it is",
     "shared_edits": "the changes of shared/edits name a zone and a tile of the Ticino level; the Malcantone level has no tiles",
     "zone_names": "materials and textures made per zone get a name of their own, the region merges them by name",
