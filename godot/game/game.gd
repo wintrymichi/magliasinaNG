@@ -230,10 +230,13 @@ func jump_to(place: Dictionary, screen := false) -> void:
 		return                              # another jump began meanwhile
 	var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, 3, 0), at - Vector3(0, 30, 0), 1, [car.get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var up := Vector3.UP
 	if hit:
-		at = hit.position + Vector3(0, 0.05, 0)
-	car.place(at, place.yaw)
-	_now = Transform3D(Basis(Vector3.UP, place.yaw), at)
+		at = hit.position
+		up = _ground_up(at, place.yaw)
+		at += up * 0.05
+	car.place(at, place.yaw, up)
+	_now = car.global_transform
 	_before = _now
 	_safe = {"tile": WorldOrigin.tile_at(at), "p": WorldOrigin.local_at(at), "yaw": place.yaw}
 	camera.snap(_now)
@@ -242,6 +245,22 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	if loading.visible:
 		loading.finish(under)
 	ready_to_drive.emit()
+
+
+## Which way is up for a car that stands there: from the ground under its four wheels. In the menu the car is held, so its
+## springs do not lay it on a slope.
+func _ground_up(at: Vector3, yaw: float) -> Vector3:
+	var b := Basis(Vector3.UP, yaw)
+	var p: Array[Vector3] = []
+	for c: Vector3 in [Vector3(-0.75, 0, -1.3), Vector3(0.75, 0, 1.3), Vector3(0.75, 0, -1.3), Vector3(-0.75, 0, 1.3)]:
+		var o := at + b * c
+		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o + Vector3(0, 1, 0),
+				o - Vector3(0, 1, 0), 1, [car.get_rid()]))
+		if hit.is_empty():
+			return Vector3.UP
+		p.append(hit.position)
+	var up := (p[1] - p[0]).cross(p[2] - p[3]).normalized()
+	return up if up.y > 0.85 else Vector3.UP        # steeper is a wall or an edge, not a slope
 
 
 func is_moving() -> bool:

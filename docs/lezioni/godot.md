@@ -296,3 +296,16 @@
   without a display those are over in a moment while 947 files still wait. It now waits by the clock (about 11 s here).
 - `race_test` needs an empty `--times` folder: with the times of an earlier run it says "FAIL the time is kept".
 - A big oak stops a car at 70 km/h, as it should: that case is tested with `--holds=1`. Rails near Mezzovico, not Magliaso.
+
+## The game stops for ever while loading (31.12.2026)
+- `jump_test` froze in 5 of 5 runs after the new trees, and on the PC 6 of 9 starts did, with three copies at once. The tests of the
+  merge had passed: jump_test had run just before it, not after. Run it after every merge that touches loading.
+- `Shader.get_shader_uniform_list()` on a worker is answered by the rendering server on the main thread. In `jump_to` the main
+  thread waits for a pool task (`_update_tiles`), and Godot gives low-priority tasks 30 % of the pool: one thread of four. So that
+  thread waits for the main one, and the task the main one waits for never gets a thread. Lines printed before and after both
+  calls showed it at once; gdb without symbols only showed who sleeps.
+- Never ask the rendering server for an answer on a worker, least of all under a lock: shader uniform lists,
+  `surface_get_arrays()`, `MultiMesh.get_instance_transform()`, `duplicate()` of a ShaderMaterial (it lists its properties).
+- `world/pool.gd`: `Pool.wait(task)` instead of `WorkerThreadPool.wait_for_task_completion` on the main thread. It answers the
+  rendering server while it waits. With it alone, and the faulty call still there, 3 of 3 runs with 20 jumps finished.
+- The car floated on a sloped start place in the menu: it is held there, so its springs do not lay it down. `Game._ground_up`.
