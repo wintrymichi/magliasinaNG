@@ -13,13 +13,17 @@ every build. The names of all modules together are unique. A counter that fails 
 import importlib
 import json
 import multiprocessing
+import os
 import sys
 import time
+
+import tilepool
 
 COUNTERS = ["marking_sense", "cartelloni", "sign_names", "hand_signs", "house_faults", "calm_lines", "piazze", "stone_kerbs"]         # module names, in the order of build_level.FINISH
 
 
 def _child(name, root, pipe):
+    tilepool.MAIN_PID = os.getpid()             # this process does the work of the main one: its counter keeps its workers
     try:
         got = {k: int(v) for k, v in importlib.import_module(name).faults(root).items()}
     except Exception as e:                      # a number for the report is not worth a zone

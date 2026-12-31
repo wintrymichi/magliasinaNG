@@ -27,6 +27,13 @@ def test_a_name_counted_twice_is_an_error(monkeypatch):
         fault_count.count("x", ["fc_a", "fc_b"])
 
 
+def test_a_counter_keeps_its_workers_and_they_start_none(monkeypatch):
+    import tilepool
+    monkeypatch.setenv("TILE_WORKERS", "2")
+    module(monkeypatch, "fc_a", lambda root: {"mine": tilepool.workers(), "theirs": max(tilepool.imap(lambda s, i: tilepool.workers(), [1, 2], None))})
+    assert fault_count.count("x", ["fc_a"]) == {"mine": 2, "theirs": 1}
+
+
 def test_every_counter_is_there():
     import importlib
     for name in fault_count.COUNTERS:
