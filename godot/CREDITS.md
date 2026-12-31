@@ -24,6 +24,15 @@ holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the p
 | `textures/{bark_beech}_*.png`: japanese_sycamore | Charlotte Baglioni (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/japanese_sycamore |
 | `textures/{bark_fir}_*.png`: pine_bark | Dimitrios Savva (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/pine_bark |
 | `textures/{ter_rock,rock}_*.png`: rock_boulder_dry | Dimitrios Savva, Rico Cilliers (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/rock_boulder_dry |
+| `t_casa_{plaster_fine}_*` (houses, `house_photos.py`): PaintedPlaster017 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=PaintedPlaster017 |
+| `t_casa_{plaster_trowel,plaster_old,atlas}_*` (houses, `house_photos.py`): Plaster003 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Plaster003 |
+| `t_casa_{plaster_trowel,plaster_old,atlas}_*` (houses, `house_photos.py`): Plaster006 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Plaster006 |
+| `t_casa_{plaster_old,piode,atlas}_*` (houses, `house_photos.py`): concrete_wall_003 | Dimitrios Savva, Rico Cilliers (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/concrete_wall_003 |
+| `t_casa_{stone}_*` (houses, `house_photos.py`): castle_wall_slates | Rob Tuytel (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/castle_wall_slates |
+| `t_casa_{piode,atlas}_*` (houses, `house_photos.py`): granular_concrete | Dario Barresi, Michael Jenkins (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/granular_concrete |
+| `t_casa_{coppi,atlas}_*` (houses, `house_photos.py`): clay_roof_tiles | Amal Kumar (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/clay_roof_tiles |
+| `t_casa_{tegole,atlas}_*` (houses, `house_photos.py`): roof_09 | Rob Tuytel (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/roof_09 |
+| `t_casa_{wood,atlas}_*` (houses, `house_photos.py`): weathered_brown_planks | Dimitrios Savva, Rico Cilliers (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/weathered_brown_planks |
 | `game/world/rubble/brick*.jpg`: red_brick | Rob Tuytel (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/red_brick |
 | `game/world/rubble/plaster*.jpg`: white_plaster_02 | Rob Tuytel (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/white_plaster_02 |
 | `game/world/rubble/floor.jpg`: laminate_floor_02 | Dario Barresi, Charlotte Baglioni (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/laminate_floor_02 |
@@ -34,6 +43,7 @@ holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the p
 | `godot/game/traffic/models.bin`: the eight vehicles of the traffic | MagliasinaNG | CC BY-NC 4.0 | made of curves by `godot/cars/traffic/make_traffic.py`, no model read, no brand |
 | `godot/game/traffic/plates.png`: letters and arms of the number plates | MagliasinaNG; letters from Archivo | CC BY-NC 4.0; font OFL 1.1 | drawn by `godot/cars/traffic/make_plates.py`; the numbers are made up |
 | `godot/game/traffic/ticino.net`: lanes, junctions, lights and flows | MagliasinaNG | CC BY-NC 4.0 | made by `godot/export/traffic_net.py` from the level's own `ai/roads.json` and `ai/signals.json`; roads as in the map (see its sources) |
+| Rock of the waterfall of Foroglio and of the gorge of Lavertezzo | © swisstopo (SWISSIMAGE), changed | open geodata of the Confederation, source to be named | `beamng/dati/foroglio_cascata.jpg`, `lavertezzo_gola.jpg` |
 | Flag and arms of Neggio (in the town hall's texture) | Wikimedia Commons | public domain | `beamng/dati/neggio_bandiera.png`, `neggio_stemma.png` |
 | `godot/game/trees/mesh/*.res`, `godot/game/trees/textures/far_*.webp`: the trees of the game | MagliasinaNG | CC BY-NC 4.0 | grown by `godot/trees/make_trees.py`, no model read |
 | `godot/game/trees/textures/leaf_chestnut*.webp`: LeafSet014 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=LeafSet014 |

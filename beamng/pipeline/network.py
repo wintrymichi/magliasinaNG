@@ -20,7 +20,7 @@ v3.0.40: a dead end that runs down into the lake (a slipway: the whole Caslano s
 the ground (dtm05) reaches the lake level + WET m, so no road is drawn under the water.
 Output: work/network.npz (stations and segments) and work/network.json (summary).
 """
-import json, os, pickle
+import json, math, os, pickle
 import numpy as np
 import shapely
 from scipy.ndimage import median_filter
@@ -65,11 +65,57 @@ HALF_A = 5.0                        # m from the line of a carriageway of its ow
 UNDER_CLEAR = 1.5           # m beyond the half width of a kept underpass: a line over it is a bridge there
 UNDER_Z = 2.5               # m over the underpass: a line this high crosses over it (lower: it joins it)
 RAIL_KINDS = ("Schmalspur", "Normalspur")
+SPIKE, SPIKE_GRADE = 0.35, 0.06    # m a portal of an underpass stands over its neighbours, and the grade on both sides of it, at least
+SPIKE_REACH = 15.0          # m to those neighbours (portal_spikes)
+BESIDE = 25.0               # m from a line to the next one that may run beside it (step_beside)
+BESIDE_DZ = (0.5, 3.5)      # m between their heights: less is one surface, more passes under a deck
+
+
+def portal_spikes(feats):
+    """swissTLM3D gives some portals the height of the wall over them: the line rises to that one point and falls again. The
+    underpass of the station of Lugano (6 m under the tracks) ended in a jump of 0.8 m on its last 5 m, 12 % up and 11 % down,
+    and threw the cars into the house across the junction (ti_1_0, 5972, 1819; supervince07, 2026-12-30). Such a point comes
+    down to the line between its two neighbours, in every line that ends there. feats: the features, changed in place;
+    returns [(E, N, m it came down)]."""
+    ends = {}
+    for f in feats:
+        for part in f["parts"]:
+            if len(part) > 1:
+                for q in (part, part[::-1]):                # copies of the list, the points are the features' own
+                    ends.setdefault((round(q[0][0], 1), round(q[0][1], 1)), []).append((f["props"], q))
+
+    def way(q):
+        """Distance, height and direction of the next point of the line, at least 0.5 m on."""
+        for p in q[1:]:
+            d = math.hypot(p[0] - q[0][0], p[1] - q[0][1])
+            if d >= 0.5:
+                return d, p[2], ((p[0] - q[0][0]) / d, (p[1] - q[0][1]) / d)
+        return None
+    out = []
+    for at, L in ends.items():
+        road = [(p.get("KUNSTBAUTE") in (UNDER, "Tunnel"), q) for p, q in L if CLASSES.get(p.get("OBJEKTART"), (0, ""))[1] == "road"]
+        if not any(u for u, _ in road) or all(u for u, _ in road):
+            continue
+        z, best = L[0][1][0][2], None
+        for a in (way(q) for u, q in road if u):
+            for b in (way(q) for u, q in road if not u):
+                if a is None or b is None or a[0] > SPIKE_REACH or b[0] > SPIKE_REACH or a[2][0] * b[2][0] + a[2][1] * b[2][1] > -0.7:
+                    continue                                # -0.7: the one goes on where the other ends
+                line = (a[1] * b[0] + b[1] * a[0]) / (a[0] + b[0])
+                if z - line > SPIKE and min((z - a[1]) / a[0], (z - b[1]) / b[0]) > SPIKE_GRADE and (best is None or line > best):
+                    best = line
+        if best is not None:
+            for _, q in L:
+                q[0][2] = best
+            out.append((*at, z - best))
+    return out
 
 
 def load_lines():
     """swissTLM3D lines in the area: [(props, (n, 3) local x, y, z)], each cut to the area + CLIP."""
     d = json.load(open(os.path.join(DATA, "tlm", "TLM_STRASSE.json")))
+    if ZONE:
+        portal_spikes(d["features"])
     kept = {p.get("UUID") for p, _ in underpasses()[0]}
     keep = area.polygon().buffer(CLIP)
     shapely.prepare(keep)
@@ -509,6 +555,44 @@ def widen_bridges(segs, sx, sy, sw, sgood, keep=()):
     return out
 
 
+def step_beside(P, N, z, own, X, tree, poly_of, polys, half=None):
+    """(n, 2) m from the stations P (heights z, on the survey polygons `own`, -1 none) along +N and -N to the carriageway of
+    a line that runs beside them BESIDE_DZ m higher or lower, inf where there is none. X: columns x, y, z, tangent x, y of
+    the stations of the other lines, tree: their cKDTree in plan, poly_of: the survey polygon each lies on. The survey draws
+    the lower road beside a ramp or a bridge as a polygon of its own, its border on the wall between the two: measured in the
+    union of the polygons the upper one was 3 m too wide and its deck hung over the lower one (Lugano Sud, 2026-12-29).
+    half: half the width of every other station, for those with no polygon of their own."""
+    out = np.full((len(P), 2), np.inf)
+    for i, near in enumerate(tree.query_ball_point(P, BESIDE)):
+        if not near:
+            continue
+        j = np.asarray(near)
+        d = X[j, :2] - P[i]
+        off, along = d @ N[i], d @ np.array([N[i, 1], -N[i, 0]])
+        dz = np.abs(X[j, 2] - z[i])
+        ok = (np.abs(along) < 1.5) & (np.abs(X[j, 3] * N[i, 0] + X[j, 4] * N[i, 1]) < 0.4) & (dz > BESIDE_DZ[0]) & \
+             (dz < BESIDE_DZ[1]) & (np.abs(off) > 1.0)
+        for side, sg in ((0, 1.0), (1, -1.0)):
+            for k in j[ok & (off * sg > 0)]:
+                o = abs(float((X[k, :2] - P[i]) @ N[i]))
+                if poly_of[k] >= 0 and poly_of[k] != own[i]:
+                    cut = shapely.intersection(polys[poly_of[k]], shapely.LineString([P[i], P[i] + N[i] * sg * (o + 0.5)]))
+                    if not cut.is_empty:
+                        out[i, side] = min(out[i, side], float(cut.distance(shapely.Point(P[i]))))
+                elif half is not None:
+                    out[i, side] = min(out[i, side], o - float(half[k]))
+    return out
+
+
+def polygon_at(xy, polys):
+    """The first of the polygons that holds each point, -1 for none."""
+    out = np.full(len(xy), -1)
+    if polys and len(xy):
+        p, k = shapely.STRtree(polys).query(shapely.points(xy), predicate="within")
+        out[p[::-1]] = k[::-1]
+    return out
+
+
 def measure_width(P, N, polys, nominal):
     """Carriageway edges along the stations P (n, 2) with normals N from rays in the surveyed
     polygons: (width, offset of the middle along N) per station, NaN where the station is not
@@ -661,6 +745,20 @@ def dry_ends(lines, ends, node_pos):
         out_e.append((na, nb))
     print("dead ends into the lake (level %.2f m): %d cut at the shore, %d dropped" % (level, cut, dropped), flush=True)
     return out_l, np.array(out_e).reshape(-1, 2)
+
+
+def beside_stations(lines, polys):
+    """The stations of all the roads for step_beside: (x, y, z, tangent), their tree, the survey polygon of each."""
+    out = []
+    for p, L in lines:
+        if CLASSES[p["OBJEKTART"]][1] != "road" or len(L) < 2:
+            continue
+        Q, _ = resample(L[:, :3], STEP)
+        if len(Q) >= 2:
+            T = np.gradient(Q[:, :2], axis=0)
+            out.append(np.column_stack([Q, T / np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)]))
+    X = np.concatenate(out) if out else np.zeros((0, 5))
+    return X, cKDTree(X[:, :2]), polygon_at(X[:, :2], polys)
 
 
 def build():

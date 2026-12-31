@@ -11,6 +11,25 @@ python shared/assets/check.py pkg/magliaso
 python -m pytest godot/export/tests
 ```
 
+A whole zone (`fetch_zone.py` downloads what it needs; `--zone far` is the coarse far view of the canton):
+
+```
+python godot/export/fetch_zone.py base base --far-of ti_1_0
+python godot/export/fetch_zone.py ti_1_0 zone --base base
+python godot/export/export_zone.py --src base --src zone --assets free --zone ti_1_0 --out pkg/ti_1_0
+```
+
+On GitHub `.github/workflows/godot_zones.yml` does this, and the `.pck`, for the zones in `zones.txt`; the files go to the draft release `godot-ticino`. At the end `zone_list.py`
+writes `zones.json` (tiles and size of every zone) and checks the joints between all the zones on the release.
+The job `game` puts the Windows game there as `TicinoDrive.zip` with `LEGGIMI.txt`; the line `game` alone in `zones.txt` makes only that; `rest` makes the zones that
+are not on the release yet. Old packs do not open in the game of another
+`BUILDER` (`build_pack.gd`): the run stops then, unless the line `new builder` allows it to remove everything on the draft first.
+The line `to: godot-ticino-<name>` writes to another draft.
+The line `from: <release>` in `zones.txt` takes another source than `ticino-nightly`: `from: ticino-completo` is the draft `ticino_all.yml` writes to.
+
+The zones are the same ones BeamNG plays. New houses come in with the step `house_looks` of `swap_buildings.yml` (`beamng/swap/all_lines.txt`), the ground repairs
+(`low_tubes`, `clean_ground`) with the slices of `ticino_all.yml`; after those two workflows the export runs again.
+
 - `--src` may be given several times: the base (`ticino_base_1.zip`) and one or more zones. A file is taken from the first that has it, so a
   package may cross the border of two zones (Magliaso needs `ti_0_0` and `ti_0_m1`).
 - Run it again into the same folder: only what changed is made and written. Without `--name` and `--tiles` it takes those of the package that is there.

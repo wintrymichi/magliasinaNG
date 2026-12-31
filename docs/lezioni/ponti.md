@@ -91,3 +91,8 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   (no rail triangle wider than 30 cm in the v3.0.40 zip, rails straight in plan); the sleepers stood 16 cm out of a flat
   bed and low sun threw the rails' shadow in steps. railway.CRIB brings the ballast up to 4 cm under the sleeper tops.
   Not seen in the game yet (PC unavailable that night).
+
+## Bridges beside a lower road (Ticino zones, 2026-12-29)
+
+A deck was as wide as the union of the survey's road polygons, the lower road beside it included; parapets were missing where two decks share an edge.
+Rule and wrong turns: docs/lezioni/ticino.md, "A deck over the lower road beside it".

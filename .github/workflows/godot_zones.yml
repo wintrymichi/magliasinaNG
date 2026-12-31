@@ -1,0 +1,225 @@
+name: Godot zone packages
+# The Ticino level of a release as packages for the Godot game: one job a zone downloads it, exports it (godot/export), checks content and
+# licences, makes the .pck (godot/game/tools/build_pack.gd) and puts it on the DRAFT release godot-ticino. Nothing is published here.
+# Started by a change of godot/export/zones.txt (which zones).
+on:
+  push:
+    branches: [claude/project-thread-hts1yj]
+    paths: [godot/export/zones.txt]
+concurrency:
+  group: godot-zones
+  cancel-in-progress: false
+permissions:
+  contents: write          # drafts can be read and written only with it
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  GODOT_SHA256: 282e94c68452b889e85f8ce42bc08ddc3bab8fce0633c567ddd4856c02e1942a
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      zones: ${{ steps.zones.outputs.zones }}
+      from: ${{ steps.zones.outputs.from }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: The draft it writes to
+        run: |
+          t=$(sed -n 's/^to: *\([^ #]*\).*/\1/p' godot/export/zones.txt); t=${t:-godot-ticino}
+          case "$t" in godot-ticino*) echo "TAG=$t" >> "$GITHUB_ENV";; *) echo "::error::to: $t is not a draft of the Godot packages"; exit 1;; esac
+      - run: pip install --quiet pytest numpy pillow scipy && python -m pytest -q godot/export/tests shared
+      - name: The draft release
+        run: |
+          set -euo pipefail
+          drafts=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name==\"$TAG\") | .draft")
+          if [ -z "$drafts" ]; then
+            gh release create "$TAG" --draft --title "Godot port: Ticino packages (test)" --notes "Zone packages of the Godot port, made by godot_zones.yml. A draft: not published."
+          elif [ "$drafts" != "true" ]; then
+            echo "::error::$TAG exists and is not one draft"; exit 1
+          fi
+          # packs of another builder do not open in the game of this one: none may stay
+          builder=$(sed -n 's/^const BUILDER := \([0-9]*\).*/\1/p' godot/game/tools/build_pack.gd); test -n "$builder"
+          gh release view "$TAG" --json assets --jq '.assets[].name' > assets.txt
+          if ! grep -qx "builder_$builder.txt" assets.txt; then
+            if [ -s assets.txt ] && ! grep -qx "new builder" godot/export/zones.txt; then
+              echo "::error::$TAG holds packages of another builder. The line \"new builder\" in zones.txt removes them all; \"to:\" names another draft"; exit 1
+            fi
+            for try in 1 2 3 4 5; do          # GitHub answers 500 now and then
+              while read -r n; do gh release delete-asset "$TAG" "$n" -y < /dev/null || sleep 5; done < assets.txt
+              gh release view "$TAG" --json assets --jq '.assets[].name' > assets.txt
+              [ -s assets.txt ] || break
+            done
+            [ ! -s assets.txt ] || { echo "::error::old packages are still on $TAG"; exit 1; }
+            echo "Packages made by build_pack.gd with BUILDER $builder" > "builder_$builder.txt"
+            gh release upload "$TAG" "builder_$builder.txt"
+            : > assets.txt
+          fi
+      - id: zones
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, re
+          import sys
+          sys.path.insert(0, "beamng/ticino")
+          import zipremote
+          rows = [x for x in (r.split("#")[0].strip() for r in open("godot/export/zones.txt")) if x]
+          tag = next((r[5:].strip() for r in rows if r.startswith("from:")), "ticino-nightly")
+          print("from=" + tag)
+          names = [r for r in rows if not r.startswith(("from:", "to:")) and r != "new builder"]
+          have = {m[1] for n in zipremote.assets(tag) if (m := re.fullmatch(r"ticino_(ti_m?\d+_m?\d+)_\d+\.zip", n))}
+          want = [x for x in names if x != "game"]
+          done = {n[:-len(".manifest.json")] for n in open("assets.txt").read().split() if n.endswith(".manifest.json")}
+          every = ["far"] + sorted(have)
+          out = every if "all" in want else [z for z in every if z not in done] if "rest" in want else want
+          bad = [z for z in out if z != "far" and z not in have]
+          if bad:
+              raise SystemExit(f"not zones of the release: {bad}")
+          print("zones=" + json.dumps(out))
+          PY
+  zone:
+    needs: plan
+    if: needs.plan.outputs.zones != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        zone: ${{ fromJson(needs.plan.outputs.zones) }}
+    env:
+      ZONE: ${{ matrix.zone }}
+      FROM: ${{ needs.plan.outputs.from }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: The draft it writes to
+        run: |
+          t=$(sed -n 's/^to: *\([^ #]*\).*/\1/p' godot/export/zones.txt); t=${t:-godot-ticino}
+          case "$t" in godot-ticino*) echo "TAG=$t" >> "$GITHUB_ENV";; *) echo "::error::to: $t is not a draft of the Godot packages"; exit 1;; esac
+      - name: Room on the disk, tools
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          pip install --quiet numpy pillow scipy pyproj
+          curl -sSfL --retry 5 -o godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q godot.zip -d "$RUNNER_TEMP" && rm godot.zip
+          mv "$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64" "$RUNNER_TEMP/godot"
+          echo "$GODOT_SHA256  $RUNNER_TEMP/godot" | sha256sum -c
+          df -h /
+      - name: Download
+        run: |
+          set -euo pipefail
+          python godot/export/fetch_zone.py base w/base --tag "$FROM" --far-of "$ZONE"
+          if [ "$ZONE" != far ]; then python godot/export/fetch_zone.py "$ZONE" w/zone --tag "$FROM" --base w/base; fi
+          python shared/assets/fetch.py --release w/cc0
+          python shared/assets/make.py w/free --cc0 w/cc0 | tail -1
+          df -h /
+      - name: Export
+        run: |
+          set -euo pipefail
+          src="--src w/base"; if [ "$ZONE" != far ]; then src="$src --src w/zone"; fi
+          python godot/export/export_zone.py $src --assets w/free --zone "$ZONE" --out "w/pkg/$ZONE" --map-version "$FROM" --commit "$GITHUB_SHA"
+          python shared/assets/check.py "w/pkg/$ZONE"
+          if [ "$ZONE" != far ]; then python godot/export/check_package.py "w/pkg/$ZONE" $src; fi
+          rm -rf w/base w/zone w/free w/cc0
+      - name: Pack
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/godot" --headless --path godot/game --import > import.log 2>&1 || { tail -50 import.log; exit 1; }
+          mkdir -p w/out
+          "$RUNNER_TEMP/godot" --headless --path godot/game --script res://tools/build_pack.gd -- "$PWD/w/pkg/$ZONE" "$PWD/w/out" --textures-apart
+          cp "w/pkg/$ZONE/manifest.json" "w/out/$ZONE.manifest.json"
+          if [ -d w/out/textures ]; then (cd w/out && zip -q -0 -r "${ZONE}_textures.zip" textures && rm -r textures); fi
+          ls -l w/out
+          for f in w/out/*; do [ "$(stat -c %s "$f")" -lt 2147483648 ] || { echo "::error::$f is over the 2 GiB of a release file"; exit 1; }; done
+      - name: To the draft release
+        run: |
+          # the manifest last: with it on the release the zone counts as done
+          up() { for k in 1 2 3 4; do gh release upload "$TAG" "$@" --clobber && return 0; sleep $((k * 20)); done; return 1; }
+          mv "w/out/$ZONE.manifest.json" w/
+          up w/out/*
+          up "w/$ZONE.manifest.json"
+          # parts of an earlier, bigger package of this zone
+          for n in $(gh release view "$TAG" --json assets --jq '.assets[].name' | grep -E "^$ZONE\.part[0-9]+\.pck$" || true); do
+            [ -e "w/out/$n" ] || gh release delete-asset "$TAG" "$n" -y
+          done
+  game:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: The draft it writes to
+        run: |
+          t=$(sed -n 's/^to: *\([^ #]*\).*/\1/p' godot/export/zones.txt); t=${t:-godot-ticino}
+          case "$t" in godot-ticino*) echo "TAG=$t" >> "$GITHUB_ENV";; *) echo "::error::to: $t is not a draft of the Godot packages"; exit 1;; esac
+      - name: The game for Windows
+        run: |
+          set -euo pipefail
+          U=https://github.com/godotengine/godot/releases/download/4.8-stable
+          curl -sSfL --retry 5 -o godot.zip $U/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q godot.zip -d "$RUNNER_TEMP" && rm godot.zip
+          G="$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64"
+          echo "$GODOT_SHA256  $G" | sha256sum -c
+          curl -sSfL --retry 5 -o t.tpz $U/Godot_v4.8-stable_export_templates.tpz
+          echo "b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78  t.tpz" | sha256sum -c
+          T="$HOME/.local/share/godot/export_templates/4.8.stable"
+          mkdir -p "$T" w/TicinoDrive/zones
+          unzip -q -j t.tpz templates/windows_release_x86_64.exe templates/version.txt -d "$T" && rm t.tpz
+          "$G" --headless --path godot/game --import > import.log 2>&1 || { tail -50 import.log; exit 1; }
+          "$G" --headless --path godot/game --export-release Windows "$PWD/w/TicinoDrive/TicinoDrive.exe" > export.log 2>&1 || { tail -50 export.log; exit 1; }
+          "$G" --headless --path godot/game --export-pack Windows "$PWD/w/content.zip" > pack.log 2>&1 || { tail -50 pack.log; exit 1; }
+          test -s w/TicinoDrive/TicinoDrive.exe
+          [ -s w/TicinoDrive/engine_sim.dll ] || { echo "::error::engine_sim.dll is not beside the game: the engine would be silent"; exit 1; }
+          unzip -Z1 w/content.zip > w/content.txt
+          grep -q '^project.binary$' w/content.txt
+          if grep -E '^(addons|tests|tools|zones|common)/' w/content.txt; then echo "::error::the game holds files it must not"; exit 1; fi
+          sed 's/$/\r/' godot/export/LEGGIMI.txt > w/TicinoDrive/LEGGIMI.txt
+          (cd w && zip -q -r TicinoDrive.zip TicinoDrive)
+          ls -l w
+          for k in 1 2 3 4; do gh release upload "$TAG" w/TicinoDrive.zip --clobber && exit 0; sleep $((k * 20)); done; exit 1
+  textures:
+    needs: [plan, zone]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.zones != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: The draft it writes to
+        run: |
+          t=$(sed -n 's/^to: *\([^ #]*\).*/\1/p' godot/export/zones.txt); t=${t:-godot-ticino}
+          case "$t" in godot-ticino*) echo "TAG=$t" >> "$GITHUB_ENV";; *) echo "::error::to: $t is not a draft of the Godot packages"; exit 1;; esac
+      - name: The textures of every zone on the release, each once
+        run: |
+          set -euo pipefail
+          curl -sSfL --retry 5 -o godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q godot.zip -d "$RUNNER_TEMP" && rm godot.zip
+          mv "$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64" "$RUNNER_TEMP/godot"
+          echo "$GODOT_SHA256  $RUNNER_TEMP/godot" | sha256sum -c
+          mkdir -p w/all w/out
+          gh release view "$TAG" --json assets --jq '.assets[].name' > w/names.txt
+          for n in $(grep '_textures\.zip$' w/names.txt); do
+            grep -qxF "${n%_textures.zip}.manifest.json" w/names.txt || continue       # left by a run that was stopped
+            gh release download "$TAG" -p "$n" -D w
+            unzip -q -n "w/$n" -d w/all && rm "w/$n"
+          done
+          "$RUNNER_TEMP/godot" --headless --path godot/game --import > import.log 2>&1 || { tail -50 import.log; exit 1; }
+          "$RUNNER_TEMP/godot" --headless --path godot/game --script res://tools/pack_textures.gd -- "$PWD/w/out" "$PWD/w/all/textures"
+          ls -l w/out
+          for k in 1 2 3 4; do gh release upload "$TAG" w/out/*.pck --clobber && exit 0; sleep $((k * 20)); done; exit 1
+      - name: The list of the zones, and the joints between them
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p w/man
+          gh release download "$TAG" -p '*.manifest.json' -D w/man
+          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size)"' > w/sizes.txt
+          bad=0; python3 godot/export/zone_list.py w/man w/sizes.txt w/zones.json || bad=1
+          gh release upload "$TAG" w/zones.json --clobber
+          exit $bad

@@ -67,7 +67,8 @@ edit). `"lights"` (street lamps: p, q, range, angle, color, lumens): the pack bu
 `q` and `s` may be left out (identity). `radius` is BeamNG's, in tiles. `instances` is for whatever repeats (trees, rails,
 lamps): one `MultiMesh` each. `id` is the stable identifier defined by `shared/`.
 
-The group `cover` (verge grass, radius 1, no `ids`) is drawn only to about 60 m and without shadows.
+The group `cover` (verge grass, radius 1, no `ids`) is drawn only to about 60 m and without shadows. `buildings/house_looks` (small parts
+of the houses) has no shadows either.
 
 ## mesh/<mesh id>.tdm
 
