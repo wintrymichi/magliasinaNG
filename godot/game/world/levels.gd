@@ -42,7 +42,7 @@ static func sort_out(kids: Array[Node], here: Vector3) -> Array:
 		else:
 			_close(out, chain, here)
 			chain = []
-			if i != 0 or not path.ends_with("_0.res") or not may_leave(path):
+			if i != 0 or not path.ends_with("_0.res") or not InstanceChunk.may_leave(path):
 				continue
 		if not c.has_meta("mid"):
 			c.set_meta("mid", c.mesh.get_aabb().get_center())
@@ -50,11 +50,6 @@ static func sort_out(kids: Array[Node], here: Vector3) -> Array:
 				c.visibility_range_begin, c.visibility_range_end)), "there": c.mesh != null})
 	_close(out, chain, here)
 	return out
-
-
-## WorldSound listens for all water.
-static func may_leave(path: String) -> bool:
-	return not ".water" in path
 
 
 static func _close(out: Array, chain: Array, here: Vector3) -> void:

@@ -108,7 +108,7 @@ func _ready() -> void:
 	if video:
 		intro = Intro.new(video)
 		add_child(intro)
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	Settings.hide_mouse()
 	car.ground_of = world.ground_name
 	Driving.apply(car)
 	Driving.changed.connect(func(key: String) -> void:
