@@ -374,7 +374,8 @@ def block(S, job):
             cnt["blades"], cnt["spikes"] = b, s
         if not (b or s or bad.any()):
             break
-    if feet_back(H, H0, walls, F0, x0, y0, ter.sq):
+    stand = feet(np.concatenate([parts["wall"], parts["house"], parts["place"]])) if len(parts["place"]) else walls
+    if feet_back(H, H0, stand, F0, x0, y0, ter.sq):          # the houses made by hand keep their ground too
         F = seen_floor(cell, z, ground(H, cs), n)
         bad = poked(F, ground(H, cs), n) & ~hole
         if bad.any():

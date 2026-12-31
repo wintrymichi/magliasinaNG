@@ -42,7 +42,7 @@ def block(S, job):
             T = T[(lo < [x0 + m * ter.sq + e, y0 + m * ter.sq + e]).all(1) & (hi > [x0 - e, y0 - e]).all(1)]
             if not len(T):
                 continue
-            if k in ("wall", "house"):
+            if k in ("wall", "house", "place"):
                 walls.append(T)
             f = surface(s.group, mat)
             if f is None:
