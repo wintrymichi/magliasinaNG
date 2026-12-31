@@ -27,7 +27,7 @@ new shapes stay ordinary objects of the scene.
 
     python swap_buildings.py LEVELROOT --steps lugano_centro [--redo lugano_riforma ...] [--report x.json]
 
---steps: finish steps of build_level.FINISH, run in its order (zebra_photo and lines_orto, the paint of the roads, after them; dirt_roads, then low_tubes and clean_ground, last). --redo: groups (art/shapes/<group> + props/<group>) a step made
+--steps: finish steps of build_level.FINISH, run in its order (zebra_photo and lines_orto, the paint of the roads, after them; dirt_roads, house_looks, low_tubes and clean_ground, last). --redo: groups (art/shapes/<group> + props/<group>) a step made
 before: they are taken out first, so that the step makes them again. LEVELROOT holds levels/; it is changed in place.
 """
 import argparse, glob, importlib, json, os, re, shutil, sys, tempfile, time
@@ -941,6 +941,23 @@ def dirt_roads(root, report=None):
     fg.save(lv, reg)
 
 
+def house_looks(root, report=None):
+    """The step house_looks on the finished level: after every step that makes or cuts houses. It runs once on a level."""
+    import finish_guard as fg
+    import house_looks as hl
+    import zone_names
+    if not ZONE:
+        raise SwapError("house_looks: Ticino zones only")
+    lv = os.path.join(root, "levels", LEVEL_NAME)
+    if os.path.isdir(os.path.join(lv, *hl.D.split("/"))):
+        raise SwapError("house_looks: this level has the new houses already (start from the level of the last full build)")
+    reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
+    hl.house_looks_step(root, report)
+    zone_names.zone_names_step(root)
+    fg.mark(reg, "house_looks", "done", note="swapped in on the finished level (swap_buildings.py)")
+    fg.save(lv, reg)
+
+
 def shared_edits(root, report=None):
     """The step shared_edits on the finished level: the lines of the things michi changed, the ground, the new houses."""
     import finish_guard as fg
@@ -1038,7 +1055,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         hand = [n for n in a.steps if n not in ("zebra_photo", "lines_orto", "citta", "under_decks", "mouth_ramps", "lugano_corsie", "acqua", "one_tree", "trees_off_houses",
-                                                "entrance_signs", "dirt_roads", "low_tubes", "clean_ground", "shared_edits", "textures_dds")]      # these after the others, in this order
+                                                "entrance_signs", "dirt_roads", "house_looks", "low_tubes", "clean_ground", "shared_edits", "textures_dds")]      # these after the others, in this order
         if hand:
             swap(a.root, hand, a.redo, a.report)
         if "zebra_photo" in a.steps:                         # works on the compiled paint itself
@@ -1065,6 +1082,8 @@ def main(argv=None):
             entrance_signs(a.root, a.report.replace(".json", "_entrance_signs.json") if a.report else None)
         if "dirt_roads" in a.steps:
             dirt_roads(a.root, a.report.replace(".json", "_dirt_roads.json") if a.report else None)
+        if "house_looks" in a.steps:                         # after the last step that touches a house or a road
+            house_looks(a.root, a.report.replace(".json", "_house_looks.json") if a.report else None)
         if {"low_tubes", "clean_ground"} & set(a.steps):     # after every step that moves the ground
             clean_ground(a.root, a.steps, a.report.replace(".json", "_ground.json") if a.report else None)
         if "shared_edits" in a.steps:                        # after every step that places something

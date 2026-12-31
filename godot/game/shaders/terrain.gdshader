@@ -10,7 +10,11 @@ uniform vec4 layer_tint[32] : source_color;
 uniform float layer_repeat[32];                                  // repeats of the texture in a tile
 uniform float layer_rough[32];
 uniform float step_here = 1.0;                                   // samples between two vertices of this level
+uniform sampler2D drops : filter_nearest, repeat_disable;        // how far down the vertices of steps 2, 4... go
+uniform vec4 step_corners = vec4(1.0);                           // the coarsest tile at the corner SW, SE, NW, NE
 uniform vec4 step_edges = vec4(1.0);                             // the same of the tile to the west, east, south, north
+
+global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disable;   // see occlusion_effect.gd
 
 varying vec2 smp;                                                // samples from the south-west corner
 
@@ -22,7 +26,21 @@ void vertex() {
 	if (s.y < 0.5 && step_edges.z > step_here) s.x = floor(s.x / step_edges.z) * step_edges.z;
 	else if (s.y > 255.5 && step_edges.w > step_here) s.x = floor(s.x / step_edges.w) * step_edges.w;
 	smp = s;
-	VERTEX = vec3(s.x * 1.5, texelFetch(heights, ivec2(s), 0).r, -s.y * 1.5);
+	// the level whose height this vertex has: on an edge the coarser of the tiles that meet there
+	float level = step_here;
+	bool w = s.x < 0.5, e = s.x > 255.5, so = s.y < 0.5, n = s.y > 255.5;
+	if ((w || e) && (so || n)) level = so ? (w ? step_corners.x : step_corners.y) : (w ? step_corners.z : step_corners.w);
+	else if (w) level = max(level, step_edges.x);
+	else if (e) level = max(level, step_edges.y);
+	else if (so) level = max(level, step_edges.z);
+	else if (n) level = max(level, step_edges.w);
+	float h = texelFetch(heights, ivec2(s), 0).r;
+	if (level > 1.5) {
+		int st = int(level + 0.5);
+		int row = st == 2 ? 0 : (st == 4 ? 129 : (st == 8 ? 194 : (st == 16 ? 227 : 244)));
+		h -= texelFetch(drops, ivec2(s) / st + ivec2(0, row), 0).r;
+	}
+	VERTEX = vec3(s.x * 1.5, h, -s.y * 1.5);
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
 
@@ -56,6 +74,7 @@ void fragment() {
 	ALBEDO = c.rgb;
 	ROUGHNESS = c.a;
 	SPECULAR = 0.25;
+	AO = texture(rt_ao, SCREEN_UV).r;
 	vec2 n = texture(normals, (smp + 0.5) / 257.0).rg;
 	vec3 nn = vec3(n.x, sqrt(max(0.0, 1.0 - dot(n, n))), n.y);
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(nn, 0.0)).xyz);

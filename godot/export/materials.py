@@ -22,7 +22,23 @@ PIPELINE = {"licence": "CC BY-NC 4.0", "source": "MagliasinaNG pipeline: a flat 
 # colours (sRGB) standing in for the game's textures; the material's own factor multiplies them
 STAND_IN = (("asphalt", (0.40, 0.40, 0.40)), ("cobble", (0.52, 0.50, 0.47)), ("curb", (0.64, 0.63, 0.60)),
             ("concrete", (0.62, 0.61, 0.58)), ("grass", (0.36, 0.42, 0.22)), ("", (0.55, 0.55, 0.53)))
+# what lies on a road, from the lowest to the highest (road_wear.py, sterrata, markings_net.py): the order they are drawn in
+LAYERS = ("mp_sterrata", "mp_wear_blotch", "mp_wear_age", "mp_wear_patch", "mp_wear_variation", "mp_wear_cracks", "mp_wear_track|mp_aeroporto_gomma",
+          "mp_wear_edge", "mp_wear_frayed", "mp_wear_seam", "mp_wear_joint", "mp_wear_drain_grate", "mp_wear_drain_cover",
+          r"mp_\w*paint(_|$)|mp_aeroporto_vernice")
 SEE_THROUGH = re.compile(r"chainlink")          # without its cut-out texture it would be a solid wall
+
+
+def decal_order(name):
+    """1, 2... for a material that lies on another surface, 0 for any other (glass and water are see-through, but no paint)."""
+    return next((i for i, p in enumerate(LAYERS, 1) if re.match(p, name)), 0)
+
+
+def save_picture(job):
+    """One picture in a worker: (function, its source files or None, file to write)."""
+    make, paths, out = job
+    make(*[Image.open(p) if p else None for p in paths]).save(out + ".new", "PNG", compress_level=3)
+    os.replace(out + ".new", out)
 
 
 def to_srgb(c):
@@ -79,7 +95,7 @@ class Materials:
     def __init__(self, defs, find, gate, w, assets=None):
         """find: level path -> file; w: export_zone.Writer; assets: the folder of the free files."""
         self.defs, self.find, self.gate, self.w, self.assets = defs, find, gate, w, assets
-        self.done, self.colour, self.withheld, self.missing, self.origins, self.digest = {}, {}, set(), set(), {}, {}
+        self.done, self.colour, self.withheld, self.missing, self.origins, self.digest, self.jobs = {}, {}, set(), set(), {}, {}, []
 
     def mean(self, path):
         """Mean colour (sRGB) of an own texture, weighted with its alpha."""
@@ -100,7 +116,7 @@ class Materials:
 
     def picture(self, make, *paths):
         """One of the level's own pictures as PNG. Its name holds the hash of the files it is made of: made once, and again when
-        they change."""
+        they change. Only noted here (jobs): export_zone has them drawn by several workers at the end."""
         have = [p for p in paths if p]
         name = "textures/%s_%s.png" % (re.sub(r"\W+", "_", os.path.basename(have[0]).split(".")[0]),
                                        hashlib.sha256(" ".join([make.__name__] + [self.sha(p) if p else "-" for p in paths]).encode()).hexdigest()[:8])
@@ -110,8 +126,7 @@ class Materials:
             p = os.path.join(self.w.out, name)
             if not os.path.exists(p):
                 os.makedirs(os.path.dirname(p), exist_ok=True)
-                make(*[Image.open(self.find(q)) if q else None for q in paths]).save(p + ".new", "PNG")
-                os.replace(p + ".new", p)
+                self.jobs.append((make, [self.find(q) if q else None for q in paths], p))
                 self.w.changed.append(name)
         return name
 
@@ -128,7 +143,7 @@ class Materials:
         e = self.gate.get("materials", name)
         if e is None:
             return None
-        m = {**(base or {}), **e}
+        m = {**(base or {}), **e, "decal_order": decal_order(name)}
         for k in ("albedo", "normal", "orm"):
             f = e.get(k)
             if f and f.startswith(OWN):
@@ -166,7 +181,7 @@ class Materials:
         st = v["Stages"][0]
         m = {"color": [1, 1, 1, 1], "albedo": None, "normal": None, "orm": None, "roughness": float(st.get("roughnessFactor", 0.9)),
              "metallic": float(st.get("metallicFactor", 0.0)), "alpha": "opaque", "cutoff": 0.5, "two_sided": bool(v.get("doubleSided")),
-             "vertex_color": bool(st.get("vertColor")), "uv_scale": [1, 1], "world_m": None, "decal_order": 0,
+             "vertex_color": bool(st.get("vertColor")), "uv_scale": [1, 1], "world_m": None, "decal_order": decal_order(name),
              "ground": v.get("groundType", "default").upper() if v.get("groundType") else "default", **PIPELINE}
         given = self.given(name, m)
         if given:
@@ -196,5 +211,4 @@ class Materials:
             m["alpha"] = "blend" if blend else "opaque"
         a = float(factor[3] if len(factor) > 3 else 1.0) * float(st.get("opacityFactor", 1.0) if blend and factor[3:4] == 1 else 1.0)
         m["color"] = [round(float(c), 4) for c in rgb] + [round(a if blend else 1.0, 4)]
-        m["decal_order"] = int(blend and "water" not in name) + 2 * int("paint" in name)
         return m

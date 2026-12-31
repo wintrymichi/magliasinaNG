@@ -1,0 +1,14 @@
+Ticino Drive, versione di prova per Windows
+
+1. Estrai questa cartella dove vuoi.
+2. Metti nella cartella "zones", accanto a TicinoDrive.exe, tutti i file .pck
+   della stessa pagina da cui hai scaricato il gioco. Quelli che servono sempre:
+     - textures_0.pck (e gli altri textures_*.pck, se ci sono)
+     - far.pck, la vista lontana di tutto il cantone
+     - i file delle zone che vuoi. Se una zona ha più file (per esempio
+       ti_1_0.pck e ti_1_0.part1.pck) servono tutti.
+3. Avvia TicinoDrive.exe.
+
+I file .manifest.json, _textures.zip e zones.json non servono per giocare.
+Gioco e file .pck devono essere della stessa versione: quando scarichi un gioco
+nuovo, scarica di nuovo anche i file .pck.

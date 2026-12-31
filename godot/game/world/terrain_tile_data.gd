@@ -8,6 +8,8 @@ extends Resource
 @export var layers: Image
 ## 257 x 257, the normal's x and z (Godot axes).
 @export var normals: Image
+## How far down the vertices of the coarse detail levels go: 129 wide, the levels 2, 4, 8, 16, 32 one over the other.
+@export var drops: Image
 @export var has_holes := false
 @export var low := 0.0
 @export var high := 0.0
@@ -22,7 +24,12 @@ func height_at(x: float, n: float) -> float:
 	fx -= i
 	fy -= j
 	var k := j * 257 + i
-	return lerpf(lerpf(heights[k], heights[k + 1], fx), lerpf(heights[k + 257], heights[k + 258], fx), fy)
+	var b := heights[k + 1]
+	var c := heights[k + 257]
+	var d := heights[k + 258]
+	if fy >= fx:
+		return heights[k] + (d - c) * fx + (c - heights[k]) * fy
+	return heights[k] + (b - heights[k]) * fx + (d - b) * fy
 
 
 func layer_at(x: float, n: float) -> int:

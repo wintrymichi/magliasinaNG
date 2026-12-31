@@ -1,0 +1,127 @@
+class_name NightLights
+extends Node3D
+## The street lamps and the car's headlights. The tiles bring the places of their lamps (meta "lights", written by
+## build_pack.gd); a fixed number of real lights goes to the lamps nearest the car, all the others are a bright point.
+
+const POOL := [10, 20, 32, 48]           ## real lights, by quality
+const SHADOWS := [0, 0, 1, 3]            ## how many of them, the nearest, throw shadows
+const LAMP_POWER := 9.0
+const EVERY := 0.2                       ## seconds between two choices
+
+var world: TicinoWorld
+var car: Node3D                          ## the drawn car: the headlights are its children
+var on := false
+var _pool: Array[SpotLight3D] = []
+var _heads: Array[SpotLight3D] = []
+var _halo := ShaderMaterial.new()
+var _quad := QuadMesh.new()
+var _in := 0.0
+
+
+func _ready() -> void:
+	_halo.shader = load("res://shaders/lamp_halo.gdshader")
+	_quad.size = Vector2.ONE
+	_quad.material = _halo
+	Graphics.changed.connect(func(k: String) -> void: if k == "lights": _build())
+	_build()
+
+
+func _build() -> void:
+	for l in _pool:
+		l.queue_free()
+	_pool.clear()
+	var q := Graphics.get_option("lights")
+	for i in POOL[q]:
+		var l := SpotLight3D.new()
+		l.rotation_degrees.x = -90
+		l.spot_angle = 74.0
+		l.spot_angle_attenuation = 0.55
+		l.spot_attenuation = 1.1
+		l.light_specular = 0.6
+		l.shadow_enabled = i < SHADOWS[q]
+		l.shadow_bias = 0.06
+		l.visible = false
+		add_child(l)
+		_pool.append(l)
+
+
+func set_on(v: bool) -> void:
+	on = v
+	_in = 0.0
+	RenderingServer.global_shader_parameter_set("lamps", 1.0 if v else 0.0)
+	_headlights()
+	if not v:
+		for l in _pool:
+			l.visible = false
+		for k: String in world.loaded:
+			var h: Node = world.loaded[k].get_node_or_null("Halos")
+			if h:
+				h.queue_free()
+
+
+func _headlights() -> void:
+	if _heads.is_empty() and on:
+		for x in [-0.62, 0.62]:
+			var l := SpotLight3D.new()
+			l.position = Vector3(x, 0.66, -2.08)
+			l.rotation_degrees = Vector3(-3.2, -signf(x) * 1.5, 0)
+			l.light_color = Color(1.0, 0.95, 0.86)
+			l.light_energy = 14.0
+			l.spot_range = 75.0
+			l.spot_angle = 34.0
+			l.spot_angle_attenuation = 1.6
+			l.spot_attenuation = 1.0
+			l.shadow_enabled = Graphics.get_option("lights") >= 2
+			car.add_child(l)
+			_heads.append(l)
+	for l in _heads:
+		l.visible = on
+
+
+func _process(dt: float) -> void:
+	_in -= dt
+	if not on or _in > 0.0:
+		return
+	_in = EVERY
+	var near := []                       # [squared distance, place in the scene, colour, range]
+	for k: String in world.loaded:
+		var n: Node3D = world.loaded[k]
+		if not n.has_meta("lights"):
+			continue
+		var a: PackedFloat32Array = n.get_meta("lights")
+		if not n.has_node("Halos"):
+			n.add_child(_halos(a))
+		if absf(n.position.x + 192.0 - world.focus.x) > 420.0 or absf(n.position.z - 192.0 - world.focus.z) > 420.0:
+			continue
+		for i in range(0, a.size(), 7):
+			var p := n.position + Vector3(a[i], a[i + 1], a[i + 2])
+			near.append([p.distance_squared_to(world.focus), p, Color(a[i + 3], a[i + 4], a[i + 5]), a[i + 6]])
+	near.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	# the last ones are dim, so that nobody sees them change place
+	var edge := sqrt(near[_pool.size()][0]) if near.size() > _pool.size() else 230.0
+	for i in _pool.size():
+		var l := _pool[i]
+		l.visible = i < near.size() and near[i][0] < edge * edge
+		if l.visible:
+			l.global_position = near[i][1]
+			l.light_color = near[i][2]
+			l.spot_range = near[i][3] * 0.75
+			l.light_energy = LAMP_POWER * smoothstep(edge, edge * 0.7, sqrt(near[i][0]))
+
+
+func _halos(a: PackedFloat32Array) -> MultiMeshInstance3D:
+	var m := MultiMesh.new()
+	m.transform_format = MultiMesh.TRANSFORM_3D
+	m.use_colors = true
+	m.mesh = _quad
+	m.instance_count = a.size() / 7
+	for i in m.instance_count:
+		var j := i * 7
+		m.set_instance_transform(i, Transform3D(Basis(), Vector3(a[j], a[j + 1], a[j + 2])))
+		m.set_instance_color(i, Color(a[j + 3], a[j + 4], a[j + 5]))
+	var mi := MultiMeshInstance3D.new()
+	mi.name = "Halos"
+	mi.multimesh = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = 20.0
+	return mi

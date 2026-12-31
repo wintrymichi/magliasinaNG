@@ -240,3 +240,33 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
   not quite meet give the convex hull as plan) was true for 16 of 596 houses, coarser grids close them now, but it was not this fault: print the heights in front
   of the wall before writing the fix.
 - Again a render while the step was still running (whole streets without walls). `grep "BUILD DONE"` first.
+
+## The generated houses closer to real ones (house_looks.py, 2026-12-31, trial on ti_1_5: Biasca, Iragna, Pollegio)
+
+- What looked wrong before, on the finished zone: neon orange and pink plaster (the aerial photo's colour taken as it is),
+  one rough plaster on every house, slab roofs as a beige and blue patchwork, the same river stones on every stone wall, bare
+  eaves, big fronts without a window. The step works on the finished `.cdae` shapes, so it needs no new build of the zone.
+- The textures are made from CC0 photos by `house_photos.py` and keep the **mean colour** of the ones they replace: the
+  vertex colours are "tone / mean of the texture", another mean shifts the colour of every house. A mean over 4 million
+  float32 values came out wrong (215 instead of 227): sum in float64.
+- A finished zone has no register data: old or new is guessed from the shutters and windows of case_auto.
+- Orange houses that are still orange in the centre of Biasca are places made by hand (`case_auto.skip_regions`), not a
+  fault of the step.
+- Saturation limits too low turned every orange house into the same brownish pink; the limits by hue are in `CHROMA`.
+- A house with no upright wall gave `dirt()` an empty array (crash): every part has to accept a house without walls.
+- `citta.py` finds its walls by the name `bld_plaster`: it must run before this step, and `swap_buildings` on a zone that has
+  the new look needs the step again on the swapped houses.
+- The material names begin with `bld_`, which `zone_names` leaves alone: the region stores the pictures once. A new surface
+  needs its mean in `farbld.TEX_MEAN` and its name in `farbld.WALL`, or the far houses take the wrong colour.
+- render3d draws a finished Ticino zone too (textures, normal maps, sun and shadows; no orthophoto needed): `three.module.js`
+  comes from `npm pack three@0.170.0` where jsdelivr is blocked. perf_view has no shadows and hides the relief.
+- The newest finished zones are on the draft `ticino-zones-swap`, not `ticino-zones-v39`: the city blocks of citta.py are only
+  there. The step ran on ti_1_7 (Olivone, 31 s) and ti_1_0 (Lugano, 123 s, 1.78 million triangles in the zone) too.
+- The build knows a roof only by its colour, so the slab roofs of the upper valleys were grey tiles: `slab_roofs`.
+- Every vertex of buildings/house_looks carries the plan centre of its house in the second uv, for games that break one house.
+  `cdae_cut.py` dropped the second uv at tile borders (fixed by the exporter's thread).
+- Two render3d scenes of Lugano at once run a 15 GB container out of memory: one at a time.
+- Seen in the Godot game on ti_1_5 (tests/look.tscn on the cloud's software Vulkan; near, 100 and 300 m, 14:00 and 22:00): colours,
+  surfaces and lit windows are right. The first version drew 11-15 % more pieces by day in the same views: every new material of a
+  shape is a draw call more in every pass. Now a shape has one smooth plaster besides the old one, frames lie on the atlas.
+- Not checked yet: the look in BeamNG, and the FPS.

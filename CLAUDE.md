@@ -119,7 +119,6 @@ files when a new mistake costs time (see "Documenting errors" below).
 | docs/lezioni/beammp_server.md | The official BeamMP server and its self-updater |
 | docs/lezioni/mac.md | The map on a Mac with BeamMac, the install script beamng/mac/install_mac.sh |
 | docs/lezioni/sito.md | The website (web/) |
-| docs/lezioni/godot.md | The Godot game and its exporter (godot/) |
 | docs/lezioni/luci_e_suoni.md | Night lights and ambient sounds |
 | docs/lezioni/foto_di_riferimento.md | Street photo reference (Mapillary, Panoramax), reference crops |
 | docs/cadenazzo_foto.md, docs/lugano_sud_foto.md, docs/aree_a2_foto.md, docs/ambri_foto.md, docs/mogno_foto.md, docs/corippo_sonogno_foto.md, docs/tamaro_foto.md, docs/faido_foto.md, docs/serfontana_foto.md, docs/gurin_foto.md, docs/brissago_foto.md, docs/foroglio_foto.md, docs/riva_foto.md, docs/manno_foto.md, docs/muralto_foto.md | Photo credits of the places by hand (Ticino) |
