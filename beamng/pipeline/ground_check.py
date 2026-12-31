@@ -16,6 +16,7 @@ SEEN = 0.04
 GAP = 0.15                 # m a foot hangs over the ground (more than cg.HANGS: a balcony, a bridge, an upper wall)
 KINDS = ("paved", "track", "walk", "rail", "roof", "place")
 HARD = re.compile("asphalt|sett|cobble|concrete|plaza|stone")
+SPOT, WORST = 20.0, 12     # m, side of one place; places listed for each kind
 SLACK, SHARE = {"m2": 30.0, "m": 30.0, "n": 10}, 0.10   # worse only when over both
 
 
@@ -52,7 +53,15 @@ def block(S, job):
                 c, z = cg.raster(T, x0, y0, n)
                 cells.append(c), zs.append(z), ks.append(np.full(len(c), KINDS.index(f)))
     H = ter.heights(r0, r0 + m + 1, c0, c0 + m + 1)
-    out = dict.fromkeys(KINDS, 0.0)
+    out, spots = dict.fromkeys(KINDS, 0.0), []
+
+    def spot(f, x, y, w, deep):
+        """The faults of kind f as one row for each SPOT m square: kind, mean x and y, how much, the largest height."""
+        key = np.floor(x / SPOT).astype(np.int64) * 100000 + np.floor(y / SPOT).astype(np.int64)
+        _, i, t = np.unique(key, return_inverse=True, return_counts=True)
+        big = np.zeros(len(t))
+        np.maximum.at(big, i, deep)
+        spots.extend((f, *a) for a in zip((np.bincount(i, x) / t).tolist(), (np.bincount(i, y) / t).tolist(), (t * w).tolist(), big.tolist()))
     hole = ter.lay[r0:r0 + m, c0:c0 + m] == 255
     if sum(map(len, cells)):
         c, z, k = np.concatenate(cells), np.concatenate(zs), np.concatenate(ks)
@@ -60,9 +69,13 @@ def block(S, job):
         o = o[np.r_[c[o][1:] != c[o][:-1], True]]
         c, z, k = c[o], z[o], k[o]
         u, v = (c % n + 0.5) / cg.SUB, (c // n + 0.5) / cg.SUB
-        bad = (cg.ground(H, cg.corners(u, v)) > z + SEEN) & ~hole[v.astype(int), u.astype(int)]
+        g = cg.ground(H, cg.corners(u, v))
+        bad = (g > z + SEEN) & ~hole[v.astype(int), u.astype(int)]
         for i, f in enumerate(KINDS):
-            out[f] = float((bad & (k == i)).sum() * cg.STEP ** 2)
+            b = bad & (k == i)
+            out[f] = float(b.sum() * cg.STEP ** 2)
+            if b.any():
+                spot(f, x0 + u[b] * ter.sq, y0 + v[b] * ter.sq, cg.STEP ** 2, (g - z)[b])
     out["gap"] = 0.0
     if walls:
         P, o, zb, zt = cg.feet(np.concatenate(walls))
@@ -79,10 +92,19 @@ def block(S, job):
         i, q = i[ok], q[ok]
         g = np.minimum(*((H[r, c] * t).sum(1) for r, c, t in cg.corners(q[:, 0], q[:, 1]))) if len(i) else np.zeros(0)
         h = foot[w[i, 1], w[i, 0]] - g
-        out["gap"] = float(((h > GAP) & (h < cg.HANGS) & ~hole[q[:, 1].astype(int), q[:, 0].astype(int)]).sum() * cg.FOOT_CELL)
+        b = (h > GAP) & (h < cg.HANGS) & ~hole[q[:, 1].astype(int), q[:, 0].astype(int)]
+        out["gap"] = float(b.sum() * cg.FOOT_CELL)
+        if b.any():
+            spot("gap", x0 + q[b, 0] * ter.sq, y0 + q[b, 1] * ter.sq, cg.FOOT_CELL, h[b])
     d = H - ndi.grey_opening(H, size=(3, 3))
     nb = np.sort(np.stack([np.roll(H, (a, b), (0, 1)) for a in (-1, 0, 1) for b in (-1, 0, 1) if a or b]), 0)
-    out["spikes"] = int((np.minimum(d, H - nb[-2])[1:-1, 1:-1] > 1.0).sum())
+    d = np.minimum(d, H - nb[-2])
+    d[[0, -1]] = d[:, [0, -1]] = 0
+    i, j = np.nonzero(d > 1.0)
+    out["spikes"] = len(i)
+    if len(i):
+        spot("spikes", x0 + j * ter.sq, y0 + i * ter.sq, 1, d[i, j])
+    out["spots"] = spots
     return out
 
 
@@ -96,15 +118,22 @@ def worse(a, b):
 
 
 def measure(root, level):
+    return look(root, level)[0]
+
+
+def look(root, level):
+    """(the sums, the WORST places of each kind with x, y, how much, the largest height)"""
     import bng
     zi, lv = bng.LevelFiles(root), f"levels/{level}"
     L, ter = ls.LevelShapes(zi, lv), ls.Terrain(zi, lv)
     jobs = [(r, c) for r in range(0, ter.n - 1, cg.BLOCK) for c in range(0, ter.n - 1, cg.BLOCK)]
-    tot = {}
+    tot, spots = {}, []
     for o in tilepool.imap(block, jobs, {"ter": ter, "L": L, "near": cg.Near(L)}):
+        spots += o.pop("spots")
         for k, v in o.items():
             tot[k] = tot.get(k, 0) + v
-    return {k: round(v) for k, v in tot.items()}
+    worst = {k: [[round(v, 1) for v in p[1:]] for p in sorted((p for p in spots if p[0] == k), key=lambda p: -p[3])[:WORST]] for k in tot}
+    return {k: round(v) for k, v in tot.items()}, worst
 
 
 if __name__ == "__main__":
@@ -112,14 +141,18 @@ if __name__ == "__main__":
     ap.add_argument("root")
     ap.add_argument("--level", required=True)
     ap.add_argument("--out")
+    ap.add_argument("--places", help="write the worst places of each kind to this file")
     ap.add_argument("--before", help="the measure to compare with")
     a = ap.parse_args()
     t0 = time.time()
-    res = measure(os.path.abspath(a.root), a.level)
+    res, worst = look(os.path.abspath(a.root), a.level)
     print("ground_check:", a.level, json.dumps(res), "%.0f s" % (time.time() - t0), flush=True)
     if a.out:
         with open(a.out, "w") as f:
             json.dump(res, f)
+    if a.places:
+        with open(a.places, "w") as f:
+            json.dump(worst, f)
     if a.before:
         bad = worse(json.load(open(a.before)), res)
         print("ground_check:", "worse: " + ", ".join(bad) if bad else "no value got worse", flush=True)

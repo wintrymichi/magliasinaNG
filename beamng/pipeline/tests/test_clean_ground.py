@@ -142,3 +142,11 @@ def test_the_edge_of_a_rock_face_is_no_spike():
     H[:, 12:] = 160.0
     H[6, 11] = 130.0
     assert cg.spikes(H, np.full(H.shape, np.nan)) == 0
+
+
+def test_a_value_is_worse_only_when_it_grew_clearly():
+    import ground_check as gc
+    a = {"paved": 1000, "gap": 1000, "spikes": 0}
+    assert gc.worse(a, {"paved": 1080, "gap": 1020, "spikes": 9}) == []
+    assert gc.worse(a, {"paved": 1200, "gap": 900, "spikes": 40}) == ["paved", "spikes"]
+    assert gc.surface("roads/surfaces", "mp_asphalt_1") == "paved" and gc.surface("roads/sidewalks", "mp_asphalt_1") == "walk"
