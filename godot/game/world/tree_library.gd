@@ -9,6 +9,12 @@ const FADE_TO := 140.0
 const SPANS := [0.0, 42.0, 75.0, FADE_TO]
 const LEVELS := 3
 
+## Bushes: whose leaves and bark they have, and how much darker or lighter these are.
+const LOOKS := {"hazel": ["beech", Color(1.0, 1.0, 0.92)], "bramble": ["beech", Color(0.72, 0.80, 0.70)], "laurel": ["chestnut", Color(0.62, 0.78, 0.66)]}
+## Layers of the ground inside the woods, by the beginning of their name. Roads and houses never stand on them (they are on the
+## verges' layers), so undergrowth and more trees can go there without looking for them.
+const WOODS := ["ForestFloor", "BankWood"]
+
 static var all: Array = []             ## library.json
 static var by_species := {}            ## species -> [indices of open trees], species + "_f" -> those of closed woods
 static var meshes: Array = []          ## [variant][level]
@@ -52,7 +58,10 @@ static func materials(species: String) -> Array:
 		for part in ["wood", "leaves"]:
 			var m := ShaderMaterial.new()
 			m.shader = load("res://shaders/tree_%s.gdshader" % part)
-			var f := ("bark_" if part == "wood" else "leaf_") + species
+			var look: Array = LOOKS.get(species, [species, Color.WHITE])
+			var f: String = ("bark_" if part == "wood" else "leaf_") + look[0]
+			if part == "leaves":
+				m.set_shader_parameter("look", look[1])
 			m.set_shader_parameter("albedo_tex", load("res://trees/textures/%s.webp" % f))
 			m.set_shader_parameter("normal_tex", load("res://trees/textures/%s_n.webp" % f))
 			out.append(m)
@@ -67,12 +76,13 @@ const CELL := 48.0                     ## m: the near trees are kept in squares,
 const FLOATS := 14                     ## of a tree: the rows of its transform, seed, variant
 const FAR_SIDE := 192.0
 
-static var _kind := RegEx.create_from_string("tree_(oak|beech|aspen|douglasfir)_(forest|large|small|sml)|(holm_oak)_\\d|(palm)")
+static var _kind := RegEx.create_from_string("tree_(oak|beech|aspen|douglasfir)_(forest|large|small|sml)|(holm_oak)_\\d|(palm)|(fluffy_bush|generibush|tree_\\w+_bush)")
 
 
 ## Takes the packaged trees out of a tile's scene and puts the game's own in their place. The finest chunks stay, not drawn:
 ## the collision and the sound of the woods go by them.
-static func plant(root: Node3D, tile: Vector2i) -> void:
+## `ground` and `woods` (which layers are a wood's, see woods_of): with them the woods get more trees than the package has.
+static func plant(root: Node3D, tile: Vector2i, ground: TerrainTileData = null, woods := PackedByteArray()) -> void:
 	var cells := {}
 	var far := {}
 	for c in root.get_children():
@@ -80,7 +90,7 @@ static func plant(root: Node3D, tile: Vector2i) -> void:
 		if chunk == null or chunk.mesh == null:
 			continue
 		var hit := _kind.search(chunk.mesh.resource_path.get_file())
-		if hit == null:
+		if hit == null or hit.get_string(5) != "" and not by_species.has("bramble"):
 			continue
 		if chunk.get_meta("level", 0) > 0:
 			root.remove_child(chunk)
@@ -88,6 +98,8 @@ static func plant(root: Node3D, tile: Vector2i) -> void:
 			continue
 		chunk.silent = true
 		chunk.visible = false
+		if ground and hit.get_string(2) == "forest":
+			_more_trees(chunk, tile, ground, woods)
 		_plant_chunk(chunk, hit, tile, cells, far)
 	if cells.is_empty():
 		return
@@ -98,6 +110,87 @@ static func plant(root: Node3D, tile: Vector2i) -> void:
 
 static func _hash(a: float, b: float, c: float) -> float:
 	return fposmod(sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453, 1.0)
+
+
+## For each layer 1 if it is the inside of a wood.
+static func woods_of(names: Array) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(256)
+	for i in names.size():
+		var n: String = names[i].name
+		out[i] = int(WOODS.any(func(w: String) -> bool: return n.begins_with(w)) and not n.ends_with("Verge"))
+	return out
+
+
+const MORE_TREES := 0.35               ## of a wood's trees that get a younger neighbour
+
+## Younger trees between those of the package. They go to the end of the chunk's list, so the numbers of the others stay, and what
+## makes the trunks solid and breaks them finds them like all others.
+static func _more_trees(chunk: InstanceChunk, tile: Vector2i, ground: TerrainTileData, woods: PackedByteArray) -> void:
+	var xf := chunk.xf
+	var more := PackedFloat32Array()
+	var lay := ground.layers.get_data()
+	for i in range(0, xf.size(), 12):
+		var p := chunk.position + Vector3(xf[i + 3], xf[i + 7], xf[i + 11])
+		var one := _hash(roundf(p.x * 4.0), roundf(p.z * 4.0), posmod(tile.x, 512) * 1.3 + posmod(tile.y, 512) * 2.9)
+		if one > MORE_TREES:
+			continue
+		one /= MORE_TREES
+		var way := one * 97.0
+		var off := 2.6 + 2.0 * fposmod(one * 13.7, 1.0)
+		var x := p.x + cos(way) * off
+		var n := -p.z + sin(way) * off
+		if x < 1.0 or n < 1.0 or x > 383.0 or n > 383.0 or woods[lay[(int(n / 1.5) + 1) * 258 + int(x / 1.5) + 1]] == 0:
+			continue
+		var k := 0.5 + 0.35 * fposmod(one * 31.3, 1.0)
+		for c in 12:
+			more.append(xf[i + c] * k)
+		var o := Vector3(x, ground.height_at(x, n) - 0.12, -n) - chunk.position
+		more[-9] = o.x
+		more[-5] = o.y
+		more[-1] = o.z
+	if not more.is_empty():
+		xf.append_array(more)
+		chunk.xf = xf
+		chunk.half += 6.0
+
+
+## The undergrowth of one square (CELL) of a tile: rows like those of the trees. `thick`: share of the places that have a bush.
+static func undergrowth(at: Vector2i, tile: Vector2i, ground: TerrainTileData, woods: PackedByteArray, thick: float) -> PackedFloat32Array:
+	const SPOTS := 14
+	var out := PackedFloat32Array()
+	var lay := ground.layers.get_data()
+	var side := CELL / SPOTS
+	var tx := posmod(tile.x, 512)
+	var ty := posmod(tile.y, 512)
+	for j in SPOTS:
+		for i in SPOTS:
+			var gx := at.x * SPOTS + i
+			var gy := at.y * SPOTS + j
+			var one := _hash(gx, gy, tx * 2.3 + ty * 0.7)
+			var two := _hash(gy, gx, ty * 1.9 + tx * 1.1)
+			var x := at.x * CELL + (i + 0.1 + 0.8 * one) * side
+			var z := at.y * CELL + (j + 0.1 + 0.8 * two) * side
+			if x < 0.0 or z >= 0.0 or x >= 384.0 or z < -384.0:
+				continue
+			if woods[lay[(int(-z / 1.5) + 1) * 258 + int(x / 1.5) + 1]] == 0:
+				continue
+			# thickets and open places, some 15 m wide
+			var open := _hash(floorf((x + tx * 384.0) / 15.0), floorf((ty * 384.0 - z) / 15.0), 9.0)
+			var three := fposmod(one * 57.0 + two * 23.0, 1.0)
+			if three > thick * (0.45 + 0.75 * open):
+				continue
+			var h := ground.height_at(x, -z)
+			var pick := fposmod(two * 41.0 + open * 0.5, 1.0)
+			var species := "bramble" if pick < 0.40 else ("hazel" if pick < 0.75 else "laurel")
+			if h > 1000.0 and pick >= 0.40:
+				species = "spruce" if pick < 0.40 + 0.6 * smoothstep(1000.0, 1500.0, h) else "hazel"
+			var list: Array = by_species[species]
+			var v: int = list[int(one * 1000.0) % list.size()]
+			var tall: float = {"bramble": 0.9, "hazel": 2.6, "laurel": 1.7, "spruce": 2.4}[species] * (0.6 + 0.7 * one)
+			var b := Basis(Vector3.UP, two * TAU * 7.0).scaled(Vector3.ONE * tall / float(all[v].height))
+			out.append_array([b.x.x, b.y.x, b.z.x, x, b.x.y, b.y.y, b.z.y, h - 0.05, b.x.z, b.y.z, b.z.z, z, two, v])
+	return out
 
 
 static func _plant_chunk(chunk: InstanceChunk, hit: RegExMatch, tile: Vector2i, cells: Dictionary, far: Dictionary) -> void:
@@ -119,7 +212,7 @@ static func _plant_chunk(chunk: InstanceChunk, hit: RegExMatch, tile: Vector2i, 
 		# in a wood the neighbours are mostly of one kind
 		var stand := _hash(floorf((p.x + tx * 384.0) / 70.0), floorf((ty * 384.0 - p.z) / 70.0), 5.0)
 		var pick := stand if two < (0.7 if wood else 0.25) else one
-		var species := species_for(kind, p.y, h, wood, pick)
+		var species := bush_for(h, one) if hit.get_string(5) != "" else species_for(kind, p.y, h, wood, pick)
 		var v := _variant(species, h, wood, one, two)
 		var t: Dictionary = all[v]
 		var s := clampf(h / float(t.height), 0.38, 1.55)
@@ -128,6 +221,13 @@ static func _plant_chunk(chunk: InstanceChunk, hit: RegExMatch, tile: Vector2i, 
 		var row := PackedFloat32Array([b.x.x, b.y.x, b.z.x, p.x, b.x.y, b.y.y, b.z.y, p.y, b.x.z, b.y.z, b.z.z, p.z, one, v])
 		(cells.get_or_add(Vector2i(floori(p.x / CELL), floori(p.z / CELL)), [PackedFloat32Array()]) as Array)[0].append_array(row)
 		(far.get_or_add(Vector2i(floori(p.x / FAR_SIDE), floori(p.z / FAR_SIDE)), [PackedFloat32Array()]) as Array)[0].append_array(row)
+
+
+## The bushes of the packages: gardens and the edges of the woods.
+static func bush_for(h: float, pick: float) -> String:
+	if h > 2.4:
+		return "hazel"
+	return "laurel" if h > 1.2 or pick < 0.4 else "bramble"
 
 
 ## What grows there. `pick` 0 to 1. Below about 900 m the woods of Ticino are chestnut with oak, birch and robinia, then beech, then

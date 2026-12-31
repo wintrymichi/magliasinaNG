@@ -1,0 +1,129 @@
+shader_type spatial;
+render_mode cull_disabled;
+// Blades of grass, flowers and ferns round the camera (world/grass_field.gd): patches of 4 x 4 m that find their ground by
+// themselves, in the textures that the terrain's tile has anyway. A blade stands only where the layer below lets it and where the
+// mask of the 64 m cell is free of roads, houses and walls.
+//
+// CUSTOM0: foot in the patch (east, north), rank, seed. CUSTOM1: from the blade's middle to its edge, height along the blade.
+// COLOR: petals, a = how much of a petal. INSTANCE_CUSTOM: the patch's middle in its tile (east, north), quarter turns, level.
+
+uniform sampler2D heights : filter_nearest, repeat_disable;      // as in terrain.gdshader
+uniform sampler2D normals : filter_linear, repeat_disable;
+uniform sampler2D layers : filter_nearest, repeat_disable;
+uniform sampler2DArray albedo : source_color, filter_linear_mipmap, repeat_enable;
+uniform vec4 layer_tint[32] : source_color;
+uniform float layer_repeat[32];
+uniform sampler2D mask : filter_nearest, repeat_disable;         // 128 x 128 of half a metre, row 0 = south; 1 = nothing grows
+uniform vec2 mask_from;                                          // the cell's corner in the tile
+uniform vec2 plants[32];                                         // of a layer: height in metres, share of the blades
+uniform vec4 spans = vec4(0.0, 14.0, 38.0, 75.0);                // where the levels change, and the end
+uniform float share = 1.0;                                       // the player's choice
+
+global uniform float wave_clock;
+global uniform vec4 grass_car;                                   // the car's middle in the scene; w: half its width
+global uniform vec4 grass_way;                                   // its direction (x, z), half its length
+global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disable;
+
+varying vec3 tone;
+varying float up;
+varying vec3 lit;
+
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float soft_noise(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+vec2 turned(vec2 v, float q) {
+	return q < 0.5 ? v : (q < 1.5 ? vec2(-v.y, v.x) : (q < 2.5 ? -v : vec2(v.y, -v.x)));
+}
+
+void vertex() {
+	float turn = INSTANCE_CUSTOM.z;
+	int level = int(INSTANCE_CUSTOM.w + 0.5);
+	vec2 at = INSTANCE_CUSTOM.xy;
+	vec2 foot = at + turned(CUSTOM0.xy, turn);
+	vec3 eye = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
+	// one level for the whole patch
+	float far = distance(MODEL_MATRIX[3].xz, eye.xz);
+	bool here = far >= spans[level] && far < (level == 2 ? spans.w + 6.0 : spans[level + 1]);
+
+	vec2 s = clamp(foot / 1.5, vec2(0.0), vec2(255.999));
+	ivec2 i = ivec2(s);
+	vec2 f = fract(s);
+	// a little beside, so that the squares of the map are not seen as squares
+	vec2 beside = foot / 1.5 + (vec2(hash(foot), hash(foot.yx + 3.7)) - 0.5) * 0.9;
+	int l = int(texelFetch(layers, clamp(ivec2(floor(beside)), ivec2(-1), ivec2(256)) + 1, 0).r * 255.0 + 0.5);
+	int under = int(texelFetch(layers, i + 1, 0).r * 255.0 + 0.5);
+	vec2 plant = l > 31 || under > 31 ? vec2(0.0) : plants[l];
+	if (under < 32 && plants[under].y <= 0.0) plant = vec2(0.0);         // never on asphalt or water
+	bool closed = texelFetch(mask, clamp(ivec2((foot - mask_from) * 2.0), ivec2(0), ivec2(127)), 0).r > 0.5;
+
+	if (!here || closed || plant.y <= 0.0) {
+		VERTEX = vec3(0.0, -1e4, 0.0);
+	} else {
+		float a = texelFetch(heights, i, 0).r;
+		float b = texelFetch(heights, i + ivec2(1, 0), 0).r;
+		float c = texelFetch(heights, i + ivec2(0, 1), 0).r;
+		float e = texelFetch(heights, i + ivec2(1, 1), 0).r;
+		float h = f.y >= f.x ? a + (e - c) * f.x + (c - a) * f.y : a + (b - a) * f.x + (e - b) * f.y;
+		vec3 root = (MODEL_MATRIX * vec4(foot.x - at.x, h, at.y - foot.y, 1.0)).xyz;
+		float d = distance(root, eye);
+
+		// fewer and wider blades with the distance; the last quarter grows out of the ground
+		float keep = clamp(spans.y * 0.5 / max(d, 1.0), 0.09, 1.0);
+		float p = smoothstep(CUSTOM0.z, CUSTOM0.z + 0.06, plant.y * share * keep);
+		float wild = soft_noise(foot * 0.35);
+		float high = plant.x * mix(0.62, 1.25, wild) * mix(0.8, 1.15, CUSTOM0.w) * p * (1.0 - smoothstep(spans.w * 0.72, spans.w, d));
+		float wide = pow(keep, -0.75) * min(p * 1.5, 1.0) * clamp(plant.x * 5.0, 0.55, 1.0);
+
+		// below the car it lies flat
+		vec2 q = root.xz - grass_car.xz;
+		float fore = abs(dot(q, grass_way.xy)), aside = abs(dot(q, vec2(-grass_way.y, grass_way.x)));
+		float pressed = (1.0 - smoothstep(grass_way.z, grass_way.z + 0.3, fore)) * (1.0 - smoothstep(grass_car.w, grass_car.w + 0.25, aside))
+				* step(abs(root.y - grass_car.y), 2.0);
+		high *= mix(1.0, 0.12, pressed);
+
+		vec3 v = VERTEX * high;
+		v.xz = turned(v.xz, turn);
+		vec3 w = CUSTOM1.xyz * wide;
+		w.xz = turned(w.xz, turn);
+		v += w;
+		// wind: waves of whole turns in the clock's 384 s
+		float t = wave_clock * 0.0163624617;
+		float gust = 0.5 + 0.5 * sin(t * 47.0 + root.x * 0.05 + root.z * 0.03);
+		vec2 bend = vec2(sin(t * 131.0 + root.x * 0.55 + CUSTOM0.w * 3.0), cos(t * 113.0 + root.z * 0.6 + CUSTOM0.w * 2.0) * 0.6) + vec2(0.9, 0.3) * gust;
+		v.xz += bend * CUSTOM1.w * CUSTOM1.w * 0.11 * high * (0.35 + 0.65 * gust);
+		VERTEX = vec3(foot.x - at.x + v.x, h + v.y, at.y - foot.y - v.z);
+
+		// the colour of the ground below, so that nothing is seen where the grass ends
+		vec2 uv = vec2(foot.x, 384.0 - foot.y) / 384.0;
+		vec3 g = textureLod(albedo, vec3(uv * layer_repeat[l], float(l)), 4.0).rgb * layer_tint[l].rgb;
+		float grey = dot(g, vec3(0.3, 0.6, 0.1));
+		vec3 green = mix(g, grey * vec3(0.80, 1.18, 0.42), 0.45);
+		green *= mix(vec3(0.82, 0.92, 0.80), vec3(1.22, 1.08, 0.82), fract(CUSTOM0.w * 7.3)) * mix(0.88, 1.12, wild);
+		float gone = smoothstep(spans.w * 0.45, spans.w * 0.9, d);
+		tone = mix(mix(green * mix(0.55, 1.38, CUSTOM1.w), g, gone), COLOR.rgb, COLOR.a * (1.0 - gone));
+		up = mix(CUSTOM1.w, 1.0, gone);
+
+		vec2 gn = texture(normals, (s + 0.5) / 257.0).rg;
+		vec3 ground = vec3(gn.x, sqrt(max(0.0, 1.0 - dot(gn, gn))), gn.y);
+		vec3 own = vec3(turned(NORMAL.xz, turn), 0.0);
+		own = vec3(own.x, NORMAL.y, -own.y);
+		lit = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(normalize(mix(own, ground, mix(0.62, 1.0, gone))), 0.0)).xyz);
+	}
+}
+
+void fragment() {
+	ALBEDO = tone;
+	NORMAL = normalize(lit);
+	ROUGHNESS = 0.75;
+	SPECULAR = 0.2;
+	BACKLIGHT = tone * vec3(0.55, 0.60, 0.25) * up;
+	AO = mix(0.45, 1.0, clamp(up * 1.6, 0.0, 1.0)) * texture(rt_ao, SCREEN_UV).r;
+	AO_LIGHT_AFFECT = 0.25;
+}

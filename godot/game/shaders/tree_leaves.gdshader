@@ -5,6 +5,7 @@ render_mode cull_disabled, alpha_to_coverage;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_disable;
 uniform float through = 0.75;          // light that comes through the leaves
+uniform vec3 look : source_color = vec3(1.0);   // of a bush that borrows a tree's leaves (TreeLibrary.LOOKS)
 uniform int bake = 0;                  // 1: colour, 2: normal and shade, for the flat pictures (tools/build_trees.gd)
 
 varying vec3 soft;
@@ -18,6 +19,7 @@ void vertex() {
 	fade = 1.0;
 	if (bake == 0) {
 		fade = 1.0 - smoothstep(mix(FADE_FROM, FADE_TO, 0.4), FADE_TO, d);      // the flat picture is nearly there by then
+		if (INSTANCE_CUSTOM.w > 0.0) fade = 1.0 - smoothstep(INSTANCE_CUSTOM.w * 0.7, INSTANCE_CUSTOM.w, d);
 		float keep = keep_at(d);
 		float k = smoothstep(CUSTOM0.w - 0.07, CUSTOM0.w, keep) * pow(keep, -0.40);
 		if (d < INSTANCE_CUSTOM.y || d >= INSTANCE_CUSTOM.z) k = 0.0;
@@ -35,7 +37,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 c = texture(albedo_tex, UV);
+	vec4 c = texture(albedo_tex, UV) * vec4(look, 1.0);
 	if (fade < 1.0 && fade <= grain(FRAGCOORD.xy)) discard;
 	vec3 col = c.rgb * (bake > 0 ? vec3(1.0) : tree_tint(seed));
 	ALBEDO = col * LEAF_LIFT * mix(0.74, 1.0, COLOR.r);
