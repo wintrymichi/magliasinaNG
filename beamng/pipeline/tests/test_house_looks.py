@@ -223,6 +223,16 @@ def test_the_parts_and_the_panes_of_a_tile_are_two_shapes():
     assert ends[0] < 1.5 * hl.DRAW < ends[1]
 
 
+def test_a_single_window_in_a_tile_is_seen_as_far_as_the_others():
+    q = hl.Quads((10.0, 10.0))
+    q.add(hl.ATLAS, [(10, 10, 5), (11, 10, 5), (11, 10, 6), (10, 10, 6)], [(0, 0), (1, 0), (1, 1), (0, 1)])
+    shapes, _ = hl.tile_work(((0, 0), [q.packed()], []))
+    d = cdae.decode(shapes["_far"])
+    sizes = np.frombuffer(d["details"][2], "<f4").reshape(-1, 13)[:, 3]
+    ends = d["radius"] * 1000 / sizes
+    assert set(shapes) == {"_far"} and abs(ends[0] / hl.DRAW - 1) < 0.05 and abs(ends[1] / hl.DRAW_FAR - 1) < 0.05
+
+
 def test_the_window_atlas_casts_no_shadow():
     m = {x["name"]: x for x in hl.materials()}
     assert not any(m[n].get("castShadows", True) for n in (hl.ATLAS, hl.LIT, hl.GRIME))

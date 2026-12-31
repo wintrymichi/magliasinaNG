@@ -382,6 +382,8 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
   the car (`world/levels.gd`); BeamNG keeps a whole shape as far as its LAST level reaches (`view_dist.py`, `objects.VIEW_K`), so one far
   level of flat panes kept every pot and lamp 5 tiles out. Hence two shapes a tile (`tile_work`): the parts end at 130 m (2 tiles), the
   panes and flat shutters at 600 m. Both lie at the same places at every distance, so a part that is let go early leaves no hole.
+  A shape of a few panes has a small radius, and with whole pixel sizes the distances go wrong (a lone window was gone at 68 m instead of
+  600; found by the exporter thread in ti_0_m2): its bounds are widened to `LEAST` (`cdae.encode_details(least_radius=)`).
 - Do not compare the draws of two packs before checking that they hold the same tiles: an old trial pack (276 tiles against 393) looked a
   third cheaper.
 - The underside of a window sill is NOT a hidden face: from the street one looks at it from below. It was dropped as hidden and every sill
