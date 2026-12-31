@@ -83,7 +83,7 @@ static func _voice(p: AudioStreamPlayer3D, volume: float, pitch := 1.0) -> void:
 		if p.playing:
 			p.stop()
 		return
-	p.volume_db = linear_to_db(volume)
+	Sound.loud(p, linear_to_db(volume))
 	p.pitch_scale = clampf(pitch, 0.05, 4.0)
 	if not p.playing:
 		p.play(randf() * 1.2)
@@ -237,7 +237,7 @@ func _play_engine(_dt: float) -> void:
 	_idles = _gas < 0.03 and e.rpm < car.spec.idle * 1.12 and absf(car.speed) < 0.6
 	var cam := get_viewport().get_camera_3d()
 	var far := cam.global_position.distance_to(global_position) if cam else 0.0
-	_motor.volume_db = linear_to_db(LOUD * minf(1.0, 9.0 / maxf(far, 0.1)))
+	Sound.loud(_motor, linear_to_db(LOUD * minf(1.0, 9.0 / maxf(far, 0.1))))
 
 
 func _play_tyres(_dt: float) -> void:

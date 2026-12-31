@@ -363,3 +363,17 @@
   reproduced on purpose (20 runs of a stress script, with and without stops), and not seen in 24 exported starts at 60 fps. "The caller
   thread can't call propagate_notification" just before it comes from Godot's own crash handler and is not the cause.
 - For a crash without symbols: subtract the load address, `objdump -d` round it, and compare with the stacks of a healthy run in gdb.
+
+## Hitches of 0.1 s in Magliaso (31.12.2026)
+- On the PC: 5 frames of 44 to 130 ms, 152 to 219 m into race 001, always there. Shaders and uploads were suspected. The same frames
+  were long in the cloud with `--headless --max-fps 200` and no graphics card, so it was the main thread's own work.
+- `Mesh.create_convex_shape()` for the collision of stones: up to 170 ms for one mesh, at the moment the car came near. Now a worker
+  takes the outermost points in 48 directions out of the mesh's file as soon as the tile is there (`NearSolids._outermost`).
+- How to find such a thing in ten minutes: a copy of the game in which a script renames every `_process` and `_physics_process` and
+  wraps it with a clock, then the same for the functions of the one that is slow. Drive in real time, not with `--fixed-fps`.
+
+## Frames that are too short (31.12.2026)
+- One crash on the PC between two places, without a frame limit. While loading, a frame lasts a fraction of a millisecond, and Godot
+  frees what its audio thread may still read two frames later (see above). Menu and loading now run at 120 fps at most
+  (`Settings.calm`), and volumes are set only when they change audibly (`Sound.loud`). A likely cause, not a proven one.
+- A car placed 5 cm above the ground hangs there as long as the menu holds it. At 0 cm it stands as it does after settling.

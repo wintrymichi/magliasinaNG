@@ -452,7 +452,7 @@ func _show_near(dt: float, halt: bool) -> void:
 			var fast: float = (q[3] - q[1]).length() / STEP
 			loud = clampf(fast / 22.0, 0.0, 1.2) * (1.5 if q[0].long > 6.0 else 1.0)
 			p.pitch_scale = clampf(0.6 + fast / 40.0, 0.6, 1.5)
-		p.volume_db = lerpf(p.volume_db, linear_to_db(maxf(loud, 0.0001)), minf(dt * 8.0, 1.0))
+		Sound.loud(p, move_toward(p.volume_db, linear_to_db(maxf(loud, 0.0001)), maxf(dt * 160.0, 0.2)))
 		if loud > 0.01 and not p.playing:
 			p.play(randf() * 2.0)
 		elif loud <= 0.01 and p.playing and p.volume_db < -50.0:

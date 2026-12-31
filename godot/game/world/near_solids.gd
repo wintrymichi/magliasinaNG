@@ -304,7 +304,8 @@ func _near(e: Dictionary, at: Vector3, a: Vector3, b: Vector3) -> void:
 		var z := xf[i * 12 + 11]
 		var d2 := minf((x - la.x) * (x - la.x) + (z - la.z) * (z - la.z), (x - lb.x) * (x - lb.x) + (z - lb.z) * (z - lb.z))
 		if not have.has(i):
-			if d2 < RADIUS * RADIUS and gone.get(i) != "gone":
+			# a stone's hull is worked out by a worker: it stands a frame or two later
+			if d2 < RADIUS * RADIUS and gone.get(i) != "gone" and not (e.rule.kind == "hull" and not e.rule.has("points")):
 				have[i] = _make(e, i, at)
 		elif d2 > (RADIUS + MORE) * (RADIUS + MORE):
 			_free(e.lods, have[i], i)
@@ -378,8 +379,6 @@ func _shape(mesh: Mesh, r: Dictionary, size: float) -> Shape3D:
 		return _shapes[k]
 	var s: Shape3D
 	if r.kind == "hull":
-		if not r.has("points"):
-			r.points = (mesh.create_convex_shape(true, true) as ConvexPolygonShape3D).points
 		s = ConvexPolygonShape3D.new()
 		var p := PackedVector3Array()
 		for v: Vector3 in r.points:
@@ -405,7 +404,44 @@ func _rule(mesh: Mesh) -> Dictionary:
 	# what bends when it is hit: its triangles must be there then, and the disk may be slow
 	if r.get("rail", false) or r.get("kind") == "post" and r.stuff == "metal":
 		WorkerThreadPool.add_task(MeshFile.kept.bind(mesh.resource_path))
+	if r.get("kind") == "hull":
+		var path := mesh.resource_path
+		var box := mesh.get_aabb()
+		WorkerThreadPool.add_task(func() -> void:
+			var p := _outermost(MeshFile.read(path), box)
+			(func() -> void: r.points = p).call_deferred())
 	return r
+
+
+## Worker: the points of a mesh that lie farthest out in many directions, enough for the hull of a stone. create_convex_shape()
+## takes up to 170 ms on the main thread, and first fetches the mesh back from the graphics card.
+static func _outermost(surfaces: Array, box: AABB) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var all := PackedVector3Array()
+	for s: Array in surfaces:
+		if s:
+			all.append_array(s[Mesh.ARRAY_VERTEX])
+	if all.size() < 4:
+		for i in 8:
+			out.append(box.get_endpoint(i))
+		return out
+	const WAYS := 42
+	var ways: Array[Vector3] = [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]
+	for i in WAYS:
+		var y := 1.0 - 2.0 * (i + 0.5) / WAYS
+		var a := i * 2.399963
+		ways.append(Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y)))
+	for way in ways:
+		var best := all[0]
+		var most := best.dot(way)
+		for v in all:
+			var d := v.dot(way)
+			if d > most:
+				most = d
+				best = v
+		if not best in out:
+			out.append(best)
+	return out
 
 
 static func rule_for(file: String, box: AABB) -> Dictionary:

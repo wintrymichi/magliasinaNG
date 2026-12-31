@@ -243,7 +243,6 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	if hit:
 		at = hit.position
 		up = _ground_up(at, place.yaw)
-		at += up * 0.05
 	car.place(at, place.yaw, up)
 	_now = car.global_transform
 	_before = _now
@@ -356,6 +355,9 @@ func _process(dt: float) -> void:
 	body.pose(car)
 	damage.update(dt)
 	hud.visible = not menu.visible
+	var quiet := _moving or menu.visible or loading.visible
+	if quiet != Settings._calm:
+		Settings.calm(quiet)
 	_lamp.light_energy = daylight.night * 0.6
 	_lamp.visible = menu.shows_car() and daylight.night > 0.0
 	if menu.at_start or menu.shows_car():
