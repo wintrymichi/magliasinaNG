@@ -297,6 +297,9 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
   rafters end at 75 m, the big parts at 130 m, plain stacks and dormers at 600 m; the window atlas casts no shadow (`castShadows`
   false). Busiest tile of Biasca: 14,383 triangles and 4 materials near, 6,249 and 2 from 75 m, 769 and 2 from 130 m. The middle level costs disk:
   217 MB of .cdae in place of 166.
+- Flower boxes hung on garage doors (about 15 in Biasca) after the windows over the doors were taken out: some had no window any more, so the box
+  of a removed window did not find them. Flower boxes are now looked for in front of the doors themselves (`Openings.before_doors`). Seen only in the
+  Godot game, not in render3d: look at new houses there too.
 - With MAGLIASO_ZONE set in the shell two tests that expect the Malcantone fail (test_finish_guard, test_mendrisio_fixes): run pytest without it.
 - One index into a flat box (`box[0]` for `box[:2]`) painted plaster on every dormer window: look at each kind of part from close by
   (a camera per kind, set from the placed parts) before looking at a street.

@@ -210,6 +210,7 @@ class Openings:
                             and (self.S[i, 1] + self.S[j, 1]) / 2 - abs(d[2]) > 0.1):
                         out[j] = 0
         self.boxes = self.P[out == 0], self.N[out == 0], self.S[out == 0]
+        self.doors = self.P[g], self.N[g], self.S[g]
         # the shutters and the blind of such a window go too
         for j in np.flatnonzero((self.K == "louvre") | (self.K == "roller")):
             if len(self.boxes[0]) and self._inside(self.P[j][None])[0]:
@@ -240,8 +241,23 @@ class Openings:
         door = (np.hypot(span[:, 0], span[:, 1]) > 2.1) & (span[:, 2] > 1.9)             # the garage door itself
         return hit[T].all(1) & ~door
 
-    def also_in(self, boxes):
-        """More windows that go: those of the plain facades (garage_windows)."""
+    def before_doors(self, V, T):
+        """Triangles right in front of a garage door: flower boxes there have no window, also where none was drawn over the door."""
+        P, N, S = self.doors
+        hit = np.zeros(len(V), bool)
+        if not len(P) or not len(T):
+            return np.zeros(len(T), bool)
+        d, near = cKDTree(P).query(V, k=min(4, len(P)), distance_upper_bound=3.5)
+        for D, j in zip(d.reshape(len(V), -1).T, near.reshape(len(V), -1).T):
+            ok = np.isfinite(D)
+            i, q = j[ok], V[ok] - P[j[ok]]
+            hit[ok] |= ((np.abs(q[:, 1] * N[i, 0] - q[:, 0] * N[i, 1]) < S[i, 0] / 2 + 0.2) & (np.abs((q * N[i]).sum(1) - 0.3) < 0.4)
+                        & (np.abs(q[:, 2]) < S[i, 1] / 2 + 0.05))
+        return hit[T].all(1)
+
+    def also_in(self, boxes, doors):
+        """More windows that go and more garage doors: those of the plain facades (garage_windows)."""
+        self.doors = tuple(np.concatenate([a, b]) for a, b in zip(self.doors, doors))
         if len(boxes[0]):
             self.boxes = tuple(np.concatenate([a, b]) for a, b in zip(self.boxes, boxes))
             self.gone = self.boxes
@@ -966,6 +982,8 @@ def dress_work(job):
                 v = v[X.op.slabs(V[v].astype(float) + pos)]                # balconies of cement, not of a tone their house does not have
                 cement(C, v)
         off = X.op.leaves(V.astype(float) + pos, T)
+        if "/extras/" in f.replace(os.sep, "/"):
+            off |= X.op.before_doors(V.astype(float) + pos, T)
         if off.any() and not off.all():
             T, M = T[~off], M[~off]
         elif off.all() and len(off):
@@ -1080,7 +1098,7 @@ CTX = None
 
 
 def garage_windows(jobs):
-    """(middles, directions, sizes) of the windows over a garage door among the openings case_auto did not dress (bld_openings)."""
+    """(middles, directions, sizes) of the windows over a garage door, and of the garage doors, among the openings case_auto did not dress (bld_openings)."""
     P, N, S = [], [], []
     for f, pos in jobs:
         d = cdae.read(f)
@@ -1097,18 +1115,19 @@ def garage_windows(jobs):
             P.append((Q.min(1) + Q.max(1)) / 2), N.append(n), S.append(np.c_[np.ptp((Q * e[:, None]).sum(2), axis=1), np.ptp(Q[..., 2], axis=1)])
     out = (np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 2)))
     if not P:
-        return out
+        return out, out
     P, N, S = map(np.concatenate, (P, N, S))
     big = np.flatnonzero((S[:, 0] > 2.2) & (S[:, 1] > 2.0) & (S[:, 1] < 3))
     small = np.flatnonzero((S[:, 0] < 2.6) & (S[:, 1] < 1.9))
+    doors = P[big], N[big], S[big]
     if not len(big) or not len(small):
-        return out
+        return out, doors
     go = set()
     for i, near in zip(big, cKDTree(P[small]).query_ball_point(P[big], 1.9)):
         go |= {j for j in small[near] if N[i] @ N[j] > 0.95 and abs((P[j] - P[i]) @ N[i]) < 0.3
                and abs((P[j] - P[i]) @ np.array([-N[i][1], N[i][0], 0])) < (S[i, 0] + S[j, 0]) / 2 - 0.1}
     go = sorted(go)
-    return P[go], N[go], S[go] * (0.5, 1.0)                      # (their module holds the shutters, the size asked for is the glass)
+    return (P[go], N[go], S[go] * (0.5, 1.0)), doors                    # (their module holds the shutters, the size asked for is the glass)
 
 
 def box_of(uv):
@@ -1136,7 +1155,7 @@ class Context:
         A = pc.textures({"houses": []})[1]
         self.uv = {k: A.uv(k) for k in A.cells}
         self.op = Openings(level, A.cells)
-        self.op.also_in(garage_windows(shapes))
+        self.op.also_in(*garage_windows(shapes))
         self.ground = pc.Ground(root, f"levels/{LEVEL_NAME}")
         self.roofed = Roofed(shapes)
         self.panels = solar_panels(level)

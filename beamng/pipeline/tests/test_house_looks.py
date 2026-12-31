@@ -200,3 +200,11 @@ def test_small_parts_go_first():
 def test_the_window_atlas_casts_no_shadow():
     m = {x["name"]: x for x in hl.materials()}
     assert not any(m[n].get("castShadows", True) for n in (hl.ATLAS, hl.LIT, hl.GRIME))
+
+
+def test_no_flower_box_before_a_garage_door():
+    op = hl.Openings.__new__(hl.Openings)
+    op.doors = np.array([(0, 0, 1.15)]), np.array([(0, -1.0, 0)]), np.array([(2.7, 2.3)])
+    tri = lambda x, y, z: [(x - .4, y, z), (x + .4, y, z), (x + .4, y, z + .2)]
+    V = np.array(tri(0, -.15, 1.0) + tri(0, -.15, 2.5) + tri(3, -.15, 1.0) + tri(0, -1.5, 1.0) + tri(0, .5, 1.0), float)
+    assert op.before_doors(V, np.arange(15).reshape(-1, 3)).tolist() == [True, False, False, False, False]
