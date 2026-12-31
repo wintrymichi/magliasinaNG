@@ -83,6 +83,7 @@ godot --headless --fixed-fps 120 --path godot/game --script res://tests/flat_tes
 godot --headless --fixed-fps 120 --path godot/game --script res://tests/drift_test.gd -- --part=gears  # gearbox, clutch, aids; --part=drift: the drift mode
 xvfb-run godot --fixed-fps 60 --path godot/game res://tests/driving_test.tscn -- --packages=<f>          # the keys of all that in the game
 godot --headless --fixed-fps 120 --path godot/game res://tests/damage_test.tscn                        # blows, no map; with xvfb-run --out=<folder> --stub=1: pictures
+xvfb-run godot --resolution 160x90 --path godot/game res://tests/first_blow_test.tscn                     # the first blow must not hold the picture; empty shader caches: see the file
 godot --headless --fixed-fps 120 --path godot/game res://tests/drive_test.tscn -- --packages=<f>     # drives by itself
 godot --headless --fixed-fps 60 --path godot/game res://tests/solids_test.tscn -- --packages=<f>     # tree, lamp, bin
 godot --headless --fixed-fps 60 --path godot/game res://tests/destruction_test.tscn -- --packages=<f> --spawn=magliaso_paese --what=house --kmh=70   # also rail, tree, light, sign, hedge, wall; --again=1: leaves and comes back; with a window --out=<folder>: pictures
