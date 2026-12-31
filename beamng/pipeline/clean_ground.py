@@ -48,7 +48,9 @@ SPIKE = 0.45
 CLIFF = 6.0            # m between the neighbours of a vertex (1.5 m apart): from here it is a rock face
 HEAP = 41              # squares (62 m): wider than a heap of earth
 HEAP_ALL, HEAP_END = 10.0, 26.0     # m from a buried roof
-HEAP_DEEP, HEAP_ROOF = 1.0, 30.0    # m of earth on a roof and m2 of roof under it that make one
+HEAP_DEEP, HEAP_ROOF = 1.0, 150.0   # m of earth on a roof and m2 of roof under it that make one (a small roof in a steep slope is a terrace)
+HEAP_WALLS = 0.1       # of the ground round it at the foot of a wall: more is a terraced garden
+HOLD = 8               # squares round the foot of a wall that keep a bank to it
 BANK = 0.6             # the ground beside a road falls no steeper to where the heap was
 ON_GROUND = 0.5        # m a plant's foot may be off the ground and still stand on it
 PASSES = 6
@@ -378,6 +380,7 @@ def block(S, job):
         if bad.any():
             q = np.flatnonzero(bad)
             press(H, [(i[q], j[q], w[q]) for i, j, w in cs], F[q] - EPS, low)
+    spikes(H, F0)                                            # single corners left up by the last passes
     a, b = r - r0, c - c0
     h, w = min(BLOCK, ter.n - r), min(BLOCK, ter.n - c)
     new, old = H[a:a + h, b:b + w], H0[a:a + h, b:b + w]
@@ -396,9 +399,11 @@ def block(S, job):
 def level_mounds(H, B, R, foot, sq):
     """Heaps of earth of the survey (a building site that is a building now) round the roofs B they buried (vertices): down to the ground without the
     heap (an opening wider than it: a slope stays), all of it within HEAP_ALL m of the roof, less and less to HEAP_END. A road, a track or a square (R) keeps
-    its bank, a wall its foot. H is lowered in place; the number of roofs."""
+    its bank, a wall its foot, with the ground round it. H is lowered in place; the number of roofs."""
     lab, k = ndi.label(ndi.binary_dilation(B, iterations=2))
-    half = HEAP // 2
+    half, n = HEAP // 2, 0
+    v, u = np.mgrid[-HOLD:HOLD + 1, -HOLD:HOLD + 1]
+    cone = -BANK * sq * np.hypot(v, u)
     out = np.array(H)
     pad = int(np.ceil(HEAP_END / sq)) + 1
     for a, b in ndi.find_objects(lab):
@@ -406,14 +411,20 @@ def level_mounds(H, B, R, foot, sq):
         u0, v0 = max(a0 - 2 * half, 0), max(b0 - 2 * half, 0)
         O = ndi.grey_opening(H[u0:a1 + 2 * half, v0:b1 + 2 * half], size=(HEAP, HEAP))[a0 - u0:a1 - u0, b0 - v0:b1 - v0]
         w = (slice(a0, a1), slice(b0, b1))
+        ring = ndi.binary_dilation(B[w], iterations=10) & ~ndi.binary_dilation(B[w], iterations=2)
+        if np.isfinite(foot[w][ring]).mean() > HEAP_WALLS:
+            continue
+        n += 1
         d = ndi.distance_transform_edt(~B[w]) * sq
         drop = (H[w] - O) * np.clip((HEAP_END - d) / (HEAP_END - HEAP_ALL), 0, 1)
         if R[w].any():
             drop = np.minimum(drop, BANK * np.maximum(ndi.distance_transform_edt(~R[w]) * sq - 1.5 * sq, 0))
-        new = np.maximum(H[w] - np.maximum(drop, 0), np.where(np.isfinite(foot[w]), foot[w], -np.inf))
+        hold = np.minimum(np.where(np.isfinite(foot[w]), foot[w], -1e6), H[w])
+        new = np.maximum(H[w] - np.maximum(drop, 0), ndi.grey_dilation(hold, structure=cone, mode="constant", cval=-1e6))
+        new = np.minimum(new, H[w])
         out[w] = np.minimum(out[w], new)
     H[:] = out
-    return k
+    return n
 
 
 def caps_of(L):
