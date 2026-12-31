@@ -2,7 +2,7 @@ extends Node
 ## Several pictures of one place in one run, to judge light and quality.
 ##   xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=magliaso --out=/tmp/shots \
 ##       --size=1280x720 --list="day;hour=20.8;hour=23;cam=100,280,-50,180,-5,60"
-## Each picture: name or hour=20.5 or option=index of Graphics, joined by "/" ; cam as in shots.gd, ball=x,y,z a mirror ball,
+## Each picture: name or hour=20.5 or option=index of Graphics, or a property of the daylight as env:glow_intensity=1, joined by "/" ; cam as in shots.gd, ball=x,y,z a mirror ball,
 ## debug=N a Viewport.DebugDraw view, debug=rt the traced occlusion alone, shift=x,y moves the origin. `car` goes back to the car's camera.
 
 
@@ -87,7 +87,7 @@ func _run() -> void:
 				if Graphics.OPTIONS.has(k):
 					Graphics.set_option(k, int(part.get_slice("=", 1)), false)
 				else:
-					g.daylight.set(k, str_to_var(part.get_slice("=", 1)))
+					g.daylight.set_indexed(k, str_to_var(part.get_slice("=", 1)))
 			else:
 				name = "%s_%s" % [Game.option("tag", "look"), part]
 		g.hud.visible = false

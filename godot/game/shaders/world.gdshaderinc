@@ -3,6 +3,7 @@
 // other for ever (docs/lezioni/godot.md).
 
 #include "res://shaders/fade.gdshaderinc"
+#include "res://shaders/surface.gdshaderinc"
 
 uniform vec4 tint : source_color = vec4(1.0);
 uniform sampler2D albedo_tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -34,12 +35,14 @@ instance uniform vec2 whole_span = vec2(0.0);
 varying vec4 vcol;
 varying flat vec3 change;              // how far the coarser level has come, how far this one has gone, last
 varying vec2 rel;
+varying vec2 place;                      // east and north in the scene
 
 void vertex() {
 	UV *= uv_scale;
 	// repeated things: this one may be too near or too far for this detail level (InstanceChunk.lod)
 	change = vec3(1.0, 0.0, max(last, INSTANCE_CUSTOM.w));
-	rel = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz - MAIN_CAM_INV_VIEW_MATRIX[3].xz;
+	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	rel = place - MAIN_CAM_INV_VIEW_MATRIX[3].xz;
 	if (INSTANCE_CUSTOM.x + INSTANCE_CUSTOM.y > 0.0) {
 		float d = distance(MODEL_MATRIX[3].xyz, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
 		vec2 span = INSTANCE_CUSTOM.xy * (INSTANCE_CUSTOM.z > 0.0 ? grass : detail);
@@ -86,5 +89,18 @@ void fragment() {
 	METALLIC = orm.b * metallic_k;
 	SPECULAR = 0.4;
 	if (lamps > 0.0 && glow.r > 0.0) EMISSION = glow * lamps * (1.0 - smoothstep(0.10, 0.25, orm.g)) * (0.35 + 2.5 * c.rgb);
-	if (has_normal) NORMAL_MAP = texture(normal_tex, UV).rgb;
+	vec3 flat_n = NORMAL;
+	if (has_normal) {
+		// what NORMAL_MAP does, written out: the wet road needs the normal
+		vec2 t = texture(normal_tex, UV).rg * 2.0 - 1.0;
+		NORMAL = normalize(TANGENT * t.x + BINORMAL * t.y + NORMAL * sqrt(max(0.0, 1.0 - dot(t, t))));
+	}
+#ifndef SCISSOR
+	if (wet > 0.0) {
+		vec3 al = ALBEDO, n = NORMAL;
+		float ro = ROUGHNESS, sp = SPECULAR;
+		make_wet(place, dot(flat_n, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz), flat_n, 1.0, al, ro, n, sp);
+		ALBEDO = al; ROUGHNESS = ro; NORMAL = n; SPECULAR = sp;
+	}
+#endif
 }

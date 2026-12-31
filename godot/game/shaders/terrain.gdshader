@@ -3,6 +3,7 @@ shader_type spatial;
 // textures. Only tile coordinates are used (0..384), never the scene's or the world's: see world_origin.gd.
 
 #include "res://shaders/fade.gdshaderinc"
+#include "res://shaders/surface.gdshaderinc"
 
 uniform bool both = false;                                       // the far view has this tile too: change over to it
 uniform sampler2D heights : filter_nearest, repeat_disable;      // 257 x 257, metres, row 0 = south
@@ -20,6 +21,7 @@ uniform vec4 step_edges = vec4(1.0);                             // the same of 
 global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disable;   // see occlusion_effect.gd
 
 varying vec2 rel;
+varying vec2 place;                      // east and north in the scene
 varying vec2 smp;                                                // samples from the south-west corner
 
 void vertex() {
@@ -46,7 +48,8 @@ void vertex() {
 	}
 	VERTEX = vec3(s.x * 1.5, h, -s.y * 1.5);
 	NORMAL = vec3(0.0, 1.0, 0.0);
-	rel = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz - MAIN_CAM_INV_VIEW_MATRIX[3].xz;
+	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	rel = place - MAIN_CAM_INV_VIEW_MATRIX[3].xz;
 }
 
 vec4 layer_colour(int l, vec2 uv, vec2 dx, vec2 dy) {
@@ -83,4 +86,10 @@ void fragment() {
 	vec2 n = texture(normals, (smp + 0.5) / 257.0).rg;
 	vec3 nn = vec3(n.x, sqrt(max(0.0, 1.0 - dot(n, n))), n.y);
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(nn, 0.0)).xyz);
+	if (wet > 0.0) {
+		vec3 al = ALBEDO, m = NORMAL;
+		float ro = ROUGHNESS, sp = SPECULAR;
+		make_wet(place, nn.y, NORMAL, 0.25, al, ro, m, sp);
+		ALBEDO = al; ROUGHNESS = ro; NORMAL = m; SPECULAR = sp;
+	}
 }

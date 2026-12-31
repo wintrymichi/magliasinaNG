@@ -85,6 +85,8 @@ func _ready() -> void:
 	add_child(hud)
 	menu = GameMenu.new()
 	add_child(menu)
+	add_child(Film.new(self))
+	add_child(TyreSmoke.new(car))
 	menu.jump.connect(func(place: Dictionary) -> void:
 		trial.stop()
 		jump_to(place, true))
@@ -180,7 +182,7 @@ func _on_graphics(key: String) -> void:
 			var reflections := Graphics.get_option("reflections") == Graphics.RAYS
 			if (ao or reflections) and not RayTracing.possible():
 				if Graphics.get_option(key) == (Graphics.AO_RAYS if key == "ao" else Graphics.RAYS):
-					hud.message("Questa scheda grafica non può usare il ray tracing.")
+					hud.message(RayTracing.why_not())
 				return
 			if (ao or reflections) and ray_tracing == null:
 				ray_tracing = RayTracing.new()
