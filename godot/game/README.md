@@ -21,7 +21,7 @@ godot --headless --path godot/game --export-release Windows <folder>/TicinoDrive
 
 It opens on the menu, over the car at the last place; with `--spawn` it goes straight to driving. Esc: menu with the places,
 the controls (each can be changed; kept in `user://controls.cfg`), picture, volumes and credits. F3: diagnostics. F11: full screen.
-V changes the car, T turns ABS, traction and stability control off, F is the drift mode, G the kind of gearbox (automatic, sequential, H lever), E and Q shift,
+Enter (cross down on a gamepad) starts the hill climb whose start one stands at, or starts it again. V changes the car, T turns ABS, traction and stability control off, F is the drift mode, G the kind of gearbox (automatic, sequential, H lever), E and Q shift,
 X is the clutch, 1 to 6, 9 (reverse) and 0 (neutral) are the lever, H is the horn. `--mute=1` and `--rumble=0`: no sound and no vibration (tests on a
 player's PC).
 
@@ -62,6 +62,12 @@ player's PC).
 | `ui/loading_screen.gd` | At the start and when a place is chosen, never while driving. The 3D picture is off meanwhile |
 | `ui/credits.gd` | The credits page. Godot's licence and the font's must stay in it: Godot's own boot picture is off |
 | `tools/make_logo.py`, `tools/make_contours.py` | Draw `ui/brand/` (sign, icon; height lines behind the loading screen) |
+| `race/races.json` | The hill climbs and rally stages, the very ones of BeamNG: made by `python -m shared.races` out of the missions in `beamng/`, never by hand |
+| `race/time_trial.gd` | One race: lights, clock (it counts physics steps), gates, splits, back to the last checkpoint for 5 s, the starts one drives past |
+| `race/race_book.gd` | Which races can be driven with the zones installed, medals, the five best runs of each (`user://races/times.json`) |
+| `race/race_ghost.gd`, `shaders/ghost.gdshader` | The best run again as a see-through car, kept in `user://races/<id>.ghost`, ten places a second |
+| `race/race_gate.gd` | Arch of start and finish, flags of a checkpoint; they look for the walls beside the road and collide with nothing |
+| `race/race_panel.gd`, `race/race_draw.gd`, `race/race_page.gd` | Clock, gap, climb and next bend while driving; the result; the page in the menu |
 | `tools/build_pack.gd` | Exported zone to Godot resources and `.pck`; stops at a material without a licence or from BeamNG |
 | `tools/make_synth.py` | A small made-up zone, to work without the map |
 
@@ -89,4 +95,7 @@ xvfb-run godot --path godot/game res://tests/cars_test.tscn -- --packages=<f> --
 xvfb-run godot --path godot/game res://tests/start_test.tscn -- --packages=<f> --out=<folder>        # start, menu, a place, with pictures
 xvfb-run godot --path godot/game res://tests/shots.tscn -- --packages=<f> --spawn=magliaso --tag=x   # pictures
 xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=magliaso "--list=day;hour=20.7/evening;hour=23/night"
+godot --headless --fixed-fps 120 --path godot/game res://tests/race_test.tscn -- --packages=<f> --race=105 --times=<empty folder> --runs=2 --recover=1   # a car drives a race
+xvfb-run godot --path godot/game --fixed-fps 30 res://tests/race_look.tscn -- --packages=<f> --race=101 --times=<folder> --menu=1 --at=280,1650      # its pictures
+xvfb-run godot --path godot/game res://tests/race_spot.tscn -- --packages=<f> --race=001 --at=1253 --times=<folder> --out=<folder>   # what is in the way there
 ```
