@@ -4071,3 +4071,5 @@ What went wrong on the way:
   (problemi_noti 48, 49): compare tiles in the hills too, not only the ones nearest to the pictures.
 - A whole build of ti_1_0 takes 8 h 10 (stages 1 h, `pavements` alone 1.5-2.5 h), not 5.5 h: add up the `[finish ...: s]` lines of the last logs before giving a time.
 - `level_check` of the new zone: two collision shapes of roads over 65,535 vertices (road_m3_+21_+03, +22_+03); `swap_buildings` and the slices split them.
+- Two slices of 86 failed at the upload (2026-12-31): GitHub had deleted the old zip, but its answer was cut ("unexpected end of JSON input"), so every new try got 404 and the job gave up
+  with the zip missing from the draft. A 404 to a DELETE now counts as done. After such a failure the zone's slice must be made again before a base or a publish.

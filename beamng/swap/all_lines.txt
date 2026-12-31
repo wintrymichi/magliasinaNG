@@ -13,7 +13,7 @@ ti_0_9 steps=lines_orto,one_tree,trees_off_houses,dirt_roads
 ti_0_m1 steps=morcote,shore,zebra_photo,mouth_ramps,lines_orto,one_tree,trees_off_houses,dirt_roads
 ti_0_m2 steps=lines_orto,one_tree,trees_off_houses,dirt_roads
 ti_0_m3 steps=lines_orto,one_tree,trees_off_houses,dirt_roads
-ti_1_0 steps=lugano,lugano_riva,lugano_casino,licei_lugano,piazza_dante,via_nassa,pensilina,lugano_tre,ospedale_civico,trevano,cinestar,gandria,rampe_lugano,san_salvatore,paradiso,shore,zebra_photo,citta,under_decks,lugano_corsie,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads redo=lugano_riforma,lugano_vela,lugano_manzoni
+ti_1_0 steps=lines_orto
 ti_1_1 steps=zebra_photo,lines_orto,one_tree,trees_off_houses,dirt_roads
 ti_1_2 steps=aree_a2,zebra_photo,citta,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads
 ti_1_3 steps=bellinzona_centro,icec,castelli_bellinzona,aree_a2,zebra_photo,citta,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads
