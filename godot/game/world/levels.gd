@@ -23,6 +23,7 @@ var _at := 0
 var _near := 0                           # wanted and not there, near the car, seen in the round so far
 var missing := 0                         ## the same for the last whole round
 var rounds := 0
+var _counts := false                     # a whole round has been looked at since again()
 static var off := Game.option("levels") == "all"      # tests: everything is there, as before
 
 
@@ -95,7 +96,9 @@ func step(world: TicinoWorld, most: int) -> int:
 	var left := A_FRAME * (8 if standing else 1)
 	while left > 0 and Time.get_ticks_usec() - t0 < (4000 if world.budget_ms > TicinoWorld.ADD_BUDGET_MS else 400):
 		if _tiles.is_empty():
-			missing = _near
+			if _counts:
+				missing = _near
+			_counts = true
 			_near = 0
 			rounds += 1
 			for k: String in world.loaded:
@@ -177,6 +180,7 @@ func again() -> void:
 	_tiles.clear()
 	_near = 0
 	missing = 1 << 20
+	_counts = false
 
 
 func finish() -> void:
