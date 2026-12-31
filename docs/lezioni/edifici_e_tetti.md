@@ -112,3 +112,11 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   traffic from v3.3 to v3.5. Look for the road in the step's report ("blocked") after adding something on the asphalt.
 - ai_graph run again on the released v3.5 changes about 90 roads all over the map: for one local change edit the AI roads in
   the step itself, do not rerun it.
+
+
+## Tones from the open photos (street_survey, 2026-12-30)
+
+- A colour read off a photo is the wall times the light. street_survey.py divides by the asphalt of the same photo (a
+  neutral grey of known brightness) and keeps the commonest colour of the plaster, not the mean (windows, shade). The
+  pose must be fitted to the scene first: with the services' own poses, metres off, the colours had to be thrown away
+  (mly_facades.py, 2026-12-21).

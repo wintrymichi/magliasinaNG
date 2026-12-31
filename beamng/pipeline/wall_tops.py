@@ -13,7 +13,7 @@ import json, os, sys, time
 import numpy as np
 from scipy.spatial import cKDTree
 import bng
-from config import LEVEL_NAME, PROJECT, WORK
+from config import LEVEL_NAME, WORK
 from level_shapes import LevelShapes, moved, on_faces, texture_goes_on, write_files
 
 EPS = 0.45             # m: a straight piece leaves the measured line by about this at most
@@ -68,10 +68,9 @@ def along(xy):
 def runs_of(zi, L):
     """The walls as they stand: stations (n, 2), the direction away from the road (n, 2), the heights of foot and top."""
     import walls
-    f = next((p for p in (os.path.join(d, "roadside_walls.json") for d in (WORK, os.path.join(PROJECT, "dati")))
-              if os.path.exists(p)), None)
+    f = os.path.join(WORK, "roadside_walls.json")               # of the build (roadside_walls.py)
     S = [s for s in L.shapes if s.group == "walls" and "/rwalls_" in s.file]
-    if f is None or not S:
+    if not os.path.exists(f) or not S:
         return [], S
     P, C = [], []
     for s in S:

@@ -2,7 +2,7 @@
 in mezzo": the lamp at 287, -892 stood inside the right edge line of the Cantonale, and the AI traffic hit it and the one
 at 459, -964 in the 2026-12-18 tests).
 
-The lamps measured in the street panoramas (dati/lamps.json) are placed at the foot the photos gave, never tested
+Up to v3.8 the lamps along the Cantonale were placed one by one, never tested
 against the carriageway mesh; on the narrow Cantonale the mesh is wider than the old survey line, so 17 of them (and a
 hydrant, two benches, a wooden pole) stood with their foot on mp_road_* faces in v3.1.2. Other steps that add game models
 can do the same.

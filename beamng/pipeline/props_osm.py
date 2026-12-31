@@ -1,6 +1,4 @@
-"""Signs and street furniture of the network from OpenStreetMap (v2.1), beyond the Strada Cantonale
-Magliaso - Pura, whose objects are measured in the panoramas (props.py, carried over in the cloud
-build by carryover.py).
+"""Signs and street furniture of the network from OpenStreetMap (v2.1).
 
 Only objects that OSM records at a place are built, and only with models the level already uses:
 - STOP (highway=stop) and give-way (highway=give_way) signs: the Swiss signals 3.01 and 3.02 on a grey
@@ -23,10 +21,9 @@ Only objects that OSM records at a place are built, and only with models the lev
   dati/street_fountains.json); the small ones (drinking water, bubblers) a stone bowl at the foot of the pillar;
   none where several photos see the place and no fountain.
 Nothing is placed on the Italian side (outside the land of the cadastral survey), on a carriageway,
-inside a building or a wall, in the middle of a road of the network (blocked, build_level.stage_props)
-or within CORRIDOR m of the panorama route; a sign that does not find free ground beside the road
+inside a building or a wall, nor in the middle of a road of the network (blocked, build_level.stage_props); a sign that does not find free ground beside the road
 within 1.5 m is left out.
-    build(level_dir, scene, ground, on_carriageway, blocked, corridor_line) -> counts
+    build(level_dir, scene, ground, on_carriageway, blocked) -> counts
 """
 import math, os
 import numpy as np
@@ -40,7 +37,6 @@ LIGHT = "/levels/italy/art/shapes/buildings/italy_light_single.dae"      # arm a
 BENCH = "/levels/east_coast_usa/art/shapes/clutter/clutter_city_bench_wood.dae"
 BIN = "/levels/italy/art/shapes/buildings/italy_clutter_metal_bin.DAE"
 HYDRANT = "/levels/italy/art/shapes/buildings/italy_clutter_fire_hydrant.DAE"
-CORRIDOR = 60.0
 PHOTO_OBJECTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati", "street_objects.json")
 PHOTO_KINDS = {"bench": "bench", "trash_can": "waste_basket", "hydrant": "hydrant", "junction_box": "junction_box"}
 PHOTO_NEAR = 3.0          # m: furniture of OSM of the same kind this near is the one the photos show
@@ -340,9 +336,9 @@ def approach(way_nodes, way_xy, k, branches, direction):
     return step(1 if j > k else -1)
 
 
-def build(level_dir, scene, ground, on_carriageway, blocked, corridor_line):
+def build(level_dir, scene, ground, on_carriageway, blocked):
     """ground(x, y) -> z of the surface (road or terrain); on_carriageway(x, y) -> bool array;
-    blocked(x, y) -> bool array (building, wall, middle of a road); corridor_line: the panorama route."""
+    blocked(x, y) -> bool array (building, wall, middle of a road)."""
     if not osm.available():
         print("no OSM data (download_osm.py): no signs and furniture from OSM")
         return {}
@@ -359,7 +355,6 @@ def build(level_dir, scene, ground, on_carriageway, blocked, corridor_line):
         for k, nd in enumerate(w["nodes"]):
             node_ways.setdefault(nd, []).append((wi, k))
     wtree = shapely.STRtree([w["line"] for w in walk])
-    near_route = lambda x, y: corridor_line is not None and corridor_line.distance(shapely.Point(x, y)) < CORRIDOR
     import area
     import pickle
     from config import WORK
@@ -415,7 +410,7 @@ def build(level_dir, scene, ground, on_carriageway, blocked, corridor_line):
         if kind not in ("stop", "give_way", "street_lamp", "bench", "waste_basket", "bus_stop"):
             continue
         x, y = n["x"], n["y"]
-        if near_route(x, y) or not inside(x, y) or not swiss(x, y):
+        if not inside(x, y) or not swiss(x, y):
             continue
         if kind in ("stop", "give_way"):
             placed = False
@@ -496,7 +491,7 @@ def build(level_dir, scene, ground, on_carriageway, blocked, corridor_line):
     for o in photo:
         kind = PHOTO_KINDS.get(o["cls"])
         x, y = float(o["x"]), float(o["y"])
-        if kind is None or near_route(x, y) or not inside(x, y) or not swiss(x, y):
+        if kind is None or not inside(x, y) or not swiss(x, y):
             continue
         if any(k == kind and (px - x) ** 2 + (py - y) ** 2 < PHOTO_NEAR ** 2 for px, py, k, _ in placed_list):
             continue

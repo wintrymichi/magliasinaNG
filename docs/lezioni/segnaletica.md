@@ -79,3 +79,10 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - A step that reads the coordinates of one junction must do nothing without roads, and must not fail on a small level.
 - The middle edge of a triangle runs along a strip, except in the sliver at the end of a dash (0.05 m of 0.53 m): that sliver
   went to the side road and drew its line 4 m on into the main road. A short dash has the way of its corners together.
+
+
+## The Cantonale like every other road (2026-12-30)
+
+- Lamps, poles, plates, furniture and paint of Magliaso - Pura were placed one by one from measured files, and six steps
+  left that road out of their rule. Now no step has an exception for it (lamps, poles, signs_net, markings_rules,
+  props_osm). When data of one road go, look for the steps that skip the road because the data were there.
