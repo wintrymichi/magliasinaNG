@@ -2,3 +2,5 @@
 magliaso_pura_v3.7_nightly
 2026-12-29T01:32:56Z the game's own trees, textures as DDS (run 52422199764)
 magliaso_pura_v3.7_nightly
+2026-12-31T01:49:37Z road lines from the aerial photo, traffic cars (run 52867247360)
+magliaso_pura_v3.8_nightly
