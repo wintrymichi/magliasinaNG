@@ -249,9 +249,9 @@ class Openings:
     def slabs(self, X):
         """Which points belong to a balcony slab."""
         hit = np.zeros(len(X), bool)
-        if self.bal_tree is not None and len(X):
+        if self.slab_tree is not None and len(X):
             m, n, L, D = self.bal_box
-            _, near = self.bal_tree.query(X[:, :2], k=min(8, len(m)))
+            _, near = self.slab_tree.query(X * (1, 1, 3), k=min(10, len(m)))        # (the floors lie over each other)
             for j in np.reshape(near, (len(X), -1)).T:
                 d = X - m[j]
                 hit |= ((np.abs(d[:, 0] * -n[j, 1] + d[:, 1] * n[j, 0]) < L[j] / 2 + 0.05) & (np.abs((d * n[j]).sum(1)) < D[j] / 2 + 0.05)
@@ -260,10 +260,15 @@ class Openings:
 
     def _balconies(self, B):
         """self.bal: (middle of the lower side, outward direction, length, depth) of the balcony slabs."""
-        self.bal = []
+        self.bal, slab = [], []
         walls = cKDTree(self.P) if len(self.P) else None
         for q in B if walls is not None else ():
             c = q.mean(0)
+            f = q[np.argsort(np.linalg.norm(q - q[0], axis=1))]
+            a, b = f[1] - f[0], f[2] - f[0]                                  # the two sides of the rectangle
+            la, lb = np.linalg.norm(a), np.linalg.norm(b)
+            if len(q) == 4 and 0.45 < la < 3.0 and lb > 0.8:
+                slab.append((c, a / la, lb, la))
             d, i = walls.query(c + [0, 0, 1.2], k=min(4, len(self.P)))
             i = np.atleast_1d(i)[np.atleast_1d(d) < 3.5]
             for j in i:
@@ -274,7 +279,8 @@ class Openings:
                 if abs(back) < 0.35 and L > 0.8 and 0.45 < D < 3.0 and abs(L * D - 2 * np.linalg.norm(np.cross(q[1] - q[0], q[2] - q[0])) / 2) < 0.3 * L * D:
                     self.bal.append((c, n, float(L), float(D)))
                     break
-        self.bal_box = [np.array(v) for v in zip(*self.bal)] if self.bal else None
+        self.bal_box = [np.array(v) for v in zip(*slab)] if slab else None         # every slab, on a wall of the list or not
+        self.slab_tree = cKDTree(self.bal_box[0] * (1, 1, 3)) if slab else None
         self.bal_tree = cKDTree([b[0][:2] for b in self.bal]) if self.bal else None
 
     def on(self, poly):
@@ -800,7 +806,7 @@ def shape_work(job):
                 others.append(P[T[sel]].mean(1))
             elif i >= 0 and mats[i].startswith("bld_landmark"):
                 sacred.append(P[T[sel]].mean(1))
-    tiles, todo, stacks = {}, [], []
+    tiles, todo, stacks, plates = {}, [], [], []
     house = {}
     if W:
         W, WN, at = np.concatenate(W), np.concatenate(WN), np.concatenate(at)
@@ -818,6 +824,8 @@ def shape_work(job):
             h = lab[rows[0]]
             t = W[rows]
             hull = shapely.MultiPoint(t.reshape(-1, 3)[:, :2]).convex_hull
+            if np.ptp(t[:, :, 2]) < 0.6 and not X.leave(hull):
+                plates.append(at[rows])                          # a balcony slab of the survey: a body of its own, with a tone of its own
             if hull.area < 4.0:
                 house[h] = "trowel"
                 if 0.08 < hull.area < 1.2 and np.ptp(t[:, :, 2]) > 0.5:
@@ -883,7 +891,7 @@ def shape_work(job):
             of_house.setdefault(k, []).append((j, h))
     for k, (m, (V, N, UV, C, T, M)) in enumerate(G):
         P = V.astype(float) + pos
-        M0 = M.copy()
+        M0, T0 = M.copy(), T
         for i, x in enumerate(mats):
             if x in SAME and (M0 == i).any():
                 keep = X.left_at(P[T[M0 == i]].mean(1)) if X.some_left else False
@@ -924,11 +932,20 @@ def shape_work(job):
             if X.some_left and pl.any():
                 pl[np.flatnonzero(pl)[X.left_at(P[pl])]] = False
             C[pl, :3] = np.round(calm(C[pl, :3] / 255.0) * 255).astype(np.uint8)
+            j = np.concatenate([np.zeros(0, int)] + [a[a[:, 0] == k, 1] for a in plates])
+            cement(C, np.unique(T0[j[np.isin(M0[j], [i for i, x in enumerate(mats) if x == "bld_plaster"])]]))
         off = X.op.leaves(P, T) & np.array([i >= 0 and mats[i].startswith("bld_openings") for i in M0], bool)
         if off.any() and not off.all():
             T, M = T[~off], M[~off]
         put_back(m, T, M, C, UV)
     return cdae.encode_raw(d), tiles, rep
+
+
+def cement(C, v):
+    """The vertices v of a slab in the grey of cement, a little of their tone left."""
+    if len(v):
+        grey = C[v, :3].mean(1, keepdims=True)
+        C[v, :3] = np.round(grey * np.array([1.0, 0.985, 0.95]) * 0.80 + C[v, :3] * 0.17).astype(np.uint8)
 
 
 def dress_work(job):
@@ -946,9 +963,7 @@ def dress_work(job):
                     v = v[~X.left_at(V[v] + pos)]
                 C[v, :3] = np.round(calm(C[v, :3] / 255.0) * 255).astype(np.uint8)
                 v = v[X.op.slabs(V[v].astype(float) + pos)]                # balconies of cement, not of a tone their house does not have
-                if len(v):
-                    grey = C[v, :3].mean(1, keepdims=True)
-                    C[v, :3] = np.round(grey * np.array([1.0, 0.985, 0.95]) * 0.80 + C[v, :3] * 0.17).astype(np.uint8)
+                cement(C, v)
         off = X.op.leaves(V.astype(float) + pos, T)
         if off.any() and not off.all():
             T, M = T[~off], M[~off]

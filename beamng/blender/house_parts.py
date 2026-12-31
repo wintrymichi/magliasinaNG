@@ -230,7 +230,7 @@ def head_rings(p):
 @part
 def stack(p):
     """A chimney stack for the houses that have none: 1 x 1 x 1 m (scaled), z = 0 its foot under the roof, with its collar."""
-    p.box("wall", -.5, .5, -.5, .5, 0, 1, skip=((2, -1),))
+    p.box("wall", -.5, .5, -.5, .5, 0, .94, skip=((2, -1), (2, 1)))
     p.box("wall", -.58, .58, -.58, .58, .93, 1.0, skip=())
 
 
@@ -288,7 +288,7 @@ def skylight(p):
     """A roof window: lies on the slope (x along the eave, y up the slope, z out of the roof), origin its middle."""
     w, h = .40, .60
     for x0, x1, y0, y1 in ((-w - .08, -w, -h - .08, h + .08), (w, w + .08, -h - .08, h + .08), (-w, w, -h - .08, -h), (-w, w, h, h + .08)):
-        p.box("metal", x0, x1, y0, y1, -.02, .09, skip=DOWN + (((1, 1), (1, -1)) if x1 - x0 < .2 else ((0, 1), (0, -1))) + (
+        p.box("metal", x0, x1, y0, y1, -.02, .09, skip=DOWN + (() if x1 - x0 < .2 else ((0, 1), (0, -1))) + (
             ((0, -1),) if x0 == w else ((0, 1),) if x1 == -w else ((1, -1),) if y0 == h else ((1, 1),) if y1 == -h else ()))
     p.sheet("glass", [(-w, -h, .06), (w, -h, .06), (w, h, .06), (-w, h, .06)])
 

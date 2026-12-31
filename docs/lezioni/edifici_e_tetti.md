@@ -289,5 +289,10 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
   as its shutters (2.3 m), so only the height tells it from a garage. facades.py itself still draws both.
 - A string course through windows of another height leaves scraps of moulding: only walls where 80 % of it is free get one.
 - Balconies of case_auto overlap each other: brackets and awnings keep a distance from those already there.
+- Pink balcony slabs on green houses: slabs of the survey are bodies of their own in the building shapes and got a tone of their own;
+  the ones of case_auto lie beside them. Both are cement grey now (`cement`).
+- Cost on ti_1_5: 1.21 million triangles in buildings/house_looks (0.42 before the parts), 166 MB of .cdae (46 MB zipped before the
+  parts were made plainer), 55 s for the step. Lugano (ti_1_0) took 250 s and 5.2 million triangles with the first, heavier parts.
+- With MAGLIASO_ZONE set in the shell two tests that expect the Malcantone fail (test_finish_guard, test_mendrisio_fixes): run pytest without it.
 - One index into a flat box (`box[0]` for `box[:2]`) painted plaster on every dormer window: look at each kind of part from close by
   (a camera per kind, set from the placed parts) before looking at a street.
