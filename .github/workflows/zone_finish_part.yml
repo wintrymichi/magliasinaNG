@@ -11,6 +11,8 @@
 # time of the job is up it keeps the build for the next part; with none left it packages the zone.
 # The jobs of the public repository have 4 cores, 16 GB of RAM and 145 GB of disk (100 GB used at most: the preinstalled
 # SDKs stay, deleting them took 1 to 2 minutes a job).
+# The zone "magliaso_pura" is the Malcantone level itself (malcantone_build.yml): no zone file, the OpenStreetMap extract of
+# beamng/dati, its own draft release.
 name: ticino zone finish, one part
 
 on:
@@ -45,7 +47,7 @@ jobs:
       MAGLIASO_BEAMNG_USER: ${{ github.workspace }}/../bm/beamng_user
       MAGLIASO_BEAMNG_GAME: /nonexistent
       MAGLIASO_REFERENCE_ZIP: ${{ github.workspace }}/../bm/dist/magliaso_pura_v1.1.zip
-      MAGLIASO_ZONE: ${{ github.workspace }}/beamng/ticino/zones/ti/${{ inputs.zone }}.json
+      MAGLIASO_ZONE: ${{ inputs.zone != 'magliaso_pura' && format('{0}/beamng/ticino/zones/ti/{1}.json', github.workspace, inputs.zone) || '' }}
       PYTHONHASHSEED: "0"
       TILE_WORKERS: "4"                   # tilepool.py: the tiles of a step in forked workers, the runner has 4 cores
       STAGES: ${{ inputs.part == '1' && inputs.from_run == '' }}
@@ -68,6 +70,11 @@ jobs:
       - name: Release the zones go to
         run: |
           ZT=$(grep -v '^\s*#' beamng/ticino/zones_release.txt | awk 'NF {print $1; exit}')
+          if [ "$Z" = magliaso_pura ]; then
+            ZT=malcantone-open-data
+            echo "MAGLIASO_OSM_PINNED=1" >> "$GITHUB_ENV"
+            echo "MAGLIASO_STEP_BACK=1" >> "$GITHUB_ENV"      # as a zone: a failed step puts the level back, zips under 2 GiB
+          fi
           echo "ZT=$ZT" >> "$GITHUB_ENV"
 
       - uses: actions/setup-python@v5
@@ -83,7 +90,7 @@ jobs:
           mkdir -p "$MAGLIASO_ROOT/logs" "$MAGLIASO_ROOT/dist"
           # the neutral textures
           gh release download v1.1 --pattern magliaso_pura_v1.1.zip --dir "$MAGLIASO_ROOT/dist"
-          cat "$MAGLIASO_ZONE"
+          if [ -n "$MAGLIASO_ZONE" ]; then cat "$MAGLIASO_ZONE"; fi
 
       # ------------------------------------------------------------------------------------------------- the stages
       - name: Downloads of a run that failed
@@ -113,7 +120,7 @@ jobs:
           echo "MAGLIASO_AV_GPKG=$(ls "$RUNNER_TEMP"/av/*/*.gpkg | paste -sd:)" >> "$GITHUB_ENV"
 
       - name: OpenStreetMap extracts of the run (zone_build.yml, job shared)
-        if: env.STAGES == 'true'
+        if: env.STAGES == 'true' && inputs.zone != 'magliaso_pura'
         uses: actions/download-artifact@v4
         with:
           name: shared-osm
@@ -128,7 +135,7 @@ jobs:
           {
           python prepare_work.py
           python side_by_side.py "download_swisstopo.py build_rasters.py extract_buildings.py" download_worldcover.py \
-            download_av.py download_tlm.py download_gwr.py download_osm.py
+            download_av.py download_tlm.py download_gwr.py $([ "$Z" = magliaso_pura ] || echo download_osm.py)
           du -sh "$MAGLIASO_ROOT/data"/* || true
           } 2>&1 | tee "$MAGLIASO_ROOT/logs/1_download.log"
 

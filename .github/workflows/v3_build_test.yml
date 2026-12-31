@@ -3,24 +3,21 @@
 # Uploaded as artifacts of the run: "v3-build-test" (the zip to test in the game, the reports, the check results, the
 # build log) and "v3-dev" (the intermediate rasters and tables the v3 work is developed and checked on outside
 # Actions: trees, land cover, terrain heights and layers, orthophoto, WorldCover, the forest of the level). The
-# downloads are cached between runs. Nothing is published.
+# downloads are cached between runs. Nothing is published as a release.
 #
-# It runs when beamng/verifica/v3_build_stamp.txt changes on one of the branches below, or on demand. The zip and the
-# reports go to the DRAFT release malcantone-open-data too (the cloud cannot fetch artifacts of a run).
+# It runs when this file changes on the v3 branch (bump the build stamp below to rebuild) or on demand.
+# build stamp: 6
 name: v3 build test
 
 on:
   workflow_dispatch:
   push:
-    branches: [claude/project-thread-z0snz2, claude/project-thread-sv1kxz]
-    paths: [beamng/verifica/v3_build_stamp.txt]
+    branches: [claude/project-thread-z0snz2]
+    paths: [.github/workflows/v3_build_test.yml]
 
 concurrency:
   group: v3-build-test-${{ github.ref }}
   cancel-in-progress: true
-
-permissions:
-  contents: write
 
 jobs:
   v3-build:
@@ -36,6 +33,7 @@ jobs:
       MAGLIASO_DATASET: ${{ github.workspace }}
       MAGLIASO_BEAMNG_USER: ${{ github.workspace }}/../bm/beamng_user
       MAGLIASO_BEAMNG_GAME: /nonexistent
+      MAGLIASO_NO_PHOTO_TEXTURES: "1"
       MAGLIASO_REFERENCE_ZIP: ${{ github.workspace }}/../bm/dist/magliaso_pura_v1.1.zip
       MAGLIASO_OSM_PINNED: "1"
       PYTHONHASHSEED: "0"
@@ -128,15 +126,6 @@ jobs:
         run: |
           O="$GITHUB_WORKSPACE/out"
           python doubles.py "$O/magliaso_pura_v3.0.zip" "$O/doubles.json" || true
-
-      - name: Draft release (not public)
-        run: |
-          T=malcantone-open-data
-          gh release view "$T" >/dev/null 2>&1 || \
-            gh release create "$T" --draft --target "$GITHUB_SHA" --title "Malcantone level from open data (draft, not a release)" \
-              --notes "Test build of branch $GITHUB_REF_NAME. Not a release."
-          (cd out && zip -qr reports.zip . -x '*.zip')
-          gh release upload "$T" out/*.zip --clobber
 
       - name: Development data
         run: |

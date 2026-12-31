@@ -1314,7 +1314,7 @@ def run_step(root, name, mod, fn, kw, reg=None):
     any step failed: the build then stops, and its level can go on from there with a fixed step (zone_finish_part.yml keeps
     it: ti_0_0 lost 97 minutes of finishing steps to a fault of steep_skin, 2026-12-23). reg: the record of the steps,
     the failed one taken out of it again."""
-    if not ZONE:
+    if not ZONE and os.environ.get("MAGLIASO_STEP_BACK") != "1":        # malcantone_build.yml asks for it too
         return run_one(root, name, mod, fn, kw)
     before = Before()
     try:

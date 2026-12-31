@@ -258,3 +258,13 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   .dds then (PIL opens BC4, BC5 and BC7).
 - Not seen in the game yet: the gain at the first drive must be measured with `temp/levels/magliaso_pura` moved aside.
 - Running the whole pytest in one process beside other heavy jobs ran into my 500 s limit; `-n 4` (pytest-xdist) takes 160 s.
+
+## The whole Malcantone level from scratch again (malcantone_build.yml, 2026-12-31)
+
+- v3_build_test.yml (last run in October) and nightly_build.yml (12 December) no longer build today's level: no meshoptimizer and
+  libigl, no fonts, everything in one job of 6 h at most, and the cadastre from geodienste.ch, which refuses the runners.
+  Since then the level was only patched. malcantone_build.yml uses the jobs of the zone builds with the zone name
+  `magliaso_pura`: several jobs, the cadastre from the draft catasto-ticino, a failed step can go on with
+  "[malcantone finish <run id>]" for 2 days. It starts with a line in beamng/verifica/malcantone_stamp.txt.
+- An empty environment variable is not an unset one: MAGLIASO_OSM_PINNED='' for the zones would have switched off the
+  `setdefault` of build_level.py. Variables for one case only go to $GITHUB_ENV in a step.
