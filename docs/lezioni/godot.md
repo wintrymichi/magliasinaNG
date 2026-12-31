@@ -158,6 +158,28 @@
   the recorded test crackles. Look at `get_skips()`. With a sound card 50 ms ahead should do; not yet heard on the PC.
 - Since the shaders are compiled before the map loads, menu_test and around_test never go on with `--headless`: run them with
   `xvfb-run` (30.12.2026).
+- Drifting (30.12.2026): turning the aids off is not enough for who drives with keys. The test's clumsy player (keys all or
+  nothing, 0.2 s late) spun the Sportiva at once. What holds the slide in the drift mode: the front wheels follow the way
+  the rear axle goes (0.8 of the angle: with 0.95 the slide ends by itself) and answer how fast the angle grows.
+- The automatic gearbox ruined every drift: it shifted down during the handbrake and up on the spinning wheels. In the
+  drift mode it goes by the car's speed, keeps the gear while the car slides and does not go below second.
+- Clutch pedal on a key: let go at a fixed pace it stalled the Rally 4x4 even with gas (four wheels with full grip). With some
+  gas the clutch now waits for the revs. The idle control of the automatic (0.9 Nm per rpm) never lets an engine stall:
+  with a pedal it has 50 Nm at most.
+- Letting firing-order's engine stop (`hold(0, 0, true)`) makes a blow of up to 0.98 in its last turns: it is faded out.
+- `car.speed` is of the last physics step: after setting `linear_velocity` in a test, wait two steps before reading it.
+- Damage (30.12.2026): the body bends in the shader and not in the mesh, so a blow costs 0.5 ms and 0.1 ms a frame while the
+  cage swings (measured in the cloud), with any model. `BaseMaterial3D.get_shader_rid` is not open to scripts, so a standard
+  material cannot be extended: `CarCage.bend` copies its values to our own shader. A value it does not copy is lost.
+- An `ImageTexture3D` that was never made is 1 wide, not 0: the test for 0 never made ours, and the car looked crumpled.
+- Particles that are not born yet have the scale 0; with `BILLBOARD_PARTICLES` they are drawn at full size, black, unless the
+  material has `billboard_keep_scale`.
+- The contact impulses of one wall add up to more than the car's change of speed: damage goes by the change of speed.
+- **The first hard blow held the picture** (57 ms on the main PC, 31.12.2026; 3.6 s in the cloud with empty shader caches, the second
+  blow nothing). Splinters, steam and the cracked windscreen were materials made at that moment. Making them earlier was not
+  enough, and drawing them in `ShaderWarmup` changed nothing: its small picture has other effects on, and the card's program
+  depends on those and on what the mesh stores for each point. Now `CarDamage.draw_ahead` draws them, tiny, in the first
+  20 pictures of the real scene, the cracks on the windscreen's own mesh: 0.18 s against 0.17 s for the later blows.
 - firing-order has a level control like a recorder's: do not make its volume follow the revs a second time.
 - Wikimedia Commons answers 429 after a few quick downloads: `fetch.py` waits 25 s between files and respects Retry-After.
 - Every loop file has 0.1 s of its end before its start, and Godot loops from there (`loop_offset`), away from the unsettled first
@@ -194,6 +216,8 @@
   - The engine's SSAO picture cannot be replaced: the engine draws it after PRE_OPAQUE. Ours goes to the shaders as a global texture (`rt_ao`).
   - Giving a `Texture2DRD` another texture inside a render callback breaks the materials of that frame ("Uniforms supplied for set"): make a
     new `Texture2DRD` and keep the old one for some frames.
+  - On `WorldOrigin.shifted` the camera has not moved yet: choosing what is near in that moment leaves out everything. Choose in the next
+    `_process`. `shift=x,y` in `tests/look.tscn` takes the first picture after a shift: it is the same as before it.
   - Time limit a frame: one limit over the walk through the tiles and the copying of meshes left nothing for the copying on a slow CPU, and
     the nearest house could come last. Now the walk runs every 0.35 s, the copying every frame, nearest first.
 - Forks of Godot with NVIDIA's path tracer (NVIDIA-RTX/godot, bailaiOWO/rtx-godot, Phreakyx/godot), read on 2026-12-30, not tried: full
@@ -224,6 +248,15 @@
 - Under the video the map loads in steps of 3 ms a frame (`world.gentle`): longest frame 91 ms without a graphics card, and
   Airolo (one tile) was loaded before the 5 s were over.
 
+## The car page of the menu (ui/cars_page.gd)
+
+- The preview is the car in the scene, not a SubViewport: no second copy of the body to keep equal, and the light is the
+  real one. The camera is shifted with `h_offset` and `v_offset`; `ChaseCamera.follow` must put both back to 0.
+- `albedo_color` is sRGB, so the car paints look dark as flat swatches: the swatches are lightened to match the car in the sun.
+- A test must not take or change the car the player chose: `Game` reads and saves it only when it is the current scene.
+- `/root/Driving` (gearbox, assists) belongs to the physics part; without it the menu has no such page, and
+  `cars_test` puts a stand-in there.
+
 ### Trying the exported game in the cloud as a player gets it
 - `godot --main-pack TicinoDrive.exe --script <absolute path>.gd -- --packages=<folder with the packs>` runs the Windows export on Linux:
   it shows what the export left out. The engine library is only for Windows there, so "bin/engine_sim is not there" is right.
@@ -239,13 +272,258 @@
   which files arrive must run several times: 6 of 6 passed after the fix.
 - "1 tile without houses" was the test's mistake: a lone hut that the coarser levels leave out is drawn only with the real tile.
 
-### Open: four starts of `far_test` in a row that did not load (30.12.2026)
-- Right after merging the graphics settings, four headless starts stood with 24 jobs running and nothing loaded for 25-55 s. The number
-  of jobs still reading went from 13 to 9 between two looks. About 30 later starts of the same code (after an import, with the packs out
-  of the disk cache, alone and three at once) all loaded in 12-16 s. The cause is NOT known: the slow disk of the container after big
-  exports is only a guess, a lock among the loading threads is not excluded.
-- If it comes back: look at `rchar` in /proc/<pid>/io. If it grows it is the disk; if it stands, take the stacks with
-  `gdb -p <pid> -batch -ex "thread apply all bt 14"` before stopping it.
+### `far_test` that seemed not to load: most likely the slow disk (30.12.2026)
+- Right after merging the graphics settings and big exports, two headless starts had nothing after 55 s. My debug prints looked like a
+  lock, but they were 0.1 s apart and showed only the first 2 seconds: give such prints a time, not a frame count.
+- A start reads 1.1 GB. With the packs out of the disk cache the first seconds look the same (24 running, 13 reading, nothing there)
+  and it goes on. 24 starts four at a time on four cores, and about 30 others, all loaded. No lock was ever caught, so the slow
+  disk is the likely cause, not a proven one.
+- The game now writes a warning to its log (user://logs) when nothing came for 15 s, with the files it waits for
+  (`_tell_stuck` in world.gd). In the cloud: if `rchar` in /proc/<pid>/io grows it is the disk; if not, take the stacks with gdb.
+
+### Breaking things at run time (31.12.2026)
+- `ArrayMesh.surface_get_arrays()` and `MultiMesh.set_instance_transform()` fetch the buffer back from the graphics card: 28 ms on an
+  RTX 4070, and it does not show headless. So `mesh_file.gd` reads the triangles from the packed `.res` on a worker, and a changed
+  MultiMesh is built anew from the chunk's own list.
+- The physics stops the car in the step in which it touches a wall. A wall that is to break must be gone one step earlier.
+- Collision made of loose triangles has no thickness: rays along the car's way miss a wall that runs the same way. Those are caught
+  by `Car.struck`, with `give_back(1)` first.
+- Never read a file in the frame of the blow: with a busy hard disk one read took 4.6 s. A wall whose mesh is not there yet holds.
+- What a handler writes into `car.hit` after the car's step is wiped before the sounds read it: `Destruction` runs before the car.
+- `ConcavePolygonShape3D` bodies are cut with one prism, only the picture gets the ragged border: 3 ms instead of 7 to 12.
+### All 87 zones (31.12.2026)
+- `tests/zone_test.tscn` opened every zone of the draft release at up to four places: ground under each, no tile without it. The disk of
+  the cloud does not hold 43 GB: batches of three zones, downloaded and deleted.
+- What no zone alone shows: the 87 manifests are 110 MB of JSON, 3 s and 950 MB at each start. The game keeps only what it needs in
+  `user://zones.cache`, by name, length and date of each pack. Parsing on all threads did not make it faster.
+
+## Asphalt that flickers only with all the zones (31.12.2026)
+- michi saw the asphalt flicker with 87 zones after the two earlier causes were fixed (order of the wear layers, coarse
+  ground through the asphalt). Hours went into measuring it here with four zones: reflections, bounced light, occlusion,
+  shadows, anti-aliasing, wear layers. None was it, because it does not happen with four zones.
+- Cause, found by the trees thread in the game's log on the PC: "Too many instances using shader instance variables".
+  Every far cell has shader numbers of its own (`covered`: the tiles it must not draw). Godot's default has room for
+  4,096 instances; the cells beyond draw all their coarse ground, also through the road.
+- Fix: `rendering/limits/global_shader_variables/buffer_size=524288` in project.godot (16 places an instance, so 32,768).
+  `tests/instance_limit_test.tscn` puts up 6,000 cells: 1,904 without numbers before, none after. It needs a real
+  renderer: the headless one has no limit and never says anything.
+- Lesson: when a fault shows only on the PC, read the log of that run first, and test with everything installed.
+- Measuring flicker as "pixels that jump and come back while the view moves" counts asphalt grain and passing edges:
+  it said 18.8 % where nothing was wrong. From 18 m above, with 2 mm steps, the grain is gone (0.01 to 0.05 %).
+- A part of a broken mesh without triangles left has a negative box: `AABB.intersects` then writes an error a frame.
+
+## Packs on a hard disk
+- One start in Lugano opens pack files 24,302 times at 21,523 places. On a hard disk that is minutes of seeking, so
+  `world/read_ahead.gd` reads the near packs in one go, with low priority, while there is RAM. It waits until the first
+  thing is loaded: before that it does not know where the car is and read the wrong zone.
+
+## Tests that fail for reasons of their own (31.12.2026)
+- `destruction_test` said "nothing to hit: house" after the new trees were merged. It waited 200 frames for the meshes near the car;
+  without a display those are over in a moment while 947 files still wait. It now waits by the clock (about 11 s here).
+- `race_test` needs an empty `--times` folder: with the times of an earlier run it says "FAIL the time is kept".
+- A big oak stops a car at 70 km/h, as it should: that case is tested with `--holds=1`. Rails near Mezzovico, not Magliaso.
+
+## Traffic (31.12.2026)
+- Data: the level's own `ai/roads.json` is enough. `gatedRoad` must be ignored (the zones gate everything near their borders, so Ponte
+  Tresa was cut out). Lanes round traffic islands are 2.7 m wide: a minimum of 3 m cut Magliaso from Agno.
+- The first file was 37.5 MB; whole centimetres, bytes, fewer points and no tiny dead ends made it 10.4 MB.
+- Cars must know their way several junctions ahead: a way chosen only at the junction let them run into each other on chains of tiny
+  links. The choice is a hash of car and link, so it is the same whenever it is asked.
+- Gridlock at the Caslano roundabout: splitter islands had been taken for roundabouts (now: one-way loops by shape), and a full ring never
+  empties: a car enters only below 62 % and only with room behind the exit. Side roads need somebody who lets them in.
+- A thing the player hits must be a body of the physics one or two ticks before the contact: a kinematic body has no mass to give way,
+  the car stops as at a wall. `TrafficSim.touch` looks two ticks ahead.
+- The thread and the main thread take turns, no locks: the main thread writes into the simulation only between two steps. What is on the
+  screen is one step (0.1 s) old, and the bodies use the same old places.
+- Models: the first skin was wound the wrong way, and the picture showed the inside of the far side. Look at a picture before
+  anything else is built on a model.
+- `_drive` went through a lane's list while cars that change lane left it: "Out of bounds get index", and the rest of the step was
+  lost. It showed only in `jump_test`, because the output of the other runs had been cut to their last lines. Always look for SCRIPT ERROR.
+- The clock check of `race_test --race=103` ("the clock and the steps agree") fails by 3 to 5 s also without the traffic (game branch at
+  91d6fa44, measured on the cloud): not from here, not looked into.
+- `--fixed-fps` in a test runs faster than the clock, so `stats.late` counts steps there that are in time in the game.
+- Pictures with the map take 1 to 4 minutes with the software renderer: nothing else beside it, `RenderingServer.render_loop_enabled = false`
+  until the picture. Two at the same time passed the time limit and gave nothing.
+- Cars drove into each other at junctions (124 pairs in 150 s at Lugano). Causes: two ways that leave the same lane do not count as a
+  conflict, so nobody looked at the tail of a car that turned off; a short lane between two junctions let a car stop inside the one behind
+  it; ways of neighbouring junctions that cross are not in the file at all. `TrafficSim._guard` now looks at the real places of the next
+  1.4 s within 700 m of the player. Who has waited 5 to 10 s goes on, or two cars wait for each other for ever.
+  Left: 0 to 46 pairs in 500 s at the greatest amount, most in Lugano. `traffic_sim_test.gd` counts them and says why.
+- "Normal" and "rush hour" looked alike in the afternoon, for both were near the limit of cars. The limit, share and queues are now set for each amount
+  (`LIMITS` .. `DENSE` in `traffic_sim.gd`): 85 against 448 cars at Magliaso at 16:30.
+- `tests/traffic_test.gd --hit=1` picks a car that stands, in dense traffic each time another scene: one failed check of the soft hit
+  in five runs is the scene (a third car pushed), not the code. Run it again with another `--seconds`.
+- Cars that pull out to pass the player's standing car were held by `_guard`, which saw that car in their way: it leaves out what they pass.
+  On the busiest roads few get a gap to pass, before as now.
+- `--script` tests compile without autoloads, and a class that names one fails even through another class.
+- The shader read the packed lamps and plate with `int(x + 0.5)`: above 8.4 million a float has no halves, it rounds to the next number, and every
+  braking car with an Italian plate would have blinked. Whole numbers in a float are exact up to 16.7 million: `int(x)`. Seen in the night pictures.
+- `traffic_test` said "0 cars" on the PC: it had been started without `--traffic=1`, and a game inside a test has no traffic unless asked
+  (`Game._ready`). The same happens in the cloud. The test now switches the traffic on itself, and stands at the customs when no place is given. A
+  test must not need an option to test its own subject. `start_test` now starts the game as a player does and counts the cars.
+- Before writing a remedy for something the game thread was told of, fetch its branch: the preparing of the first vehicle was written
+  twice the same night (`DrawAhead` stayed).
+- Vehicles from Blender: triangles in a .glb run the other way round than in Godot's arrays (`make_traffic.py` turns them). The number of the plate goes
+  in the same number as the lamps (times 8), a float holds 24 bits. The glass is a second surface with its own shader, both with
+  `traffic_move.gdshaderinc`, or the glass stays behind when the car moves.
+
+## The game stops for ever while loading (31.12.2026)
+- `jump_test` froze in 5 of 5 runs after the new trees, and on the PC 6 of 9 starts did, with three copies at once. The tests of the
+  merge had passed: jump_test had run just before it, not after. Run it after every merge that touches loading.
+- `Shader.get_shader_uniform_list()` on a worker is answered by the rendering server on the main thread. In `jump_to` the main
+  thread waits for a pool task (`_update_tiles`), and Godot gives low-priority tasks 30 % of the pool: one thread of four. So that
+  thread waits for the main one, and the task the main one waits for never gets a thread. Lines printed before and after both
+  calls showed it at once; gdb without symbols only showed who sleeps.
+- Never ask the rendering server for an answer on a worker, least of all under a lock: shader uniform lists,
+  `surface_get_arrays()`, `MultiMesh.get_instance_transform()`, `duplicate()` of a ShaderMaterial (it lists its properties).
+- `world/pool.gd`: `Pool.wait(task)` instead of `WorkerThreadPool.wait_for_task_completion` on the main thread. It answers the
+  rendering server while it waits. With it alone, and the faulty call still there, 3 of 3 runs with 20 jumps finished.
+- The car floated on a sloped start place in the menu: it is held there, so its springs do not lay it down. `Game._ground_up`.
+
+### Trees and soft changes (31.12.2026)
+- **Instance uniforms have a hidden limit**: 4,096 nodes at the default `rendering/limits/global_shader_variables/buffer_size`. Beyond it
+  Godot prints "Too many instances using shader instance variables" and the node keeps the default value. With all the zones the far
+  view has more cells, and those over the limit drew the coarse ground through the asphalt. Five test zones do not show it.
+  Every node whose shader has instance uniforms takes 16 places, a MultiMesh too. Counted at the highest settings after a long jump:
+  34,267 drawn nodes, so the size is now 1048576 (65,536 nodes, 16 MB). `bench.tscn` prints the count.
+- **A change over between two versions of a thing needs no timer**: on the last ring of tiles both the real tile and the far cell
+  are in the scene, and both shaders take the same pattern of pixels (`shaders/fade.gdshaderinc`), one its complement. The distance is
+  the greater one of east and north, because tiles are loaded in a square. The far cell may leave out pixels only while the real tile
+  is there (`both`), or a late tile would be a hole.
+- **Never copy materials on the loading threads.** Copies made there with `get_shader_uniform_list()` stopped the loading for ever
+  in 8 of 8 runs of `jump_test` with 20 jumps, and never without them (4 of 4). An `instance uniform` does the same job and needs
+  no copy. Run `jump_test` several times at once after any change to what the workers do; one good run proves nothing.
+- The engine's `VISIBILITY_RANGE_FADE_SELF` draws solid things among the see-through ones: two levels of a vineyard then changed their
+  order from frame to frame. The change over is in `world.gdshaderinc`.
+- To find what jumps: `bench.tscn --still` keeps the camera and moves the world's focus along the road; any change is a jump.
+- The trees are lists refilled on a worker every 7 m, one per model, level and quarter round the camera. Lists for each tile gave
+  far more draws and could not be culled well.
+- `timeout` on Godot's console exe under Git Bash does end the game too, but a second Godot of somebody else on the same graphics card
+  spoils a measurement: look at `tasklist` before believing a slow stretch.
+- A card that shows a flat picture must stand behind the tree in the sun's shadow map: at the same place its own shadow cuts it in two.
+- Two of about 40 headless test runs in the cloud ended with signal 11 some 7 s after the start, at one address. The disassembly says:
+  Godot's audio thread copies the bus list of a playing sound (six names) without a lock, while the main thread replaces it at each
+  change of volume and frees it two frames later. Headless frames last under 1 ms, so an audio thread that is paused there loses. Not
+  reproduced on purpose (20 runs of a stress script, with and without stops), and not seen in 24 exported starts at 60 fps. "The caller
+  thread can't call propagate_notification" just before it comes from Godot's own crash handler and is not the cause.
+- For a crash without symbols: subtract the load address, `objdump -d` round it, and compare with the stacks of a healthy run in gdb.
+
+## Hitches of 0.1 s in Magliaso (31.12.2026)
+- On the PC: 5 frames of 44 to 130 ms, 152 to 219 m into race 001, always there. Shaders and uploads were suspected. The same frames
+  were long in the cloud with `--headless --max-fps 200` and no graphics card, so it was the main thread's own work.
+- `Mesh.create_convex_shape()` for the collision of stones: up to 170 ms for one mesh, at the moment the car came near. Now a worker
+  takes the outermost points in 48 directions out of the mesh's file as soon as the tile is there (`NearSolids._outermost`).
+- How to find such a thing in ten minutes: a copy of the game in which a script renames every `_process` and `_physics_process` and
+  wraps it with a clock, then the same for the functions of the one that is slow. Drive in real time, not with `--fixed-fps`.
+
+## Frames that are too short (31.12.2026)
+- One crash on the PC between two places, without a frame limit. While loading, a frame lasts a fraction of a millisecond, and Godot
+  frees what its audio thread may still read two frames later (see above). Menu and loading now run at 120 fps at most
+  (`Settings.calm`), and volumes are set only when they change audibly (`Sound.loud`). A likely cause, not a proven one.
+- A car placed 5 cm above the ground hangs there as long as the menu holds it. At 0 cm it stands as it does after settling.
+- **One run of the bench proves nothing about the worst 1 %** (2026-12-31, lakeside of Lugano, `tests/bench.gd --slow`). The same build
+  gave 64 and 72 fps in two runs four minutes apart, and older ones 53 to 70. Two changes looked like a gain in single runs (at most
+  120 new nodes a frame; not sending unchanged instance shader numbers of the far view) and gave nothing when measured in turn with
+  and without them: 66.9 and 66.5 with, 64.3 and 72.1 without. Both were taken out. Measure A, B, A, B on a free PC.
+- **A node whose shader has `instance uniform`s costs the engine 0.04 ms when it gets its mesh, not when it enters the scene**
+  (2026-12-31, solved). For the numbers of the node the engine looks for a free place from the first place on
+  (`MaterialStorage::_global_shader_uniform_allocate`), past the 25,000 nodes of Lugano. 100 new nodes in the drawing's setup:
+  no mesh 0.03 ms, a plain material 0.7 ms, a world shader 4.4 ms, though none of them was in a scene.
+  - So `PackedScene.instantiate()` on a loading thread makes the main thread's next frame long, whatever the limit for `add_child`:
+    that is why frames with 120 new nodes were as slow as frames with 570 and the node limit gained nothing.
+  - Now `TicinoWorld._work` takes the meshes off again and `_grow` gives them back, 30 a frame (`MESHES_A_FRAME`); `InstanceChunk`
+    keeps its MultiMesh in `made` until it enters the scene. Lugano, in turn: worst 1 % 87.7 and 89.4 fps with (longest 14.5 and
+    14.2 ms), 70.1 and 69.3 without (41.5 and 40.9 ms). Magliaso, once each: 98.3 and 90.6 fps.
+  - My first version changed `build()` for everybody: `NearSolids._redraw` got a chunk without instances and the bins, benches and
+    planters near the car were gone. All tests passed; only pictures of the same drive with and without the change, laid over each
+    other, showed it. Now only the loading asks for it (`build(true)`), and `tests/loose_shown_test.tscn` guards it.
+  - Still there: the engine can draw between `instantiate()` and the taking off (one frame of 3.7 ms setup seen), and the start of
+    a map pays the search for every node. Fewer nodes a tile (packages) would help both.
+  - How it was found: `--remote-debug` with `EngineDebugger.profiler_enable("visual", true)` sends the engine's own times of every
+    part of the drawing ("Prepare Render Frame" was 13 of 22 ms); then small batches made on a worker thread, one property at a time.
+
+## The first of a thing holds the picture (31.12.2026)
+- With traffic one picture of 0.3 to 0.4 s came at a hit on the PC. The hit itself costs under 1 ms; letting a vehicle go and denting it
+  need no new program of the card. What does: the first vehicle, the first dust and pieces of a house, the car's first splinters.
+- `DrawAhead` draws them tiny in the first pictures of the world. `tests/draw_ahead_test.tscn` with empty caches, software renderer:
+  first vehicle 4,825 to 20 ms, first pieces and dust 4,689 to 42 ms. A new kind of thing that appears only in play belongs in it.
+- Particles do not take the scale of their node: the dust drawn ahead hung before the road as two brown panes in the first pictures after the
+  loading page. Behind the camera they are not drawn at all (the next first dust: 1,373 ms), so they are now 300 m off, under the ground (39 ms).
+- My first version drew the dust 3 m before the camera, and particles ignore the scale of their node: two brown panes for 20 pictures.
+  All tests passed; the traffic thread saw it in a picture. After a change to the first pictures, look at the first pictures.
+
+## Open after the morning build of 2026-12-31 (build seven, commit 02424624)
+- Measured on the main PC: first hit on a vehicle 18 ms, on a house 16 ms (0.3-0.4 s before). Ultra 1440p, mean / worst 1 %: customs 111/101, Lugano 77/60, Magliaso 68/49.
+- One frame of 78 ms at the finish of a race, probably the result page.
+- Near trees are missing in the very first picture at Paradiso.
+- Slow frames (10 to 29 ms, drawing part of the main thread) within 10 m after a tile border in Lugano. Solved: see "A node whose shader has `instance uniform`s" above.
+
+## Loading after a jump, and the single long step (after build eight)
+- Giving things their mesh 30 a frame made the ground and the far view wait too: when the allowance of a frame was used up, `_add_ready`
+  stopped for everything. Now the rest of the frame goes to what is not "objects", and collision never waits for it.
+- What really made the loading after a jump slow was reading: 4 pieces at once. While the car stands it was made 8 (now 16): Lugano lakeside, headless in the
+  cloud, all there after 20 s instead of 34 (build seven 32), the longest frame the same. More time per frame (6 ms for 3) gained nothing.
+- The step of 51 to 53 ms at Magliaso with nothing added was the floating origin: every 576 m all 30,000 nodes got a new place in one
+  frame (25 to 40 ms headless). It now moves at 1,800 m, or from 576 m on when the car stands.
+- `bench.gd` gives the world the speed of the drive; without it the bench would measure the loading of a standing car.
+- White patches and floating woods and houses across the lake at Lugano in the first 35 s: the far ground was asked for in the order of
+  distance together with the woods and houses. All ground, near and far, now has a `prio` under 500, so `load_now()` waits for it: about
+  one second more a jump, and nothing is missing when the player gets the car.
+  Looked at in a picture, the mountains were there but bare and brown for some seconds, so the far woods are waited for too: together
+  2.4 s headless became 4.4 s a jump. With 16 pieces read at once while the car stands the rest is there 10 s later, before 34 s.
+- One drive of build eight on the main PC stopped for good (cause open). Not repeated in the cloud: the world alone along road_mag at 70 and
+  140 m/s for 2 x 440 s, the same with a renderer (lavapipe, few frames), the whole game with car, traffic and 45 jumps for 2 x 435 s.
+  Three whole games at once need 15 GB and stop for lack of memory: that is the machine, not a lock.
+- What the stopped game of the main PC waited for: exe+12cdde7 lies in `RenderingDeviceDriverVulkan::fence_wait`, a `vkWaitForFences` without
+  a time limit. So the graphics card, its driver or a hook in between (OBS's was loaded) never reported a picture as done; none of our threads
+  wait for each other. To name an address without symbols: find the function's bounds in `.pdata`, disassemble it with objdump and read
+  the error texts it refers to.
+- `destruction_test --what=rail --spawn=spawn_mezzovico` at 60 km/h is on the edge: the beam bends in 8 pieces and holds, or parts, from one run to
+  the next, also with the code of build eight. A "FAILED" there with "rails bent 8" is no fault of the game.
+- `git checkout <old> -- <folder>` to compare with old code throws away what is not committed there: commit first.
+
+## Full screen without vertical sync can stop the driver (after build nine)
+- On the main PC 11 of 80 starts stopped for good at the start of the drive when a probe had switched to full screen in the running game with the sync
+  off, 0 of 40 as a player gets it (full screen from the settings, sync on). OBS's layer made no difference. Two people report the like in
+  NVIDIA's forum (topics 69163, 2019, and 354574): waits for a fence that never end around a change of the window on Windows, almost at once
+  with IMMEDIATE, next to never with FIFO. Godot's "disabled" is IMMEDIATE. Likely the same thing, not proved.
+- `Settings._show_window()` therefore changes the window with the sync on, waits 60 pictures, and then takes mailbox for "No" on NVIDIA
+  cards. `--present=immediate` and `--present=hasty` (as before) are there to compare. Tests must go through `Settings.set_option()`:
+  setting `get_window().mode` and the sync themselves brings the old way back.
+- One frame of 150 ms after the fourth jump on the PC cannot be repeated headless. `--slow=40` (`world/slow_frames.gd`) names in the log what every
+  frame over 40 ms was busy with: scripts, physics, drawing, new pipelines, memory of the card.
+- With the origin 1.2 km away the dashboard moves 0.15 mm a frame, seen as up to 0.7 pixel. In the view from the seat the origin now moves
+  at 830 m, so that no number passes 1,024 m, where the steps of a float double.
+
+## The log was empty after a stop (31.12.2026)
+
+- Godot's release build writes godot.log late: after the game was closed by force the file held nothing. `application/run/flush_stdout_on_print=true`
+  writes every line at once, and `world/black_box.gd` notes settings, place, speed and card memory, and says from its own thread when the pictures stand still.
+- Godot's own validation (`--gpu-validation`, apt package `vulkan-validationlayers`) reported nothing in a small run at Magliaso (loading, driving, a crash)
+  and on 7 km of the A2 with the software renderer. The run at Magliaso ended after the crash stage: night, window change and jump are not checked.
+- `--loaders=<n>` limits the pieces read and sent to the card side by side (0: as before). It is only for comparing on the PC: with 1 or 2, loading takes far longer.
+- The same with synchronization validation (`VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT`), 2 km: one kind of message, once a
+  frame, SYNC-HAZARD-WRITE-AFTER-WRITE between two vkCmdCopyBuffer of the same frame. Switching the game's parts off one by one: it goes away with the
+  HUD's CanvasLayer. So it is 2D drawing, in every frame from the start, and not the loading; two copies out of order can spoil a picture, but are no
+  explanation for a card that waits idle. A bare Godot scene without 2D has none. The software renderer has no NVIDIA driver and other timing: this clears the calls, not a race.
+
+## Direct3D 12 instead of Vulkan (31.12.2026)
+
+- First series on the PC (build nine, full screen switched on after the start, V-Sync off): no stop in 40 starts. Vulkan stopped 11 times in 80, but that was build eight.
+- `--rendering-driver d3d12` goes before the `--`. The exported Windows game made in the cloud has the driver; the Linux editor has not, so it cannot be tried here.
+- Godot's shader baker (`shader_baker/enabled` in the export preset) in the Linux editor holds only the Vulkan part: with `driver.windows="d3d12"` the export
+  passes without a word and bakes nothing. Shaders for d3d12 have to be baked by the Windows editor running with d3d12.
+- First measures: the first start takes 25 s instead of about 11, and there are more long frames while driving. Cause not yet known: `--slow=25` names them.
+- Second series: Vulkan with build nine lost the card 7 times in 47 (also with the RivaTuner and OBS layers off), always after the 50 m mark of the same road and
+  with nothing being loaded. Direct3D 12: 0 in 40.
+- On that road Godot built about 30 pipelines between 37 and 58 m: the first tree of the near kind, and things that came into view for the first time. ShaderWarmup and the
+  loading of a mesh do not cover them: Godot builds the special variant of a program when a thing of that kind is first drawn in the real picture. `DrawAhead.world()` now draws a
+  sample of each kind behind the loading page (`--cold=1` leaves it out): 0 pipelines in the first 70 m. That they caused the loss of the card is likely, not proven.
+- Count pipelines with `Performance.PIPELINE_COMPILATIONS_*`, also `_SPECIALIZATION`: the slow frames log had left that one out.
+- Direct3D 12 aligns every buffer to 64 KB, and Godot makes one per vertex, attribute and index part of each surface: at Lugano 168,000 buffers, 2.4 GB of data that would
+  take 11.3 GB (calculated from the meshes, the PC must confirm). Many small meshes are dear there, on Vulkan they are not.
+
+## Export of the rebuilt zones (31.12.2026)
 - A slice cut lost the second uv of the shapes (`cdae_cut.py`): the house marks of `house_looks` were gone at every tile border. Found by comparing the
   packages, not by a check: a cut has to give back every column it got.
 - 2026-12-31: a workflow of its own for the rebuilt zones (`godot_rebuild.yml`, second drafts of zones and slices) was written and taken out again the same
@@ -254,3 +532,54 @@
 - A folder with only one zone whose spawn points are all placeholders (`_mid`, `_pura`, `_magliaso`: ti_1_7) never starts: `zone_index.gd` hides those names, and
   the game waits for ever. For a test picture add a zone with a named spawn, or take the filter out for the run.
 - `buried.py` counts road under road too. Where it still shows something after `clean_ground`, look before calling it ground.
+- 2026-12-31: the first run with pack version 14 would have made wrong packs: `build_pack.gd` used a class that needs autoloads, and a `--script` run has none
+  ("Identifier not found: Driving"). The exporter's tests had not covered a start in a clean clone. `godot_zones.yml` now stops at a script error of the builder.
+- A zone made again alone leaves steps at its neighbours: a tile takes its last row of heights from the next tile, so the packs south and west of it hold the old
+  ground (ti_0_m1, up to 2.2 m at 12 samples of the joint with ti_0_m2). The joint check says "has another one round itself". Export the neighbours in the
+  same run; those named without `@` take the border from the drafts named with it (`draft_zone.py --border-of`).
+- The houses of Via Zurigo were plain grey in the game: eight pictures of a new place had no line in `shared/asset_map.json`, so the gate withheld them, and only
+  a number at the end of the log said so. Every new place needs its line there; each withheld picture is a `::warning::` now.
+- What makes central Lugano heavy (49 tiles round 36_16, all levels, 31.12.2026): 27,800 surfaces with 1.2 GB of data, but 5.9 GB in the 64 KB steps of Direct3D 12; 24,600
+  surfaces have under 3,000 corners. The new houses add 7 % (house_looks 327 MB in steps, the hand-made Via Zurigo about 60), so the weight was there before. Joining the
+  surfaces of a tile with the same material and draw distance saves only 0.3 of 2.4 GB outside the houses.
+- Zones that lie finished on another draft (the four without street photo data) go in with `<zone> @ <draft>` in `zones.txt`; `godot_trial.yml`, which did
+  something like it for the tests, is gone.
+
+## Crash with Vulkan, memory with Direct3D 12 (31.12.2026, afternoon)
+
+- Building the pipelines behind the loading page was not the cure: Vulkan lost the card again with it (build 12, Magliaso, just after the 50 m mark, card at 4.2 GB).
+  The cause is still open. Direct3D 12 has not failed in any run, so it is the default on Windows; Vulkan is in the menu.
+- Measured with Direct3D 12 at Lugano: 16.4 GB on a card of 12, 187 of 2,724 frames over 25 ms. The 64 KB steps of the buffers were right. With `world/levels.gd`
+  10.7 GB, 1 of 3,290 frames over 25 ms, and a jump from Lugano to Magliaso takes 4.0 s instead of 8.3.
+- Joining meshes that share tile, distance and material would have saved a fifth only: count before rebuilding packs.
+- A coarser level that stands in for all finer ones may have the span (0, 0), which `InstanceChunk.apply` took for "has no levels": houses were missing at Lugano.
+  `tests/levels_test.tscn` found it. In that test the loading needs real time: with `--fixed-fps` the frames go faster than the disk.
+- Whoever looks at the meshes of a tile's nodes must expect none (`c.mesh == null`): the sound of the water stopped there with an error.
+- Two full games with pictures at Lugano need more than the container's memory: one after the other, with `root.disable_3d` while they load.
+
+## Surface textures from Rust (31.12.2026)
+- The ground had only a colour, no normal and no roughness. A new texture for each material would have meant 87 zones again; two shared pictures laid by the
+  place on the map (`shaders/detail.gdshaderinc`) need no new pack. The place repeats every 384 m, so every size must go into 384.
+- Fine relief alone could hardly be seen: 3 mm on a pixel are gone after some metres. What changes the picture from the driver's seat are patches of half a metre
+  to three metres and the streaks on walls. Compare whole views, not only the texture.
+- Rock drawn as cells with dark clefts looked like paving; tilted broken faces of three sizes look like rock.
+- `--script` runs of `build_pack.gd` print "Compilation failed" for itself and then work all the same. Read to the end of the log before calling it broken.
+- In the cloud without `mesa-vulkan-drivers` Godot falls back to OpenGL without failing: black houses and no sky. Look for "Forward+" in the first lines.
+- Three `jump_test` at once with Vulkan in software need more than 15 GB with Magliaso and Airolo: one was killed for lack of memory. Two fit.
+
+- `tools/build_pack.gd` runs with `--script`, without autoloads: it must not use a class that names one, also not through another class (`Levels` did, by way of `Game`). In a folder
+  with old import data the error was printed and the zone still built, so the log was not read to its head: test such a command in a clean clone, and read the first lines of the log.
+
+## Grass and undergrowth (31.12.2026)
+
+- Cost at 2560x1440, Direct3D 12, RTX 4070, without -> with: Magliaso high 121 -> 114 fps, ultra 84 -> 78; Lugano high 120 -> 118, ultra 84 -> 82; in the middle of a dense wood
+  high 103 -> 83. The card's memory does not grow: six patches and three bushes, only instances.
+- What made it cheap: the second level with one piece a blade (ultra 1.7 -> 0.85 ms), no shadows of bushes beyond 42 m, the second level's mesh from the start where few blades grow.
+- Grass must be wide enough to be seen: blades of 6 to 9 mm and lawns of 7 cm vanished in the picture, 10 to 18 mm and 12 cm are right.
+- Plants that take their colour from the ground are brown on dead leaves: there the shader uses a green of its own.
+- Tests on a user's PC run on a Windows desktop of their own (`CreateDesktop`): nothing is seen, neither mouse nor focus is touched, and the frame times are the same.
+
+## A white glow from a blade too small to be seen (31.12.2026)
+- With the grass, one spot of 2 x 2 black pixels with a big white glow stood on a house wall at Magliaso (cloud, MSAA 4x; not without MSAA, not without grass).
+  Blades that have shrunk to almost nothing were still drawn. Limits on colour and normal in the fragment part did not cure it; hiding blades under
+  1.2 cm in the vertex part did. Whether a real card shows it is not known. Look for pure black pixels in test pictures by a script: the eye takes the glow for a lamp.

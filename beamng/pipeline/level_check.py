@@ -155,6 +155,14 @@ def check(root):
 
 if __name__ == "__main__":
     counts, faults = check(sys.argv[1])
+    import fault_count                  # faults repaired by rule: numbers for the report, they stop nothing
+    swapped = os.path.join(os.path.dirname(sys.argv[2]), "swap_faults.json") if len(sys.argv) > 2 else ""
+    if os.path.exists(swapped):         # swap_buildings.py has just counted them
+        with open(swapped, encoding="utf-8") as f:
+            wrong = json.load(f)["after"]
+    else:
+        wrong = fault_count.count(sys.argv[1])
+    counts.update({"fault " + k: v for k, v in wrong.items()})
     print("level_check:", json.dumps(counts))
     print("\n".join(faults[:200]) or "level_check: no fault")
     if len(sys.argv) > 2:

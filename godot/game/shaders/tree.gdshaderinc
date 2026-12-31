@@ -1,0 +1,40 @@
+// The trees of the game (world/tree_library.gd): the parts that wood and leaves share.
+//
+// CUSTOM0: the vertex's anchor (the foot of its leafy branch, the middle of its bough) and its rank, 0 to 1. The farther the
+// tree, the fewer ranks are drawn: a card shrinks into its anchor while the others grow, one by one, so no step is seen.
+// A coarser mesh holds only the ranks that are still drawn where it takes over.
+// INSTANCE_CUSTOM: seed, from and to (m) of this mesh, 0 or for undergrowth, which has no flat picture, where it ends. Beyond TREE_FAR the flat picture takes over (tree_far.gdshader).
+
+global uniform float detail;
+global uniform float wave_clock;
+global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disable;
+
+const float TREE_FULL = 28.0;
+const float FADE_FROM = 112.0;
+const float FADE_TO = 140.0;
+const float LEAF_LIFT = 1.2;           // the photographs of single leaves are darker than a crown in the light
+
+varying float fade;
+varying float seed;
+
+float keep_at(float d) {
+	return clamp(TREE_FULL / max(d, 1.0), 0.14, 1.0);
+}
+
+// waves of whole turns in the clock's 384 s
+vec3 sway(vec3 at, float how, float height) {
+	float t = wave_clock * 0.0163624617;
+	float gust = 0.6 + 0.4 * sin(t * 21.0 + at.x * 0.021 + at.z * 0.017);
+	vec2 w = vec2(sin(t * 62.0 + at.x * 0.13 + at.z * 0.07), cos(t * 51.0 + at.z * 0.11));
+	return vec3(w.x, 0.0, w.y) * how * how * 0.085 * gust * height / 15.0;
+}
+
+float grain(vec2 p) {
+	return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+}
+
+// brighter, darker, yellower trees; the same formula for the flat picture
+vec3 tree_tint(float s) {
+	float a = fract(s * 7.13), b = fract(s * 31.7);
+	return mix(0.80, 1.18, a) * mix(vec3(0.93, 1.0, 0.95), vec3(1.14, 1.0, 0.88), b);
+}

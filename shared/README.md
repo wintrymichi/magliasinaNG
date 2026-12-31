@@ -139,7 +139,7 @@ A level that holds an edit which was withdrawn or changed afterwards is refused:
 |---|---|---|
 | lamps, benches, bins, rails, single trees, new houses, lights | roads, markings, walls, tunnels, bridges | car physics and models |
 | ground height and layer | generated houses, until the index exists | shaders, light, picture quality |
-| start points, races, signs (format only so far) | far view and collision cells (worked out again) | menus, controls, Lua, GDScript |
+| start points, races, signs as edits (format only so far); the time trials themselves go to Godot with `python -m shared.races` | far view and collision cells (worked out again) | menus, controls, Lua, GDScript |
 
 Roads are changed in the pipeline, because the ground, walls, paint and traffic depend on them. In Godot one leaves a note there.
 

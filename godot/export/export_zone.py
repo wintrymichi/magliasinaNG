@@ -482,6 +482,8 @@ def main():
 def report(a, man, changed, made):
     print(f"{man['zone']}: {len(man['tiles'])} tiles, {len(man['meshes'])} meshes ({made} made), {len(man['col'])} collision cells, "
           f"{len(changed)} files changed, {sum(man['skipped'].values())} things left out, {len(man['withheld'])} textures withheld")
+    for t in man["withheld"]:           # drawn as one flat colour until shared/asset_map.json has it (Via Zurigo, 2026-12-31)
+        print(f"::warning::{man['zone']}: no licence entry for {t}")
 
 
 if __name__ == "__main__":

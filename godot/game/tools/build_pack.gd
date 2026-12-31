@@ -20,7 +20,7 @@ const MAX_BYTES := 1_500_000_000        # of a pack: GitHub takes files up to 2 
 const TEXTURES := 1            # raise when textures are made in another way
 ## Groups drawn without shadows: grass, and the small parts of the houses (frames, dirt, rafters), as in BeamNG.
 const NO_SHADOW := ["cover", "buildings/house_looks"]
-const BUILDER := 13            # raise when the output of this script changes: everything is made again
+const BUILDER := 14            # raise when the output of this script changes: everything is made again
 
 var GAME_FILE := RegEx.create_from_string("(?i)(^|\\s|/)(assets/(materials|meshes)|vehicles|gameengine|levels/(?!ticino/))")
 
@@ -584,6 +584,12 @@ func _tile_scene(file: String, objects: Array, instances: Array, lights: Array) 
 				if o.get("solid", false):
 					_solid(root, mi)
 			mi.add_to_group("g_" + str(o.group).get_slice("/", 0), true)
+			if i < ends.size() - 1 and InstanceChunk.may_leave(mi.mesh.resource_path):
+				# only named: the game reads it when the car comes near, a coarser one stands in for it until then
+				mi.set_meta("mid", mi.mesh.get_aabb().get_center())
+				mi.set_meta("soft", InstanceChunk.own_shaders(mi))
+				mi.set_meta("away", mi.mesh.resource_path)
+				mi.mesh = null
 			root.add_child(mi)
 			mi.owner = root
 	for g: Dictionary in instances:

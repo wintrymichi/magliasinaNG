@@ -14,7 +14,7 @@ Registro federale degli edifici e delle abitazioni (Ufficio federale di statisti
 Copernicus DEM GLO-30, © DLR e.V. / Airbus, fornito nell'ambito di COPERNICUS da UE ed ESA
 
 [font_size=20][b]Texture[/b][/font_size]
-ambientCG (Lennart Demes) e Poly Haven (Rob Tuytel, Rico Cilliers, Charlotte Baglioni, Dimitrios Savva), CC0 1.0
+ambientCG (Lennart Demes) e Poly Haven (Rob Tuytel, Rico Cilliers, Charlotte Baglioni, Dimitrios Savva, Dario Barresi, Amal Kumar), CC0 1.0
 
 [font_size=20][b]Suoni[/b][/font_size]
 Motori: simulati con firing-order di Meenic (github.com/Meenic/firing-order), licenza MIT

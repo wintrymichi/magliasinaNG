@@ -161,6 +161,37 @@ nothing changed for good) and the loading by the mod's modScript are still to be
 
 ## Pavements and kerbs (sidewalks)
 
+- Stone kerbs (`stone_kerbs.py`, 2026-12-31): michi found the pavements ugly. They wore the asphalt of the road (`mp_sidewalk`) and their
+  kerb was a flat grey band 12 cm high with a sharp edge, so from the car they could not be told from the road. The step puts a granite
+  stone along every edge at a road (top 15 cm, rounded edge, face with joints every metre that run on round the bends) and an asphalt of
+  its own, finer and darker, on the rest. Both pictures are ours (`kerb_textures.py`). It lays nothing on the road: the pavement
+  gives up the width, so area and height stay.
+- Cost, measured: Biasca (ti_1_5) 219,505 triangles before, 203,162 after near, 165,606 from 90 m on; Lugano (ti_1_0) 1,981,291
+  before, 1,990,133 and 1,634,183. The stones are paid for by the vertices left out on straight edges.
+- A narrow pavement cannot give 16 cm on both sides: vertices are squeezed only as far as no face flips (278 m in Biasca are narrower).
+- Rounding the ends of a run of stones opened a small gap to the lowered kerb: the end stones are square now.
+- First picture of the asphalt: grain too coarse and too much contrast, and as light as the road (mean 121 still was not enough, 104 is). Judge it in the game from the driver's
+  eye, not as a flat picture.
+- The game's relief of CONCRETE (air holes, cracks) looked wrong on the kerb close up: `mp_kerb_stone` has no kind in `surfaces.gd`.
+- A pack made from the new slice and the OLD base showed the stones and the pavement plain white: the slices hold no materials, the base
+  (`region_base.py`) gathers them and their pictures from the zones. After this step the base of `ticino_all.yml` must be made again too
+  (never `[no base]` alone) before BeamNG or the Godot export reads the zones.
+- Driven in the Godot game at one lowered kerb in Biasca (15 and 40 km/h, 20 and 50 degrees): the car climbs as before, the
+  jolt a little smaller (14 instead of 16 m/s2 at the worst).
+- Pavements level with nothing (ti_1_5): `pavements` moves only stretches with a steep face, so a flat one 0.3 m under its road, or 1 m over it, stayed.
+  `stone_kerbs` calls it first with `flat=True`, for those alone (SUNK, TALL, OTHER): 323 m of bad edge became 190 m. The rest is no fault: the
+  pavement is right with one road and touches a second one at another height (6939,41042; 8056,45025), or it is the walkway of a bridge, 0.3-0.4 m high.
+  A plain second run of `pavements` on a finished level moved many right stretches: do not do that.
+- Pale and dark patches with sharp edges on the yellow bars (michi's picture, Agno, ti_0_0 2497,1554; 2026-12-31): the paint lies 20 mm over the asphalt,
+  the wear 3-19 mm, but `road_wear.clear_of` lifts whole triangles of wear over the crests of the road, up to 20 mm OVER the paint. `street_ground` lifts every
+  piece of paint over the wear under it (at most 45 mm; 17,500 m2 in ti_0_0, 23,700 in ti_1_0, 1,400 in ti_0_9). At that cap a second run would lift again, so
+  the step leaves a level alone that has `mp_yard_asphalt`.
+- Forecourts looked like the road (same picture): `mp_hard_asphalt` was Italy's road asphalt. `street_ground` gives the yards in roads/surfaces
+  `mp_yard_asphalt` (`kerb_textures.yard`, 12 m a repeat, lanes along the longest side of the yard). Hand-made shapes keep the old one. At a mean tone of 150 it looked
+  like concrete in the sun; 137 now.
+- Order: clean_ground, street_ground, piazze (it measures the lifted paint), stone_kerbs, shared_edits.
+- Cost: ti_1_0 roads 3,005 to 3,021 MB raw with the new pictures, no triangle more from street_ground; ti_0_9 (a small mountain zone) 5,738 pavement triangles
+  before, 5,688 near and 4,634 far after.
 - v3.6 (2026-12-24, screenshot 5): a pavement between two roads at different heights was right on the side of its own road and
   climbed or fell 2-4 m to the other one (30-70 degrees, 4,900 m2 on the whole map). The first fix (every vertex to its nearest
   road) only moved the teeth: vertices at one place belong to two pieces, and between two roads the nearest one changes from

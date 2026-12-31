@@ -10,6 +10,7 @@ import pytest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "..")]
 import axes  # noqa: E402
+import draft_zone  # noqa: E402
 import export_zone  # noqa: E402
 import materials  # noqa: E402
 import tdm  # noqa: E402
@@ -173,6 +174,19 @@ def test_tiles_share_their_corners_at_the_end_of_the_map(missing):
         assert H[(0, 0)][4, 4] == H[(1, 1)][0, 0]
 
 
+def test_a_zone_of_a_draft_brings_its_own_materials(tmp_path):
+    assert draft_zone.zips(["ti_1_0.zip", "ti_1_0_part2.zip", "ti_1_0_logs_2.zip", "ti_1_0_live.txt", "ti_1_01.zip"], "ti_1_0") == ["ti_1_0.zip", "ti_1_0_part2.zip"]
+    level = tmp_path / "in"
+    for rel, text in {"art/roads/main.materials.json": '{"a": {"colorMap": "/levels/ti_1_0/art/a.png"}}', "art/a.png": "x",
+                      "art/terrains/main.materials.json": "{}", "art/shapes/a.cdae": "x"}.items():
+        (level / rel).parent.mkdir(parents=True, exist_ok=True)
+        (level / rel).write_text(text)
+    assert draft_zone.overlay(str(level), "ti_1_0", str(tmp_path / "out")) == (1, 1)
+    out = tmp_path / "out" / "levels" / "ticino"
+    assert json.loads((out / "art/roads/main.materials.json").read_text())["a"]["colorMap"] == "/levels/ticino/art/a.png"
+    assert (out / "art/a.png").exists() and not (out / "art/terrains").exists()
+
+
 def test_a_forest_shape_of_our_own_goes_out_without_its_collision(tmp_path, monkeypatch):
     """A thing of the squares (piazze.py) is a .dae with a collision node: three levels to draw, nothing else; the map clears it."""
     for v in ("ROOT", "BEAMNG_USER", "DATASET"):                # the pipeline's config wants folders
@@ -187,3 +201,9 @@ def test_a_forest_shape_of_our_own_goes_out_without_its_collision(tmp_path, monk
     assert n[0] > n[1] > n[2] > 0 and export_zone.material_names(p) == ["mp_piazza_kit"]
     gate = materials.Gate(export_zone.ASSET_MAP)
     assert gate.get("shapes", "prop_piazza_bench_wood")["own"]
+
+
+def test_the_border_takes_the_ground_of_the_drafts_that_touch_the_zone():
+    m = 1280 * 1.5
+    stream = {"origin": [0, 0], "block": 1280, "square": 1.5, "zoneCores": {"a": [0, 0, 4 * m, 4 * m], "b": [4 * m, 0, 8 * m, 4 * m], "c": [8 * m, 0, 12 * m, 4 * m]}}
+    assert draft_zone.touching(stream, "a", ["a", "b", "c"]) == ["b"]

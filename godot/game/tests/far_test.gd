@@ -74,6 +74,10 @@ func _count(kind: String) -> Vector2i:
 	for t: Vector2i in w.index.tiles:
 		var r := w._real(kind, t)
 		if r != "" and w.loaded.has(r):
+			# on the last ring both are there and change over in the shaders
+			var d := FarView._dist(WorldOrigin.tile_at(w.focus), t, 1)
+			if n.has(t) and d >= int(w.index.far.near[kind]) - 1 and w.index.far._both.has(FarView._key(kind, 0, t)):
+				continue
 			n[t] = n.get(t, 0) + 1
 	var out := Vector2i.ZERO
 	var k: Dictionary = w.index.far._kinds[kind]

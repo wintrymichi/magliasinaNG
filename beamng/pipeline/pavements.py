@@ -44,6 +44,9 @@ ROUNDS = 8
 OWN_RUN = 12.0         # m: a street that runs on a pavement for this long has it for its carriageway ...
 OWN_DZ = 0.4           # ... at its own height, this much more or less ...
 OWN_SIDE = 1.5         # ... and up to this far beyond its edge
+SUNK = 0.03            # m under its road: such a pavement comes up even when it is level (`flat`) ...
+TALL = 0.35            # ... and one this much higher than a kerb comes down (up to there: the walkways of bridges)
+OTHER = 2.6             # m: ... but not further than this
 KEEP = 0.3             # m: a pavement that moves further leaves the corners it shares with the asphalt where they are
 LOWEST = 0.5           # m under the old pavement: a lower wall is another wall
 WALLS = ("walls",)
@@ -196,8 +199,9 @@ def slopes(M, z, f=None):
     return np.linalg.norm(M.gradients(z, f), axis=1)
 
 
-def level_heights(M, S, comp, own=None):
-    """The new heights of the vertices of the pavements M; those of `own` (own_street) stay."""
+def level_heights(M, S, comp, own=None, flat=False):
+    """The new heights of the vertices of the pavements M; those of `own` (own_street) stay. flat: only the
+    stretches that lie under their road, or too high over it for a kerb (SUNK, TALL)."""
     z0 = M.V[:, 2]
     z1, z2, dist = references(M, S, comp)
     w = np.clip((REACH - dist) / (REACH - FADE), 0, 1)
@@ -251,6 +255,13 @@ def level_heights(M, S, comp, own=None):
     bad = np.zeros(n, bool)
     v = np.r_[M.F[steep].ravel(), M.twins.ravel()]
     bad[lab[v[dev[v]]]] = True
+    if flat:                                                       # those with a steep face have had their turn
+        bad[:] = False
+        d = new - z0
+        far = np.zeros(n, bool)                                    # a road on another floor
+        far[lab[np.abs(d) > OTHER]] = True
+        bad[lab[dev & (dist < 0.3) & ((d > KERB + SUNK) | (d < -TALL))]] = True
+        bad &= ~far
     use = dev & bad[lab]
     return np.where(use, new, z0), {"two_levels": chosen, "groups": int(len(np.unique(lab[use])))}
 
@@ -419,7 +430,7 @@ def standing(L, lift):
     return out, int((np.abs(d) > 0.01).sum())
 
 
-def pavements_step(root, report=None):
+def pavements_step(root, report=None, flat=False):
     t0 = time.time()
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"
@@ -434,9 +445,9 @@ def pavements_step(root, report=None):
     R = Mesh(road, np.ones(len(road), bool))
     z, now, rep["rounds"] = M.V[:, 2].copy(), M, []
     roads = ai_roads(L) if ZONE else []
-    for _ in range(ROUNDS):
+    for _ in range(1 if flat else ROUNDS):
         # (levelled, two pieces become one: what is left is looked at again as it is now)
-        new, r = level_heights(now, *contacts(now, R), own_street(now, roads) if roads else None)
+        new, r = level_heights(now, *contacts(now, R), own_street(now, roads) if roads else None, flat)
         d = np.where(np.abs(new - now.V[:, 2]) < 0.01, 0, new - now.V[:, 2])
         z += d[cKDTree(now.V).query(np.c_[M.V[:, :2], z])[1]]
         r["moved"] = int((d != 0).sum())

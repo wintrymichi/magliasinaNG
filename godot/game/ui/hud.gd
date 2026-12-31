@@ -5,6 +5,7 @@ extends CanvasLayer
 var _speed := Label.new()
 var _gear := Label.new()
 var _rpm := ProgressBar.new()
+var _aids := {}                          # name -> Label
 var _msg := Label.new()
 var _diag := Label.new()
 var _left := 0.0
@@ -25,6 +26,15 @@ func _ready() -> void:
 	_rpm.custom_minimum_size = Vector2(230, 8)
 	for c: Control in [_speed, _gear, _rpm]:
 		box.add_child(c)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 12)
+	for k: String in ["DRIFT", "ABS", "TC", "ESC"]:
+		_aids[k] = Label.new()
+		_aids[k].text = k
+		_style(_aids[k], 16)
+		row.add_child(_aids[k])
+	box.add_child(row)
 	_style(_msg, 24)
 	_msg.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 40)
 	_msg.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -49,7 +59,15 @@ func message(text: String) -> void:
 func update(car: Car, world: TicinoWorld) -> void:
 	_speed.text = "%d km/h" % roundi(absf(car.speed) * 3.6)
 	var g := car.engine.gear
-	_gear.text = ("R" if g < 0 else ("N" if g == 0 else str(g))) + (" auto" if car.engine.automatic else " man")
+	_gear.text = ("R" if g < 0 else ("N" if g == 0 else str(g))) + (" auto" if car.engine.automatic else "")
+	if car.engine.stalled:
+		_gear.text = "Motore spento, premi la frizione"
+	# near the limit the bar says that it is time for the next gear
+	_rpm.modulate = Color(1.0, 0.35, 0.25) if car.engine.rpm > car.spec.limit * 0.93 and not car.engine.automatic else Color.WHITE
+	_aid("DRIFT", car.drift, true)
+	_aid("ABS", car.abs_aid, car.abs_on)
+	_aid("TC", car.traction_aid and not car.drift, car.tc_on)
+	_aid("ESC", car.stability_aid and not car.drift, car.esc != 0.0)
 	_rpm.max_value = car.spec.limit
 	_rpm.value = car.engine.rpm
 	_left -= get_process_delta_time()
@@ -62,6 +80,12 @@ func update(car: Car, world: TicinoWorld) -> void:
 			WorldOrigin.tile_at(car.global_position), WorldOrigin.tile, WorldOrigin.shifts, world.loaded.size(),
 			world._queue.size() + world.index.far.queue.size() + world._running, world.stats.worst_add_ms, world.stats.worst_kind,
 			", ".join(car.wheels.map(func(w: Tyre) -> String: return w.ground if w.contact else "-"))]
+
+
+## An aid that is switched off is not there; one that works now is lit.
+func _aid(key: String, on: bool, works: bool) -> void:
+	_aids[key].visible = on
+	_aids[key].modulate = Color(1.0, 0.75, 0.2) if works else Color(1, 1, 1, 0.75)
 
 
 func _unhandled_key_input(e: InputEvent) -> void:

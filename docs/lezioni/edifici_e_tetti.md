@@ -302,6 +302,11 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
 - Flower boxes hung on garage doors (about 15 in Biasca) after the windows over the doors were taken out: some had no window any more, so the box
   of a removed window did not find them. Flower boxes are now looked for in front of the doors themselves (`Openings.before_doors`). Seen only in the
   Godot game, not in render3d: look at new houses there too.
+- Roofs like spires on small buildings (a pink house 5 m wide with a gable of 13 m near Porza, 2026-12-31): made by `missing_buildings.py`, which took
+  the ridge from the 97th percentile of the surface model, and a tree over the footprint gave it. Now `steep_roofs.lower_ridge` caps it for the
+  next full build, and `house_looks` presses the same gables down in finished zones (roof, gable walls, collision; windows and chimneys above go).
+  First try flattened a belfry (2 m2) and a villa with real steep gables: a gable must have 8 m2 and walls of 2 to 10 m, or a rise over 3.5 times
+  its half width. Towers with walls over 10 m stay, some of them are trees too. The far houses (farbld) keep the old shape until a full build.
 - With MAGLIASO_ZONE set in the shell two tests that expect the Malcantone fail (test_finish_guard, test_mendrisio_fixes): run pytest without it.
 - One index into a flat box (`box[0]` for `box[:2]`) painted plaster on every dormer window: look at each kind of part from close by
   (a camera per kind, set from the placed parts) before looking at a street.

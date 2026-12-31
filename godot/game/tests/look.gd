@@ -3,7 +3,7 @@ extends Node
 ##   xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=magliaso --out=/tmp/shots \
 ##       --size=1280x720 --list="day;hour=20.8;hour=23;cam=100,280,-50,180,-5,60"
 ## Each picture: name or hour=20.5 or option=index of Graphics, joined by "/" ; cam as in shots.gd, ball=x,y,z a mirror ball,
-## debug=N a Viewport.DebugDraw view, debug=rt the traced occlusion alone. `car` goes back to the car's camera.
+## debug=N a Viewport.DebugDraw view, debug=rt the traced occlusion alone, shift=x,y moves the origin. `car` goes back to the car's camera.
 
 
 func _ready() -> void:
@@ -40,9 +40,19 @@ func _run() -> void:
 	for item in _list().split(";"):
 		var name := "%s_%d" % [Game.option("tag", "look"), n]
 		n += 1
+		var at_once := false
 		for part in item.split("/"):
 			if part == "car":
 				g.camera.make_current()
+			elif part.begins_with("shift="):
+				# the floating origin moves by x,y tiles; the picture is the first one after it
+				var by := part.substr(6).split_floats(",")
+				WorldOrigin.pinned = true
+				WorldOrigin.tile += Vector2i(int(by[0]), int(by[1]))
+				var d := Vector3(-by[0] * WorldOrigin.TILE_M, 0, by[1] * WorldOrigin.TILE_M)
+				cam.position += d
+				WorldOrigin.shifted.emit(d)
+				at_once = true
 			elif part.begins_with("debug="):
 				# a Viewport.DebugDraw number; rt: only the traced occlusion
 				var only := part.substr(6)
@@ -82,11 +92,12 @@ func _run() -> void:
 				name = "%s_%s" % [Game.option("tag", "look"), part]
 		g.hud.visible = false
 		# a drawn frame takes seconds without a graphics card: what only needs time gets it without the map
-		get_viewport().disable_3d = true
-		for f in 40:
-			await get_tree().process_frame
-		get_viewport().disable_3d = false
-		for f in int(Game.option("frames", "4")):
+		if not at_once:
+			get_viewport().disable_3d = true
+			for f in 40:
+				await get_tree().process_frame
+			get_viewport().disable_3d = false
+		for f in 1 if at_once else int(Game.option("frames", "4")):
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_window().get_texture().get_image().save_png("%s/%s.png" % [Game.option("out", "/tmp/shots"), name])
