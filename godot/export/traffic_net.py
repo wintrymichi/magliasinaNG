@@ -220,31 +220,41 @@ def split_at(ch, N, places):
 
 
 def rings(ch):
-    """Roundabouts: one-way pieces that close a small loop and always turn left."""
-    one = [i for i, c in enumerate(ch) if c["against"] == 0]
+    """Roundabouts: one-way pieces that close a small loop, always turn left and never sharply (an entry and an exit close one too,
+    round their island, but turn back on themselves)."""
+    one = [i for i, c in enumerate(ch) if c["against"] == 0 and cum(c["P"])[-1] < 200]
+    head, tail, long = {}, {}, {}
     out = {}
     for i in one:
+        P = ch[i]["P"][:, :2]
+        head[i], tail[i], long[i] = unit(P[1] - P[0]), unit(P[-1] - P[-2]), cum(ch[i]["P"])[-1]
         out.setdefault(ch[i]["a"], []).append(i)
     ring = set()
     for i in one:
         if i in ring:
             continue
-        stack = [([i], cum(ch[i]["P"])[-1])]
+        stack = [([i], long[i])]
         steps = 0
-        while stack and steps < 400:
+        while stack and steps < 600:
             steps += 1
-            way, long = stack.pop()
-            n = ch[way[-1]]["b"]
-            if n == ch[i]["a"]:
-                P = np.concatenate([ch[j]["P"][:-1, :2] for j in way])
-                area = 0.5 * float(np.sum(P[:, 0] * np.roll(P[:, 1], -1) - np.roll(P[:, 0], -1) * P[:, 1]))
-                if area > 0.55 * long * long / (4 * math.pi) and long < 260:
-                    ring.update(way)
-                break
-            for j in out.get(n, []):
-                if j not in way and long < 260:
-                    stack.append((way + [j], long + cum(ch[j]["P"])[-1]))
+            way, m = stack.pop()
+            for j in out.get(ch[way[-1]]["b"], []):
+                if float(tail[way[-1]] @ head[j]) < 0.1:
+                    continue
+                if j == i:
+                    P = np.concatenate([ch[k]["P"][:-1, :2] for k in way])
+                    area = 0.5 * float(np.sum(P[:, 0] * np.roll(P[:, 1], -1) - np.roll(P[:, 0], -1) * P[:, 1]))
+                    if area > 0.6 * m * m / (4 * math.pi):
+                        ring.update(way)
+                        stack = []
+                        break
+                elif j not in way and m + long[j] < 260:
+                    stack.append((way + [j], m + long[j]))
     return ring
+
+
+def unit(v):
+    return v / max(float(np.hypot(*v)), 1e-9)
 
 
 # ---------------------------------------------------------------- lanes

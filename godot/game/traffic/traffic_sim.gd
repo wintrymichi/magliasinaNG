@@ -51,7 +51,7 @@ var _inside := 1.0
 var _out := 1.0
 var _in := 0.0
 var _queue := 1.0
-var _post_link := {}                        ## links before a post -> its number
+var _rings := {}                            ## link of a roundabout -> [its metres, all its links]
 
 
 func _init(n: TrafficNet) -> void:
@@ -517,9 +517,13 @@ func _may(l: int, c: TrafficAgent, d: float) -> bool:
 	var a := net.first_con[w]
 	var b := net.first_con[w + 1]
 	var to := net.next[net.first_next[w]]
-	if b > a or net.flags[l] & TrafficNet.GATE:
+	# a roundabout where everybody waits for the next one's place: all move up together
+	var stuck := c.waited > 12.0 and net.flags[l] & TrafficNet.RING
+	if (b > a or net.flags[l] & TrafficNet.GATE) and not stuck:
 		if not _room_beyond(w, to, c):
 			return false
+	if net.flags[to] & TrafficNet.RING and not net.flags[l] & TrafficNet.RING and not _ring_open(to, c.long):
+		return false
 	if b == a:
 		return true
 	var v := maxf(c.v, 2.5)
@@ -645,6 +649,33 @@ func _room_beyond(w: int, to: int, c: TrafficAgent) -> bool:
 				if h.asked == h.link and h.next == q:
 					need += h.long + GAP
 	return free >= need
+
+
+## A roundabout takes a car only while there is air in it: a full one stands still for ever, each car waiting for the next.
+func _ring_open(l: int, long: float) -> bool:
+	if not _rings.has(l):
+		var all := [l]
+		var m := 0.0
+		var i := 0
+		while i < all.size() and i < 60:
+			m += net.length(all[i])
+			for k in range(net.first_next[all[i]], net.first_next[all[i] + 1]):
+				var n := net.next[k]
+				if net.flags[n] & TrafficNet.RING and not n in all:
+					all.append(n)
+			i += 1
+		var r := [m, all]
+		for q: int in all:
+			_rings[q] = r
+	var full := long + GAP
+	for q: int in _rings[l][1]:
+		for x: TrafficAgent in on.get(q, []):
+			full += x.long + GAP
+		if net.road[q] >= 0:
+			for w: int in before.get(q, []):
+				if held.has(w) and not net.flags[w] & TrafficNet.RING:
+					full += held[w] * 6.0
+	return full < maxf(_rings[l][0] * 0.62, long + 3.0)
 
 
 ## The customs: everybody stops at the line, some are looked at longer.
