@@ -30,7 +30,7 @@ const KINDS := {
 	PLINTH: ["bld_plinth"],
 	BRICK: ["bld_brick"],
 	PANEL: ["bld_panel"],
-	CELLS: [],
+	CELLS: ["bld_house_atlas", "bld_house_lit", "mp_auto_atlas", "mp_auto_lit"],
 }
 
 ## The tone of what cars drive on, as a factor (linear) on its picture, whose mean is 0.24. The picture is of old, pale asphalt, and
