@@ -612,6 +612,11 @@ Where things are: `shaders/house.gdshaderinc` (plaster of three ages, slabs, bri
   c554db9e and 1299410f were pushed so. `tests/shaders_test.tscn` draws every variant in 20 s: run it after each change of a .gdshaderinc.
 - `surface_add` has pictures for the kinds below WALL only; a later kind reads past the end of its arrays and puts bumps on glass.
 - The uv of openings carry whole numbers: samplers need `repeat_enable`, or the windows vanish.
+- Panes looked smashed from 10 m (in the pictures shown to michi of Caslano): one search through the depth for bars and curtain ended between the two.
+  Leaving out what lies behind a bar tore the curtain instead, because the picture does not hold it. Now bar or pane is decided at the depth of the glass
+  and the curtain stays there. Look at a window at an angle and enlarged, not only at the street.
+- Mended pieces as boxes of up to 4 m looked like a wall painted over: half a metre to one and a half, with a ragged edge. Fallen plaster higher up came
+  out so small that only its dark rim showed, like black leaves: it stays below 2 m.
 - `look.tscn`: cam= counts from the tile where the origin stands, not from the one in --place. A car placed at x = -348 of tile (35, 16) moves it to
   (34, 16), and the camera ends a tile off, under a hill, where the ground seems missing. Give --place its own tile and 0 to 384 (0 to -384 in z).
 - A Blender bake of an hour goes with `--keep DIR`, so that a restart of the machine costs one picture and not all.

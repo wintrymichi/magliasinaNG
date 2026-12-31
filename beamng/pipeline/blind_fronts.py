@@ -155,7 +155,7 @@ class Front:
         c = np.full((1, 4, 4), 255, np.uint8)
         c[..., :3] = col
         for v in levels:
-            self.q.block(self.lit if lit else self.atlas, P(FAR_OUT if v == 2 else d), np.asarray(uv, float)[None], c, v)
+            self.q.block(self.lit if lit else self.atlas, P(FAR_OUT if v == 2 else d), np.asarray(uv, float)[None], c, 4 if v == 1 else v)
 
     def box(self, f, a, b, z0, z1, d0, d1, col, far=False, level=0):
         """A plain box on the wall, without its back. far: its front is seen from afar too."""

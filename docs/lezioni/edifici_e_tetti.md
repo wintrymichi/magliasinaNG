@@ -377,6 +377,15 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
   parts now travel and wait packed (`Quads.packed`) and each tile is unpacked, drawn and written by a worker. A killed step leaves a level half
   changed: start again from a fresh copy (a second run on it gave 5,544 "blind" homes and no shutter at all).
 - The search for windows on garage doors compared every window with every garage door: 186 s in Lugano, now a tree.
+- What the house parts cost (2026-12-31): 17.7 million triangles in Lugano, but only 0.4 of 26.6 million in range round the centre in the
+  Godot game, and fewer draws than before: the cost is memory and the arrival of tiles. A Godot tile lets go of its fine levels away from
+  the car (`world/levels.gd`); BeamNG keeps a whole shape as far as its LAST level reaches (`view_dist.py`, `objects.VIEW_K`), so one far
+  level of flat panes kept every pot and lamp 5 tiles out. Hence two shapes a tile (`tile_work`): the parts end at 130 m (2 tiles), the
+  panes and flat shutters at 600 m. Both lie at the same places at every distance, so a part that is let go early leaves no hole.
+- Do not compare the draws of two packs before checking that they hold the same tiles: an old trial pack (276 tiles against 393) looked a
+  third cheaper.
+- The underside of a window sill is NOT a hidden face: from the street one looks at it from below. It was dropped as hidden and every sill
+  got thinner; found by the difference of two pictures of the same view.
 - With MAGLIASO_ZONE set in the shell two tests that expect the Malcantone fail (test_finish_guard, test_mendrisio_fixes): run pytest without it.
 - One index into a flat box (`box[0]` for `box[:2]`) painted plaster on every dormer window: look at each kind of part from close by
   (a camera per kind, set from the placed parts) before looking at a street.

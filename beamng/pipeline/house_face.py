@@ -110,9 +110,9 @@ def leaf(q, atlas, uv, hinge, ax, n, W, h, turn, tone):
     ends.append((top if left else top[[1, 0, 3, 2]], uv[[0, 1, 1, 0]]))
     c = np.array(tuple(tone) + (255,), np.uint8)
     put = lambda qs, us, level, f=1.0: q.block(atlas, np.array(qs), np.array(us), np.tile(np.clip(np.r_[c[:3] * f, 255], 0, 255).astype(np.uint8), (len(qs), 4, 1)), level)
-    put([front, back], [fu, bu], 1)
+    put([back if turn < 90 else front], [bu if turn < 90 else fu], 1)
     put([e[0] for e in ends], [e[1] for e in ends], 0, 0.8)
-    put([front if turn < 90 else back], [uv], 2)
+    put([front if turn < 90 else back], [fu if turn < 90 else bu], 3)
 
 
 def turn_of(key, was_open):
@@ -186,7 +186,7 @@ class Pieces:
         us = np.linspace(u0, u1, k + 1)
         F = [(p(a, z0, d), p(b, z0, d), p(b, z1, d), p(a, z1, d)) for a, b in zip(us[:-1], us[1:])]
         FU = [((0, 0), (b - a, 0), (b - a, z1 - z0), (0, z1 - z0)) for a, b in zip(us[:-1], us[1:])]
-        for lv in (level, 2) if far else (level,):
+        for lv in (level,) if not far else (3,) if level == 1 else (level, 2):
             self.quads(cell, F, FU, tone, lv)
         if sides:
             S = [(p(a, z1, d), p(b, z1, d), p(b, z1, 0), p(a, z1, 0)) for a, b in zip(us[:-1], us[1:])]
