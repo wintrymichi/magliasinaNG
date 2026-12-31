@@ -234,8 +234,20 @@ def test_no_short_leftover_of_a_double_stays():
     assert n == 0
 
 
-def test_a_double_piece_goes_and_the_rest_of_the_wall_goes_down_into_the_ground():
+def test_a_wall_with_another_one_beside_half_of_it_stays_whole():
     (n, _, _), (front, back) = two(straight(0, 3, 0, 0, 20), straight(1.4, 5, 2.5), {})
-    x = back.xy[:, 0]
-    assert n == 1 and back.sunk[x < 18].all() and not back.sunk[x > 23].any() and np.allclose(back.new[x > 28], 5)
-    assert np.allclose(back.new[:41], back.new[41:][::-1])         # both sides end alike
+    assert n == 0 and np.allclose(back.new, 5) and not back.sunk.any()
+
+
+def test_the_choice_between_two_walls_does_not_change_along_them():
+    front, back = straight(0, 3, 0), straight(1.4, 3, 0)
+    for w, f in ((front, 0.0), (back, np.pi)):                   # now the one is a little higher, now the other
+        w.top = w.new = 3 + 0.2 * np.sin(w.xy[:, 0] / 3 + f)
+    (n, _, _), _ = two(front, back, {})
+    assert n == 1 and front.sunk.all() != back.sunk.all() and front.sunk.any() != back.sunk.any()
+
+
+def test_of_three_walls_one_stays():
+    w = [straight(0, 3, 0), straight(0.9, 4, 1), straight(1.8, 5, 2)]
+    L = Level({("roads/surfaces", "far.cdae"): [("mp_road_asphalt", sheet(0, 40, -60, -58))]})
+    assert cl.doubles(L, cl.Near(L, Flat()), w)[0] == 2 and [q.sunk.all() for q in w] == [False, True, True]
