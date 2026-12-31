@@ -71,6 +71,7 @@ static func _make() -> void:
 	_crack = StandardMaterial3D.new()
 	_crack.albedo_color = Color(0.72, 0.76, 0.78, 0.55)
 	_crack.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_crack.render_priority = CarShade.ON_GLASS
 	_crack.roughness = 0.8
 	var n := FastNoiseLite.new()
 	n.noise_type = FastNoiseLite.TYPE_CELLULAR
@@ -91,6 +92,7 @@ static func _make() -> void:
 	_puff.size = Vector2(0.5, 0.5)
 	var mat := StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.render_priority = CarShade.SMOKE_BEFORE
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.vertex_color_use_as_albedo = true
 	mat.billboard_keep_scale = true      # puffs not born yet have the scale 0

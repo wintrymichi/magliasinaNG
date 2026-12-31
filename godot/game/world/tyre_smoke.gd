@@ -10,12 +10,14 @@ const LOOSE := {
 }
 const SLIDES := 3.0                      ## m/s of the rubber over the road from which it smokes
 const LIFE := 3.0
+const STANDING := 0.3                    ## how thick the smoke is when the car stands: all puffs are at one place then
 const AMOUNT := [0, 50, 130]             ## puffs a wheel, by Graphics' smoke
 
 var car: Car
 var amounts := PackedFloat32Array([0, 0, 0, 0])      ## 0-1, what each wheel gives now
 var kinds := ["", "", "", ""]                        ## smoke, dust, spray
 var _emitters: Array[GPUParticles3D] = []
+var _looks: Array[ShaderMaterial] = []
 var _last: Array[Vector3] = []
 var _quiet := 0.0
 var _heat := PackedFloat32Array([0, 0, 0, 0])
@@ -45,7 +47,13 @@ func _build() -> void:
 	quad.size = Vector2.ONE
 	var look := ShaderMaterial.new()
 	look.shader = load("res://shaders/smoke.gdshader")
+	look.render_priority = CarShade.SMOKE_BEFORE
+	var behind: ShaderMaterial = look.duplicate()
+	behind.render_priority = CarShade.SMOKE_BEHIND
+	behind.set_shader_parameter("nearer", -1.0)
+	look.next_pass = behind
 	quad.material = look
+	_looks = [look, behind]
 	for i in 4:
 		var e := GPUParticles3D.new()
 		e.amount = n
@@ -69,6 +77,8 @@ func _process(dt: float) -> void:
 		return
 	var speed := car.linear_velocity.length()
 	var wet := Graphics.get_option("road") / 2.0
+	for m in _looks:
+		m.set_shader_parameter("car_at", car.global_position + Vector3.UP * 0.6)
 	for i in 4:
 		var w := car.wheels[i]
 		var e := _emitters[i]
@@ -120,6 +130,8 @@ func _process(dt: float) -> void:
 		m.set_shader_parameter("spread", spread)
 		m.set_shader_parameter("kind", how)
 		colour.a *= 0.45 + 0.55 * a
+		if kind == "smoke":
+			colour.a *= lerpf(STANDING, 1.0, smoothstep(2.0, 14.0, speed))
 		m.set_shader_parameter("colour", colour)
 		_last[i] = at
 		e.amount_ratio = 0.15 + 0.85 * a

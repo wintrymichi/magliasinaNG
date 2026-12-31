@@ -13,6 +13,7 @@ var _beat := 0                           # ms, the last frame
 var _where := "at the start"
 var _thread := Thread.new()
 var _stop := false
+var _told := -1000
 
 
 func _init(g: Game) -> void:
@@ -45,6 +46,51 @@ func _process(dt: float) -> void:
 	if _in > 0.0:
 		return
 	_in = EVERY
+	_look()
+	print("box: %d s, %s" % [_beat / 1000, _where])
+
+
+## F12 takes a picture of the game. It, the key Print and leaving the window (which the clipping tool of Windows does) also say where
+## this was: michi sends many pictures.
+func _input(e: InputEvent) -> void:
+	if not e is InputEventKey or e.echo:
+		return
+	var k: Key = e.physical_keycode if e.physical_keycode != KEY_NONE else e.keycode
+	if k == KEY_PRINT:
+		_tell("Print")
+	elif k == KEY_F12 and e.pressed:
+		var file := "%s/TicinoDrive_%s.png" % [_folder(), Time.get_datetime_string_from_system().replace(":", "-")]
+		_tell(file.get_file())
+		var picture := get_viewport().get_texture().get_image()
+		WorkerThreadPool.add_task(func() -> void:
+			if picture.save_png(file) != OK:
+				print("box: the picture could not be written"))
+		game.hud.message("Foto salvata in Immagini/Ticino Drive")
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_inside_tree():
+		_tell("window left")
+
+
+static func _folder() -> String:
+	var d := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES).path_join("Ticino Drive")
+	DirAccess.make_dir_recursive_absolute(d)
+	return d
+
+
+func _tell(what: String) -> void:
+	if Time.get_ticks_msec() - _told < 300:
+		return
+	_told = Time.get_ticks_msec()
+	_look()
+	var s := PackedStringArray()
+	for k: String in Graphics.OPTIONS:
+		s.append("%s %d" % [k, Graphics.get_option(k)])
+	print("box: PICTURE %s: %s; %s" % [what, _where, ", ".join(s)])
+
+
+func _look() -> void:
 	var w := game.world
 	var p := game.car.global_position
 	var at := WorldOrigin.local_at(p)
@@ -53,7 +99,11 @@ func _process(dt: float) -> void:
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0,
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576.0, Engine.get_frames_per_second(),
 			w.loaded.size(), w.index.far.nodes.size(), w._jobs.size(), "window" if get_window().mode == Window.MODE_WINDOWED else "full screen"]
-	print("box: %d s, %s" % [_beat / 1000, _where])
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		var c := WorldOrigin.local_at(p) + cam.global_position - p
+		_where += ", heading %.0f, camera %.1f %.1f %.1f turned %.0f up %.0f" % [rad_to_deg(game.car.global_rotation.y), c.x, c.y, c.z,
+				rad_to_deg(cam.global_rotation.y), rad_to_deg(cam.global_rotation.x)]
 
 
 ## Its own thread: also speaks when the main thread waits for the graphics card.

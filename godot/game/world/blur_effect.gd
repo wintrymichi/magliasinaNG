@@ -12,6 +12,8 @@ var car := Transform3D.IDENTITY          ## middle of the drawn car
 var _rd: RenderingDevice
 var _shader: RID
 var _pipe: RID
+var _back: RID
+var _back_pipe: RID
 var _frame: RID
 var _sampler: RID
 var _then: Variant = null                # clip space from the scene, of the last frame
@@ -27,6 +29,8 @@ func _init() -> void:
 		return
 	_shader = _rd.shader_create_from_spirv((load("res://shaders/motion_blur.glsl") as RDShaderFile).get_spirv())
 	_pipe = _rd.compute_pipeline_create(_shader)
+	_back = _rd.shader_create_from_spirv((load("res://shaders/picture_back.glsl") as RDShaderFile).get_spirv())
+	_back_pipe = _rd.compute_pipeline_create(_back)
 	_frame = _rd.uniform_buffer_create(FRAME_BYTES)
 	var s := RDSamplerState.new()
 	s.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
@@ -36,7 +40,7 @@ func _init() -> void:
 
 func free_all() -> void:
 	enabled = false
-	for r: RID in [_frame, _sampler, _shader]:
+	for r: RID in [_frame, _sampler, _shader, _back]:
 		if r.is_valid():
 			_rd.free_rid(r)
 	_shader = RID()
@@ -84,6 +88,11 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	_rd.compute_list_bind_compute_pipeline(c, _pipe)
 	_rd.compute_list_bind_uniform_set(c, set_, 0)
 	_rd.compute_list_dispatch(c, (size.x + 7) / 8, (size.y + 7) / 8, 1)
+	_rd.compute_list_add_barrier(c)
+	const IMAGE := RenderingDevice.UNIFORM_TYPE_IMAGE
+	_rd.compute_list_bind_compute_pipeline(c, _back_pipe)
+	_rd.compute_list_bind_uniform_set(c, UniformSetCacheRD.get_cache(_back, 0, [
+			ReflectionEffect._uniform(IMAGE, 0, [out]), ReflectionEffect._uniform(IMAGE, 1, [b.get_color_texture()])]), 0)
+	_rd.compute_list_dispatch(c, (size.x + 7) / 8, (size.y + 7) / 8, 1)
 	_rd.compute_list_end()
-	_rd.texture_copy(out, b.get_color_texture(), Vector3.ZERO, Vector3.ZERO, Vector3(size.x, size.y, 1), 0, 0, 0, 0)
 
