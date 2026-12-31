@@ -2,7 +2,7 @@ extends Node
 ## Several pictures of one place in one run, to judge light and quality.
 ##   xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=magliaso --out=/tmp/shots \
 ##       --size=1280x720 --list="day;hour=20.8;hour=23;cam=100,280,-50,180,-5,60"
-## Each picture: name or hour=20.5 or option=index of Graphics, or a property of the daylight as env:glow_intensity=1, joined by "/" ; cam as in shots.gd, ball=x,y,z a mirror ball,
+## Each picture: name or hour=20.5 or option=index of Graphics, or a property of the daylight as env:glow_intensity=1, joined by "/" ; cam as in shots.gd, ball=x,y,z a mirror ball, cards=x,y,z grey cards in the sun and in the shade,
 ## debug=N a Viewport.DebugDraw view, debug=rt the traced occlusion alone, shift=x,y moves the origin. `car` goes back to the car's camera.
 
 
@@ -76,6 +76,14 @@ func _run() -> void:
 				mi.mesh.material.roughness = 0.0
 				mi.position = WorldOrigin.to_scene(g._safe.tile, Vector3(b[0], b[1], b[2]))
 				add_child(mi)
+			elif part.begins_with("cards="):
+				# grey cards of 0.05, 0.12, 0.25 and 0.5 (linear), 0.5 m wide, lying at x,y,z; behind them the same in the shadow of a board
+				var c := part.substr(6).split_floats(",")
+				for row in 2:
+					for i in 4:
+						_plate(g, Vector3(c[0] + 0.6 * i, c[1], c[2] - 1.6 * row), Vector3(0.5, 0.02, 0.5), [0.05, 0.12, 0.25, 0.5][i])
+				_plate(g, Vector3(c[0] + 0.9 - 1.1 * g.daylight.sun.basis.z.x / g.daylight.sun.basis.z.y * -1.0, c[1] + 1.1,
+						c[2] - 1.6 + 1.1 * g.daylight.sun.basis.z.z / g.daylight.sun.basis.z.y), Vector3(2.6, 0.02, 0.8), 0.12)
 			elif part.begins_with("cam="):
 				var v := part.substr(4).split_floats(",")
 				cam.fov = v[5] if v.size() > 5 else 60.0
@@ -105,6 +113,19 @@ func _run() -> void:
 			print(name, "  rays: ", g.ray_tracing.stats)
 		print(name, " ", item, "  draws %d" % Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	get_tree().quit()
+
+
+func _plate(g: Game, at: Vector3, size: Vector3, grey: float) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = BoxMesh.new()
+	mi.mesh.size = size
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(grey, grey, grey).linear_to_srgb()
+	m.roughness = 1.0
+	m.metallic_specular = 0.2
+	mi.mesh.material = m
+	mi.position = WorldOrigin.to_scene(g._safe.tile, at)
+	add_child(mi)
 
 
 var _t := 0
