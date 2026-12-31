@@ -1,7 +1,9 @@
-"""The chain signs as they were drawn up to v3.8: parodies of the real names. Only sign_names.py reads this, to know them in the pictures
-of a level already built; nothing draws them any more. It can go once no level of before 2027 is worked on."""
+"""The chain signs as they were drawn up to v3.8: parodies of the real names. Only sign_names.py and hand_signs.py read this, to know them in the
+pictures of a level already built; the modules of buildings made by hand draw their old signs with emblem() (hand_signs.py changes them). It can go once no level of before 2027 is worked on."""
 import math
 import shopfronts as sf
+from config import ZONE
+from signs_ch import _font
 
 SS = sf.SS
 BRANDS = {
@@ -300,3 +302,59 @@ CHAINS = {
     'wine': [
         ('Mövenpeck Weine Locarno', 'Mövenpick Weine Locarno'),],
 }
+
+
+# ------------------------------------------------------------------ petrol stations
+# key: name, ground, letters, accent, emblem
+FUEL = {
+    "ene": ("Ene", (255, 205, 0), (25, 25, 25), (215, 40, 25), "creature"),
+    "asso": ("Asso", (255, 255, 255), (220, 30, 45), (25, 55, 145), "oval"),
+    "sokar": ("SOKAR", (255, 255, 255), (10, 70, 150), (220, 35, 40), "flame"),
+    "avya": ("Avya", (215, 25, 35), (255, 255, 255), (255, 255, 255), "wing"),
+    "migrolini": ("migrolini", (255, 255, 255), (245, 110, 0), (245, 110, 0), "m"),
+    "migrul": ("Migrul", (250, 115, 0), (255, 255, 255), (0, 125, 70), "drop"),
+    "coup": ("Coup Pronto", (255, 255, 255), (235, 95, 0), (35, 35, 35), "c"),
+    "piccadolly": ("Piccadolly", (20, 45, 110), (255, 205, 30), (215, 30, 40), "p"),
+    "quik": ("QuikServis", (0, 120, 60), (255, 255, 255), (255, 210, 0), "bolt"),
+    # the stations of the rest of Ticino (2026-12-22): none of these in the Malcantone
+    "tamuil": ("Tamuil", (255, 255, 255), (0, 65, 145), (225, 30, 45), "t"),
+    "shall": ("Shall", (255, 210, 0), (215, 25, 30), (215, 25, 30), "s"),
+    "pb": ("PB", (0, 130, 60), (255, 255, 255), (255, 220, 0), "bolt"),
+    "erk": ("ERK", (255, 255, 255), (0, 90, 170), (120, 190, 230), "e"),
+    "agrula": ("Agrula", (0, 75, 150), (255, 255, 255), (255, 205, 0), "drop"),
+    "rusel": ("Ruedi Rüssal", (255, 215, 0), (200, 20, 30), (200, 20, 30), "r"),
+    "citty": ("Citty", (255, 255, 255), (200, 30, 40), (30, 80, 160), "c"),
+    "local": ("Benzina Ticino" if ZONE else "Benzina Malcantone", (30, 85, 55), (255, 255, 255), (240, 190, 40), "drop"),
+}
+
+
+def emblem(d, kind, box, fg, accent):
+    """A simple emblem of the parody brand in the box (x0, y0, x1, y1) of the drawing d."""
+    x0, y0, x1, y1 = box
+    cx, cy, r = (x0 + x1) / 2, (y0 + y1) / 2, min(x1 - x0, y1 - y0) / 2
+    if kind == "creature":                                          # a six-legged beast breathing fire
+        d.ellipse([cx - r * 0.7, cy - r * 0.45, cx + r * 0.5, cy + r * 0.25], fill=tuple(fg))
+        for k in range(6):
+            lx = cx - r * 0.55 + k * r * 0.2
+            d.line([lx, cy + r * 0.2, lx - r * 0.08, cy + r * 0.7], fill=tuple(fg), width=max(2, int(r * 0.09)))
+        d.polygon([(cx + r * 0.5, cy - r * 0.2), (cx + r * 0.95, cy - r * 0.45), (cx + r * 0.8, cy - r * 0.05)],
+                  fill=tuple(accent))
+    elif kind == "oval":
+        d.ellipse([x0 + 2, cy - r * 0.6, x1 - 2, cy + r * 0.6], outline=tuple(accent), width=max(3, int(r * 0.12)))
+    elif kind == "flame":
+        d.polygon([(cx, y0 + 2), (cx + r * 0.6, cy + r * 0.3), (cx, y1 - 2), (cx - r * 0.6, cy + r * 0.3)],
+                  fill=tuple(accent))
+        d.polygon([(cx, cy - r * 0.2), (cx + r * 0.3, cy + r * 0.45), (cx, y1 - 6), (cx - r * 0.3, cy + r * 0.45)],
+                  fill=tuple(fg))
+    elif kind == "wing":
+        d.polygon([(x0 + 2, cy + r * 0.4), (cx, y0 + 4), (x1 - 2, cy - r * 0.1), (cx, cy + r * 0.2)], fill=tuple(fg))
+    elif kind == "drop":
+        d.ellipse([cx - r * 0.55, cy - r * 0.1, cx + r * 0.55, cy + r * 0.9], fill=tuple(accent))
+        d.polygon([(cx, y0 + 2), (cx + r * 0.52, cy + r * 0.2), (cx - r * 0.52, cy + r * 0.2)], fill=tuple(accent))
+    elif kind == "bolt":
+        d.polygon([(cx + r * 0.2, y0), (cx - r * 0.5, cy + r * 0.1), (cx, cy + r * 0.1), (cx - r * 0.2, y1),
+                   (cx + r * 0.5, cy - r * 0.1), (cx, cy - r * 0.1)], fill=tuple(accent))
+    else:                                                          # a letter in a disk ("m", "c", "p")
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=tuple(accent))
+        f = _font(r * 1.3)
+        d.text((cx, cy), kind.upper(), font=f, fill=(255, 255, 255), anchor="mm")

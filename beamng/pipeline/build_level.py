@@ -1189,6 +1189,8 @@ FINISH = [
     ("game_paths", "game_paths", "game_paths_step", {"report": True}),   # v3.0.40: the game's files where 0.40 keeps them
     ("compile_shapes", "compile_shapes", "compile_shapes_step", {"report": True}),   # v3.2: .cdae (MAGLIASO_CDAE=1 only)
     ("roofs_two_sided", "roofs_two_sided", "roofs_two_sided_step", {"report": True}),   # v3.4: roofs drawn from below too (last: the houses write materials)
+    ("sign_names", "sign_names", "sign_names_step", {"report": True}),   # 2026-12-31: the shop signs with invented chains, their sheets packed; for finished zones too
+    ("hand_signs", "hand_signs", "hand_signs_step", {"report": True}),   # 2026-12-31: the same for the buildings made by hand and the petrol stations (before perf_textures crops)
     # v3.5, the light map: these need the compiled .cdae shapes, in this order
     ("spawn_previews", "spawn_previews", "spawn_previews_step", {"report": True}),   # a picture and a name for every spawn point
     ("perf_clean", "perf_clean", "clean_step", {"report": True}),   # duplicates, things off the map, unused materials

@@ -217,6 +217,8 @@ STEPS = {
     "catene": step(False),
     "cartelloni": step(True),
     "poster_names": step(True),
+    "sign_names": step(True, after=["*", "roofs_two_sided", "shopfronts", "catene"]),
+    "hand_signs": step(True, after=["*", "roofs_two_sided", "sign_names"]),
     "benzinai_auto": step(False),
     "vanilla_plants": step(False),
     "vanilla_palms": step(False),

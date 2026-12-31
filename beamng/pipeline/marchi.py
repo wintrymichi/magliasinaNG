@@ -11,6 +11,7 @@ their own (bars, grotti, hairdressers) keep their name slightly changed (shopfro
 The names were looked for on the web only; before a sale they have to be looked for in Swissreg and EUIPO.
 """
 import hashlib, re
+from config import ZONE
 
 W, K = (255, 255, 255), (24, 26, 30)
 LAKE, SAND, PLUM, PINK = (22, 98, 112), (250, 208, 120), (92, 58, 120), (244, 190, 215)
@@ -129,11 +130,13 @@ FUEL = {
     "agrula": ("Trattorella", (110, 92, 56), W, (232, 214, 140), "wheel"),
     "rusel": ("Serbatoione", (104, 122, 134), W, (246, 214, 170), "barrel"),
     "citty": ("Rondò", (228, 216, 226), (80, 54, 82), (150, 110, 150), "wheel"),
+    "sereno": ("Pieno Sereno", (72, 84, 116), W, (244, 212, 150), "moon"),
+    "local": ("Benzina Ticino" if ZONE else "Benzina Malcantone", (30, 85, 55), W, (240, 190, 40), "drop"),
 }
 
 # (names of a chain, as in OpenStreetMap, without accents and in lower case) by kind of the invented name they get
 CHAINS = {
-    "clothes": "birkenstock|brunello cucinelli|bucherer|calzedonia|carpisa|dkny|guess|gucci|gubelin|hermes|intimissimi|louis vuitton|"
+    "clothes": "repossi|pull ?& ?bear|bata|replay|samsonite|patek philippe|tourbillon|giorgio armani|birkenstock|brunello cucinelli|bucherer|calzedonia|carpisa|dkny|guess|gucci|gubelin|hermes|intimissimi|louis vuitton|"
                "marc o'?polo|massimo dutti|moncler|montblanc|new yorker|paul ?& ?shark|pennyblack|pkz|prada|swarovski|swatch|terranova|"
                "tezenis|tally weijl|benetton|valleverde|vogele|zadig ?& ?voltaire|zegna|claire'?s|united colors.*|mammut|max ?mara|beldona|yamamay|"
                "goldenpoint|les ambassadeurs|bally|dior|armani|versace|cartier|rolex|omega|chanel|burberry|fendi|bulgari|tissot|"
@@ -142,7 +145,7 @@ CHAINS = {
                "tod'?s|wolford|falconeri|napapijri|the north face|patagonia|salewa|schild|blackout|chicco|okaidi|vicunha",
     "furniture": "jysk|bauhaus|febal|siematic|scavolini|sanitas troesch|micasa|dorelan|risparmio casa|mondo risparmio|pfister|"
                  "maisons du monde|lipo|livique|xxxlutz|hornbach|lube|molteni|poliform|boffi",
-    "bank": "banca julius bar|banca zarattini|.*kantonalbank|raiff.*|bsi|efg|banca ?cler|banco cler|cler|julius bar|deutsche bank|credinvest|zarattini|banca del sempione|lgt|"
+    "bank": "hsbc|union bancaire privee|uno swiss bank|arner|banca julius bar|banca zarattini|.*kantonalbank|raiff.*|bsi|efg|banca ?cler|banco cler|cler|julius bar|deutsche bank|credinvest|zarattini|banca del sempione|lgt|"
             "banca cantonale|bper|banca stato|banco dello stato|banca dello stato|stato|credito bergamasco|"
             "banca popolare|cantunala|valiant|pictet|vontobel|lombard odier|intesa sanpaolo|unicredit|banca del ceresio|postomat",
     "beauty": "douglas|marionnaud|christian dior|muller|import parfumerie|l'?occitane|kiko|sephora|yves rocher|rituals|lush|"
@@ -163,13 +166,13 @@ CHAINS = {
                  "fireaway|burgerlution|taco bell|popeyes|marche bellinzona.*",
     "pharmacy": "benu|pharmacieplus.*|pharamcieplus.*|farmacieplus|coop vitality|toppharm.*|dr\\.? bahler.*",
     "electronics": "centro fust|ep|link'?em shop|apple.*|wingo|yallo|digitec|galaxus|expert|euronics|unieuro|trony|gamestop|m-?electronics|melectronics|samsung.*",
-    "car": "amag.*|opel|seat|tesla|citroen|mitsubishi|nissan|hyundai|kia|mazda|suzuki|subaru|ferrari|maserati|lamborghini|alfa romeo|"
+    "car": "mclaren|amag.*|opel|seat|tesla|citroen|mitsubishi|nissan|hyundai|kia|mazda|suzuki|subaru|ferrari|maserati|lamborghini|alfa romeo|"
            "dacia|mini|land rover|jaguar|smart|cupra|byd|polestar|mg|ds|infiniti|chevrolet|cadillac|aston martin|bentley|"
            "auto storelli - citroen|auto luserte - concessionaria mits.*",
     "garage": "bestdrive|bosch car service.*|pneu egger|point s|midas|euromaster|adam touring|carglass|norauto",
     "sports": "11teamsports|bachli.*|assos.*|sportxx|sport ?xx|snowtrex|transa|stocker|athleticum|cisalfa|df sport|scott|specialized",
     "bicycle": "ktm|yamaha|ducati|kawasaki|harley.*|triumph|vespa|piaggio|gilera.*|klim.*|aprilia|bmw motorrad|canyon|trek|kymco|sym",
-    "office": "allianz|assiwey|baloise|basilese|la basilese|concordia|engel ?& ?volkers|helsana|la mobiliare|re/?max.*|.*sotheby'?s.*|"
+    "office": "adecco|allianz|assiwey|baloise|basilese|la basilese|concordia|engel ?& ?volkers|helsana|la mobiliare|re/?max.*|.*sotheby'?s.*|"
               "vaudoise|zurich|zurigo|generali|swiss ?life|css|groupe mutuel|visana|sanitas|swica|kpt|assura|helvetia|bosshard|"
               "sympany|atupri|okk|s&p immomarketing.*|avis|hertz|europcar|sixt|bluvacanze",
     "shop": "flying tiger.*|hotelplan|kuoni|allianz travel|lastminute.*|bluvacanze|tui|globetrotter|orell fussli|lego.*|"
@@ -179,11 +182,16 @@ CHAINS = {
              "mercure.*|sheraton.*|marriott.*|swiss diamond.*|sunstar.*",
     "mall": "foxtown.*",
     "ice_cream": "grom|venchi|movenpick.*",
+    "tyres": "michelin|pirelli|continental|bridgestone|fulda|goodyear|dunlop",
+    "cinema": "cinestar.*|pathe.*|kitag.*",
+    "charging": "gofast|ionity|tesla supercharger|evpass|move",
     "pet": "petfriends.*|fressnapf",
 }
 POOLS = {
     "clothes": ("Filo di Lago", "Spilla e Seta", "Il Ditale", "Asola Storta", "Guardaroba 21", "Lana Cotta", "Taschino", "Orlo Perfetto",
-                "Nastro Lungo", "Attaccapanni", "Ago e Spago", "Vestibene", "Polsino", "Il Baule di Nonna", "Risvolto", "Cerniera Lampo"),
+                "Nastro Lungo", "Attaccapanni", "Ago e Spago", "Vestibene", "Polsino", "Il Baule di Nonna", "Risvolto", "Cerniera Lampo",
+                "Bavero Alto", "Manica Larga", "Tre Fodere", "Fazzoletto Rosso", "Rocchetto d'Oro", "Punto Croce", "Velluto a Coste", "Doppio Petto",
+                "Cappello di Paglia", "Sottana e Panciotto", "Lo Strascico", "Bretella Allegra"),
     "furniture": ("Cassettone", "Mensola Dritta", "Il Comò", "Salotto Buono", "Quattro Gambe"),
     "bank": ("Banca della Fontana", "Banca Ghianda", "Cassa del Mulino", "Banca Ponte Vecchio di Sotto", "Banca del Gufo", "Cassa Scoiattolo"),
     "beauty": ("Profumo di Tiglio", "Acqua e Viola", "Il Flaconcino"),
@@ -209,6 +217,9 @@ POOLS = {
     "hotel": ("Albergo Camomilla", "Albergo Nuvola Rosa", "Albergo Valigino"),
     "mall": ("Outlet Vicolo Corto",),
     "ice_cream": ("Gelateria Pallina", "Gelateria Tre Gusti"),
+    "tyres": ("Gommalesta", "Rotolino", "Battistrada Allegro", "Copertone & Figli", "Tassello", "Camera d'Aria"),
+    "cinema": ("Cinema Lucciola",),
+    "charging": ("Presalesta", "Saettapresa"),
     "pet": ("Amici a Quattro Zampe",),
 }
 _FLAT = str.maketrans("àáâäãåèéêëìíîïòóôöõùúûüçñš’", "aaaaaaeeeeiiiiooooouuuucns'")

@@ -10,7 +10,7 @@ import benzinai as bz
 import bng
 import cadenazzo_kit as k
 import case_kit as ck
-import fuel_stations as fs
+import signs_before
 import lugano_sud_kit as c
 import numpy as np
 import shapely
@@ -400,7 +400,7 @@ def stemma(kind):
         d.ellipse([104, 104, 152, 152], fill=(255, 252, 226))
     else:
         d.rounded_rectangle([4, 4, n - 5, n - 5], 18, fill=(252, 206, 20))
-        fs.emblem(d, "creature", (22, 22, n - 22, n - 22), (26, 26, 26), (215, 40, 25))
+        signs_before.emblem(d, "creature", (22, 22, n - 22, n - 22), (26, 26, 26), (215, 40, 25))
     return im
 
 

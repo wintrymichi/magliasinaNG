@@ -278,3 +278,17 @@ Known gaps: bicycle signs, words outside of the list, some chevrons and very wor
 - Posters keep their number and order (29): the boards of finished levels point to the cells of the picture.
 - In a finished zone the picture and its material carry a hash (zone_names.py), and the region takes a name once for all zones. A picture changed
   under its old name would show the old one, or the new one, by chance: the step gives picture, material and shapes a new name.
+
+## Invented brands on shops, places by hand and petrol stations (steps sign_names, hand_signs, 2026-12-31)
+
+- `marchi.py` holds every name, colour and mark; `sign_kit.py` draws a sign from it. Modules of places still draw their old parodies of chains
+  and `hand_signs` replaces them, so new and finished levels get the same signs. `signs_before.py` keeps the old drawings: they are how a step
+  recognises what it may replace. Do not tidy it up. Parodies of small local places stay.
+- Recognising an old sign by likeness: bank names on the same ground differ by little (mean difference 1.7 to 3), so a loose limit gave three signs
+  the wrong name. The limit is 1.0 now. A small sign in a big picture is near the old AND the new drawing: compare both, take the nearer
+  (a second run changed one sign for ever).
+- Some places scale their drawings to fit the sheet (Manno 0.96, Via Zurigo 0.92, Airolo): boxes inside a cell must follow the scale.
+- The packing of an atlas depends on the ORDER of the cells. New drawings in another order would put every letter in the wrong place on a finished
+  level; `_gutters` checks that the white lines between the cells are where they should be and stops otherwise.
+- A brand has colour in the vertices too: the canopies of the stations carry it, not only the picture.
+- Letters drawn light for a dark fascia vanish on a white one: letters and fascia change together.
