@@ -54,8 +54,10 @@ class Holder:
 		var m: ArrayMesh = node.mesh
 		path = m.resource_path
 		for s in m.get_surface_count():
-			mats.append(m.surface_get_material(s))
-			kinds.append(mats[s].resource_path.get_file().get_basename() if mats[s] else "")
+			var real := m.surface_get_material(s)
+			var over: Material = node.get_surface_override_material(s) if node is MeshInstance3D else null
+			mats.append(over if over else real)
+			kinds.append(real.resource_path.get_file().get_basename() if real else "")
 
 	## Any thread.
 	func index() -> void:
@@ -272,6 +274,9 @@ class Holder:
 			node.shape = shape
 			return
 		var m := ArrayMesh.new()
+		if node is MeshInstance3D:
+			for s in node.get_surface_override_material_count():
+				node.set_surface_override_material(s, null)       # they are in the new mesh, whose surfaces may be fewer
 		for s in surfaces.size():
 			if surfaces[s][Mesh.ARRAY_INDEX].is_empty():
 				continue

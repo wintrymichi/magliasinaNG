@@ -18,6 +18,7 @@ var _tiles := {}               # tile node -> its things: [{chunk, lods, rule}]
 var _rules := {}               # mesh -> {kind, ...}, {} when it has no collision
 var _shapes := {}
 var broken := {}               # key of an entry -> {instance: "gone" or "bent"}, kept when the tile goes
+var _thinner := {}             # tile node -> squares whose flat trees are to be made anew
 var _dark: Array[Array] = []    # lamps that are out: [tile, place in it]
 var _changed := {}             # chunks to draw anew
 var _at := Vector3.INF
@@ -123,6 +124,10 @@ func _hide(e: Dictionary, i: int) -> void:
 ## MultiMesh.set_instance_transform() first fetches the whole buffer back from the graphics card, which takes 28 ms. So the
 ## chunk gets a new MultiMesh, made from its own list, at the end of the frame.
 func _draw(c: InstanceChunk, i: int, shown: bool) -> void:
+	if c.get("silent"):
+		if not shown:
+			_fell(c, i)
+		return
 	var hidden: Dictionary = c.get_meta("hidden", {})
 	if hidden.has(i) != shown:
 		return
@@ -142,7 +147,7 @@ func _redraw() -> void:
 			continue
 		var n := InstanceChunk.new()
 		for p in c.get_script().get_script_property_list():
-			if p.usage & PROPERTY_USAGE_STORAGE:
+			if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
 				n.set(p.name, c.get(p.name))
 		var xf: PackedFloat32Array = c.xf.duplicate()
 		for i: int in c.get_meta("hidden"):
@@ -153,6 +158,105 @@ func _redraw() -> void:
 		c.multimesh = n.multimesh
 		n.free()
 	_changed.clear()
+
+
+# ---------------------------------------------------------------- the game's own trees (world/tree_library.gd)
+## They are drawn in the place of a tile's simple ones, whose chunks are kept, `silent`, for the collision. This works with and
+## without that file.
+static var _library: Variant = null
+
+static func library() -> Variant:
+	if _library == null and ResourceLoader.exists("res://world/tree_library.gd"):
+		_library = load("res://world/tree_library.gd")
+	return _library
+
+
+## What is really drawn for an instance: {mesh, basis, seed}; seed < 0: an ordinary mesh.
+func model_of(e: Dictionary, i: int) -> Dictionary:
+	var c: InstanceChunk = e.chunk
+	if c.get("silent"):
+		var q := _row_of(c, i)
+		if q:
+			var r: PackedFloat32Array = q[2]
+			var a: int = q[3]
+			return {"mesh": library().meshes[int(r[a + 13])][0], "seed": r[a + 12],
+					"basis": Basis(Vector3(r[a], r[a + 4], r[a + 8]), Vector3(r[a + 1], r[a + 5], r[a + 9]), Vector3(r[a + 2], r[a + 6], r[a + 10]))}
+	return {"mesh": c.mesh, "basis": _xf(c, i).basis, "seed": -1.0}
+
+
+## [tile node, square, its rows, where in them] of the tree that stands for an instance, or [].
+func _row_of(c: InstanceChunk, i: int) -> Array:
+	var n := c.get_parent()
+	if n == null or not n.has_meta("trees"):
+		return []
+	var p := c.position + _xf(c, i).origin
+	var side: float = library().CELL
+	var k := Vector2i(floori(p.x / side), floori(p.z / side))
+	var all: Dictionary = n.get_meta("trees")
+	if not all.has(k):
+		return []
+	var rows: PackedFloat32Array = all[k][0]
+	for a in range(0, rows.size(), library().FLOATS):
+		if absf(rows[a + 3] - p.x) < 0.02 and absf(rows[a + 11] - p.z) < 0.02:
+			return [n, k, rows, a]
+	return []
+
+
+## Such a tree is gone: out of the list of the near ones, and out of the flat pictures.
+func _fell(c: InstanceChunk, i: int) -> void:
+	var q := _row_of(c, i)
+	if q.is_empty():
+		return
+	var n: Node3D = q[0]
+	var rows: PackedFloat32Array = q[2]
+	var x := rows[q[3] + 3]
+	var z := rows[q[3] + 11]
+	# a worker may be reading the old lists
+	var all: Dictionary = (n.get_meta("trees") as Dictionary).duplicate()
+	all[q[1]] = [rows.slice(0, q[3]) + rows.slice(q[3] + int(library().FLOATS))]
+	n.set_meta("trees", all)
+	if _thinner.is_empty():
+		_thin_far.call_deferred()
+	var far: float = library().FAR_SIDE
+	_thinner.get_or_add(n, {})[Vector2i(floori(x / far), floori(z / far))] = true
+
+
+func _thin_far() -> void:
+	world.get("trees").changed()
+	for n: Variant in _thinner:
+		if is_instance_valid(n):
+			for k: Vector2i in _thinner[n]:
+				WorkerThreadPool.add_task(_far_again.bind(n.get_instance_id(), n.get_meta("trees"), k))
+	_thinner.clear()
+
+
+## Worker: the flat pictures of a square, without the trees that are gone.
+func _far_again(id: int, all: Dictionary, k: Vector2i) -> void:
+	var far: float = library().FAR_SIDE
+	var rows := PackedFloat32Array()
+	var w: int = library().FLOATS
+	for c: Vector2i in all:
+		var r: PackedFloat32Array = all[c][0]
+		for a in range(0, r.size(), w):
+			if floori(r[a + 3] / far) == k.x and floori(r[a + 11] / far) == k.y:
+				rows.append_array(r.slice(a, a + w))
+	_far_there.call_deferred(id, k, library()._far_node([rows]) if rows else null)
+
+
+func _far_there(id: int, k: Vector2i, now: MultiMeshInstance3D) -> void:
+	var n := instance_from_id(id) as Node3D if is_instance_id_valid(id) else null
+	if n == null or n.is_queued_for_deletion():
+		if now:
+			now.free()
+		return
+	var far: float = library().FAR_SIDE
+	for c in n.get_children():
+		if c is MultiMeshInstance3D and c.material_override and c.material_override == library().far_material:
+			var m: Vector3 = c.custom_aabb.get_center()
+			if floori(m.x / far) == k.x and floori(m.z / far) == k.y:
+				c.queue_free()
+	if now:
+		n.add_child(now)
 
 
 ## The street lamp at `p` (scene) is broken: its light goes, also when its tile comes back.
@@ -256,6 +360,8 @@ func _make(e: Dictionary, i: int, at: Vector3) -> PhysicsBody3D:
 		b.set_meta("e", e)
 		b.set_meta("i", i)
 		b.collision_mask = 0
+		if r.stuff == "wood" and r.kind == "post":
+			TreeParts.want(model_of(e, i).mesh)
 	b.set_meta("stuff", r.stuff)
 	var cs := CollisionShape3D.new()
 	cs.shape = _shape(e.chunk.mesh, r, snappedf(size, 0.05))

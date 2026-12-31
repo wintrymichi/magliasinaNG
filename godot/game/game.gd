@@ -55,6 +55,7 @@ func _ready() -> void:
 	add_child(destruction)
 	destruction.on = Driving.get_option("breaking") == 1
 	car_sound = CarSound.new(car)
+	destruction.sound = car_sound
 	car_sound.ground_of = world.ground_name
 	body.add_child(car_sound)
 	damage = CarDamage.new(car, body, car_sound)
