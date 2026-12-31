@@ -657,3 +657,14 @@
 - `patch` is a word of GLSL: do not name a varying or a parameter so.
 - A mask for the motion blur as a box round the car keeps the ground in it sharp. Now the box of the body alone, from the sills up, and the four wheels.
 - Dither in screen pixels over a band of 300 m is a pattern of dots from the air. What changes over far away does so in squares of 12 m of the map (`fade_patch`), both sides with the same numbers.
+
+### A house that had left the card crashed the game (31.12.2026, builds 20 to 22)
+
+- Build 22 closed itself on the PC (0xc0000005) when the car leapt back 680 m to where it had been. `Destruction` keeps a holder for every
+  mesh that can break; `Levels` meanwhile took the mesh off the node (`mesh = null`); back at once, `Holder.read()` asked it for its path.
+  The debug engine prints a script error there, **the released engine crashes**. The change of the tall grass in the same picture had nothing to do with it.
+- Now a holder whose mesh is away is left out until `Levels.came` tells that it is back, it keeps its box, and gets its holes again.
+  Found beside it: `Levels._take` and `_cover` could touch nodes of a tile that is being freed a few nodes a frame.
+- Our tests had not seen it: they jump far away (everything is loaded anew) or drive on. `tests/grass_leap_test.tscn` goes 680 m away, waits
+  up to 400 frames so that the fine levels go, and leaps back; it showed the error within 30 leaps. After every change of streaming run it, and search every test's log for `SCRIPT ERROR`.
+- `tests/fast_test.tscn`: 400 km/h along a lane, by the clock: road under the car and a second ahead at every step (5.9 km, 31.12.2026).

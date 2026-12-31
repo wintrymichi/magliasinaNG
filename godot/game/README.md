@@ -112,6 +112,8 @@ godot --headless --path godot/game --script res://tests/mesh_file_test.gd -- <pa
 godot --headless --path godot/game res://tests/sound_test.tscn -- --car=0 --out=<wav>                # records a drive, 32 s
 xvfb-run godot --path godot/game res://tests/around_test.tscn -- --packages=<f>                    # what the ambience finds
 xvfb-run godot --path godot/game res://tests/jump_test.tscn -- --packages=<f>                        # loading never hangs
+godot --headless --max-fps 60 --path godot/game res://tests/grass_leap_test.tscn -- --packages=<f> --spawn=magliaso_paese   # away and back again, no script error
+godot --headless --max-fps 60 --path godot/game res://tests/fast_test.tscn -- --packages=<f> --carry=1 --least=16   # the map in time at 400 km/h
 godot --headless --fixed-fps 60 --path godot/game res://tests/far_test.tscn -- --packages=<f>        # no holes in the far view
 xvfb-run godot --path godot/game res://tests/flicker.tscn -- --packages=<f> --step=0.002                # pixels that flicker; --order
 godot --headless --path godot/game res://tests/holes_test.tscn -- --packages=<f>                     # collision of tiles with holes

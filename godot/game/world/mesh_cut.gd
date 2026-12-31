@@ -42,6 +42,11 @@ class Holder:
 	var solid := false                   # collision
 	var parts: Array[Dictionary] = []    # with `split`: the things in a mesh of many small ones
 	var split := false
+	var drawn := false                   # the node has our mesh, with the holes
+
+	## Levels has taken its mesh off the graphics card. It comes back when the car is near, see Destruction._came.
+	func away() -> bool:
+		return not solid and node.mesh == null
 
 	## Main thread; quick. The arrays of a packaged mesh are read from its file by index().
 	func read() -> void:
@@ -298,6 +303,7 @@ class Holder:
 				continue
 			_draw(m, surfaces[s], s)
 		node.mesh = m
+		drawn = true
 
 	func _draw(m: ArrayMesh, a: Array, s: int) -> void:
 		if s < rows.size() and rows[s] >= 0:

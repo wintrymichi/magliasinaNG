@@ -199,13 +199,21 @@ func _holder(c: MeshInstance3D) -> MeshCut.Holder:
 	var h := MeshCut.Holder.new()
 	h.node = c
 	h.split = props
+	h.box = c.get_aabb()                     # kept: its mesh may go away (Levels) while the holder stays
+	h.boxed = true
 	return h
 
 
 ## The finest level of something came after its tile (Levels).
 func _came(tile: Node3D, c: MeshInstance3D) -> void:
-	if not _holders.has(tile) or _holders[tile].any(func(h: MeshCut.Holder) -> bool: return is_same(h.node, c)):
+	if not _holders.has(tile):
 		return
+	for old: MeshCut.Holder in _holders[tile]:
+		if is_same(old.node, c):             # it was away and is back, without the holes it had
+			_rest = false
+			if old.drawn:
+				old.show()
+			return
 	var h := _holder(c)
 	if h:
 		_holders[tile].append(h)
@@ -223,8 +231,10 @@ func _box(h: MeshCut.Holder) -> AABB:
 			h.box.position = f[0]
 			for v in f:
 				h.box = h.box.expand(v)
-	var a: AABB = h.box if h.solid else h.node.get_aabb()
-	return AABB(a.position + h.node.global_position, a.size)
+	if not h.boxed:
+		h.box = h.node.get_aabb()
+		h.boxed = true
+	return AABB(h.box.position + h.node.global_position, h.box.size)
 
 
 ## May this box (scene) touch the holder? For a body its cell of 64 m is asked first, its own box takes longer.
@@ -256,7 +266,7 @@ func _prepare() -> void:
 		if not is_instance_valid(n):
 			continue
 		for h: MeshCut.Holder in _holders[n]:
-			if h.ready or not is_instance_valid(h.node) or _tasks.has(h):
+			if h.ready or not is_instance_valid(h.node) or _tasks.has(h) or h.away():
 				continue
 			if _urgent.has(h):
 				next = h
