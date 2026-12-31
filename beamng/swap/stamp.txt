@@ -42,3 +42,4 @@
 2026-12-29T14:02:57Z Lugano: ramp of Paradiso, Piazza Indipendenza, lights of Paradiso (lugano_corsie)
 2026-12-31T00:04:19Z road lines from the aerial photo: 86 zones (ti_1_0 is being built) and the Malcantone
 2026-12-31T01:46:56Z road lines: five zones of the north, with the material of the yellow paint
+2026-12-31T03:29:23Z Lugano: Via Zurigo and its tunnel by hand, road lines from the photo
