@@ -361,6 +361,12 @@
 - `traffic_test` said "0 cars" on the PC: it had been started without `--traffic=1`, and a game inside a test has no traffic unless asked
   (`Game._ready`). The same happens in the cloud. The test now switches the traffic on itself, and stands at the customs when no place is given. A
   test must not need an option to test its own subject. `start_test` now starts the game as a player does and counts the cars.
+- A picture of the owner's seemed to show a car on the wrong side (Lugano, tile 25_16, 31.12.2026, build eleven). Looking backwards, the
+  player stood in the mouth of a side road. Measured in the picture (the known width of the player's car gives metres at each height below
+  the horizon), the white car was 5.9 m from the player's axis, the lane northwards is 5.3 m from it by the data, the centre line 7 m: it was
+  in its lane. Check with the lanes of `ticino.net` before changing the rules.
+- Passing a standing car always went 2.7 m to the left, over the middle, even when that car stood half beside the road. Now only as far as it takes, not at all when
+  it stands left of the lane's middle, not back in while still beside it, and back behind it when it drives off. `traffic_sim_test.gd --face=1`.
 - Before writing a remedy for something the game thread was told of, fetch its branch: the preparing of the first vehicle was written
   twice the same night (`DrawAhead` stayed).
 - Vehicles from Blender: triangles in a .glb run the other way round than in Godot's arrays (`make_traffic.py` turns them). The number of the plate goes
@@ -556,6 +562,8 @@
   `tests/levels_test.tscn` found it. In that test the loading needs real time: with `--fixed-fps` the frames go faster than the disk.
 - Whoever looks at the meshes of a tile's nodes must expect none (`c.mesh == null`): the sound of the water stopped there with an error.
 - Two full games with pictures at Lugano need more than the container's memory: one after the other, with `root.disable_3d` while they load.
+- `tools/build_pack.gd` runs with `--script`, without autoloads: it must not use a class that names one, also not through another class (`Levels` did, by way of `Game`). In a folder
+  with old import data the error was printed and the zone still built, so the log was not read to its head: test such a command in a clean clone, and read the first lines of the log.
 
 ## Surface textures from Rust (31.12.2026)
 - The ground had only a colour, no normal and no roughness. A new texture for each material would have meant 87 zones again; two shared pictures laid by the
@@ -567,8 +575,20 @@
 - In the cloud without `mesa-vulkan-drivers` Godot falls back to OpenGL without failing: black houses and no sky. Look for "Forward+" in the first lines.
 - Three `jump_test` at once with Vulkan in software need more than 15 GB with Magliaso and Airolo: one was killed for lack of memory. Two fit.
 
-- `tools/build_pack.gd` runs with `--script`, without autoloads: it must not use a class that names one, also not through another class (`Levels` did, by way of `Game`). In a folder
-  with old import data the error was printed and the zone still built, so the log was not read to its head: test such a command in a clean clone, and read the first lines of the log.
+### Roads like michi's target picture (31.12.2026)
+
+- The road was nearly white in the sun because of its material, not of the light: the picture of the asphalt has a mean of 0.24 linear, real asphalt
+  0.05-0.12. Agreed: this file's `TONES` own the carriageway (0.085), the pavements thread pavement 0.21, yards 0.165 and kerb 0.30, the graphics
+  thread corrects nothing for the road.
+- With the road dark, the light wear on it became brown clouds: every pale wear layer needs a tone of its own (blotch, age_old, variation, frayed).
+- Against the sun the asphalt stayed white at a flat angle: SPECULAR 0.2 instead of 0.4 for asphalt.
+- Chips in the paint are drawn as asphalt on the paint, not cut out: no discard, no second transparent layer, nothing to flicker. The threshold
+  softens as a pixel gets as wide as a chip (`marks_left`).
+- The picture of `mp_wear_edge` has no opacity in the Magliaso pack (3 pixels above 0 of 131,072), so 86,000 vertices were drawn for nothing. The
+  shader now draws that band itself; why the exporter loses the opacity is open.
+- Not told apart: an edge with a kerb and one without. The band lies on both; at a kerb it reads as dirt in the gutter, so it is kept narrow.
+- Nothing knows where wheels cross the paint: the wear goes by patches of the map.
+- `look.tscn` with two cameras 2 cm apart gives a cheap check for flicker (difference of the road's pixels, before and after).
 
 ## Grass and undergrowth (31.12.2026)
 
@@ -583,3 +603,65 @@
 - With the grass, one spot of 2 x 2 black pixels with a big white glow stood on a house wall at Magliaso (cloud, MSAA 4x; not without MSAA, not without grass).
   Blades that have shrunk to almost nothing were still drawn. Limits on colour and normal in the fragment part did not cure it; hiding blades under
   1.2 cm in the vertex part did. Whether a real card shows it is not known. Look for pure black pixels in test pictures by a script: the eye takes the glow for a lamp.
+
+## Camera, smoke, wet road, mirror (31.12.2026)
+- Auto exposure with the engine's default limits (0 to 8 times) made the whole picture white: after `disable_3d` its first measure is of nothing. The limits must be
+  near the usual brightness of the hour (`Daylight.EYE_OPEN`, `EYE_CLOSED`); the usual brightness was measured with a linear tonemapper, from 0.8 by day to 0.015 at night.
+- A compositor effect or camera attributes of the WorldEnvironment also act on every other viewport of the same world. The lake's camera has an empty `Compositor` and attributes of its own;
+  otherwise the motion blur takes the lake's camera for the last place of the main one.
+- A mirrored camera has a mirrored basis, which turns all faces inside out. Mirrored and then turned over (`m * basis * m`, m = scale (1, -1, 1)) it is a proper one, and the picture stands on its head.
+  From under the water the ground shows its back and is not drawn, so no clipping plane was needed; the water itself has to go to a layer of its own.
+- The lakes are the meshes named `gen.water`; the first try took them for the rivers, and the mirror never came on. `draws` in the line of `look.gd` tells: with the mirror it nearly doubles.
+- `MAIN_CAM_INV_VIEW_MATRIX` exists only in vertex(). `--import` prints shader errors: run it after every change of an include.
+- Noise on a small puff of smoke vanished: the picture had less than one feature per puff. Choose the size by what is seen, not by metres.
+- Tried and taken out: bounced light from a small picture of the ground from above, smeared and read by walls. Against the same view without it the mean change was 1 to 3 of 255 levels, since the sky
+  shader already gives the ground's mean light from below; and it drew some 1,700 things once more every 14 m. SSIL stays.
+- Ray tracing asks for Vulkan now. The game starts with Direct3D 12, where ray queries were never tried: the menu says so and nothing is created. `--rays=1` lets it try.
+- A wait loop with `jobs -r | grep` in a pipeline sees no jobs (a subshell) and ended at once, and the shell took the game with it.
+
+## Shadows under a closed sky, dark under cars, planters (31.12.2026)
+- michi's picture of Agno: the shadows of the signs seemed cut off from their poles. Enlarged, the pole's shadow was there, down to its foot, but thin and pale (closed sky). Not a bias or a split:
+  look at the enlarged picture before turning those. The fault was a sharp shadow and a glint of the sun under a closed sky: now `shadow_opacity`, `shadow_blur` and `light_specular` follow the clouds.
+- Pale shadows showed the cars floating. SSAO does not see what is behind the bumper; a dark sheet with soft edges lies under every car (`world/car_shade.gd`, also a surface of the traffic's models).
+  0.65 dark with a 0.42 m edge was not to be seen from the driver's camera; 0.92 with 0.8 m is right.
+- The green eggs in the planters are part of the packages' prop mesh. `world/pot_plants.gd` changes the mesh in place, so that all that goes by its path (solids, breaking) still works.
+- The tile of a place is not in the zone one thinks: (25, 16) is not in Lugano's pack alone, and a jump there waits for ever with the loading page. Test such a place with both zones.
+- A `--script` file must not name classes that use autoloads (`NearSolids`, `PotPlants`): it does not compile, and the running game then prints errors without end. Load them by path, and send the output to a file.
+- 2026-12-31, one surface for many materials (BUILDER 15): central Lugano (49 tiles) had 19,938 draws in the finest level and 28,120 surfaces, whose buffers take 5.97 GB
+  in the 64 KB steps of Direct3D 12 for 1.23 GB of data. With texture arrays: 9,121 draws, 15,726 surfaces, 3.83 GB. A surface may have one set of pictures of its
+  own beside the arrays: that alone saves nearly all that arrays for each zone would (counted: 15,400 surfaces against 14,400), so there are only arrays common to all.
+- A headless Godot has a dummy renderer: a `Texture2DArray` saved with `ResourceSaver` is empty (185 bytes) and loads with "img.is_null()". `texture_arrays.gd` writes
+  Godot's own `.ctexarray` by hand. In the project folder a `--textures-apart` build leaves grey arrays: the pictures come only from `pack_textures.gd`.
+- `Surfaces` cannot be used in the pack builder (it names the autoload `Graphics`): the kinds of surface are filled into the table by the game.
+- `compress()` picks BC1 or BC3 by looking at the picture: layers of one array need `compress_from_channels()`.
+
+## The fighter (31.12.2026)
+- It is the car's own rigid body with other shapes and another step (`Car.wings`), not a second player object: map, origin, traffic, sounds of the place and damage signals follow
+  one body, and the cars' code has one line more.
+- Fly-by-wire (the stick asks for g and a rate of roll, the angular velocity is set) was stable at the first run. A model with moments of rudders was not tried: it needs tuning at
+  every speed, and a keyboard cannot fly it.
+- Beyond the installed zones there is no ground for rays or for `height_at`: the assist let it sink to -1,334 m. `JetFlight.no_ground` keeps the last known height as the floor there.
+- Parked, it crept 33 cm a second: the idle thrust against a brake that only works with speed. No thrust while it is parked, and a much stiffer brake.
+- First landing: the flare was so long (sink a fifth of the height a second from 30 m) that it ran over the end of the runway. Now from 12 m, twice as fast: touches with 0.8 m/s, stops within the runway.
+- Loading at 900 km/h: the collision ground must be asked for in the direction of flight, 4 s ahead; 3 x 3 tiles round the jet are too late. Along the
+  straight line only, a tight turn came to a tile whose ground was not ready half a second before (42 to 93 frames of 4,300): `World.turning` asks along the bend too, then 0. The ring of houses (6) and of trees (4) must be there
+  at any height, because the far view leaves these tiles empty; only the smaller rings can go.
+- A recording can be useless though it is loud and clean to look at: the F-35B's video has nine samples of ten cut off at the top. Count the samples above 0.95 before cutting a loop from it.
+  The roar comes from two seconds each of two low passes of a Draken, evened out and laid over each other.
+- `load()` of its files while the map loads could wait for ever: they are asked for with `load_threaded_request` and waited for frame by frame (`Jet.fetch`).
+- Pictures with the software renderer: `render_loop_enabled = false` from before the first place is loaded, or changing Graphics after it, stops the loading. Only after `ready_to_drive`; and the jet must
+  be held while `load_now` runs, for it flies out of the zone in the test's fast clock. The second jump of a run can hang there: one picture in the air a run.
+- With anti-aliasing "Nessuno" or "FXAA" the motion blur prints "CAN_COPY_TO_BIT" at every frame and does nothing (`blur_effect.gd`, the resolved picture of a scene without MSAA cannot be
+  copied to). Seen in the pictures of the jet, not from it, not repaired here.
+
+## Many small pieces: the count in the middle of Lugano (31.12.2026, evening)
+- Tile (36, 16), Ultra: 16,270 draws, 8,560 for the picture and 7,710 for the shadows; Direct3D 12 gives every buffer 64 KB steps, so 1.2 GB of meshes took 6.7 GB. Steps, each counted:
+  things beyond their end leave the card (5.6 to 3.7 GB at the lakeside, on the PC 9,967 to 8,100 MB and 55 to 69 fps at the slow place); many materials in one surface
+  (BUILDER 15: 9,590 draws); shadows only of what is high enough to show one from here (`world/casters.gd`: 8,100 draws).
+- A count by hiding one kind of thing after the other needs a camera that stands still from the first count on: the first table was wrong by 2,000 draws, the camera had been changed after the baseline.
+- `jump_test` seemed to hang after the jet: the loading page gives the 3D picture back when it ends, and the software renderer then drew every frame for 4 s. The test now switches it off in every frame.
+- Three starts with a new zone beside an old one whose pictures were not there stopped for ever with "24 running, 0 reading": a script error in `_zone_shader` leaves the job without an end. A material that cannot
+  be read is skipped now. "Running" without reading or waiting threads in gdb means: look for SCRIPT ERROR first.
+- `patch` is a word of GLSL: do not name a varying or a parameter so.
+- A mask for the motion blur as a box round the car keeps the ground in it sharp. Now the box of the body alone, from the sills up, and the four wheels.
+- Dither in screen pixels over a band of 300 m is a pattern of dots from the air. What changes over far away does so in squares of 12 m of the map (`fade_patch`), both sides with the same numbers.

@@ -24,7 +24,7 @@ a point or an area, within STATION_ROAD m of an AI road; a pump at a marina, far
 - a price totem (TOTEM) beside the road at the station's entrance, never on the carriageway: logo on top, the grades
   and their prices below, on both faces, turned to the traffic of both directions;
 - the canopy's lights at night (PointLights, nightLight as the street lamps).
-No real brand: parodies only (BRANDS: similar colours and shapes, altered names); the stations without a name get
+No real brand: invented ones (marchi.FUEL); the stations without a name get
 the local brand. Fuel grades from OSM (fuel:octane_95/98, fuel:diesel, fuel:lpg; else 95, 98 and diesel), prices
 about those of Switzerland in 2026, a few centimes apart from station to station (the same every build).
 The meshes are TSStatics in MissionGroup/props/fuel, three a station: the canopy (no collision: cars pass under it),
@@ -45,10 +45,12 @@ import bng
 import optimize_level
 import osm
 import road_mesh
+import marchi
+import sign_kit
 import street_life
 from lamps import read_items
 from signs_ch import _font
-from config import LEVEL_NAME, ZONE, TER_X0, TER_X1, TER_Y0, TER_Y1
+from config import LEVEL_NAME, TER_X0, TER_X1, TER_Y0, TER_Y1
 
 D = "art/shapes/props/fuel"
 SHAPE = re.compile(r"art/shapes/props/fuel/[^/]+$")
@@ -95,28 +97,28 @@ GRADES = {   # label, second language, colour of the grade (sRGB)
     "diesel": ("Diesel", "Gasolio", (25, 25, 25)),
     "lpg": ("GPL / LPG", "Autogas", (230, 120, 0)),
 }
-# parody brands: the colours and the kind of shape of the real ones, never their logo or their name.
-# key: (regex on brand / name / operator, name shown, background, lettering, accent, emblem)
-BRANDS = {
-    "ene": (r"\beni\b|\bagip\b", "Ene", (255, 205, 0), (25, 25, 25), (215, 40, 25), "creature"),
-    "asso": (r"\besso\b", "Asso", (255, 255, 255), (220, 30, 45), (25, 55, 145), "oval"),
-    "sokar": (r"\bsocar\b|emil frey", "SOKAR", (255, 255, 255), (10, 70, 150), (220, 35, 40), "flame"),
-    "avya": (r"\bavia\b", "Avya", (215, 25, 35), (255, 255, 255), (255, 255, 255), "wing"),
-    "migrolini": (r"migrolino", "migrolini", (255, 255, 255), (245, 110, 0), (245, 110, 0), "m"),
-    "migrul": (r"\bmigrol\b", "Migrul", (250, 115, 0), (255, 255, 255), (0, 125, 70), "drop"),
-    "coup": (r"\bcoop\b", "Coup Pronto", (255, 255, 255), (235, 95, 0), (35, 35, 35), "c"),
-    "piccadolly": (r"piccadilly", "Piccadolly", (20, 45, 110), (255, 205, 30), (215, 30, 40), "p"),
-    "quik": (r"quick ?service", "QuikServis", (0, 120, 60), (255, 255, 255), (255, 210, 0), "bolt"),
-    # the stations of the rest of Ticino (2026-12-22): none of these in the Malcantone
-    "tamuil": (r"\btamoil\b", "Tamuil", (255, 255, 255), (0, 65, 145), (225, 30, 45), "t"),
-    "shall": (r"\bshell\b", "Shall", (255, 210, 0), (215, 25, 30), (215, 25, 30), "s"),
-    "pb": (r"\bbp\b", "PB", (0, 130, 60), (255, 255, 255), (255, 220, 0), "bolt"),
-    "erk": (r"\berg\b", "ERK", (255, 255, 255), (0, 90, 170), (120, 190, 230), "e"),
-    "agrula": (r"\bagrola\b", "Agrula", (0, 75, 150), (255, 255, 255), (255, 205, 0), "drop"),
-    "rusel": (r"ruedi r[uü]ssel", "Ruedi Rüssal", (255, 215, 0), (200, 20, 30), (200, 20, 30), "r"),
-    "citty": (r"\bcity\b", "Citty", (255, 255, 255), (200, 30, 40), (30, 80, 160), "c"),
-    "local": (None, "Benzina Ticino" if ZONE else "Benzina Malcantone", (30, 85, 55), (255, 255, 255), (240, 190, 40), "drop"),
+# the brands of OpenStreetMap (brand / name / operator) and the invented one each gets (marchi.FUEL):
+# key: (regex, name shown, background, lettering, accent, mark)
+FOUND_BY = {
+    "ene": r"\beni\b|\bagip\b",
+    "asso": r"\besso\b",
+    "sokar": r"\bsocar\b|emil frey",
+    "avya": r"\bavia\b",
+    "migrolini": r"migrolino",
+    "migrul": r"\bmigrol\b",
+    "coup": r"\bcoop\b",
+    "piccadolly": r"piccadilly",
+    "quik": r"quick ?service",
+    "tamuil": r"\btamoil\b",
+    "shall": r"\bshell\b",
+    "pb": r"\bbp\b",
+    "erk": r"\berg\b",
+    "agrula": r"\bagrola\b",
+    "rusel": r"ruedi r[uü]ssel",
+    "citty": r"\bcity\b",
 }
+BRANDS = {k: (rx, *marchi.FUEL[k]) for k, rx in FOUND_BY.items()}
+BRANDS["local"] = (None, *marchi.FUEL["local"])
 # the texture atlas of a station (px of a 1024 x 1024 image, x0 y0 x1 y1, y down)
 ATLAS = 1024
 R_STRIP = (0, 0, 1024, 128)       # fascia: logo and name in the middle, plain at both ends
@@ -617,73 +619,36 @@ def _rgb(c):
     return tuple(int(v) for v in c)
 
 
-def emblem(d, kind, box, fg, accent):
-    """A simple emblem of the parody brand in the box (x0, y0, x1, y1) of the drawing d."""
-    x0, y0, x1, y1 = box
-    cx, cy, r = (x0 + x1) / 2, (y0 + y1) / 2, min(x1 - x0, y1 - y0) / 2
-    if kind == "creature":                                          # a six-legged beast breathing fire
-        d.ellipse([cx - r * 0.7, cy - r * 0.45, cx + r * 0.5, cy + r * 0.25], fill=_rgb(fg))
-        for k in range(6):
-            lx = cx - r * 0.55 + k * r * 0.2
-            d.line([lx, cy + r * 0.2, lx - r * 0.08, cy + r * 0.7], fill=_rgb(fg), width=max(2, int(r * 0.09)))
-        d.polygon([(cx + r * 0.5, cy - r * 0.2), (cx + r * 0.95, cy - r * 0.45), (cx + r * 0.8, cy - r * 0.05)],
-                  fill=_rgb(accent))
-    elif kind == "oval":
-        d.ellipse([x0 + 2, cy - r * 0.6, x1 - 2, cy + r * 0.6], outline=_rgb(accent), width=max(3, int(r * 0.12)))
-    elif kind == "flame":
-        d.polygon([(cx, y0 + 2), (cx + r * 0.6, cy + r * 0.3), (cx, y1 - 2), (cx - r * 0.6, cy + r * 0.3)],
-                  fill=_rgb(accent))
-        d.polygon([(cx, cy - r * 0.2), (cx + r * 0.3, cy + r * 0.45), (cx, y1 - 6), (cx - r * 0.3, cy + r * 0.45)],
-                  fill=_rgb(fg))
-    elif kind == "wing":
-        d.polygon([(x0 + 2, cy + r * 0.4), (cx, y0 + 4), (x1 - 2, cy - r * 0.1), (cx, cy + r * 0.2)], fill=_rgb(fg))
-    elif kind == "drop":
-        d.ellipse([cx - r * 0.55, cy - r * 0.1, cx + r * 0.55, cy + r * 0.9], fill=_rgb(accent))
-        d.polygon([(cx, y0 + 2), (cx + r * 0.52, cy + r * 0.2), (cx - r * 0.52, cy + r * 0.2)], fill=_rgb(accent))
-    elif kind == "bolt":
-        d.polygon([(cx + r * 0.2, y0), (cx - r * 0.5, cy + r * 0.1), (cx, cy + r * 0.1), (cx - r * 0.2, y1),
-                   (cx + r * 0.5, cy - r * 0.1), (cx, cy - r * 0.1)], fill=_rgb(accent))
-    else:                                                          # a letter in a disk ("m", "c", "p")
-        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=_rgb(accent))
-        f = _font(r * 1.3)
-        d.text((cx, cy), kind.upper(), font=f, fill=(255, 255, 255), anchor="mm")
-
-
 def fascia_image(brand):
     """1024 x 128: the brand's band, its emblem and name in the middle."""
-    _, name, bg, fg, accent, kind = BRANDS[brand]
-    W, H = 1024 * SS, 128 * SS
-    im = Image.new("RGB", (W, H), _rgb(bg))
-    d = ImageDraw.Draw(im)
-    d.rectangle([0, H - 14 * SS, W, H], fill=_rgb(accent))
-    f = _font(78 * SS)
-    tw = d.textlength(name, font=f)
-    x = (W - tw) / 2 + 50 * SS
-    emblem(d, kind, (x - 120 * SS, 10 * SS, x - 20 * SS, H - 22 * SS), fg, accent)
-    d.text((x, H / 2 - 6 * SS), name, font=f, fill=_rgb(fg), anchor="lm")
-    return im.resize((1024, 128), Image.LANCZOS)
+    _, _, bg, _, accent, _ = BRANDS[brand]
+    im = Image.new("RGB", (1024, 128), _rgb(bg))
+    ImageDraw.Draw(im).rectangle([0, 114, 1024, 128], fill=_rgb(accent))
+    return sign_kit.put(im, (212, 0, 812, 114), brand)
 
 
 def prices_image(st, w=512, h=1024, header=0.32):
     """The totem's face (w x h): the brand on top, the grades and their prices under it."""
-    _, name, bg, fg, accent, kind = BRANDS[st["brand"]]
     W, H = w * SS, h * SS
     im = Image.new("RGB", (W, H), (245, 245, 242))
     d = ImageDraw.Draw(im)
     hh = int(H * header)
-    d.rectangle([0, 0, W, hh], fill=_rgb(bg))
-    emblem(d, kind, (W * 0.3, hh * 0.08, W * 0.7, hh * 0.62), fg, accent)
-    f = _font(min(H * 0.07, W / max(len(name), 4) * 1.5))
-    d.text((W / 2, hh * 0.82), name, font=f, fill=_rgb(fg), anchor="mm")
+    sign_kit.put(im, (0, 0, W, hh), st["brand"])
     rows = st["grades"]
     rh = (H - hh) / max(len(rows), 3)
-    fl, fp = _font(rh * 0.24, bold=True), _font(rh * 0.5, bold=True)
+
+    def fit(texts, size, room, bold):                 # the machine's font may be wider than the one it was tried with
+        f = _font(size, bold=bold)
+        return _font(size * min(1.0, room / max(d.textlength(t, font=f) for t in texts)), bold=bold)
+    fl = fit([GRADES[g][0] for g in rows], rh * 0.24, W * 0.34, True)
+    fs = fit([GRADES[g][1] for g in rows], rh * 0.16, W * 0.34, False)
+    fp = fit(["8.88"], rh * 0.5, W * 0.35, True)
     for i, g in enumerate(rows):
         y = hh + i * rh
         label, label2, col = GRADES[g]
         d.rectangle([W * 0.04, y + rh * 0.12, W * 0.18, y + rh * 0.88], fill=col)
         d.text((W * 0.22, y + rh * 0.32), label, font=fl, fill=(30, 30, 30), anchor="lm")
-        d.text((W * 0.22, y + rh * 0.66), label2, font=_font(rh * 0.16, bold=False), fill=(80, 80, 80), anchor="lm")
+        d.text((W * 0.22, y + rh * 0.66), label2, font=fs, fill=(80, 80, 80), anchor="lm")
         d.rectangle([W * 0.58, y + rh * 0.14, W * 0.97, y + rh * 0.86], fill=(20, 20, 22))
         d.text((W * 0.955, y + rh * 0.5), "%.2f" % st["prices"][g], font=fp, fill=(255, 70, 40), anchor="rm")
     return im.resize((w, h), Image.LANCZOS)
@@ -691,13 +656,12 @@ def prices_image(st, w=512, h=1024, header=0.32):
 
 def pump_image(st, w=256, h=512):
     """A dispenser's face: the brand's header, the litres and francs counter, the grade buttons, the keypad."""
-    _, name, bg, fg, accent, kind = BRANDS[st["brand"]]
+    accent = BRANDS[st["brand"]][4]
     W, H = w * SS, h * SS
     im = Image.new("RGB", (W, H), (232, 233, 230))
     d = ImageDraw.Draw(im)
     hh = int(H * 0.16)
-    d.rectangle([0, 0, W, hh], fill=_rgb(bg))
-    d.text((W / 2, hh / 2), name, font=_font(hh * 0.38), fill=_rgb(fg), anchor="mm")
+    sign_kit.put(im, (0, 0, W, hh), st["brand"])
     d.rectangle([W * 0.1, H * 0.2, W * 0.9, H * 0.42], fill=(25, 28, 30))
     fm = _font(H * 0.045)
     d.text((W * 0.85, H * 0.25), "CHF  58.40", font=fm, fill=(120, 230, 120), anchor="ra")
@@ -975,7 +939,7 @@ def refuel_points(facilities, files, lv, zi):
                          "position": [round(float(p[0]), 3), round(float(p[1]), 3), round(float(z), 3)],
                          "rotationMatrix": rot, "scale": PUMP_AREA})
             pl.append([area, icon])
-        # the parody brand and the village (never the real name of OSM)
+        # the invented brand and the village (never the real name of OSM)
         # (the game shows the name: "Gas Station <name>")
         title = BRANDS[st["brand"]][1] + " " + village_of(zi, lv, st["x"], st["y"])
         gas.append({"name": title.strip() or node, "description": "Benzina, diesel" if "diesel" in st["grades"]

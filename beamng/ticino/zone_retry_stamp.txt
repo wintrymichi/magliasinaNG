@@ -39,3 +39,7 @@
 2026-12-30T15:00:07Z ti_1_0 ti_2_m3 from the start: decks beside lower roads, openings, walls between two levels (problemi_noti 38-42)
 2026-12-30T17:45:01Z ti_1_0 from the start: ground beside walls (problemi_noti 43-46), michi's ok 30.12 17:08Z
 2026-12-30T17:49:05Z ti_1_0 again with the log of the stages on the release (run 52775725683 lost its runner)
+2026-12-31T05:38:44Z the four Malcantone zones from open data only, into ticino-zones-v40
+2026-12-31T09:45:22Z ti_0_m1 ti_0_0 from the start: guard rails of the road Magliaso - Pura
+2026-12-31T14:00:51Z ti_0_m1 ti_0_0 from the start: supporting walls under the paving, new houses, clean ground
+2026-12-31T14:01:14Z ti_m1_0, the finishing steps on the stages of run 52909987150: new houses, clean ground

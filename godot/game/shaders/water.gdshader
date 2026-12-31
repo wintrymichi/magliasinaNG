@@ -9,6 +9,10 @@ global uniform vec4 day_light : source_color;                // of the sun and t
 #include "res://shaders/fade.gdshaderinc"
 global uniform float wave_clock;             // seconds, starts again every 384 s
 
+// the scene drawn from under the lake, on its head (world/lake_mirror.gd); x: the lake's height, y: 1 when it is there
+global uniform sampler2D lake_picture : hint_default_black, filter_linear, repeat_disable;
+global uniform vec4 lake_mirror;
+
 uniform sampler2D screen : hint_screen_texture, filter_linear, repeat_disable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform vec4 tint : source_color = vec4(0.03, 0.09, 0.10, 1.0);
@@ -33,7 +37,7 @@ vec2 slope(vec2 uv) {
 }
 
 void fragment() {
-	if (fade_grain(FRAGCOORD.xy) < tile_fade(at.xz - INV_VIEW_MATRIX[3].xz, view_m)) discard;
+	if (fade_far(fade_patch(at.xz), FRAGCOORD.xy) < tile_fade(at.xz - INV_VIEW_MATRIX[3].xz, view_m)) discard;
 	// whole numbers of repeats in 384 m and of repeats in 384 s
 	vec2 p = at.xz / 384.0;
 	float t = wave_clock / 384.0;
@@ -73,7 +77,14 @@ void fragment() {
 	vec3 q = VERTEX;
 	float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	float len = stride * (0.3 + 0.7 * jitter);
-	for (int i = 0; i < 28; i++) {
+	bool whole = lake_mirror.y > 0.0 && !river && abs(at.y - lake_mirror.x) < 0.5;
+	if (whole) {
+		// the wave turns the mirror: what is seen lies higher or lower, by as much on the screen near and far
+		vec2 lean = (nv - up).xy;
+		vec2 uv = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y) + vec2(lean.x, -abs(lean.y)) * vec2(0.35, 0.6);
+		hit = vec4(textureLod(lake_picture, clamp(uv, vec2(0.002), vec2(0.998)), 0.0).rgb, 1.0);
+	}
+	for (int i = 0; i < 28 && !whole; i++) {
 		q = VERTEX + r * len;
 		vec4 c = PROJECTION_MATRIX * vec4(q, 1.0);
 		vec2 uv = c.xy / c.w * 0.5 + 0.5;

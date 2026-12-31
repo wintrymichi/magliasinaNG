@@ -478,8 +478,7 @@ if __name__ == "__main__":
 # The Swiss road signs of the whole network in the built level (v2.7), without rebuilding the level.
 #
 # Up to v2.6 the map had only the STOP and give-way signs that OpenStreetMap records (props_osm.py),
-# the bus stops, and on the Magliaso - Pura cantonal road the sign plates seen in the panoramas,
-# plain-coloured. This step adds every sign signs_net.plan() finds, drawn by signs_ch.py after the
+# the bus stops. This step adds every sign signs_net.plan() finds, drawn by signs_ch.py after the
 # Swiss standard:
 # - the signs mapped one by one in OSM, at the mapped point and facing the mapped direction;
 # - the signs the regulation OSM records implies (speed limits, 30 zones, one-way streets, zebra
@@ -487,13 +486,11 @@ if __name__ == "__main__":
 # Every sign is put on a grey steel pole beside the carriageway of the level, on the right of the
 # traffic that reads it (else on the left), EDGE_OUT m from the edge, on free ground: not on a
 # carriageway, a building or a wall; one that finds no place within 2 m is left out (counted).
-# Where a mapped sign stands within REPLACE m of a panorama sign of the cantonal road that faces the
-# same traffic, the panorama plates of that pole are removed and the sign goes where the panorama
-# measured it; a sign the rules imply does the same within REPLACE_RULE m. The plates of the STOP and
+# The plates of the STOP and
 # give-way signs of v2.6 are drawn again at the same place.
 #
 # The sign plates written up to v2.6 (props.py, props_osm.py: the STOP and give-way signs, the bus
-# stops, the panorama plates) were wound clockwise as seen from the side they face. The game draws a
+# stops) were wound clockwise as seen from the side they face. The game draws a
 # triangle only from the side it turns counter-clockwise to, so the traffic saw the grey back of the
 # plate and the picture faced the other way. Those plates are turned (rewrite, FLIP); the new ones
 # are written the right way (plate_quads).
@@ -516,22 +513,12 @@ LOW_ROAD = 1.50           # m, elsewhere
 GAP = 0.05                # m between plates on a pole
 POLE_R = 0.030            # m, 60 mm steel tube
 ROAD_DROP = 0.15          # m: the plates of a sign measured from no lower than this under the carriageway beside it
-POLE_GONE = 0.15          # m: the tube triangles this near the foot of a pole without plates go with it
-REPLACE = 8.0             # m: a mapped sign takes the place of a panorama sign this close
-REPLACE_RULE = 5.0        # m: a sign the rules imply, of a panorama sign this close
 CLEAR = 0.45              # m: no new pole this close to an existing one
-PANO_SAME = 8.0           # m: two panorama poles with the same signal for the same traffic this close are one (v3.0)
 SAME_SIGN = 25.0          # m: a plate of the same signal for the same traffic this close is the same sign (v2.8)
 ROAD_MATS = ("mp_road_asphalt", "mp_road_asphalt_fresh", "mp_road_gravel", "mp_road_dirt", "mp_road_sett",
              "mp_road_cobble")
 GREY_BACK = (150, 152, 154)
 LEVEL_README = os.path.join(os.path.dirname(os.path.abspath(__file__)), "README_livello.md")
-# what the plates of the cantonal road (props_poles.dae, mp_sign_NNN_k) are, read on the crops of the
-# panoramas (work/signs) on michi's PC: only the codes and notes, no image of the panoramas
-PANO_SIGNS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati", "signs_panorama.json")
-PANO_TEX = re.compile(rf"{LEVEL}/art/shapes/signs/sign_\d{{3}}_\d\.png")
-PROPS_MATERIALS = f"{LEVEL}/art/shapes/props/main.materials.json"
-PANO_OFF = 0.06           # m: props.py put the panorama plates this far in front of their pole
 
 
 # ------------------------------------------------------------------ reading the level
@@ -631,12 +618,10 @@ def solids(z, near, cell=32.0):
 
 
 def existing_props(z):
-    """Poles already in the level [(x, y)], the STOP / give-way plates of props_osm.py
-    [(material, centre (3,), normal (2,))] and the panorama sign plates of props_poles.dae
+    """Poles already in the level [(x, y)] and the STOP / give-way plates of props_osm.py
     [(material, centre (3,), normal (2,))]."""
-    poles, osm_plates, pano_plates = [], [], []
-    for f, plates in ((f"{LEVEL}/art/shapes/props/props_osm.dae", osm_plates),
-                      (f"{LEVEL}/art/shapes/props/props_poles.dae", pano_plates)):
+    poles, plates = [], []
+    for f in (f"{LEVEL}/art/shapes/props/props_osm.dae",):
         if f not in z.namelist():
             continue
         V, N, T, C, parts = read_dae(z.read(f))
@@ -646,7 +631,7 @@ def existing_props(z):
                 # tubes: cluster their vertices on a 0.25 m grid
                 xy = np.unique(np.round(t.reshape(-1, 3)[:, :2] * 4) / 4, axis=0)
                 poles.append(xy)
-            elif mat in ("mp_osm_stop", "mp_osm_giveway") or mat.startswith("mp_sign_0"):
+            elif mat in ("mp_osm_stop", "mp_osm_giveway"):
                 nrm = N[idx[:, 1]].reshape(-1, 3, 3).mean(1)
                 tri_c = t.mean(1)
                 # every plate is two triangles: pair them by position
@@ -655,36 +640,23 @@ def existing_props(z):
                     n2 = nrm[k][:2] / max(np.hypot(*nrm[k][:2]), 1e-9)
                     plates.append((mat, c, n2))
     P = np.concatenate(poles) if poles else np.zeros((0, 2))
-    return P, osm_plates, pano_plates
+    return P, plates
 
 
-def pano_signal(mat, pano=None):
-    """The signal key (slug) a panorama plate (mp_sign_NNN_k) is read as, None when it is no known signal."""
-    if pano is None:
-        pano = json.load(open(PANO_SIGNS, encoding="utf-8")) if os.path.exists(PANO_SIGNS) else {}
-    info = pano.get(mat[3:])
-    if info is None or not signs_ch.known(info["code"], info.get("value")):
-        return None
-    return slug(info["code"], info.get("value"))
-
-
-def signal_of(mat, pano=None):
+def signal_of(mat):
     """The signal key of a plate material: mp_ch_* (signs_net, signs_more), mp_osm_stop / mp_osm_giveway
-    (props_osm.py: 3.01 and 3.02), the panorama plates mp_sign_NNN_k as signs_panorama.json reads them."""
+    (props_osm.py: 3.01 and 3.02)."""
     if mat == "mp_osm_stop":
         return slug("3.01", None)
     if mat == "mp_osm_giveway":
         return slug("3.02", None)
     if mat.startswith("mp_ch_") and not mat.endswith("_back") and mat != "mp_ch_pole":
         return mat[3:]
-    if re.match(r"mp_sign_\d", mat):
-        return pano_signal(mat, pano)
     return None
 
 
-def level_plates(z, shapes=("props_poles", "props_osm", "props_signs", "props_signs_v28")):
+def level_plates(z, shapes=("props_osm", "props_signs", "props_signs_v28")):
     """[(signal key, centre (3,), normal (2,), shape)] of the sign plates in the props shapes of the level."""
-    pano = json.load(open(PANO_SIGNS, encoding="utf-8")) if os.path.exists(PANO_SIGNS) else {}
     out = []
     for name in shapes:
         f = f"{LEVEL}/art/shapes/props/{name}.dae"
@@ -692,7 +664,7 @@ def level_plates(z, shapes=("props_poles", "props_osm", "props_signs", "props_si
             continue
         V, N, T, C, parts = read_dae(z.read(f))
         for mat, idx in parts:
-            key = signal_of(mat, pano)
+            key = signal_of(mat)
             if key is None:
                 continue
             t = V[idx[:, 0].reshape(-1, 3)]
@@ -860,9 +832,9 @@ def place(world, s, poles_tree, pole_xy):
 
 def build(z, signs):
     """Mesh, textures and materials of the signs; returns (MeshBuilder, {zip path: bytes},
-    materials, report, panorama materials to remove)."""
-    ex_poles, osm_plates, pano_plates = existing_props(z)
-    print(f"existing: {len(ex_poles)} pole points, {len(osm_plates)} STOP/give-way plates, {len(pano_plates)} panorama plates")
+    materials, report)."""
+    ex_poles, osm_plates = existing_props(z)
+    print(f"existing: {len(ex_poles)} pole points, {len(osm_plates)} STOP/give-way plates")
     near = np.array([[s.x, s.y] for s in signs])
     world = World(z, near)
     from scipy.spatial import cKDTree
@@ -870,9 +842,7 @@ def build(z, signs):
     tree = cKDTree(np.array(pole_xy)) if pole_xy else None
     mb = bng.MeshBuilder()
     files, mats, made = {}, [], {}
-    rep = {"placed": Counter(), "left_out": Counter(), "outside": Counter(), "replaced_panorama": 0, "signs": []}
-    drop_pano = set()
-    pano_c = np.array([p[1][:2] for p in pano_plates]) if pano_plates else np.zeros((0, 2))
+    rep = {"placed": Counter(), "left_out": Counter(), "outside": Counter(), "signs": []}
 
     def material_for(code, val):
         key = slug(code, val)
@@ -892,48 +862,30 @@ def build(z, signs):
         return f"mp_{key}", made[key]
 
     mats.append(bng.material("mp_ch_pole", base_color=[0.62, 0.63, 0.64, 1], roughness=0.45, metallic=0.6))
-    # the signals up already (the STOP and give-way of props_osm.py, the panorama plates read as a signal) and
+    # the signals up already (the STOP and give-way of props_osm.py) and
     # those put up here: a sign whose signals one of them shows for the same traffic within SAME_SIGN m is
-    # the same sign (OSM maps some twice, a rule implies one the panoramas have a little farther on)
-    up = level_plates(z, ("props_poles", "props_osm"))
+    # the same sign (OSM maps some twice, a rule implies one OSM has a little farther on)
+    up = level_plates(z, ("props_osm",))
     rep["left_out_double"] = Counter()
     for s in signs:
-        c = None
-        # a mapped sign that the panoramas measured: in its measured place, instead of the plain plates
-        if len(pano_c):
-            d = np.hypot(*(pano_c - [s.x, s.y]).T)
-            reach = REPLACE if s.src == "osm" else REPLACE_RULE
-            for j in np.argsort(d)[:6]:
-                if d[j] < reach and np.dot(pano_plates[j][2], -s.u) > 0.5 and pano_plates[j][0] not in drop_pano:
-                    mat_j, cj, nj = pano_plates[j]
-                    pc = cj[:2] - nj * 0.035
-                    # every plate of that pole goes
-                    for m2, c2, n2 in pano_plates:
-                        if np.hypot(*(c2[:2] - n2 * 0.035 - pc)) < 0.3:
-                            drop_pano.add(m2)
-                    c = pc
-                    rep["replaced_panorama"] += 1
-                    break
-        if c is None:
-            # the signals of it already up for this traffic go (the give-way of props_osm.py under a roundabout
-            # sign); the sign goes when none of its own is left (the plates under a signal go with it)
-            have = [code != "text" and not code.startswith("5.") and shown(up, s.x, s.y, s.u, [slug(code, val)])
-                    for code, val in s.plates]
-            if any(have):
-                left = [pl for pl, h in zip(s.plates, have) if not h]
-                if not any(code != "text" and not code.startswith("5.") for code, _ in left):
-                    rep["left_out_double"][s.kind] += 1
-                    continue
-                rep["left_out_double"]["plate_" + "+".join(c_ for (c_, _), h in zip(s.plates, have) if h)] += 1
-                s = s._replace(plates=left)
-        if c is None:
-            p = np.array([s.x, s.y])
-            ring = p + np.array([[r * math.cos(a), r * math.sin(a)] for r in (0, 1, 2, 4, 6)
-                                 for a in np.linspace(0, 2 * np.pi, 12, endpoint=False)])
-            if not world.on_carriageway(ring[:, 0], ring[:, 1]).any():
-                rep["outside"][s.kind] += 1                # a road the map does not build (beyond its edge)
+        # the signals of it already up for this traffic go (the give-way of props_osm.py under a roundabout
+        # sign); the sign goes when none of its own is left (the plates under a signal go with it)
+        have = [code != "text" and not code.startswith("5.") and shown(up, s.x, s.y, s.u, [slug(code, val)])
+                for code, val in s.plates]
+        if any(have):
+            left = [pl for pl, h in zip(s.plates, have) if not h]
+            if not any(code != "text" and not code.startswith("5.") for code, _ in left):
+                rep["left_out_double"][s.kind] += 1
                 continue
-            c = place(world, s, tree, pole_xy)
+            rep["left_out_double"]["plate_" + "+".join(c_ for (c_, _), h in zip(s.plates, have) if h)] += 1
+            s = s._replace(plates=left)
+        p = np.array([s.x, s.y])
+        ring = p + np.array([[r * math.cos(a), r * math.sin(a)] for r in (0, 1, 2, 4, 6)
+                             for a in np.linspace(0, 2 * np.pi, 12, endpoint=False)])
+        if not world.on_carriageway(ring[:, 0], ring[:, 1]).any():
+            rep["outside"][s.kind] += 1                # a road the map does not build (beyond its edge)
+            continue
+        c = place(world, s, tree, pole_xy)
         if c is None:
             rep["left_out"][s.kind] += 1
             continue
@@ -974,98 +926,12 @@ def build(z, signs):
         rep["signs"].append({"x": round(float(c[0]), 2), "y": round(float(c[1]), 2), "z": round(z0, 2),
                              "facing": [round(float(nrm[0]), 3), round(float(nrm[1]), 3)],
                              "plates": [[a, b] for a, b in s.plates], "src": s.src, "osm": s.osm_id})
-    # the plates of the cantonal road seen in the panoramas: drawn as the signals they are, the size of
-    # the standard, in the place and at the height the panoramas measured; the ones that are no sign go
-    pano = json.load(open(PANO_SIGNS, encoding="utf-8")) if os.path.exists(PANO_SIGNS) else {}
-    rep["panorama"] = Counter()
-    poles = []                                             # [pole centre, [(zc, stack, normal)]]
-    for mat, cc, n2 in pano_plates:
-        info = pano.get(mat[3:])
-        if mat in drop_pano or info is None:
-            continue
-        if info["code"] == "not_a_sign":
-            drop_pano.add(mat)
-            rep["panorama"]["removed_not_a_sign"] += 1
-            continue
-        if info["code"] in ("2.33", "2.34"):
-            # v3.0: the keep-right signs of the islands are put up by islands.py on every raised island; the ones
-            # read in the panoramas would stand beside them
-            drop_pano.add(mat)
-            rep["panorama"]["removed_island_" + info["code"]] += 1
-            continue
-        stack = [(info["code"], info["value"])] + [tuple(b) for b in info.get("below", [])]
-        if not all(signs_ch.known(c_, v_) for c_, v_ in stack):
-            if info["code"] == "back":
-                rep["panorama"]["kept_back"] += 1          # the grey back of a sign facing the other way
-                continue
-            # v3.0: the boards no signal is drawn for (direction and street-name boards, tourist and hiking signs,
-            # bus-stop plates, unread plates) were left as measured: without the panorama imagery a flat blob of
-            # one colour in the outline of the photo (the Magliaso roundabout, screenshot 04); they go, and the
-            # roundabouts get their direction signs from direction_signs.py
-            drop_pano.add(mat)
-            rep["panorama"]["removed_" + info["code"]] += 1
-            continue
-        drop_pano.add(mat)
-        if shown([q for q in up if q[3] == "props_osm"], cc[0], cc[1], -n2, [slug(info["code"], info.get("value"))], 10.0):
-            rep["panorama"]["double_of_osm_" + info["code"]] += 1     # the STOP or give-way of props_osm.py
-            continue
-        rep["panorama"]["drawn_" + info["code"]] += 1
-        pc = cc[:2] - n2 * PANO_OFF
-        for q in poles:
-            if np.hypot(*(q[0] - pc)) < 0.3:
-                q[1].append((float(cc[2]), stack, n2))
-                break
-        else:
-            poles.append([pc, [(float(cc[2]), stack, n2)]])
-    # v3.0: one sign measured from two panoramas a few metres apart is one sign (the v2.8 release had the
-    # "keep right" of the island at the Magliaso roundabout twice, 4 m apart)
-    kept = []
-    for pc, items in poles:
-        sig = {(st[0][0], st[0][1]) for _, st, _ in items}
-        nrm = items[0][2]
-        if any(np.hypot(*(q[0] - pc)) < PANO_SAME and float(np.dot(q[1][0][2], nrm)) > 0.7
-               and sig & {(st[0][0], st[0][1]) for _, st, _ in q[1]} for q in kept):
-            rep["panorama"]["double_of_panorama"] += 1
-            continue
-        kept.append([pc, items])
-    poles = kept
-    for pc, items in poles:
-        # top to bottom; a plate drawn bigger than the one measured pushes the ones under it down
-        floor = None
-        for zc, stack, n2 in sorted(items, key=lambda t: -t[0]):
-            for k, (code, val) in enumerate(stack):
-                p = signs_ch.plate(code, val)
-                if k:                                      # the plates under the signal: right under it
-                    zc = floor - GAP - p.h / 2
-                elif floor is not None:
-                    zc = min(zc, floor - GAP - p.h / 2)
-                mat, _ = material_for(code, val)
-                F, uv = plate_quads(pc, n2, zc, p.w, p.h, off=PANO_OFF)
-                mb.add(mat, F, uvs=uv, normals=np.repeat(np.r_[n2, 0][None], 6, 0))
-                Bk = F[::-1] - np.r_[n2 * 0.006, 0]
-                mb.add(mat + "_back", Bk, uvs=uv[::-1], normals=np.repeat(np.r_[-n2, 0][None], 6, 0))
-                floor = zc - p.h / 2
-    # the grey backs (mp_sign_back) of the panorama plates that go
-    rep["drop_backs"] = [c2 - np.r_[n2 * 0.01, 0] for m2, c2, n2 in pano_plates if m2 in drop_pano]
-    # v3.0: the poles left without any plate (their boards went, no signal is drawn on them): they go too
-    drawn = np.array([pc for pc, _ in poles]).reshape(-1, 2)
-    kept = np.array([c2[:2] - n2 * PANO_OFF for m2, c2, n2 in pano_plates if m2 not in drop_pano]).reshape(-1, 2)
-    bare = []
-    for m2, c2, n2 in pano_plates:
-        if m2 not in drop_pano:
-            continue
-        pc = c2[:2] - n2 * PANO_OFF
-        if (len(drawn) and np.hypot(*(drawn - pc).T).min() < 0.4) or (len(kept) and np.hypot(*(kept - pc).T).min() < 0.4):
-            continue
-        if not any(np.hypot(*(b - pc)) < 0.2 for b in bare):
-            bare.append(pc)
-    rep["bare_poles"] = bare
     # the STOP and give-way plates of v2.6, drawn again
     for name, code in (("osm_stop", "3.01"), ("osm_giveway", "3.02")):
         col, op = rgba_files(signs_ch.plate(code).img)
         files[f"{LEVEL}/art/shapes/signs/{name}_b.color.png"] = col
         files[f"{LEVEL}/art/shapes/signs/{name}_o.data.png"] = op
-    return mb, files, mats, rep, drop_pano
+    return mb, files, mats, rep
 
 
 # plates written up to v2.6 (props.py, props_osm.py) wound clockwise as seen from the side they face:
@@ -1073,9 +939,8 @@ def build(z, signs):
 FLIP = re.compile(r"mp_sign_\d|mp_sign_back$|mp_osm_(stop|giveway|timetable|sign_back|bus_)")
 
 
-def rewrite(z, path, drop=(), drop_backs=(), bare_poles=()):
-    """A props mesh (bytes) without the materials `drop` (and the grey backs mp_sign_back centred at
-    `drop_backs`) and with the old sign plates (FLIP) turned to face their traffic: winding reversed
+def rewrite(z, path):
+    """A props mesh (bytes) with the old sign plates (FLIP) turned to face their traffic: winding reversed
     and the image turned upright and read left to right."""
     data = z.read(path)
     node = re.search(rb'<node id="([^"]+)" name="[^"]+" type="NODE"><instance_geometry', data).group(1).decode()
@@ -1083,23 +948,8 @@ def rewrite(z, path, drop=(), drop_backs=(), bare_poles=()):
     mb = bng.MeshBuilder()
     flipped = 0
     for mat, idx in parts:
-        if mat in drop:
-            continue
         uv, cols = T[idx[:, 2]], (C[idx[:, 3]] if (C is not None and idx.shape[1] > 3) else None)
         tris = np.arange(len(idx)).reshape(-1, 3)
-        if mat == "mp_sign_back" and len(drop_backs):
-            # every back is two triangles: drop the pairs centred on a plate that goes
-            t = V[idx[:, 0]].reshape(-1, 3, 3).mean(1)
-            pc = (t[0::2] + t[1::2]) / 2
-            DB = np.array(drop_backs)
-            gone = np.min(np.linalg.norm(pc[:, None, :] - DB[None], axis=2), axis=1) < 0.03
-            tris = tris.reshape(-1, 2, 3)[~gone].reshape(-1, 3)
-        if mat in ("mp_pole_steel", "mp_osm_pole") and len(bare_poles):
-            # the triangles of the tubes standing at a pole that keeps no plate
-            t = V[idx[:, 0]].reshape(-1, 3, 3)[:, :, :2].mean(1)
-            BP = np.array(bare_poles)
-            gone = np.min(np.linalg.norm(t[:, None, :] - BP[None], axis=2), axis=1) < POLE_GONE
-            tris = tris[~gone]
         if FLIP.match(mat):
             tris = tris[:, ::-1]
             uv = uv.copy()
@@ -1118,21 +968,16 @@ def signs_step(root, report=None):
     signs = plan()
     print(f"{len(signs)} signs planned: {Counter(s.src for s in signs)}")
     zi = bng.LevelFiles(root)
-    mb, files, mats, rep, drop = build(zi, signs)
+    mb, files, mats, rep = build(zi, signs)
     if not mb.empty():      # a zone with no sign at all (ti_m3_3): no shape and no object for it
         with tempfile.TemporaryDirectory() as d:
             f = os.path.join(d, "props_signs.dae")
             mb.write_dae(f, name="props_signs")
             files[SHAPE] = open(f, "rb").read()
     rep["flipped_triangles"] = 0
-    backs = rep.pop("drop_backs")
-    bare = rep.pop("bare_poles")
-    rep["bare_poles_removed"] = len(bare)
-    for name, dr, db, bp in (("props_poles", drop, backs, bare), ("props_osm", (), (), ())):
-        path = f"{LEVEL}/art/shapes/props/{name}.dae"
-        if path in zi.namelist():
-            files[path], k = rewrite(zi, path, dr, db, bp)
-            rep["flipped_triangles"] += k
+    path = f"{LEVEL}/art/shapes/props/props_osm.dae"
+    if path in zi.namelist():
+        files[path], rep["flipped_triangles"] = rewrite(zi, path)
     files[MATERIALS] = json.dumps({m["name"]: m for m in mats}, indent=1).encode("utf-8")
     group_file = f"{LEVEL}/main/MissionGroup/props/osm/items.level.json"
     obj = bng.tsstatic(f"{L}/art/shapes/props/props_signs.dae", (0, 0, 0), collision=True)
@@ -1155,24 +1000,6 @@ def signs_step(root, report=None):
                 data = ("\n".join(lines + ([] if mb.empty() else [json.dumps(obj, separators=(",", ":"))])) + "\n").encode("utf-8")
             elif re.fullmatch(r"levels/[^/]+/README\.md", n) and os.path.exists(LEVEL_README):
                 data = open(LEVEL_README, "rb").read()
-            elif PANO_TEX.fullmatch(n):
-                # the panorama plates kept as measured: their outline was in the alpha channel of the colour
-                # texture, which the game does not test, so with the plates facing the traffic it saw a dark
-                # rectangle around them; the outline goes into an opacity map like the drawn plates
-                col, op = rgba_files(Image.open(io.BytesIO(data)))
-                zo.writestr(zipfile.ZipInfo(n, date_time=time.localtime()[:6]), col, compress_type=i.compress_type)
-                files[n[:-4] + "_o.data.png"] = op
-                rep["panorama_opacity"] = rep.get("panorama_opacity", 0) + 1
-                continue
-            elif n == PROPS_MATERIALS:
-                m = json.loads(data)
-                for k, v in m.items():
-                    st = v.get("Stages", [{}])[0]
-                    if re.fullmatch(r"mp_sign_\d{3}_\d", k) and st.get("baseColorMap", "").endswith(".png"):
-                        st["opacityMap"] = st["baseColorMap"][:-4] + "_o.data.png"
-                data = json.dumps(m, indent=1).encode("utf-8")
-                zo.writestr(zipfile.ZipInfo(n, date_time=time.localtime()[:6]), data, compress_type=i.compress_type)
-                continue
             elif n.startswith(f"{LEVEL}/art/shapes/signs/") and n.endswith(".png"):
                 # the bus stop flags and timetables of v2.6: power-of-two sides too, with today's date
                 img = Image.open(io.BytesIO(data))
@@ -1190,9 +1017,8 @@ def signs_step(root, report=None):
                         compress_type=zipfile.ZIP_STORED if n.endswith(".png") else zipfile.ZIP_DEFLATED)
     out = {"placed": dict(rep["placed"]), "left_out": dict(rep["left_out"]), "outside_map": dict(rep["outside"]),
            "outside_map_total": sum(rep["outside"].values()), "left_out_double": dict(rep["left_out_double"]),
-           "replaced_panorama": rep["replaced_panorama"], "old_plate_triangles_turned": rep["flipped_triangles"], "panorama_plates_removed": len(drop),
+           "old_plate_triangles_turned": rep["flipped_triangles"],
            "old_textures_resized": rep.get("textures_resized", 0),
-           "panorama_plates": dict(rep["panorama"]), "panorama_opacity_maps": rep.get("panorama_opacity", 0),
            "placed_total": sum(rep["placed"].values()), "left_out_total": sum(rep["left_out"].values()),
            "signs": rep["signs"]}
     if report:

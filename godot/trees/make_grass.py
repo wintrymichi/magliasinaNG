@@ -2,7 +2,7 @@
 
   blender --background --factory-startup --python godot/trees/make_grass.py -- <out folder>
 
-meadow.patch and wood.patch (JSON header and raw arrays) go to godot/game/tools/build_grass.gd. A patch is a height of 1: the shader
+meadow, wood and tall (<name>_<level>.patch: JSON header and raw arrays) go to godot/game/tools/build_grass.gd. A patch is a height of 1: the shader
 (godot/game/shaders/grass.gdshader) makes it as high as the ground below wants. Of every vertex it knows
   pos    its place on the blade's middle line, from the blade's foot (x east, y up, z north), for a plant 1 m high
   side   from the middle line to the edge, in metres: with the distance the blades get wider, not longer
@@ -180,10 +180,50 @@ def wood(level, seed=8):
     return o
 
 
+def tall(level, seed=21):
+    """Grass that nobody mows: long blades and stalks with loose seed heads, in tufts of mixed length."""
+    rng = np.random.default_rng(seed)
+    o, n = Out(), 2100
+    foot = spread(rng, n, 260, 0.085)
+    rank = rng.permutation((np.arange(n) + 0.5) / n) * 0.94
+    seeds = np.array([0.42, 0.33, 0.17])
+    for k in range(n):
+        r = np.random.default_rng(seed * 100003 + k)
+        s, way, kind = r.random(), r.uniform(0, 2 * np.pi), r.random()
+        if rank[k] > KEPT[level]:
+            continue
+        if kind < 0.62:
+            blade(o, r, foot[k], rank[k], s, r.uniform(0.5, 0.95), r.uniform(0.009, 0.016), r.uniform(0.25, 0.8), way, [3, 2, 1][level])
+            continue
+        h, lean = r.uniform(0.7, 1.12), r.uniform(0.08, 0.28)
+        blade(o, r, foot[k], rank[k], s, h, 0.0045, lean, way, [2, 1, 1][level])
+        d = np.array([np.cos(way), 0, np.sin(way)])
+        on = lambda t: np.array([0, 1, 0]) * h * (t - 0.22 * lean * t ** 2) + d * h * lean * t ** 1.9
+        if level == 2:                                        # the whole head as one slip
+            blade(o, r, foot[k], rank[k], s, 0.26, 0.022, 0.6, way, 1, on(0.80), seeds, 0.85)
+            continue
+        for j in range([7, 4][level]):                        # spikelets that hang from both sides of the stalk
+            t = 0.74 + 0.26 * (j + 1) / [7, 4][level]
+            a = way + (j % 2) * np.pi + r.uniform(-0.8, 0.8)
+            out = np.array([np.cos(a), 0, np.sin(a)])
+            m = on(t)
+            tip = m + out * 0.045 + np.array([0, r.uniform(-0.015, 0.05), 0])
+            b = np.array([-out[2], 0.6, out[0]]) * [0.0055, 0.009][level]
+            o.v["pos"].append([m, tip, tip])
+            o.v["side"].append([b * 0, b, -b])
+            o.v["along"].append([min(m[1], 1.2)] * 3)
+            o.v["root"].append(np.tile(np.r_[foot[k], rank[k], s], (3, 1)))
+            o.v["color"].append(np.tile(np.r_[seeds, 0.85], (3, 1)))
+            o.v["normal"].append(np.tile([0, 1.0, 0], (3, 1)))
+            o.i += [o.n, o.n + 1, o.n + 2]
+            o.n += 3
+    return o
+
+
 if __name__ == "__main__":
     out = sys.argv[sys.argv.index("--") + 1]
     os.makedirs(out, exist_ok=True)
-    for name, make in (("meadow", meadow), ("wood", wood)):
+    for name, make in (("meadow", meadow), ("wood", wood), ("tall", tall)):
         for level in range(3):
             o = make(level)
             with open(os.path.join(out, f"{name}_{level}.patch"), "wb") as f:

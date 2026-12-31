@@ -10,8 +10,8 @@ extinguisher (the game's own assets), a price totem by the road, and a refuel po
 Only where OpenStreetMap has a station (fuel_stations.stations: amenity=fuel, or a fuel brand's charging point) AND
 the survey has its canopy: a station without a canopy is left as it is (nothing invented). A station already built
 by hand has refuel points (facilities.facilities.json): those within HAND_R m are skipped, so on the Malcantone this
-step only finds the ones the hand steps left. The brands are the parodies of fuel_stations.BRANDS; the four that
-benzinai.py drew (Ene, Migrul, SOKAR, OP) keep its pictures, the others get letters and a totem drawn the same way.
+step only finds the ones the hand steps left. The brands are the invented ones of marchi.FUEL; the four that
+benzinai.py draws keep its pictures, the others get letters and a totem drawn the same way.
 
 Pieces in MissionGroup/props/benzinai_auto, materials mp_benzauto_* (benzinai's under another name, its own atlas).
 Not idempotent (refuses a level that has the group).
@@ -20,7 +20,6 @@ Not idempotent (refuses a level that has the group).
 import json, math, os, shutil, sys, tempfile, time, zipfile
 import numpy as np
 import shapely
-from PIL import Image, ImageDraw
 from scipy.spatial import cKDTree
 import bng
 import benzinai as bz
@@ -43,51 +42,30 @@ WALL_AREA = 15.0               # m2 of wall standing under it: a building, not a
 EDGE_WALLS = 0.3               # share of the outline with a wall under it: a house (Ticino zones, fuel_stations.wall_share)
 HAND_R = 45.0                  # m from a refuel point already in the level: the station is done
 WHITE = (242, 242, 238)
-# brand -> letters cell, totem cell, fascia colour, bands [(z0, z1, colour)] from the fascia's bottom, post colour,
-# Italy dispenser
+# brand -> letters cell and totem cell of benzinai.textures, post colour, Italy dispenser; the others get cells of their own
 KNOWN = {
-    "ene": ("ene_letters", "ene_totem", bz.ENI_GREY, ((bz.FASCIA - 0.28, bz.FASCIA, bz.ENI_YELLOW),), (236, 236, 234), "pump_b"),
-    "migrul": ("migrul_letters", "migrul_totem", bz.MIG_DARK, ((0.0, 0.12, bz.MIG_ORANGE),), (200, 40, 30), "pump_a"),
-    "migrolini": ("migrul_letters", "migrul_totem", bz.MIG_DARK, ((0.0, 0.12, bz.MIG_ORANGE),), (200, 40, 30), "pump_a"),
-    "sokar": ("sokar_letters", "sokar_totem", WHITE, ((0.0, 0.1, bz.SOK_BLUE),), (225, 227, 229), "pump_b"),
+    "ene": ("ene_letters", "ene_totem", (236, 236, 234), "pump_b"),
+    "migrul": ("migrul_letters", "migrul_totem", (225, 227, 229), "pump_a"),
+    "migrolini": ("migrul_letters", "migrul_totem", (225, 227, 229), "pump_a"),
+    "sokar": ("sokar_letters", "sokar_totem", (225, 227, 229), "pump_b"),
 }
 
 
 def brand_cells(brands):
     """benzinai.textures' extra: letters and a totem for every brand not drawn there."""
-    F = dr._font
-
     def extra(A):
         for b in sorted(brands):
-            if b in KNOWN:
-                continue
-            _, name, bg, fg, ac, logo = fs.BRANDS[b]
-            ink = fg if bg in ((255, 255, 255),) else bg
-            im = Image.new("RGBA", (1600, 300), (0, 0, 0, 0))
-            d = ImageDraw.Draw(im)
-            fs.emblem(d, logo, (20, 20, 280, 280), ink, ac)
-            d.text((320, 150), name.upper() if len(name) < 9 else name, font=F(bz.INTER_BL, 200 if len(name) < 10 else 140),
-                   fill=tuple(ink) + (255,), anchor="lm")
-            A.put(f"{b}_letters", im)
-
-            def head(d, box, logo=logo, name=name, bg=bg, fg=fg, ac=ac):
-                d.rectangle([0, 0, 499, 470], fill=tuple(bg))
-                fs.emblem(d, logo, (150, 40, 350, 240), fg, ac)
-                dr._ctext(d, (10, 270, 490, 420), name, F(bz.INTER_BL, 100 if len(name) < 9 else 64), tuple(fg))
-            body = tuple(int(c * 0.35) for c in bg) if sum(bg) > 600 else tuple(bg)
-            A.put(f"{b}_totem", bz._totem(tuple(bg), head, body,
-                                          (("95", (0, 150, 70), "1.78"), ("98", (0, 90, 170), "1.90"),
-                                           ("diesel", (40, 40, 40), "1.86"))))
+            if b not in KNOWN:
+                A.put(f"{b}_letters", bz.letters(b, 1600))
+                A.put(f"{b}_totem", bz.totem(b, ("1.78", "1.90", "1.86")))
     return extra
 
 
 def style(b):
-    if b in KNOWN:
-        return KNOWN[b]
-    _, name, bg, fg, ac, logo = fs.BRANDS[b]
-    fascia = tuple(bg)
-    band = tuple(ac) if bg == (255, 255, 255) else tuple(fg)
-    return (f"{b}_letters", f"{b}_totem", fascia, ((0.0, 0.14, band),), (230, 230, 228), "pump_b")
+    """letters cell, totem cell, fascia colour, bands [(z0, z1, colour)] from the fascia's bottom, post colour, dispenser."""
+    let, tot, post, pump = KNOWN.get(b, (f"{b}_letters", f"{b}_totem", (230, 230, 228), "pump_b"))
+    bg, band = bz.fascia_of("migrul" if b == "migrolini" else b)
+    return let, tot, bg, ((0.0, 0.14, band),), post, pump
 
 
 def roof_pieces(zi, lv, pts, R=90.0):

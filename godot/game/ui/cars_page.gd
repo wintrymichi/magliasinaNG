@@ -26,7 +26,7 @@ func _init(hook: Callable) -> void:
 	var cards := HBoxContainer.new()
 	cards.add_theme_constant_override("separation", 12)
 	add_child(cards)
-	for s in CarSpec.all():
+	for s: CarSpec in CarSpec.all() + ([CarSpec.jet()] as Array[CarSpec]):
 		var b := _card(s)
 		cards.add_child(b)
 		_cards[s.name] = b
@@ -55,7 +55,7 @@ func _card(s: CarSpec) -> Button:
 	b.add_child(v)
 	v.add_child(UiTheme.label(s.name, 23, 750))
 	v.add_child(UiTheme.label(drive(s), 17, 650))
-	v.add_child(UiTheme.label("%d CV, %d kg, %d marce" % [roundi(power(s)), roundi(s.mass), s.gears.size()], 16))
+	v.add_child(UiTheme.label("%d km/h, da pilotare" % JetFlight.MOST_KMH if s.flies else "%d CV, %d kg, %d marce" % [roundi(power(s)), roundi(s.mass), s.gears.size()], 16))
 	b.pressed.connect(func() -> void: _pick(s, s.paint if s.name != spec.name else paint))
 	_hook.call(b)
 	return b
@@ -72,6 +72,8 @@ static func power(s: CarSpec) -> float:
 
 
 static func drive(s: CarSpec) -> String:
+	if s.flies:
+		return "Un motore, postbruciatore"
 	if s.front_drive >= 0.99:
 		return "Trazione anteriore"
 	return "Trazione posteriore" if s.front_drive <= 0.01 else "Trazione integrale"
@@ -95,6 +97,7 @@ func show_car(s: CarSpec, c: Color) -> void:
 	for n: String in _cards:
 		_cards[n].set_pressed_no_signal(n == s.name)
 	_about.text = about(s)
+	(_colours.get_parent() as Control).visible = not s.flies      # the jet has its own paint only
 	for b in _colours.get_children():
 		_colours.remove_child(b)
 		b.queue_free()

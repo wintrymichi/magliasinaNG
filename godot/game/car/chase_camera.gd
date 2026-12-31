@@ -6,6 +6,8 @@ const NAMES := ["Inseguimento", "Cofano", "Interno"]
 
 var mode := 0
 var eyes: Array = CarBody.EYES.compatta    ## of the bonnet and the driver, in the car's axes
+var round_m := 6.6                        ## circle(): how far from the car, and how high its middle is
+var round_up := 0.75
 var _yaw := 0.0
 var _pitch := 0.0
 var _back := false
@@ -56,9 +58,9 @@ func follow(car: Transform3D, velocity: Vector3, dt: float, look_back: bool, spa
 ## Slowly round the standing car, which is kept to the right of the menu's column; with `raised`, also over a page
 ## at the bottom.
 func circle(car: Transform3D, turn: float, space: PhysicsDirectSpaceState3D, skip: RID, raised := false) -> void:
-	var target := car.origin + Vector3(0, 0.75, 0)
+	var target := car.origin + Vector3(0, round_up, 0)
 	var dir := (Basis(Vector3.UP, car.basis.get_euler().y + turn) * Vector3(0, 0.2, -1)).normalized()
-	var at := target + dir * 6.6
+	var at := target + dir * round_m
 	var q := PhysicsRayQueryParameters3D.create(target, at + dir * 0.4, 1, [skip])
 	var hit := space.intersect_ray(q)
 	if hit:

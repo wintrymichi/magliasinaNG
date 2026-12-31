@@ -27,7 +27,7 @@ new shapes stay ordinary objects of the scene.
 
     python swap_buildings.py LEVELROOT --steps lugano_centro [--redo lugano_riforma ...] [--report x.json]
 
---steps: finish steps of build_level.FINISH, run in its order (zebra_photo and lines_orto, the paint of the roads, after them; dirt_roads, house_looks, calm_lines, low_tubes, clean_ground, street_ground, piazze and stone_kerbs, last). --redo: groups (art/shapes/<group> + props/<group>) a step made
+--steps: finish steps of build_level.FINISH, run in its order (zebra_photo and lines_orto, the paint of the roads, after them; dirt_roads, the invented brands (BRANDS), house_looks, calm_lines, low_tubes, clean_ground, street_ground, piazze and stone_kerbs, last). --redo: groups (art/shapes/<group> + props/<group>) a step made
 before: they are taken out first, so that the step makes them again. LEVELROOT holds levels/; it is changed in place.
 """
 import argparse, glob, importlib, json, os, re, shutil, sys, tempfile, time
@@ -941,15 +941,40 @@ def dirt_roads(root, report=None):
     fg.save(lv, reg)
 
 
+BRANDS = ("poster_names", "sign_names", "hand_signs")
+
+
+def brands(root, steps, report=None):
+    """The invented brands on the finished level: billboards, shop signs, places by hand and petrol stations. Each may run again."""
+    import build_level as bl
+    import finish_guard as fg
+    import zone_names
+    lv = os.path.join(root, "levels", LEVEL_NAME)
+    reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
+    finish = {f[0]: f for f in bl.FINISH}
+    for n in BRANDS:
+        if n not in steps:
+            continue
+        _, mod, fn, _ = finish[n]
+        t0 = time.time()
+        getattr(importlib.import_module(mod), fn)(root, report=report.replace(".json", f"_{n}.json") if report else None)
+        print(f"swap: {n} {time.time() - t0:.0f} s", flush=True)
+        fg.mark(reg, n, "done", note="swapped in on the finished level (swap_buildings.py)")
+    if ZONE:
+        zone_names.zone_names_step(root)
+    fg.save(lv, reg)
+
+
 def house_looks(root, report=None):
-    """The step house_looks on the finished level: after every step that makes or cuts houses. It runs once on a level."""
+    """The step house_looks on the finished level: after every step that makes or cuts houses. It runs once on a level
+    (a level with version 1 of it gets the new one)."""
     import finish_guard as fg
     import house_looks as hl
     import zone_names
     if not ZONE:
         raise SwapError("house_looks: Ticino zones only")
     lv = os.path.join(root, "levels", LEVEL_NAME)
-    if os.path.isdir(os.path.join(lv, *hl.D.split("/"))):
+    if hl.made(lv) >= hl.VERSION:                            # (the first version of the step can be made again)
         raise SwapError("house_looks: this level has the new houses already (start from the level of the last full build)")
     reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
     hl.house_looks_step(root, report)
@@ -1116,8 +1141,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         hand = [n for n in a.steps if n not in ("zebra_photo", "lines_orto", "citta", "under_decks", "mouth_ramps", "lugano_corsie", "acqua", "one_tree", "trees_off_houses",
-                                                "entrance_signs", "dirt_roads", "house_looks", "calm_lines", "low_tubes", "clean_ground", "street_ground", "piazze", "stone_kerbs",
-                                                "shared_edits", "textures_dds")]      # these after the others, in this order
+                                                "entrance_signs", "dirt_roads", *BRANDS, "house_looks", "calm_lines", "low_tubes", "clean_ground", "street_ground", "piazze", "stone_kerbs", "shared_edits",
+                                                "textures_dds")]      # these after the others, in this order
         import fault_count
         wrong = fault_count.count(a.root)
         if hand:
@@ -1146,6 +1171,8 @@ def main(argv=None):
             entrance_signs(a.root, a.report.replace(".json", "_entrance_signs.json") if a.report else None)
         if "dirt_roads" in a.steps:
             dirt_roads(a.root, a.report.replace(".json", "_dirt_roads.json") if a.report else None)
+        if set(BRANDS) & set(a.steps):                       # after every step that hangs up a sign
+            brands(a.root, a.steps, a.report)
         if "house_looks" in a.steps:                         # after the last step that touches a house or a road
             house_looks(a.root, a.report.replace(".json", "_house_looks.json") if a.report else None)
         if "calm_lines" in a.steps:                          # the walls, before the ground that is measured against them

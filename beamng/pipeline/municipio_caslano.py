@@ -1,7 +1,7 @@
 """The Municipio of Caslano (Via Chiesa 1) with its square, the churchyard of San Cristoforo beside it and Piazza
 Lago on the lake, modelled by hand (v3.2, 2026-12-18, michi: one thread per building of the hand-made list).
 
-Sources (open only, never Google Street View): Mapillary and Panoramax have no picture within 250 m of the
+Sources (open only): Mapillary and Panoramax have no picture within 250 m of the
 Caslano centre (site_photos.py, draft release foto-municipio-caslano); Wikimedia Commons has "Aerial view of
 Caslano (3).jpg" (2025, CC BY 4.0) over Piazza Lago and "Caslano San Cristoforo 1.jpg" (2009, CC BY 3.0) of the
 church; SWISSIMAGE (swisstopo) for the plans; the building register (GWR egid 11137352: an office building, the

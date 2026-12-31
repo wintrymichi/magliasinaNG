@@ -9,10 +9,15 @@ var _aids := {}                          # name -> Label
 var _msg := Label.new()
 var _diag := Label.new()
 var _left := 0.0
+var _box := VBoxContainer.new()
+var only_words := false:                 ## in the jet, which has its own numbers
+	set(on):
+		only_words = on
+		_box.visible = not on
 
 
 func _ready() -> void:
-	var box := VBoxContainer.new()
+	var box := _box
 	box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 28)
 	box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	box.grow_vertical = Control.GROW_DIRECTION_BEGIN

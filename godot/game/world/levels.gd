@@ -38,30 +38,40 @@ static func sort_out(kids: Array[Node], here: Vector3) -> Array:
 		var path: String = c.get_meta("away", c.mesh.resource_path if c.mesh else "")
 		var cut := path.rfind("_")
 		var i := path.substr(cut + 1).to_int()
-		if i > 0 and chain.size() == i and chain[0].stem == path.left(cut) and chain[0].node.transform == c.transform:
+		var row := "f" if path.substr(cut + 1, 1) == "f" else ""          # roads: _f0, _f1... beside _0, _1...
+		var stem := path.left(cut + 1) + row
+		if chain and chain[0].first + chain.size() == i and chain[0].stem == stem and chain[0].node.transform == c.transform:
 			pass
 		else:
 			_close(out, chain, here)
 			chain = []
-			if i != 0 or not path.ends_with("_0.res") or not InstanceChunk.may_leave(path):
+			if path != "%s%d.res" % [stem, i] or not InstanceChunk.may_leave(path):
 				continue
 		if not c.has_meta("mid"):
 			c.set_meta("mid", c.mesh.get_aabb().get_center())
-		chain.append({"node": c, "path": path, "stem": path.left(cut), "mid": c.transform * (c.get_meta("mid") as Vector3), "own": c.get_meta("span", Vector2(
+		chain.append({"node": c, "path": path, "stem": stem, "first": i, "mid": c.transform * (c.get_meta("mid") as Vector3), "own": c.get_meta("span", Vector2(
 				c.visibility_range_begin, c.visibility_range_end)), "there": c.mesh != null})
 	_close(out, chain, here)
 	return out
 
 
 static func _close(out: Array, chain: Array, here: Vector3) -> void:
-	if chain.size() < 2 or off:
+	if off or _that_leave(chain) == 0:
 		return
 	out.append(chain)
-	for i in chain.size() - 1:
+	for i in _that_leave(chain):
 		var l: Dictionary = chain[i]
 		if l.there and l.node.visibility_range_end > 0.0 and l.mid.distance_to(here) > l.node.visibility_range_end + OUT_M:
 			_away(l)
 	_cover(chain)
+
+
+## How many of a chain may be away: all but the coarsest, and that one too if it has an end, beyond which nothing is drawn. At Lugano
+## a third of the memory was in things that stood behind their end.
+static func _that_leave(chain: Array) -> int:
+	if chain.is_empty():
+		return 0
+	return chain.size() if is_instance_valid(chain[-1].node) and chain[-1].node.visibility_range_end > 0.0 else chain.size() - 1
 
 
 static func _away(l: Dictionary) -> void:
@@ -92,7 +102,7 @@ func step(world: TicinoWorld, most: int) -> int:
 	var t0 := Time.get_ticks_usec()
 	var standing := world._stands() or world.budget_ms > TicinoWorld.ADD_BUDGET_MS
 	var limit := READING_STANDING if standing else READING
-	var ahead := IN_M + world.velocity.length() * AHEAD_S
+	var ahead := IN_M + world.velocity.length() * (AHEAD_S if not world.flight else 1.2)
 	var left := A_FRAME * (8 if standing else 1)
 	while left > 0 and Time.get_ticks_usec() - t0 < (4000 if world.budget_ms > TicinoWorld.ADD_BUDGET_MS else 400):
 		if _tiles.is_empty():
@@ -122,7 +132,7 @@ func step(world: TicinoWorld, most: int) -> int:
 		while _at < chains.size() and left > 0:
 			var chain: Array = chains[_at]
 			_at += 1
-			for i in chain.size() - 1:
+			for i in _that_leave(chain):
 				left -= 1
 				var l: Dictionary = chain[i]
 				if not is_instance_valid(l.node) or l.node.visibility_range_end <= 0.0:

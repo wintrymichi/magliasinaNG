@@ -211,11 +211,12 @@ func _surface(s: Dictionary) -> Array:
 	var ab: PackedByteArray = s.get("attribute_data", PackedByteArray())
 	var wide := (4 if format & Mesh.ARRAY_FORMAT_COLOR else 0) + (8 if format & Mesh.ARRAY_FORMAT_TEX_UV else 0) + (8 if format & Mesh.ARRAY_FORMAT_TEX_UV2 else 0)
 	var own := format & Mesh.ARRAY_FORMAT_CUSTOM0 != 0
+	var bytes := format >> Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT & 7 == Mesh.ARRAY_CUSTOM_RGBA8_UNORM      # the row of the material table
 	if own:
-		if format >> Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT & 7 != Mesh.ARRAY_CUSTOM_RGBA_FLOAT:
+		if not bytes and format >> Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT & 7 != Mesh.ARRAY_CUSTOM_RGBA_FLOAT:
 			push_error("MeshFile: custom data of another type")
 			return []
-		wide += 16
+		wide += 4 if bytes else 16
 	var p := 0
 	if format & Mesh.ARRAY_FORMAT_COLOR:
 		var c := PackedColorArray()
@@ -232,7 +233,13 @@ func _surface(s: Dictionary) -> Array:
 				uv[i] = Vector2(ab.decode_float(i * wide + p), ab.decode_float(i * wide + p + 4))
 			a[k[1]] = uv
 			p += 8
-	if own:
+	if own and bytes:
+		var row := PackedInt32Array()
+		row.resize(n)
+		for i in n:
+			row[i] = ab.decode_s32(i * wide + p)
+		a[Mesh.ARRAY_CUSTOM0] = row.to_byte_array()
+	elif own:
 		var cu := PackedFloat32Array()
 		cu.resize(n * 4)
 		for i in n:
@@ -253,3 +260,36 @@ func _surface(s: Dictionary) -> Array:
 		ix = PackedInt32Array(range(n))
 	a[Mesh.ARRAY_INDEX] = ix
 	return a
+
+
+## The flags that add_surface_from_arrays() needs for the own numbers of the vertices.
+static func flags(a: Array) -> int:
+	if a[Mesh.ARRAY_CUSTOM0] == null:
+		return 0
+	return (Mesh.ARRAY_CUSTOM_RGBA8_UNORM if a[Mesh.ARRAY_CUSTOM0] is PackedByteArray else Mesh.ARRAY_CUSTOM_RGBA_FLOAT) << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+
+
+## A surface of many materials (tools/build_pack.gd, `parts`: row, first index, how many, and so on) as one for each, without the
+## row: MeshCut keeps it by itself.
+static func by_material(a: Array, parts: PackedInt32Array) -> Array[Array]:
+	var out: Array[Array] = []
+	var all: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	for i in range(0, parts.size(), 3):
+		var ix := all.slice(parts[i + 1], parts[i + 1] + parts[i + 2])
+		var low := 1 << 30
+		var high := -1
+		for k in ix:
+			low = mini(low, k)
+			high = maxi(high, k)
+		for k in ix.size():
+			ix[k] -= low
+		var b := []
+		b.resize(Mesh.ARRAY_MAX)
+		for j in Mesh.ARRAY_MAX:
+			if a[j] == null or j == Mesh.ARRAY_CUSTOM0 or j == Mesh.ARRAY_INDEX:
+				continue
+			var each: int = a[j].size() / a[Mesh.ARRAY_VERTEX].size()
+			b[j] = a[j].slice(low * each, (high + 1) * each)
+		b[Mesh.ARRAY_INDEX] = ix
+		out.append(b)
+	return out

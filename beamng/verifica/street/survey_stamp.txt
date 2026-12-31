@@ -1,0 +1,3 @@
+# street_survey.yml starts when this file changes: photos per tile, tiles at most (the busiest first), first tile
+photos=80 tiles=64 skip=0
+# run 6: every tile (run 5: the houses got their tones once the roofs were joined to their walls)

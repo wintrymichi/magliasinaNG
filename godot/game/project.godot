@@ -93,6 +93,22 @@ traffic_t={
 "type": "float",
 "value": 1.0
 }
+surface_noise={
+"type": "sampler2D",
+"value": ""
+}
+lake_picture={
+"type": "sampler2D",
+"value": ""
+}
+lake_mirror={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+wet={
+"type": "float",
+"value": 0.0
+}
 surface_tex={
 "type": "sampler2DArray",
 "value": ""

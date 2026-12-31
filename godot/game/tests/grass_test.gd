@@ -36,6 +36,9 @@ func _ready() -> void:
 	_ok("grass under a bridge", not at.call(_mask(_quad(10, 0, 16, 64, 106.0), d), 13.0, 30.0))
 	_ok("grass over a tunnel", not at.call(_mask(_quad(10, 0, 16, 64, 90.0), d), 13.0, 30.0))
 
+	_ok("a house has walls, a kerb has none", GrassField.walls_of([Vector3(20, 99, -10), Vector3(20, 103, -10), Vector3(20, 103, -30)]).size() >= 3
+			and GrassField.walls_of([Vector3(20, 99, -10), Vector3(20, 99.4, -10), Vector3(20, 99.4, -30)]).is_empty())
+
 	get_viewport().disable_3d = true
 	var g: Game = load("res://scenes/main.tscn").instantiate()
 	g.testing = true

@@ -3,7 +3,7 @@ class_name Surfaces
 ## surface. The pictures are ours, drawn by the Rust tool in godot/texgen. The packs know nothing of it: a material is told
 ## by its name when its zone's ground is loaded.
 
-enum { ASPHALT, CONCRETE, PLASTER, GRASS, LITTER, GRAVEL, ROCK, SOIL }
+enum { ASPHALT, CONCRETE, PLASTER, GRASS, LITTER, GRAVEL, ROCK, SOIL, PAINT, EDGE }
 
 ## Whole names, or the beginning of one with a * at the end; the first that fits counts. Only things that stand still: the relief
 ## lies on the map, a thing that moves would swim through it. The hand-made houses (mp_<name>_...) keep their own look, and
@@ -17,13 +17,39 @@ const KINDS := {
 	GRAVEL: ["mp_road_gravel", "mp_path_gravel", "mp_ballast*", "ter_gravel"],
 	ROCK: ["ter_rock", "ter_forestrock", "mp_road_wall"],
 	SOIL: ["mp_road_dirt", "mp_path_dirt", "ter_bank*", "ter_mud"],
+	PAINT: ["mp_road_paint", "mp_road_paint_yellow"],
+	EDGE: ["mp_wear_edge"],
 }
 
+## The tone of what cars drive on, as a factor (linear) on its picture, whose mean is 0.24. The picture is of old, pale asphalt, and
+## a road of it is nearly white in the sun. Here and not in the packs, so that every pack has it. The light wear goes down with the road.
+const TONES := {
+	"mp_road_asphalt": Vector3(0.335, 0.360, 0.400),                # 0.080, 0.086, 0.096
+	"mp_far_asphalt": Vector3(0.335, 0.360, 0.400),
+	"mp_road_asphalt_fresh": Vector3(0.21, 0.225, 0.25),
+	"mp_hard_asphalt": Vector3(0.60, 0.62, 0.65),
+	"mp_path_paved": Vector3(0.60, 0.62, 0.65),
+	"ter_asphalt": Vector3(0.60, 0.62, 0.65),
+	"mp_wear_blotch": Vector3(0.34, 0.41, 0.52),                    # its light spots are brown
+	"mp_wear_age_old": Vector3(0.27, 0.32, 0.41),
+	"mp_wear_variation": Vector3(0.38, 0.42, 0.49),
+	"mp_wear_frayed": Vector3(0.60, 0.60, 0.60),
+}
 
-## -1: none. A picture drawn by the zone itself has a hash at the end of its material's name (mp_x__1a2b3c4d).
-static func kind_of(material: String) -> int:
+## Layers of the ground along the roads, on which nothing grows: how much of them is earth and grit.
+const VERGES := {"ter_gardengrassverge": 0.20, "ter_grassverge": 0.62, "ter_forestfloorverge": 0.62, "ter_forestfloor2verge": 0.62}
+
+
+## A picture drawn by the zone itself has a hash at the end of its material's name (mp_x__1a2b3c4d).
+static func _plain(material: String) -> String:
 	if material.length() > 10 and material[-10] == "_" and material[-9] == "_" and material.right(8).is_valid_hex_number():
-		material = material.left(-10)
+		return material.left(-10)
+	return material
+
+
+## -1: none.
+static func kind_of(material: String) -> int:
+	material = _plain(material)
 	for k: int in KINDS:
 		for n: String in KINDS[k]:
 			if material == n or n.ends_with("*") and material.begins_with(n.left(-1)):
@@ -35,13 +61,36 @@ static func kind_of(material: String) -> int:
 static func files(zone_folder: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	for f in ResourceLoader.list_directory(zone_folder + "/materials"):
-		if not f.begins_with("ter_") and kind_of(f.get_basename()) >= 0:
+		if f == "table.res" or not f.begins_with("ter_") and (kind_of(f.get_basename()) >= 0 or TONES.has(_plain(f.get_basename()))):
 			out.append(zone_folder + "/materials/" + f)
 	return out
 
 
+## The table of materials of a zone's packs from BUILDER 15 on (materials/table.res): the kind of surface and the tone of every row.
+static func fill(table: ImageTexture) -> void:
+	var names: PackedStringArray = table.get_meta("names")
+	var nums: PackedFloat32Array = table.get_meta("numbers")
+	for i in names.size():
+		nums[i * 20 + 11] = kind_of(names[i])
+		var plain := _plain(names[i])
+		if TONES.has(plain):
+			var t: Vector3 = TONES[plain]
+			nums[i * 20] = t.x
+			nums[i * 20 + 1] = t.y
+			nums[i * 20 + 2] = t.z
+		nums[i * 20 + 7] = 1.0 if plain == "mp_road_asphalt" else 0.0        # slope_earth
+	table.update(Image.create_from_data(5, names.size(), false, Image.FORMAT_RGBAF, nums.to_byte_array()))
+
+
+## Before anything reads the material. It may come by twice, so nothing here builds on what the material has.
 ## Zones packed before the step stone_kerbs of the map have the road's asphalt on their pavements: they get the one the step gives.
 static func renew(mat: ShaderMaterial, material: String) -> void:
+	material = _plain(material)
+	if TONES.has(material):
+		var t: Vector3 = TONES[material]
+		mat.set_shader_parameter("tint", Color(t.x, t.y, t.z).linear_to_srgb())
+	if material == "mp_road_asphalt":
+		mat.set_shader_parameter("slope_earth", true)
 	if material != "mp_sidewalk":
 		return
 	for k: String in ["albedo", "normal", "orm"]:
@@ -50,7 +99,7 @@ static func renew(mat: ShaderMaterial, material: String) -> void:
 	mat.set_shader_parameter("roughness_k", 1.0)
 	mat.set_shader_parameter("has_normal", true)
 	mat.set_shader_parameter("has_orm", true)
-	mat.set_shader_parameter("uv_scale", Vector2.ONE * 4.0 / 3.0)       # there a repeat is 4 m, here 3 m
+	mat.set_shader_parameter("uv_scale", Vector2.ONE * 4.0 / 6.0)       # there a repeat is 4 m, here 6 m
 
 
 ## On the main thread, before the first zone is loaded.

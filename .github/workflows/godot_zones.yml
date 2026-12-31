@@ -30,7 +30,7 @@ jobs:
         run: |
           t=$(sed -n 's/^to: *\([^ #]*\).*/\1/p' godot/export/zones.txt); t=${t:-godot-ticino}
           case "$t" in godot-ticino*) echo "TAG=$t" >> "$GITHUB_ENV";; *) echo "::error::to: $t is not a draft of the Godot packages"; exit 1;; esac
-      - run: pip install --quiet pytest numpy pillow scipy && python -m pytest -q godot/export/tests shared
+      - run: pip install --quiet pytest numpy pillow scipy pyproj shapely==2.1.2 && python -m pytest -q godot/export/tests shared
       - name: The draft release
         run: |
           set -euo pipefail

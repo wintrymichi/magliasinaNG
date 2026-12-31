@@ -1,0 +1,62 @@
+name: Keep zone states
+# Copies build artifacts, which GitHub throws away after two days, to an unpublished draft release: one a line in
+# beamng/ticino/keep_states.txt, "<run id> <artifact> <name on the draft>". The zip of the artifact as it is, in parts under 2 GB
+# (cat <name>.zip.part_* > <name>.zip), with its SHA-256 beside it.
+on:
+  push:
+    paths: [beamng/ticino/keep_states.txt]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      rows: ${{ steps.r.outputs.rows }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: r
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          grep -vE '^ *(#|$)' beamng/ticino/keep_states.txt | jq -Rnc '[inputs | [splits(" +")] | {run: .[0], artifact: .[1], name: .[2]}]' | sed 's/^/rows=/' >> "$GITHUB_OUTPUT"
+          t=ticino-states-before-houses
+          gh release view "$t" > /dev/null 2>&1 || gh release create "$t" --draft --title "Ticino: zone states from before house_looks (not for players)" --notes "Build artifacts kept for the next round of zones. See .github/workflows/keep_zone_states.yml."
+  keep:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        row: ${{ fromJson(needs.list.outputs.rows) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ticino-states-before-houses
+      RUN: ${{ matrix.row.run }}
+      ARTIFACT: ${{ matrix.row.artifact }}
+      NAME: ${{ matrix.row.name }}
+    steps:
+      - name: Artifact to the draft, in parts
+        run: |
+          set -euo pipefail
+          [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ] || { echo "::error::$TAG is not a draft"; exit 1; }
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          read -r id size digest < <(gh api "repos/$GH_REPO/actions/runs/$RUN/artifacts?name=$ARTIFACT" --jq '.artifacts | sort_by(.id) | last | "\(.id) \(.size_in_bytes) \(.digest)"')
+          echo "$ARTIFACT of run $RUN: $id, $size bytes, $digest"
+          mkdir w && cd w
+          for k in 1 2 3; do
+            rm -f -- *.part_*
+            gh api "repos/$GH_REPO/actions/artifacts/$id/zip" | split -b 1900M -d - "$NAME.zip.part_" && break
+          done
+          sum=$(cat "$NAME".zip.part_* | sha256sum | cut -d' ' -f1)
+          [ "sha256:$sum" = "$digest" ] || { echo "::error::$NAME: $sum is not $digest"; exit 1; }
+          echo "$sum  $NAME.zip" > "$NAME.zip.sha256"
+          for f in "$NAME".zip.*; do
+            for k in 1 2 3 4; do gh release upload "$TAG" "$f" --clobber && break; [ $k = 4 ] && exit 1; sleep $((k * 20)); done
+          done
+          ls -l

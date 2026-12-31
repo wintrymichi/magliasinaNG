@@ -9,10 +9,9 @@ compass angle and whether it is a 360 degree panorama:
   skipped;
 - Panoramax (CC BY-SA 4.0 or etalab-2.0, as each picture says): the STAC search of the federated catalogue;
 - KartaView (CC BY-SA 4.0): the nearby-photos call of its API.
-No image is downloaded here. How much of the street network the photos see is measured against the places of the
-car-camera coverage metadata (dati/sv_coverage.json.gz, no longer in the repository: where a car drove), which are only used as a list of points.
+No image is downloaded here.
 
-Output: WORK/street/catalog.json.gz (every photo), beamng/verifica/street/coverage.json (counts and coverage) and
+Output: WORK/street/catalog.json.gz (every photo), beamng/verifica/street/coverage.json (counts) and
 coverage.png (map).
     python street_catalog.py [--no-details]
 """
@@ -30,7 +29,6 @@ OUT_DIR = os.path.join(WORK, "street")
 CATALOG = os.path.join(OUT_DIR, "catalog.json.gz")
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPORT_DIR = os.path.join(REPO, "verifica", "street")
-SV_COVERAGE = os.path.join(REPO, "dati", "sv_coverage.json.gz")
 UA = {"User-Agent": "MagliasinaNG map pipeline (github.com/wintrymichi/magliasinaNG)"}
 
 MLY_TILES = "https://tiles.mapillary.com/maps/vtp/mly1_public/2/{z}/{x}/{y}?access_token={t}"
@@ -304,31 +302,12 @@ def kartaview(poly, status):
 
 # ------------------------------------------------------------------ coverage
 def coverage(items):
-    """Counts, years and the share of the places of the car-camera coverage (where a car drove) with an open photo
-    within 10 / 25 m (any photo, 360 degree panoramas)."""
+    """Counts and years."""
     rep = {"sources": {}}
     for src in ("mapillary", "panoramax", "kartaview"):
         it = [v for v in items if v["src"] == src]
         rep["sources"][src] = {"photos": len(it), "panoramas_360": sum(bool(v.get("pano")) for v in it),
                                "years": dict(sorted(Counter((v.get("date") or "?")[:4] for v in it).items()))}
-    if not os.path.exists(SV_COVERAGE):
-        return rep
-    from scipy.spatial import cKDTree
-    G = json.load(gzip.open(SV_COVERAGE))["panoramas"]
-    gxy = np.array([wgs_to_local(p["lat"], p["lon"]) for p in G])
-    rep["places"] = len(gxy)
-
-    def share(sel):
-        if not sel:
-            return {"10m": 0.0, "25m": 0.0}
-        xy = np.array([wgs_to_local(v["lat"], v["lon"]) for v in sel])
-        d, _ = cKDTree(xy).query(gxy)
-        return {"10m": round(float((d <= 10).mean()), 4), "25m": round(float((d <= 25).mean()), 4)}
-    rep["share_of_places"] = {"any": share(items), "360": share([v for v in items if v.get("pano")])}
-    for src in ("mapillary", "panoramax", "kartaview"):
-        sel = [v for v in items if v["src"] == src]
-        rep["share_of_places"][src] = share(sel)
-        rep["share_of_places"][src + "_360"] = share([v for v in sel if v.get("pano")])
     return rep
 
 
@@ -340,10 +319,6 @@ def plot(items, path):
     fig, ax = plt.subplots(figsize=(16, 13), dpi=110)
     for g in shapely.get_parts(poly):
         ax.plot(*g.exterior.xy, color="black", lw=0.8)
-    if os.path.exists(SV_COVERAGE):
-        G = json.load(gzip.open(SV_COVERAGE))["panoramas"]
-        gxy = np.array([wgs_to_local(p["lat"], p["lon"]) for p in G])
-        ax.scatter(gxy[:, 0], gxy[:, 1], s=0.6, color="#cccccc", label="streets with a car-mounted camera (places)")
     colours = {"mapillary": "#05cb63", "panoramax": "#ff6f00", "kartaview": "#2f6fdf"}
     for src, c in colours.items():
         sel = [v for v in items if v["src"] == src]

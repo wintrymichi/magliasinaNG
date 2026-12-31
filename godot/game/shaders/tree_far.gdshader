@@ -12,6 +12,7 @@ uniform float last = 1536.0;           // m: the woods' tiles are drawn so far
 
 varying flat float layer;
 varying flat float gone;
+varying flat float clump;
 varying flat vec3 pick;                // side, part of the next side, row
 varying flat mat3 turn;
 
@@ -22,6 +23,7 @@ void vertex() {
 	float d = distance(root, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
 	fade = smoothstep(FADE_FROM, mix(FADE_FROM, FADE_TO, 0.6), d / detail);
 	gone = tile_fade(root.xz - MAIN_CAM_INV_VIEW_MATRIX[3].xz, last);
+	clump = fade_patch(root.xz);
 	seed = INSTANCE_CUSTOM.x;
 	layer = INSTANCE_CUSTOM.y;
 	float size = length(MODEL_MATRIX[1].xyz);
@@ -53,7 +55,7 @@ void vertex() {
 
 void fragment() {
 	float g = grain(FRAGCOORD.xy);
-	if (fade < 1.0 && fade <= 1.0 - g || g < gone) discard;
+	if (fade < 1.0 && fade <= 1.0 - g || fade_far(clump, FRAGCOORD.xy) < gone) discard;
 	vec2 dx = dFdx(UV), dy = dFdy(UV);
 	vec2 cell = vec2(1.0 / 8.0, 1.0 / 3.0);
 	float s2 = mod(pick.x + 1.0, 8.0);
@@ -77,9 +79,9 @@ void fragment() {
 	ALPHA_ANTIALIASING_EDGE = 0.3;
 	ALPHA_TEXTURE_COORDINATE = UV * px;
 	NORMAL = normalize(turn * (n.rgb * 2.0 - 1.0));
-	AO = mix(0.45, 1.0, n.a) * texture(rt_ao, SCREEN_UV).r;
-	AO_LIGHT_AFFECT = 0.1;
+	AO = mix(0.28, 1.0, n.a) * texture(rt_ao, SCREEN_UV).r;
+	AO_LIGHT_AFFECT = 0.35;
 	ROUGHNESS = 0.75;
-	SPECULAR = 0.15;
+	SPECULAR = 0.08;
 	BACKLIGHT = c * vec3(0.95, 1.0, 0.45) * through * n.a;
 }
