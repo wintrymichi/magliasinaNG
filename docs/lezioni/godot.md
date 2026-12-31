@@ -733,6 +733,15 @@
 ### New houses: count what is in view, not what is in the zone (31.12.2026)
 
 - The house parts of Lugano grew from 5.9 to 17.7 million triangles, and we expected the card to suffer. That is the sum over the whole zone; the parts have three levels (75, 130 and 600 m).
-  `tests/view_count.tscn` counts what the distances let through at a place: tile (36, 16) 26.3 million triangles before, 26.6 with the new houses; at the place in Lugano with the most new house
+  `tests/view_count.tscn` counts what the distances let through at a place: tile (36, 16) 26.3 million triangles before (old zone, surfaces not merged), 26.6 with the new houses; at the place in Lugano with the most new house
   parts, tile (40, 20), 26.1 and 26.6. A third of it is far trees, 8.7 million. Nothing to simplify for the triangles; the shader of the fronts is what the PC has to measure.
 - Two wrong counts first: moving the car without `jump_to` leaves `world.focus` where it was, so the tiles of another place were counted; and the trial pack of central Lugano was compared with a whole zone.
+
+### Which pass of the card is slower? (31.12.2026)
+
+- BUILDER 15 costs 0.6 ms of card time in central Lugano with a third fewer draws; the lighter shader (branches, no table in shadows) changed nothing on the PC.
+  Counted for the 5,479 meshes that are in view with both: triangles and corners are the same; only the second vertex buffer grows (106 to 141 MB: CUSTOM0, 4 bytes a corner, and
+  colours and tangents that only one of the merged materials needs). So neither culling nor geometry explains it by itself.
+- Godot's own switch `--gpu-profile` (before the `--`, works in the released engine too) prints once a second how long each pass took: depth pre-pass, shadows, opaque, transparent. Its "total" is
+  another frame's: use the lines. Compare two packs with it before changing a shader again.
+- `--slow=<ms>` costs time itself: it says who took it, not how fast the game is. Measure speed without it.

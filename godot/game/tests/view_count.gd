@@ -28,6 +28,7 @@ func _run() -> void:
 	var here: Vector3 = g.car.global_position
 	var by := {}
 	var all := [0, 0]
+	var data := {}                           # shader -> draws, triangles, corners, MB of places, MB of the rest
 	var way := []
 	for i in 8:
 		way.append([0, 0])
@@ -61,6 +62,16 @@ func _run() -> void:
 		if "." in m.resource_path.get_file().trim_suffix(".res"):
 			kind += " " + m.resource_path.get_file().get_slice(".", 1).rstrip("0123456789_").left(14)
 		kind += ", level " + m.resource_path.get_basename().right(1)
+		if m.resource_path != "" and n is MeshInstance3D:
+			var raw: Array = m.get("_surfaces")
+			for s in m.get_surface_count():
+				var mat := m.surface_get_material(s) as ShaderMaterial
+				var e: Array = data.get_or_add(mat.shader.resource_path.get_file().get_basename() if mat and mat.shader else "none", [0, 0, 0, 0.0, 0.0])
+				e[0] += 1
+				e[1] += m.surface_get_array_index_len(s) / 3
+				e[2] += m.surface_get_array_len(s)
+				e[3] += raw[s].get("vertex_data", PackedByteArray()).size() / 1048576.0
+				e[4] += raw[s].get("attribute_data", PackedByteArray()).size() / 1048576.0
 		var row: Array = by.get_or_add(kind, [0, 0, 0])
 		row[0] += tris
 		row[1] += m.get_surface_count()
@@ -82,4 +93,7 @@ func _run() -> void:
 	var part := Game.option("only")
 	for k: String in ks.filter(func(k: String) -> bool: return part == "" or part in k).slice(0, int(Game.option("rows", "20"))):
 		print("COUNT   %-44s %7.0f thousand, %5d draws, %5d meshes" % [k, by[k][0] / 1e3, by[k][1], by[k][2]])
+	for k: String in data:
+		var e: Array = data[k]
+		print("COUNT   shader %-28s %6d draws, %6.0f thousand triangles, %6.0f thousand corners, %6.1f + %6.1f MB" % [k, e[0], e[1] / 1e3, e[2] / 1e3, e[3], e[4]])
 	get_tree().quit()
