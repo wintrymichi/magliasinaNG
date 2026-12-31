@@ -50,7 +50,7 @@ jobs:
   swap:
     needs: setup
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 240      # Lugano with every new step: about 1 h 45 min (2026-12-31)
     strategy:
       fail-fast: false
       max-parallel: 18
@@ -122,7 +122,7 @@ jobs:
           touch "$RUNNER_TEMP/marker"; sleep 2
 
       - name: The buildings
-        timeout-minutes: 75
+        timeout-minutes: 180
         working-directory: beamng/pipeline
         env:
           STEPS: ${{ matrix.level.steps }}
@@ -135,7 +135,7 @@ jobs:
 
       # a fault stops it here: nothing is uploaded
       - name: Check
-        timeout-minutes: 20
+        timeout-minutes: 45
         working-directory: beamng/pipeline
         run: python level_check.py "$MAGLIASO_BEAMNG_USER" "$MAGLIASO_ROOT/level_check.json"
 
