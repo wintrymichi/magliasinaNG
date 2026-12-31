@@ -89,6 +89,14 @@ surface_noise={
 "type": "sampler2D",
 "value": ""
 }
+lake_picture={
+"type": "sampler2D",
+"value": ""
+}
+lake_mirror={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 wet={
 "type": "float",
 "value": 0.0

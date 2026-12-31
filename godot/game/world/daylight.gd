@@ -96,7 +96,8 @@ func _on_option(key: String) -> void:
 			env.glow_hdr_threshold = 1.6
 			env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 		"mist":
-			env.volumetric_fog_enabled = i == 1
+			env.volumetric_fog_enabled = i > 0
+			_dirty = true
 			env.volumetric_fog_length = 400.0
 			env.volumetric_fog_anisotropy = 0.6
 			env.volumetric_fog_ambient_inject = 0.2
@@ -250,7 +251,7 @@ func _apply_hour() -> void:
 	env.fog_aerial_perspective = 1.0
 	env.fog_sun_scatter = 0.12 * (1.0 - night)
 	env.fog_light_color = Color(0.62, 0.70, 0.80)
-	env.volumetric_fog_density = 0.0006 * haze
+	env.volumetric_fog_density = (0.0025 if Graphics.get_option("mist") == 2 else 0.0008) * haze
 	var sound := get_node_or_null("/root/Sound")
 	if sound:
 		sound.set("hour", hour)

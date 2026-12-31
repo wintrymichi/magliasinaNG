@@ -32,6 +32,7 @@ var _speeds := []                        # of the car while it is held
 var _safe := {}                          # the last good place: tile, local position, yaw
 var _safe_in := 0.0
 var _jump := 0                           # counts the jumps
+var _mirror: LakeMirror
 var _moving := true                      # during a jump
 
 signal ready_to_drive
@@ -86,6 +87,10 @@ func _ready() -> void:
 	menu = GameMenu.new()
 	add_child(menu)
 	add_child(Film.new(self))
+	_on_lake()
+	Graphics.changed.connect(func(key: String) -> void:
+		if key == "lake":
+			_on_lake())
 	add_child(TyreSmoke.new(car))
 	menu.jump.connect(func(place: Dictionary) -> void:
 		trial.stop()
@@ -169,6 +174,15 @@ func _ready() -> void:
 			await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(option("shot"))
 		get_tree().quit()
+
+
+func _on_lake() -> void:
+	if Graphics.get_option("lake") == 1 and _mirror == null:
+		_mirror = LakeMirror.new(world, daylight)
+		add_child(_mirror)
+	elif Graphics.get_option("lake") == 0 and _mirror:
+		_mirror.queue_free()
+		_mirror = null
 
 
 func _on_graphics(key: String) -> void:
