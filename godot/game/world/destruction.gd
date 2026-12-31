@@ -221,7 +221,7 @@ func _meets(h: MeshCut.Holder, b: AABB) -> bool:
 func _prepare() -> void:
 	for h: MeshCut.Holder in _tasks.keys():
 		if WorkerThreadPool.is_task_completed(_tasks[h]):
-			WorkerThreadPool.wait_for_task_completion(_tasks[h])
+			Pool.wait(_tasks[h])
 			_tasks.erase(h)
 			_urgent.erase(h)
 			_again(h)
@@ -259,7 +259,7 @@ func _prepare() -> void:
 
 func _exit_tree() -> void:
 	for h: MeshCut.Holder in _tasks:
-		WorkerThreadPool.wait_for_task_completion(_tasks[h])
+		Pool.wait(_tasks[h])
 
 
 ## Cuts the holes that a mesh that came back does not have yet.
@@ -402,6 +402,8 @@ func _colour_of(h: MeshCut.Holder, k: int) -> Color:
 	k -= 1
 	var s := k >> 24
 	var c := Color.WHITE
+	if not _is_wall(h.kinds[s]):
+		return Color(0.88, 0.84, 0.77)       # a door or a pipe stood there: what flies is still wall
 	var a: Array = h.surfaces[s]
 	if a[Mesh.ARRAY_COLOR] != null:
 		c = a[Mesh.ARRAY_COLOR][a[Mesh.ARRAY_INDEX][(k & 0xffffff) * 3]]
@@ -411,7 +413,11 @@ func _colour_of(h: MeshCut.Holder, k: int) -> Color:
 		if t is Color:
 			c *= t
 	c.a = 1.0
-	return c
+	return c if c.get_luminance() > 0.3 else c.lerp(Color(0.88, 0.84, 0.77), 0.6)
+
+
+static func _is_wall(kind: String) -> bool:
+	return ("bld_" in kind or "wall" in kind or "plaster" in kind or "atlas" in kind) and not "roof" in kind
 
 
 func _ray(a: Vector3, b: Vector3) -> Dictionary:
@@ -577,7 +583,7 @@ func _cut_one(h: MeshCut.Holder, hole: MeshCut.Hole, out: Dictionary) -> void:
 	for b in bits:
 		if "openings" in b.kind:
 			out.glass += _area(b.poly)
-		elif absf(b.normal.y) < 0.4 and ("bld_" in b.kind or "wall" in b.kind or "plaster" in b.kind or "atlas" in b.kind) and not "roof" in b.kind:
+		elif absf(b.normal.y) < 0.4 and _is_wall(b.kind):
 			for e: Array in b.edges:
 				out.edges.append([e[0] - d, e[1] - d, e[2], b.normal])      # in the axes of the tile
 
@@ -589,7 +595,7 @@ func _now_ready(h: MeshCut.Holder) -> bool:
 		_urgent[h] = true
 		return false
 	if _tasks.has(h):
-		WorkerThreadPool.wait_for_task_completion(_tasks[h])
+		Pool.wait(_tasks[h])
 		_tasks.erase(h)
 	else:
 		h.read()

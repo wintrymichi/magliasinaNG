@@ -296,3 +296,44 @@
   without a display those are over in a moment while 947 files still wait. It now waits by the clock (about 11 s here).
 - `race_test` needs an empty `--times` folder: with the times of an earlier run it says "FAIL the time is kept".
 - A big oak stops a car at 70 km/h, as it should: that case is tested with `--holds=1`. Rails near Mezzovico, not Magliaso.
+
+## The game stops for ever while loading (31.12.2026)
+- `jump_test` froze in 5 of 5 runs after the new trees, and on the PC 6 of 9 starts did, with three copies at once. The tests of the
+  merge had passed: jump_test had run just before it, not after. Run it after every merge that touches loading.
+- `Shader.get_shader_uniform_list()` on a worker is answered by the rendering server on the main thread. In `jump_to` the main
+  thread waits for a pool task (`_update_tiles`), and Godot gives low-priority tasks 30 % of the pool: one thread of four. So that
+  thread waits for the main one, and the task the main one waits for never gets a thread. Lines printed before and after both
+  calls showed it at once; gdb without symbols only showed who sleeps.
+- Never ask the rendering server for an answer on a worker, least of all under a lock: shader uniform lists,
+  `surface_get_arrays()`, `MultiMesh.get_instance_transform()`, `duplicate()` of a ShaderMaterial (it lists its properties).
+- `world/pool.gd`: `Pool.wait(task)` instead of `WorkerThreadPool.wait_for_task_completion` on the main thread. It answers the
+  rendering server while it waits. With it alone, and the faulty call still there, 3 of 3 runs with 20 jumps finished.
+- The car floated on a sloped start place in the menu: it is held there, so its springs do not lay it down. `Game._ground_up`.
+
+### Trees and soft changes (31.12.2026)
+- **Instance uniforms have a hidden limit**: 4,096 nodes at the default `rendering/limits/global_shader_variables/buffer_size`. Beyond it
+  Godot prints "Too many instances using shader instance variables" and the node keeps the default value. With all the zones the far
+  view has more cells, and those over the limit drew the coarse ground through the asphalt. Five test zones do not show it.
+  Every node whose shader has instance uniforms takes 16 places, a MultiMesh too. Counted at the highest settings after a long jump:
+  34,267 drawn nodes, so the size is now 1048576 (65,536 nodes, 16 MB). `bench.tscn` prints the count.
+- **A change over between two versions of a thing needs no timer**: on the last ring of tiles both the real tile and the far cell
+  are in the scene, and both shaders take the same pattern of pixels (`shaders/fade.gdshaderinc`), one its complement. The distance is
+  the greater one of east and north, because tiles are loaded in a square. The far cell may leave out pixels only while the real tile
+  is there (`both`), or a late tile would be a hole.
+- **Never copy materials on the loading threads.** Copies made there with `get_shader_uniform_list()` stopped the loading for ever
+  in 8 of 8 runs of `jump_test` with 20 jumps, and never without them (4 of 4). An `instance uniform` does the same job and needs
+  no copy. Run `jump_test` several times at once after any change to what the workers do; one good run proves nothing.
+- The engine's `VISIBILITY_RANGE_FADE_SELF` draws solid things among the see-through ones: two levels of a vineyard then changed their
+  order from frame to frame. The change over is in `world.gdshaderinc`.
+- To find what jumps: `bench.tscn --still` keeps the camera and moves the world's focus along the road; any change is a jump.
+- The trees are lists refilled on a worker every 7 m, one per model, level and quarter round the camera. Lists for each tile gave
+  far more draws and could not be culled well.
+- `timeout` on Godot's console exe under Git Bash does end the game too, but a second Godot of somebody else on the same graphics card
+  spoils a measurement: look at `tasklist` before believing a slow stretch.
+- A card that shows a flat picture must stand behind the tree in the sun's shadow map: at the same place its own shadow cuts it in two.
+- Two of about 40 headless test runs in the cloud ended with signal 11 some 7 s after the start, at one address. The disassembly says:
+  Godot's audio thread copies the bus list of a playing sound (six names) without a lock, while the main thread replaces it at each
+  change of volume and frees it two frames later. Headless frames last under 1 ms, so an audio thread that is paused there loses. Not
+  reproduced on purpose (20 runs of a stress script, with and without stops), and not seen in 24 exported starts at 60 fps. "The caller
+  thread can't call propagate_notification" just before it comes from Godot's own crash handler and is not the cause.
+- For a crash without symbols: subtract the load address, `objdump -d` round it, and compare with the stacks of a healthy run in gdb.

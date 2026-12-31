@@ -26,7 +26,10 @@ global uniform float grass;
 global uniform float detail;
 
 // drawn up to so many metres from the car (whole tiles), 0: no end. Of repeated things in INSTANCE_CUSTOM.w
-uniform float last = 0.0;
+instance uniform float last = 0.0;
+// a whole mesh with detail levels: its middle (w 1), and from where to where this level is drawn
+instance uniform vec4 whole = vec4(0.0);
+instance uniform vec2 whole_span = vec2(0.0);
 
 varying vec4 vcol;
 varying flat vec3 change;              // how far the coarser level has come, how far this one has gone, last
@@ -48,6 +51,11 @@ void vertex() {
 			if (span.y > 0.0) change.y = smoothstep(span.y * 0.9, span.y * 1.1, d);
 			if (change.x <= 0.0 || change.y >= 1.0) VERTEX = vec3(0.0);
 		}
+	}
+	if (whole.w > 0.0) {
+		float d = distance((MODEL_MATRIX * vec4(whole.xyz, 1.0)).xyz, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
+		if (whole_span.x > 0.0) change.x = smoothstep(whole_span.x * detail * 0.9, whole_span.x * detail * 1.1, d);
+		if (whole_span.y > 0.0) change.y = smoothstep(whole_span.y * detail * 0.9, whole_span.y * detail * 1.1, d);
 	}
 	vcol = vec4(1.0);
 	if (vertex_colour) {

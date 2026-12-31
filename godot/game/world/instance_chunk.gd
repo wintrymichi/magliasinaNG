@@ -19,7 +19,6 @@ var last := 0.0
 ## Kept for the collision only: something else is drawn in its place (TreeLibrary.plant).
 var silent := false
 const SOFT := 0.1                      ## part of the distance, before and behind a change of level, in which both are drawn
-static var _lock := Mutex.new()
 static var grass := 1.0
 static var detail := 1.0
 
@@ -40,43 +39,36 @@ static func apply(n: GeometryInstance3D) -> void:
 			k = grass
 			c.visible = k > 0.0
 	else:
-		# whole meshes: the engine blends the two levels
-		n.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		n.visibility_range_begin_margin = own.x * k * SOFT
-		n.visibility_range_end_margin = own.y * k * SOFT
-	var soft := SOFT if c and c.lod.z <= 0.0 else 0.0          # the same in world.gdshaderinc
+		# Whole meshes: the shader needs the point from which the engine measures. Not the engine's own fade: it draws solid
+		# things among the see-through ones, whose order then jumps from frame to frame.
+		if own_shaders(n):
+			var m := (n as MeshInstance3D).mesh.get_aabb().get_center()
+			n.set_instance_shader_parameter("whole", Vector4(m.x, m.y, m.z, 1.0))
+			n.set_instance_shader_parameter("whole_span", own)
+	var soft := SOFT if (c and c.lod.z <= 0.0) or (c == null and own_shaders(n)) else 0.0          # the same in world.gdshaderinc
 	n.visibility_range_begin = maxf(own.x * k * (1.0 - soft) - h, 0.0)
 	n.visibility_range_end = own.y * k * (1.0 + soft) + h if own.y > 0.0 else 0.0
 
 
-## The materials of a thing that is drawn up to `m` metres from the car: copies that know it. On a worker thread.
-static func set_last(n: GeometryInstance3D, m: float) -> void:
-	if n is InstanceChunk:
-		n.last = m
-		return
+## True if every surface has one of the world's shaders, which can change over softly.
+static func own_shaders(n: GeometryInstance3D) -> bool:
 	var mi := n as MeshInstance3D
 	if mi == null or mi.mesh == null:
-		return
-	var id := StringName("last_%d" % m)
+		return false
 	for i in mi.mesh.get_surface_count():
 		var a := mi.mesh.surface_get_material(i) as ShaderMaterial
 		if a == null or not "/world_" in a.shader.resource_path:
-			continue
-		_lock.lock()
-		var b: ShaderMaterial = a.get_meta(id) if a.has_meta(id) else null
-		if b == null:
-			b = ShaderMaterial.new()
-			b.shader = a.shader
-			b.render_priority = a.render_priority      # the order of the see-through road wear
-			b.next_pass = a.next_pass
-			for u: Dictionary in a.shader.get_shader_uniform_list():
-				var v: Variant = a.get_shader_parameter(u.name)
-				if v != null:
-					b.set_shader_parameter(u.name, v)
-			b.set_shader_parameter("last", m)
-			a.set_meta(id, b)
-		_lock.unlock()
-		mi.set_surface_override_material(i, b)
+			return false
+	return true
+
+
+## A thing that is drawn up to `m` metres from the car. A number of the node and not a copy of its material: making copies on
+## the loading threads can stop the loading for ever (docs/lezioni/godot.md).
+static func set_last(n: GeometryInstance3D, m: float) -> void:
+	if n is InstanceChunk:
+		n.last = m
+	elif own_shaders(n):
+		n.set_instance_shader_parameter("last", m)
 
 
 ## May run on a worker thread, before the node is in the scene.

@@ -69,7 +69,7 @@ static func is_leafy(mesh: Mesh, s: int) -> bool:
 ## Main thread: {} while it is not there yet or when the model has no trunk.
 static func of(path: String) -> Dictionary:
 	if _tasks.get(path, -1) >= 0 and WorkerThreadPool.is_task_completed(_tasks[path]):
-		WorkerThreadPool.wait_for_task_completion(_tasks[path])
+		Pool.wait(_tasks[path])
 		_tasks.erase(path)
 	_lock.lock()
 	var out: Dictionary = _made.get(path, {})
@@ -90,7 +90,7 @@ static func thick(parts: Dictionary, y: float) -> float:
 static func finish() -> void:
 	for k: String in _tasks:
 		if _tasks[k] >= 0:
-			WorkerThreadPool.wait_for_task_completion(_tasks[k])
+			Pool.wait(_tasks[k])
 	_tasks.clear()
 	_next.clear()
 
