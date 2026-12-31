@@ -9,7 +9,11 @@ const OPTIONS := {
 	"vsync": ["Sincronia verticale", ["No", "Sì"], 1],
 	"fps": ["Limite di fotogrammi", ["Nessuno", "30", "60", "120", "144"], 0],
 	"intro": ["Video all'avvio", ["No", "Sì"], 1],
+	"driver": ["Grafica con (dal prossimo avvio)", ["Automatico", "Vulkan", "Direct3D 12"], 0],
 }
+## The way to the graphics card, chosen by Godot before any script runs: it reads this file first (project_settings_override).
+const DRIVER_FILE := "user://driver.cfg"
+const DRIVERS := ["", "vulkan", "d3d12"]
 const FPS := [0, 30, 60, 120, 144]
 const CALM_FPS := 120
 const SETTLE := 60                       # pictures after a change of the window, before the vertical sync goes off
@@ -78,6 +82,8 @@ func _apply(key: String) -> void:
 			_show_window()
 		"fps":
 			calm(_calm)
+		"driver":
+			_write_driver(DRIVERS[v])
 
 
 ## Full screen and vertical sync together. Changing to full screen while pictures are sent off without vertical sync can stop NVIDIA's
@@ -105,6 +111,17 @@ func _show_window() -> void:
 			return
 	w.mode = mode
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if get_option("vsync") == 1 else off)
+
+
+## "" removes the file: the game's own choice for Windows, whatever it is in that version.
+func _write_driver(driver: String) -> void:
+	if driver == "":
+		if FileAccess.file_exists(DRIVER_FILE):
+			DirAccess.remove_absolute(DRIVER_FILE)
+		return
+	var f := ConfigFile.new()
+	f.set_value("rendering", "rendering_device/driver.windows", driver)
+	f.save(DRIVER_FILE)
 
 
 ## In the menu and while loading, where next to nothing is drawn, frames of a fraction of a millisecond do no good: the audio

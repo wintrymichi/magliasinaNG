@@ -485,3 +485,11 @@
   frame, SYNC-HAZARD-WRITE-AFTER-WRITE between two vkCmdCopyBuffer of the same frame. Switching the game's parts off one by one: it goes away with the
   HUD's CanvasLayer. So it is 2D drawing, in every frame from the start, and not the loading; two copies out of order can spoil a picture, but are no
   explanation for a card that waits idle. A bare Godot scene without 2D has none. The software renderer has no NVIDIA driver and other timing: this clears the calls, not a race.
+
+## Direct3D 12 instead of Vulkan (31.12.2026)
+
+- First series on the PC (build nine, full screen switched on after the start, V-Sync off): no stop in 40 starts. Vulkan stopped 11 times in 80, but that was build eight.
+- `--rendering-driver d3d12` goes before the `--`. The exported Windows game made in the cloud has the driver; the Linux editor has not, so it cannot be tried here.
+- Godot's shader baker (`shader_baker/enabled` in the export preset) in the Linux editor holds only the Vulkan part: with `driver.windows="d3d12"` the export
+  passes without a word and bakes nothing. Shaders for d3d12 have to be baked by the Windows editor running with d3d12.
+- First measures: the first start takes 25 s instead of about 11, and there are more long frames while driving. Cause not yet known: `--slow=25` names them.
