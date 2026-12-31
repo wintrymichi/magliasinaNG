@@ -40,6 +40,7 @@ import shapely
 from scipy.spatial import cKDTree
 from config import WORK, ZONE
 import network
+from italy_mats import ASPHALT_TILE
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PONTI = os.path.join(os.path.dirname(HERE), "dati", "ponti.json")
@@ -56,6 +57,9 @@ PARAPET_DROP = 0.6     # m of drop beside the deck edge that needs a parapet
 JOIN_NEAR = 0.6        # m beyond the edge of a deck: another deck or a road there, at its height, is one surface with it
 LINK_HW = 1.5          # m from a link across a surveyed carriageway to the edge of its deck, at most
 JOIN_DZ = 0.6
+STUB, STUB_DROP = 5.0, 2.5         # m: a piece of parapet on its own this short, over a drop this small, is a block in the way (no_stubs)
+ON_ROAD, ON_DROP, ON_LOW = 40.0, 0.3, 0.25    # m the parapet goes on before a deck, while the road beside is this much lower; its height at the end
+GAP = 8.0              # m: no gap this short in a parapet where the drop is still ON_DROP m
 PARAPET_RUN = 2.0      # m the parapet goes on beyond it
 CORNER, CORNER_BACK = 6.0, 3.0     # m between the ends of two parapets at the corner of two decks; m the floor reaches back (corners)
 CORNER_ROAD = 2.2      # m outside it: a road there at this height is no corner to close
@@ -92,6 +96,7 @@ def half_width(st, s):
 
 
 _edges = {}
+_beside = {}           # line id: (left, right) stations whose edge is the border of a road beside the deck (deck_edges)
 EDGE_OUT = 4.5         # m of deck beyond the carriageway at most (sidewalk, hard shoulder, parapet)
 EDGE_ROAD = 2.5        # m ... where the survey has no bridge polygon, only the road's own
 EDGE_JOIN = 8.0        # m over which a deck goes from the width of the road it meets to its own
@@ -142,6 +147,13 @@ def deck_edges(segs, x, y, nx, ny, w, z):
     other = np.concatenate([np.arange(s["first"], s["first"] + s["n"]) for s in todo])
     from scipy.spatial import cKDTree
     kt = cKDTree(np.column_stack([x[other], y[other]]))
+    # the roads on the ground that run beside a deck, higher or lower (network.step_beside)
+    land = [np.arange(s["first"], s["first"] + s["n"]) for s in segs if not s["bridge"] and s["kind"] == "road" and s["n"] >= 2]
+    land = np.concatenate(land) if land else np.zeros(0, int)
+    roads = [g for g, _ in av["LCSF"].get("strada_sentiero", [])]
+    lx = np.column_stack([x[land], y[land], z[land], -ny[land], nx[land]])
+    lt, lp = cKDTree(lx[:, :2]), network.polygon_at(lx[:, :2], roads)
+    _edges["roads"] = (lx, lt, lp, roads)
     seg_o = np.concatenate([np.full(s["n"], s["id"]) for s in todo])
     for s in todo:
         a, n = s["first"], s["n"]
@@ -168,7 +180,9 @@ def deck_edges(segs, x, y, nx, ny, w, z):
                     high = np.clip((np.abs(z[j[m]] - z[a + i]) - OVERLAP_DZ) / 0.3, 0.0, 1.0)
                     free = np.maximum(free, -0.8 * hw[i] * high)
                     room[i, side] = float(np.min(free)) / 2
-        res = []
+        beside = network.step_beside(P, N, z[a:a + n], network.polygon_at(P, roads), lx, lt, lp, roads, half=0.5 * w[land])
+        beside = np.maximum(beside, 0.5 * network.CLASSES[s["class"]][0] if s["class"] in network.CLASSES else 1.5)
+        res, at = [], []
         for side, sg in ((0, 1.0), (1, -1.0)):
             far = hw + EDGE_OUT
             r = _reach(B, P, N * sg, far)
@@ -190,7 +204,10 @@ def deck_edges(segs, x, y, nx, ny, w, z):
                 if np.isfinite(q).any():
                     q = float(np.nanmax(q))
                     r = np.maximum(r, r + (q - r) * np.clip(1.0 - dist / EDGE_JOIN, 0.0, 1.0))
-            res.append(np.minimum(r, hw + room[:, side]))
+            r = np.minimum(r, hw + room[:, side])
+            at.append(beside[:, side] <= r)
+            res.append(np.minimum(r, beside[:, side]))
+        _beside[s["id"]] = tuple(at)
         if s["class"] == "Verbindung" and s["length"] <= network.LINK_MAX and not on_b.any() and \
                 shapely.contains_xy(R, P[:, 0], P[:, 1]).any():
             # a link across a surveyed carriageway: the road round it has the slope of the lanes, a wide level deck
@@ -206,8 +223,9 @@ def deck_edges(segs, x, y, nx, ny, w, z):
 
 
 def deck_foot(P, N, left, right, more=0.0):
-    """The footprint of a deck with its edges left and right of the line, `more` m wider on each side."""
-    A, B = P + N * (np.asarray(left) + more)[:, None], P - N * (np.asarray(right) + more)[:, None]
+    """The footprint of a deck with its edges left and right of the line, `more` m wider on each side (or (left, right))."""
+    more = more if isinstance(more, tuple) else (more, more)
+    A, B = P + N * (np.asarray(left) + more[0])[:, None], P - N * (np.asarray(right) + more[1])[:, None]
     quads = shapely.polygons(np.stack([A[:-1], A[1:], B[1:], B[:-1]], 1))
     return shapely.union_all(shapely.make_valid(quads)).buffer(0.01, join_style="mitre")
 
@@ -443,6 +461,11 @@ def parapet_runs(z, ground, s, without=None):
     need = (z - ground) > PARAPET_DROP
     if need.any():
         need = np.abs(s[:, None] - s[np.flatnonzero(need)][None, :]).min(1) <= PARAPET_RUN
+    if ZONE and need.any():                            # a drop of 0.55 m between two of 0.8 left 4 m open (Paradiso)
+        i = np.flatnonzero(need)
+        for p, q in zip(i[:-1], i[1:]):
+            if q - p > 1 and s[q] - s[p] <= GAP and ((z - ground)[p + 1:q] > ON_DROP).all():
+                need[p:q] = True
     if without is not None:                            # v3.0: the side joined to a twin deck
         need = need & ~without
     e = np.flatnonzero(np.diff(np.r_[0, need.astype(int), 0]))
@@ -489,7 +512,7 @@ def corners(todo, ground, net=None):
         no = _either(b.get("no_parapet"), b.get("joins"))
         for side, sign in ((0, 1.0), (1, -1.0)):
             E = b["P"] + b["N"] * _side(b, sign) * sign
-            for a, c in parapet_runs(b["z"], ground(E[:, 0], E[:, 1]), s, None if no is None else no[side]):
+            for a, c in parapet_runs(b["z"], _low(b.get("beside"), side, ground(E[:, 0], E[:, 1])), s, None if no is None else no[side]):
                 for q, on in ((a, a > 0 and no is not None and no[side][a - 1]), (c - 1, c < len(E) and no is not None and no[side][c])):
                     ends.append((i, np.r_[E[q], b["z"][q]], bool(on), side))
     out, used = [], set()
@@ -538,11 +561,11 @@ def corners(todo, ground, net=None):
     return out
 
 
-def deck_geometry(P, N, z, hw, ground, kind, typ, avoid=None, no_parapet=None):
+def deck_geometry(P, N, z, hw, ground, kind, typ, avoid=None, no_parapet=None, beside=None):
     """Triangles (k, 3, 3) of a deck along stations P (n, 2) with normals N and deck heights z:
     (top, sides and underside, parapets, piers), each facing outwards. avoid: the drivable surfaces
     under the bridge (no pier on them). hw: half the width, or (left, right) per station. no_parapet: (left, right) masks of the stations where that side
-    of the deck joins a twin deck (no parapet there)."""
+    of the deck joins a twin deck (no parapet there). beside: (left, right) heights of the road just outside the edge (_low)."""
     n = len(P)
     hl, hr = hw if isinstance(hw, tuple) else (np.full(n, hw), np.full(n, hw))      # v3.8: an edge per station
     L = P + N * hl[:, None]
@@ -569,7 +592,7 @@ def deck_geometry(P, N, z, hw, ground, kind, typ, avoid=None, no_parapet=None):
     par = []
     T = np.column_stack([N[:, 1], -N[:, 0]])
     sst = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
-    for E, sign, gE in ((L, 1.0, gL), (R, -1.0, gR)):
+    for E, sign, gE in ((L, 1.0, _low(beside, 0, gL)), (R, -1.0, _low(beside, 1, gR))):
         inner = E - N * sign * PARAPET_W
         for a, b in parapet_runs(z, gE, sst, None if no_parapet is None else no_parapet[0 if sign > 0 else 1]):
             for i in range(a, b - 1):
@@ -763,6 +786,7 @@ def build(net, ground, on_mesh, on_carve_min, xs, ys, exclude=None, surface=None
     twins = [(plain[i], plain[j]) for i, j in twin_pairs([todo[i] for i in plain])]
     if ZONE:
         no_parapet_at_joins([todo[i] for i in plain], net, ground)
+        print("bridges: pieces of parapet on their own left out:", no_stubs([todo[i] for i in plain], ground), flush=True)
     for b in todo:
         s, a, n, P, N, z, o, hw, z_line, notes = (b[k] for k in ("s", "a", "n", "P", "N", "z", "o", "hw", "z_line", "notes"))
         g = ground(P[:, 0], P[:, 1])
@@ -791,10 +815,10 @@ def build(net, ground, on_mesh, on_carve_min, xs, ys, exclude=None, surface=None
             top = None
         else:
             top, sides, par, piers = deck_geometry(P, N, z, b["lr"] or hw, ground, s["kind"], typ, avoid,
-                                                _either(b.get("no_parapet"), b.get("joins")))
+                                                _either(b.get("no_parapet"), b.get("joins")), b.get("beside"))
         b["top"] = top
         if top is not None:
-            on_mesh(cxy[0], cxy[1], mat_top, 6.0 if mat_top in ("mp_road_asphalt", "mp_path_paved", "mp_sidewalk", "mp_hard_asphalt") else 1.25, top, "top")   # v3.0: the asphalt over 6 m
+            on_mesh(cxy[0], cxy[1], mat_top, ASPHALT_TILE if mat_top in ("mp_road_asphalt", "mp_path_paved", "mp_sidewalk", "mp_hard_asphalt") else 1.25, top, "top")
             on_mesh(cxy[0], cxy[1], "mp_road_wall", 1.6, sides, "side")
             if len(par):
                 on_mesh(cxy[0], cxy[1], "mp_bridge_parapet", 1.6, par, "side")
@@ -835,10 +859,15 @@ def build(net, ground, on_mesh, on_carve_min, xs, ys, exclude=None, surface=None
         cxy = par[0, 0]
         print("bridges: a corner between two decks closed at %d, %d" % tuple(cxy[:2]), flush=True)
         if len(top):
-            on_mesh(cxy[0], cxy[1], "mp_road_asphalt", 6.0, top, "top")
+            on_mesh(cxy[0], cxy[1], "mp_road_asphalt", ASPHALT_TILE, top, "top")
             net.deck_tops.append(top)
         on_mesh(cxy[0], cxy[1], "mp_road_wall", 1.6, sides, "side")
         on_mesh(cxy[0], cxy[1], "mp_bridge_parapet", 1.6, par, "side")
+    if ZONE and "roads" in _edges:
+        on = parapets_on([todo[i] for i in plain], net, ground, *_edges["roads"])
+        for par in on:
+            on_mesh(par[0, 0, 0], par[0, 0, 1], "mp_bridge_parapet", 1.6, par, "side")
+        print("bridges: parapets that go on along the road before the deck:", [tuple(int(v) for v in p[0, 0, :2]) for p in on], flush=True)
     for i, j in twins:                                 # v3.0: the deck between two twin decks
         med = median_geometry(todo[i], todo[j], [b["foot"] for k, b in enumerate(todo) if k not in (i, j)
                                                  and b["s"]["kind"] == "road" and b["foot"].distance(todo[i]["foot"]) < 50] if ZONE else ())
@@ -846,7 +875,7 @@ def build(net, ground, on_mesh, on_carve_min, xs, ys, exclude=None, surface=None
             continue
         top, sides, foot, zf = med
         cxy = np.array(foot.centroid.coords[0])
-        on_mesh(cxy[0], cxy[1], "mp_road_asphalt" if slip_road(todo[i], todo[j]) else "mp_sidewalk", 6.0, top, "top")
+        on_mesh(cxy[0], cxy[1], "mp_road_asphalt" if slip_road(todo[i], todo[j]) else "mp_sidewalk", ASPHALT_TILE, top, "top")
         on_mesh(cxy[0], cxy[1], "mp_road_wall", 1.6, sides, "side")
         net.deck_tops.append(top)
         if hasattr(net, "deck_feet"):
@@ -863,7 +892,7 @@ def build(net, ground, on_mesh, on_carve_min, xs, ys, exclude=None, surface=None
         top, sides, par = survey_geometry(foot, zf, ground, kind)
         mat_top = next((b["mat_top"] for b in mine if b["s"]["kind"] == kind), mine[0]["mat_top"])
         cxy = np.array(foot.centroid.coords[0])
-        on_mesh(cxy[0], cxy[1], mat_top, 6.0 if mat_top in ("mp_road_asphalt", "mp_path_paved") else 1.25, top, "top")
+        on_mesh(cxy[0], cxy[1], mat_top, ASPHALT_TILE if mat_top in ("mp_road_asphalt", "mp_path_paved") else 1.25, top, "top")
         on_mesh(cxy[0], cxy[1], "mp_road_wall", 1.6, sides, "side")
         if len(par):
             on_mesh(cxy[0], cxy[1], "mp_bridge_parapet", 1.6, par, "side")
@@ -906,6 +935,12 @@ def _either(a, b):
     return a if b is None else b if a is None else tuple(p | q for p, q in zip(a, b))
 
 
+def _low(beside, side, ground):
+    """What lies under the edge of a deck: the ground, or the road just outside it where that is lower (the terrain model has the
+    foot of the wall there, half a metre under the deck, and the road was 2 m lower: no parapet, Paradiso)."""
+    return ground if beside is None else np.minimum(ground, beside[side])
+
+
 def no_parapet_at_joins(todo, net, ground=None):
     """No parapet where a deck and another deck, or a road, are one surface: a lane that joins on the bridge had the
     parapets of both decks across it (v3.8, the slip road onto the A2 viaduct at Lugano Sud). Marks (joins) the
@@ -913,11 +948,15 @@ def no_parapet_at_joins(todo, net, ground=None):
     from scipy.spatial import cKDTree
     feet = shapely.STRtree([b["foot"] for b in todo]) if todo else None
     for me in todo:                                          # a footbridge laid over the edge of a road's deck too
-        masks = []
+        masks, low = [], []
         for sign in (1.0, -1.0):
             E = me["P"] + me["N"] * _side(me, sign) * sign
-            hit = np.zeros(len(E), bool)
+            hit, zb = np.zeros(len(E), bool), np.full(len(E), np.inf)
             for off in (-PARAPET_W, 0.1, JOIN_NEAR):
+                # two decks out of one node share their outer edge for some stations: each found the other just inside it, none
+                # had the parapet there (Lugano Sud, 2026-12-29). What goes on outside the edge is found at JOIN_NEAR
+                if ZONE and off < JOIN_NEAR:
+                    continue
                 Q = E + me["N"] * sign * off
                 p, d = feet.query(shapely.points(Q), predicate="intersects")
                 for j in np.unique(d):
@@ -934,17 +973,124 @@ def no_parapet_at_joins(todo, net, ground=None):
                 if len(k) and k.any():
                     p, d = p[k], d[k]
                     z = net.heights(Q[p, 0], Q[p, 1], d)
+                    np.fmin.at(zb, p, z)
+                    known = p[np.isfinite(z) & (np.abs(np.nan_to_num(z) - me["z"][p]) >= JOIN_DZ)]      # another level, known
                     hit[p] |= np.abs(np.nan_to_num(z, nan=1e9) - me["z"][p]) < JOIN_DZ
                     p = np.unique(p[~hit[p]])
                     if ZONE and len(p):                     # a sliver of the survey's polygon beside the deck is no carriageway: no
                         far = shapely.points(E[p] + me["N"][p] * sign * CORNER_ROAD)     # parapet stood there (Chiasso Centro)
                         on = [np.unique(q) for q in (feet.query(far, predicate="intersects")[0], net.ptree.query(far, predicate="intersects")[0])]
                         p = p[np.union1d(*on).astype(int)]
+                        p = np.setdiff1d(p, known)
                     if ground is not None and len(p):       # the carriageway between two decks has no line of its own
                         z = net.between_decks(Q[p, 0], Q[p, 1], ground(Q[p, 0], Q[p, 1]))
                         hit[p] |= np.abs(np.nan_to_num(z, nan=1e9) - me["z"][p]) < JOIN_DZ
             masks.append(hit)
+            low.append(zb)
         me["joins"] = tuple(masks)
+        if ZONE:
+            me["beside"] = tuple(low)
+
+
+def no_stubs(todo, ground):
+    """A piece of parapet less than STUB m long that no other one goes on from, over a drop of less than STUB_DROP m, stood as a
+    block at the side of the lane (a car ended on one at Lugano Sud, 2026-12-29): marked as joined. One that covers the
+    whole edge of its deck stays (a culvert). Returns how many."""
+    runs = []
+    for b in todo:
+        s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(b["P"], axis=0), axis=1))]
+        no = _either(b.get("no_parapet"), b.get("joins"))
+        for side, sign in ((0, 1.0), (1, -1.0)):
+            E = b["P"] + b["N"] * _side(b, sign) * sign
+            drop = b["z"] - _low(b.get("beside"), side, ground(E[:, 0], E[:, 1]))
+            for a, c in parapet_runs(b["z"], b["z"] - drop, s, None if no is None else no[side]):
+                runs.append(dict(b=b, side=side, a=a, c=c, m=s[c - 1] - s[a], ends=E[[a, c - 1]], drop=drop[a:c].max(), whole=a == 0 and c == len(E)))
+    out = 0
+    if not runs:
+        return out
+    tree = cKDTree(np.array([e for q in runs for e in q["ends"]]))
+    for i, q in enumerate(runs):
+        on = {j // 2 for lst in tree.query_ball_point(q["ends"], JOIN_NEAR) for j in lst} - {i}
+        if q["whole"] or q["drop"] >= STUB_DROP or q["m"] + sum(runs[j]["m"] for j in on) >= STUB or q["b"].get("joins") is None:
+            continue
+        q["b"]["joins"][q["side"]][q["a"]:q["c"]] = True
+        out += 1
+    return out
+
+
+def parapets_on(todo, net, ground, lx, lt, lp, roads):
+    """The parapet of a deck along a lower road goes on with the road before the deck, on the border of the two, until the lower one is
+    less than ON_DROP m below (Lugano Sud: 9 m of a ledge up to 0.9 m stood open between the deck and the survey's wall).
+    It comes down to ON_LOW m at its end. [triangles] of each."""
+    at = {}
+    for s in net.segs:
+        if s["kind"] == "road" and not s["bridge"] and s["n"] >= 3:
+            for e in (0, 1):
+                at.setdefault(s["nodes"][-e], []).append((s, e))
+    out = []
+    for b in todo:
+        if b["s"]["kind"] != "road" or b.get("beside") is None or b.get("top") is None:
+            continue
+        sd = np.r_[0, np.cumsum(np.linalg.norm(np.diff(b["P"], axis=0), axis=1))]
+        no = _either(b.get("no_parapet"), b.get("joins"))
+        for side, sign in ((0, 1.0), (1, -1.0)):
+            D = b["P"] + b["N"] * _side(b, sign) * sign
+            runs = parapet_runs(b["z"], _low(b["beside"], side, ground(D[:, 0], D[:, 1])), sd, None if no is None else no[side])
+            for end in (0, 1):
+                i, j = (-1, -2) if end else (0, 1)
+                if not any((c == len(D)) if end else (a == 0) for a, c in runs) or not np.isfinite(b["beside"][side][i]):
+                    continue
+                way = (b["P"][i] - b["P"][j]) / max(np.linalg.norm(b["P"][i] - b["P"][j]), 1e-9)
+                for s, e in at.get(b["s"]["nodes"][-end], []):
+                    k = np.arange(s["first"], s["first"] + s["n"])[::-1 if e else 1]
+                    P = np.column_stack([net.x[k], net.y[k]])
+                    arc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+                    P, k = P[arc < ON_ROAD], k[arc < ON_ROAD]
+                    if len(P) < 3 or np.linalg.norm(P[0] - b["P"][i]) > 0.5 or (P[1] - P[0]) @ way < 0.9 * np.linalg.norm(P[1] - P[0]):
+                        continue
+                    T = np.gradient(P, axis=0)
+                    T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
+                    n0 = np.column_stack([-T[:, 1], T[:, 0]])
+                    n0 = n0 if n0[0] @ b["N"][i] * sign > 0 else -n0          # to the lower road
+                    w = network.step_beside(P, n0, net.z[k], network.polygon_at(P, roads), lx, lt, lp, roads)[:, 0]
+                    E = P + n0 * np.where(np.isfinite(w), w, 0.0)[:, None]
+                    z = [_road_at(net, E - n0 * 0.5), _road_at(net, E + n0 * 0.5)]      # the two carriageways at their border
+                    ok = np.isfinite(w) & (z[0] - z[1] > ON_DROP)
+                    ok[0] = True                                                          # the deck's own end
+                    m = int(np.argmin(ok)) if not ok.all() else len(ok)
+                    if m < 2:
+                        continue
+                    E, n0, h, zt = E[:m], n0[:m], np.full(m, PARAPET), z[0][:m]
+                    E[0], zt[0], h[-1] = D[i], b["z"][i], ON_LOW
+                    if np.linalg.norm(E[1] - E[0]) > 2 * network.STEP + 1.0:
+                        continue
+                    out.append(_wall(E, E - n0 * PARAPET_W, zt, h, n0))
+                    break
+    return out
+
+
+def _road_at(net, Q):
+    """The height of the road's surface at the points Q, NaN where there is none."""
+    z = np.full(len(Q), np.nan)
+    p, d = net.ptree.query(shapely.points(Q), predicate="intersects")
+    k = np.array([net.polys[int(i)]["cls"] in ("road", "strip_road") for i in d], bool)
+    if len(k) and k.any():
+        np.fmin.at(z, p[k], net.heights(Q[p[k], 0], Q[p[k], 1], d[k]))
+    return z
+
+
+def _wall(E, I, z, h, n, foot=0.3):
+    """Triangles of a low wall between its outer line E and its inner one I, h m high over z, n: out of it, its foot in the ground."""
+    up, par = np.array([0, 0, 1.0]), []
+    o, i = np.column_stack([E, z]), np.column_stack([I, z])
+    lo, hi = np.array([0, 0, foot]), np.column_stack([0 * h, 0 * h, h])
+    for a in range(len(E) - 1):
+        c = a + 1
+        par += [_quad(o[a] - lo, o[c] - lo, o[c] + hi[c], o[a] + hi[a], np.r_[n[a], 0.0]),
+                _quad(i[a] - lo, i[c] - lo, i[c] + hi[c], i[a] + hi[a], np.r_[-n[a], 0.0]),
+                _quad(o[a] + hi[a], o[c] + hi[c], i[c] + hi[c], i[a] + hi[a], up)]
+    par.append(_quad(o[-1] - lo, i[-1] - lo, i[-1] + hi[-1], o[-1] + hi[-1], np.r_[E[-1] - E[-2], 0.0]))
+    return np.concatenate(par)
 
 
 def twin_pairs(todo):
@@ -981,7 +1127,7 @@ def twin_pairs(todo):
                 if ZONE:                                # a deck 5 m lower is no twin: the median between them stood across the
                     k = cKDTree(tw["P"]).query(E)[1]    # lane that runs there (Goeschenen, 2026-12-25)
                     near &= np.abs(tw["z"][k] - me["z"]) <= TWIN_DZ
-                    ray = shapely.linestrings(np.stack([E, E + N * sign * (TWIN_GAP + 0.5)], 1))     # and the twin lies on that side:
+                    ray = shapely.linestrings(np.stack([E + N * sign * JOIN_NEAR, E + N * sign * (TWIN_GAP + 0.5)], 1))     # and the twin lies on that side:
                     near &= shapely.intersects(tw["foot"], ray)      # the outer edge of a ramp near its end had no parapet (Chiasso Centro)
                 masks.append(near)
             prev = me.get("no_parapet")
