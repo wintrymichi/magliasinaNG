@@ -1,9 +1,8 @@
 """Seed WORK with the light results kept in the repository (../dati) when they are missing.
 
-The level build reads the photo-derived results (poses, road profile, markings, guardrails,
-lamps, terrain colours ...) from WORK, where the panorama steps write them. On a machine
-without the panoramas (a cloud build of v2.0) they come from ../dati, which holds copies of
-them. Existing files in WORK are never overwritten.
+The level build reads some small results (terrain colours, markings of the network, the undergrowth of the Strada
+Cantonale ...) from WORK, where the steps that measure them write them; ../dati holds copies. Existing files in WORK
+are never overwritten.
 """
 import os, shutil
 from config import WORK

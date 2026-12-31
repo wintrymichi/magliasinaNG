@@ -27,7 +27,7 @@ new shapes stay ordinary objects of the scene.
 
     python swap_buildings.py LEVELROOT --steps lugano_centro [--redo lugano_riforma ...] [--report x.json]
 
---steps: finish steps of build_level.FINISH, run in its order (zebra_photo and lines_orto, the paint of the roads, after them; dirt_roads, house_looks, low_tubes, clean_ground, street_ground and stone_kerbs, last). --redo: groups (art/shapes/<group> + props/<group>) a step made
+--steps: finish steps of build_level.FINISH, run in its order (zebra_photo and lines_orto, the paint of the roads, after them; dirt_roads, the invented brands (BRANDS), house_looks, calm_lines, low_tubes, clean_ground, street_ground, piazze and stone_kerbs, last). --redo: groups (art/shapes/<group> + props/<group>) a step made
 before: they are taken out first, so that the step makes them again. LEVELROOT holds levels/; it is changed in place.
 """
 import argparse, glob, importlib, json, os, re, shutil, sys, tempfile, time
@@ -941,15 +941,40 @@ def dirt_roads(root, report=None):
     fg.save(lv, reg)
 
 
+BRANDS = ("poster_names", "sign_names", "hand_signs")
+
+
+def brands(root, steps, report=None):
+    """The invented brands on the finished level: billboards, shop signs, places by hand and petrol stations. Each may run again."""
+    import build_level as bl
+    import finish_guard as fg
+    import zone_names
+    lv = os.path.join(root, "levels", LEVEL_NAME)
+    reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
+    finish = {f[0]: f for f in bl.FINISH}
+    for n in BRANDS:
+        if n not in steps:
+            continue
+        _, mod, fn, _ = finish[n]
+        t0 = time.time()
+        getattr(importlib.import_module(mod), fn)(root, report=report.replace(".json", f"_{n}.json") if report else None)
+        print(f"swap: {n} {time.time() - t0:.0f} s", flush=True)
+        fg.mark(reg, n, "done", note="swapped in on the finished level (swap_buildings.py)")
+    if ZONE:
+        zone_names.zone_names_step(root)
+    fg.save(lv, reg)
+
+
 def house_looks(root, report=None):
-    """The step house_looks on the finished level: after every step that makes or cuts houses. It runs once on a level."""
+    """The step house_looks on the finished level: after every step that makes or cuts houses. It runs once on a level
+    (a level with version 1 of it gets the new one)."""
     import finish_guard as fg
     import house_looks as hl
     import zone_names
     if not ZONE:
         raise SwapError("house_looks: Ticino zones only")
     lv = os.path.join(root, "levels", LEVEL_NAME)
-    if os.path.isdir(os.path.join(lv, *hl.D.split("/"))):
+    if hl.made(lv) >= hl.VERSION:                            # (the first version of the step can be made again)
         raise SwapError("house_looks: this level has the new houses already (start from the level of the last full build)")
     reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
     hl.house_looks_step(root, report)
@@ -1047,6 +1072,19 @@ def clean_ground(root, steps, report=None):
         put(os.path.abspath(report), json.dumps({"steps": done, "before": a, "after": b, "worse": bad, "places": worst}, indent=1).encode("utf-8"))
 
 
+def calm_lines(root, report=None):
+    """The step calm_lines on the finished level; a second run finds little more to do."""
+    import calm_lines as cl
+    import finish_guard as fg
+    if not ZONE:
+        raise SwapError("calm_lines: Ticino zones only")
+    lv = os.path.join(root, "levels", LEVEL_NAME)
+    reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
+    cl.calm_lines_step(root, report)
+    fg.mark(reg, "calm_lines", "done", note="swapped in on the finished level (swap_buildings.py)")
+    fg.save(lv, reg)
+
+
 def street_ground(root, report=None):
     """The step street_ground on the finished level; a second run changes nothing."""
     import finish_guard as fg
@@ -1059,6 +1097,23 @@ def street_ground(root, report=None):
     sg.street_ground_step(root, report)
     zone_names.zone_names_step(root)
     fg.mark(reg, "street_ground", "done", note="swapped in on the finished level (swap_buildings.py)")
+    fg.save(lv, reg)
+
+
+def piazze(root, report=None):
+    """The step piazze on the finished level: after every step that moves the ground or puts something down. It runs once on a level."""
+    import finish_guard as fg
+    import piazze as pz
+    import zone_names
+    if not ZONE:
+        raise SwapError("piazze: Ticino zones only")
+    lv = os.path.join(root, "levels", LEVEL_NAME)
+    if os.path.isdir(os.path.join(lv, *pz.D.split("/"))):
+        raise SwapError("piazze: this level has its squares already (start from the level of the last full build)")
+    reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
+    pz.piazze_step(root, report)
+    zone_names.zone_names_step(root)
+    fg.mark(reg, "piazze", "done", note="swapped in on the finished level (swap_buildings.py)")
     fg.save(lv, reg)
 
 
@@ -1086,8 +1141,10 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         hand = [n for n in a.steps if n not in ("zebra_photo", "lines_orto", "citta", "under_decks", "mouth_ramps", "lugano_corsie", "acqua", "one_tree", "trees_off_houses",
-                                                "entrance_signs", "dirt_roads", "house_looks", "low_tubes", "clean_ground", "street_ground", "stone_kerbs", "shared_edits",
+                                                "entrance_signs", "dirt_roads", *BRANDS, "house_looks", "calm_lines", "low_tubes", "clean_ground", "street_ground", "piazze", "stone_kerbs", "shared_edits",
                                                 "textures_dds")]      # these after the others, in this order
+        import fault_count
+        wrong = fault_count.count(a.root)
         if hand:
             swap(a.root, hand, a.redo, a.report)
         if "zebra_photo" in a.steps:                         # works on the compiled paint itself
@@ -1114,12 +1171,18 @@ def main(argv=None):
             entrance_signs(a.root, a.report.replace(".json", "_entrance_signs.json") if a.report else None)
         if "dirt_roads" in a.steps:
             dirt_roads(a.root, a.report.replace(".json", "_dirt_roads.json") if a.report else None)
+        if set(BRANDS) & set(a.steps):                       # after every step that hangs up a sign
+            brands(a.root, a.steps, a.report)
         if "house_looks" in a.steps:                         # after the last step that touches a house or a road
             house_looks(a.root, a.report.replace(".json", "_house_looks.json") if a.report else None)
+        if "calm_lines" in a.steps:                          # the walls, before the ground that is measured against them
+            calm_lines(a.root, a.report.replace(".json", "_calm_lines.json") if a.report else None)
         if {"low_tubes", "clean_ground"} & set(a.steps):     # after every step that moves the ground
             clean_ground(a.root, a.steps, a.report.replace(".json", "_ground.json") if a.report else None)
         if "street_ground" in a.steps:                       # after every step that lays paint or wear, or looks for yards
             street_ground(a.root, a.report.replace(".json", "_street_ground.json") if a.report else None)
+        if "piazze" in a.steps:                              # on the final ground, off everything that stands there
+            piazze(a.root, a.report.replace(".json", "_piazze.json") if a.report else None)
         if "stone_kerbs" in a.steps:                         # after every step that moves a pavement or looks at its materials
             stone_kerbs(a.root, a.report.replace(".json", "_stone_kerbs.json") if a.report else None)
         if "shared_edits" in a.steps:                        # after every step that places something
@@ -1127,6 +1190,11 @@ def main(argv=None):
         if "textures_dds" in a.steps:                        # always the last: from here on the level has no PNG to read
             dds_textures(a.root, a.report.replace(".json", "_textures_dds.json") if a.report else None)
         fit_meshes(a.root)
+        if fault_count.COUNTERS:
+            left = fault_count.count(a.root)
+            print("swap: faults before", json.dumps(wrong), "after", json.dumps(left), flush=True)
+            if a.report:
+                put(os.path.abspath(a.report.replace(".json", "_faults.json")), json.dumps({"before": wrong, "after": left}, indent=1).encode("utf-8"))
         if a.report and not os.path.exists(a.report):        # no hand-made step in the list: the workflow uploads this file
             put(os.path.abspath(a.report), json.dumps({"steps": a.steps}, indent=1).encode("utf-8"))
     except SwapError as e:

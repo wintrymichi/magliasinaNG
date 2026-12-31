@@ -15,6 +15,5 @@ for key, sub in (("MAGLIASO_ROOT", "root"), ("MAGLIASO_DATASET", "dataset"), ("M
 os.makedirs(os.environ["MAGLIASO_DATASET"])   # config.py wants the dataset folder to exist
 os.environ["MAGLIASO_ENV_FILE"] = os.devnull
 os.environ["MAGLIASO_BEAMNG_GAME"] = os.path.join(_TMP, "nonexistent")
-os.environ.setdefault("MAGLIASO_NO_PHOTO_TEXTURES", "1")
 if PIPELINE not in sys.path:
     sys.path.insert(0, PIPELINE)

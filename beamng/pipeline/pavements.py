@@ -50,6 +50,9 @@ OTHER = 2.6             # m: ... but not further than this
 KEEP = 0.3             # m: a pavement that moves further leaves the corners it shares with the asphalt where they are
 LOWEST = 0.5           # m under the old pavement: a lower wall is another wall
 WALLS = ("walls",)
+FALL = 0.03, 0.03, 3.0, 0.3        # m, m per m, m, m per m: how far a pavement may lie over or under its kerb: so much, more with every metre from it, and
+                                   # from here on it soon goes its own way
+MEETS = 0.3, 1.5       # m from a yard or a path: up to here the pavement stays at its height, from there on it is a pavement only
 PICTURE = 0.25         # repeats of TOP's picture per metre: a face with less than half or more than twice as many is wrong
 
 
@@ -177,14 +180,18 @@ def own_street(M, roads):
     own = np.zeros(len(M.V), bool)
     T, tree = M.V[M.F], cKDTree(M.V[:, :2])
     lo, hi = M.V.min(0)[:2], M.V.max(0)[:2]
+    lines = []
     for q in roads:
         if (q[:, :2].max(0) < lo).any() or (q[:, :2].min(0) > hi).any():
             continue
         s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q[:, :2], axis=0), axis=1))]
-        if s[-1] < OWN_RUN:
-            continue
-        p = np.stack([np.interp(np.arange(0.0, s[-1], 1.0), s, q[:, i]) for i in range(4)], 1)
-        on = on_faces(p[:, :3], T, -OWN_DZ, OWN_DZ)[0] >= 0
+        if s[-1] >= OWN_RUN:
+            lines.append(np.stack([np.interp(np.arange(0.0, s[-1], 1.0), s, q[:, i]) for i in range(4)], 1))
+    if not lines:
+        return own
+    # (all roads in one go: road by road the faces of all pavements were gone through again for each, minutes in Lugano)
+    over = on_faces(np.concatenate(lines)[:, :3], T, -OWN_DZ, OWN_DZ)[0] >= 0
+    for p, on in zip(lines, np.split(over, np.cumsum([len(p) for p in lines])[:-1])):
         cut = np.flatnonzero(np.diff(np.r_[0, on.astype(np.int8), 0]))
         for a, b in zip(cut[::2], cut[1::2]):
             if b - a < OWN_RUN:
@@ -199,7 +206,39 @@ def slopes(M, z, f=None):
     return np.linalg.norm(M.gradients(z, f), axis=1)
 
 
-def level_heights(M, S, comp, own=None, flat=False):
+def sampled(T, step=0.7):
+    """Points on the edges of the faces T (k, 3, 3), at most `step` m apart."""
+    a, b = T.reshape(-1, 3), T[:, [1, 2, 0]].reshape(-1, 3)
+    n = np.maximum(np.ceil(np.linalg.norm((b - a)[:, :2], axis=1) / step), 1).astype(np.int64)
+    r = np.repeat(np.arange(len(a)), n)
+    f = (np.arange(len(r)) - np.repeat(np.cumsum(n) - n, n)) / n[r]
+    return a[r] + f[:, None] * (b - a)[r]
+
+
+def humps(M, z, z1, z2, dist, own, yards):
+    """The heights z of the vertices of M without the humps and hollows beside walls (michi's picture of Lugano, 2026-12-31: (6274, 2041), 0.3 m up and
+    down over a pavement 2 m wide). The survey's ground beside a wall is partly the wall's: a pavement keeps to the height of its own kerb there, with a fall of
+    3 %. yards: a tree of the places of yards and paths, whose height it keeps."""
+    one = np.isfinite(z1) & ~np.isfinite(z2) & (~own if own is not None else True)
+    edge = np.flatnonzero(one & (dist < 0.35))
+    if not len(edge):
+        return z
+    far = 1000.0                                                   # components lie on floors of their own
+    d, i = cKDTree(np.c_[M.V[edge, :2], M.comp[edge] * far]).query(np.c_[M.V[:, :2], M.comp * far], k=3, distance_upper_bound=8.0)
+    off = np.r_[z[edge] - z1[edge], np.nan][np.minimum(i, len(edge))]
+    ok = one & np.isfinite(d[:, 0]) & (dist >= 0.35)
+    off = np.nanmedian(np.where(ok[:, None], off, 0.0), axis=1)
+    lim = FALL[0] + FALL[1] * np.minimum(dist, FALL[2]) + FALL[3] * np.maximum(dist - FALL[2], 0)
+    if yards is not None:
+        y = np.minimum(yards.query(M.V[:, :2], distance_upper_bound=MEETS[1])[0], MEETS[1])
+        lim = np.where(y < MEETS[0], np.inf, lim + 0.3 * (MEETS[1] - y))
+    ok &= (np.abs(off - KERB) < 0.1) & np.isfinite(lim)
+    to = np.where(ok, z1 + off, z)
+    ok &= np.abs(z - to) < 0.8                                     # more is a ramp, stairs, the street behind
+    return np.where(ok, np.clip(z, to - np.where(ok, lim, 0), to + np.where(ok, lim, 0)), z)
+
+
+def level_heights(M, S, comp, own=None, flat=False, yards=None):
     """The new heights of the vertices of the pavements M; those of `own` (own_street) stay. flat: only the
     stretches that lie under their road, or too high over it for a kerb (SUNK, TALL)."""
     z0 = M.V[:, 2]
@@ -263,7 +302,13 @@ def level_heights(M, S, comp, own=None, flat=False):
         bad[lab[dev & (dist < 0.3) & ((d > KERB + SUNK) | (d < -TALL))]] = True
         bad &= ~far
     use = dev & bad[lab]
-    return np.where(use, new, z0), {"two_levels": chosen, "groups": int(len(np.unique(lab[use])))}
+    new, r = np.where(use, new, z0), {"two_levels": chosen, "groups": int(len(np.unique(lab[use])))}
+    if flat:
+        z = humps(M, new, z1, z2, dist, own, yards)
+        r["humps"] = int((np.abs(z - new) > 0.01).sum())
+        r["humps_m2"] = round(float(M.A[(np.abs(z - new) > 0.03)[M.F].any(1)].sum()))
+        new = z
+    return new, r
 
 
 class PavementLift(Lift):
@@ -445,9 +490,12 @@ def pavements_step(root, report=None, flat=False):
     R = Mesh(road, np.ones(len(road), bool))
     z, now, rep["rounds"] = M.V[:, 2].copy(), M, []
     roads = ai_roads(L) if ZONE else []
+    yards = sampled(other)
+    yards = yards[cKDTree(road.reshape(-1, 3)).query(yards, distance_upper_bound=0.02)[0] > 0.02] if flat and len(road) else yards[:0]
+    yards = cKDTree(yards[:, :2]) if len(yards) else None
     for _ in range(1 if flat else ROUNDS):
         # (levelled, two pieces become one: what is left is looked at again as it is now)
-        new, r = level_heights(now, *contacts(now, R), own_street(now, roads) if roads else None, flat)
+        new, r = level_heights(now, *contacts(now, R), own_street(now, roads) if roads else None, flat, yards)
         d = np.where(np.abs(new - now.V[:, 2]) < 0.01, 0, new - now.V[:, 2])
         z += d[cKDTree(now.V).query(np.c_[M.V[:, :2], z])[1]]
         r["moved"] = int((d != 0).sum())

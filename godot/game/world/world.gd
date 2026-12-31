@@ -73,6 +73,7 @@ var _far_materials := {}                # kind -> material
 var trees: TreeField
 var grass: GrassField
 var levels := Levels.new()
+var casters := Casters.new()
 var _last_focus := Vector3.INF
 var _last_cell := Vector2i(1 << 30, 0)
 var stats := {"added": 0, "worst_add_ms": 0.0, "worst_kind": ""}
@@ -378,6 +379,7 @@ func _process(_dt: float) -> void:
 	if gentle or budget_ms <= ADD_BUDGET_MS:
 		_meshes_left = MESHES_STANDING if not gentle and _stands() else MESHES_A_FRAME
 	_meshes_left -= levels.step(self, _meshes_left)
+	casters.step(self)
 	_add_ready(minf(budget_ms, ADD_BUDGET_MS) if gentle else budget_ms)
 	took = [t1 - t0, t2 - t1, t3 - t2, Time.get_ticks_usec() - t3]
 
@@ -707,6 +709,7 @@ func _work(j: Dictionary) -> void:
 						c.build(true)
 					if c is GeometryInstance3D:
 						InstanceChunk.apply(c)
+				node.set_meta("casters", Casters.sort_out(node.get_children()))
 				node.set_meta("levels", Levels.sort_out(node.get_children(), j.here))
 				for c in node.get_children():
 					if c is MeshInstance3D and c.mesh:      # it gets its mesh in _grow
@@ -781,16 +784,22 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	rough.resize(32)
 	var verge := PackedFloat32Array()
 	verge.resize(32)
+	var dry := PackedFloat32Array()
+	dry.resize(32)
 	var kinds := PackedInt32Array()
 	kinds.resize(32)
 	kinds.fill(-1)
 	for i in mini(m.layers.size(), 32):
 		var mat: ShaderMaterial = res[files.find(
 				index.path(zone, "materials/%s.res" % str(m.layers[i].material).validate_filename()))]
+		if mat == null:
+			rep[i] = 64.0
+			continue
 		Surfaces.renew(mat, str(m.layers[i].material))
 		tint[i] = mat.get_shader_parameter("tint")
 		verge[i] = float(Surfaces.VERGES.get(str(m.layers[i].material), 0.0))
 		kinds[i] = Surfaces.kind_of(str(m.layers[i].material))
+		dry[i] = 1.0 if str(m.layers[i].material).begins_with("ter_grass") else 0.0
 		rough[i] = mat.get_shader_parameter("roughness_k")
 		# a whole number of repeats in a tile: no seam and no global coordinate
 		rep[i] = roundf(384.0 / float(m.layers[i].get("world_m", 6.0)))
@@ -802,6 +811,8 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 			others.append(res[files.find(f)])
 			continue
 		var mat: ShaderMaterial = res[files.find(f)]
+		if mat == null:
+			continue                       # its pictures are not installed: grey, but the map goes on loading
 		mat.set_shader_parameter("surface", Surfaces.kind_of(f.get_file().get_basename()))
 		Surfaces.renew(mat, f.get_file().get_basename())
 		others.append(mat)
@@ -809,7 +820,7 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	var arr := Texture2DArray.new()
 	arr.create_from_images((res[1] as TerrainLayers).images)
 	_shaders[zone] = {"albedo": arr, "layer_tint": tint,
-			"layer_repeat": rep, "layer_rough": rough, "layer_kind": kinds, "layer_verge": verge}
+			"layer_repeat": rep, "layer_rough": rough, "layer_kind": kinds, "layer_verge": verge, "layer_dry": dry}
 
 
 func _step_for(t: Vector2i) -> int:

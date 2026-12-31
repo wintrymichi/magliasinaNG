@@ -234,6 +234,22 @@ def climb(ox, oy):
     return p.astype(np.float32)
 
 
+def route_lamps(ox, oy, step=30.0, least=6, reach=45.0, off=4.1, height=8.8):
+    """The street lamps along that road by the rule of the map (lamps.py): one every 30 m where the building register has
+    at least 6 houses within 45 m, beside the carriageway. (n, 4) x, y, 0, height: home3d.js puts them on the ground."""
+    from scipy.spatial import cKDTree
+    with gzip.open(os.path.join(ROOT, "beamng", "dati", "gwr_area.json.gz")) as f:
+        houses = cKDTree([[b["x"], b["y"]] for b in json.load(f)["buildings"] if "x" in b])
+    g = area.route()
+    out = []
+    for d in np.arange(step / 2, g.length, step):
+        a, b, p = (np.array(g.interpolate(v).coords[0][:2]) for v in (d - 1, d + 1, d))
+        if len(houses.query_ball_point(p, reach)) >= least:
+            t = (b - a) / max(np.hypot(*(b - a)), 1e-9)
+            out.append((p[0] + off * t[1] - ox, p[1] - off * t[0] - oy, 0.0, height))
+    return np.array(out, np.float32)
+
+
 def main():
     zi = zipfile.ZipFile(sys.argv[1])
     os.makedirs(OUT, exist_ok=True)
@@ -251,11 +267,9 @@ def main():
         "line_x": pts[:, 0].astype(np.int32), "line_y": pts[:, 1].astype(np.int32), "line_n": cnt, "line_c": rc, "climb": climb(ox, oy)})
     b, roof = buildings(S, A, ox, oy)
     t, ts, tc = trees(zi, A, ox, oy)
-    lamps = [(l["foot"][0] - ox, l["foot"][1] - oy, l["foot"][2], l["height"])
-             for l in json.load(open(os.path.join(ROOT, "beamng", "dati", "lamps.json")))]
     write(os.path.join(OUT, "objects.bin"), {}, {
         **{k: b[i] for i, k in enumerate(("bx", "by", "bl", "bw", "ba", "be", "br"))}, "roof": roof,
-        "tx": t[0], "ty": t[1], "ts": ts, "tc": tc, "lamps": np.array(lamps, np.float32)})
+        "tx": t[0], "ty": t[1], "ts": ts, "tc": tc, "lamps": route_lamps(ox, oy)})
 
 
 if __name__ == "__main__":

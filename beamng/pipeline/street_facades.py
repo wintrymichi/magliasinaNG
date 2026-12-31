@@ -73,16 +73,19 @@ def facades_of(b, min_width=1.4):
     return out
 
 
-def observe(cam, pano, rgb, lab, bi, f, res=RES, max_dist=MAX_DIST):
+def observe(cam, pano, rgb, lab, bi, f, res=RES, max_dist=MAX_DIST, stages=None):
     """The facade f of the building with scene index bi as the photo (rgb (H, W, 3), its label map lab at any size
-    with the photo's aspect) shows it: (image uint8 (h, w, 3), weight float32 (h, w)); None if it does not."""
+    with the photo's aspect) shows it: (image uint8 (h, w, 3), weight float32 (h, w)); None if it does not.
+    stages: a list that gets the pixels left after each test (facing and near, not hidden, in the picture, a building)."""
     import cv2
+    note = (lambda k: None) if stages is None else (lambda k: stages.append(int(k)))
     U, Z, inside = f.grid(res)
     P = f.points(U, Z)
     V = P - cam.pos
     dist = np.linalg.norm(V, axis=-1)
     cosv = -(V @ f.n) / np.maximum(dist, 1e-9)              # the camera in front: the ray goes into the wall
     ok = inside & (cosv > MIN_COS) & (dist < max_dist) & (dist > 1.0)
+    note(ok.sum())
     if ok.sum() < 200:
         return None
     # what the scene shows in each direction: this building (its own eaves may stand in front), or something nearer
@@ -90,14 +93,17 @@ def observe(cam, pano, rgb, lab, bi, f, res=RES, max_dist=MAX_DIST):
     hidden = (B != bi) & (D < dist - 0.5 - 0.02 * dist)         # another building, a tree, the ground nearer
     hidden |= (B == bi) & (D < dist - OWN - 0.03 * dist)        # another wing of the same building in front
     ok &= ~hidden
+    note(ok.sum())
     if ok.sum() < 200:
         return None
     u, v, vis = cam.cam_to_pixel(V @ cam.R)
     ok &= vis & (u >= 0) & (u <= cam.W - 1) & (v >= 0) & (v <= cam.H - 1)
+    note(ok.sum())
     # the photo's own segmentation: a building there
     sx, sy = lab.shape[1] / cam.W, lab.shape[0] / cam.H
     li = lab[np.clip((v * sy).astype(int), 0, lab.shape[0] - 1), np.clip((u * sx).astype(int), 0, lab.shape[1] - 1)]
     ok &= li == sr.BUILDING
+    note(ok.sum())
     if ok.sum() < 200:
         return None
     ih, iw = rgb.shape[:2]

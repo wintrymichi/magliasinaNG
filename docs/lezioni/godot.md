@@ -538,6 +538,18 @@
 - A folder with only one zone whose spawn points are all placeholders (`_mid`, `_pura`, `_magliaso`: ti_1_7) never starts: `zone_index.gd` hides those names, and
   the game waits for ever. For a test picture add a zone with a named spawn, or take the filter out for the run.
 - `buried.py` counts road under road too. Where it still shows something after `clean_ground`, look before calling it ground.
+- 2026-12-31: the first run with pack version 14 would have made wrong packs: `build_pack.gd` used a class that needs autoloads, and a `--script` run has none
+  ("Identifier not found: Driving"). The exporter's tests had not covered a start in a clean clone. `godot_zones.yml` now stops at a script error of the builder.
+- A zone made again alone leaves steps at its neighbours: a tile takes its last row of heights from the next tile, so the packs south and west of it hold the old
+  ground (ti_0_m1, up to 2.2 m at 12 samples of the joint with ti_0_m2). The joint check says "has another one round itself". Export the neighbours in the
+  same run; those named without `@` take the border from the drafts named with it (`draft_zone.py --border-of`).
+- The houses of Via Zurigo were plain grey in the game: eight pictures of a new place had no line in `shared/asset_map.json`, so the gate withheld them, and only
+  a number at the end of the log said so. Every new place needs its line there; each withheld picture is a `::warning::` now.
+- What makes central Lugano heavy (49 tiles round 36_16, all levels, 31.12.2026): 27,800 surfaces with 1.2 GB of data, but 5.9 GB in the 64 KB steps of Direct3D 12; 24,600
+  surfaces have under 3,000 corners. The new houses add 7 % (house_looks 327 MB in steps, the hand-made Via Zurigo about 60), so the weight was there before. Joining the
+  surfaces of a tile with the same material and draw distance saves only 0.3 of 2.4 GB outside the houses.
+- Zones that lie finished on another draft (the four without street photo data) go in with `<zone> @ <draft>` in `zones.txt`; `godot_trial.yml`, which did
+  something like it for the tests, is gone.
 
 ## Crash with Vulkan, memory with Direct3D 12 (31.12.2026, afternoon)
 
@@ -641,3 +653,15 @@
   be held while `load_now` runs, for it flies out of the zone in the test's fast clock. The second jump of a run can hang there: one picture in the air a run.
 - With anti-aliasing "Nessuno" or "FXAA" the motion blur prints "CAN_COPY_TO_BIT" at every frame and does nothing (`blur_effect.gd`, the resolved picture of a scene without MSAA cannot be
   copied to). Seen in the pictures of the jet, not from it, not repaired here.
+
+## Many small pieces: the count in the middle of Lugano (31.12.2026, evening)
+- Tile (36, 16), Ultra: 16,270 draws, 8,560 for the picture and 7,710 for the shadows; Direct3D 12 gives every buffer 64 KB steps, so 1.2 GB of meshes took 6.7 GB. Steps, each counted:
+  things beyond their end leave the card (5.6 to 3.7 GB at the lakeside, on the PC 9,967 to 8,100 MB and 55 to 69 fps at the slow place); many materials in one surface
+  (BUILDER 15: 9,590 draws); shadows only of what is high enough to show one from here (`world/casters.gd`: 8,100 draws).
+- A count by hiding one kind of thing after the other needs a camera that stands still from the first count on: the first table was wrong by 2,000 draws, the camera had been changed after the baseline.
+- `jump_test` seemed to hang after the jet: the loading page gives the 3D picture back when it ends, and the software renderer then drew every frame for 4 s. The test now switches it off in every frame.
+- Three starts with a new zone beside an old one whose pictures were not there stopped for ever with "24 running, 0 reading": a script error in `_zone_shader` leaves the job without an end. A material that cannot
+  be read is skipped now. "Running" without reading or waiting threads in gdb means: look for SCRIPT ERROR first.
+- `patch` is a word of GLSL: do not name a varying or a parameter so.
+- A mask for the motion blur as a box round the car keeps the ground in it sharp. Now the box of the body alone, from the sills up, and the four wheels.
+- Dither in screen pixels over a band of 300 m is a pattern of dots from the air. What changes over far away does so in squares of 12 m of the map (`fade_patch`), both sides with the same numbers.

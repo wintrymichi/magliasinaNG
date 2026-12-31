@@ -26,12 +26,14 @@ ZONE_ONLY = {
     "mouth_ramps": "side roads that begin on the deck of a bridge, five places in the zones by hand; none in the Malcantone",
     "lugano_corsie": "four places of Lugano by hand; none in the Malcantone",
     "low_tubes": "railway tunnels under a street or a square with a mound over them; the Malcantone has no tunnels",
+    "calm_lines": "walls, pavements and yards of the zones; the look of the Malcantone Nightly is approved as it is",
     "clean_ground": "ground through floors and blades before walls, in the zones; the look of the Malcantone Nightly is approved as it is",
     "drive_check": "a report on the roads of a zone; the Malcantone has check_level.py and drive_test.py",
     "citta": "the blocks of the cities in dati/citta.json; the Malcantone has villages and its shapes are streamed",
     "entrance_signs": "the green signs before the motorway entrances; the Malcantone has no motorway",
     "house_looks": "the generated houses outside the Malcantone; those of the Malcantone keep their look (michi, 2026-12-30)",
     "street_ground": "the paint and the yards of the Ticino map; the look of the Malcantone Nightly is approved as it is",
+    "piazze": "the squares of OpenStreetMap in the zones; those of the Malcantone keep their look (michi asked for the Ticino map, 2026-12-31)",
     "stone_kerbs": "the pavements of the Ticino map; the look of the Malcantone Nightly is approved as it is",
     "shared_edits": "the changes of shared/edits name a zone and a tile of the Ticino level; the Malcantone level has no tiles",
     "zone_names": "materials and textures made per zone get a name of their own, the region merges them by name",
@@ -171,10 +173,20 @@ PLACES = {
 MULTI = ("scuole_paladina_agno", "negozi_ovest", "negozi_d", "negozi_c", "benzinai", "ristoranti", "stazioni_ticino", "chiasso", "aree_a2")
 
 
+def _in_malcantone(boxes):
+    """area.here says yes to every place in the Malcantone level: whether one of the boxes is really in it."""
+    import shapely
+    import area
+    g = area.malcantone()
+    return any(g.distance(shapely.box(*b)) <= NEAR for b in boxes)
+
+
 def skip(name):
     """None when the finish step runs in this build, else why not."""
     from config import ZONE
     if not ZONE:
+        if name in PLACES and not _in_malcantone(PLACES[name]):
+            return "a place of the Ticino zones, outside the Malcantone level"
         return "Ticino zones only: " + ZONE_ONLY[name] if name in ZONE_ONLY else None
     if name in ZONE_SKIP:
         return ZONE_SKIP[name]

@@ -18,7 +18,7 @@ What is drawn here and what comes from the game (michi 2026-12-20: the game's ow
 pump islands, dispensers, payment terminals, fire extinguishers and small price boards are Italy's petrol station kit
 (/levels/italy/art/shapes/buildings/italy_petrolstation_*, placed as TSStatics the way Italy's own prefabs place
 them: dispensers 0.2 m up on the concrete base, their x along the island). Only what carries a name is drawn here:
-the canopy's fascia with the parody brand (fuel_stations.BRANDS: Ene, Migrul, SOKAR; OP for IP, "Euro Servici"),
+the canopy's fascia with the invented brand (marchi.FUEL),
 its posts, the price totems and the shop signs (migrulino, Mia). The old survey canopy, its posts and anything of
 the building meshes inside its footprint are cut out by triangle centroid (da_renato.rewrite_dae).
 
@@ -37,8 +37,9 @@ from area import here
 import optimize_level
 import da_renato as dr
 import fuel_stations as fs
+import sign_kit
 import distributori_magliaso as dm
-from distributori_magliaso import Frame, Mesh, Ground, Cells, RIGHT, NORM
+from distributori_magliaso import Frame, Mesh, Ground, Cells
 from config import LEVEL_NAME
 
 GROUP = "benzinai"
@@ -53,14 +54,6 @@ PUMP_FACE = {"pump_a": 0.46, "pump_b": 0.33, "pump_c": 0.23}    # m from a dispe
 TOTEM_CLEAR = 0.8      # m from the edge of an AI road's carriageway to a totem at least
 
 WHITE = (242, 242, 238)
-ENI_YELLOW = (255, 206, 0)
-ENI_GREY = (184, 186, 186)
-MIG_ORANGE = (245, 115, 0)
-MIG_DARK = (62, 64, 68)
-SOK_BLUE = (10, 70, 150)
-SOK_RED = (220, 35, 40)
-OP_BLUE = (0, 60, 140)
-OP_YELLOW = (255, 200, 0)
 CONC = (182, 180, 174)
 
 
@@ -88,86 +81,46 @@ def _totem(head, head_draw, body, rows, foot=None):
     return im
 
 
+HAND_PRICES = {"ene": ("1.79", "1.90", "1.87"), "migrul": ("1.76", "1.88", "1.85"), "sokar": ("1.77", "1.89", "1.86"),
+               "sereno": ("1.78", "1.90", "1.86")}
+
+
+def fascia_of(key):
+    """(colour of a canopy's fascia, colour of its band): the letters stand on a dark fascia in their light colour."""
+    _, _, bg, _, ac, _, _ = sign_kit.look(key)
+    return bg, ac
+
+
+def letters(key, w):
+    """Mark and name for the fascia, cut out, w x 300 px."""
+    _, _, bg, fg, _, _, _ = sign_kit.look(key)
+    return sign_kit.sign(key, w, 300, cut=True, light=sum(bg) < sum(fg))
+
+
+def totem(key, prices, foot=None):
+    """The brand's price totem."""
+    _, _, bg, _, _, _, _ = sign_kit.look(key)
+    im = _totem(bg, lambda d, b: None, bg if sum(bg) < 500 else tuple(int(c * 0.35) for c in bg),
+                tuple(zip(("95", "98", "diesel"), ((0, 140, 70), (0, 90, 170), (30, 30, 30)), prices)))
+    sign_kit.put(im, (0, 0, 500, 470), key)
+    if foot:
+        sign_kit.put(im, (20, 1540, 480, 1660), key, text=foot, mark=False, frame=True)
+    return im
+
+
 def textures(extra=None):
     """The atlas; extra(A) may add cells before packing (benzinai_auto's other brands)."""
     A = Cells()
-    F = dr._font
-    # ---- Ene (the Eni look-alike of distributori_magliaso: the six-legged beast on yellow)
-    im = Image.new("RGBA", (1200, 300), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    d.rectangle([20, 20, 300, 280], fill=ENI_YELLOW + (255,))
-    dm._dog(d, (40, 50, 280, 260), (20, 20, 20))
-    d.text((340, 150), "ene", font=F(INTER_BL, 230), fill=(25, 25, 25, 255), anchor="lm")
-    A.put("ene_letters", im)
-
-    def ene_head(d, b):
-        dm._dog(d, (60, 50, 440, 420), (20, 20, 20))
-    A.put("ene_totem", _totem(ENI_YELLOW, ene_head, ENI_GREY,
-                              (("95", (0, 150, 70), "1.79"), ("98", (0, 150, 70), "1.90"), ("diesel", (230, 190, 0), "1.87"))))
-    im = Image.new("RGBA", (1200, 200), (250, 250, 250, 255))
-    d = ImageDraw.Draw(im)
-    d.rectangle([0, 0, 200, 199], fill=ENI_YELLOW)
-    dm._dog(d, (20, 30, 180, 175), (20, 20, 20))
-    d.text((240, 100), "ene wash", font=F(INTER_B, 120), fill=(30, 30, 30), anchor="lm")
-    A.put("ene_wash", im)
-    # ---- Migrul (Migrol look-alike: white name on dark grey, the orange drop) and the migrulino shop
-    im = Image.new("RGBA", (1400, 300), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    fs.emblem(d, "drop", (20, 20, 280, 280), MIG_ORANGE, (0, 125, 70))
-    d.text((320, 150), "MIGRUL", font=F(INTER_BL, 210), fill=(250, 250, 250, 255), anchor="lm")
-    A.put("migrul_letters", im)
-
-    def mig_head(d, b):
-        d.rectangle([0, 0, 499, 470], fill=MIG_DARK)
-        fs.emblem(d, "drop", (150, 40, 350, 240), MIG_ORANGE, (0, 125, 70))
-        dr._ctext(d, (0, 270, 500, 420), "MIGRUL", F(INTER_BL, 110), (250, 250, 250))
-    A.put("migrul_totem", _totem(MIG_DARK, mig_head, (236, 236, 234),
-                                 (("95", (0, 140, 70), "1.76"), ("98", (0, 90, 170), "1.88"), ("diesel", (30, 30, 30), "1.85"))))
-    im = Image.new("RGBA", (1400, 300), (255, 255, 255, 255))
-    d = ImageDraw.Draw(im)
-    d.rectangle([0, 0, 1399, 299], outline=MIG_ORANGE, width=10)
-    dr._ctext(d, (0, 0, 1400, 300), "migrulino", F(INTER_BL, 200), MIG_ORANGE)
-    A.put("migrulino", im)
-    # ---- SOKAR (SOCAR look-alike: blue letters on white, the three-colour flame)
-    im = Image.new("RGBA", (1400, 300), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    for k, c in enumerate(((0, 150, 220), SOK_RED, (20, 160, 70))):
-        d.ellipse([60 + 40 * k, 40 + 30 * k, 200 + 40 * k, 260], fill=c)
-    d.text((320, 150), "SOKAR", font=F(INTER_BL, 210), fill=SOK_BLUE + (255,), anchor="lm")
-    A.put("sokar_letters", im)
-
-    def sok_head(d, b):
-        d.rectangle([0, 0, 499, 470], fill=(20, 24, 30))
-        for k, c in enumerate(((0, 150, 220), SOK_RED, (20, 160, 70))):
-            d.ellipse([170 + 30 * k, 40 + 25 * k, 270 + 30 * k, 220], fill=c)
-        dr._ctext(d, (0, 270, 500, 420), "SOKAR", F(INTER_BL, 110), (250, 250, 250))
-
-    def sok_foot(d, b):
-        d.rectangle([20, 1540, 479, 1660], fill=SOK_BLUE)
-        dr._ctext(d, (20, 1540, 480, 1660), "VELVOT", F(INTER_BL, 80), (255, 255, 255))
-    A.put("sokar_totem", _totem((20, 24, 30), sok_head, (24, 28, 34),
-                                (("95", (0, 140, 70), "1.77"), ("98", (0, 90, 170), "1.89"), ("diesel", (60, 60, 60), "1.86")),
-                                sok_foot))
-    im = Image.new("RGBA", (800, 300), (250, 250, 248, 255))
-    d = ImageDraw.Draw(im)
-    d.rectangle([0, 0, 799, 299], outline=(200, 30, 40), width=12)
-    dr._ctext(d, (0, 0, 800, 300), "Mia", F(INTER_BL, 200), (200, 30, 40))
-    A.put("mia", im)
-    # ---- OP / Euro Servici (IP look-alike: the yellow and blue square)
-    im = Image.new("RGBA", (1600, 300), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    d.rectangle([20, 20, 280, 280], fill=OP_YELLOW)
-    d.polygon([(20, 280), (280, 20), (280, 280)], fill=OP_BLUE)
-    dr._ctext(d, (20, 20, 280, 280), "op", F(INTER_BL, 170), (255, 255, 255))
-    d.text((320, 150), "EURO SERVICI", font=F(INTER_BL, 150), fill=OP_BLUE + (255,), anchor="lm")
-    A.put("op_letters", im)
-
-    def op_head(d, b):
-        d.rectangle([60, 40, 440, 420], fill=OP_YELLOW)
-        d.polygon([(60, 420), (440, 40), (440, 420)], fill=OP_BLUE)
-        dr._ctext(d, (60, 40, 440, 420), "op", F(INTER_BL, 240), (255, 255, 255))
-    A.put("op_totem", _totem((245, 245, 245), op_head, OP_BLUE,
-                             (("95", (0, 150, 70), "1.78"), ("98", (0, 150, 70), "1.90"), ("diesel", (40, 40, 40), "1.86"))))
+    # in this order (hand_signs.py finds the cells of finished levels by it)
+    for key, cell, w in (("ene", "ene", 1200), ("migrul", "migrul", 1400), ("sokar", "sokar", 1400), ("sereno", "op", 1600)):
+        A.put(f"{cell}_letters", letters(key, w))
+        A.put(f"{cell}_totem", totem(key, HAND_PRICES[key], "Bottega" if key == "sokar" else None))
+        if key == "ene":
+            A.put("ene_wash", sign_kit.sign("ene", 1200, 200, text=f"{sign_kit.name('ene')} Lavaggio"))
+        elif key == "migrul":
+            A.put("migrulino", sign_kit.sign("migrolini", 1400, 300, frame=True))
+        elif key == "sokar":
+            A.put("mia", sign_kit.sign("migrolini", 800, 300, text="Spuntinella", frame=True))
     if extra:
         extra(A)
     aspect = {k: im.size[0] / im.size[1] for k, im in A.ims.items()}
@@ -375,33 +328,36 @@ IP_C = Frame((666.7, -1323.6), 26.8)           # canopy u 0..20.4, v -7.0..0 (ro
 
 
 def eni_tresa(st):
+    bg, band = fascia_of("ene")
     zc = st.gmax([(0, -6.5), (19.6, 0)]) + CLEAR_H - 0.3
     for u0, u1 in ((0.0, 8.58), (11.0, 19.6)):
-        st.canopy(u0, u1, -6.5, 0.0, zc, ENI_GREY, bands=((FASCIA - 0.25, FASCIA, ENI_YELLOW),),
+        st.canopy(u0, u1, -6.5, 0.0, zc, bg, bands=((FASCIA - 0.25, FASCIA, band),),
                   letters=("ene_letters", 4.2), sides=("v1", "u0", "u1"))
         for uu in (u0 + 0.8, u1 - 0.8):
             st.post(uu, -3.25, zc, (236, 236, 234), round_=True)
         st.island(u0 + 1.4, u1 - 1.4, -3.25, pump="pump_c", n=1)
-    st.totem(9.8, -1.2, "ene_totem", w=1.1, h=4.6, col=ENI_GREY)
+    st.totem(9.8, -1.2, "ene_totem", w=1.1, h=4.6, col=bg)
     return zc
 
 
 def eni_manno(st):
+    bg, band = fascia_of("ene")
     zc = st.gmax([(0, 0), (23.4, 0), (23.4, 11.4), (0, 11.4)]) + CLEAR_H
-    st.canopy(0.0, 23.4, 0.0, 11.4, zc, ENI_GREY, bands=((FASCIA - 0.28, FASCIA, ENI_YELLOW),),
+    st.canopy(0.0, 23.4, 0.0, 11.4, zc, bg, bands=((FASCIA - 0.28, FASCIA, band),),
               letters=("ene_letters", 4.6), sides=("u0", "v1", "u1"))
     for vc in (3.2, 8.2):
         for u0, u1 in ((3.5, 10.5), (13.0, 20.0)):
             st.island(u0, u1, vc, pump="pump_b", n=2)
             st.post(u0 + 0.3, vc, zc, (236, 236, 234), round_=True)
             st.post(u1 - 0.3, vc, zc, (236, 236, 234), round_=True)
-    st.totem(-4.5, 10.5, "ene_totem", w=1.5, h=7.0, col=ENI_GREY, step=(-1.0, 0.0))
+    st.totem(-4.5, 10.5, "ene_totem", w=1.5, h=7.0, col=bg, step=(-1.0, 0.0))
     return zc
 
 
 def migrol(st):
+    bg, band = fascia_of("migrul")
     zc = st.gmax([(0, 0), (33.5, 0), (33.5, -10.6), (0, -10.6)]) + CLEAR_H
-    st.canopy(0.0, 33.5, -10.6, 0.0, zc, MIG_DARK, bands=((0.0, 0.12, MIG_ORANGE),),
+    st.canopy(0.0, 33.5, -10.6, 0.0, zc, bg, bands=((0.0, 0.12, band),),
               letters=("migrul_letters", 5.0), sides=("v1", "u0", "u1"))
     for vc in (-3.0, -7.6):
         for u0, u1 in ((3.5, 10.5), (13.25, 20.25), (23.0, 30.0)):
@@ -410,20 +366,21 @@ def migrol(st):
             st.post(u1 - 0.3, vc, zc, (200, 40, 30))
     g = st.g(20.0, -10.8)
     st.board(16.75, -10.75, g + 2.7, 4.2, 0.9, "migrulino", "+v")
-    st.totem(36.0, -1.0, "migrul_totem", w=1.4, h=6.0, col=MIG_DARK, step=(0.0, -1.0))
+    st.totem(36.0, -1.0, "migrul_totem", w=1.4, h=6.0, col=bg, step=(0.0, -1.0))
     return zc
 
 
 def socar_caslano(st):
+    bg, band = fascia_of("sokar")
     zc = st.gmax([(0, 0), (17.2, 0), (17.2, -7.1), (0, -7.1)]) + CLEAR_H
-    st.canopy(0.0, 17.2, -7.1, 0.0, zc, WHITE, bands=((0.0, 0.1, SOK_BLUE),),
+    st.canopy(0.0, 17.2, -7.1, 0.0, zc, bg, bands=((0.0, 0.1, band),),
               letters=("sokar_letters", 4.6), sides=("v1", "u0", "u1"))
     for u0, u1 in ((2.0, 8.0), (9.2, 15.2)):
         st.island(u0, u1, -3.55, pump="pump_b", n=2)
         st.post(u0 + 0.3, -3.55, zc, (225, 227, 229))
         st.post(u1 - 0.3, -3.55, zc, (225, 227, 229))
-    st.totem(-3.0, 0.5, "sokar_totem", w=1.3, h=5.5, col=(24, 28, 34), step=(0.0, -1.0))
-    # the shop "Mio" (parody "Mia") in the house beside the canopy: its sign on the wall to the forecourt
+    st.totem(-3.0, 0.5, "sokar_totem", w=1.3, h=5.5, col=bg, step=(0.0, -1.0))
+    # the shop in the house beside the canopy: its sign on the wall to the forecourt
     sh = Station("socar_shop", SOCAR_SHOP, st.ground, st.A, st.roads)
     gs = sh.g(8.0, 0.5)
     sh.board(8.0, 0.0, gs + 2.7, 2.4, 0.9, "mia", "+v")
@@ -431,24 +388,29 @@ def socar_caslano(st):
 
 
 def ip_caslano(st):
+    bg, band = fascia_of("sereno")
     zc = st.gmax([(0, 0), (20.4, 0), (20.4, -7.0), (0, -7.0)]) + CLEAR_H
-    st.canopy(0.0, 20.4, -7.0, 0.0, zc, WHITE, bands=((0.0, 0.25, OP_BLUE),),
+    st.canopy(0.0, 20.4, -7.0, 0.0, zc, bg, bands=((0.0, 0.25, band),),
               letters=("op_letters", 6.0), sides=("v1", "u0", "u1"))
     for u0, u1 in ((2.5, 9.5), (11.0, 18.0)):
         st.island(u0, u1, -3.5, pump="pump_b", n=2)
         st.post(u0 + 0.3, -3.5, zc, (40, 80, 160))
         st.post(u1 - 0.3, -3.5, zc, (40, 80, 160))
-    st.totem(-3.0, 0.5, "op_totem", w=1.3, h=5.5, col=OP_BLUE, step=(0.0, -1.0))
+    st.totem(-3.0, 0.5, "op_totem", w=1.3, h=5.5, col=bg, step=(0.0, -1.0))
     return zc
+
+
+def title(key, place):
+    return f"{sign_kit.name(key)} {place}"
 
 
 # key, frame, builder, title in the game, canopy rectangles to cut (u0, u1, v0, v1), zone rectangle
 SITES = (
-    ("eni_tresa", ENI_TRESA, eni_tresa, "Ene Tresa", [(-0.4, 9.0, -6.9, 0.4), (10.6, 20.0, -6.9, 0.4)], (-1, 21, -7.5, 1)),
-    ("eni_manno", ENI_MANNO, eni_manno, "Ene Manno", [(-0.4, 23.8, -0.2, 11.8)], (-1, 24.5, -1, 12.5)),
-    ("migrol_manno", MIGROL, migrol, "Migrul Manno", [(-0.4, 33.9, -10.3, 0.4)], (-1, 34.5, -10.5, 1.5)),
-    ("socar_caslano", SOCAR_C, socar_caslano, "SOKAR Caslano", [(-0.4, 17.6, -7.5, 0.4)], (-1, 18.5, -8, 1.5)),
-    ("ip_caslano", IP_C, ip_caslano, "Euro Servici Caslano", [(-0.4, 20.8, -7.4, 0.4)], (-1, 21.5, -8, 1.5)),
+    ("eni_tresa", ENI_TRESA, eni_tresa, title("ene", "Tresa"), [(-0.4, 9.0, -6.9, 0.4), (10.6, 20.0, -6.9, 0.4)], (-1, 21, -7.5, 1)),
+    ("eni_manno", ENI_MANNO, eni_manno, title("ene", "Manno"), [(-0.4, 23.8, -0.2, 11.8)], (-1, 24.5, -1, 12.5)),
+    ("migrol_manno", MIGROL, migrol, title("migrul", "Manno"), [(-0.4, 33.9, -10.3, 0.4)], (-1, 34.5, -10.5, 1.5)),
+    ("socar_caslano", SOCAR_C, socar_caslano, title("sokar", "Caslano"), [(-0.4, 17.6, -7.5, 0.4)], (-1, 18.5, -8, 1.5)),
+    ("ip_caslano", IP_C, ip_caslano, title("sereno", "Caslano"), [(-0.4, 20.8, -7.4, 0.4)], (-1, 21.5, -8, 1.5)),
 )
 
 

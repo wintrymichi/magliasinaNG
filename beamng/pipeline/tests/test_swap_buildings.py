@@ -231,11 +231,17 @@ def test_new_houses_once(tmp_path, monkeypatch):
     """house_looks changes the houses a second time on a level that has it: the swap stops there."""
     import house_looks as hl
     monkeypatch.setattr(sb, "ZONE", "ti_9_9")
-    os.makedirs(os.path.join(tmp_path, "levels", sb.LEVEL_NAME, *hl.D.split("/")))
+    folder = os.path.join(tmp_path, "levels", sb.LEVEL_NAME, *hl.D.split("/"))
+    os.makedirs(folder)
+    with open(os.path.join(folder, "version.json"), "w") as f:
+        f.write('{"house_looks": %d}' % hl.VERSION)
     with pytest.raises(sb.SwapError):
         sb.house_looks(str(tmp_path))
 
 
 def test_all_lines_are_whole():
     rows = read_list.read(open(os.path.join(HERE, "..", "..", "swap", "all_lines.txt"), encoding="utf-8").read())
-    assert all(("house_looks" in r["steps"].split()) == (r["name"] != "malcantone") for r in rows)
+    for r in rows:
+        s = r["steps"].split()
+        assert ("house_looks" in s) == (r["name"] != "malcantone"), r["name"]
+        assert r["name"] == "malcantone" or s[-3:] == ["street_ground", "piazze", "stone_kerbs"] and "sign_names" in s, r["name"]

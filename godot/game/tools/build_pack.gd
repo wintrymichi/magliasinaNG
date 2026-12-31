@@ -79,6 +79,7 @@ func _run(out: String) -> int:
 
 	mat_defs = _json(src + "/materials.json")
 	_check_licences()
+	_pavement()
 	if errors.is_empty():
 		_materials()
 		_meshes()
@@ -158,10 +159,10 @@ func _check_licences() -> void:
 func _texture(rel: String, kind: String) -> Texture2D:
 	var normal := kind == "normal"
 	var how := "normal" if normal else ("orm" if kind == "orm" else "colour")
-	var key := (FileAccess.get_sha256(src + "/" + rel) + how + str(TEXTURES)).sha256_text()
+	var key := (FileAccess.get_sha256(_from(rel)) + how + str(TEXTURES)).sha256_text()
 	var file := "common/textures/%s.res" % key.left(24)
 	if _stale(file, key):
-		var img := Image.load_from_file(src + "/" + rel)
+		var img := Image.load_from_file(_from(rel))
 		if img == null:
 			errors.append("texture " + rel)
 			return null
@@ -184,6 +185,23 @@ func _materials() -> void:
 			many.append(n)
 	many.sort()
 	_table(many)
+
+
+## Where a picture is read from: the exported folder, or the game's own ones.
+func _from(rel: String) -> String:
+	return ProjectSettings.globalize_path(rel) if rel.begins_with("res://") else src + "/" + rel
+
+
+## Zones made before the map's step stone_kerbs have the road's asphalt on their pavements: they get the one the step gives.
+func _pavement() -> void:
+	var d: Dictionary = mat_defs.get("mp_sidewalk", {})
+	if not d.get("albedo") or _stem(d.albedo) != "asphalt_albedo":
+		return
+	for k: String in SETS:
+		d[k] = "res://textures/walk_%s.png" % k
+	d.color = [1, 1, 1, 1]
+	d.roughness = 1.0
+	d.uv_scale = [4.0 / 6.0, 4.0 / 6.0]
 
 
 func _alone(n: String) -> void:
@@ -295,13 +313,13 @@ func _find_place(d: Dictionary, k: String) -> int:
 
 ## A picture as one layer: compressed as the whole array has to be, and of its size.
 func _layer(rel: String, s: String, i: int) -> void:
-	var key := (FileAccess.get_sha256(src + "/" + rel) + s + str(TEXTURES)).sha256_text()
+	var key := (FileAccess.get_sha256(_from(rel)) + s + str(TEXTURES)).sha256_text()
 	var file := "common/textures/layer_%s_%s_%d_%s.res" % [layers_id, s, i, key.left(16)]
 	var had: String = layer_files.get_or_add(s, {}).get_or_add(i, file)
 	if had != file:
 		errors.append("%s: two pictures for layer %d of %s" % [rel, i, s])
 	elif not now.has(file) and _stale(file, key):
-		var img := Image.load_from_file(src + "/" + rel)
+		var img := Image.load_from_file(_from(rel))
 		if img == null:
 			errors.append("texture " + rel)
 			return
@@ -870,6 +888,41 @@ func _lights(list: Array) -> PackedFloat32Array:
 	return out
 
 
+const FLAT_M := 0.5             # a road piece no higher over the ground than this throws no shadow one sees
+var _heights := {}             # tile -> its samples
+
+
+## No vertex of a mesh is more than FLAT_M over the ground; beyond the zone's ground: not known, so no.
+func _lies_flat(file: String, mi: MeshInstance3D) -> bool:
+	const V := 257
+	var tile := file.get_file()
+	var at := Vector2i(int(tile.get_slice("_", 0)), int(tile.get_slice("_", 1)))
+	var scale := float(manifest.max_height) / 65535.0
+	for s in mi.mesh.get_surface_count():
+		for v: Vector3 in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+			var p := mi.transform * v
+			var x := p.x / float(manifest.square)
+			var y := -p.z / float(manifest.square)
+			var t := at + Vector2i(floori(x / (V - 1)), floori(y / (V - 1)))
+			var k := "%d_%d" % [t.x, t.y]
+			if not _heights.has(k):
+				_heights[k] = _terrain_raw(k)
+			var raw: PackedByteArray = _heights[k]
+			if raw.is_empty():
+				return false
+			x -= (t.x - at.x) * (V - 1)
+			y -= (t.y - at.y) * (V - 1)
+			var i := mini(int(x), V - 2)
+			var j := mini(int(y), V - 2)
+			var fx := x - i
+			var fy := y - j
+			var h := lerpf(lerpf(raw.decode_u16((j * V + i) * 2), raw.decode_u16((j * V + i + 1) * 2), fx),
+					lerpf(raw.decode_u16(((j + 1) * V + i) * 2), raw.decode_u16(((j + 1) * V + i + 1) * 2), fx), fy)
+			if p.y > float(manifest.z0) + h * scale + FLAT_M:
+				return false
+	return true
+
+
 func _tile_scene(file: String, objects: Array, instances: Array, lights: Array) -> void:
 	var root := Node3D.new()
 	if not lights.is_empty():
@@ -885,6 +938,8 @@ func _tile_scene(file: String, objects: Array, instances: Array, lights: Array) 
 			if o.group in NO_SHADOW:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_level(mi, ends, i)
+			if str(o.group).begins_with("roads/") and _lies_flat(file, mi):
+				mi.set_meta("flat", true)
 			if i == 0:
 				mi.set_meta("id", o.id)
 				mi.set_meta("editable", o.get("editable", false))

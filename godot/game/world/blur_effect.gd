@@ -2,15 +2,15 @@ class_name BlurEffect
 extends CompositorEffect
 ## Runs motion_blur.glsl on the finished picture of the world, before exposure and glow. Film fills the car's place.
 
-const HALF := Vector3(1.15, 0.95, 2.45)
-const FRAME_BYTES := 64 * 3 + 32
+const FRAME_BYTES := 64 * 3 + 32 + 64
 
 var shutter := 0.008                     ## seconds
 var longest := 0.03                      ## parts of the picture's height
 var frame_s := 0.016
 const LEAP := 12.0                       ## m in one frame: the camera was put somewhere else, no blur
 var leap := LEAP
-var half := HALF
+var half := Vector3.ONE
+var wheels := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])      ## middle in the box, radius
 var car := Transform3D.IDENTITY          ## middle of the drawn car
 var _rd: RenderingDevice
 var _shader: RID
@@ -75,6 +75,7 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	f.append_array(ReflectionEffect._matrix(Projection(car.affine_inverse() * cam)))
 	f.append_array(ReflectionEffect._matrix((then as Projection) * Projection(cam)))
 	f.append_array([half.x, half.y, half.z, minf(shutter / frame_s, 1.0), longest, 0.0, 0.0, 0.0])
+	f.append_array(wheels)
 	var bytes := f.to_byte_array()
 	_rd.buffer_update(_frame, 0, bytes.size(), bytes)
 	var size := b.get_internal_size()
