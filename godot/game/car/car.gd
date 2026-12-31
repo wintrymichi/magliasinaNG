@@ -353,7 +353,7 @@ func _tell_blows() -> void:
 	if dv.length() < 0.2 and dw.length() < 0.2 or _last_v == Vector3.ZERO:
 		return
 	var all := 0.0
-	for o: Object in touch:
+	for o: Variant in touch:                      # may be freed meanwhile
 		all += touch[o][0]
 	var points: Array[Vector3] = []
 	_given = 0.0
