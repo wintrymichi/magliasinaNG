@@ -15,13 +15,20 @@ For the next round of the Ticino zones (one set for BeamNG and Godot). The code 
   after ...` and the worst three in the log. Everything else of the swap stays.
 - Time of the two on four workers: 2 to 8 minutes a zone, steep ones longest.
 - Lines: every `ti_` line of `beamng/swap/all_lines.txt` ends with `,house_looks,low_tubes,clean_ground`; the Malcantone line has none (michi keeps its look). `beamng/swap/list.txt` is
-  not changed: copy the whole lines when the round starts. A zone built whole after the merge has the step already and needs a line without it.
+  not changed: copy the whole lines when the round starts. A zone built whole after the merge has the three steps already and
+  needs a line without them (`house_looks` stops the swap there).
 - `finish_guard.STEPS`, `zone_steps.ZONE_ONLY` and `build_level.FINISH` know the three steps, so a full build runs them too (without the measure).
 - After the swap: slices of **all** zones and the base (`ticino_all.yml`): the base holds the materials and the far houses' colours (`farbld.py`).
 - Then the Godot packages: `godot/export/zones.txt` with `from: ticino-completo` and `all`, `far`.
-- Tried the way the workflow does it on ti_1_7 (v39 zone, whole line, `level_check` without a fault, slice, Godot package): the step took 25 s; in Lugano 74 s.
-  Pictures of the village: 6-11 % more draw calls in the same views (4330 to 4812, 5100 to 5400, 5125 to 5433), the new road lines included.
+- All three steps together, final versions, on ti_1_5 (Biasca, zone of the swap of 31.12 with the road lines): `level_check` without a fault, ground over asphalt
+  4,167 -> 0, earth roads 4,272 -> 0, rails 16,850 -> 0, roofs 1,417 -> 153, spikes 287 -> 78, wall feet in the air 9,925 -> 10,021 m. The slice and the Godot
+  package came out right (licences, collision, things counted). `house_looks` alone takes 1 minute there and about 4 in Lugano.
+- An earlier version of the steps ran with the whole line of the list on ti_1_7 (v39 zone), as the workflow does.
+- Draw calls in the Godot game, same views, old against new: Lugano (Breganzona) 3-7 % more, with the parts made in Blender.
+- Tests: 1,490 of the pipeline passed on this branch.
 - Not looked at yet: BeamNG itself, FPS.
+- Branches not merged yet that touch the same files (31.12): `claude/project-thread-25yvvw` (conflict only in docs/lezioni/ticino.md) and
+  `claude/project-thread-uq9opg` (also in `beamng/swap/all_lines.txt`: keep its steps and put the three at the end of the line).
 
 ## The ground, zone by zone (31.12.2026)
 

@@ -251,3 +251,6 @@
 - 2026-12-31: a workflow of its own for the rebuilt zones (`godot_rebuild.yml`, second drafts of zones and slices) was written and taken out again the same
   night: michi wants no double versions. The houses go through `swap_buildings.yml`, the ground through `ticino_all.yml`, the export reads what those leave.
 - The asset numbers of `ticino-zones-swap` change with every swap: a list noted before a run gives 404 after it. Ask `region_plan.py --assets ZONE` right before a download.
+- A folder with only one zone whose spawn points are all placeholders (`_mid`, `_pura`, `_magliaso`: ti_1_7) never starts: `zone_index.gd` hides those names, and
+  the game waits for ever. For a test picture add a zone with a named spawn, or take the filter out for the run.
+- `buried.py` counts road under road too. Where it still shows something after `clean_ground`, look before calling it ground.
