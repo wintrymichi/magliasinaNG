@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cftfhlls0hamh"
+path="res://.godot/imported/picture_back.glsl-206e3af756d0de77ce9e81a097d0387c.res"
+
+[deps]
+
+source_file="res://shaders/picture_back.glsl"
+dest_files=["res://.godot/imported/picture_back.glsl-206e3af756d0de77ce9e81a097d0387c.res"]
+
+[params]
+

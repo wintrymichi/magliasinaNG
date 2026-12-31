@@ -102,6 +102,7 @@ func _emitter(soft: bool, n: int) -> GPUParticles3D:
 	q.size = Vector2.ONE
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/dust.gdshader")
+	m.render_priority = CarShade.SMOKE_BEFORE
 	m.set_shader_parameter("soft", soft)
 	q.material = m
 	p.draw_pass_1 = q

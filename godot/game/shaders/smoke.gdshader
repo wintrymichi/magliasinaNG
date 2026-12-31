@@ -5,6 +5,11 @@ render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specul
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 global uniform sampler2D surface_noise : filter_linear_mipmap, repeat_enable;     // see daylight.gd
 
+// Seen from the camera, smoke behind the car's middle is drawn before its windows and smoke nearer than that after them (two passes with
+// two priorities): see-through things do not hide each other by depth.
+uniform vec3 car_at;
+uniform float nearer = 1.0;            // 1: this pass has the puffs nearer than the car, -1: the others
+
 varying float seed;
 varying float age;
 varying vec2 turn;
@@ -18,6 +23,9 @@ void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(1, 0, 0, 0), vec4(0, 1, 0, 0), vec4(0, 0, 1, 0), MODEL_MATRIX[3]);
 	VERTEX = (inverse(mat3(VIEW_MATRIX)) * vec3(VERTEX.xy, 0.0)) * s;
 	NORMAL = vec3(0, 1, 0);
+	float puff = (VIEW_MATRIX * MODEL_MATRIX[3]).z;
+	float car = (VIEW_MATRIX * vec4(car_at, 1.0)).z;
+	if ((puff >= car ? 1.0 : -1.0) != nearer) VERTEX = vec3(0.0);
 }
 
 void fragment() {
