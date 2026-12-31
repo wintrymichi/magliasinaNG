@@ -101,6 +101,18 @@ wet={
 "type": "float",
 "value": 0.0
 }
+surface_tex={
+"type": "sampler2DArray",
+"value": ""
+}
+weather_tex={
+"type": "sampler2D",
+"value": ""
+}
+surface_on={
+"type": "float",
+"value": 0.0
+}
 wave_clock={
 "type": "float",
 "value": 0.0

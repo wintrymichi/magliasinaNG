@@ -189,6 +189,8 @@ func _on_graphics(key: String) -> void:
 	match key:
 		"view":
 			world.set_view([6, 8, 10][Graphics.get_option(key)])
+		"relief":
+			Surfaces.apply()
 		"detail", "grass":
 			world.set_detail([0.0, 0.5, 1.0][Graphics.get_option("grass")], [0.6, 1.0, 1.6][Graphics.get_option("detail")])
 		"ao", "reflections":

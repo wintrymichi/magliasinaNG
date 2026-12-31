@@ -51,6 +51,7 @@ var gentle := false                      ## load_now takes no more of a frame th
 var _near_all := 0                       # pieces load_now waits for
 var _near_m := 0.0
 var _longest := 0                        # ms, of the frames of load_now
+var _told := {}                         # zone -> its materials that have a kind of surface (Surfaces)
 var _shaders := {}                      # zone -> {parameter: value} of its terrain
 var _kept: Array[Shader] = []
 var _far_materials := {}                # kind -> material
@@ -75,6 +76,7 @@ func _ready() -> void:
 		s.get_rid()
 		s.get_shader_uniform_list()
 	TreeLibrary.setup()
+	Surfaces.setup()
 	for m: ShaderMaterial in TreeLibrary.shaders():
 		m.shader.get_rid()
 		m.shader.get_shader_uniform_list()
@@ -323,6 +325,7 @@ func _files(j: Dictionary) -> PackedStringArray:
 					var m := index.path(j.zone, "materials/%s.res" % str(l.material).validate_filename())
 					if not m in out:
 						out.append(m)
+				out.append_array(Surfaces.files(index.path(j.zone, "").trim_suffix("/")))
 			return out
 		"ground":
 			return [index.path(j.zone, "terrain/%d_%d.res" % [j.at.x, j.at.y])]
@@ -691,17 +694,28 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	tint.resize(32)
 	rep.resize(32)
 	rough.resize(32)
+	var kinds := PackedInt32Array()
+	kinds.resize(32)
+	kinds.fill(-1)
 	for i in mini(m.layers.size(), 32):
 		var mat: ShaderMaterial = res[files.find(
 				index.path(zone, "materials/%s.res" % str(m.layers[i].material).validate_filename()))]
 		tint[i] = mat.get_shader_parameter("tint")
+		kinds[i] = Surfaces.kind_of(str(m.layers[i].material))
 		rough[i] = mat.get_shader_parameter("roughness_k")
 		# a whole number of repeats in a tile: no seam and no global coordinate
 		rep[i] = roundf(384.0 / float(m.layers[i].get("world_m", 6.0)))
+	# the other materials of the zone are the same objects that its houses and roads use: told here once, kept as long as the zone's look
+	var others: Array = []
+	for f in Surfaces.files(index.path(zone, "").trim_suffix("/")):
+		var mat: ShaderMaterial = res[files.find(f)]
+		mat.set_shader_parameter("surface", Surfaces.kind_of(f.get_file().get_basename()))
+		others.append(mat)
+	_told[zone] = others
 	var arr := Texture2DArray.new()
 	arr.create_from_images((res[1] as TerrainLayers).images)
 	_shaders[zone] = {"albedo": arr, "layer_tint": tint,
-			"layer_repeat": rep, "layer_rough": rough}
+			"layer_repeat": rep, "layer_rough": rough, "layer_kind": kinds}
 
 
 func _step_for(t: Vector2i) -> int:

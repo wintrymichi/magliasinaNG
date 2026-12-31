@@ -67,6 +67,8 @@ The CC0 textures are cut to our sizes and brought to our colours by `shared/asse
 CC0 asks for no credit: we give it anyway. Allowed licences: CC0, CC BY, OFL (fonts), MIT, public domain.
 Shop signs and posters carry the map's parody names, not real brands.
 
+The relief and weathering of the surfaces (`godot/game/textures/`) are drawn by our own Rust tool, `godot/texgen`: no foreign picture is in them.
+
 ## Data of the map
 
 The map is free for non-commercial use under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The full list is in
