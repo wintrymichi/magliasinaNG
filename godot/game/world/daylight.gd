@@ -15,6 +15,7 @@ const SUN_POWER := 11.0                  ## irradiance above the air: the sun at
 const EYE_OPEN := 1.45                    ## the most and the least that auto exposure makes of the light
 const EYE_CLOSED := 0.8
 const FILL := 0.24                       ## of the sun's light on level ground that lit things give back to the shadows
+const DUSK_LIFT := 3.6                    ## how much light the shade gets with a low sun and in the blue hour
 const DAY_EXPOSURE := 0.64               ## asphalt of 0.12 in the sun is a middle grey, 130 to 145 of 255
 const WIND := Vector2(6.5, 2.5)
 
@@ -270,10 +271,15 @@ func _apply_hour() -> void:
 	# blue than red and 1/16 of the sun's light. Not under a closed sky, whose light is white, and not by night
 	var fill := smoothstep(0.0, 0.25, s.y) * (1.0 - closed)
 	var given := tone.lerp(Color.WHITE, 0.4) * (top * dim * maxf(dir.y, 0.0) * FILL)
-	env.ambient_light_sky_contribution = 1.0 - 0.7 * fill
+	# with a low sun, and in the blue hour, a dark road has only the sky, and was nearly black: what the eye makes of the shade then
+	var low := smoothstep(0.55, 0.15, s.y) * smoothstep(-0.36, -0.14, s.y)
+	var lift := (Vector3(0.20, 0.19, 0.19) * smoothstep(-0.06, 0.20, s.y) + Vector3(0.060, 0.066, 0.085) * smoothstep(-0.36, -0.10, s.y)) * DUSK_LIFT
+	var of_things := maxf(0.7 * fill, 0.3 * low)
+	env.ambient_light_sky_contribution = 1.0 - of_things
 	sky_mat.set_shader_parameter("clear", fill)
-	env.ambient_light_color = Color(given.r, given.g, given.b).linear_to_srgb()
-	env.tonemap_agx_contrast = lerpf(1.25, 1.18, fill)
+	var light_of_things := (Vector3(given.r, given.g, given.b) * 0.7 * fill + lift * 0.3 * low) / maxf(of_things, 0.001)
+	env.ambient_light_color = Color(light_of_things.x, light_of_things.y, light_of_things.z).linear_to_srgb()
+	env.tonemap_agx_contrast = lerpf(lerpf(1.25, 1.18, fill), 1.10, low)
 	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE, 0.80, closed), 1.9, smoothstep(0.25, -0.05, s.y)), 1.9, night)
 	env.fog_density = 0.000045 * haze
 	if _attributes:
