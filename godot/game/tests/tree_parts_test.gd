@@ -57,7 +57,8 @@ func _ready() -> void:
 		var ok: bool = mine >= all and mine < all + 14000 and p.thick[4] > 0.03 and box.size.distance_to(m.get_aabb().size) < 0.3
 		fails += 0 if ok else 1
 		print("%s %-34s %.1f m, logs %d, boughs %d, triangles %d of %d, trunk %.2f m at 1 m, %.0f ms; %s" % ["ok  " if ok else "FAIL", path.get_file(), p.tall, p.logs.size(), p.boughs.size(), mine, all, p.thick[4], ms, names])
-	print("slowest %.0f ms" % slow)
+	print("%d models, slowest %.0f ms" % [files.size(), slow])
+	fails += 1 if files.is_empty() else 0
 	print("FAILED: %d" % fails if fails else "all passed")
 	get_tree().quit(1 if fails else 0)
 
