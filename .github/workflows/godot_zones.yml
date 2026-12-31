@@ -30,7 +30,7 @@ jobs:
         run: |
           t=$(sed -n 's/^to: *\([^ #]*\).*/\1/p' godot/export/zones.txt); t=${t:-godot-ticino}
           case "$t" in godot-ticino*) echo "TAG=$t" >> "$GITHUB_ENV";; *) echo "::error::to: $t is not a draft of the Godot packages"; exit 1;; esac
-      - run: pip install --quiet pytest numpy pillow scipy && python -m pytest -q godot/export/tests shared shapely
+      - run: pip install --quiet pytest numpy pillow scipy pyproj shapely==2.1.2 && python -m pytest -q godot/export/tests shared
       - name: The draft release
         run: |
           set -euo pipefail
@@ -102,7 +102,7 @@ jobs:
       - name: Room on the disk, tools
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
-          pip install --quiet numpy pillow scipy pyproj shapely
+          pip install --quiet numpy pillow scipy pyproj
           curl -sSfL --retry 5 -o godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
           unzip -q godot.zip -d "$RUNNER_TEMP" && rm godot.zip
           mv "$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64" "$RUNNER_TEMP/godot"
