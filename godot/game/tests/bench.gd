@@ -142,7 +142,8 @@ func _pictures(g: Game, cam: Camera3D) -> void:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s_%03d.png" % [Game.option("out"), Game.option("tag", "road"), i])
-	print("pictures done")
+	print("pictures done; %d drawn nodes, room for the numbers of %d" % [g.world.find_children("*", "GeometryInstance3D", true, false).size(),
+			int(ProjectSettings.get_setting("rendering/limits/global_shader_variables/buffer_size")) / 16])
 	get_tree().quit()
 
 

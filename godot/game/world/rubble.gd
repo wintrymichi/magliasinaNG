@@ -75,11 +75,11 @@ static func _material(s: Shader, file: String, rough: float) -> ShaderMaterial:
 
 
 ## The plaster in the colour of a house.
-func tinted(c: Color) -> ShaderMaterial:
-	var k := c.to_html(false).substr(0, 1) + c.to_html(false).substr(2, 1) + c.to_html(false).substr(4, 1)
+func tinted(c: Color, k_light := 1.15) -> ShaderMaterial:
+	var k := c.to_html(false).substr(0, 1) + c.to_html(false).substr(2, 1) + c.to_html(false).substr(4, 1) + str(k_light)
 	if not _tints.has(k):
 		var m: ShaderMaterial = plaster.duplicate()
-		m.set_shader_parameter("tint", Color(minf(c.r * 1.15, 1.0), minf(c.g * 1.15, 1.0), minf(c.b * 1.15, 1.0)))
+		m.set_shader_parameter("tint", Color(c.r * k_light, c.g * k_light, c.b * k_light))
 		_tints[k] = m
 	return _tints[k]
 
@@ -271,7 +271,7 @@ func body(mesh: Mesh, shape: Shape3D, kg: float, at: Transform3D, v: Vector3) ->
 
 ## Lumps and bricks of a wall, from places in the hole. `along` is the car's speed; `size` half the hole's width and height.
 func wall(at: Vector3, side: Vector3, n: Vector3, size: Vector2, along: Vector3, colour: Color, lumps: int, bricks: int) -> void:
-	var skin := tinted(colour)
+	var skin := tinted(colour, 1.35)          # the picture of the plaster is darker than the walls of the houses
 	for i in lumps + bricks:
 		var d: Dictionary = _lumps.pick_random() if i < lumps else _bricks.pick_random()
 		var u := randf_range(-1.0, 1.0)

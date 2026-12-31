@@ -47,12 +47,15 @@ func _ray(a: Vector3, b: Vector3, mask := 1) -> Dictionary:
 func _find(what: String, nth: int) -> Dictionary:
 	var list := []
 	var home := g.car.global_position
-	for i in 200:
+	# by the clock: without a display 200 frames are over before the workers have read anything
+	var t0 := Time.get_ticks_msec()
+	var idle := 0
+	while idle < 20 and Time.get_ticks_msec() - t0 < 40000:
 		g.destruction._watch()
 		g.destruction._prepare()
 		await get_tree().physics_frame
-		if i > 20 and g.destruction._tasks.is_empty():
-			break
+		idle = idle + 1 if g.destruction._tasks.is_empty() and g.world._queue.is_empty() else 0
+	print("waited %d ms for the meshes near the car" % (Time.get_ticks_msec() - t0))
 	if what in ["house", "inner", "wall"]:
 		for t: Node3D in g.destruction._holders:
 			for h: MeshCut.Holder in g.destruction._holders[t]:
@@ -182,6 +185,7 @@ func _run(s: Dictionary, what: String) -> void:
 		g.damage.set_mode(CarDamage.OFF)
 	g.destruction.on = Game.option("breaking") != "0"
 	g.car.linear_velocity = dir * kmh / 3.6
+	g.car._last_v = g.car.linear_velocity          # setting off is no blow
 	for w in g.car.wheels:
 		w.spin = kmh / 3.6 / w.radius
 	g.destruction.stats.worst_ms = 0.0
