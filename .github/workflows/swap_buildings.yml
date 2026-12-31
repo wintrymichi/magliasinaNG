@@ -144,10 +144,13 @@ jobs:
         working-directory: beamng/pipeline
         run: python package.py "$N"
 
-      # the released zip with the changed files put in: the mod's Lua, the vehicle and the missions stay as released
+      # the released zip with the changed files put in: the vehicle, the missions and the rest of the mod's Lua stay as
+      # released; the care of the traffic's cars (newer than v3.7, the step radars copies it in a build) comes from here
       - name: Package the Malcantone
         if: matrix.level.name == 'malcantone'
         run: |
+          (cd beamng/mod && cp --parents lua/ge/extensions/magliaso/traffico.lua lua/ge/extensions/magliaso/THIRD_PARTY_traffico.txt \
+            lua/vehicle/extensions/magliaso/ruote.lua scripts/magliaso_traffico/modScript.lua "$MAGLIASO_BEAMNG_USER/")
           python beamng/swap/rezip.py "$MAGLIASO_BEAMNG_USER" "$RUNNER_TEMP/marker" "$RUNNER_TEMP"/zip/*.zip
           mv "$RUNNER_TEMP"/zip/*.zip "$MAGLIASO_ROOT/dist/"
 

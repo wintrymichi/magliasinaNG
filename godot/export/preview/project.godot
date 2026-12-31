@@ -1,0 +1,13 @@
+; A bare viewer of an exported package, for the exporter's own pictures and checks. The game is in godot/game/.
+config_version=5
+
+[application]
+
+config/name="Package preview"
+run/main_scene="res://preview.tscn"
+config/features=PackedStringArray("4.8", "Forward Plus")
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900

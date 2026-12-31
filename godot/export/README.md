@@ -1,0 +1,33 @@
+# Exporter: the BeamNG level as a package for the Godot game
+
+Reads the released zips, unpacked (nothing is built again), and writes the folder `godot/FORMAT.md` describes. Python with numpy and Pillow (scipy for the check).
+
+```
+python shared/assets/fetch.py --release cc0
+python shared/assets/make.py free --cc0 cc0
+python godot/export/export_zone.py --src zone --src base --assets free --name magliaso --tiles 21:23,9:11 --out pkg/magliaso
+python godot/export/check_package.py pkg/magliaso --src zone --src base
+python shared/assets/check.py pkg/magliaso
+python -m pytest godot/export/tests
+```
+
+- `--src` may be given several times: the base (`ticino_base_1.zip`) and one or more zones. A file is taken from the first that has it, so a
+  package may cross the border of two zones (Magliaso needs `ti_0_0` and `ti_0_m1`).
+- Run it again into the same folder: only what changed is made and written. Without `--name` and `--tiles` it takes those of the package that is there.
+- `--tiles` is all of the package's tiles; one left out is removed.
+
+| File | What |
+|---|---|
+| `axes.py` | the one place where BeamNG's axes and quaternions become Godot's |
+| `shapes.py` | `.cdae` to levels and surfaces; `tdm.py` writes and reads the mesh file |
+| `materials.py` | materials and the licence gate: what `shared/asset_map.json` does not clear goes out as a flat colour or not at all |
+| `../../shared/` | the names (`ids`) and the hashes of the sources (`manifest`), one level made of links when there are several `--src` |
+| `testcube.py` | the asymmetric box with letters: axes, winding, texture v, rotations |
+| `check_package.py` | terrain, seams, counts, names, and the drawing against the collision cells |
+| `preview/` | a bare Godot viewer for pictures of a package (not the game) |
+
+- `free` holds the free textures and meshes `shared/asset_map.json` names. They take the place of the game's under the same ID; the meshes are
+  called `free.<name>`. Verge grass (`shared.ids.is_cover`) goes out as instances of the group `cover`, without `ids`.
+- `origins.json` says for each picture and mesh which file of the level or of the free assets it comes from; `shared/assets/check.py` reads it.
+
+What does not go out is counted in the manifest's `skipped`; the textures held back are in `withheld`.

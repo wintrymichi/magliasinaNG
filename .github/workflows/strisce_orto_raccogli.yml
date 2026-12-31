@@ -1,0 +1,42 @@
+# Commits the readings that a run of strisce_orto.yml has finished, without waiting for a level that hangs.
+# Started by beamng/verifica/strisce/raccogli.txt: the number of the run.
+name: strisce orto raccogli
+
+on:
+  push:
+    branches:
+      - claude/project-thread-ha1xn7
+    paths:
+      - beamng/verifica/strisce/raccogli.txt
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  commit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - id: r
+        run: echo "run=$(grep -oE '^[0-9]+' beamng/verifica/strisce/raccogli.txt | tail -1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/new
+          pattern: orto_*
+          merge-multiple: true
+          run-id: ${{ steps.r.outputs.run }}
+          github-token: ${{ github.token }}
+      - run: |
+          D=beamng/dati/strisce_orto
+          for f in "$RUNNER_TEMP"/new/orto_*.json.gz; do
+            gzip -t "$f"
+            b=$(basename "$f"); cp "$f" "$D/${b#orto_}"
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add $D
+          git commit -m "Road paint of the finished levels of run ${{ steps.r.outputs.run }} [skip ci]" || exit 0
+          git pull -q --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"

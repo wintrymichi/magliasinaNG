@@ -1037,6 +1037,7 @@ FINISH = [
     ("wall_tops", "wall_tops", "wall_tops_step", {"report": True}),   # v3.6: straight tops for the roadside walls (walls.roadside_runs has them too)
     ("zebra_photo", "zebra_photo", "zebra_photo_step", {"report": True}),   # 2026-12-27: the pedestrian crossings as the aerial photo has them
     ("straight_lines", "straight_lines", "straight_lines_step", {"report": True}),   # v3.6: the painted lines as smooth curves on the finished asphalt
+    ("lines_orto", "lines_orto", "lines_orto_step", {"report": True}),   # 2026-12-30: lines, arrows, stop lines as the 10 cm aerial photo has them
     ("steep_skin", "steep_skin", "steep_skin_step", {"report": True}),   # v3.0: the steep banks round, not faceted
     ("steep_yards", "steep_skin", "steep_yards_step", {"report": True}),   # v3.1.1: no asphalt on the steep yard faces
     ("skin_grass", "steep_skin", "skin_grass_step", {"report": True}),   # v3.1.2: the meadow banks grass, not pale earth
@@ -1217,6 +1218,7 @@ FINISH = [
     ("trees_off_houses", "trees_off_houses", "trees_off_houses_step", {"report": True}),   # 2026-12-28: no tree in a house, no crown deep in one (after every step that builds houses)
     ("entrance_signs", "entrance_signs", "entrance_signs_step", {"report": True}),   # Ticino zones only: where each motorway entrance leads, on the roads before it and at the fork
     ("dirt_roads", "dirt_roads", "dirt_roads_step", {"report": True}),   # 2026-12-28: gravel and earth roads with wheel tracks, grass, leaves (on the finished level)
+    ("shared_edits", "shared_edits", "shared_edits_step", {"report": True}),   # 2026-12-30, Ticino zones only: the changes made in the Godot editor or the World Editor (shared/edits), after every step that places something
     ("zone_names", "zone_names", "zone_names_step", {"report": True}),   # Ticino zones only: what one zone drew itself named by its content
     ("textures_dds", "textures_dds", "textures_dds_step", {"report": True}),   # 2026-12-29, Malcantone only, ALWAYS the last: the level's PNG textures as DDS (no cooking in the first drive)
     # wheel_ramps (invisible ramps against tyre punctures) is NOT here: in the game as many tyres went flat with it as without

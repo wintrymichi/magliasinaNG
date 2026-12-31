@@ -3966,3 +3966,9 @@ michi: "poter trasportarti dove vuoi, non solo nei landmark". A click on the bar
   (`magliaso/traffico.lua`) took every car of the game's traffic list that is AI, and nothing there told another player's car
   apart: it could have been teleported on this PC. `othersCar` leaves them out. `map.reset` in a session is local (roads of this
   game only) and does not pause.
+
+### The mod's Lua and a swap of the Malcantone (2026-12-30)
+
+- `rezip.py` puts back only what a step changed: Lua that is newer than the stable zip does not come along by itself. "Package the Malcantone" in
+  swap_buildings.yml copies the four files of the traffic (the only ones of `beamng/mod/lua` and `scripts` that differ from v3.7). New Lua of the mod: add it there.
+- "[all base]" reads the small files of every zone: a zone built again in the meantime changes the base a little (two parking spots) before its slices are made.
