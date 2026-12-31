@@ -13,7 +13,6 @@ permissions:
   contents: write          # drafts can be read and written only with it
 env:
   TAG: godot-ticino
-  FROM: ticino-nightly
   GH_TOKEN: ${{ github.token }}
   GH_REPO: ${{ github.repository }}
   GODOT_SHA256: 282e94c68452b889e85f8ce42bc08ddc3bab8fce0633c567ddd4856c02e1942a
@@ -23,6 +22,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       zones: ${{ steps.zones.outputs.zones }}
+      from: ${{ steps.zones.outputs.from }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -58,8 +58,11 @@ jobs:
           import sys
           sys.path.insert(0, "beamng/ticino")
           import zipremote
-          names = [x for x in (r.split("#")[0].strip() for r in open("godot/export/zones.txt")) if x]
-          have = {m[1] for n in zipremote.assets("ticino-nightly") if (m := re.fullmatch(r"ticino_(ti_m?\d+_m?\d+)_\d+\.zip", n))}
+          rows = [x for x in (r.split("#")[0].strip() for r in open("godot/export/zones.txt")) if x]
+          tag = next((r[5:].strip() for r in rows if r.startswith("from:")), "ticino-nightly")
+          print("from=" + tag)
+          names = [r for r in rows if not r.startswith("from:")]
+          have = {m[1] for n in zipremote.assets(tag) if (m := re.fullmatch(r"ticino_(ti_m?\d+_m?\d+)_\d+\.zip", n))}
           want = [x for x in names if x != "game"]
           done = {n[:-len(".manifest.json")] for n in open("assets.txt").read().split() if n.endswith(".manifest.json")}
           every = ["far"] + sorted(have)
@@ -81,6 +84,7 @@ jobs:
         zone: ${{ fromJson(needs.plan.outputs.zones) }}
     env:
       ZONE: ${{ matrix.zone }}
+      FROM: ${{ needs.plan.outputs.from }}
     steps:
       - uses: actions/checkout@v4
         with:

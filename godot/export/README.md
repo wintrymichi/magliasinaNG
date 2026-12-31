@@ -23,6 +23,8 @@ On GitHub `.github/workflows/godot_zones.yml` does this, and the `.pck`, for the
 writes `zones.json` (tiles and size of every zone) and checks the joints between all the zones on the release.
 The job `game` puts the Windows game there as `TicinoDrive.zip` with `LEGGIMI.txt`; the line `game` alone in `zones.txt` makes only that; `rest` makes the zones that
 are not on the release yet. When `BUILDER` of `build_pack.gd` changes, everything on the draft is removed first: old packs do not open in the new game.
+The line `from: <release>` in `zones.txt` takes another source than `ticino-nightly`. `.github/workflows/godot_rebuild.yml` makes one: it runs finish
+steps on the finished zones of the pipeline, slices them and makes the base again, on the drafts `ticino-godot-zones` and `ticino-godot` (`rebuild.txt`).
 
 - `--src` may be given several times: the base (`ticino_base_1.zip`) and one or more zones. A file is taken from the first that has it, so a
   package may cross the border of two zones (Magliaso needs `ti_0_0` and `ti_0_m1`).

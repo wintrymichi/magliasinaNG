@@ -1,0 +1,2 @@
+# What godot_rebuild.yml makes when this file is pushed: the finish steps in order, then zones (or "all"), and "base" for the joined base.
+steps: house_looks low_tubes clean_ground
