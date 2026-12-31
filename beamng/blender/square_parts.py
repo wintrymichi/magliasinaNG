@@ -392,7 +392,7 @@ def arrays(name, fn, lod):
             else:
                 uv = np.clip(uv / 4 + .5, 0, 1)
         U[i * 4:i * 4 + 4] = b[:2] + uv * (b[2:] - b[:2])
-        shade = np.clip(a[i], .3, 1)[:, None] if cls not in ("water", "jet", "glass") else np.ones((4, 1))
+        shade = np.clip(a[i], .86 if leaf[i] else .3, 1)[:, None] if cls not in ("water", "jet", "glass") else np.ones((4, 1))
         C[i * 4:i * 4 + 4, :3] = np.array(tint) * shade
         if leaf[i] and cls in ("geranium", "camellia", "oleander"):
             c = q.reshape(-1, 3)[np.repeat(k, 4) == k[i]].mean(0)       # lit as one round bush, not as cards
@@ -482,9 +482,9 @@ def atlas():
     put(6, np.array([.25, .185, .13]) * (.8 + .22 * f)[..., None], f * 2, .97)
     yy, xx = np.mgrid[0:n, 0:n] / n
     put(7, (.86 + .14 * np.exp(-((xx - .5) ** 2 + (yy - .55) ** 2) * 9))[..., None] * np.ones(3), None, .12)
-    for i, args in ((8, ((30, 27), (74, 116, 46), 260, ((206, 32, 34), (222, 48, 52), (232, 92, 120)), 26, 24)),
-                    (9, ((40, 20), (48, 84, 40), 300, ((214, 40, 66), (236, 150, 170)), 11, 27)),
-                    (10, ((62, 11), (92, 122, 74), 330, ((238, 142, 166), (246, 196, 206)), 20, 20))):
+    for i, args in ((8, ((30, 27), (98, 146, 62), 260, ((206, 32, 34), (222, 48, 52), (232, 92, 120)), 26, 24)),
+                    (9, ((40, 20), (78, 124, 62), 300, ((214, 40, 66), (236, 150, 170)), 11, 27)),
+                    (10, ((62, 11), (122, 152, 98), 330, ((238, 142, 166), (246, 196, 206)), 20, 20))):
         im = np.asarray(leaf_cell(rng, n, *args), np.float32) / 255
         put(i, im[..., :3], None, .6, im[..., 3])
     c = np.empty((n, n, 3))

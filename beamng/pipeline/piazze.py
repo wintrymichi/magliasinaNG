@@ -35,7 +35,8 @@ D = "art/shapes/props/piazze"
 DATA = os.path.join(PROJECT, "dati", "piazze")
 OSM = os.path.join(PROJECT, "dati", "piazze_osm.json.gz")
 CELL = 0.5               # m, the squares of the height raster
-LIFT = 0.018             # m of the paving over what lies there (road overlays lie 4-20 mm over the asphalt: they go under it)
+LIFT = 0.024             # m of the paving over what lies there (road overlays lie 4-20 mm over the asphalt: they go under it)
+CLEAR = 0.018            # m, the least of it everywhere
 GRID = 2.0               # m, the triangles of the paving
 BAND = 0.5               # m, the granite along the edge and across: one row of slabs of the picture
 STRIPS = 6.5             # m between two strips
@@ -262,9 +263,15 @@ class Place:
         self.r = r = Raster(b)
         near = lev.near(b, 3.0)
         g = lev.ter.at(r.P[:, 0], r.P[:, 1])
-        floor = [T for k in FLOORS for _, T in near.get(k, ())]
+        floor = [T for k in (*FLOORS, "roads/markings") for _, T in near.get(k, ())]      # the wear of the asphalt lies on it as a shape
         top = heights(r.P, np.concatenate(floor), g, -0.6, 1.2) if floor else np.full(len(g), np.nan)
         self.top = np.fmax(top, g).reshape(r.h, r.w)
+        # the wide flat top of a wall is a floor too: the lid of an underground car park (Piazza del Sole)
+        if "walls" in near:
+            h = heights(r.P, np.concatenate([T for _, T in near["walls"]]), self.top.ravel(), -0.1, 0.4).reshape(r.h, r.w)
+            n = int(3.0 / CELL) | 1
+            lid = ndimage.binary_opening(ndimage.binary_closing(np.isfinite(h), np.ones((3, 3))), np.ones((n, n))) & np.isfinite(h)
+            self.top[lid] = np.maximum(self.top, np.nan_to_num(h, nan=-1e9))[lid]
         area = r.inside(poly)
         mine = [T for k, v in near.items() if not COMMON.match(k) for _, T in v]
         self.hand = 0.0
@@ -469,6 +476,27 @@ def pave(pl, mesh, style):
     return total
 
 
+def paved(pl, rounds=5):
+    """The paving of the square, laid again with its low places raised until nothing of the old ground looks through: its
+    faces are flat between their corners, the ground under them is not. Returns the mesh and the share still under."""
+    r = pl.r
+    k = r.inside(pl.free.buffer(-0.05)).ravel()
+    P, top = r.P[k], pl.top.ravel()[k]
+    for i in range(rounds):
+        mesh = Mesh()
+        pave(pl, mesh, pl.kind)
+        T = np.concatenate(mesh.P)[np.concatenate([t for q in mesh.T.values() for t in q])]
+        z = heights(P, T, top, -1.5, 1.5)
+        lack = np.nan_to_num(top + CLEAR - z)
+        if (lack > 0).mean() < 0.0005 or i == rounds - 1:
+            break
+        D = np.zeros(r.h * r.w)
+        D[k] = np.maximum(lack, 0)
+        n = int(2 * GRID / CELL) | 1
+        pl.floor = pl.floor + ndimage.uniform_filter(ndimage.maximum_filter(D.reshape(r.h, r.w), n), 3)
+    return mesh, round(float((lack > CLEAR).mean()), 4)
+
+
 def encode_paving(mesh, origin):
     """The compiled shape: the mesh, welded."""
     P, N, U = np.concatenate(mesh.P), np.concatenate(mesh.N), np.concatenate(mesh.U)
@@ -562,7 +590,7 @@ def furnish(pl):
     A = free.area
     big = max(pieces(free), key=lambda p: p.area)
     pts = osm.near("points", pl.poly.buffer(14))
-    has = lambda *k: [p for p, g in pts if g.get("amenity") in k or g.get("natural") in k or g.get("man_made") in k or g.get("tourism") in k]
+    has = lambda *k: [p for p, g in pts if g.get("amenity") in k or g.get("natural") in k or g.get("man_made") in k or g.get("tourism") in k or g.get("historic") in k]
     rnd = lambda *k: u01(pl.id, *k)
     modern = pl.kind == "lastre" and A > 1500
     middle = None
@@ -570,7 +598,11 @@ def furnish(pl):
     open_ = big.difference(pl.lanes)
     if pl.trees:
         open_ = open_.difference(shapely.union_all([Point(q).buffer(2.0) for q in pl.trees]))
-    if has("fountain") or any(pl.poly.buffer(6).contains(p) for p in has("drinking_water")):
+    old = [q for q in has("memorial", "monument", "artwork") if big.buffer(1).contains(q)]
+    if old:                                                     # a monument stands in the middle: room for it, no fountain
+        middle = (old[0].x, old[0].y)
+        pl.things.append((*middle, 2.4))
+    elif has("fountain") or any(pl.poly.buffer(6).contains(p) for p in has("drinking_water")):
         c = (has("fountain") or has("drinking_water"))[0]
         middle = (c.x, c.y)
         pl.things.append((c.x, c.y, 2.0))
@@ -613,6 +645,8 @@ def furnish(pl):
         o = np.array([x, y])
         rows, cols = (2, 4) if A > 700 else (2, 3) if A > 300 else (1, 3)
         done = []
+        if sum(t.room(*(o + m * (DOOR + 1.35 + j * 2.9) + d * ((k - (cols - 1) / 2) * 2.9)), 1.12, wall=DOOR - 0.6) for j in range(rows) for k in range(cols)) < 2:
+            continue                                                                # one umbrella alone is no café
         for j in range(rows):
             for k in range(cols):
                 c = o + m * (DOOR + 1.35 + j * 2.9) + d * ((k - (cols - 1) / 2) * 2.9)
@@ -667,13 +701,13 @@ def furnish(pl):
         for j in (-1, 1, 0, -2, 2):
             for i in (0, 1, -1, 2, -2, 3, -3):
                 p = c + e * (i * 9.0 + 4.5 * (j % 2)) + f * j * 8.0
-                if n < 10 and t.put("tree_pot_tub", *p, u01(*p) * math.tau, wall=2.0):
+                if n < 10 and t.put("tree_pot_tub", *p, u01(*p) * math.tau, 1.4, rad=1.1, wall=2.0):
                     n += 1
                     got.append(p)
                     for h in (0, 1):
                         a = u01(*p, "bench") * math.pi + h * math.pi
                         v = np.array([math.cos(a), math.sin(a)])
-                        t.put("bench_granite", *(p + v * 1.75), face(v))
+                        t.put("bench_granite", *(p + v * 2.15), face(v))
         want = min(want, 4)
     for x, y, m in [q for ring, ccw in rings for q in along(ring, 7.5, 3.4, ccw)]:
         if len(got) >= want:
@@ -699,6 +733,11 @@ def furnish(pl):
         if n < lights and all(math.hypot(x - q[0], y - q[1]) > 3 for q in pl.trees) and t.put("lamp", x, y, face(m)):
             t.lights.append((x, y, t.z(x, y) + 3.55))
             n += 1
+    if n < lights / 2 and A > 900:                                                  # a big one is dark in the middle
+        for x, y, m in along(big.exterior, 15.0, 6.5, big.exterior.is_ccw):
+            if n < lights and all(math.hypot(x - q[0], y - q[1]) > 11 for q in t.lights) and t.put("lamp", x, y, face(m)):
+                t.lights.append((x, y, t.z(x, y) + 3.55))
+                n += 1
     # --- bollards where a road runs along: gaps to drive in
     if pl.roads:
         R = shapely.union_all(pl.roads)
@@ -845,8 +884,7 @@ def piazze_step(root, report=None, only=None):
         pl.paved = pl.kind is not None
         if pl.paved:
             pl.level()
-            mesh = Mesh()
-            pave(pl, mesh, pl.kind)
+            mesh, row["under"] = paved(pl)
             o = np.array([round(c.x), round(c.y), 0.0])
             data, n = encode_paving(mesh, o)
             f = f"piazza_{ident}"
