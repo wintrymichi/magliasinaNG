@@ -7,8 +7,10 @@ var car: Car
 var fails := 0
 var which := 0
 var ground := "ASPHALT"
+## The gear at 80 km/h, 80-120 km/h (s) and the braking on gravel: least and most.
+const WANT_2 := [[4, 6, 2.0, 7.0, 4.0, 7.5], [3, 6, 0.9, 3.0, 4.0, 8.2], [4, 6, 2.0, 7.0, 4.0, 7.5]]
 ## By car: 0-100 km/h, 100-0 km/h, top speed, sideways grip: least and most.
-const WANT := [[6.5, 9.0, 33.0, 42.0, 190.0, 250.0, 8.5, 11.0], [4.6, 7.0, 31.0, 40.0, 230.0, 290.0, 9.0, 12.0],
+const WANT := [[6.5, 9.0, 33.0, 42.0, 190.0, 250.0, 8.5, 11.0], [2.8, 4.3, 29.0, 38.0, 370.0, 430.0, 10.0, 13.5],
 		[4.0, 6.0, 32.0, 41.0, 200.0, 260.0, 8.5, 11.5]]
 
 
@@ -111,6 +113,8 @@ func _run() -> void:
 	await _kickdown()
 	await _gravel()
 	await _wall()
+	if which == 1:
+		await _thousand()
 
 	root.get_node("Ground").free()
 	_ground(deg_to_rad(12))
@@ -140,18 +144,68 @@ func _slide() -> void:
 	_check("slip angle in a swerve (deg)", worst, 1.0, 25.0)
 
 
+## The strong car with its aids on: what a player without fine feet does must not throw it off the road.
+func _thousand() -> void:
+	await _new_car()
+	car.gas = 1.0
+	var t := 0
+	while car.speed < 200 / 3.6 and t < 3000:
+		await physics_frame
+		t += 1
+	_check("0-200 km/h (s)", t / 120.0, 5.0, 10.0)
+	while car.speed < 300 / 3.6 and t < 5000:
+		await physics_frame
+		t += 1
+		if car.position.z < -500:
+			car.shift(Vector3(0, 0, 500))
+	_check("0-300 km/h (s)", t / 120.0, 10.0, 22.0)
+	# a lane change on the motorway, flat out
+	var worst := 0.0
+	for i in 480:
+		car.steer = (0.5 if i < 50 else (-0.5 if i < 100 else 0.0))
+		await physics_frame
+		worst = maxf(worst, absf(rad_to_deg(car.angle)))
+		if car.position.length() > 500:
+			car.shift(-car.position * Vector3(1, 0, 1))
+	_check("slip angle, lane change at 300 km/h (deg)", worst, 0.0, 12.0)
+	car.gas = 0.0
+	car.brake = 1.0
+	worst = 0.0
+	while car.speed > 3.0:
+		await physics_frame
+		worst = maxf(worst, absf(rad_to_deg(car.angle)))
+		if car.position.length() > 500:
+			car.shift(-car.position * Vector3(1, 0, 1))
+	_check("slip angle, braking from there (deg)", worst, 0.0, 6.0)
+	# all the gas in the middle of bends, slow and fast
+	for kmh: float in [40.0, 80.0, 140.0]:
+		await _new_car()
+		for i in 120 * 9:
+			car.gas = clampf((kmh / 3.6 - car.speed) * 0.4, 0.0, 0.6)
+			car.steer = 0.0 if i < 120 * 6 else 0.7
+			await physics_frame
+			if car.position.length() > 500:
+				car.shift(-car.position * Vector3(1, 0, 1))
+		car.gas = 1.0
+		worst = 0.0
+		for i in 240:
+			await physics_frame
+			worst = maxf(worst, absf(rad_to_deg(car.angle)))
+		_check("slip angle, full gas in a bend at %d km/h" % kmh, worst, 0.0, 20.0)
+
+
 func _kickdown() -> void:
 	await _new_car()
 	for i in 120 * 24:
 		car.gas = clampf((80 / 3.6 - car.speed) * 0.4, 0.0, 0.5)
 		await physics_frame
-	_check("gear at a steady 80 km/h", car.engine.gear, 4, 6)
+	_check("gear at a steady 80 km/h", car.engine.gear, WANT_2[which][0], WANT_2[which][1])
 	car.gas = 1.0
 	var t := 0
 	while car.speed < 120 / 3.6 and t < 2400:
 		await physics_frame
 		t += 1
-	_check("80-120 km/h with the gas down (s)", t / 120.0, 2.0, 7.0)
+	_check("80-120 km/h with the gas down (s)", t / 120.0, WANT_2[which][2], WANT_2[which][3])
 
 
 func _gravel() -> void:
@@ -170,7 +224,7 @@ func _gravel() -> void:
 	var v0 := car.speed
 	while car.speed > 0.3:
 		await physics_frame
-	_check("braking on gravel (m/s2)", v0 * v0 / 2.0 / car.position.distance_to(at), 4.0, 7.5)
+	_check("braking on gravel (m/s2)", v0 * v0 / 2.0 / car.position.distance_to(at), WANT_2[which][4], WANT_2[which][5])
 	ground = "ASPHALT"
 
 

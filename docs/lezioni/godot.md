@@ -180,6 +180,10 @@
   enough, and drawing them in `ShaderWarmup` changed nothing: its small picture has other effects on, and the card's program
   depends on those and on what the mesh stores for each point. Now `CarDamage.draw_ahead` draws them, tiny, in the first
   20 pictures of the real scene, the cracks on the windscreen's own mesh: 0.18 s against 0.17 s for the later blows.
+- The Sportiva with 1000 hp (31.12.2026): the engine alone was easy to drive with the aids on, but its strong clutch stalled it at
+  once with a pedal, and holding the pedal back only made it swing between stalling and wheelspin. While a car pulls away with
+  gas the clutch now takes only what the engine gives at useful revs (`CarEngine.slipping`), measured by the car's speed: the
+  wheels' speed is wrong as soon as they spin. It helped the other two cars as well.
 - firing-order has a level control like a recorder's: do not make its volume follow the revs a second time.
 - Wikimedia Commons answers 429 after a few quick downloads: `fetch.py` waits 25 s between files and respects Retry-After.
 - Every loop file has 0.1 s of its end before its start, and Godot loops from there (`loop_offset`), away from the unsettled first
