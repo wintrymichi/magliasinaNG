@@ -563,6 +563,21 @@
 - In the cloud without `mesa-vulkan-drivers` Godot falls back to OpenGL without failing: black houses and no sky. Look for "Forward+" in the first lines.
 - Three `jump_test` at once with Vulkan in software need more than 15 GB with Magliaso and Airolo: one was killed for lack of memory. Two fit.
 
+### Roads like michi's target picture (31.12.2026)
+
+- The road was nearly white in the sun because of its material, not of the light: the picture of the asphalt has a mean of 0.24 linear, real asphalt
+  0.05-0.12. Agreed: this file's `TONES` own the carriageway (0.085), the pavements thread pavement 0.21, yards 0.165 and kerb 0.30, the graphics
+  thread corrects nothing for the road.
+- With the road dark, the light wear on it became brown clouds: every pale wear layer needs a tone of its own (blotch, age_old, variation, frayed).
+- Against the sun the asphalt stayed white at a flat angle: SPECULAR 0.2 instead of 0.4 for asphalt.
+- Chips in the paint are drawn as asphalt on the paint, not cut out: no discard, no second transparent layer, nothing to flicker. The threshold
+  softens as a pixel gets as wide as a chip (`marks_left`).
+- The picture of `mp_wear_edge` has no opacity in the Magliaso pack (3 pixels above 0 of 131,072), so 86,000 vertices were drawn for nothing. The
+  shader now draws that band itself; why the exporter loses the opacity is open.
+- Not told apart: an edge with a kerb and one without. The band lies on both; at a kerb it reads as dirt in the gutter, so it is kept narrow.
+- Nothing knows where wheels cross the paint: the wear goes by patches of the map.
+- `look.tscn` with two cameras 2 cm apart gives a cheap check for flicker (difference of the road's pixels, before and after).
+
 ## Grass and undergrowth (31.12.2026)
 
 - Cost at 2560x1440, Direct3D 12, RTX 4070, without -> with: Magliaso high 121 -> 114 fps, ultra 84 -> 78; Lugano high 120 -> 118, ultra 84 -> 82; in the middle of a dense wood

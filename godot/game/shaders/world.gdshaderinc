@@ -23,6 +23,7 @@ global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disab
 uniform vec3 glow : source_color = vec3(0.0);
 uniform vec2 uv_scale = vec2(1.0);
 uniform int surface = -1;              // the kind of detail.gdshaderinc, set by world/surfaces.gd; -1: none
+uniform bool slope_earth = false;      // steep parts are the side of a road and show earth
 
 // the player's choices: how far the verge grass goes, and where the detail levels change (InstanceChunk.apply)
 global uniform float grass;
@@ -96,7 +97,26 @@ void fragment() {
 		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		vec3 colour = ALBEDO;
 		float rough = ROUGHNESS;
-		surface_add(surface, place, length(VERTEX), n, colour, rough);
+#ifdef BLEND
+		if (surface == EDGE) {
+			float a;
+			edge_add(place, UV.x, length(VERTEX), n, colour, rough, a);
+			ALPHA = a;
+		}
+#else
+		if (surface == PAINT) {
+			paint_add(place, length(VERTEX), n, colour, rough);
+		} else {
+			if (slope_earth && n.y > 0.5) {
+				// the slope from the edge of the asphalt down to the ground wears the road's material
+				float lip = 1.0 - smoothstep(0.935, 0.965, n.y);
+				vec2 px = dFdx(place.xz), py = dFdy(place.xz);
+				colour = mix(colour, verge_colour(0.45 + 1.6 * cloud_at(place.xz, 2.0, px, py), 1.0), lip);
+			}
+			surface_add(surface, place, length(VERTEX), n, colour, rough);
+			if (surface == 0) SPECULAR = 0.2;          // asphalt: rough down into its pores, or it is white against the sun
+		}
+#endif
 		ALBEDO = colour;
 		ROUGHNESS = rough;
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
