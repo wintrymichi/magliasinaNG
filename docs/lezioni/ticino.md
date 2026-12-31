@@ -4073,3 +4073,6 @@ What went wrong on the way:
 - `level_check` of the new zone: two collision shapes of roads over 65,535 vertices (road_m3_+21_+03, +22_+03); `swap_buildings` and the slices split them.
 - Two slices of 86 failed at the upload (2026-12-31): GitHub had deleted the old zip, but its answer was cut ("unexpected end of JSON input"), so every new try got 404 and the job gave up
   with the zip missing from the draft. A 404 to a DELETE now counts as done. After such a failure the zone's slice must be made again before a base or a publish.
+- The same push started "ticino zone build": the merge before it had `[skip ci]`, but the push also held the merged branch's `zone_retry_stamp.txt`, and GitHub looks at the files of the
+  whole push and at the message of its LAST commit only. Without "[zone retry]" there it would have built all 87 zones over ticino-zones-v39; cancelled in its setup, nothing written.
+  Push a merge alone, with `[skip ci]` in its message, and the stamp in a second push. After a push with a merge look at every run it started.
