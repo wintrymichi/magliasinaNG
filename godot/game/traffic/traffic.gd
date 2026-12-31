@@ -228,9 +228,9 @@ func _buffer(cars: Array, halo: bool) -> PackedFloat32Array:
 		b[i + 11] = p.z
 		var kind: Dictionary = TrafficKinds.ALL[c.kind]
 		if halo:
-			b[i + 12] = kind.wide * 0.38
+			b[i + 12] = kind.wide * 0.35
 			b[i + 13] = kind.head
-			b[i + 14] = kind.long * 0.5
+			b[i + 14] = kind.long * 0.5 - 0.15            # the corners are round
 			b[i + 15] = kind.tail
 		else:
 			b[i + 12] = c.paint

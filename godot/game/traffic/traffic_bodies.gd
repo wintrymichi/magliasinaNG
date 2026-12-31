@@ -106,9 +106,10 @@ func _make(a: TrafficAgent) -> RigidBody3D:
 	b.set_meta("traffic", a)
 	var low := 0.28
 	var tall: float = k.high
-	if k.high < 2.0:
-		_box(b, Vector3(k.wide - 0.06, tall * 0.62 - low, k.long - 0.05), Vector3(0, (tall * 0.62 + low) / 2.0, 0))
-		_box(b, Vector3(k.wide - 0.4, tall * 0.38, k.long * 0.5), Vector3(0, tall * 0.81, k.long * 0.07))
+	if k.has("cabin"):
+		var belt := tall * (0.62 if tall < 2.0 else 0.5)
+		_box(b, Vector3(k.wide - 0.06, belt - low, k.long - 0.05), Vector3(0, (belt + low) / 2.0, 0))
+		_box(b, Vector3(k.wide - (0.4 if tall < 2.0 else 0.2), tall - belt, k.cabin[1] - k.cabin[0]), Vector3(0, (tall + belt) / 2.0, (k.cabin[0] + k.cabin[1]) / 2.0))
 	else:
 		_box(b, Vector3(k.wide - 0.06, tall - low, k.long - 0.05), Vector3(0, (tall + low) / 2.0, 0))
 	for x in [-1, 1]:
