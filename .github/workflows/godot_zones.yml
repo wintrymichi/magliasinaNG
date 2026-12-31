@@ -129,7 +129,9 @@ jobs:
           set -euo pipefail
           "$RUNNER_TEMP/godot" --headless --path godot/game --import > import.log 2>&1 || { tail -50 import.log; exit 1; }
           mkdir -p w/out
-          "$RUNNER_TEMP/godot" --headless --path godot/game --script res://tools/build_pack.gd -- "$PWD/w/pkg/$ZONE" "$PWD/w/out" --textures-apart
+          "$RUNNER_TEMP/godot" --headless --path godot/game --script res://tools/build_pack.gd -- "$PWD/w/pkg/$ZONE" "$PWD/w/out" --textures-apart 2>&1 | tee pack.log
+          # Godot goes on after a script that does not compile, and may still write a pack
+          if grep -E "SCRIPT ERROR|Failed to load script" pack.log; then echo "::error::build_pack.gd had script errors"; exit 1; fi
           cp "w/pkg/$ZONE/manifest.json" "w/out/$ZONE.manifest.json"
           if [ -d w/out/textures ]; then (cd w/out && zip -q -0 -r "${ZONE}_textures.zip" textures && rm -r textures); fi
           ls -l w/out
