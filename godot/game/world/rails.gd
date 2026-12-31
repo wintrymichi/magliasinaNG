@@ -231,7 +231,7 @@ func _bent(p: Piece) -> ArrayMesh:
 			nr[i] = Vector3(m.x - slope * m.z, m.y, m.z + slope * m.x).normalized()
 		a[Mesh.ARRAY_VERTEX] = v
 		a[Mesh.ARRAY_NORMAL] = nr
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, MeshFile.flags(a))
 		out.surface_set_material(s, p.mesh.surface_get_material(s))
 	return out
 

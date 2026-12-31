@@ -61,9 +61,25 @@ static func kind_of(material: String) -> int:
 static func files(zone_folder: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	for f in ResourceLoader.list_directory(zone_folder + "/materials"):
-		if not f.begins_with("ter_") and (kind_of(f.get_basename()) >= 0 or TONES.has(_plain(f.get_basename()))):
+		if f == "table.res" or not f.begins_with("ter_") and (kind_of(f.get_basename()) >= 0 or TONES.has(_plain(f.get_basename()))):
 			out.append(zone_folder + "/materials/" + f)
 	return out
+
+
+## The table of materials of a zone's packs from BUILDER 15 on (materials/table.res): the kind of surface and the tone of every row.
+static func fill(table: ImageTexture) -> void:
+	var names: PackedStringArray = table.get_meta("names")
+	var nums: PackedFloat32Array = table.get_meta("numbers")
+	for i in names.size():
+		nums[i * 20 + 11] = kind_of(names[i])
+		var plain := _plain(names[i])
+		if TONES.has(plain):
+			var t: Vector3 = TONES[plain]
+			nums[i * 20] = t.x
+			nums[i * 20 + 1] = t.y
+			nums[i * 20 + 2] = t.z
+		nums[i * 20 + 7] = 1.0 if plain == "mp_road_asphalt" else 0.0        # slope_earth
+	table.update(Image.create_from_data(5, names.size(), false, Image.FORMAT_RGBAF, nums.to_byte_array()))
 
 
 ## Before anything reads the material. It may come by twice, so nothing here builds on what the material has.
@@ -83,7 +99,7 @@ static func renew(mat: ShaderMaterial, material: String) -> void:
 	mat.set_shader_parameter("roughness_k", 1.0)
 	mat.set_shader_parameter("has_normal", true)
 	mat.set_shader_parameter("has_orm", true)
-	mat.set_shader_parameter("uv_scale", Vector2.ONE * 4.0 / 3.0)       # there a repeat is 4 m, here 3 m
+	mat.set_shader_parameter("uv_scale", Vector2.ONE * 4.0 / 6.0)       # there a repeat is 4 m, here 6 m
 
 
 ## On the main thread, before the first zone is loaded.

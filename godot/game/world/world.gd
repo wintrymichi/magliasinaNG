@@ -73,6 +73,7 @@ var _far_materials := {}                # kind -> material
 var trees: TreeField
 var grass: GrassField
 var levels := Levels.new()
+var casters := Casters.new()
 var _last_focus := Vector3.INF
 var _last_cell := Vector2i(1 << 30, 0)
 var stats := {"added": 0, "worst_add_ms": 0.0, "worst_kind": ""}
@@ -378,6 +379,7 @@ func _process(_dt: float) -> void:
 	if gentle or budget_ms <= ADD_BUDGET_MS:
 		_meshes_left = MESHES_STANDING if not gentle and _stands() else MESHES_A_FRAME
 	_meshes_left -= levels.step(self, _meshes_left)
+	casters.step(self)
 	_add_ready(minf(budget_ms, ADD_BUDGET_MS) if gentle else budget_ms)
 	took = [t1 - t0, t2 - t1, t3 - t2, Time.get_ticks_usec() - t3]
 
@@ -707,6 +709,7 @@ func _work(j: Dictionary) -> void:
 						c.build(true)
 					if c is GeometryInstance3D:
 						InstanceChunk.apply(c)
+				node.set_meta("casters", Casters.sort_out(node.get_children()))
 				node.set_meta("levels", Levels.sort_out(node.get_children(), j.here))
 				for c in node.get_children():
 					if c is MeshInstance3D and c.mesh:      # it gets its mesh in _grow
@@ -789,6 +792,9 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	for i in mini(m.layers.size(), 32):
 		var mat: ShaderMaterial = res[files.find(
 				index.path(zone, "materials/%s.res" % str(m.layers[i].material).validate_filename()))]
+		if mat == null:
+			rep[i] = 64.0
+			continue
 		Surfaces.renew(mat, str(m.layers[i].material))
 		tint[i] = mat.get_shader_parameter("tint")
 		verge[i] = float(Surfaces.VERGES.get(str(m.layers[i].material), 0.0))
@@ -800,7 +806,13 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	# the other materials of the zone are the same objects that its houses and roads use: told here once, kept as long as the zone's look
 	var others: Array = []
 	for f in Surfaces.files(index.path(zone, "").trim_suffix("/")):
+		if res[files.find(f)] is ImageTexture:
+			Surfaces.fill(res[files.find(f)])
+			others.append(res[files.find(f)])
+			continue
 		var mat: ShaderMaterial = res[files.find(f)]
+		if mat == null:
+			continue                       # its pictures are not installed: grey, but the map goes on loading
 		mat.set_shader_parameter("surface", Surfaces.kind_of(f.get_file().get_basename()))
 		Surfaces.renew(mat, f.get_file().get_basename())
 		others.append(mat)

@@ -98,7 +98,7 @@ float layer_patch(int l) {
 void fragment() {
 	ivec2 sq = clamp(ivec2(floor(smp)), ivec2(0), ivec2(255));
 	int here = int(texelFetch(layers, sq + 1, 0).r * 255.0 + 0.5);
-	if (here == 255 || both && fade_grain(FRAGCOORD.xy) < tile_fade(rel, view_m)) discard;
+	if (here == 255 || both && fade_far(fade_patch(place), FRAGCOORD.xy) < tile_fade(rel, view_m)) discard;
 	vec2 uv = vec2(smp.x, 256.0 - smp.y) / 256.0;
 	vec2 dx = dFdx(uv), dy = dFdy(uv);
 	// the four squares round the point, blended between their middles

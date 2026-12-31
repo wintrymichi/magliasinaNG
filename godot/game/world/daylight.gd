@@ -15,7 +15,7 @@ const SUN_POWER := 11.0                  ## irradiance above the air: the sun at
 const EYE_OPEN := 1.45                    ## the most and the least that auto exposure makes of the light
 const EYE_CLOSED := 0.8
 const FILL := 0.24                       ## of the sun's light on level ground that lit things give back to the shadows
-const DAY_EXPOSURE := 0.57               ## asphalt of 0.12 in the sun is a middle grey, 115 to 135 of 255
+const DAY_EXPOSURE := 0.57               ## asphalt of 0.12 in the sun is a middle grey, 125 to 140 of 255
 const WIND := Vector2(6.5, 2.5)
 
 var hour := 16.5:                        ## local summer time, 0-24
@@ -315,11 +315,11 @@ func _apply_shadows(q: int) -> void:
 			RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == 0 else \
 			DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = [150.0, 300.0, 500.0, 800.0][q]
+	sun.directional_shadow_max_distance = [150.0, 300.0, 500.0, 650.0][q]
 	sun.directional_shadow_blend_splits = q >= 2
-	sun.directional_shadow_split_1 = [0.12, 0.05, 0.035, 0.025][q]
-	sun.directional_shadow_split_2 = [0.3, 0.15, 0.12, 0.09][q]
-	sun.directional_shadow_split_3 = [0.5, 0.4, 0.35, 0.32][q]
+	sun.directional_shadow_split_1 = [0.12, 0.05, 0.035, 0.031][q]
+	sun.directional_shadow_split_2 = [0.3, 0.15, 0.12, 0.11][q]
+	sun.directional_shadow_split_3 = [0.5, 0.4, 0.35, 0.36][q]
 
 
 ## The screen space effects of the engine. Traced reflections switch its own off: both would change the same picture.

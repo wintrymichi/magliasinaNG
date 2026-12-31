@@ -118,3 +118,18 @@ What is drawn beyond the real tiles. A cell `i_j` of level k covers `2^k x 2^k` 
 height 0 of its first tile. A level is split into the next finer one that exists while it is near (`world/far_view.gd`).
 Level 0 gives way to the real terrain within 10 tiles, to the real woods within 4 and the real houses within 6. A cell
 may be in several packages (the first one mounted is used) or all in one package without `tiles`.
+
+## The packs (`tools/build_pack.gd`, from BUILDER 15)
+
+A mesh has one surface for each way of drawing (opaque, cut out, see-through, paint; one- or two-sided) and not for each material. Shader:
+`shaders/world_<alpha>_many[_2s].gdshader`.
+
+- `materials/table.res`: an `ImageTexture` with a row of 5 RGBA pixels for each material. Meta `names`: the material of each row; meta `numbers`: the
+  same numbers, 20 a row: linear tint and alpha; roughness, metallic, cutoff, earth on the slopes (0, from the game); places of albedo, normal, orm, kind of surface (-1, the game fills it
+  in); uv scale x, y, uses vertex colours, -; linear glow, -.
+- A place: -1 no picture, `n` layer n of the 1024 array, `1000 + n` of the 2048 array, 2000 the picture in the surface's own material.
+- `CUSTOM0` of a vertex (RGBA8): low and high byte of its row.
+- Meta `parts` of an `ArrayMesh`: for each surface `[row, first index, number of indices, ...]`, one material after the other; empty for a surface with a
+  material by itself (`free_*`, `tc_*`, `ter_*`, water), which is as it was.
+- `res://common/arrays/<id>_<set>.ctexarray`: the arrays all zones share, in the texture packs. Which picture is which layer is in
+  `godot/game/tools/layers.json` (`export/layer_list.py`); `<id>` is its hash, so packs of two lists can lie side by side.
