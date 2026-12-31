@@ -3,13 +3,14 @@ extends Node
 ##   godot --fixed-fps 60 --path godot/game res://tests/destruction_test.tscn -- --packages=<f> --spawn=magliaso_paese \
 ##       --what=house [--kmh=60] [--nth=0] [--angle=0] [--out=<folder>] [--mute=1]
 ## --what: house, inner (on through the house), rail, tree, light, electric, sign, hedge, or a part of a mesh's name.
-## --room=20: only where that many metres behind it are free. --film=1 saves every second frame. --real=1 without --fixed-fps measures frame times.
+## --twice=5: a second blow at the 5th place after it. --room=20: only where that many metres behind it are free. --film=1 saves every second frame. --real=1 without --fixed-fps measures frame times.
 
 var g: Game
 var fails := 0
 var cam := Camera3D.new()
 var out := Game.option("out")
 var _n := 0
+var second := false
 
 
 func _ready() -> void:
@@ -35,6 +36,17 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	await _run(spot, what)
+	if Game.option("twice") != "":
+		# the second blow of the session, at another place
+		g.car.linear_velocity = Vector3.ZERO
+		g.damage.repair()
+		second = true
+		spot = await _find(what, int(Game.option("nth", "0")) + int(Game.option("twice")))
+		if spot.is_empty():
+			fails += 1
+			printerr("FAIL no second place")
+		else:
+			await _run(spot, what)
 	print("FAILED: %d" % fails if fails else "all passed")
 	get_tree().quit(1 if fails else 0)
 
@@ -174,7 +186,7 @@ func _run(s: Dictionary, what: String) -> void:
 	var real := Game.option("real") != ""
 	if real:
 		out = ""
-		for i in 2:
+		for i in 0 if second or Game.option("twice") != "" else 2:
 			g.destruction.on = false
 			await _frames("standing, destruction off", 3.0)
 			g.destruction.on = true
@@ -194,7 +206,7 @@ func _run(s: Dictionary, what: String) -> void:
 	var tell := func() -> void:
 		if g.car.hit > said[0] + 0.5 and g.car.hit_on:
 			said[0] = g.car.hit
-			print("   touches %s %s, %.1f m/s, at %.1f m" % [g.car.hit_on.get_meta("stuff", g.car.hit_on.get_meta_list()), g.car.hit_on.get_meta("e").chunk.mesh.resource_path.get_file() if g.car.hit_on.has_meta("e") else "", g.car.hit, (g.car.global_position - s.from).dot(dir)])
+			said.append("   touches %s %s, %.1f m/s, at %.1f m" % [g.car.hit_on.get_meta("stuff", g.car.hit_on.get_meta_list()), g.car.hit_on.get_meta("e").chunk.mesh.resource_path.get_file() if g.car.hit_on.has_meta("e") else "", g.car.hit, (g.car.global_position - s.from).dot(dir)])
 	get_tree().physics_frame.connect(tell)
 	if Game.option("trace") != "":
 		var k := [0]
@@ -207,6 +219,7 @@ func _run(s: Dictionary, what: String) -> void:
 					for b in p.bend:
 						deep = maxf(deep, absf(b))
 				print("  %.1f m, speed %s, force %.0f kN, bent %.2f, up %.2f, turn %s" % [(c.global_position - s.from).dot(dir), (c.linear_velocity).snapped(Vector3.ONE * 0.1), g.destruction.rails.held / 1000.0, deep, c.global_basis.y.y, c.angular_velocity.snapped(Vector3.ONE * 0.1)]))
+	# printed at the end: writing to a busy disk holds the picture for up to 60 ms
 	var film := Game.option("film") != ""
 	var t0 := Time.get_ticks_usec()
 	var frames: Array[float] = []
@@ -235,6 +248,9 @@ func _run(s: Dictionary, what: String) -> void:
 		await get_tree().process_frame
 	await _shot("9_near")
 	frames.sort()
+	get_tree().physics_frame.disconnect(tell)
+	for l: String in said.slice(1):
+		print(l)
 	var d := g.destruction
 	print("%s at %.0f km/h: broke %s; car now %.1f m/s, %.1f m on, height %.2f, upright %.2f; hit %.1f" % [what, kmh, solid, g.car.linear_velocity.length(),
 			(g.car.global_position - s.from).dot(dir), g.car.global_position.y - ground, g.car.global_basis.y.y, said[0]])
@@ -257,6 +273,14 @@ func _frames(what: String, secs: float) -> void:
 		var t1 := Time.get_ticks_usec()
 		f.append((t1 - t0) / 1000.0)
 		t0 = t1
+	var late := []
+	var sum := 0.0
+	for x in f:
+		sum += x
+		if x > 25.0:
+			late.append("%.0f at %.2f s" % [x, sum / 1000.0])
+	if late:
+		print("   long ones, ms: ", ", ".join(late))
 	f.sort()
 	var all := 0.0
 	for x in f:
