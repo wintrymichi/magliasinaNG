@@ -20,11 +20,16 @@ const PARTS := {
 }
 const LAMPS := ["headlight_l", "headlight_r", "taillight_l", "taillight_r"]
 const PANES := ["windscreen", "rear_window", "window_fl", "window_fr", "window_rl", "window_rr"]
-const LAMP_BLOW := 3.0
+const LAMP_BLOW := 3.0                 ## the glass goes
+const LAMP_OFF := 8.0                  ## the whole lamp falls out
+const GLASS := ["lens", "tail_lens", "clear"]
+const LIGHT := ["lamp_front", "lamp_rear", "beam", "amber"]
 const PANE_CRACK := 3.5                ## the windscreen first cracks; the others are gone at once
 const PANE_BLOW := 7.0
 const REACH := 0.95                    ## metres from the blow at which a part feels a third of it
-const LEAST := 1.2                     ## slower blows leave no mark
+const LEAST := 1.8                     ## slower blows leave no mark
+const ONE_CRASH := 40                  ## steps: blows that follow each other closer than this are one crash
+const LONG_CRASH := 120               ## but a wall that is scraped along for a kilometre is many
 const PIECES := 12
 
 var car: Car
@@ -39,12 +44,15 @@ var _bent := []                        ## [source material, the bent one]
 var _pieces: Array[RigidBody3D] = []
 var _ahead: Array[GeometryInstance3D] = []
 var _drawn := 0
+var _last_blow := -1000
+var _crash_from := -1000
 var _dark: ShaderMaterial               ## of a broken lamp
 var _steam: CPUParticles3D
 
 ## Made once and kept: a material that is new at the first blow is compiled then, and the picture stands still.
 static var _crack: StandardMaterial3D
 static var _shard: BoxMesh
+static var _none: StandardMaterial3D   ## of glass that is gone
 static var _puff: QuadMesh
 
 signal spoilt                          ## the first time the driving suffers
@@ -83,6 +91,9 @@ static func _make() -> void:
 	_crack.albedo_texture = t
 	_crack.uv1_triplanar = true
 	_crack.uv1_scale = Vector3.ONE * 2.0
+	_none = StandardMaterial3D.new()
+	_none.albedo_color = Color(0, 0, 0, 0)
+	_none.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	_shard = BoxMesh.new()
 	_shard.size = Vector3(0.012, 0.004, 0.015)
 	_shard.material = StandardMaterial3D.new()
@@ -131,6 +142,14 @@ func draw_ahead() -> void:
 				pane.mesh = mi.mesh
 				pane.material_override = _crack
 				out.append(pane)
+	if _parts.has("headlight_l"):
+		for mi: Node in [_parts.headlight_l.node] + _parts.headlight_l.node.find_children("*", "MeshInstance3D", true, false):
+			if mi is MeshInstance3D and mi.mesh:
+				for m: Material in [_none, _dark]:
+					var lamp := MeshInstance3D.new()
+					lamp.mesh = mi.mesh
+					lamp.material_override = m
+					out.append(lamp)
 	for n in out:
 		n.scale = Vector3.ONE * 0.001
 		n.extra_cull_margin = 1000.0           # also when the camera looks elsewhere
@@ -149,13 +168,18 @@ func bind() -> void:
 	if _parts:
 		repair()
 	_parts.clear()
+	cage.wheels.clear()
+	for i: int in [0, 2]:
+		var w := car.wheels[i]
+		cage.wheels.append(Vector3(w.hub.z, w.radius, absf(w.hub.x) - 0.12))
 	var done := {}                     # source material -> bent one
 	for m: Array in _bent:
 		done[m[0]] = m[1]
 	for mi: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
 		if mi.mesh == null or body.wheels.any(func(w: Node3D) -> bool: return w == mi or w.is_ancestor_of(mi)):
 			continue
-		CarCage.set_place(mi, _in_car(mi))
+		# glass and lamps do not bend: they go along as a whole, break and fall out
+		CarCage.set_place(mi, _in_car(mi), 0.0 if _part_of(mi, LAMPS + PANES) else (0.6 if mi.name in ["interior", "steering_wheel"] else 1.0))
 		if mi.material_override is StandardMaterial3D:
 			mi.material_override = _bend(mi.material_override, done)
 		elif mi.material_override == null:
@@ -166,17 +190,27 @@ func bind() -> void:
 	for k: String in PARTS.keys() + LAMPS + PANES:
 		var n := body.find_child(k, true, false) as Node3D
 		if n:
-			_parts[k] = {"node": n, "home": n.transform, "parent": n.get_parent(), "mid": _box(n).get_center(), "wear": 0.0,
-					"open": 0.0, "turn": 0.0, "loose": false}
+			_parts[k] = {"node": n, "home": n.transform, "parent": n.get_parent(), "mid": _box(n).get_center(), "box": _box(n), "wear": 0.0,
+					"open": 0.0, "turn": 0.0, "loose": false, "off": false, "most": 1.0, "lean": 0.0, "sag": 0.0}
 	if is_inside_tree():
 		draw_ahead()
 
 
 func _bend(from: StandardMaterial3D, done: Dictionary) -> Material:
 	if not done.has(from):
-		done[from] = cage.bend(from, "paint" in from.resource_name.to_lower() or from == body._mats.get("paint"))
+		var painted: bool = "paint" in from.resource_name.to_lower() or from == body._mats.get("paint")
+		# where a part is gone or a door hangs open, metal and floor are seen from the inside too
+		done[from] = cage.bend(from, painted, painted or from.resource_name == "under")
 		_bent.append([from, done[from]])
 	return done[from]
+
+
+func _part_of(n: Node, names: Array) -> bool:
+	while n != body and n != null:
+		if String(n.name) in names:
+			return true
+		n = n.get_parent()
+	return false
 
 
 ## Where a node lies in the car's axes, with all doors shut.
@@ -211,20 +245,34 @@ func _on_blow(a: Vector3, b: Vector3, change: Vector3) -> void:
 		if v < 5.0:
 			return                         # the underside on a hump
 		v *= 0.4
-	cage.push(a, b, way, clampf((v - LEAST) * 0.034, 0.01, 0.5))
+	var step := Engine.get_physics_frames()
+	var fresh := step - _last_blow > ONE_CRASH or step - _crash_from > LONG_CRASH
+	_last_blow = step
+	if fresh:
+		_crash_from = step
+	cage.push(a, b, way, clampf((v - LEAST) * 0.036, 0.0, 0.5), fresh)
 	# what collides gets shorter with it, so that the next wall is not met half a metre too early
 	car.crush(maxf(cage.at(Vector3(0, 0.55, -1.95)).z, 0.0) * 0.8, maxf(-cage.at(Vector3(0, 0.55, 1.95)).z, 0.0) * 0.8)
 	var mid := (a + b) / 2.0
 	for k: String in _parts:
 		var p: Dictionary = _parts[k]
-		if broken.has(k):
+		if p.off or broken.has(k) and k not in LAMPS:
 			continue
 		var near := Geometry3D.get_closest_point_to_segment(p.mid, a, b)
 		var d: float = near.distance_to(p.mid) / REACH
-		p.wear += v * exp(-d * d)
+		if fresh:
+			p.wear *= 0.3                  # what came before counts, but ten light knocks do not take a lid off
+		var worth := v * exp(-d * d)
+		if k.begins_with("door"):
+			# a lock gives way when the door itself is hit, not when the nose is
+			worth *= lerpf(0.3, 1.0, smoothstep(0.4, 0.8, absf(way.x))) if signf(near.x) == signf(p.mid.x) else 0.0
+		p.wear += worth
 		if k in LAMPS:
-			if p.wear > LAMP_BLOW:
+			if p.wear > LAMP_BLOW and not broken.has(k):
 				_break_lamp(k)
+			if p.wear > LAMP_OFF:
+				_tear_off(k, change)
+				continue
 		elif k in PANES:
 			if p.wear > PANE_BLOW or p.wear > PANE_CRACK and k != "windscreen":
 				_break_pane(k)
@@ -235,13 +283,42 @@ func _on_blow(a: Vector3, b: Vector3, change: Vector3) -> void:
 		elif p.wear > PARTS[k][0] and not p.loose:
 			p.loose = true
 			p.turn = 2.0
+			if k.begins_with("door"):          # no two hang alike
+				p.turn = randf_range(0.6, 1.8)
+				p.most = randf_range(0.2, 0.85)
+				p.lean = randf_range(-0.5, 0.4)
+				p.sag = randf_range(0.02, 0.07)
+		if k in LAMPS or k in PANES:
+			p.node.position = p.home.origin + _along(p)
 	if mode == FULL:
 		_spoil(mid, v)
 
 
+## How far a lamp or pane that does not bend goes along: as far as the metal round it that is pushed most, or it would stand out.
+func _along(p: Dictionary) -> Vector3:
+	var out := Vector3.ZERO
+	for x in 3:
+		for z in 3:
+			var d := cage.at(p.box.position + p.box.size * Vector3(x * 0.5, 0.5, z * 0.5))
+			if d.length_squared() > out.length_squared():
+				out = d
+	return out
+
+
 func _break_lamp(k: String) -> void:
 	broken[k] = true
-	_dress(_parts[k].node, _dark)
+	var p: Dictionary = _parts[k]
+	p.was = []
+	for mi: Node in [p.node] + p.node.find_children("*", "MeshInstance3D", true, false):
+		if mi is MeshInstance3D and mi.mesh:
+			for i in mi.mesh.get_surface_count():
+				var from: Material = mi.mesh.surface_get_material(i)
+				var what := from.resource_name if from else ""
+				if what in GLASS or what in LIGHT:
+					p.was.append([mi, i, mi.get_surface_override_material(i)])
+					mi.set_surface_override_material(i, _none if what in GLASS else _dark)
+	if p.was.is_empty():
+		_dress(p.node, _dark)              # a model whose lamps are one piece
 	_shards(_parts[k].mid, 14)
 
 
@@ -272,16 +349,19 @@ func _undress(n: Node) -> void:
 func _tear_off(k: String, change: Vector3) -> void:
 	broken[k] = true
 	var p: Dictionary = _parts[k]
+	p.off = true
 	var n: Node3D = p.node
+	if k in LAMPS:
+		n.position = p.home.origin + _along(p)      # from where it is pushed to, not from where it was
 	var box := _box(n)
 	var size := box.size.max(Vector3.ONE * 0.05) * 0.9
 	var rb := RigidBody3D.new()
-	rb.mass = PARTS[k][4]
+	rb.mass = PARTS[k][4] if PARTS.has(k) else 1.5
 	rb.collision_layer = Car.LOOSE
 	rb.collision_mask = Car.GROUND | Car.LOOSE | Car.FIXED
 	rb.angular_damp = 0.8
 	rb.linear_damp = 0.15
-	rb.set_meta("stuff", "plastic" if k.begins_with("bumper") or k.begins_with("mirror") else "metal")
+	rb.set_meta("stuff", "plastic" if k.begins_with("bumper") or k.begins_with("mirror") or k in LAMPS else "metal")
 	var cs := CollisionShape3D.new()
 	cs.shape = BoxShape3D.new()
 	cs.shape.size = size
@@ -290,6 +370,7 @@ func _tear_off(k: String, change: Vector3) -> void:
 	rb.add_collision_exception_with(car)   # it would shoot out of the car's own box
 	rb.global_transform = body.global_transform * Transform3D(Basis.IDENTITY, box.get_center())
 	n.reparent(rb)
+	_let_be(p)
 	var arm := car.global_basis * (box.get_center() - car.center_of_mass)
 	rb.linear_velocity = car.linear_velocity + car.angular_velocity.cross(arm) - car.global_basis * change * 0.25 \
 			+ car.global_basis * Vector3(signf(box.get_center().x) * 1.2, 1.5, 0)
@@ -298,7 +379,26 @@ func _tear_off(k: String, change: Vector3) -> void:
 	if _pieces.size() > PIECES:
 		_pieces.pop_front().visible = false        # kept for the repair, only out of sight
 	if sound:
-		sound.shot(sound._any("hit_plastic" if k.begins_with("bumper") else "hit_metal"), box.get_center(), 0.6)
+		sound.shot(sound._any("hit_plastic" if k.begins_with("bumper") or k in LAMPS else "hit_metal"), box.get_center(), 0.6)
+
+
+## A part that is off keeps the shape it has.
+func _let_be(p: Dictionary) -> void:
+	var shape := cage.still()
+	var own := {}
+	p.mats = []
+	for mi: Node in [p.node] + p.node.find_children("*", "MeshInstance3D", true, false):
+		if mi is not MeshInstance3D or mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			var m: Material = mi.get_surface_override_material(i)
+			if m is not ShaderMaterial:
+				continue
+			if not own.has(m):
+				own[m] = m.duplicate()
+				own[m].set_shader_parameter("dmg_cage", shape)
+			p.mats.append([mi, i, m])
+			mi.set_surface_override_material(i, own[m])
 
 
 ## Steering, tyres and engine: always enough left to drive on slowly.
@@ -406,7 +506,7 @@ func _swing(dt: float) -> void:
 		var p: Dictionary = _parts[k]
 		if not p.loose or broken.has(k):
 			continue
-		var most: float = PARTS[k][3]
+		var most: float = PARTS[k][3] * p.most
 		var push := 0.0
 		var v := car.speed
 		if k == "bonnet":
@@ -415,7 +515,7 @@ func _swing(dt: float) -> void:
 			push = -5.0 * cos(p.open) - car.acc.y * 0.4 + car.acc.z * 0.5
 		elif k.begins_with("door"):
 			# it stays behind when the car turns or pulls away; the wind shuts it
-			push = car.acc.x * (0.8 if k.ends_with("l") else -0.8) + car.acc.z * p.open * 0.6 - v * absf(v) * 0.012 * p.open + 0.3
+			push = car.acc.x * (0.8 if k.ends_with("l") else -0.8) + car.acc.z * p.open * 0.6 - v * absf(v) * 0.012 * p.open + p.lean
 		else:
 			push = sin(Time.get_ticks_msec() * 0.03) * clampf(absf(v) * 2.0, 0.0, 40.0) + (0.10 - p.open) * 200.0
 		p.turn += (push - p.turn * 0.9) * dt
@@ -429,7 +529,7 @@ func _swing(dt: float) -> void:
 				_tear_off(k, Vector3(0, 0, -8))
 				continue
 		var n: Node3D = p.node
-		n.transform = p.home * Transform3D(Basis(PARTS[k][2].normalized(), p.open), Vector3.ZERO)
+		n.transform = p.home * Transform3D(Basis(PARTS[k][2].normalized(), p.open) * Basis(Vector3.RIGHT, p.sag * minf(p.open * 4.0, 1.0)), Vector3.ZERO)
 
 
 ## As new.
@@ -444,6 +544,18 @@ func repair() -> void:
 		n.transform = p.home
 		n.visible = true
 		_undress(n)
+		p.off = false
+		p.most = 1.0
+		p.lean = 0.0
+		p.sag = 0.0
+		for q: Array in p.get("mats", []):
+			if is_instance_valid(q[0]):
+				q[0].set_surface_override_material(q[1], q[2])
+		p.erase("mats")
+		for q: Array in p.get("was", []):
+			if is_instance_valid(q[0]):
+				q[0].set_surface_override_material(q[1], q[2])
+		p.erase("was")
 		p.wear = 0.0
 		p.open = 0.0
 		p.turn = 0.0
