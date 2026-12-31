@@ -636,13 +636,19 @@ def prices_image(st, w=512, h=1024, header=0.32):
     sign_kit.put(im, (0, 0, W, hh), st["brand"])
     rows = st["grades"]
     rh = (H - hh) / max(len(rows), 3)
-    fl, fp = _font(min(rh * 0.24, W * 0.065), bold=True), _font(min(rh * 0.5, W * 0.16), bold=True)
+
+    def fit(texts, size, room, bold):                 # the machine's font may be wider than the one it was tried with
+        f = _font(size, bold=bold)
+        return _font(size * min(1.0, room / max(d.textlength(t, font=f) for t in texts)), bold=bold)
+    fl = fit([GRADES[g][0] for g in rows], rh * 0.24, W * 0.34, True)
+    fs = fit([GRADES[g][1] for g in rows], rh * 0.16, W * 0.34, False)
+    fp = fit(["8.88"], rh * 0.5, W * 0.35, True)
     for i, g in enumerate(rows):
         y = hh + i * rh
         label, label2, col = GRADES[g]
         d.rectangle([W * 0.04, y + rh * 0.12, W * 0.18, y + rh * 0.88], fill=col)
         d.text((W * 0.22, y + rh * 0.32), label, font=fl, fill=(30, 30, 30), anchor="lm")
-        d.text((W * 0.22, y + rh * 0.66), label2, font=_font(rh * 0.16, bold=False), fill=(80, 80, 80), anchor="lm")
+        d.text((W * 0.22, y + rh * 0.66), label2, font=fs, fill=(80, 80, 80), anchor="lm")
         d.rectangle([W * 0.58, y + rh * 0.14, W * 0.97, y + rh * 0.86], fill=(20, 20, 22))
         d.text((W * 0.955, y + rh * 0.5), "%.2f" % st["prices"][g], font=fp, fill=(255, 70, 40), anchor="rm")
     return im.resize((w, h), Image.LANCZOS)
