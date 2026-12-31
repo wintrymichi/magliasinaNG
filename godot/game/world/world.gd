@@ -793,6 +793,10 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	# the other materials of the zone are the same objects that its houses and roads use: told here once, kept as long as the zone's look
 	var others: Array = []
 	for f in Surfaces.files(index.path(zone, "").trim_suffix("/")):
+		if res[files.find(f)] is ImageTexture:
+			Surfaces.fill(res[files.find(f)])
+			others.append(res[files.find(f)])
+			continue
 		var mat: ShaderMaterial = res[files.find(f)]
 		mat.set_shader_parameter("surface", Surfaces.kind_of(f.get_file().get_basename()))
 		Surfaces.renew(mat, f.get_file().get_basename())

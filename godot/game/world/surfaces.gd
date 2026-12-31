@@ -35,9 +35,18 @@ static func kind_of(material: String) -> int:
 static func files(zone_folder: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	for f in ResourceLoader.list_directory(zone_folder + "/materials"):
-		if not f.begins_with("ter_") and kind_of(f.get_basename()) >= 0:
+		if f == "table.res" or not f.begins_with("ter_") and kind_of(f.get_basename()) >= 0:
 			out.append(zone_folder + "/materials/" + f)
 	return out
+
+
+## The table of materials of a zone's packs from BUILDER 15 on (materials/table.res): the kind of surface of every row.
+static func fill(table: ImageTexture) -> void:
+	var names: PackedStringArray = table.get_meta("names")
+	var nums: PackedFloat32Array = table.get_meta("numbers")
+	for i in names.size():
+		nums[i * 20 + 11] = kind_of(names[i])
+	table.update(Image.create_from_data(5, names.size(), false, Image.FORMAT_RGBAF, nums.to_byte_array()))
 
 
 ## Zones packed before the step stone_kerbs of the map have the road's asphalt on their pavements: they get the one the step gives.
