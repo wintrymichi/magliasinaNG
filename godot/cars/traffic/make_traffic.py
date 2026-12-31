@@ -307,7 +307,7 @@ def wheel(m, x, y, z, r, w, level, double=False):
     if level == 2:
         band(ring(x - w, r), ring(x, r), TYRE, 5)
         C = ring(x, r) + [(x, y, z)]
-        m.mirrored(C, [(i, n, (i + 1) % n) for i in range(n)], TYRE, 6, hub)
+        m.mirrored(C, [(i, (i + 1) % n, n) for i in range(n)], TYRE, 6, hub)
         return
     band(ring(x - w, r * .97), ring(x - 0.02, r), TYRE, 5)
     band(ring(x - 0.02, r), ring(x, r * .93), TYRE, 5)
@@ -316,7 +316,7 @@ def wheel(m, x, y, z, r, w, level, double=False):
     band(ring(x - 0.004, rim), ring(x - 0.03, rim * .93), RIM, 6)
     # five double spokes, dark between them
     C = ring(x - 0.06, rim * .93) + [(x - 0.06, y, z)]
-    m.mirrored(C, [(i, n, (i + 1) % n) for i in range(n)], BLACK, 7, hub)
+    m.mirrored(C, [(i, (i + 1) % n, n) for i in range(n)], BLACK, 7, hub)
     if level == 0:
         for s in range(5):
             t = s * 2 * np.pi / 5
@@ -332,7 +332,7 @@ def wheel(m, x, y, z, r, w, level, double=False):
             m.mirrored(V, F, RIM, 8, hub)
     else:
         C = ring(x - 0.03, rim * .6) + [(x - 0.03, y, z)]
-        m.mirrored(C, [(i, n, (i + 1) % n) for i in range(n)], RIM, 7, hub)
+        m.mirrored(C, [(i, (i + 1) % n, n) for i in range(n)], RIM, 7, hub)
 
 
 def mirrors(m, x, y, z, size, level):
@@ -346,26 +346,27 @@ def mirrors(m, x, y, z, size, level):
 def dress(m, c, skin, level):
     """What is on the skin: lamps, grille, plates, gaps of the doors, handles, mirrors, wheels, dark wheel houses."""
     fine = level == 0
-    n = [(5, 2), (2, 1), (1, 1)][level]
+    n = [(5, 2), (4, 1), (3, 1)][level]
+    lift = [.006, .014, .03][level]                            # a coarse skin has corners that would come through
     for q in c.head:
-        patch(m, skin, q, 2, -1, HEAD, n)
+        patch(m, skin, q, 2, -1, HEAD, n, lift)
     if level < 2:
         if c.grille:
-            patch(m, skin, c.grille, 2, -1, BLACK, (6, 3) if fine else (2, 1), both=False)
+            patch(m, skin, c.grille, 2, -1, BLACK, (6, 3) if fine else (4, 1), lift, both=False)
         for q in c.vents:
-            patch(m, skin, q, 2, -1, BLACK, (6, 2) if fine else (2, 1), both=False)
+            patch(m, skin, q, 2, -1, BLACK, (6, 2) if fine else (4, 1), lift, both=False)
         y = c.plate[0]
-        patch(m, skin, [(-.26, y), (.26, y), (.26, y + .11), (-.26, y + .11)], 2, -1, PLATE, (4, 1), .012, False)
+        patch(m, skin, [(-.26, y), (.26, y), (.26, y + .11), (-.26, y + .11)], 2, -1, PLATE, (4, 1), lift + .008, False)
         y = c.plate[1]
-        patch(m, skin, [(-.26, y), (.26, y), (.26, y + .11), (-.26, y + .11)], 2, 1, PLATE, (4, 1), .012, False)
+        patch(m, skin, [(-.26, y), (.26, y), (.26, y + .11), (-.26, y + .11)], 2, 1, PLATE, (4, 1), lift + .008, False)
         for q in c.lights_side:                                # the lamps go round the corner
-            patch(m, skin, q[0], 0, 1, q[1], (3, 2) if fine else (1, 1))
+            patch(m, skin, q[0], 0, 1, q[1], (3, 2) if fine else (3, 1), lift)
     for q in c.tail:
-        patch(m, skin, q, 2, 1, TAIL, n)
+        patch(m, skin, q, 2, 1, TAIL, n, lift)
     for q in c.blink:                                          # quads at the front, then at the back
-        patch(m, skin, q[0], 2, q[1], RIGHT, (2, 1), .009)
+        patch(m, skin, q[0], 2, q[1], RIGHT, (2, 1), lift + .003)
     if level < 2 and c.rear_black:
-        patch(m, skin, c.rear_black, 2, 1, BLACK, (6, 2) if fine else (2, 1), both=False)
+        patch(m, skin, c.rear_black, 2, 1, BLACK, (6, 2) if fine else (4, 1), lift, both=False)
     if fine:
         for line in c.gaps:                                    # (z, y) points
             for (z0, y0), (z1, y1) in zip(line, line[1:]):

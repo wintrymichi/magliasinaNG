@@ -311,6 +311,10 @@
   screen is one step (0.1 s) old, and the bodies use the same old places.
 - Models: the first skin was wound the wrong way, and the picture showed the inside of the far side. Look at a picture before
   anything else is built on a model.
+- `_drive` went through a lane's list while cars that change lane left it: "Out of bounds get index", and the rest of the step was
+  lost. It showed only in `jump_test`, because the output of the other runs had been cut to their last lines. Always look for SCRIPT ERROR.
+- The clock check of `race_test --race=103` ("the clock and the steps agree") fails by 3 to 5 s also without the traffic (game branch at
+  91d6fa44, measured on the cloud): not from here, not looked into.
 - `--fixed-fps` in a test runs faster than the clock, so `stats.late` counts steps there that are in time in the game.
 - Pictures with the map take 1 to 4 minutes with the software renderer: nothing else beside it, `RenderingServer.render_loop_enabled = false`
   until the picture. Two at the same time passed the time limit and gave nothing.

@@ -48,7 +48,7 @@ func _run() -> void:
 		await _pictures()
 	if Game.option("hit") != "":
 		await _hits()
-	print("FAILED: %d" % fails if fails else "all passed")
+	printerr("FAILED: %d" % fails if fails else "all passed", " at ", Time.get_ticks_msec())
 	get_tree().quit(1 if fails else 0)
 
 
