@@ -155,7 +155,7 @@ func _run(s: Dictionary, what: String) -> void:
 		await get_tree().physics_frame
 		g.car.place(s.from + Vector3(0, 0.03, 0), atan2(-dir.x, -dir.z))
 		if i > 40 and g.world._near_queue.is_empty() and not g.world._jobs.values().any(func(j: Dictionary) -> bool: return j.kind in ["cell", "ground"]) \
-				and g.destruction._tasks.is_empty():
+				and g.destruction._tasks.is_empty() and TreeParts.idle():
 			break
 	g.solids._scan(s.at, s.at)
 	for i in 20:
@@ -297,6 +297,19 @@ func _state(from: Vector3, dir: Vector3) -> Dictionary:
 		for e: Dictionary in g.solids._tiles[t]:
 			for i: int in g.solids.broken.get(e.key, {}):
 				var p: Vector3 = t.position + e.chunk.position + NearSolids._xf(e.chunk, i).origin
-				if p.distance_to(from) < 60.0 and e.chunk.get_meta("hidden", {}).has(i):
+				if p.distance_to(from) < 60.0 and (e.chunk.get_meta("hidden", {}).has(i) \
+						or e.chunk.get("silent") and g.solids._row_of(e.chunk, i).is_empty()):
 					out.gone += 1
+		# the game's own trees: as many in the flat pictures as in the lists
+		if t.has_meta("trees"):
+			var near := 0
+			var far := 0
+			for k: Vector2i in t.get_meta("trees"):
+				near += t.get_meta("trees")[k][0].size() / int(NearSolids.library().FLOATS)
+			for c: Node in t.get_children():
+				if c is MultiMeshInstance3D and c.material_override == NearSolids.library().far_material:
+					far += c.multimesh.instance_count
+			if near != far:
+				fails += 1
+				printerr("FAIL %d trees near, %d far at %s" % [near, far, t.position])
 	return out

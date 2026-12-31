@@ -7,9 +7,9 @@ extends Node3D
 ## What a trunk takes before it breaks, from pulling tests on real trees (Dorren and Berger 2006): 38.7 * d^2.31 joules, d the
 ## diameter in cm, times a factor for the kind of wood. 15 cm: 20 kJ, a car at 20 km/h; 30 cm: 100 kJ, 45 km/h; 60 cm: 500 kJ, 97 km/h.
 
-const TOUGH := {"fir": 0.9, "douglas": 0.9, "cypress": 1.0, "larch": 1.1, "aspen": 0.8, "birch": 0.9, "chestnut": 1.1, "oak": 1.35,
+const TOUGH := {"fir": 0.9, "douglas": 0.9, "spruce": 0.9, "robinia": 1.5, "cypress": 1.0, "larch": 1.1, "aspen": 0.8, "birch": 0.9, "chestnut": 1.1, "oak": 1.35,
 		"beech": 1.55, "palm": 0.7}
-const LEAF := {"fir": Color(0.12, 0.20, 0.10), "douglas": Color(0.12, 0.20, 0.10), "cypress": Color(0.13, 0.22, 0.10)}
+const LEAF := {"spruce": Color(0.12, 0.20, 0.10), "fir": Color(0.12, 0.20, 0.10), "douglas": Color(0.12, 0.20, 0.10), "cypress": Color(0.13, 0.22, 0.10)}
 
 var d: Destruction
 var fallen := 0
@@ -247,9 +247,6 @@ static func _shape(s: Shape3D, a: Vector3, b: Vector3) -> CollisionShape3D:
 
 ## A piece of a model as a node. The game's own trees are drawn by shaders that take their numbers from a MultiMesh.
 func _drawn(mesh: ArrayMesh, on: Array, model: Dictionary, size: float) -> Node3D:
-	for s in mesh.get_surface_count():
-		if mesh.surface_get_material(s) == null:
-			mesh.surface_set_material(s, model.mesh.surface_get_material(on[s]) if on else d.rubble.wood)
 	if model.seed < 0.0 or on.is_empty():
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
@@ -270,6 +267,8 @@ func _drawn(mesh: ArrayMesh, on: Array, model: Dictionary, size: float) -> Node3
 
 
 func _physics_process(dt: float) -> void:
+	TreeParts.torn = d.rubble.wood
+	TreeParts.begin()
 	for i in range(_stumps.size() - 1, -1, -1):
 		var s: Variant = _stumps[i]
 		if not is_instance_valid(s):

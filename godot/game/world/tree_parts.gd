@@ -10,12 +10,15 @@ const CELL := 0.6
 
 static var _made := {}                 # path -> what make() gives; {} when the model cannot be split
 static var _tasks := {}
+static var _next: Array[Array] = []    # not begun yet: a few at a time, as each hands the renderer some twenty meshes
+static var torn: Material              ## the wood in a break
 static var _lock := Mutex.new()
 
 var _v: Array[PackedVector3Array] = []
 var _of: Array[PackedInt32Array] = []  # surface -> component of every triangle
 var _leafy: Array[bool] = []
 var _surfaces: Array
+var _mats: Array[Material] = []
 var _comps: Array[Dictionary] = []     # {s, tris, low, high, log, bough}
 var _axis: Array[Vector3] = []         # the middle of the trunk every STEP m
 var _thick: PackedFloat32Array = []
@@ -29,9 +32,29 @@ static func want(mesh: Mesh) -> void:
 	if _made.has(path) or _tasks.has(path):
 		return
 	var leafy: Array[bool] = []
+	var mats: Array[Material] = []
 	for s in mesh.get_surface_count():
 		leafy.append(is_leafy(mesh, s))
-	_tasks[path] = WorkerThreadPool.add_task(_work.bind(path, leafy))
+		mats.append(mesh.surface_get_material(s))
+	_tasks[path] = -1
+	_next.append([path, leafy, mats])
+
+
+## Main thread, every step.
+static func begin() -> void:
+	if _next.is_empty():
+		return
+	var running := 0
+	for k: String in _tasks:
+		if _tasks[k] >= 0 and not WorkerThreadPool.is_task_completed(_tasks[k]):
+			running += 1
+	if running < 2:
+		var q: Array = _next.pop_front()
+		_tasks[q[0]] = WorkerThreadPool.add_task(_work.bind(q[0], q[1], q[2]))
+
+
+static func idle() -> bool:
+	return _next.is_empty() and _tasks.values().all(func(t: int) -> bool: return WorkerThreadPool.is_task_completed(t))
 
 
 static func is_leafy(mesh: Mesh, s: int) -> bool:
@@ -45,7 +68,7 @@ static func is_leafy(mesh: Mesh, s: int) -> bool:
 
 ## Main thread: {} while it is not there yet or when the model has no trunk.
 static func of(path: String) -> Dictionary:
-	if _tasks.has(path) and WorkerThreadPool.is_task_completed(_tasks[path]):
+	if _tasks.get(path, -1) >= 0 and WorkerThreadPool.is_task_completed(_tasks[path]):
 		WorkerThreadPool.wait_for_task_completion(_tasks[path])
 		_tasks.erase(path)
 	_lock.lock()
@@ -66,12 +89,15 @@ static func thick(parts: Dictionary, y: float) -> float:
 
 static func finish() -> void:
 	for k: String in _tasks:
-		WorkerThreadPool.wait_for_task_completion(_tasks[k])
+		if _tasks[k] >= 0:
+			WorkerThreadPool.wait_for_task_completion(_tasks[k])
 	_tasks.clear()
+	_next.clear()
 
 
-static func _work(path: String, leafy: Array[bool]) -> void:
+static func _work(path: String, leafy: Array[bool], mats: Array[Material]) -> void:
 	var t := TreeParts.new()
+	t._mats = mats
 	var out := t._make(MeshFile.read(path), leafy, hash(path))
 	_lock.lock()
 	_made[path] = out
@@ -571,7 +597,7 @@ static func _append(a: Array, tris: Array[Array]) -> void:
 
 
 ## [mesh, the surface of the model each of its surfaces comes from]
-static func _mesh(parts: Array) -> Array:
+func _mesh(parts: Array) -> Array:
 	var m := ArrayMesh.new()
 	var on := []
 	for q: Array in parts:
@@ -581,6 +607,8 @@ static func _mesh(parts: Array) -> Array:
 		if q[1][Mesh.ARRAY_CUSTOM0] != null:
 			flags = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, q[1], [], {}, flags)
+		if _mats:
+			m.surface_set_material(m.get_surface_count() - 1, _mats[q[0]])
 		on.append(q[0])
 	return [m, on]
 
@@ -632,4 +660,7 @@ static func _caps(caps: Array, rng: RandomNumberGenerator) -> ArrayMesh:
 				if (t[2] - t[0]).cross(t[1] - t[0]).dot((t[0] + t[1]) / 2.0 - o) < 0.0:
 					t.reverse()
 				Rubble._tri(st, t[0], t[1], t[2], 0.5)
-	return Rubble._commit(st, null) if any else null
+	if not any:
+		return null
+	st.set_material(torn)
+	return Rubble._commit(st, null)

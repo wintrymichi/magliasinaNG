@@ -147,7 +147,7 @@ func _redraw() -> void:
 			continue
 		var n := InstanceChunk.new()
 		for p in c.get_script().get_script_property_list():
-			if p.usage & PROPERTY_USAGE_STORAGE:
+			if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
 				n.set(p.name, c.get(p.name))
 		var xf: PackedFloat32Array = c.xf.duplicate()
 		for i: int in c.get_meta("hidden"):
