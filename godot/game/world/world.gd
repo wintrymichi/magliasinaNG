@@ -792,6 +792,9 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	for i in mini(m.layers.size(), 32):
 		var mat: ShaderMaterial = res[files.find(
 				index.path(zone, "materials/%s.res" % str(m.layers[i].material).validate_filename()))]
+		if mat == null:
+			rep[i] = 64.0
+			continue
 		Surfaces.renew(mat, str(m.layers[i].material))
 		tint[i] = mat.get_shader_parameter("tint")
 		verge[i] = float(Surfaces.VERGES.get(str(m.layers[i].material), 0.0))
@@ -808,6 +811,8 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 			others.append(res[files.find(f)])
 			continue
 		var mat: ShaderMaterial = res[files.find(f)]
+		if mat == null:
+			continue                       # its pictures are not installed: grey, but the map goes on loading
 		mat.set_shader_parameter("surface", Surfaces.kind_of(f.get_file().get_basename()))
 		Surfaces.renew(mat, f.get_file().get_basename())
 		others.append(mat)
