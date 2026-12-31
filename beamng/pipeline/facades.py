@@ -316,10 +316,7 @@ def age_class(year):
     return "new"
 
 
-PHOTO_SAT = 1.25          # the tones measured in street photos come out greyer than the facades (haze, shade)
-PHOTO_BLUE = 0.35         # ... but a blue cast is the light of the sky in the shade: less saturation there
-PHOTO_LIFT = 0.60         # ... and darker: the luminance L becomes 1 - (1 - L) PHOTO_LIFT (a facade in the shade, the
-                       # exposure of the camera against the sky), the hue and saturation stay
+PHOTO_COOL = 0.35         # a blue, violet or green cast is the sky and the trees on a white or grey facade: less saturation there
 PHOTO_SHUTTERS = ("verde", "verde_scuro", "bordeaux", "grigio")   # shutter colours the measurement tells apart
 PHOTO_BROWN = ("marrone", "legno")                                 # brown: also dark glass and shade, so more is needed
 SHOP_FRONT = ("shop=", "craft=", "office=", "amenity=restaurant", "amenity=cafe", "amenity=bar", "amenity=pub",
@@ -327,17 +324,33 @@ SHOP_FRONT = ("shop=", "craft=", "office=", "amenity=restaurant", "amenity=cafe"
               "tourism=hotel", "tourism=guest_house")
 
 
+SAME_HOUSE = 0.5         # m between the middles of the walls' boxes
+
+
+def tones_of(tones, blds):
+    """The tones of dati/street_tones.json by the UUIDs of blds: by UUID, else (another edition of swissBUILDINGS3D, whose UUIDs
+    are others) by the middle of the walls' box ("at")."""
+    out = {b["uuid"]: tones[b["uuid"]] for b in blds if b["uuid"] in tones}
+    lost = [r for u, r in tones.items() if u not in out and r.get("at")]
+    walled = [b for b in blds if len(b["walls"]) and b["uuid"] not in out]
+    if lost and walled:
+        from scipy.spatial import cKDTree
+        box = [np.asarray(b["walls"]).reshape(-1, 3)[:, :2] for b in walled]
+        d, k = cKDTree([(w.min(0) + w.max(0)) / 2 for w in box]).query([r["at"] for r in lost])
+        for r, dist, j in zip(lost, d, k):
+            if dist <= SAME_HOUSE:
+                out[walled[j]["uuid"]] = r
+    return out
+
+
 def photo_tone(rgb):
-    """A tone measured in the street photos: its saturation brought back (PHOTO_SAT around its luminance) and its
-    luminance lifted (PHOTO_LIFT). A blue or violet tone is the sky in the shade on a white or grey facade
-    (blue facades are rare here): its saturation goes down to PHOTO_BLUE instead."""
+    """A tone measured in the street photos (street_survey.py has taken the light out of it). Blue, violet and green
+    facades are rare here, their light is not: the saturation of these hues goes down to PHOTO_COOL."""
     import colorsys
-    c = np.asarray(rgb, float)
+    c = np.clip(np.asarray(rgb, float), 0, 1)
     y = float(c @ np.array([0.2126, 0.7152, 0.0722]))
-    hue = colorsys.rgb_to_hsv(*np.clip(c, 0, 1))[0] * 360.0
-    c = y + (c - y) * (PHOTO_BLUE if 180.0 <= hue < 290.0 else PHOTO_SAT)
-    y2 = 1.0 - (1.0 - y) * PHOTO_LIFT
-    return np.clip(c * (y2 / max(y, 1e-3)), 0, 1)
+    hue = colorsys.rgb_to_hsv(*c)[0] * 360.0
+    return np.clip(y + (c - y) * (PHOTO_COOL if 65.0 <= hue < 330.0 else 1.0), 0, 1)
 
 
 def shop_front(kind):

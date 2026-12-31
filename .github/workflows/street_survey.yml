@@ -71,7 +71,7 @@ jobs:
     timeout-minutes: 345
     strategy:
       fail-fast: false
-      max-parallel: 18
+      max-parallel: 14
       matrix:
         tile: ${{ fromJSON(needs.plan.outputs.tiles) }}
     env:

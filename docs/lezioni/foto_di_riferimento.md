@@ -44,6 +44,15 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   had a +0.15 m bias and nothing to move: a one-sided shift smells of a measurement bias, so they are kept in
   verifica/street/roofs_measured.json and not applied (dati/street_roofs.json empty) until sheets of them are checked.
 
+- House tones measured nothing in three trial runs (0 facades for every house in view): in the sheets 1353-11 and 1353-13 every
+  house is two records, one with walls and floors, one with the roof under another UUID, and the scene's index showed the
+  roof's record. `extract_buildings.join_layers` joins them for the photo scene. The build keeps the two records (it always
+  did, `buildings_mesh.canopies`). Print the counts of every test from the first trial on: two trials of 50 minutes only said "0".
+- The UUIDs of swissBUILDINGS3D are not the ones of October any more (houses named in `dati/buildings_diff.json` are in the
+  sheets under others). Data keyed by UUID need a position too: `street_tones.json` has "at" (`facades.tones_of`). The "gone"
+  list of `buildings_diff.json` still goes by UUID alone, so it may no longer remove its 14 houses: check it.
+- A trial of the survey keeps its photos and scene in the Actions cache (tiles <= 2): the next trial of the tile takes 10 minutes, not 50.
+
 ## Reference crops (luoghi_ref)
 
 - Mapillary photos and orthophoto crops for a few points: luoghi_ref.yml commits them to beamng/verifica/luoghi/ref on

@@ -1,6 +1,7 @@
 """street_survey.py: what the open street photos say of guard rails, walls and house tones."""
 import types
 import numpy as np
+import pytest
 import shapely
 import street_camera as sc
 import street_survey as ss
@@ -74,6 +75,15 @@ def test_gather():
     W = ss.gather_walls(walls)
     assert [w[:3] for w in W] == [[0, 0, "stone"]]
     T = ss.gather_tones([["u", [0.5, 0.5, 0.4], 900, {"verde": 0.1}, "a"], ["u", [0.25, 0.25, 0.2], 900, {"verde": 0.1}, "b"],
-                         ["v", [0.05, 0.05, 0.05], 900, {}, "a"]])
+                         ["v", [0.3, 0.3, 0.3], 900, {}, "a", [1, 2]], ["w", [0.05, 0.05, 0.05], 900, {}, "a"]])
     assert T["u"]["shutter"] == "verde" and T["u"]["rgb"][0] > T["u"]["rgb"][2]
-    assert "shutter" not in T["v"] and T["v"]["rgb"][0] > 0.45       # no plaster is that dark
+    assert "shutter" not in T["v"] and T["v"]["at"] == [1, 2] and "w" not in T       # one dark photo is no plaster
+
+
+def test_a_tone_finds_its_house_in_another_edition():
+    facades = pytest.importorskip("facades")
+    wall = lambda x: np.array([[[x, 0, 0], [x + 10, 0, 0], [x + 10, 8, 5]]], float)
+    blds = [{"uuid": "a", "walls": wall(0)}, {"uuid": "new", "walls": wall(30)}, {"uuid": "far", "walls": wall(60)}]
+    tones = {"a": {"rgb": [1, 1, 1], "at": [5, 4]}, "old": {"rgb": [0, 0, 0], "at": [35.1, 4]}, "gone": {"rgb": [0, 0, 0], "at": [300, 4]}}
+    out = facades.tones_of(tones, blds)
+    assert set(out) == {"a", "new"} and out["new"] is tones["old"]

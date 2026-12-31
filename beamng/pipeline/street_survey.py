@@ -21,7 +21,7 @@ One photo (`observe`):
     python street_survey.py points                      (the survey in DATA/av: download_av.py)
     python street_survey.py gather | sheet <zone result folder> [...]
 """
-import gzip, json, math, os, re, sys
+import gzip, json, math, os, sys
 from collections import Counter, defaultdict
 import numpy as np
 
@@ -275,6 +275,12 @@ def tone_of(px):
     return tone, dict(sh)
 
 
+def centre(b):
+    """The middle of the walls' box: finds the house again in another edition of swissBUILDINGS3D, with other UUIDs."""
+    w = np.asarray(b["walls"]).reshape(-1, 3)[:, :2]
+    return [] if not len(w) else [round(float(v), 2) for v in (w.min(0) + w.max(0)) / 2]
+
+
 def tone_views(cam, pano, rgb, lab, blds, gain, facades, max_dist=50.0, seen=None):
     """{building uuid: (reflectance rgb, cells, {shutter: share})}. seen: a list that gets the cells of every building."""
     import street_facades as sf
@@ -294,7 +300,7 @@ def tone_views(cam, pano, rgb, lab, blds, gain, facades, max_dist=50.0, seen=Non
         if n * 4 < MIN_TONE or gain is None:
             continue
         tone, sh = tone_of(_lin(np.concatenate(px) / 255.0) * gain)
-        out[blds[bi]["uuid"]] = (tone, n, sh)
+        out[blds[bi]["uuid"]] = (tone, n, sh, centre(blds[bi]))
     return out
 
 
@@ -309,13 +315,6 @@ class Survey:
         print("survey: %d buildings, %d with walls, %d with roofs, %d edge and %d wall points" % (
             len(self.blds), sum(len(b["walls"]) > 0 for b in self.blds), sum(len(b["roofs"]) > 0 for b in self.blds),
             len(self.P["edge"]), len(self.P["wall"])), flush=True)
-        known = set()
-        for f in ("dati/street_facades.json", "dati/buildings_diff.json", "verifica/street/roofs_measured.json"):
-            with open(os.path.join(REPO, f)) as h:
-                known |= set(re.findall(r"\{[0-9A-F]{8}-[0-9A-F-]{27}\}", h.read()))
-        mine = {b["uuid"] for b in self.blds}
-        roofs = {u for b in self.blds for u in b.get("uuids", [])[1:]}
-        print("survey: UUIDs of houses named in the repository: %d of %d are walls' here, %d roofs'" % (len(known & mine), len(known), len(known & roofs)))
 
     def facades(self, bi):
         import street_facades as sf
@@ -342,8 +341,8 @@ class Survey:
         for i, k, q, col in wall_views(cam, pano, rgb, cm, names, W, self.ground, gain, save=self.save):
             self.res["walls"].append([*W[i, :2].tolist(), k, round(q, 3), None if col is None else [round(float(c), 4) for c in col], p["id"]])
         seen = []
-        for uid, (tone, n, sh) in tone_views(cam, pano, rgb, p["lab"], self.blds, gain, self.facades, seen=seen).items():
-            self.res["tones"].append([uid, [round(float(c), 4) for c in tone], n, {k: round(v, 3) for k, v in sh.items()}, p["id"]])
+        for uid, (tone, n, sh, at) in tone_views(cam, pano, rgb, p["lab"], self.blds, gain, self.facades, seen=seen).items():
+            self.res["tones"].append([uid, [round(float(c), 4) for c in tone], n, {k: round(v, 3) for k, v in sh.items()}, p["id"], at])
 
         share = lambda kinds: float(np.isin(cm, [i for i, n in names.items() if n in kinds]).mean())
         print("  survey %s: light %s, paved %.3f, rail %.4f of the picture, houses in view %d, best (cells, 4 tests, facades) %s" % (
@@ -358,7 +357,8 @@ class Survey:
 
 # ---------------------------------------------------------------------------------------------------- all the photos
 RAIL_MIN = 2                  # photos that agree on a rail; against one, one is enough where none is for it
-TONE_Y = (0.18, 0.80)         # the reflectance a plaster may have
+TONE_Y = (0.18, 0.75)         # the reflectance a plaster may have
+DARK_Y = 0.25
 SHUTTER_MIN = 0.05            # of the facade, in half of its photos or more
 
 
@@ -401,7 +401,9 @@ def gather_walls(rows):
 
 def gather_tones(rows):
     by = defaultdict(dict)
-    for uid, tone, n, sh, pid in rows:
+    where = {}
+    for uid, tone, n, sh, pid, *at in rows:
+        where[uid] = at[0] if at else []
         if n > by[uid].get(pid, (0, 0, 0))[1]:
             by[uid][pid] = (tone, n, sh)
     out = {}
@@ -410,8 +412,10 @@ def gather_tones(rows):
         Y = T @ np.array([0.2126, 0.7152, 0.0722])
         # the hue of all the photos, the brightness of the ones in the sun (the asphalt is in the sun more often)
         chroma = np.median(T / Y[:, None], axis=0)
-        y = float(np.clip(np.percentile(Y, 70), *TONE_Y))
-        rec = {"rgb": [round(float(c), 3) for c in _srgb(chroma * y)], "photos": len(v)}
+        y = float(np.clip(np.percentile(Y, 60), *TONE_Y))
+        if len(v) == 1 and y < DARK_Y:                 # one photo alone and dark: shade, a truck or a tarpaulin more often than a wall
+            continue
+        rec = {"at": where[uid], "rgb": [round(float(c), 3) for c in _srgb(chroma * y)], "photos": len(v)}
         c = Counter(k for _, _, sh in v.values() for k, s in sh.items() if s >= SHUTTER_MIN)
         if c and len(v) >= 2:
             k, n = c.most_common(1)[0]

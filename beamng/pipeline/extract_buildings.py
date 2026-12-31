@@ -53,9 +53,10 @@ def _plan(tris):
 
 
 def join_layers(blds):
-    """The records of buildings with every roof at its house. In the swissBUILDINGS3D edition delivered at the end of 2026 the
-    roofs of a building carry another UUID than its walls and floors: read by UUID, every house fell into a record of walls
-    without a roof and one of a roof without walls. A roof alone goes to the record without a roof it covers most (the
+    """The records of buildings with every roof at its house, for the scene of the street photos (street_scene.py): in
+    swissBUILDINGS3D the roof of many houses (in some sheets of all) carries another UUID than the walls and floors, and read
+    by UUID such a house is a record of walls and one of a roof. The level draws the two records one over the other
+    (buildings_mesh.canopies knows them), so the build does not join them. A roof alone goes to the record without a roof it covers most (the
     same EGID first); one that covers none (a shelter) stays alone. The record keeps the UUID of its walls, "uuids" has all."""
     bare = [b for b in blds if len(b["walls"]) and not len(b["roofs"])]
     lone = [b for b in blds if len(b["roofs"]) and not len(b["walls"])]
@@ -125,7 +126,6 @@ def main():
         allp = np.concatenate([b["walls"], b["roofs"], b["floors"]], 0).reshape(-1, 3)
         b["bbox"] = [allp.min(0).tolist(), allp.max(0).tolist()]
         out.append(b)
-    out = join_layers(out)
     kinds = {}
     for b in out:
         kinds[b["kind"]] = kinds.get(b["kind"], 0) + 1

@@ -763,7 +763,7 @@ def build(level_dir, level_name, keep=None, ways=None, net=None):
     measured = {}
     if os.path.exists(facades.STREET_TONES):
         with open(facades.STREET_TONES, encoding="utf-8") as fh:
-            measured = json.load(fh)["houses"]
+            measured = facades.tones_of(json.load(fh)["houses"], blds)
     dtm = Grid.load(os.path.join(WORK, "dtm05.npz"))
     ctx = facades.Context(blds, fps, lambda x, y: dtm.sample(x, y), street_index(net))
     # the buildings with a shop, bar, office ... of OSM (within SHOP_NEAR m of the footprint): shop fronts
