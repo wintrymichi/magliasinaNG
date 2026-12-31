@@ -125,6 +125,8 @@ xvfb-run godot --path godot/game res://tests/start_test.tscn -- --packages=<f> -
 xvfb-run godot --path godot/game res://tests/shots.tscn -- --packages=<f> --spawn=magliaso --tag=x   # pictures
 xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=magliaso "--list=day;hour=20.7/evening;hour=23/night"
 godot --headless --fixed-fps 120 --path godot/game res://tests/race_test.tscn -- --packages=<f> --race=105 --times=<empty folder> --runs=2 --recover=1   # a car drives a race
+xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=carabietta --place=27,5,297.65,532.6,-75.1,164 --list="a/cam=297.29,532.95,-65.86,-14,1,65"   # any place: tile, position, yaw
+xvfb-run godot --path godot/game res://tests/sky.tscn -- "--list=weather=1/cam=0,18,75;hour=20.5"     # the sky alone, no map
 xvfb-run godot --path godot/game --fixed-fps 30 res://tests/race_look.tscn -- --packages=<f> --race=101 --times=<folder> --menu=1 --at=280,1650      # its pictures
 godot --headless --path godot/game --script res://tests/traffic_sim_test.gd -- --at=-690,-2700 --hour=17.5 --amount=3 --seconds=120   # the traffic alone: cost, overlaps, customs
 godot --headless --fixed-fps 60 --path godot/game res://tests/traffic_test.tscn -- --packages=<f> --hit=1   # in the game, with two hits; xvfb-run and --out=<folder>: pictures
