@@ -622,7 +622,9 @@ def faults(root):
     L = LevelShapes(zi, f"levels/{LEVEL_NAME}")
     tops, n = wall_tops(L), 0
     if len(tops):
-        n = lk.find(tops, floors(L, ROADS + (GROUP,), PAVED + (TOP, WALK)))[1]
+        of = lk.find(tops, floors(L, ROADS + (GROUP,), PAVED + (TOP, WALK)))[0]
+        # (needles that stay where two walls met are none)
+        n = int((np.bincount(of[of >= 0], lk.flat_area(tops[of >= 0])) > 0.5).sum())
     grey = sum(len(t) for s in L.shapes if s.group == GROUP for _, t in L.tris(s, lambda m: m == KERB))
     return {"rough_low_walls": n, "grey_kerb_faces": grey}
 

@@ -370,6 +370,6 @@ michi: "u see how wrong this looks?", then "migliora dappertutto proceduralmente
   same picture as the kerb stones, so no draw call more. 39 km in Lugano. The pavement gives way for it (`inset`): nothing lies on top of something else.
 - Humps: beside a wall the survey's ground is partly the wall's. At (6274, 2041) the pavement went 0.3 m up and down over a width of 2 m. `pavements.humps`
   keeps a pavement to the height of its own kerb with 3 % of fall, except beside a yard or path, on walkways of bridges and on streets of their own.
-  43,800 m2 in Lugano (of 410,000), 15,200 m2 in ti_0_0.
+  43,800 m2 in Lugano (of 410,000), 15,200 m2 in ti_0_0. fault_count of Lugano before and after: senseless paint 402 and 11, rough low walls 5,046 and 154, grey kerb faces 1.17 million and 0.
 - The step stopped on ti_0_0 with "Ring edge missing" (one needle in a wall top): `low_kerbs.union` tries other grids. Lugano had none: try a second zone.
 - The disk of the container was full after five copies of Lugano: `unzip` went on with truncated files. Look at `df` before a copy, delete own old ones first.

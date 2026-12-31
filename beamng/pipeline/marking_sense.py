@@ -240,8 +240,17 @@ def tidy(data):
 
 
 def removed(data):
-    """The middles (k, 2) of the paint tidy() takes out of the lines."""
-    new = {json.dumps(ln["p"]): ln["on"] for ln in tidy(data)[0]["lines"]}
+    """The middles (k, 2) of the paint tidy() takes out of the lines, where no paint that stays lies beside them."""
+    kept = tidy(data)[0]
+    new = {json.dumps(ln["p"]): ln["on"] for ln in kept["lines"]}
+    stays = []
+    for ln in kept["lines"]:
+        P = np.asarray(ln["p"], float)
+        s = length(P)
+        for a, b in ln["on"]:
+            stays += [point(P, s, x) for x in np.arange(a, b + 0.3, 0.3)]
+    for o in kept["polys"]:
+        stays += [np.asarray(q[:2], float) for q in shapely.get_coordinates(shapely.segmentize(shapely.linestrings(np.asarray(o["p"], float)[:, :2]), 0.3))] if len(o.get("p", ())) > 1 else []
     out = []
     for ln in data["lines"]:
         if len(ln["p"]) < 2:
@@ -253,7 +262,8 @@ def removed(data):
             for p, q in stay:
                 left = [y for x in left for y in minus([x], p, q)]
             out += [point(P, s, (p + q) / 2) for p, q in left if q - p > 0.5]
-    return np.array(out).reshape(-1, 2)
+    out = np.array(out).reshape(-1, 2)
+    return out[cKDTree(np.array(stays)).query(out)[0] > 0.45] if len(out) and stays else out
 
 
 def faults(root):
