@@ -71,6 +71,7 @@ VERSION = 3             # 3: the big strokes of house_face.py; 2: fronts by use,
 GRIME, ATLAS, LIT = "bld_house_grime", "bld_house_atlas", "bld_house_lit"
 OLD_NAMES = {**{v: "bld_plaster" for k, v in SURFACES.items() if k.startswith(("plaster", "wood"))}, **{SURFACES[v]: k for k, v in SAME.items()},
              ATLAS: "mp_auto_atlas", LIT: "mp_auto_lit"}
+LEAST = 12.0        # m, radius of a shape: 20 px at DRAW_FAR (a single window in a tile was gone at 68 m)
 TRIM_SIDE = "trim_side"     # their outer sides, 5 cm: up to DRAW_SMALL
 TRIM = "trim"       # frames and sills until they are written: near level only, on the atlas (framed)
 FAR = "mp_far_blur"
@@ -1421,11 +1422,11 @@ def tile_work(job):
         levels = [(d, a) for d, a in levels if a is not None]
         if not levels:
             continue
-        r = 0.5 * float(np.linalg.norm(np.ptp(np.concatenate([a["positions"] for _, a in levels]), axis=0))) * optimize_level.PIX_K
+        r = max(LEAST, 0.5 * float(np.linalg.norm(np.ptp(np.concatenate([a["positions"] for _, a in levels]), axis=0)))) * optimize_level.PIX_K
         sizes = [max(2, round(r / d)) for d, _ in levels]
         if len(sizes) == 2 and sizes[0] <= sizes[1]:
             sizes[0] = sizes[1] + 1
-        out[end] = cdae.encode_details([(s, a) for s, (_, a) in zip(sizes, levels)], mats, "looks_a")
+        out[end] = cdae.encode_details([(s, a) for s, (_, a) in zip(sizes, levels)], mats, "looks_a", least_radius=LEAST)
         n += len(levels[0][1]["tris"])
     return (out, n) if out else None
 
