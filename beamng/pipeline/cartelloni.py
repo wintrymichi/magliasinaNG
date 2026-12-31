@@ -826,6 +826,24 @@ def poster_names_step(root, report=None):
     return len(A.cells)
 
 
+def faults(root):
+    """{"near_brand_boards": the billboards whose posters are not today's (up to v3.8 every one copied a real chain)}; only reads."""
+    from PIL import Image
+    zi = bng.LevelFiles(root)
+    lv = f"levels/{LEVEL_NAME}"
+    pics = sorted(n for n in zi.NameToInfo if n.startswith(f"{lv}/{D}/t_cart_posters"))
+    if not pics:
+        return {"near_brand_boards": 0}
+    A = Atlas()
+    for img, _ in posters():
+        A.add(img)
+    small = [np.asarray(im.convert("RGB").resize((256, 256), Image.BOX), float)
+             for im in (A.image(), *(Image.open(io.BytesIO(zi.read(n))) for n in pics))]
+    if all(np.abs(b - small[0]).mean() < 4.0 for b in small[1:]):      # a .dds is not the same to the last bit
+        return {"near_brand_boards": 0}
+    return {"near_brand_boards": sum(s[3] for s in spots_there(zi, ls.LevelShapes(zi, lv))[0])}
+
+
 def materials(rel):
     L = f"/levels/{LEVEL_NAME}/{rel}"
     metal = bng.material("mp_cart_metal", color_map=f"{L}/t_cart_white.png", roughness=0.5, vert_color=True,
