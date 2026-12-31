@@ -31,6 +31,7 @@ player's PC).
 |---|---|
 | `world/slow_frames.gd` | Only with `--slow=<ms>`: the log names every longer frame and what took the time |
 | `world/black_box.gd` | What the log holds when the game stops for good: settings and driver at the start, place, speed and card memory every 10 s, and a thread of its own that says when no new picture came for 6 s. Every line goes to the disk at once (`flush_stdout_on_print`) |
+| `world/draw_ahead.gd` | One tiny sample of every kind of thing (shader and vertex format) in the first pictures, so that no graphics program is built while driving. `tests/kinds.gd` lists the kinds; a new one of the exporter has to be added to `WORLD` |
 | `ui/settings.gd`, option "driver" | Vulkan or Direct3D 12 from the next start: written to `user://driver.cfg`, which Godot reads before it picks the driver (`project_settings_override`). "Automatico" removes the file. If a driver chosen there does not start, delete that file |
 | `world/world_origin.gd` | Floating origin: positions are a whole tile (384 m) plus a local rest; the scene moves by whole tiles |
 | `world/world.gd` | Streaming: workers load and put together, the main thread adds nearest first with a time limit a frame |

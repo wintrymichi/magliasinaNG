@@ -92,6 +92,9 @@ wave_clock={
 
 [rendering]
 
+; Vulkan lost the card on an RTX 4070 (docs/lezioni/godot.md); the menu can change it
+rendering_device/driver.windows="d3d12"
+
 ; every cell of the far view has shader numbers of its own; with all the zones there are more than the 4,096 of the default
 ; size, and those over it drew the coarse ground through the asphalt. Things of the tiles have some too: 34,000 nodes at most, room for 65,536
 limits/global_shader_variables/buffer_size=1048576

@@ -493,3 +493,11 @@
 - Godot's shader baker (`shader_baker/enabled` in the export preset) in the Linux editor holds only the Vulkan part: with `driver.windows="d3d12"` the export
   passes without a word and bakes nothing. Shaders for d3d12 have to be baked by the Windows editor running with d3d12.
 - First measures: the first start takes 25 s instead of about 11, and there are more long frames while driving. Cause not yet known: `--slow=25` names them.
+- Second series: Vulkan with build nine lost the card 7 times in 47 (also with the RivaTuner and OBS layers off), always after the 50 m mark of the same road and
+  with nothing being loaded. Direct3D 12: 0 in 40.
+- On that road Godot built about 30 pipelines between 37 and 58 m: the first tree of the near kind, and things that came into view for the first time. ShaderWarmup and the
+  loading of a mesh do not cover them: Godot builds the special variant of a program when a thing of that kind is first drawn in the real picture. `DrawAhead.world()` now draws a
+  sample of each kind behind the loading page (`--cold=1` leaves it out): 0 pipelines in the first 70 m. That they caused the loss of the card is likely, not proven.
+- Count pipelines with `Performance.PIPELINE_COMPILATIONS_*`, also `_SPECIALIZATION`: the slow frames log had left that one out.
+- Direct3D 12 aligns every buffer to 64 KB, and Godot makes one per vertex, attribute and index part of each surface: at Lugano 168,000 buffers, 2.4 GB of data that would
+  take 11.3 GB (calculated from the meshes, the PC must confirm). Many small meshes are dear there, on Vulkan they are not.
