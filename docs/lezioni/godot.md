@@ -479,5 +479,9 @@
 - Godot's release build writes godot.log late: after the game was closed by force the file held nothing. `application/run/flush_stdout_on_print=true`
   writes every line at once, and `world/black_box.gd` notes settings, place, speed and card memory, and says from its own thread when the pictures stand still.
 - Godot's own validation (`--gpu-validation`, apt package `vulkan-validationlayers`) reported nothing in a small run at Magliaso (loading, driving, a crash)
-  and on the first 2 km of the A2 with the software renderer. The run at Magliaso ended after the crash stage: night, window change and jump are not checked.
+  and on 7 km of the A2 with the software renderer. The run at Magliaso ended after the crash stage: night, window change and jump are not checked.
 - `--loaders=<n>` limits the pieces read and sent to the card side by side (0: as before). It is only for comparing on the PC: with 1 or 2, loading takes far longer.
+- The same with synchronization validation (`VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT`), 2 km: one kind of message, once a
+  frame, SYNC-HAZARD-WRITE-AFTER-WRITE between two vkCmdCopyBuffer of the same frame. Switching the game's parts off one by one: it goes away with the
+  HUD's CanvasLayer. So it is 2D drawing, in every frame from the start, and not the loading; two copies out of order can spoil a picture, but are no
+  explanation for a card that waits idle. A bare Godot scene without 2D has none. The software renderer has no NVIDIA driver and other timing: this clears the calls, not a race.
