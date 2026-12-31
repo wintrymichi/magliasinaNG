@@ -5,7 +5,7 @@ name: Godot trial
 
 on:
   push:
-    branches: ["claude/**"]
+    branches: [claude/project-thread-hts1yj]     # only here: a branch restarted from ticino brings trial.txt along
     paths: ["godot/export/trial.txt"]
 
 permissions:
