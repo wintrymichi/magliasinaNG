@@ -1105,6 +1105,8 @@ def main(argv=None):
         hand = [n for n in a.steps if n not in ("zebra_photo", "lines_orto", "citta", "under_decks", "mouth_ramps", "lugano_corsie", "acqua", "one_tree", "trees_off_houses",
                                                 "entrance_signs", "dirt_roads", "house_looks", "low_tubes", "clean_ground", "street_ground", "piazze", "stone_kerbs", "shared_edits",
                                                 "textures_dds")]      # these after the others, in this order
+        import fault_count
+        wrong = fault_count.count(a.root)
         if hand:
             swap(a.root, hand, a.redo, a.report)
         if "zebra_photo" in a.steps:                         # works on the compiled paint itself
@@ -1146,6 +1148,11 @@ def main(argv=None):
         if "textures_dds" in a.steps:                        # always the last: from here on the level has no PNG to read
             dds_textures(a.root, a.report.replace(".json", "_textures_dds.json") if a.report else None)
         fit_meshes(a.root)
+        if fault_count.COUNTERS:
+            left = fault_count.count(a.root)
+            print("swap: faults before", json.dumps(wrong), "after", json.dumps(left), flush=True)
+            if a.report:
+                put(os.path.abspath(a.report.replace(".json", "_faults.json")), json.dumps({"before": wrong, "after": left}, indent=1).encode("utf-8"))
         if a.report and not os.path.exists(a.report):        # no hand-made step in the list: the workflow uploads this file
             put(os.path.abspath(a.report), json.dumps({"steps": a.steps}, indent=1).encode("utf-8"))
     except SwapError as e:
