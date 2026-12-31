@@ -40,6 +40,21 @@ func remember_place(spawn_name: String) -> void:
 	_cfg.save(FILE)
 
 
+## The graphics driver translates the shaders of a new game, or on a new card, only once: that start is a slow one.
+func first_pictures() -> bool:
+	return str(_cfg.get_value("game", "drawn_with", "")) != _drawn_with()
+
+
+func remember_pictures() -> void:
+	_cfg.set_value("game", "drawn_with", _drawn_with())
+	_cfg.save(FILE)
+
+
+static func _drawn_with() -> String:
+	return "%s %s %d" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version(),
+			FileAccess.get_modified_time(OS.get_executable_path())]
+
+
 ## The car chosen last: [name, colour], or [] when none was.
 func last_car() -> Array:
 	var n := str(_cfg.get_value("game", "car", ""))

@@ -125,11 +125,14 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		car.freeze = true
 		return
+	var t1 := Time.get_ticks_msec()
 	menu.set_spawns(world.index.spawns, map_version())
 	var ahead := ReadAhead.new()
 	ahead.world = world
 	add_child(ahead)
 	await ShaderWarmup.run(self)
+	print("start: packages open at %d ms, first shaders in %d ms" % [t1, Time.get_ticks_msec() - t1])
+	ready_to_drive.connect(_tell_first_picture, CONNECT_ONE_SHOT)
 	Graphics.changed.connect(_on_graphics)
 	for k: String in ["ao", "view", "detail"]:
 		_on_graphics(k)
@@ -261,6 +264,20 @@ func _ground_up(at: Vector3, yaw: float) -> Vector3:
 		p.append(hit.position)
 	var up := (p[1] - p[0]).cross(p[2] - p[3]).normalized()
 	return up if up.y > 0.85 else Vector3.UP        # steeper is a wall or an edge, not a slope
+
+
+## For the log: how long the first pictures of the world took. A new game on a graphics card that never saw it needs longer.
+func _tell_first_picture() -> void:
+	var t0 := Time.get_ticks_msec()
+	if DisplayServer.get_name() == "headless":
+		return
+	while get_viewport().disable_3d:
+		await get_tree().process_frame
+	for i in 3:
+		await RenderingServer.frame_post_draw
+	print("start: place loaded at %d ms, first pictures in %d ms%s" % [t0, Time.get_ticks_msec() - t0,
+			" (first time with this game and card)" if Settings.first_pictures() else ""])
+	Settings.remember_pictures()
 
 
 func is_moving() -> bool:
