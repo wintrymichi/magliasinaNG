@@ -213,6 +213,11 @@ func _apply_hour() -> void:
 	sun.light_color = tone.linear_to_srgb()
 	sun.light_energy = top * dim
 	sun.visible = top > 0.002
+	# a closed sky: the light comes from everywhere, so shadows are pale with wide edges, and nothing glints
+	var closed := smoothstep(0.55, 0.86, cover)
+	sun.shadow_opacity = lerpf(1.0, 0.6, closed)
+	sun.shadow_blur = lerpf(1.0, 4.0, closed)
+	sun.light_specular = lerpf(1.0, 0.15, closed)
 	sun.basis = Basis.looking_at(-dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.FORWARD)
 	var level := tone.linear_to_srgb()
 	level.a = top * dim * maxf(dir.y, 0.0) + 0.35 * smoothstep(-0.1, 0.4, s.y) + 0.01

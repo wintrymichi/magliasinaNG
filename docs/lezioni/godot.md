@@ -585,3 +585,12 @@
   shader already gives the ground's mean light from below; and it drew some 1,700 things once more every 14 m. SSIL stays.
 - Ray tracing asks for Vulkan now. The game starts with Direct3D 12, where ray queries were never tried: the menu says so and nothing is created. `--rays=1` lets it try.
 - A wait loop with `jobs -r | grep` in a pipeline sees no jobs (a subshell) and ended at once, and the shell took the game with it.
+
+## Shadows under a closed sky, dark under cars, planters (31.12.2026)
+- michi's picture of Agno: the shadows of the signs seemed cut off from their poles. Enlarged, the pole's shadow was there, down to its foot, but thin and pale (closed sky). Not a bias or a split:
+  look at the enlarged picture before turning those. The fault was a sharp shadow and a glint of the sun under a closed sky: now `shadow_opacity`, `shadow_blur` and `light_specular` follow the clouds.
+- Pale shadows showed the cars floating. SSAO does not see what is behind the bumper; a dark sheet with soft edges lies under every car (`world/car_shade.gd`, also a surface of the traffic's models).
+  0.65 dark with a 0.42 m edge was not to be seen from the driver's camera; 0.92 with 0.8 m is right.
+- The green eggs in the planters are part of the packages' prop mesh. `world/pot_plants.gd` changes the mesh in place, so that all that goes by its path (solids, breaking) still works.
+- The tile of a place is not in the zone one thinks: (25, 16) is not in Lugano's pack alone, and a jump there waits for ever with the loading page. Test such a place with both zones.
+- A `--script` file must not name classes that use autoloads (`NearSolids`, `PotPlants`): it does not compile, and the running game then prints errors without end. Load them by path, and send the output to a file.

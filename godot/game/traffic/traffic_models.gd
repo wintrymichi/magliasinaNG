@@ -45,6 +45,8 @@ static func load_all() -> void:
 				a[Mesh.ARRAY_INDEX] = f.get_buffer(i * 4).to_int32_array()
 				parts.append(a)
 			all.append(_mesh(parts))
+			if l < 2:
+				CarShade.add_to(all[l], TrafficKinds.ALL[k].wide, TrafficKinds.ALL[k].long)
 			if l == 0:
 				_arrays.append(parts)
 		meshes.append(all)
