@@ -297,6 +297,8 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
   rafters end at 75 m, the big parts at 130 m, plain stacks and dormers at 600 m; the window atlas casts no shadow (`castShadows`
   false). Busiest tile of Biasca: 14,383 triangles and 4 materials near, 6,249 and 2 from 75 m, 769 and 2 from 130 m. The middle level costs disk:
   217 MB of .cdae in place of 166.
+  Measured on the main PC with these levels (mean / worst 1 %, old against new houses): Breganzona 124.3 / 72.2 against 123.6 / 72.9 fps, lakeside
+  118.8 / 85.9 against 117.8 / 84.4; 2 to 3 % more draw calls.
 - Flower boxes hung on garage doors (about 15 in Biasca) after the windows over the doors were taken out: some had no window any more, so the box
   of a removed window did not find them. Flower boxes are now looked for in front of the doors themselves (`Openings.before_doors`). Seen only in the
   Godot game, not in render3d: look at new houses there too.
