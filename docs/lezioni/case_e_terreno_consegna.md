@@ -29,7 +29,7 @@ m2 of ground over asphalt / earth roads / rails / roofs, before -> after, on the
 
 | Zone | Asphalt | Earth roads | Rails | Roofs |
 |---|---|---|---|---|
-| ti_1_0 Lugano (built 27.12) | 13,581 -> 0 | 5,894 -> 0 | 12,664 -> 0 | 20,439 -> 2,882 |
+| ti_1_0 Lugano (built 31.12, with Via Zurigo) | 13,638 -> 0 | 5,914 -> 0 | 12,680 -> 0 | 20,393 -> 2,882 |
 | ti_1_3 Bellinzona | 6,254 -> 0 | 3,724 -> 0 | 6,079 -> 69 | 4,478 -> 144 |
 | ti_m1_2 Locarno | 17,215 -> 0 | 7,475 -> 0 | 7,943 -> 0 | 18,081 -> 1,456 |
 | ti_1_2 Magadino plain | 14,013 -> 0 | 6,736 -> 0 | 24,771 -> 83 | 6,934 -> 342 |
