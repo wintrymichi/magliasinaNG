@@ -1031,6 +1031,7 @@ def clean_ground(root, steps, report=None):
     b, worst = ground_check.look(os.path.abspath(root), LEVEL_NAME)
     bad = ground_check.reject(a, b)
     print("swap: ground before", json.dumps(a), "after", json.dumps(b), flush=True)
+    print("worst places left (x, y, how much, height):", json.dumps({k: v[:3] for k, v in worst.items() if v}), flush=True)
     if bad:
         print(f"::warning::{LEVEL_NAME}: the ground got worse in: {', '.join(bad)}; the old ground stays", flush=True)
         for p in parts:
