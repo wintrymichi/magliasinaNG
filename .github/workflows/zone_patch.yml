@@ -8,12 +8,12 @@ name: ticino zone patch
 
 on:
   push:
-    branches: [ticino]
+    branches: [ticino, claude/project-thread-sv1kxz]
     paths:
       - beamng/ticino/zone_patch_stamp.txt
 
 concurrency:
-  group: ticino-zone-patch
+  group: ticino-zone-patch-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:

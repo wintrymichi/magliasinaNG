@@ -268,3 +268,6 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   "[malcantone finish <run id>]" for 2 days. It starts with a line in beamng/verifica/malcantone_stamp.txt.
 - An empty environment variable is not an unset one: MAGLIASO_OSM_PINNED='' for the zones would have switched off the
   `setdefault` of build_level.py. Variables for one case only go to $GITHUB_ENV in a step.
+- First stop of malcantone_build, after 2 h: `muralto` (Locarno) ran in the Malcantone level and found no ground. area.here answers
+  yes to every place when no zone is set, and only some steps by hand look further. zone_steps.skip now leaves a place out
+  that is more than NEAR m from the Malcantone. Since December nobody had run the whole chain on this level, so nobody saw it.
