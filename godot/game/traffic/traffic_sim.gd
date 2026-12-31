@@ -302,7 +302,8 @@ func put_back(c: TrafficAgent, at: Vector3) -> bool:
 	c.next = -2
 	c.asked = -1
 	c.gone = false
-	c.body = false
+	c.around = 0.0
+	c.aside = 0.0
 	c.born = true
 	cars.append(c)
 	_insert(c)
@@ -728,6 +729,8 @@ func _checked(l: int, c: TrafficAgent, d: float) -> bool:
 func _drive(l: int, row: Array) -> void:
 	var end := net.length(l)
 	var roads := net.road[l] >= 0
+	if net.left[l] >= 0 or net.right[l] >= 0:
+		row = row.duplicate()                # who changes lane leaves the list meanwhile
 	for i in row.size():
 		var c: TrafficAgent = row[i]
 		if c.body:
@@ -738,8 +741,11 @@ func _drive(l: int, row: Array) -> void:
 		var gap := 1e6
 		var ahead_v := 0.0
 		var ahead: TrafficAgent = null
-		if i > 0:
-			ahead = row[i - 1]
+		for j in range(i - 1, -1, -1):
+			if c.around <= 0.0 or not row[j].body:
+				ahead = row[j]
+				break
+		if ahead:
 			gap = ahead.s - ahead.long - c.s
 			ahead_v = ahead.v
 		var line := 1e6
@@ -760,7 +766,7 @@ func _drive(l: int, row: Array) -> void:
 			want = minf(want, sqrt(there * there + 2.0 * 1.8 * maxf(far, 0.0)))
 			if ahead == null:
 				var r: Array = on.get(nx, [])
-				if r:
+				if r and (c.around <= 0.0 or not r[-1].body):
 					ahead = r[-1]
 					if ahead == c:
 						ahead = null
@@ -770,20 +776,50 @@ func _drive(l: int, row: Array) -> void:
 			at = nx
 			far += net.length(nx)
 			hops += 1
+		if ahead and ahead.body and absf(ahead_v) < 0.3 and gap > 0.5:
+			# room to pull out and pass
+			if gap < 10.0 and c.v < 0.5:
+				c.held_up += DT
+				if c.held_up > 3.0 and int(c.held_up / DT) % 5 == 0 and _free_beside(l, c, gap):
+					c.around = gap + ahead.long + c.long + 2.0
+					c.held_up = 0.0
+			gap = maxf(gap - 4.0, 0.4)
+		elif c.v > 2.0:
+			c.held_up = 0.0
+		if c.around > 0.0:
+			want = minf(want, 4.5)
 		c.a = _follow(c, want, gap, ahead_v)
 		if line < 1e5:
 			c.a = minf(c.a, _follow(c, want, line + GAP - 0.8, 0.0))
-		if ahead and ahead.id == PLAYER and gap < 8.0 and c.v < 0.5 and ahead_v < 0.5:
-			c.held_up += DT
-			if c.held_up > 5.0:
-				c.held_up = -8.0 - rng.randf() * 10.0
-				honk.append(c)
-		elif c.v > 2.0:
-			c.held_up = 0.0
+		if ahead and ahead.id == PLAYER and c.held_up > 6.0:
+			c.held_up = -8.0 - rng.randf() * 10.0
+			honk.append(c)
 		c.change_in -= DT
 		if c.change_in <= 0.0 and roads:
 			c.change_in = 0.8
 			_lanes(l, c, row, i, want, gap, ahead_v)
+
+
+## May a car pull out to pass what stands in its lane? Not on a roundabout or a motorway, and only with nobody coming.
+func _free_beside(l: int, c: TrafficAgent, gap: float) -> bool:
+	if net.flags[l] & (TrafficNet.RING | TrafficNet.FAST | TrafficNet.GATE) or c.long > 9.0:
+		return false
+	for x in cars:
+		if x == c:
+			continue
+		var to := x.p1 - c.p1
+		if absf(to.x) > 100.0 or absf(to.z) > 100.0:
+			continue
+		var ahead := to.dot(c.d1)
+		var off := to.dot(c.d1.cross(Vector3.UP))
+		if ahead < -8.0 or absf(to.y) > 5.0:
+			continue
+		if x.d1.dot(c.d1) < 0.3:
+			if x.v > 0.5 and ahead < 95.0 and absf(off) < 25.0 or ahead < gap + 22.0 and absf(off + 2.7) < 2.5:
+				return false
+		elif x.around > 0.0 and ahead < 25.0 or ahead > 0.0 and ahead < gap + 14.0 and absf(off) < 4.0:
+			return false                     # somebody passes already, or stands right behind it
+	return true
 
 
 ## The intelligent driver model (Treiber): speed up towards `want`, keep a gap of time to the car ahead.
@@ -858,6 +894,11 @@ func _move(l: int) -> void:
 		var ds := (c.v + v) * 0.5 * DT
 		c.v = v
 		c.s += ds
+		if c.around > 0.0 or c.aside > 0.0:
+			c.around = maxf(c.around - ds, 0.0)
+			var was := c.aside
+			c.aside = move_toward(c.aside, 2.7 if c.around > 0.0 else 0.0, ds * 0.5)
+			c.veer = lerpf(c.veer, (c.aside - was) / maxf(ds, 0.01), 0.3)
 		if c.shift != Vector3.ZERO:
 			c.shift = c.shift.move_toward(Vector3.ZERO, maxf(0.14, c.v * 0.008))
 		for h in range(c.holds.size() - 1, -1, -1):
@@ -933,6 +974,10 @@ func _pose(c: TrafficAgent) -> void:
 	var d := a - b
 	if c.shift != Vector3.ZERO:
 		d += -c.shift.normalized() * minf(0.14 / DT / maxf(c.v, 3.0), 0.12) * d.length()
+	if c.aside > 0.0:
+		var left := Vector3.UP.cross(d).normalized()
+		c.p1 += left * c.aside
+		d += left * c.veer * d.length()
 	if d.length_squared() > 0.01:
 		c.d1 = d.normalized()
 

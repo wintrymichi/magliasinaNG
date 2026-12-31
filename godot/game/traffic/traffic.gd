@@ -330,7 +330,7 @@ func _take_over() -> void:
 		if not _made.has(key):
 			_nodes[key].multimesh.visible_instance_count = 0
 	RenderingServer.global_shader_parameter_set("traffic_t", t)
-	for p in _next_honk:
+	for p in _next_honk if not game.menu.visible else []:
 		_honk(p + WorldOrigin.to_scene(base))
 	bodies.between_steps(sim)
 	_heights()

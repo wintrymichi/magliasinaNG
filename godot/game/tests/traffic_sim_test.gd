@@ -1,6 +1,7 @@
 extends SceneTree
 ## The traffic without the map and without a picture: the queue before a customs post, what a step costs, cars in each other.
 ##   godot --headless --path godot/game --script res://tests/traffic_sim_test.gd -- --at=x,y --hour=17.5 --amount=3 --seconds=120 --out=<json>
+## --block=1: the player's car stands in a lane near by; the others must get past it.
 ## x, y: BeamNG's metres (Ponte Tresa -650,-2600; Agno 2300,700; Lugano 5000,2500).
 
 func _option(name: String, or_else: String) -> String:
@@ -29,11 +30,21 @@ func _initialize() -> void:
 	var worst := 0.0
 	var sum := 0.0
 	var jumps := 0
+	var past := {}
+	var hit := {}
 	var steps := int(seconds / TrafficSim.DT)
 	for i in steps:
 		var a := Time.get_ticks_usec()
 		sim.step()
 		var ms := (Time.get_ticks_usec() - a) / 1000.0
+		if i == 0 and _option("block", "") != "":
+			_block(sim)
+		if sim.body_places:
+			for c in sim.cars:
+				if c.aside > 2.5:
+					past[c.id] = true
+				if c.p1.distance_to(sim.body_places[0][0] - Vector3(sim.base.x * 384.0, 0, -sim.base.y * 384.0)) < 1.5:
+					hit[c.id] = true
 		if i > 0:
 			sum += ms
 			worst = maxf(worst, ms)
@@ -50,9 +61,25 @@ func _initialize() -> void:
 	var inside := overlaps(sim)
 	print("a step: %.2f ms, the longest %.1f; %d cars; %.1f us a car; %d pairs in each other; %d jumps; passed %s" % [sum / steps, worst, sim.cars.size(),
 			sum / steps * 1000.0 / maxi(sim.cars.size(), 1), inside, jumps, sim.passed])
+	if sim.body_places:
+		print("%d cars went round the one that stands there, %d through it" % [past.size(), hit.size()])
 	if _option("out", "") != "":
 		FileAccess.open(_option("out", ""), FileAccess.WRITE).store_string(JSON.stringify(log))
 	quit(0)
+
+
+## On the busiest road with a lane each way within 250 m.
+func _block(sim: TrafficSim) -> void:
+	var best := 0.0
+	for l: int in sim.active:
+		var n := sim.net
+		if n.road[l] < 0 or n.left[l] >= 0 or n.right[l] >= 0 or n.length(l) < 60.0 or n.flags[l] or n.to_post[l] > 0 and n.to_post[l] < 2500:
+			continue
+		var p := n.place(l, n.length(l) / 2.0, 0, 0)
+		if p.distance_to(sim.here) < 400.0 and n.flow[l] > best:
+			best = n.flow[l]
+			sim.body_places = [[p, Vector3.ZERO, 4.0]]
+	print("the player stands at ", sim.body_places, " flow ", best)
 
 
 func _say(sim: TrafficSim, t: float) -> void:

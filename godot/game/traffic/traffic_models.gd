@@ -73,9 +73,9 @@ static func dented(kind: int, dents: Array) -> ArrayMesh:
 			if w < 0.03:
 				continue
 			# the same crumple for points at the same place
-			var c := Vector3(sin(p.x * 17.0 + p.y * 23.0), sin(p.y * 19.0 + p.z * 13.0), sin(p.z * 21.0 + p.x * 11.0))
-			v[i] = p + push * w * (0.8 + 0.35 * c.x) + c * push.length() * 0.12 * w
-			n[i] = (n[i] + c * 0.45 * w).normalized()
+			var c := Vector3(sin(p.x * 9.0 + p.y * 12.0), sin(p.y * 11.0 + p.z * 7.0), sin(p.z * 10.0 + p.x * 8.0))
+			v[i] = p + push * w * (0.8 + 0.35 * c.x) + c * push.length() * 0.10 * w
+			n[i] = (n[i] + c * 0.3 * w).normalized()
 			if w > 0.55 and int(part[i].x + 0.5) in [3, 4, 5, 6]:
 				part[i].x = 2.0                  # a broken lamp
 	a[Mesh.ARRAY_VERTEX] = v
