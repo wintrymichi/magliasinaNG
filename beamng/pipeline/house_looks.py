@@ -22,7 +22,8 @@ in groups of their own anyway) and the houses of citta.py (their own group, wall
 collision shapes stay as they are. The walls of the near level get holes for the openings that go back into them (deep_windows.py), thick
 plinths (plinths.py) and strips over their slits (close_walls.py); a level with the first version of the step can be made again (undo).
 
-New pieces: MissionGroup/buildings/house_looks, a shape per TILE m, drawn up to DRAW_FAR m in three levels, no collision nor shadow. The second uv of
+New pieces: MissionGroup/buildings/house_looks, two shapes per TILE m (tile_work: the parts and frames up to DRAW m, the
+panes and flat shutters up to DRAW_FAR), no collision nor shadow. The second uv of
 every vertex is the mark of its house: the house's plan centre in metres from the shape's origin (east, north), the same
 for all its pieces, so a game that breaks one house can hide them.
 
@@ -70,6 +71,7 @@ VERSION = 3             # 3: the big strokes of house_face.py; 2: fronts by use,
 GRIME, ATLAS, LIT = "bld_house_grime", "bld_house_atlas", "bld_house_lit"
 OLD_NAMES = {**{v: "bld_plaster" for k, v in SURFACES.items() if k.startswith(("plaster", "wood"))}, **{SURFACES[v]: k for k, v in SAME.items()},
              ATLAS: "mp_auto_atlas", LIT: "mp_auto_lit"}
+TRIM_SIDE = "trim_side"     # their outer sides, 5 cm: up to DRAW_SMALL
 TRIM = "trim"       # frames and sills until they are written: near level only, on the atlas (framed)
 FAR = "mp_far_blur"
 FAR_TOP, FAR_FOOT = 0.88, 0.62      # the walls of the far level, which has no shadows, frames or plinths: their mean light, darker at the foot (as farbld.py)
@@ -345,7 +347,8 @@ class Quads:
 
     def __init__(self, mark=(0.0, 0.0)):
         self.q, self.mark, self.later = {}, mark, []
-        self.b = {}                 # {(level, material): [(corners (k, 4, 3), uvs, colours, mark)]}: whole parts, level 0 small, 1 big, 2 far
+        self.b = {}                 # {(level, material): [(corners (k, 4, 3), uvs, colours, mark)]}: whole parts, level 0 small, 1 big, 2 far,
+                                    # 3 seen alike from everywhere (a shutter's front), 4 the same until DRAW
 
     def block(self, mat, P, uv, c, level=0):
         self.b.setdefault((level, mat), []).append((P, uv, c, self.mark))
@@ -410,14 +413,16 @@ class Quads:
                     uvs2=np.concatenate(H), normals=np.concatenate(N), colors=np.concatenate(C).astype(np.uint8))
 
 
-def framed(q):
-    """The same quads, the frames and sills (TRIM) on a white spot of the window atlas: a material less in every tile."""
+def framed(q, sides=True):
+    """What q has beside its panes and flat shutters (those are in the tile's other shape), the frames and sills (TRIM) on a white spot of
+    the window atlas: a material less in every tile. sides: their outer sides too."""
     out = Quads()
-    out.q = {m: list(v) for m, v in q.q.items() if m != TRIM}
+    out.q = {m: list(v) for m, v in q.q.items() if m not in (TRIM, TRIM_SIDE, ATLAS, LIT)}
     out.b = q.b
     white = np.array([(0.004, 0.004), (0.008, 0.004), (0.008, 0.008), (0.004, 0.008)])
-    if TRIM in q.q:
-        out.q.setdefault(ATLAS, []).extend((P, white, c, mark) for P, _, c, mark in q.q[TRIM])
+    trim = q.q.get(TRIM, []) + (q.q.get(TRIM_SIDE, []) if sides else [])
+    if trim:
+        out.q[ATLAS] = [(P, white, c, mark) for P, _, c, mark in trim]
     return out
 
 
@@ -622,13 +627,13 @@ def draw_window(q, c, n, w, h, style, k, deep):
     z = np.array([0, 0, 1.0])
     white = (255, 255, 255, 255)
 
-    def box(mat, u0, u1, z0, z1, d0, d1, col, faces=(0, 1, 2, 3, 4)):
+    def box(mat, u0, u1, z0, z1, d0, d1, col, faces, seen):
         p = lambda u, zz, d: c + e * u + z * zz + n * d
         f = [(p(u0, z0, d1), p(u1, z0, d1), p(u1, z1, d1), p(u0, z1, d1)), (p(u1, z0, d1), p(u1, z0, d0), p(u1, z1, d0), p(u1, z1, d1)),
              (p(u0, z0, d0), p(u0, z0, d1), p(u0, z1, d1), p(u0, z1, d0)), (p(u0, z1, d1), p(u1, z1, d1), p(u1, z1, d0), p(u0, z1, d0)),
              (p(u0, z0, d0), p(u1, z0, d0), p(u1, z0, d1), p(u0, z0, d1))]
         for i in faces:
-            q.add(mat, f[i], [(0, 0), (1, 0), (1, 1), (0, 1)], tuple(col) + (255,))
+            q.add(mat if i in seen else TRIM_SIDE, f[i], [(0, 0), (1, 0), (1, 1), (0, 1)], tuple(col) + (255,))
     g = lambda u, zz, d: c + e * u + z * zz + n * d
     uvs = X.uv
     pane = OUT if not deep else 0.03 - deep
@@ -639,10 +644,11 @@ def draw_window(q, c, n, w, h, style, k, deep):
     q.add(LIT if lit else ATLAS, (g(-w / 2, 0, pane), g(w / 2, 0, pane), g(w / 2, h, pane), g(-w / 2, h, pane)),
           uvs[cell or "window%d" % int(_u(k, "pane") * 4)], tuple(style.get("tone", white[:3])) + (255,))
     r, back = 0.07, min(0.0, pane)
-    for u0, u1, z0, z1, faces in ((-w / 2 - r, -w / 2, -r, h + r, (0, 1, 2)), (w / 2, w / 2 + r, -r, h + r, (0, 1, 2)), (-w / 2, w / 2, h, h + r, (0, 3, 4))):
-        box(TRIM, u0, u1, z0, z1, back, 0.05, style["frame"], faces)      # (front, sides or top and underside: the others meet)
+    for u0, u1, z0, z1, faces, seen in ((-w / 2 - r, -w / 2, -r, h + r, (0, 1, 2), (0, 1)), (w / 2, w / 2 + r, -r, h + r, (0, 1, 2), (0, 2)),
+                                        (-w / 2, w / 2, h, h + r, (0, 3, 4), (0, 4))):          # seen: the front and the side to the pane
+        box(TRIM, u0, u1, z0, z1, back, 0.05, style["frame"], faces, seen)      # (front, sides or top and underside: the others meet)
     if style["sill"] is not None:
-        box(TRIM, -w / 2 - 0.08, w / 2 + 0.08, -0.07, 0.0, back, 0.12, style["sill"], (0, 1, 2, 3))
+        box(TRIM, -w / 2 - 0.08, w / 2 + 0.08, -0.07, 0.0, back, 0.12, style["sill"], (0, 1, 2, 3, 4), (0, 3))
     if style["sh"] is not None:
         for side in (-1, 1):
             t = 180.0 if style.get("closed") else house_face.turn_of(k if _u(k, "half") < 0.8 else f"{k}:{side}", True)
@@ -1395,7 +1401,9 @@ def new_windows(tiles, shapes, deep, n):
 
 
 def tile_work(job):
-    """A tile of the group: its shape and how many triangles it has, None if there is nothing in it."""
+    """A tile of the group: its shapes {name's end: cdae} and how many triangles they have, None if there is nothing in it.
+    Two shapes, so that the streamer of the BeamNG level, which goes by the last distance of a shape, holds the parts only round the car:
+    "" the parts and frames, up to DRAW; "_far" the panes, blinds and flat shutters, up to DRAW_FAR, from DRAW on with the plain heads."""
     (tx, ty), packs, room = job
     q = Quads.unpacked(packs)
     for (c, m, w, h, style, k, mark), deep in zip((x for _, later in packs for x in later), room):
@@ -1403,21 +1411,23 @@ def tile_work(job):
         draw_window(q, c, m, w, h, style, k, deep_windows.DEPTH if deep else 0.0)
     if not q.q and not q.b:
         return None
-    near = framed(q)
-    mats = sorted(near.materials())
     origin = np.array([(tx + 0.5) * TILE, (ty + 0.5) * TILE, 0.0])
-    a = near.arrays(origin, mats)
-    if a is None:
-        return None
-    r = 0.5 * float(np.linalg.norm(np.ptp(a["positions"], axis=0))) * optimize_level.PIX_K
-    lods = [(max(4, round(r / DRAW_SMALL)), a)]
-    mid = near.arrays(origin, mats, only=lambda m: m in (ATLAS, LIT), levels=(1,))
-    if mid is not None:
-        lods.append((max(3, round(r / DRAW)), mid))
-    far = q.arrays(origin, mats, only=lambda m: m in (ATLAS, LIT), levels=(2,))
-    if far is not None:
-        lods.append((max(2, round(r / DRAW_FAR)), far))
-    return cdae.encode_details(lods, mats, "looks_a"), len(a["tris"])
+    near, mid = framed(q), framed(q, sides=False)
+    mats, panes = sorted(near.materials()), [ATLAS, LIT]
+    glass = lambda m: m in (ATLAS, LIT)
+    out, n = {}, 0
+    for end, mats, levels in (("", mats, [(DRAW_SMALL, near.arrays(origin, mats)), (DRAW, mid.arrays(origin, mats, only=glass, levels=(1,)))]),
+                              ("_far", panes, [(DRAW, q.arrays(origin, panes, levels=(3, 4))), (DRAW_FAR, q.arrays(origin, panes, levels=(2, 3)))])):
+        levels = [(d, a) for d, a in levels if a is not None]
+        if not levels:
+            continue
+        r = 0.5 * float(np.linalg.norm(np.ptp(np.concatenate([a["positions"] for _, a in levels]), axis=0))) * optimize_level.PIX_K
+        sizes = [max(2, round(r / d)) for d, _ in levels]
+        if len(sizes) == 2 and sizes[0] <= sizes[1]:
+            sizes[0] = sizes[1] + 1
+        out[end] = cdae.encode_details([(s, a) for s, (_, a) in zip(sizes, levels)], mats, "looks_a")
+        n += len(levels[0][1]["tris"])
+    return (out, n) if out else None
 
 
 def garage_windows(jobs):
@@ -1611,10 +1621,11 @@ def house_looks_step(root, report=None, only=None):
         if made_of is None:
             continue
         name = f"looks_{tx:+03d}_{ty:+03d}"
-        _put(os.path.join(folder, name + ".cdae"), made_of[0])
-        o = bng.tsstatic(f"/levels/{LEVEL_NAME}/{D}/{name}.cdae", np.array([(tx + 0.5) * TILE, (ty + 0.5) * TILE, 0.0]), collision=False)
-        o["__parent"] = GROUP
-        objs.append(o)
+        for end, data in made_of[0].items():
+            _put(os.path.join(folder, name + end + ".cdae"), data)
+            o = bng.tsstatic(f"/levels/{LEVEL_NAME}/{D}/{name}{end}.cdae", np.array([(tx + 0.5) * TILE, (ty + 0.5) * TILE, 0.0]), collision=False)
+            o["__parent"] = GROUP
+            objs.append(o)
         ntri += made_of[1]
     pictures(folder)
     _put(os.path.join(folder, "version.json"), json.dumps({"house_looks": VERSION}).encode())
@@ -1629,7 +1640,7 @@ def house_looks_step(root, report=None, only=None):
         k = "by hand" if b[8] else b[0] if b[7] or b[0][0] == "-" else "nothing fits"
         by[k] = by.get(k, 0) + 1
     rep["blind_fronts"] = dict(sorted(by.items()))
-    rep.update(shapes=len(jobs), tiles=len(objs), triangles=ntri, seconds=round(time.time() - t0))
+    rep.update(shapes=len(jobs), tiles=len(jobs2), triangles=ntri, seconds=round(time.time() - t0))
     print("house_looks:", rep, flush=True)
     if report:
         os.makedirs(os.path.dirname(os.path.abspath(report)), exist_ok=True)
