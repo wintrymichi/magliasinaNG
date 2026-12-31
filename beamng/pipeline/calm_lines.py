@@ -578,6 +578,7 @@ def fin_job(S, s):
 # ---------------------------------------------------------------- the ground at the walls and the fronts
 BANK = 0.7             # m per m: how steep the ground goes on behind a wall that is lower now ...
 REACH = 5.0            # ... so far
+LID = 2.0              # m from the outline: the top of a wall, no plate
 UNDER = 0.04           # m the ground lies under the top of a wall
 FRONT = (0.12, 0.9, 1.8, 2.7)     # m in front of a house: the ground that may have climbed up
 OUT = 3.4, 4.9         # m: the ground it should go on from, and that one's slope
@@ -653,6 +654,7 @@ def at_edges(H, A, B, floor, lo, hi, sq):
     np.minimum.at(F, (floor[0] // n, floor[0] % n), floor[1])
     f = ndi.minimum_filter(F, 2, mode="constant", cval=np.inf)[::cg.SUB, ::cg.SUB]
     top[:-1, :-1] = np.minimum(top[:-1, :-1], f - 0.06)
+    H0 = H.copy()
     for _ in range(cg.PASSES):
         up = np.zeros(H.shape)
         for r, c, w in cs:
@@ -665,6 +667,13 @@ def at_edges(H, A, B, floor, lo, hi, sq):
         if not up.any():
             break
         H += up
+    # a corner carries the ground for 1.5 m round it: what came up goes back as far as it comes through any paving there
+    r, c = floor[0] // n, floor[0] % n
+    k = (H > H0 + 1e-6)
+    k = k[:-1, :-1] | k[1:, :-1] | k[:-1, 1:] | k[1:, 1:]
+    k = k[r // cg.SUB, c // cg.SUB]
+    if k.any():
+        cg.press(H, cg.corners((c[k] + 0.5) / cg.SUB, (r[k] + 0.5) / cg.SUB), floor[1][k] - 0.05, H0)
 
 
 def ground_job(S, job):
@@ -740,7 +749,10 @@ def ground_job(S, job):
             if len(T):
                 q = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
                 a, b = cg.raster(T[np.abs(q[:, 2]) > 1e-4], x0, y0, n)
-                np.minimum.at(L, a, b - UNDER)
+                d, i = t.query(np.c_[cx[a], cy[a]], distance_upper_bound=LID)
+                f = np.isfinite(d)                                   # not the plate over a whole terrace, nor ground that lay over the top before
+                f[f] = g[a[f]] < b[f] + (top - new)[i[f]] + 0.4
+                np.minimum.at(L, a[f], b[f] - UNDER)
         bad = np.flatnonzero(g > L + 0.02)
         if not len(bad):
             break

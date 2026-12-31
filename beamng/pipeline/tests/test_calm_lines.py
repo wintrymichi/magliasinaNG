@@ -89,3 +89,16 @@ def test_slide_is_the_plain_window(f):
     a, b = cl.window(s, s[-1] + 0.4, 2.7)
     Z = np.tile(z, 3)
     assert np.allclose(cl.slide(z, a, b, f), [f(Z[i:j]) for i, j in zip(a, b)])
+
+
+def test_ground_that_comes_up_stays_under_the_paving_beside_it():
+    lo, hi = np.zeros(2), np.full(2, 36.0)
+    a, b = np.array([[6.0, 18.2, 11.2]]), np.array([[30.0, 18.2, 11.2]])
+    n = int(36 / cl.cg.STEP)
+    v, u = np.mgrid[0:n, 0:n]
+    k = np.abs((v + 0.5) * cl.cg.STEP - 17.0) < 0.6               # a road 1 m off, at the height of the ground
+    cell = (v * n + u)[k]
+    H = flat()
+    cl.at_edges(H, a, b, (cell, np.full(len(cell), 10.06)), lo, hi, 1.5)
+    g = cl.cg.ground(H, cl.cg.corners((u[k] + 0.5) / cl.cg.SUB, (v[k] + 0.5) / cl.cg.SUB))
+    assert g.max() < 10.06
