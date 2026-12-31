@@ -486,6 +486,12 @@ def stone_kerbs_step(root, report=None):
     if any(STONE in L.materials(s) for s in shapes):
         print("stone_kerbs: the level has the stones already, nothing done", flush=True)
         return 0
+    # a level pavement under its road, or far too high over it, goes to its road first: stones do not hide that
+    import pavements
+    if pavements.pavements_step(root, flat=True).get("moved"):
+        zi = bng.LevelFiles(root)
+        L = LevelShapes(zi, lv)
+        shapes = [s for s in L.shapes if s.group == GROUP]
     tops, of, kerbs, rest, was = [], [], [], {}, 0
     for i, s in enumerate(shapes):
         if not s.file.endswith(".cdae"):

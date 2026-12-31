@@ -8,6 +8,8 @@ Drawn with numpy, no photograph, so they are ours for the BeamNG map and for the
   of its own, a joint of mortar between two, the lower face dirty from the road.
 - WALK: the asphalt of a pavement. Finer than that of the road (0-4 mm) and closed, rolled by hand: soft unevenness, pale and dark
   clouds, a few hair cracks. WALK_M m, repeats both ways.
+- YARD (step street_ground): the asphalt of forecourts and car parks. Older and paler than the road, coarse, laid in lanes LANE_M m wide with a sealed seam
+  between two (along v), a few repairs with sealed edges, cracks filled with bitumen, oil. YARD_M m, repeats both ways.
 
     python kerb_textures.py <folder>          (writes them there)
 """
@@ -27,6 +29,8 @@ JOINT_M = 0.008
 STONE_TONE = (146.0, 145.0, 141.0)           # mean sRGB
 WALK_M, WALK_PX = 3.0, 1024
 WALK_TONE = (104.0, 103.5, 102.0)            # darker than the road's (132 in the Godot game), so that the pavement reads as another surface
+YARD_M, YARD_PX, LANE_M = 12.0, 2048, 4.0
+YARD_TONE = (137.0, 135.5, 132.0)          # as pale as 150 it looked like concrete in the sun
 SEED = 311
 
 
@@ -89,6 +93,41 @@ def walk(dst):
     save(os.path.join(dst, "t_walk_ao.data.png"), ao_map(hgt, 3, 0.10))
 
 
+def yard(dst):
+    rng = np.random.default_rng(SEED + 2)
+    n, px = YARD_PX, YARD_M / YARD_PX
+    x, y = np.meshgrid((np.arange(n) + 0.5) * px, (np.arange(n) + 0.5) * px)
+    grain, chip, lumps = noise(n, n, 0.7, rng), noise(n, n, 1.1, rng), noise(n, n, 6, rng)
+    cloud, wide, wob = noise(n, n, 40, rng), noise(n, n, 150, rng), noise(n, n, 25, rng)
+    lanes = int(round(YARD_M / LANE_M))
+    xs = x + 0.015 * wob
+    k = np.floor(xs / LANE_M).astype(int) % lanes
+    g = np.array([1.0, 0.955, 1.035])[k] * (1 + 0.06 * grain + 0.04 * chip + 0.02 * lumps + 0.035 * cloud + 0.03 * wide)
+    g = np.where(chip > 2.0, g * 1.18, np.where(chip < -2.1, g * 0.78, g))
+    hgt = 0.35 * grain + 0.35 * chip + 0.8 * lumps
+    tar = np.zeros((n, n), np.float32)                           # bitumen: seams, edges of the repairs, filled cracks
+    line = lambda d, w: np.clip((w / 2 + 0.006 - np.abs(d)) / 0.006, 0, 1)
+    d = (xs / LANE_M + 0.5) % 1.0 * LANE_M - LANE_M / 2
+    tar = np.maximum(tar, line(d, 0.03 + 0.012 * wob) * np.clip(1.3 + 0.8 * cloud, 0.25, 1))
+    for cx, cy, w, h, dark in ((2.1, 3.0, 1.5, 2.6, 0.87), (6.6, 9.2, 0.7, 4.4, 0.90)):
+        sd = np.maximum(np.abs((x - cx + 0.006 * wob)) - w / 2, np.abs((y - cy + 0.006 * wob)) - h / 2)
+        g = np.where(sd < 0, g * dark * (1 - 0.02 * grain), g)
+        tar = np.maximum(tar, line(sd, 0.035) * np.clip(1.2 + 0.8 * cloud, 0.2, 1))
+    slow = noise(n, n, 170, rng) + 0.10 * noise(n, n, 14, rng)
+    gy, gx = np.gradient(slow)
+    away = np.abs(slow) / np.maximum(np.hypot(gx, gy), 1e-4) * px
+    tar = np.maximum(tar, np.exp(-(away / 0.014) ** 2) * np.clip(2.0 * noise(n, n, 190, rng) - 1.0, 0, 1))
+    oil = np.clip(noise(n, n, 22, rng) - 2.3, 0, 1)
+    g = g * (1 - 0.30 * oil)
+    col = np.stack([g * (1.004 + 0.003 * wide), g, g * (0.996 - 0.003 * wide)], -1).astype(np.float32)
+    t = 0.85 * tar[..., None]
+    col = _mean(col, YARD_TONE) * (1 - t) + np.array([0.23, 0.23, 0.235]) * (1 + 0.05 * grain[..., None]) * t
+    hgt = hgt * (1 - 0.7 * tar) + 0.8 * tar
+    save(os.path.join(dst, "t_yard_b.color.png"), to8(np.clip(col, 0, 1)))
+    save(os.path.join(dst, "t_yard_nm.normal.png"), normal_map(hgt, 0.45))
+    save(os.path.join(dst, "t_yard_r.data.png"), to8(np.clip(0.92 + 0.03 * grain - 0.30 * tar - 0.18 * oil, 0, 1)))
+
+
 def build(dst):
     stone(dst)
     walk(dst)
@@ -96,3 +135,4 @@ def build(dst):
 
 if __name__ == "__main__":
     build(sys.argv[1])
+    yard(sys.argv[1])
