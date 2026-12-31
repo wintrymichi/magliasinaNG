@@ -24,7 +24,9 @@ var _steering_rest := Basis.IDENTITY
 var _lit := false
 ## Where the eyes are for the views from the bonnet and from the driver's seat.
 const EYES := {"compatta": [Vector3(0, 1.10, -0.98), Vector3(-0.36, 1.13, 0.16)],
-		"sportiva": [Vector3(0, 1.02, -0.88), Vector3(-0.36, 1.065, 0.08)]}
+		"sportiva": [Vector3(0, 1.02, -0.88), Vector3(-0.36, 1.065, 0.08)],
+		"rally": [Vector3(0, 1.10, -0.95), Vector3(-0.36, 1.13, 0.12)]}
+const RIMS := {"rally": Color(0.40, 0.25, 0.10)}      ## linear; the others keep the table's
 static var _scenes := {}                ## what has been loaded once stays
 
 
@@ -65,6 +67,8 @@ static func _made(n: String) -> StandardMaterial3D:
 		m.emission_enabled = true
 		m.emission = Color(more.glow[0], more.glow[1], more.glow[2]).linear_to_srgb()
 		m.emission_energy_multiplier = more.glow[3]
+	if n == "plate":
+		m.albedo_texture = load(FOLDER + "number_plate.png")
 	if more.has("two"):
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return m
@@ -89,6 +93,8 @@ func _build(f: String) -> void:
 		model.queue_free()
 	model = _scenes[f].instantiate()
 	model.name = "Model"
+	var t: Array = CarMaterials.TABLE.rim
+	_mats.rim.albedo_color = (RIMS.get(f, Color(t[0], t[1], t[2])) as Color).linear_to_srgb()
 	for part: String in ["paint", "rim"]:
 		# the map holds the true curve of the surface: small differences, drawn larger than they are
 		var map := "%s%s_%s_n.png" % [FOLDER, f, part]
