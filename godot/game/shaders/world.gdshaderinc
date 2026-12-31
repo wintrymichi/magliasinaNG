@@ -5,6 +5,7 @@
 #include "res://shaders/fade.gdshaderinc"
 #include "res://shaders/surface.gdshaderinc"
 #include "res://shaders/detail.gdshaderinc"
+#include "res://shaders/house.gdshaderinc"
 
 #ifdef MANY
 // Many materials in one surface (tools/build_pack.gd): CUSTOM0 says which, `table` holds a row of numbers for each. Their
@@ -26,7 +27,8 @@ varying flat vec3 glow;
 #define has_normal (pictures.y > -0.5)
 #define has_orm (pictures.z > -0.5)
 #define surface int(round(pictures.w))
-#define slope_earth (numbers.w > 0.5)
+#define slope_earth (int(round(numbers.w)) == 1)
+#define has_marks (int(round(numbers.w)) == 2)
 #define PICTURE(at, small, big, own) (at < 999.5 ? textureGrad(small, vec3(UV, at), ddx, ddy) : at < 1999.5 ? textureGrad(big, vec3(UV, at - 1000.0), ddx, ddy) : textureGrad(own, UV, ddx, ddy))
 #else
 uniform vec4 tint : source_color = vec4(1.0);
@@ -50,6 +52,7 @@ global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disab
 uniform vec3 glow : source_color = vec3(0.0);
 uniform vec2 uv_scale = vec2(1.0);
 uniform int surface = -1;              // the kind of detail.gdshaderinc, set by world/surfaces.gd; -1: none
+uniform bool has_marks = false;        // UV2 says where on its wall a point is (Surfaces.fill, renew)
 uniform bool slope_earth = false;      // steep parts are the side of a road and show earth
 #endif
 
@@ -67,6 +70,7 @@ varying vec4 vcol;
 varying flat vec3 change;              // how far the coarser level has come, how far this one has gone, last
 varying vec2 rel;
 varying vec3 place;
+varying vec2 marks;                    // of a wall: metres over the ground and under its top, -100: not known
 
 void vertex() {
 #ifdef MANY
@@ -101,6 +105,7 @@ void vertex() {
 		if (whole_span.x > 0.0) change.x = smoothstep(whole_span.x * detail * 0.9, whole_span.x * detail * 1.1, d);
 		if (whole_span.y > 0.0) change.y = smoothstep(whole_span.y * detail * 0.9, whole_span.y * detail * 1.1, d);
 	}
+	marks = has_marks ? UV2 : vec2(-100.0);
 	vcol = vec4(1.0);
 	if (vertex_colour) {
 		// sRGB, as the exporter writes them
@@ -113,6 +118,12 @@ void fragment() {
 		float g = fade_grain(FRAGCOORD.xy);
 		if (g < change.y || g >= change.x || change.z > 0.0 && g < tile_fade(rel, change.z)) discard;
 	}
+	bool house = surface >= WALL && surface <= OPENING;
+#ifdef SCISSOR
+	bool opening = surface == OPENING;
+	vec2 atlas_dx = dFdx(UV), atlas_dy = dFdy(UV), atlas_uv = UV;
+	vec4 relief = vec4(0.5, 0.5, 0.85, 0.25);
+#endif
 #ifdef MANY
 	vec2 ddx = dFdx(UV), ddy = dFdy(UV);
 	vec4 c = tint * vcol;
@@ -120,15 +131,24 @@ void fragment() {
 #else
 	vec4 c = texture(albedo_tex, UV) * tint * vcol;
 #endif
+#ifdef SCISSOR
+	if (opening) {
+		vec3 tt = normalize(TANGENT), bb = normalize(BINORMAL), eye = normalize(VERTEX);
+		float cut = texture(openings_colour, UV).a;
+		atlas_uv = opening_uv(UV, vec3(dot(eye, tt), dot(eye, bb), dot(eye, NORMAL)), length(VERTEX), atlas_dx, atlas_dy);
+		c *= vec4(textureGrad(openings_colour, atlas_uv, atlas_dx, atlas_dy).rgb, cut);
+		relief = textureGrad(openings_relief, atlas_uv, atlas_dx, atlas_dy);
+	}
+#endif
 	ALBEDO = c.rgb;
 #ifdef SCISSOR
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = cutoff;
 	ALPHA_ANTIALIASING_EDGE = 0.3;
 #ifdef MANY
-	ALPHA_TEXTURE_COORDINATE = UV * (pictures.x < 999.5 ? vec2(1024.0) : pictures.x < 1999.5 ? vec2(2048.0) : vec2(textureSize(albedo_tex, 0)));
+	ALPHA_TEXTURE_COORDINATE = UV * (opening ? vec2(4096.0, 2048.0) : pictures.x < 999.5 ? vec2(1024.0) : pictures.x < 1999.5 ? vec2(2048.0) : vec2(textureSize(albedo_tex, 0)));
 #else
-	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(albedo_tex, 0));
+	ALPHA_TEXTURE_COORDINATE = UV * (opening ? vec2(4096.0, 2048.0) : vec2(textureSize(albedo_tex, 0)));
 #endif
 #endif
 #ifdef BLEND
@@ -139,13 +159,44 @@ void fragment() {
 #else
 	vec3 orm = has_orm ? texture(orm_tex, UV).rgb : vec3(1.0);
 #endif
+#ifdef SCISSOR
+	if (opening) orm = vec3(1.0, relief.b, 0.0);
+#endif
 	AO = orm.r * texture(rt_ao, SCREEN_UV).r;
 	ROUGHNESS = orm.g * roughness_k;
 	METALLIC = orm.b * metallic_k;
 	SPECULAR = 0.4;
 	if (lamps > 0.0 && glow.r > 0.0) EMISSION = glow * lamps * (1.0 - smoothstep(0.10, 0.25, orm.g)) * (0.35 + 2.5 * c.rgb);
 	vec3 flat_n = NORMAL;
-	if (surface >= 0 && surface_on > 0.0) {
+#ifdef SCISSOR
+	if (opening) {
+		float pane = 1.0 - smoothstep(0.08, 0.12, relief.b);
+		vec2 t = relief.rg * 2.0 - 1.0;
+		// old panes are not quite flat: the sky in them bends
+		t = mix(t, 0.012 * vec2(cloud_at(place.xz + place.yy, 1.5, vec2(0.002), vec2(0.002)), cloud_at(place.yx, 1.5, vec2(0.002), vec2(0.002))), pane);
+		NORMAL = normalize(TANGENT * t.x + BINORMAL * t.y + NORMAL * sqrt(max(0.0, 1.0 - dot(t, t))));
+		SPECULAR = mix(0.4, 1.0, pane);
+		ROUGHNESS = mix(ROUGHNESS, 0.04, pane);
+	}
+#endif
+#ifndef BLEND
+	if (house && surface != OPENING) {
+		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec3 colour = ALBEDO;
+		float rough = 0.9;
+		if (surface == WALL) {
+			wall_add(place, vcol.rgb, marks.x, marks.y, length(VERTEX), n, colour, rough);
+		} else {
+			house_add(surface, UV, vcol.rgb, place, (INV_VIEW_MATRIX * vec4(TANGENT, 0.0)).xyz, (INV_VIEW_MATRIX * vec4(BINORMAL, 0.0)).xyz,
+					length(VERTEX), n, colour, rough);
+		}
+		ALBEDO = colour;
+		ROUGHNESS = clamp(rough, 0.05, 1.0);
+		SPECULAR = 0.3;
+		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	}
+#endif
+	if (surface >= 0 && !house && surface_on > 0.0) {
 		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		vec3 colour = ALBEDO;
 		float rough = ROUGHNESS;

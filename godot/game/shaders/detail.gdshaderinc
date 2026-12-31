@@ -8,20 +8,21 @@ global uniform float surface_on;       // 0: none of it (Bassa, and before the p
 
 const float RELIEF_M = 55.0;           // beyond it a pixel is wider than the relief, and nothing is read
 
-// in the order of world/surfaces.gd, KINDS: asphalt, concrete, plaster, grass, litter, gravel, rock, soil
-const float SURFACE_M[8] = {2.0, 3.0, 2.0, 3.0, 3.0, 2.0, 6.0, 3.0};
-const float SURFACE_BUMP[8] = {1.6, 1.1, 0.8, 1.2, 1.2, 1.2, 1.1, 1.3};
+// in the order of world/surfaces.gd, KINDS: asphalt, concrete, plaster, grass, litter, gravel, rock, soil, (paint, edge,) pavement
+const float SURFACE_M[11] = {2.0, 3.0, 2.0, 3.0, 3.0, 2.0, 6.0, 3.0, 2.0, 2.0, 2.0};
+const float SURFACE_BUMP[11] = {1.6, 1.1, 0.8, 1.2, 1.2, 1.2, 1.1, 1.3, 0.0, 0.0, 1.0};
 // how strong the shade is, and how strong the patches of half a metre to three metres are that still show where the relief is too fine to see
-const float SURFACE_SHADE[8] = {2.1, 1.2, 1.0, 1.5, 1.3, 1.2, 1.2, 1.3};
-const float SURFACE_PATCH[8] = {0.12, 0.12, 0.00, 0.85, 0.75, 0.45, 0.45, 0.60};
-const vec4 SURFACE_WEATHER[8] = {
+const float SURFACE_SHADE[11] = {2.1, 1.2, 1.0, 1.5, 1.3, 1.2, 1.2, 1.3, 0.0, 0.0, 1.0};
+const float SURFACE_PATCH[11] = {0.12, 0.12, 0.00, 0.85, 0.75, 0.45, 0.45, 0.60, 0.0, 0.0, 0.04};
+const vec4 SURFACE_WEATHER[11] = {
 	vec4(0.24, 0.42, 0.00, 0.00), vec4(0.30, 0.25, 0.30, 0.30), vec4(0.12, 0.00, 0.18, 0.05), vec4(0.60, 0.00, 0.00, 0.00),
-	vec4(0.36, 0.00, 0.00, 0.30), vec4(0.26, 0.10, 0.00, 0.12), vec4(0.34, 0.00, 0.24, 0.45), vec4(0.36, 0.14, 0.00, 0.10)};
+	vec4(0.36, 0.00, 0.00, 0.30), vec4(0.26, 0.10, 0.00, 0.12), vec4(0.34, 0.00, 0.24, 0.45), vec4(0.36, 0.14, 0.00, 0.10),
+	vec4(0.0), vec4(0.0), vec4(0.08, 0.10, 0.00, 0.00)};
 
 // one kind of surface near by: slope of the normal in the picture's axes (x right, y up), roughness, shade as a factor
 vec4 surface_read(int kind, vec2 at, vec2 dx, vec2 dy) {
 	float k = 1.0 / SURFACE_M[kind];
-	vec4 t = textureGrad(surface_tex, vec3(at * k, float(kind)), dx * k, dy * k);
+	vec4 t = textureGrad(surface_tex, vec3(at * k, float(kind == 10 ? 0 : kind)), dx * k, dy * k);
 	return vec4((t.rg * 2.0 - 1.0) * SURFACE_BUMP[kind], t.b - 0.5, 1.0 + (t.a * 2.0 - 1.0) * SURFACE_SHADE[kind]);
 }
 

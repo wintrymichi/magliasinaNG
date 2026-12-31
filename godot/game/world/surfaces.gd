@@ -3,15 +3,16 @@ class_name Surfaces
 ## surface. The pictures are ours, drawn by the Rust tool in godot/texgen. The packs know nothing of it: a material is told
 ## by its name when its zone's ground is loaded.
 
-enum { ASPHALT, CONCRETE, PLASTER, GRASS, LITTER, GRAVEL, ROCK, SOIL, PAINT, EDGE }
+enum { ASPHALT, CONCRETE, PLASTER, GRASS, LITTER, GRAVEL, ROCK, SOIL, PAINT, EDGE, WALK,
+		WALL, RUBBLE, PIODE, COPPI, TEGOLE, OPENING }                  # from WALL on: shaders/house.gdshaderinc
 
 ## Whole names, or the beginning of one with a * at the end; the first that fits counts. Only things that stand still: the relief
 ## lies on the map, a thing that moves would swim through it. The hand-made houses (mp_<name>_...) keep their own look, and
 ## mp_kerb_stone has none: the air holes of the concrete look wrong on granite.
 const KINDS := {
-	ASPHALT: ["mp_road_asphalt", "mp_far_asphalt", "mp_hard_asphalt", "mp_path_paved", "mp_sidewalk", "mp_walk_asphalt", "mp_yard_asphalt", "ter_asphalt"],
-	CONCRETE: ["mp_bridge_parapet", "mp_rail_deck", "mp_sidewalk_kerb", "mp_island_kerb", "bld_plinth", "ter_concrete"],
-	PLASTER: ["bld_plaster", "mp_wall_plaster*"],
+	ASPHALT: ["mp_road_asphalt", "mp_far_asphalt", "mp_hard_asphalt", "mp_path_paved", "mp_yard_asphalt", "ter_asphalt"],
+	CONCRETE: ["mp_bridge_parapet", "mp_rail_deck", "mp_sidewalk_kerb", "mp_island_kerb", "bld_plinth", "bld_ashlar", "ter_concrete"],
+	PLASTER: ["mp_wall_plaster*"],
 	GRASS: ["mp_rb_grass", "ter_grass*", "ter_gardengrass*", "ter_moss"],
 	LITTER: ["ter_forestfloor*"],
 	GRAVEL: ["mp_road_gravel", "mp_path_gravel", "mp_ballast*", "ter_gravel"],
@@ -19,6 +20,13 @@ const KINDS := {
 	SOIL: ["mp_road_dirt", "mp_path_dirt", "ter_bank*", "ter_mud"],
 	PAINT: ["mp_road_paint", "mp_road_paint_yellow"],
 	EDGE: ["mp_wear_edge"],
+	WALK: ["mp_sidewalk", "mp_walk_asphalt"],
+	WALL: ["bld_plaster", "bld_plaster_fine", "bld_plaster_trowel", "bld_plaster_old", "mp_auto_plaster"],
+	RUBBLE: ["bld_stone", "bld_stone_dry"],
+	PIODE: ["bld_roof_piode", "bld_roof_piode_f"],
+	COPPI: ["bld_roof_coppi", "bld_roof_coppi_f"],
+	TEGOLE: ["bld_roof_tegole", "bld_roof_tegole_f"],
+	OPENING: ["bld_openings", "bld_openings_lit"],
 }
 
 ## The tone of what cars drive on, as a factor (linear) on its picture, whose mean is 0.24. The picture is of old, pale asphalt, and
@@ -72,13 +80,17 @@ static func fill(table: ImageTexture) -> void:
 	var nums: PackedFloat32Array = table.get_meta("numbers")
 	for i in names.size():
 		nums[i * 20 + 11] = kind_of(names[i])
+		if kind_of(names[i]) >= WALL:                     # the game's own pictures, not the pack's
+			for k in [8, 9, 10]:
+				nums[i * 20 + k] = -1.0
 		var plain := _plain(names[i])
 		if TONES.has(plain):
 			var t: Vector3 = TONES[plain]
 			nums[i * 20] = t.x
 			nums[i * 20 + 1] = t.y
 			nums[i * 20 + 2] = t.z
-		nums[i * 20 + 7] = 1.0 if plain == "mp_road_asphalt" else 0.0        # slope_earth
+		if plain == "mp_road_asphalt":
+			nums[i * 20 + 7] = 1.0                        # slope_earth; 2 comes from the pack: uv2 says where on its wall a point is
 	table.update(Image.create_from_data(5, names.size(), false, Image.FORMAT_RGBAF, nums.to_byte_array()))
 
 
@@ -91,6 +103,11 @@ static func renew(mat: ShaderMaterial, material: String) -> void:
 		mat.set_shader_parameter("tint", Color(t.x, t.y, t.z).linear_to_srgb())
 	if material == "mp_road_asphalt":
 		mat.set_shader_parameter("slope_earth", true)
+	if kind_of(material) >= WALL:                         # the game's own pictures; the pack's need no room on the card then
+		for k: String in ["albedo", "normal", "orm"]:
+			mat.set_shader_parameter(k + "_tex", null)
+		mat.set_shader_parameter("has_normal", false)
+		mat.set_shader_parameter("has_orm", false)
 	if material != "mp_sidewalk":
 		return
 	for k: String in ["albedo", "normal", "orm"]:
@@ -106,6 +123,8 @@ static func renew(mat: ShaderMaterial, material: String) -> void:
 static func setup() -> void:
 	RenderingServer.global_shader_parameter_set("surface_tex", _pictures()[0])
 	RenderingServer.global_shader_parameter_set("weather_tex", _pictures()[1])
+	for i in HOUSES.size():
+		RenderingServer.global_shader_parameter_set(HOUSES[i].get_slice(".", 0), _pictures()[2 + i])
 	apply()
 
 
@@ -113,10 +132,14 @@ static func apply() -> void:
 	RenderingServer.global_shader_parameter_set("surface_on", float(Graphics.get_option("relief")))
 
 
+const HOUSES := ["house_colour.jpg", "house_relief.jpg", "openings_colour.png", "openings_relief.png"]
+
 static var _kept: Array = []
 
 
 static func _pictures() -> Array:
 	if _kept.is_empty():
 		_kept = [load("res://textures/surfaces.png"), load("res://textures/weather.png")]
+		for f: String in HOUSES:
+			_kept.append(load("res://textures/" + f))
 	return _kept

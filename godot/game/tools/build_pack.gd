@@ -23,7 +23,7 @@ const MAX_BYTES := 1_500_000_000        # of a pack: GitHub takes files up to 2 
 const TEXTURES := 1            # raise when textures are made in another way
 ## Groups drawn without shadows: grass, and the small parts of the houses (frames, dirt, rafters), as in BeamNG.
 const NO_SHADOW := ["cover", "buildings/house_looks"]
-const BUILDER := 15            # raise when the output of this script changes: everything is made again
+const BUILDER := 16            # raise when the output of this script changes: everything is made again
 
 var GAME_FILE := RegEx.create_from_string("(?i)(^|\\s|/)(assets/(materials|meshes)|vehicles|gameengine|levels/(?!ticino/))")
 
@@ -322,7 +322,7 @@ func _table(names: PackedStringArray) -> void:
 		var uv: Array = d.get("uv_scale", [1, 1])
 		var glow := Color(1.0, 0.74, 0.42).srgb_to_linear() if n == "bld_openings_lit" else Color.BLACK
 		nums.append_array([tint.r, tint.g, tint.b, tint.a,
-				d.get("roughness", 0.9), d.get("metallic", 0.0), d.get("cutoff", 0.5), 0.0,
+				d.get("roughness", 0.9), d.get("metallic", 0.0), d.get("cutoff", 0.5), 2.0 if d.get("marks", false) else 0.0,      # what uv2 is: a wall's foot and top
 				_place(d, "albedo"), _place(d, "normal"), _place(d, "orm"), -1.0,
 				uv[0], uv[1], 1.0 if d.get("vertex_color", false) else 0.0, 0.0,
 				glow.r, glow.g, glow.b, 0.0])
