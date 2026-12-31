@@ -21,6 +21,10 @@ What it does and which files: the head of `beamng/pipeline/piazze.py` and docs/f
 - Two or more render3d at once run out of memory on a zone (15 GB): one at a time.
 - Commons answered 429 and "search is too busy" to the second photo search: not worth more runs, the rules do not need a photo of every square.
 - Godot in the cloud without `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json` falls back to OpenGL without a word: black sky, black shadows, glowing leaves.
+- The real lamps of the Godot game go to the ones nearest the **car**, not the camera (`night_lights.gd`): a night picture with the car elsewhere shows glowing
+  lanterns over a black square. Put the car on the square (a spawn there; its `p` must lie inside its own `tile`, or nothing is loaded).
+- A trial package showed every house as a blind, flat block: the folder of overrides held the zone's `*.materials.json` (naming `.png` files) in front of the
+  base's (`.dds`), without the pictures. A fault of the trial, not of the zones. An override folder gets only the files of its own step.
 
 Cost (31.12.2026): Bellinzona 7 squares, 366 things, 8,900 triangles of paving, 15 s; Locarno 19, 540, 30,000, 62 s; Lugano 51, 1,372, 46,600, 71 s. A thing
 has 50 to 1,500 triangles near and 20 to 236 from 60-160 m on. Four sets of pictures, shared by the whole map.
