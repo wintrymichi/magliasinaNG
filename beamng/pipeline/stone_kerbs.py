@@ -678,7 +678,11 @@ def stone_kerbs_step(root, report=None):
         return 0
     # a level pavement under its road, or far too high over it, goes to its road first: stones do not hide that
     import pavements
+    fins = {}
     if pavements.pavements_step(root, flat=True).get("moved"):
+        import calm_lines                      # a pavement that went down beside one that stayed up: no fin between them
+        zi = bng.LevelFiles(root)
+        fins = calm_lines.calm_pavements(zi, LevelShapes(zi, lv))
         zi = bng.LevelFiles(root)
         L = LevelShapes(zi, lv)
         shapes = [s for s in L.shapes if s.group == GROUP]
@@ -748,7 +752,7 @@ def stone_kerbs_step(root, report=None):
     E, st = M["E"], M["stone"]
     ln = np.linalg.norm(M["P"][E[:, 1], :2] - M["P"][E[:, 0], :2], axis=1)
     w = np.linalg.norm((M["Q"] - M["P"])[E[st, 0], :2], axis=1)
-    rep = {"shapes": len(shapes), "stone_m": round(float(ln[st].sum())), "plain_m": round(float(ln[~st].sum())),
+    rep = {"shapes": len(shapes), "fins": fins, "stone_m": round(float(ln[st].sum())), "plain_m": round(float(ln[~st].sum())),
            "wall_m": round(float(ln[M["wall"]].sum())), "narrow_m": round(float(ln[st][w < 0.6 * WIDTH].sum())), "edges": M["edges"], "triangles": {"before": was, "near": now, "far": far}, "low_walls": low_rep,
            "seconds": round(time.time() - t0)}
     print("stone_kerbs:", json.dumps(rep), flush=True)
