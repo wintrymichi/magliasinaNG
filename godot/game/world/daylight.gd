@@ -315,11 +315,11 @@ func _apply_shadows(q: int) -> void:
 			RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == 0 else \
 			DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = [150.0, 300.0, 500.0, 800.0][q]
+	sun.directional_shadow_max_distance = [150.0, 300.0, 500.0, 650.0][q]
 	sun.directional_shadow_blend_splits = q >= 2
-	sun.directional_shadow_split_1 = [0.12, 0.05, 0.035, 0.025][q]
-	sun.directional_shadow_split_2 = [0.3, 0.15, 0.12, 0.09][q]
-	sun.directional_shadow_split_3 = [0.5, 0.4, 0.35, 0.32][q]
+	sun.directional_shadow_split_1 = [0.12, 0.05, 0.035, 0.031][q]
+	sun.directional_shadow_split_2 = [0.3, 0.15, 0.12, 0.11][q]
+	sun.directional_shadow_split_3 = [0.5, 0.4, 0.35, 0.36][q]
 
 
 ## The screen space effects of the engine. Traced reflections switch its own off: both would change the same picture.
