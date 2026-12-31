@@ -101,7 +101,7 @@ def tube(ter, H, parts, L):
 def low_tubes_step(root, report=None, level=None):
     import bng
     from config import LEVEL_NAME
-    from wall_teeth import forest_changes
+    from clean_ground import forest_changes
     t0 = time.time()
     level = level or LEVEL_NAME
     zi, lv = bng.LevelFiles(root), f"levels/{level}"
@@ -173,7 +173,7 @@ def low_tubes_step(root, report=None, level=None):
             out[s.file] = data
     rep["vertices"], rep["most_m"] = int((drop > 0).sum()), round(float(drop.max()), 2)
     if rep["vertices"]:
-        fo, rep["forest_items"] = forest_changes(zi, lv, H, new)
+        fo, rep["forest_items"] = forest_changes(zi, lv, ter, H, new)
         out.update(fo)
         out[ter.name] = ter.file(q)
     if out:

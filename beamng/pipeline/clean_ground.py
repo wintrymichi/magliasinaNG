@@ -39,6 +39,7 @@ OUT = (0.12, 1.7, 3.2)      # m in front of a wall: the blade, the ground it sho
 WALL_NZ, WALL_H = 0.3, 0.4
 FOOT_CELL = 0.75       # m: cells in which the lowest point of the walls is their foot
 SPIKE = 0.45
+ON_GROUND = 0.5        # m a plant's foot may be off the ground and still stand on it
 PASSES = 6
 UP_NZ = 0.6
 AREA = 0.3             # m2 of a face of a hand-made place or a house, at least, to be a floor or a roof
@@ -321,6 +322,33 @@ def block(S, job):
     return (r, c, np.where(new < old - 1e-3, new, np.inf), cnt) if (new < old - 1e-3).any() else None
 
 
+def forest_changes(zi, lv, ter, H0, H1):
+    """{name: bytes} of the forest files whose plants stand on lowered ground, lowered with it, and their number. The place of the ground is
+    the level's own (wall_teeth.forest_changes takes the configuration's: in ti_1_m1 it moved 4 plants of 100,000)."""
+    out, moved = {}, 0
+    for name in zi.namelist():
+        if not re.fullmatch(re.escape(lv) + r"/forest/[^/]+\.forest4\.json", name):
+            continue
+        lines = [r for r in zi.read(name).decode("utf-8").splitlines() if r.strip()]
+        if not lines:
+            continue
+        objs = [json.loads(r) for r in lines]
+        p = np.array([o["pos"] for o in objs], np.float64)
+        q = (p[:, :2] - [ter.x0, ter.y0]) / ter.sq
+        i = np.flatnonzero((q > 0).all(1) & (q < ter.n - 1.01).all(1))
+        c = corners(q[i, 0], q[i, 1])[:1]
+        g0, g1 = (sum((H[r, k] * w).sum(1) for r, k, w in c) for H in (H0, H1))
+        m = (g1 < g0 - 0.02) & (np.abs(p[i, 2] - g0) < ON_GROUND)
+        if not m.any():
+            continue
+        for k, dz in zip(i[m], (g1 - g0)[m]):
+            objs[k]["pos"][2] = round(objs[k]["pos"][2] + float(dz), 3)
+            lines[k] = json.dumps(objs[k], separators=(",", ":"))
+        moved += int(m.sum())
+        out[name] = ("\n".join(lines) + "\n").encode("utf-8")
+    return out, moved
+
+
 class Near:
     """The shapes of a kind that matters near a box."""
 
@@ -339,7 +367,6 @@ def clean_ground_step(root, report=None, level=None, box=None):
     """box (x0, y0, x1, y1): only the blocks that touch it, for a trial."""
     import bng
     from config import LEVEL_NAME
-    from wall_teeth import forest_changes
     t0 = time.time()
     level = level or LEVEL_NAME
     zi, lv = bng.LevelFiles(root), f"levels/{level}"
@@ -366,7 +393,7 @@ def clean_ground_step(root, report=None, level=None, box=None):
         d = (ter.q[ch].astype(float) - q[ch]) * ter.maxh / 65535
         rep["drop_m_p50_p90_max"] = [round(float(v), 2) for v in (*np.percentile(d, (50, 90)), d.max())]
         H0, H1 = (ter.z0 + a.astype(np.float64) * (ter.maxh / 65535) for a in (ter.q, q))
-        out, rep["forest_items"] = forest_changes(zi, lv, H0, H1)
+        out, rep["forest_items"] = forest_changes(zi, lv, ter, H0, H1)
         out[ter.name] = ter.file(q)
         ls.write_files(zi, out)
     if report:

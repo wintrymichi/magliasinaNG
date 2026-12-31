@@ -126,3 +126,6 @@ vertices more than 1 m over all round them 444 -> 104. 274 s on that zone with 3
   calling a measure a fault.
 - `drive_check` after the steps: no void on 461 km, 72 small events instead of 66; the new ones are meshes and ground that meet at the threshold, the
   pictures there are the same as before.
+- `wall_teeth.forest_changes` takes the place of the ground from the configuration (`MAGLIASO_ZONE`): run with `--level` of another zone it moved 4 plants
+  of 1.7 million and said nothing. `clean_ground.forest_changes` takes it from the level. A step that runs before the slice (`ticino_all.yml`) must read
+  everything from the level.
