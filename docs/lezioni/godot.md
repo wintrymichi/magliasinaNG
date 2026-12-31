@@ -301,12 +301,14 @@
 - **Instance uniforms have a hidden limit**: 4,096 nodes at the default `rendering/limits/global_shader_variables/buffer_size`. Beyond it
   Godot prints "Too many instances using shader instance variables" and the node keeps the default value. With all the zones the far
   view has more cells, and those over the limit drew the coarse ground through the asphalt. Five test zones do not show it.
+  Every node whose shader has instance uniforms takes 16 places, a MultiMesh too. Counted at the highest settings after a long jump:
+  34,267 drawn nodes, so the size is now 1048576 (65,536 nodes, 16 MB). `bench.tscn` prints the count.
 - **A change over between two versions of a thing needs no timer**: on the last ring of tiles both the real tile and the far cell
   are in the scene, and both shaders take the same pattern of pixels (`shaders/fade.gdshaderinc`), one its complement. The distance is
   the greater one of east and north, because tiles are loaded in a square. The far cell may leave out pixels only while the real tile
   is there (`both`), or a late tile would be a hole.
 - **Never copy materials on the loading threads.** Copies made there with `get_shader_uniform_list()` stopped the loading for ever
-  in 8 of 10 runs of `jump_test` with 20 jumps, and never without them (4 of 4). An `instance uniform` does the same job and needs
+  in 8 of 8 runs of `jump_test` with 20 jumps, and never without them (4 of 4). An `instance uniform` does the same job and needs
   no copy. Run `jump_test` several times at once after any change to what the workers do; one good run proves nothing.
 - The engine's `VISIBILITY_RANGE_FADE_SELF` draws solid things among the see-through ones: two levels of a vineyard then changed their
   order from frame to frame. The change over is in `world.gdshaderinc`.
