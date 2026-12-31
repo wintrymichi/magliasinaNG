@@ -13,7 +13,8 @@ wide), villa and block (modern windows), shed. By type:
 - stone brackets (wooden on a rustico) under the balconies of old houses, sun awnings over those of blocks and villas;
 - grilles before ground floor windows, stone hoods, string courses and a moulding under the eaves of a palazzo, corner stones of a
   rustico, a frame round garage doors, the unit of an air conditioner on some recent houses.
-Two levels: everything up to house_looks.DRAW, a plain head and a plain dormer up to DRAW_FAR. No collision.
+Three levels: the small parts (SMALL) up to house_looks.DRAW_SMALL, the others up to DRAW, plain heads, stacks and dormers up to DRAW_FAR.
+No collision and no shadow: Lugano has no room for more (53 fps in the worst 1 % on a RTX 4070 before the parts, 2026-12-31).
 """
 import hashlib, math, os
 import numpy as np
@@ -22,6 +23,8 @@ from config import PROJECT
 from house_photos import MEANS
 
 FILE = os.path.join(PROJECT, "dati", "case_pezzi", "parts.npz")
+SMALL = ("grille", "lamp", "letterbox", "corbel", "corbel_wood", "hood", "band", "garage_frame", "canopy_stone", "condenser", "cornice", "skylight",
+         "quoin0", "quoin1", "quoin2", "quoin3")
 CELL = 1000                     # px of a cell in the atlas of 4096
 # class of the kit -> (cell, metres across it)
 AREA = {"stone": ("granite", 2.0), "plaster": ("lime", 2.44), "wall": ("lime", 2.44), "wood": ("planks", 1.95), "piode": ("slabs", 2.93),
@@ -133,7 +136,7 @@ class Kit:
         for v, mat in ((0, self.atlas), (1, self.lit)):
             s = M == v
             if s.any():
-                out.block(mat, P[s], U[s], np.round(C[s]).astype(np.uint8), far)
+                out.block(mat, P[s], U[s], np.round(C[s]).astype(np.uint8), 2 if far else 0 if part in SMALL else 1)
         return n
 
 
@@ -267,8 +270,8 @@ class House:
                     continue
                 foot = p[2] - 0.45
                 top = max(p[2] + 0.75, (o + up * v1)[2] + 0.55)
-                for far in (False, True):
-                    self.put("stack", [p[0], p[1], foot], e, -down, (0, 0, 1), (w, d, top - foot), far=far)
+                for part, far in (("stack", False), ("far_stack", True)):
+                    self.put(part, [p[0], p[1], foot], e, -down, (0, 0, 1), (w, d, top - foot), far=far)
                 self.stacks.append((np.array([p[0], p[1], top - 0.03]), e, w, d))
             if self.stacks:
                 break

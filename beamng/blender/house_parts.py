@@ -447,10 +447,15 @@ def garage_frame(p):
         p.box("stone", x0, x1, -.06, 0, 0, 1.085, skip=WALL + DOWN)
 
 
-# the simple shapes for the far level (from the near level's end to 600 m)
+# the simple shapes for the far level (130 to 600 m)
 @part
 def far_head(p):
     p.box("stone", -.55, .55, -.55, .55, .04, .5, skip=DOWN)
+
+
+@part
+def far_stack(p):
+    p.box("wall", -.5, .5, -.5, .5, 0, 1, skip=((2, -1), (2, 1)))
 
 
 @part

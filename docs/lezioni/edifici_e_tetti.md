@@ -293,6 +293,10 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
   the ones of case_auto lie beside them. Both are cement grey now (`cement`).
 - Cost on ti_1_5: 1.21 million triangles in buildings/house_looks (0.42 before the parts), 166 MB of .cdae (46 MB zipped before the
   parts were made plainer), 55 s for the step. Lugano (ti_1_0) took 250 s and 5.2 million triangles with the first, heavier parts.
+- Lugano has little room in the Godot game (RTX 4070, 2560x1440: 112 fps mean, 53 in the worst 1 %, before the parts). So: small parts, dirt and
+  rafters end at 75 m, the big parts at 130 m, plain stacks and dormers at 600 m; the window atlas casts no shadow (`castShadows`
+  false). Busiest tile of Biasca: 14,383 triangles and 4 materials near, 6,249 and 2 from 75 m, 769 and 2 from 130 m. The middle level costs disk:
+  217 MB of .cdae in place of 166.
 - With MAGLIASO_ZONE set in the shell two tests that expect the Malcantone fail (test_finish_guard, test_mendrisio_fixes): run pytest without it.
 - One index into a flat box (`box[0]` for `box[:2]`) painted plaster on every dormer window: look at each kind of part from close by
   (a camera per kind, set from the placed parts) before looking at a street.

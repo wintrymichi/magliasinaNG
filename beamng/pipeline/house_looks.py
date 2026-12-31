@@ -21,7 +21,7 @@ What it leaves alone: the houses made by hand (case_auto.skip_regions: luoghi_ti
 in groups of their own anyway), everything inside the Malcantone level (area.malcantone()), and the houses of citta.py (their own
 group, walls and tones). Walls, roofs, collision shapes and the numbers of triangles of the building shapes stay as they are.
 
-New pieces: MissionGroup/buildings/house_looks, a shape per TILE m, drawn up to DRAW m, no collision. The second uv of
+New pieces: MissionGroup/buildings/house_looks, a shape per TILE m, drawn up to DRAW_FAR m in three levels, no collision nor shadow. The second uv of
 every vertex is the mark of its house: the house's plan centre in metres from the shape's origin (east, north), the same
 for all its pieces, so a game that breaks one house can hide them.
 
@@ -49,7 +49,8 @@ from level_shapes import plain
 GROUP = "house_looks"
 D = "art/shapes/buildings/house_looks"
 PHOTOS = os.path.join(PROJECT, "dati", "case_foto")
-TILE, DRAW, DRAW_FAR = 128.0, 130.0, 600.0     # m; rafters, dirt and window frames up to DRAW, panes and shutters up to DRAW_FAR
+TILE, DRAW_SMALL, DRAW, DRAW_FAR = 128.0, 75.0, 130.0, 600.0     # m; rafters, dirt and small parts up to DRAW_SMALL, window frames and big parts
+                                                # up to DRAW, panes and shutters up to DRAW_FAR
 SURFACES = {"plaster_fine": "bld_plaster_fine", "plaster_trowel": "bld_plaster_trowel", "plaster_old": "bld_plaster_old",
             "stone": "bld_stone_dry", "piode": "bld_roof_piode_f", "coppi": "bld_roof_coppi_f", "tegole": "bld_roof_tegole_f",
             "wood": "bld_wood_boards"}
@@ -313,10 +314,10 @@ class Quads:
 
     def __init__(self, mark=(0.0, 0.0)):
         self.q, self.mark = {}, mark
-        self.b = {}                 # {(far, material): [(corners (k, 4, 3), uvs, colours, mark)]}: whole parts (house_parts.py)
+        self.b = {}                 # {(level, material): [(corners (k, 4, 3), uvs, colours, mark)]}: whole parts, level 0 small, 1 big, 2 far
 
-    def block(self, mat, P, uv, c, far=False):
-        self.b.setdefault((bool(far), mat), []).append((P, uv, c, self.mark))
+    def block(self, mat, P, uv, c, level=0):
+        self.b.setdefault((level, mat), []).append((P, uv, c, self.mark))
 
     def add(self, mat, P, uv, c=(255, 255, 255, 255)):
         self.q.setdefault(mat, []).append((np.asarray(P, float), np.asarray(uv, float), c, self.mark))
@@ -330,7 +331,7 @@ class Quads:
     def materials(self):
         return {m for m in self.q} | {m for _, m in self.b}
 
-    def arrays(self, origin, mats, only=None, far=False):
+    def arrays(self, origin, mats, only=None, levels=(0, 1)):
         P, U, H, C, N, TM = [], [], [], [], [], []
         for i, m in enumerate(mats):
             if only is not None and not only(m):
@@ -345,7 +346,7 @@ class Quads:
         P, U, C, N, H, TM = [np.array(P, float).reshape(-1, 3)], [np.array(U, float).reshape(-1, 2)], [np.array(C, float).reshape(-1, 4)], \
             [np.array(N, float).reshape(-1, 3)], [np.array(H, float).reshape(-1, 2)], [np.array(TM, int)]
         for i, m in enumerate(mats):
-            for q, uv, c, mark in self.b.get((far, m), ()):
+            for q, uv, c, mark in (b for v in levels for b in self.b.get((v, m), ())):
                 n = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
                 n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
                 P.append((q - origin).reshape(-1, 3)), U.append(uv.reshape(-1, 2)), C.append(c.reshape(-1, 4)), N.append(np.repeat(n, 4, 0))
@@ -1058,7 +1059,8 @@ def materials():
                                 extra={"invertBackFaceNormals": True}))
     for name in (ATLAS, LIT):
         m = bng.material(name, color_map=f"{L}/t_casa_atlas_b.color.png", normal_map=f"{L}/t_casa_atlas_nm.normal.png",
-                         roughness_map=f"{L}/t_casa_atlas_r.data.png", vert_color=True, ground_type="METAL")
+                         roughness_map=f"{L}/t_casa_atlas_r.data.png", vert_color=True, ground_type="METAL",
+                         extra={"castShadows": False})
         if name == LIT:
             m["Stages"][0].update(emissiveMap=f"{L}/t_casa_atlas_e.color.png", emissiveFactor=[1, 1, 1], instanceEmissive=True)
         out.append(m)
@@ -1200,8 +1202,11 @@ def house_looks_step(root, report=None, only=None):
         if a is None:
             continue
         r = 0.5 * float(np.linalg.norm(np.ptp(a["positions"], axis=0))) * optimize_level.PIX_K
-        lods = [(max(3, round(r / DRAW)), a)]
-        far = q.arrays(origin, mats, only=lambda m: m in (ATLAS, LIT), far=True)
+        lods = [(max(4, round(r / DRAW_SMALL)), a)]
+        mid = near.arrays(origin, mats, only=lambda m: m in (ATLAS, LIT), levels=(1,))
+        if mid is not None:
+            lods.append((max(3, round(r / DRAW)), mid))
+        far = q.arrays(origin, mats, only=lambda m: m in (ATLAS, LIT), levels=(2,))
         if far is not None:
             lods.append((max(2, round(r / DRAW_FAR)), far))
         name = f"looks_{tx:+03d}_{ty:+03d}"
