@@ -590,6 +590,28 @@
 - Nothing knows where wheels cross the paint: the wear goes by patches of the map.
 - `look.tscn` with two cameras 2 cm apart gives a cheap check for flicker (difference of the road's pixels, before and after).
 
+### House fronts (31.12.2026)
+Where things are: `shaders/house.gdshaderinc` (plaster of three ages, slabs, bricks, roofs, windows), `beamng/blender/openings.py` and `house_cells.py`
+(windows and doors, baked), `game/tools/make_house_textures.py` (puts the pictures together), `export/marks.py` (how high a wall stands over the ground).
+- michi's "ma non cambia niente" was about fine grain that ends after 10 m. What is seen from across a street: the tone of the whole house, clouds of
+  2 to 8 m, damp at the foot, streaks under the eaves, mended pieces, bare stone. Judge at 20-30 m, in the game.
+- A hash of the vertex colour as "which house is this": the vertices get darker towards the ground, so only the ratios of the channels hold.
+  An exact hash gave level bands like wood; a smooth one of the ratios works for plaster. For the city's stones it does not: all six STONE tones of
+  citta.py gave the same slab, and they differ by under 1 % in hue, less than eight bits show at the dark foot. So the look goes into the
+  material's name (`bld_panel_gneiss`, `Surfaces.AGES`); a coarse group of the colour stays for zones already made. Print what each colour of
+  the palette gives before believing in variety.
+- Another pattern in the same beige is still "all the same": each stone needs its own colour.
+- uv2 is dropped when materials are joined into one surface (BUILDER 15): foot and eave read 0 and the walls went brown. They sit in the two free
+  bytes of CUSTOM0 now (BUILDER 16, array `marks`), 0 means not known.
+- Files of a package changed by hand need new hashes in its manifest, or the pack names materials that it lacks and the houses vanish.
+- A variable declared inside `#ifndef BLEND` and used outside broke the blend shaders; the small viewer draws none of them and showed nothing.
+  c554db9e and 1299410f were pushed so. `tests/shaders_test.tscn` draws every variant in 20 s: run it after each change of a .gdshaderinc.
+- `surface_add` has pictures for the kinds below WALL only; a later kind reads past the end of its arrays and puts bumps on glass.
+- The uv of openings carry whole numbers: samplers need `repeat_enable`, or the windows vanish.
+- `look.tscn`: cam= counts from the tile where the origin stands, not from the one in --place. A car placed at x = -348 of tile (35, 16) moves it to
+  (34, 16), and the camera ends a tile off, under a hill, where the ground seems missing. Give --place its own tile and 0 to 384 (0 to -384 in z).
+- A Blender bake of an hour goes with `--keep DIR`, so that a restart of the machine costs one picture and not all.
+
 ## Grass and undergrowth (31.12.2026)
 
 - Cost at 2560x1440, Direct3D 12, RTX 4070, without -> with: Magliaso high 121 -> 114 fps, ultra 84 -> 78; Lugano high 120 -> 118, ultra 84 -> 82; in the middle of a dense wood

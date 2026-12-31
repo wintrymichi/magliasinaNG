@@ -77,7 +77,10 @@ CC0 asks for no credit: we give it anyway. Allowed licences: CC0, CC BY, OFL (fo
 no "royalty free" library that forbids sharing the file.
 Shop signs and posters carry the map's parody names, not real brands.
 
-The relief and weathering of the surfaces (`godot/game/textures/`) are drawn by our own Rust tool, `godot/texgen`: no foreign picture is in them.
+The relief and weathering of the surfaces (`godot/game/textures/surfaces.png`, `weather.png`) are drawn by our own Rust tool, `godot/texgen`: no foreign picture is in them.
+Walls and roofs of the houses (`house_colour.jpg`, `house_relief.jpg` there) are made from the CC0 photos `t_casa_*` listed above. Windows, shutters and doors
+(`openings_*`, `cells_*`) are modelled and baked in Blender by our own scripts (`beamng/blender/openings.py`, `house_cells.py`): no foreign picture is in them.
+Slabs and bricks are drawn by the shader.
 
 ## Data of the map
 
