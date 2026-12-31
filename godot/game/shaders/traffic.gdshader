@@ -50,8 +50,8 @@ vec3 plate(vec2 uv, int number, bool rear) {
 }
 
 void fragment() {
-	int number = int(inst.y + 0.5) >> 3;
-	int bits = int(inst.y + 0.5) & 7;
+	int number = int(inst.y) >> 3;                      // whole numbers up to 16 million: adding 0.5 would round to the next
+	int bits = int(inst.y) & 7;
 	bool on = lamps > 0.0;
 	METALLIC = 0.0;
 	SPECULAR = 0.5;

@@ -53,5 +53,5 @@ var born := true
 func signs(lamps: int) -> float:
 	if plate < 0:
 		var h := absi(hash(id * 7 + 1))
-		plate = h % 1000000 + (1000000 if (h / 1000000) % 100 < (60 if goal != INSIDE else 12) else 0)
+		plate = h % 1000000 + (1000000 if (h / 1000000) % 100 < (0 if kind == TrafficKinds.BUS else (60 if goal != INSIDE else 12)) else 0)
 	return lamps + plate * 8.0

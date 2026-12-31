@@ -335,6 +335,8 @@
 - Cars that pull out to pass the player's standing car were held by `_guard`, which saw that car in their way: it leaves out what they pass.
   On the busiest roads few get a gap to pass, before as now.
 - `--script` tests compile without autoloads, and a class that names one fails even through another class.
+- The shader read the packed lamps and plate with `int(x + 0.5)`: above 8.4 million a float has no halves, it rounds to the next number, and every
+  braking car with an Italian plate would have blinked. Whole numbers in a float are exact up to 16.7 million: `int(x)`. Seen in the night pictures.
 - Before writing a remedy for something the game thread was told of, fetch its branch: the preparing of the first vehicle was written
   twice the same night (`DrawAhead` stayed).
 - Vehicles from Blender: triangles in a .glb run the other way round than in Godot's arrays (`make_traffic.py` turns them). The number of the plate goes

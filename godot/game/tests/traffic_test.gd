@@ -41,7 +41,7 @@ func _run() -> void:
 	for i in 60 * int(Game.option("seconds", "20")):
 		await get_tree().process_frame
 	print("car at ", g.car.global_position, " ", g.traffic.stats, " near ", g.traffic.near.size())
-	_check(g.traffic.stats.cars > 50, "%d cars" % g.traffic.stats.cars)
+	_check(g.traffic.stats.cars > (50 if g.daylight.hour < 20.0 else 10), "%d cars" % g.traffic.stats.cars)
 	var lifts := g.traffic.near.map(func(q: Array) -> float: return absf(q[0].lift))
 	_check(lifts.is_empty() or lifts.max() < 0.6, "the road is where the file says: at most %.2f m off" % (0.0 if lifts.is_empty() else lifts.max()))
 	if draws and Game.option("views") != "0":

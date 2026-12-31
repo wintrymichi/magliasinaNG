@@ -33,7 +33,7 @@ func _ready() -> void:
 	add_child(holder)
 	var paint := [0, 5, 2, 1, 4, 0, 3, 11]
 	RenderingServer.render_loop_enabled = false
-	for shot: Array in [] if Game.option("near") != "" else [["front", 0, 0.65], ["back", 0, PI - 0.6], ["side", 0, PI / 2], ["level1", 1, 0.65], ["level2", 2, 0.65]]:
+	for shot: Array in [] if Game.option("near") != "" or Game.option("night") != "" else [["front", 0, 0.65], ["back", 0, PI - 0.6], ["side", 0, PI / 2], ["level1", 1, 0.65], ["level2", 2, 0.65]]:
 		for c in holder.get_children():
 			c.free()
 		var x := 0.0
@@ -57,21 +57,34 @@ func _ready() -> void:
 			await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(out.path_join("models_%s.png" % shot[0]))
 		RenderingServer.render_loop_enabled = false
-	# one kind from near by, with its driver and its plates
-	var near := int(Game.option("near", "1"))
-	for c in holder.get_children():
-		c.free()
-	for k in 2:
-		var one := MultiMeshInstance3D.new()
-		one.multimesh = TrafficBodies.one_of(TrafficModels.meshes[near][0], [5, 0][k], 8.0 * (123456 + 1000000 * k) if Game.option("dent") == "" else 8.0 * 123456 + 7.0, 0.0)
-		if k == 1 and Game.option("dent") != "":
-			one.multimesh.mesh = TrafficModels.dented(near, [[Vector3(0.4, 0.6, 2.0), Vector3(0, 0, -0.35)], [Vector3(-0.8, 0.7, 0.2), Vector3(0.25, 0, 0)]])
-		one.transform = Transform3D(Basis(Vector3.UP, [PI - 0.6, 0.55][k]), Vector3(k * 3.6 - 1.8, 0, 0))
-		holder.add_child(one)
-	cam.position = Vector3(0, 1.7, 9.5)
-	cam.look_at(Vector3(0, 0.7, 0))
-	RenderingServer.render_loop_enabled = true
-	for i in 3:
-		await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(out.path_join("models_near.png"))
+	# each kind from near by, front and back; --night=1: with its lamps on, --dent=1: the second one hit twice
+	var night := Game.option("night") != ""
+	if night:
+		sun.light_energy = 0.02
+		env.environment.background_mode = Environment.BG_COLOR
+		env.environment.background_color = Color(0.01, 0.012, 0.02)
+		env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.environment.ambient_light_color = Color(0.5, 0.55, 0.7)
+		env.environment.ambient_light_energy = 0.12
+		env.environment.glow_enabled = true
+		RenderingServer.global_shader_parameter_set("lamps", 1.0)
+	for near: int in [int(Game.option("near"))] if Game.option("near") != "" else range(8):
+		for c in holder.get_children():
+			c.free()
+		var long: float = TrafficKinds.ALL[near].long
+		var paint_ := [[5, 0], [4, 0], [0, 6], [2, 1], [3, 8], [0, 2], [0, 4], [11, 11]][near] as Array
+		for k in 2:
+			var one := MultiMeshInstance3D.new()
+			var hurt := k == 1 and Game.option("dent") != ""
+			one.multimesh = TrafficBodies.one_of(TrafficModels.dented(near, [[Vector3(0.4, 0.6, long * 0.47), Vector3(0, 0, -0.35)], [Vector3(-0.8, 0.7, 0.2), Vector3(0.25, 0, 0)]]) if hurt else TrafficModels.meshes[near][0],
+					paint_[k], 8.0 * (123456 + 1000000 * k) + (1.0 if night else 0.0), 0.0)
+			one.transform = Transform3D(Basis(Vector3.UP, [PI - 0.6, 0.55][k]), Vector3((k - 0.5) * long * 0.85, 0, 0))
+			holder.add_child(one)
+		cam.position = Vector3(0, 0.6 + long * 0.26, 1.0 + long * 2.0)
+		cam.look_at(Vector3(0, TrafficKinds.ALL[near].high * 0.45, 0))
+		RenderingServer.render_loop_enabled = true
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(out.path_join("near_%s%s.png" % [TrafficKinds.ALL[near].name, "_night" if night else ""]))
+		RenderingServer.render_loop_enabled = false
 	get_tree().quit()
