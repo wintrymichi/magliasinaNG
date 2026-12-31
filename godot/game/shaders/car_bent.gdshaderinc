@@ -21,6 +21,9 @@ uniform vec2 uv_offset = vec2(0.0);
 uniform bool vertex_colour = false;
 uniform sampler3D dmg_cage : filter_nearest, repeat_disable;
 uniform float dmg_paint = 0.0;
+uniform float flake = 0.0;                    // metal grains in the paint
+uniform float thin = 0.0;                     // width in m of the gap between two panels that this material fills
+uniform vec4 beside : source_color = vec4(0.0, 0.0, 0.0, 1.0);        // the paint on both sides of it
 instance uniform vec4 dmg_x = vec4(1.0, 0.0, 0.0, 0.0);
 instance uniform vec4 dmg_y = vec4(0.0, 1.0, 0.0, 0.0);
 instance uniform vec4 dmg_z = vec4(0.0, 0.0, 1.0, 0.0);
@@ -92,6 +95,9 @@ void vertex() {
 	UV = UV * uv_scale + uv_offset;
 	dmg_v = vec4(0.0);
 	dmg_n = vec3(0.0, 1.0, 0.0);
+	if (flake > 0.0) {
+		dmg_v.xyz = vec3(dot(dmg_x, vec4(VERTEX, 1.0)), dot(dmg_y, vec4(VERTEX, 1.0)), dot(dmg_z, vec4(VERTEX, 1.0)));
+	}
 	if (dmg_on > 0.0) {
 		vec4 p4 = vec4(VERTEX, 1.0);
 		mat3 m = transpose(mat3(dmg_x.xyz, dmg_y.xyz, dmg_z.xyz));     // from the mesh to the car
@@ -130,6 +136,33 @@ void fragment() {
 	if (has_normal_map) {
 		NORMAL_MAP = texture(normal_map, UV).rgb;
 		NORMAL_MAP_DEPTH = normal_scale;
+	}
+	float px = -VERTEX.z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);        // metres in one pixel
+	if (flake > 0.0) {
+		// lit from the front the grains shine, at a slant one looks into the dark between them
+		float face = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
+		ALBEDO *= mix(1.0 - 0.30 * flake, 1.0 + 0.95 * flake, face * face);
+		METALLIC = mix(METALLIC, 0.55, flake);
+		// The sky is all that the engine mirrors where the screen shows nothing. Below the roofs and hills round the car it would
+		// not be seen: there the paint keeps its own dark colour, and the edge between the two is what makes it look wet.
+		vec3 back_ = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, normalize(NORMAL));
+		float way = atan(back_.z, back_.x);
+		float roofs = 0.13 + 0.05 * sin(way * 3.0 + 1.0) + 0.035 * sin(way * 7.0);
+		float open_ = smoothstep(roofs - 0.035, roofs + 0.035, back_.y);
+		SPECULAR *= mix(0.22, 1.25, open_);
+		METALLIC *= mix(0.55, 1.0, open_);
+		float near = clamp(1.6 - px / 0.0012, 0.0, 1.0);
+		if (near > 0.0) {
+			vec3 g = floor(dmg_v.xyz * 900.0);
+			vec3 r = fract(sin(vec3(dot(g, vec3(12.99, 78.23, 37.72)), dot(g, vec3(39.35, 11.13, 83.15)), dot(g, vec3(73.16, 52.24, 9.15)))) * 43758.5453) - 0.5;
+			ALBEDO *= 1.0 + near * flake * 1.1 * r.x;
+			ROUGHNESS += near * flake * 0.10 * r.y;
+		}
+	}
+	if (thin > 0.0) {
+		// a gap narrower than a pixel is hit or missed by chance and draws a dotted line: it gets paler instead
+		ALBEDO = mix(beside.rgb * 0.55, ALBEDO + beside.rgb * 0.05, clamp(thin / px, 0.0, 1.0));
+		ROUGHNESS = mix(0.4, ROUGHNESS, clamp(thin / px, 0.0, 1.0));
 	}
 	EMISSION = emission.rgb * texture(emission_map, UV).rgb * emission_energy;
 	CLEARCOAT = clearcoat;

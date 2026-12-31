@@ -484,6 +484,8 @@ func update(dt: float) -> void:
 			_ahead.clear()
 	for m: Array in _bent:
 		CarCage.follow(m[0], m[1])
+		if m[0].resource_name == "gap" and m[1].get_shader_parameter("beside") != body._mats.paint.albedo_color:
+			m[1].set_shader_parameter("beside", body._mats.paint.albedo_color)
 	cage.update(dt)
 	if mode == OFF:
 		return
