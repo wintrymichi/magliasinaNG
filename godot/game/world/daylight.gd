@@ -98,9 +98,9 @@ func _on_option(key: String) -> void:
 		"mist":
 			env.volumetric_fog_enabled = i > 0
 			_dirty = true
-			env.volumetric_fog_length = 400.0
-			env.volumetric_fog_anisotropy = 0.6
-			env.volumetric_fog_ambient_inject = 0.2
+			env.volumetric_fog_length = 220.0
+			env.volumetric_fog_anisotropy = 0.72
+			env.volumetric_fog_ambient_inject = 0.0
 			env.volumetric_fog_sky_affect = 0.0
 		"road":
 			RenderingServer.global_shader_parameter_set("wet", i / 2.0)
@@ -251,7 +251,7 @@ func _apply_hour() -> void:
 	env.fog_aerial_perspective = 1.0
 	env.fog_sun_scatter = 0.12 * (1.0 - night)
 	env.fog_light_color = Color(0.62, 0.70, 0.80)
-	env.volumetric_fog_density = (0.0025 if Graphics.get_option("mist") == 2 else 0.0008) * haze
+	env.volumetric_fog_density = (0.0036 if Graphics.get_option("mist") == 2 else 0.0013) * haze
 	var sound := get_node_or_null("/root/Sound")
 	if sound:
 		sound.set("hour", hour)
