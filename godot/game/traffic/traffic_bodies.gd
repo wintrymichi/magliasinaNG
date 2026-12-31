@@ -133,6 +133,7 @@ func _box(b: RigidBody3D, size: Vector3, at: Vector3) -> void:
 
 
 func _physics_process(dt: float) -> void:
+	var t0 := Time.get_ticks_usec()
 	var seen := {}
 	var car := traffic.game.car
 	# what moves: [place, direction, half length, half width, velocity, height]
@@ -173,6 +174,7 @@ func _physics_process(dt: float) -> void:
 			_near.erase(a)
 	if taken:
 		traffic.near = traffic.near.filter(func(q: Array) -> bool: return not taken.has(q[0]))
+	traffic.stats.tick_ms = lerpf(traffic.stats.tick_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.02)
 
 
 ## Do two rectangles on the ground overlap? `o`: middle of the first from the middle of the second; directions, half lengths and widths.

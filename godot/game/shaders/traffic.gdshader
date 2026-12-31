@@ -59,11 +59,11 @@ void fragment() {
 		ALBEDO = vec3(0.55, 0.58, 0.60);
 		ROUGHNESS = 0.12;
 		METALLIC = 0.5;
-		EMISSION = vec3(1.0, 0.95, 0.86) * (on ? 9.0 : 1.1);
+		EMISSION = vec3(1.0, 0.95, 0.86) * (on ? 7.0 : 0.35);
 	} else if (part == 4) {
 		ALBEDO = vec3(0.30, 0.008, 0.010);
 		ROUGHNESS = 0.15;
-		EMISSION = vec3(1.0, 0.02, 0.015) * ((bits & 1) > 0 ? 3.6 : (on ? 0.9 : 0.0));
+		EMISSION = vec3(1.0, 0.02, 0.015) * ((bits & 1) > 0 ? (on ? 2.6 : 1.5) : (on ? 0.6 : 0.0));
 	} else if (part == 5 || part == 6) {
 		ALBEDO = vec3(0.45, 0.16, 0.02);
 		ROUGHNESS = 0.2;
@@ -80,7 +80,7 @@ void fragment() {
 		METALLIC = 0.9;
 		ROUGHNESS = 0.22;
 	} else if (part == 11) {
-		ALBEDO = vec3(0.72);
+		ALBEDO = vec3(0.58);
 		ROUGHNESS = 0.4;
 	} else if (part == 12) {
 		ALBEDO = vec3(0.70, 0.71, 0.71);

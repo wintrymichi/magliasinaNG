@@ -25,7 +25,7 @@ var on := true                             ## tests that want an empty road swit
 var near: Array = []                       ## copies for this step: [agent, p0, d0, p1, d1, key of its draw, row]
 var base := Vector2i.ZERO                  ## tile the places of this step are measured from
 var t := 0.0                               ## 0..1 between the last two steps
-var stats := {"cars": 0, "step_ms": 0.0, "worst_ms": 0.0, "late": 0}
+var stats := {"cars": 0, "step_ms": 0.0, "worst_ms": 0.0, "late": 0, "frame_ms": 0.0, "tick_ms": 0.0, "worst_frame_ms": 0.0}
 var _thread := Thread.new()
 var _go := Semaphore.new()
 var _done := false
@@ -292,6 +292,7 @@ func _process(dt: float) -> void:
 		_tell(at, Vector3.ZERO, Vector3.FORWARD)
 		_kick()
 		return
+	var t0 := Time.get_ticks_usec()
 	var halt := game.is_moving() or game.menu.visible and not game.menu.at_start
 	if not halt:
 		t += dt / STEP
@@ -303,6 +304,9 @@ func _process(dt: float) -> void:
 	elif t > 1.0 and not halt:
 		stats.late += 1
 	_show_near(dt, halt)
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0
+	stats.frame_ms = lerpf(stats.frame_ms, ms, 0.02)
+	stats.worst_frame_ms = maxf(stats.worst_frame_ms, ms)
 
 
 ## What the thread made is shown from now on, and it goes on with the next step.

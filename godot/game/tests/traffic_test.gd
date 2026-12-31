@@ -2,7 +2,7 @@ extends Node
 ## The traffic in the game with the map: how it stands on the roads, what a hit does, pictures.
 ##   godot --headless --fixed-fps 60 --path godot/game res://tests/traffic_test.tscn -- --traffic=1 --packages=<f> --at=<x,y in BeamNG metres> [--yaw=deg]
 ##       [--seconds=20] [--hit=1]
-## With xvfb-run and --out=<folder> pictures: [--hour=17.5] [--up=metres above the road] [--back=metres] [--size=960x540] [--near=metres of map]
+## With xvfb-run and --out=<folder> pictures: [--hour=17.5] [--up=metres above the road] [--side=metres to the right] [--size=960x540] [--near=metres of map] [--views=0: only the one of the hit]
 
 var g: Game
 var fails := 0
@@ -44,7 +44,7 @@ func _run() -> void:
 	_check(g.traffic.stats.cars > 50, "%d cars" % g.traffic.stats.cars)
 	var lifts := g.traffic.near.map(func(q: Array) -> float: return absf(q[0].lift))
 	_check(lifts.is_empty() or lifts.max() < 0.6, "the road is where the file says: at most %.2f m off" % (0.0 if lifts.is_empty() else lifts.max()))
-	if draws:
+	if draws and Game.option("views") != "0":
 		await _pictures()
 	if Game.option("hit") != "":
 		await _hits()
@@ -59,22 +59,30 @@ func _pictures() -> void:
 	g.daylight.env.background_mode = Environment.BG_SKY
 	g.set_process(false)
 	g.hud.visible = false
-	var fwd := -g.car.global_basis.z
-	var p := g.car.global_position
-	var up := float(Game.option("up", "2.2"))
-	var back := float(Game.option("back", "6"))
+	# from beside the car that is nearest, along its lane: forwards, back
+	var at := g.car.global_transform
+	if g.traffic.near:
+		at = g.traffic.pose(g.traffic.near[0])
+	var up := float(Game.option("up", "2.6"))
+	var side := float(Game.option("side", "2.4"))
+	g.body.visible = false
 	for k in 2:
-		g.camera.look_at_from_position(p - fwd * back + Vector3(0, up, 0), p + fwd * 25.0 * (1 if k == 0 else -1) + Vector3(0, up * 0.2, 0))
+		var fwd := -at.basis.z * (1 if k == 0 else -1)
+		var p := at.origin - fwd * 7.0 + at.basis.x * side + Vector3(0, up, 0)
+		g.camera.look_at_from_position(p, p + fwd * 30.0 - at.basis.x * side - Vector3(0, up * 0.75, 0))
 		for i in 3:
 			await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s_%d.png" % [Game.option("out"), Game.option("tag", "traffic"), k])
-		fwd = fwd.rotated(Vector3.UP, 0.0)
 	g.set_process(true)
 
 
 ## Into the back of the nearest car: hard, then softly.
 func _hits() -> void:
-	for speed: float in [16.0, 1.6]:
+	var soft := 0                                      # tries: the car may just drive off
+	for speed: float in [16.0, 1.6, 1.6, 1.6, 1.6]:
+		if soft < 0:
+			break
+		soft += 1 if speed < 3.0 else 0
 		var q := []
 		for i in 1200:
 			for n: Array in g.traffic.near:
@@ -105,16 +113,21 @@ func _hits() -> void:
 			if wreck and i == 45:
 				print("  after %d ticks: car %.1f m/s, the other %.1f m/s (%.0f kg), pushed %.1f, wrecks %d" % [i, g.car.speed,
 						wreck.body.linear_velocity.length(), wreck.body.mass, wreck.pushed, g.traffic.bodies.wrecks.size()])
+		if wreck == null and soft in [1, 2, 3]:
+			continue
 		_check(wreck != null, "%.1f m/s: a body of the physics, change of the player's speed %.1f m/s" % [speed, hit])
 		if wreck == null:
 			continue
 		if speed > 10.0:
-			_check(hit > 3.0 and wreck.pushed > 3.0, "both feel it")
-			for i in 60:
+			_check(g.car.speed < 13.0 and wreck.pushed > 3.0, "both feel it")
+			var until := Time.get_ticks_msec() + 3000             # a worker bends it, by the clock
+			while Time.get_ticks_msec() < until and wreck.skin.multimesh.mesh == TrafficModels.meshes[a.kind][0]:
 				await get_tree().process_frame
 			_check(not wreck.dents.is_empty() and wreck.skin.multimesh.mesh != TrafficModels.meshes[a.kind][0], "it has dents")
 			_check(wreck.body.global_basis.y.y > 0.9, "it stands on its wheels")
 			if Game.option("out") != "":
+				get_viewport().disable_3d = false
+				RenderingServer.render_loop_enabled = true
 				var p := wreck.body.global_transform
 				g.set_process(false)
 				g.camera.look_at_from_position(p * Vector3(3.6, 2.0, 5.5), p * Vector3(0, 0.5, 1.0))
@@ -124,6 +137,7 @@ func _hits() -> void:
 				g.set_process(true)
 		else:
 			# the player backs off, and it drives on
+			soft = -1
 			g.car.place(g.car.global_position + to.basis.z * 6.0, to.basis.get_euler().y)
 			var again := false
 			for i in 60 * 12:

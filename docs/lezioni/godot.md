@@ -296,3 +296,21 @@
   without a display those are over in a moment while 947 files still wait. It now waits by the clock (about 11 s here).
 - `race_test` needs an empty `--times` folder: with the times of an earlier run it says "FAIL the time is kept".
 - A big oak stops a car at 70 km/h, as it should: that case is tested with `--holds=1`. Rails near Mezzovico, not Magliaso.
+
+## Traffic (31.12.2026)
+- Data: the level's own `ai/roads.json` is enough. `gatedRoad` must be ignored (the zones gate everything near their borders, so Ponte
+  Tresa was cut out). Lanes round traffic islands are 2.7 m wide: a minimum of 3 m cut Magliaso from Agno.
+- The first file was 37.5 MB; whole centimetres, bytes, fewer points and no tiny dead ends made it 10.4 MB.
+- Cars must know their way several junctions ahead: a way chosen only at the junction let them run into each other on chains of tiny
+  links. The choice is a hash of car and link, so it is the same whenever it is asked.
+- Gridlock at the Caslano roundabout: splitter islands had been taken for roundabouts (now: one-way loops by shape), and a full ring never
+  empties: a car enters only below 62 % and only with room behind the exit. Side roads need somebody who lets them in.
+- A thing the player hits must be a body of the physics one or two ticks before the contact: a kinematic body has no mass to give way,
+  the car stops as at a wall. `TrafficBodies.touch` looks two ticks ahead.
+- The thread and the main thread take turns, no locks: the main thread writes into the simulation only between two steps. What is on the
+  screen is one step (0.1 s) old, and the bodies use the same old places.
+- Models: the first skin was wound the wrong way, and the picture showed the inside of the far side. Look at a picture before
+  anything else is built on a model.
+- `--fixed-fps` in a test runs faster than the clock, so `stats.late` counts steps there that are in time in the game.
+- Pictures with the map take 1 to 4 minutes with the software renderer: nothing else beside it, `RenderingServer.render_loop_enabled = false`
+  until the picture. Two at the same time passed the time limit and gave nothing.
