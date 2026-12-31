@@ -5,6 +5,9 @@ import struct
 import numpy as np
 
 ARRAYS = (("pos", "<f4", 3), ("normal", "<f4", 3), ("uv", "<f4", 2), ("uv2", "<f4", 2), ("color", "u1", 4), ("index", "<u4", 0))
+# steps the floats are rounded to: their last bits then are zero and the package compresses better. A quarter of a millimetre at most
+# (road overlays lie 4 mm apart), a quarter of a pixel in a picture of 4096
+STEPS = {"pos": 2048, "normal": 1024, "uv": 16384, "uv2": 16384}
 
 
 def encode(lods):
@@ -18,6 +21,8 @@ def encode(lods):
                 a = s.get(name)
                 head[name] = None if a is None else len(data)
                 if a is not None:
+                    if name in STEPS:
+                        a = np.round(np.asarray(a, "f8") * STEPS[name]) / STEPS[name] + 0.0
                     data += np.ascontiguousarray(a, dtype).tobytes()
             surfaces.append(head)
         out.append({"end_m": round(float(lod["end_m"]), 1), "surfaces": surfaces})

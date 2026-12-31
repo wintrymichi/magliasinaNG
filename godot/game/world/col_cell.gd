@@ -38,3 +38,23 @@ static func read(data: PackedByteArray) -> Dictionary:
 			o += 2
 		out[g] = tris
 	return out
+
+
+## The triangles in parts of at most about 1,200, each from neighbouring 16 m squares.
+static func pieces(tris: PackedVector3Array) -> Array[PackedVector3Array]:
+	const MOST := 1200 * 3
+	if tris.size() <= MOST:
+		return [tris]
+	var squares := {}
+	for i in range(0, tris.size(), 3):
+		var c := (tris[i] + tris[i + 1] + tris[i + 2]) / 48.0
+		var k := Vector2i(floori(c.x), floori(c.z))
+		if not squares.has(k):
+			squares[k] = PackedVector3Array()
+		squares[k].append_array(tris.slice(i, i + 3))
+	var out: Array[PackedVector3Array] = [PackedVector3Array()]
+	for k: Vector2i in squares:
+		if not out[-1].is_empty() and out[-1].size() + squares[k].size() > MOST:
+			out.append(PackedVector3Array())
+		out[-1].append_array(squares[k])
+	return out

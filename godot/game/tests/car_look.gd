@@ -8,7 +8,17 @@ func _initialize() -> void:
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
-	root.add_child(GameSky.make())
+	# plain light: a --script test must not touch what uses an autoload, as Daylight does
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-42, -140, 0)
+	sun.shadow_enabled = true
+	root.add_child(sun)
+	var we := WorldEnvironment.new()
+	we.environment = Environment.new()
+	we.environment.background_mode = Environment.BG_SKY
+	we.environment.sky = Sky.new()
+	we.environment.sky.sky_material = ProceduralSkyMaterial.new()
+	root.add_child(we)
 	var floor_mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(60, 60)

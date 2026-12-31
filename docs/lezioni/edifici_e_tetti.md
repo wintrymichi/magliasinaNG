@@ -240,3 +240,68 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
   not quite meet give the convex hull as plan) was true for 16 of 596 houses, coarser grids close them now, but it was not this fault: print the heights in front
   of the wall before writing the fix.
 - Again a render while the step was still running (whole streets without walls). `grep "BUILD DONE"` first.
+
+## The generated houses closer to real ones (house_looks.py, 2026-12-31, trial on ti_1_5: Biasca, Iragna, Pollegio)
+
+- What looked wrong before, on the finished zone: neon orange and pink plaster (the aerial photo's colour taken as it is),
+  one rough plaster on every house, slab roofs as a beige and blue patchwork, the same river stones on every stone wall, bare
+  eaves, big fronts without a window. The step works on the finished `.cdae` shapes, so it needs no new build of the zone.
+- The textures are made from CC0 photos by `house_photos.py` and keep the **mean colour** of the ones they replace: the
+  vertex colours are "tone / mean of the texture", another mean shifts the colour of every house. A mean over 4 million
+  float32 values came out wrong (215 instead of 227): sum in float64.
+- A finished zone has no register data: old or new is guessed from the shutters and windows of case_auto.
+- Orange houses that are still orange in the centre of Biasca are places made by hand (`case_auto.skip_regions`), not a
+  fault of the step.
+- Saturation limits too low turned every orange house into the same brownish pink; the limits by hue are in `CHROMA`.
+- A house with no upright wall gave `dirt()` an empty array (crash): every part has to accept a house without walls.
+- `citta.py` finds its walls by the name `bld_plaster`: it must run before this step, and `swap_buildings` on a zone that has
+  the new look needs the step again on the swapped houses.
+- The material names begin with `bld_`, which `zone_names` leaves alone: the region stores the pictures once. A new surface
+  needs its mean in `farbld.TEX_MEAN` and its name in `farbld.WALL`, or the far houses take the wrong colour.
+- render3d draws a finished Ticino zone too (textures, normal maps, sun and shadows; no orthophoto needed): `three.module.js`
+  comes from `npm pack three@0.170.0` where jsdelivr is blocked. perf_view has no shadows and hides the relief.
+- The newest finished zones are on the draft `ticino-zones-swap`, not `ticino-zones-v39`: the city blocks of citta.py are only
+  there. The step ran on ti_1_7 (Olivone, 31 s) and ti_1_0 (Lugano, 123 s, 1.78 million triangles in the zone) too.
+- The build knows a roof only by its colour, so the slab roofs of the upper valleys were grey tiles: `slab_roofs`.
+- Every vertex of buildings/house_looks carries the plan centre of its house in the second uv, for games that break one house.
+  `cdae_cut.py` dropped the second uv at tile borders (fixed by the exporter's thread).
+- Two render3d scenes of Lugano at once run a 15 GB container out of memory: one at a time.
+- Seen in the Godot game on ti_1_5 (tests/look.tscn on the cloud's software Vulkan; near, 100 and 300 m, 14:00 and 22:00): colours,
+  surfaces and lit windows are right. The first version drew 11-15 % more pieces by day in the same views: every new material of a
+  shape is a draw call more in every pass. Now a shape has one smooth plaster besides the old one, frames lie on the atlas.
+- Not checked yet: the look in BeamNG, and the FPS.
+
+### The parts modelled in Blender (house_parts.py, 2026-12-31)
+
+- `beamng/blender/house_parts.py` models the kit without a window (`pip install bpy`, Python 3.13; download.blender.org is blocked in
+  the cloud, PyPI is not) and writes `dati/case_pezzi/parts.npz` in ten seconds; `--sheet x.png` draws every part. `import bpy` must
+  come before `import bmesh`. The build reads the .npz only.
+- The parts are drawn with the window atlas (new cells for granite, plaster, boards, slabs, tiles, cloth), so they cost no draw call.
+  Their triangles do cost: see the numbers below. The most repeated parts (corner stones, mouldings) must be the plainest.
+- **Never compare planes by n . p in level coordinates.** 40 km from the origin the last bits of a normal move `n . p` by metres:
+  one roof slope fell apart into single triangles and 320 lived-in houses had 75 slopes. Measure from a point of the house.
+- **A roof is not of the wall triangle nearest to its middle**: big slopes went to the sheds and chimneys beside. `roofs_of`
+  gives a piece of roof to the largest plan under it.
+- The build gives a chimney to few houses (52 stacks for 750 pieces of house in Biasca): `more_stacks` adds them. On a hipped roof the
+  first place tried is often outside the slope: several places are tried.
+- Half of the garage doors had a window with shutters and flower box drawn over them (791 on ti_1_5): facades.py put both on
+  the same bay. The step takes the window away in case_auto, extras and relief; in `bld_openings` the module of a window is as wide
+  as its shutters (2.3 m), so only the height tells it from a garage. facades.py itself still draws both.
+- A string course through windows of another height leaves scraps of moulding: only walls where 80 % of it is free get one.
+- Balconies of case_auto overlap each other: brackets and awnings keep a distance from those already there.
+- Pink balcony slabs on green houses: slabs of the survey are bodies of their own in the building shapes and got a tone of their own;
+  the ones of case_auto lie beside them. Both are cement grey now (`cement`).
+- Cost on ti_1_5: 1.21 million triangles in buildings/house_looks (0.42 before the parts), 166 MB of .cdae (46 MB zipped before the
+  parts were made plainer), 55 s for the step. Lugano (ti_1_0) took 250 s and 5.2 million triangles with the first, heavier parts.
+- Lugano has little room in the Godot game (RTX 4070, 2560x1440: 112 fps mean, 53 in the worst 1 %, before the parts). So: small parts, dirt and
+  rafters end at 75 m, the big parts at 130 m, plain stacks and dormers at 600 m; the window atlas casts no shadow (`castShadows`
+  false). Busiest tile of Biasca: 14,383 triangles and 4 materials near, 6,249 and 2 from 75 m, 769 and 2 from 130 m. The middle level costs disk:
+  217 MB of .cdae in place of 166.
+  Measured on the main PC with these levels (mean / worst 1 %, old against new houses): Breganzona 124.3 / 72.2 against 123.6 / 72.9 fps, lakeside
+  118.8 / 85.9 against 117.8 / 84.4; 2 to 3 % more draw calls.
+- Flower boxes hung on garage doors (about 15 in Biasca) after the windows over the doors were taken out: some had no window any more, so the box
+  of a removed window did not find them. Flower boxes are now looked for in front of the doors themselves (`Openings.before_doors`). Seen only in the
+  Godot game, not in render3d: look at new houses there too.
+- With MAGLIASO_ZONE set in the shell two tests that expect the Malcantone fail (test_finish_guard, test_mendrisio_fixes): run pytest without it.
+- One index into a flat box (`box[0]` for `box[:2]`) painted plaster on every dormer window: look at each kind of part from close by
+  (a camera per kind, set from the placed parts) before looking at a street.

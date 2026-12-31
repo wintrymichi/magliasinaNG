@@ -1,0 +1,37 @@
+name: Godot recordings
+# Free recordings (Wikimedia Commons, BigSoundBank) for the Godot game: the cloud container cannot reach the sites. Started by a
+# change of godot/game/audio/source/fetch.json; the files go to the DRAFT release godot-recordings, never published here.
+on:
+  push:
+    branches: [claude/project-thread-totz6c]
+    paths: [godot/game/audio/source/fetch.json]
+concurrency:
+  group: godot-sounds
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: godot/game/audio
+          persist-credentials: false
+      - run: python3 godot/game/audio/source/fetch.py out
+      - name: To the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag=godot-recordings
+          # by API: a draft has no git tag
+          drafts=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name==\"$tag\") | .draft")
+          if [ -z "$drafts" ]; then
+            gh release create "$tag" --draft --title "Godot game: free recordings" --notes "Working storage of the Godot game, not for players. Authors and licences: sources.json."
+          elif [ "$drafts" != "true" ]; then
+            echo "::error::$tag exists and is not one draft"; exit 1
+          fi
+          gh release upload "$tag" out/* --clobber

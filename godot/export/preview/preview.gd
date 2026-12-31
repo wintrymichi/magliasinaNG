@@ -1,6 +1,6 @@
 extends Node3D
 ## Draws an exported package (godot/FORMAT.md) and saves pictures of it.
-##   godot --path godot/export/preview -- <package> <shots.json> <out folder>
+##   godot --path godot/export/preview -- <package> <shots.json> <out folder> [<far package>]
 ## shots.json: [{"name", "eye": [x, y, z], "look": [x, y, z], "fov"}], BeamNG level coordinates (z up).
 ## Everything is placed relative to the first shot, so no large number reaches the renderer.
 
@@ -27,8 +27,10 @@ func _ready() -> void:
 	_light()
 	for key: String in man["tiles"]:
 		_tile(key)
+	if args.size() > 3:
+		_far(args[3])
 	var cam := Camera3D.new()
-	cam.far = 6000.0
+	cam.far = 60000.0
 	cam.near = 0.1
 	add_child(cam)
 	cam.make_current()
@@ -41,6 +43,44 @@ func _ready() -> void:
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [args[2], s["name"]])
 		print("saved ", s["name"])
 	get_tree().quit()
+
+
+## The coarse far view round the package's tiles: a square of 2^k tiles is split while it is near the first camera.
+func _far(folder: String) -> void:
+	var zone := package
+	var here: Dictionary = man["tiles"]
+	var far: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder + "/manifest.json"))
+	package = folder
+	_materials()
+	var n := 0
+	for kind: String in far["far"]:
+		var has := {}
+		for k: String in far["far"][kind]:
+			for key: String in far["far"][kind][k]:
+				has["%s_%s" % [k, key]] = true
+		var todo: Array = far["far"]["ground"]["5"].map(func(key: String) -> Array: return [5, int(key.split("_")[0]), int(key.split("_")[1])])
+		while not todo.is_empty():
+			var t: Array = todo.pop_back()
+			var k: int = t[0]
+			var size: float = 2 ** k * float(man["tile_m"])
+			var at := Vector3(man["origin"][0] + t[1] * size - origin[0], 0, -(man["origin"][1] + t[2] * size - origin[1]))
+			var gap := Vector2(maxf(maxf(at.x - eyes[0].x, eyes[0].x - at.x - size), 0), maxf(maxf(eyes[0].z - at.z, at.z - size - eyes[0].z), 0)).length()
+			var mine := false
+			for y in 2 ** k:
+				for x in 2 ** k:
+					mine = mine or here.has("%d_%d" % [t[1] * 2 ** k + x, t[2] * 2 ** k + y])
+			if k > 2 and (mine or gap < size * 2.0):
+				for y in 2:
+					for x in 2:
+						todo.append([k - 1, t[1] * 2 + x, t[2] * 2 + y])
+			elif not mine and has.has("%d_%d_%d" % t):
+				var mi := MeshInstance3D.new()
+				mi.mesh = _mesh("far.%s.%d.%d_%d" % [kind, k, t[1], t[2]])
+				mi.position = at
+				add_child(mi)
+				n += 1
+	print(n, " far shapes")
+	package = zone
 
 
 func _place(p: Array) -> Vector3:
@@ -66,7 +106,7 @@ func _light() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.ambient_light_energy = 0.75
 	env.fog_enabled = true
-	env.fog_density = 0.00015
+	env.fog_density = 0.00006
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env

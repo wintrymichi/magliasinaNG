@@ -241,3 +241,22 @@ def test_wall_teeth_once(tmp_path):
     hist.append({"step": "wall_teeth", "state": "done"})
     (tmp_path / "finish_steps.json").write_text(json.dumps({"format": 1, "history": hist}))
     assert teeth.feet_done(s)
+
+
+def test_a_cut_keeps_the_second_uv(tmp_path):
+    """house_looks keeps the house of every vertex there."""
+    src, dst = str(tmp_path / "looks.cdae"), str(tmp_path / "y" / "looks.cdae")
+    m = grid_mesh(8, 100)
+    house = np.floor(m["positions"][:, :2] / 25) * 25 - 60.5
+    open(src, "wb").write(cdae.encode_details([(200, dict(m, uvs2=house))], ["a", "b"], object_name="looks"))
+    assert 0 < region.clip_dae(src, dst, [0, 0, 0], None, None, (0, 0, 60, 100)) < 1
+    L = cdae_cut.read(dst)[2][0]
+    used = np.unique(L[2])
+    assert np.allclose(L.uv2[used], np.floor(L[1][used, :2] / 25) * 25 - 60.5, atol=1e-4)
+    assert cdae_cut.read(str(_plain(tmp_path)))[2][0].uv2 is None
+
+
+def _plain(folder):
+    p = folder / "plain.cdae"
+    p.write_bytes(cdae.encode_details([(200, grid_mesh(4, 10))], ["a", "b"], object_name="plain"))
+    return p

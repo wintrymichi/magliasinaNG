@@ -18,6 +18,24 @@
 - Mesh names once held the `+` of the shape names; `shared/assets/check.py` refuses it, so `mesh_id` drops it.
 - A package of one tile (Airolo) shows windows without their house at its edge. Likely cause, not proved: the walls belong to a neighbour tile.
 - The level's asphalt has a mean of about sRGB 150 on purpose: a road that looks white means the light of the scene is too strong.
+- A zone is exactly 20 x 20 tiles and no tile, ID or collision cell is in two zones. The last row and column of its terrain are the neighbours'
+  first ones: without their blocks (`fetch_zone.py`) the edge repeats itself and the joint is not exact.
+- Drawing the pictures one after another took most of the time of a zone; several workers at the end brought ti_0_0 (400 tiles) to 2.5 minutes.
+- Every overlay of a road needs a `decal_order` of its own: with one number for all, the order they blend in changes from frame to frame and the
+  road flickers. Glass and water are see-through too, but must stay 0.
+- A release also holds `<zip>.<size>.mngpatch` files: look for names that end in `.zip`, not only for the start of the name.
+- The project folder refuses files over about 500 MB ("File too large"): split them.
+- The `.pck` of ti_1_0 (Lugano) is 2.12 GB, just under the 2 GiB GitHub takes for one release file.
+- Rounding the floats of the meshes (`tdm.STEPS`) made the `.pck` of ti_0_0 only 2 % smaller (1.34 to 1.31 GB).
+- `shared/assets/make.py` draws with the pipeline's modules and so needs `pyproj` too: the first run of the GitHub job stopped there.
+- The first run over the whole canton found two errors in zones at the end of the map: the corner a tile shares with three others got another
+  height in each when the zone beyond was missing (`Source.terrain`), and `check_package.py` could not take a zone without collision.
+- `check_package.py` stopped seven mountain zones (2 to 3 % of the collision corners not on anything drawn). Almost all were the foot of the vertical
+  sides, 0.5 m high, that roads have in the collision only: they are recognised now, and 99.9 % of the corners lie on what is drawn.
+- Beyond the end of the map there are ground blocks in no zone's core, each in the zip of one zone only. Its neighbours did not see them: 19 of 5016
+  tiles differed across a joint in their last row, 1.5 m at the outer end of the map. `fetch_zone.py` asks every zone beside such a block now;
+  the packages of 30.12.2026 still have the old rows.
+- `ti_0_0`, `ti_0_m1`, `ti_m1_0` and `ti_1_0` are to be exported again when their rebuilt sources are ready.
 
 ## Licences and free assets (`shared/asset_map.json`, `shared/assets/`)
 
@@ -31,6 +49,9 @@
 - The trees of Poly Haven have 300 thousand to 17 million triangles: no use for a forest of a hundred thousand. We draw ours and take their bark.
 - Leaf cards on one two-sided material went black at the edge of the crown: the engine turns the normal of a back face round. Two cards
   back to back with the same normals, culling on (`Part.card(both=True)`). Grass cards showed a line above the blades: the texture repeats, keep v off 0.
+- The base (`ticino_base_1.zip`) holds every material and texture of all 87 zones: one pass over it clears the whole canton (6,417 materials,
+  149 with a file of the game, 4,938 textures of ours). The game's shapes are only in the tile files: read those out of the zone zips with range requests,
+  without downloading 30 GB.
 - A texture of a new zone is not cleared until its writer has been looked at: add its family to "textures" by hand. The test
   `test_writers_of_cleared_textures_read_no_new_picture` fails when a checked writer starts to open pictures.
 
@@ -72,3 +93,164 @@
 - `HeightMapShape3D` in Jolt works at 257 x 257 with a uniform scale of 1.5.
 - `WorldBoundaryShape3D` in Jolt is finite: a car driven for a minute falls off it.
 - Two packages whose tiles overlap draw on top of each other: test zones need tiles of their own.
+- **Road textures that flicker while driving** had two causes, both invisible in a still picture (the camera moved by
+  2 mm a frame: 0.05 % of the pixels jump). (1) The see-through road wear (blotches, patches, seams, tracks) had one
+  common `decal_order`, so the renderer sorted it by distance and the order changed while turning: 1.8 % of the pixels
+  change, up to 85 of 255 levels; with an order of its own for each kind, 0.004 % (`tests/flicker.tscn -- --order`).
+  (2) The coarse terrain far away came up through the road: at a vertex every 6 m (from 300 m) over 9.7 % of the road
+  surface, every 12 m 26.7 %. The coarse levels are now lowered where they would cover the exact ground (`_drops` in
+  `build_pack.gd`): 0.01 %. The first test, the camera moving 4 cm a frame, showed 27 % "flicker" that was only the
+  texture passing by: move less than a pixel.
+- **The far view's quadtree took 40-60 ms in the frame where the car enters another tile** (three kinds, 3,600 cells, in
+  GDScript, on the cloud's CPU). A worker works it out from copies and the main thread only takes over the changes: the longest
+  frame of `tests/far_test.tscn` went from 66 to 15 ms. While the worker thinks no far cell may be added or let go, or its
+  plan speaks of cells that are gone.
+- **Steps while loading a full zone** (`tests/far_test.tscn` flies over it and names the slowest pieces): a terrain tile with
+  holes made of 131,000 collision triangles stopped the game for 0.14 s (now a height field with open vertices plus a few triangles,
+  4 ms); a tile's verge grass is up to 2,000 nodes, 46 ms in one frame (now 24 nodes at a time within the budget; they
+  also leave slowly).
+- Jolt's height field cuts its squares from south-west to north-east (rows from the north), not the other way as a comment of
+  ours said: the drawn ground and the one the wheels felt differed by up to 2.8 m on cliffs. `tests/holes_test.tscn` checks
+  the height with rays.
+- **Repeated things (trees, grass) in squares of one size** made 80,000 nodes and 16,400 draws for a full zone: 34 kinds of tree a
+  tile, most with fewer than 4 in a square. The detail level is now chosen for each instance in the vertex shader (`InstanceChunk.lod`
+  in the MultiMesh's custom data), so a square can be as big as its triangles allow: 7,900 draws at the same place.
+- A full zone crashed the software renderer in the cloud ("mem is null" with 10 GB free): it maps every small buffer, and
+  Linux allows 65,530 maps a process. `sysctl -w vm.max_map_count=1000000` in the container; a real graphics card has no such limit.
+- The lakes ended at 6 tiles while the ground goes to 10: a dry brown bed. Water now has the ground's radius.
+- **PhysicsServer3D called from a worker thread only queues the call**: the main thread does the work later, so building Jolt shapes
+  in a worker (even through a space of our own) wins nothing. The shape is made when the body enters the scene, 10 to 27 ms
+  for a full collision cell. Cells are now cut into bodies of at most 1,200 triangles and a tile's ground into 16
+  height fields, added one at a time within the frame's budget.
+- Letting go of a dictionary with 3,000 dictionaries takes 6 ms: hand it to the next worker task.
+- Measured flying from the Malcantone into Lugano at 180 m a second (cloud, 4 cores): 187 frames of 1,172 took over 6 ms before
+  these changes, 27 of 873 after.
+- A new `class_name` is unknown to `godot res://scene` until `godot --headless --import` has run once ("Could not resolve
+  external class member").
+- **`load()` of a shader does not make it on the GPU side; its first user does, and holds the shader's lock while it waits for
+  the main thread.** With a loading screen (two quick frames before the zones are read) the first user was a worker: 2 starts
+  of 9 stopped for ever at "progress 0", main thread waiting for a lock (gdb). `world.gd` now calls `get_rid()` on every
+  shader first: 24 starts of 24 went through. The cause was read from the stacks without symbols, the fix from the count.
+- `get_viewport().disable_3d` must be put back as it was, not to `false`: the jump test turns the 3D off itself and became
+  ten times slower.
+- `timeout -s KILL xvfb-run godot` leaves the Godot process alive: the next runs share the CPU with it and all look slow.
+  Put the timeout on `godot` itself.
+- Output of `print` stays in a buffer when a run is killed: use `printerr` in a test that may hang.
+
+## Cars and sound (godot/game/car, godot/game/audio)
+
+- **A class that a `--script` test uses must not name an autoload, not even through another class**: `Car` read a constant of
+  `NearSolids`, which uses `WorldOrigin`, and flat_test printed compile errors. The collision layers are in `car.gd` for that.
+- `_set` is a virtual method of every Object: a helper with that name does not compile ("signature doesn't match the parent").
+- A test scene whose script fails to parse never quits: always run Godot under `timeout`.
+- The help with the counter-steering measured the slide at the centre of mass, which in a tight clean bend moves sideways too: the
+  wheels turned by themselves. Measured at the rear axle it is zero in a clean bend.
+- The clutch bit at 1,300 rpm with the gas down, where a turbo gives nothing: 0-100 in 6.2 s with 300 hp. It now holds
+  more revs the more gas there is (5.0 s).
+- Contact impulses: a wall touches the box in several points and each has a part of the blow; add them up.
+- **Sounds: what michi thought** (30.12.2026). Our own synthesis (`make_sounds.py`, first version): "tutti robotici". Engine loops out of
+  recordings, glued from pieces of 0.1 s: "ancora troppo elettronico". The program firing-order: liked, so the engines are that simulation,
+  live, in `godot/engine_sim`; everything else is cut out of recordings. Measures of levels and spectra had called all of them fine.
+- Why the glued loops sounded electronic: each turn of a real engine is 0.7 to 0.9 like the one before (correlation), in the loops only
+  0.5 to 0.7. Long untouched stretches of the recording that follow the revs reach the real value; written, then not needed.
+- Many videos have music under them: an rpm tracker then "finds" an engine that stands still on the notes of a scale.
+- AudioStreamGenerator: headless Godot (Dummy driver) mixes 4096 frames at once, so a buffer of 0.06 s is empty for part of each turn and
+  the recorded test crackles. Look at `get_skips()`. With a sound card 50 ms ahead should do; not yet heard on the PC.
+- Since the shaders are compiled before the map loads, menu_test and around_test never go on with `--headless`: run them with
+  `xvfb-run` (30.12.2026).
+- firing-order has a level control like a recorder's: do not make its volume follow the revs a second time.
+- Wikimedia Commons answers 429 after a few quick downloads: `fetch.py` waits 25 s between files and respects Retry-After.
+- Every loop file has 0.1 s of its end before its start, and Godot loops from there (`loop_offset`), away from the unsettled first
+  block of the codec.
+- All sounds are loaded when the game starts, because a `load()` during the map's threaded loading can wait for ever.
+- Headless Godot mixes audio: `AudioEffectRecord` on the Master bus gives a WAV to measure (tests/sound_test.gd). Levels
+  and spectra were checked that way; only a person can say whether it sounds good.
+- With a real-time clock the audio of a `--fixed-fps` run is wrong: run sound tests without it.
+- drive_test's driver follows the asphalt blindly: after any change of the car it may hit a wall that it missed before (Magliaso,
+  29 s). It now prints what it hits; look there before blaming the physics.
+
+## Sky, light and water (godot/game/world/daylight.gd, graphics.gd, night_lights.gd, shaders/sky, water)
+
+- A sky shader that uses `TIME` or `POSITION`, or a sky material whose parameter changes, makes the engine draw the
+  sky's reflections again every frame. What moves all the time (the clouds) goes through a global uniform instead; the
+  material changes only when the hour does.
+- A function that leaves a cloud march early must scale colour and cover by the same factor: with only one of the two there
+  is a bright band where the clouds end, just above the horizon.
+- `VERTEX` in `fragment()` is in view space: `normalize(VERTEX).y` is the height on the screen, not in the world. Used as the
+  slope of the view it drew a white line across the middle of the picture on every lake.
+- In the depth texture 0 is the sky: unprojecting it divides by zero.
+- Godot 4.8 has no ready ray traced effect. `RenderingDevice` has the pieces (`blas_create`, `tlas_create`, ray queries), marked
+  experimental. The cloud's software Vulkan (lavapipe, Mesa 25.2) supports ray queries, so such shaders can be tried there.
+- Ray queries from a compute shader (`world/ray_tracing.gd`), what cost time:
+  - `RDAccelerationStructureInstance.hit_sbt_range` must be -1, or the engine refuses the build ("invalid hit shader binding table range").
+  - `RenderSceneDataRD.get_cam_projection()` is already the corrected one: y down, depth 0 to 1 and reversed. A pixel is
+    `inverse * vec4(uv * 2 - 1, depth, 1)`. With the usual corrections made once more every ray started at the camera, and the
+    pictures still looked almost right. A mirror ball (`ball=` in `tests/look.tscn`) and the occlusion alone (`debug=rt`) showed it.
+  - `RenderingServer.environment_bake_panorama` has north at the left edge, then west. Read it back only some frames after the sky has
+    changed: before that it is black or old. Its content is the engine's own mirrored sky, so light of the hit / light of the sky exchanges
+    one for the other and leaves the material's Fresnel to the engine.
+  - The engine's picture of the reflections (`needs_separate_specular`) can be changed at POST_SKY, with and without MSAA; at POST_OPAQUE only
+    without. A clear coat is not in it.
+  - The engine's SSAO picture cannot be replaced: the engine draws it after PRE_OPAQUE. Ours goes to the shaders as a global texture (`rt_ao`).
+  - Giving a `Texture2DRD` another texture inside a render callback breaks the materials of that frame ("Uniforms supplied for set"): make a
+    new `Texture2DRD` and keep the old one for some frames.
+  - Time limit a frame: one limit over the walk through the tiles and the copying of meshes left nothing for the copying on a slow CPU, and
+    the nearest house could come last. Now the walk runs every 0.35 s, the copying every frame, nearest first.
+- Forks of Godot with NVIDIA's path tracer (NVIDIA-RTX/godot, bailaiOWO/rtx-godot, Phreakyx/godot), read on 2026-12-30, not tried: full
+  path tracing on Vulkan, noisy without DLSS (NVIDIA cards only), whose files have NVIDIA's own licence (name and logo shown, notice before a
+  sale). Custom shaders had open faults (issues 1 to 12 in pcanilho/godot, NVIDIA-RTX/godot issue 19).
+- `await RenderingServer.frame_post_draw` never returns with `--headless`: the shader warm-up made every test without a display wait for ever.
+- **The start hung about one time in three on four cores** once there were more and larger shaders: all worker threads
+  waited inside the map's loading. The likely reason: Godot compiles shaders on those same workers, and none was left. `world/shader_warmup.gd`
+  now draws one quad with every shader before the first loading thread starts: 10 starts of 10. A new shader goes into its list.
+- With the loading screen `disable_3d` is false again after `ready_to_drive`; a test that goes on loading must set it once more, or
+  the cloud draws two seconds a frame and seems to hang.
+- `tests/look.tscn` takes many pictures (hour, quality, place) in one start; `tests/sky_look.tscn` only the sky, in 15 s.
+
+### Loading looked hung after the graphics merge (it was the software renderer)
+- Symptom in the cloud: a jump took 58 s and "running 24" stood still for seconds. Cause: `Sky.PROCESS_MODE_REALTIME` with
+  volumetric clouds is drawn also with `disable_3d`, and lavapipe needs seconds for each frame; finished jobs wait for a frame.
+- The tests (`look`, `shots`, `jump_test`) load with `BG_COLOR` as background and switch the sky on only for the picture:
+  Lugano (880 pieces) is then complete after 31 s. This says nothing about the game on a real card.
+
+## The video at the start (ui/intro.gd)
+
+- A Control inside a `CanvasGroup` (needed to fade several layers as one picture) gets no size from its anchors: it stayed
+  0 x 0 and the video played without being seen, with every check of the test green. The size is set by hand, and the test
+  now compares it with the window.
+- Without the group the fade lets the picture under the video (the still sign) shine through.
+- `RenderingServer.frame_post_draw` never comes in `--headless`: `ShaderWarmup` waited for it and every headless test of
+  the whole game stopped before the map. It returns at once there now.
+- Under the video the map loads in steps of 3 ms a frame (`world.gentle`): longest frame 91 ms without a graphics card, and
+  Airolo (one tile) was loaded before the 5 s were over.
+
+### Trying the exported game in the cloud as a player gets it
+- `godot --main-pack TicinoDrive.exe --script <absolute path>.gd -- --packages=<folder with the packs>` runs the Windows export on Linux:
+  it shows what the export left out. The engine library is only for Windows there, so "bin/engine_sim is not there" is right.
+- The loading screen switches 3D on again when it goes: set `disable_3d` after `ready_to_drive`, or the rest loads at the software
+  renderer's speed (377 of 880 pieces in 177 s against all in 33 s).
+- The start video (1920x1080, 60 fps, 6.4 s) plays in time in Godot 4.8 even without a graphics card, with its sound at the
+  level of the file (checked with `--write-movie`), and its last picture lies on the sign of the loading screen to the pixel.
+  It is in git (15 MB): change it rarely, every version stays in the history.
+
+### Far view: ground drawn twice after a crossing with four zones
+- `far_test` failed about one time in three from Bedano 6 km south (8 tiles twice). When an old coarse cell goes, `_settle` shows the
+  tiles that waited behind it, but the level 2 cell at the same place was not cut again (`_cut`). A test that depends on the order in
+  which files arrive must run several times: 6 of 6 passed after the fix.
+- "1 tile without houses" was the test's mistake: a lone hut that the coarser levels leave out is drawn only with the real tile.
+
+### Open: four starts of `far_test` in a row that did not load (30.12.2026)
+- Right after merging the graphics settings, four headless starts stood with 24 jobs running and nothing loaded for 25-55 s. The number
+  of jobs still reading went from 13 to 9 between two looks. About 30 later starts of the same code (after an import, with the packs out
+  of the disk cache, alone and three at once) all loaded in 12-16 s. The cause is NOT known: the slow disk of the container after big
+  exports is only a guess, a lock among the loading threads is not excluded.
+- If it comes back: look at `rchar` in /proc/<pid>/io. If it grows it is the disk; if it stands, take the stacks with
+  `gdb -p <pid> -batch -ex "thread apply all bt 14"` before stopping it.
+- A slice cut lost the second uv of the shapes (`cdae_cut.py`): the house marks of `house_looks` were gone at every tile border. Found by comparing the
+  packages, not by a check: a cut has to give back every column it got.
+- 2026-12-31: a workflow of its own for the rebuilt zones (`godot_rebuild.yml`, second drafts of zones and slices) was written and taken out again the same
+  night: michi wants no double versions. The houses go through `swap_buildings.yml`, the ground through `ticino_all.yml`, the export reads what those leave.
+- The asset numbers of `ticino-zones-swap` change with every swap: a list noted before a run gives 404 after it. Ask `region_plan.py --assets ZONE` right before a download.
+- A folder with only one zone whose spawn points are all placeholders (`_mid`, `_pura`, `_magliaso`: ti_1_7) never starts: `zone_index.gd` hides those names, and
+  the game waits for ever. For a test picture add a zone with a named spawn, or take the filter out for the run.
+- `buried.py` counts road under road too. Where it still shows something after `clean_ground`, look before calling it ground.
