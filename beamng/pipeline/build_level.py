@@ -1090,6 +1090,7 @@ FINISH = [
     ("wall_tops", "wall_tops", "wall_tops_step", {"report": True}),   # v3.6: straight tops for the roadside walls (walls.roadside_runs has them too)
     ("zebra_photo", "zebra_photo", "zebra_photo_step", {"report": True}),   # 2026-12-27: the pedestrian crossings as the aerial photo has them
     ("straight_lines", "straight_lines", "straight_lines_step", {"report": True}),   # v3.6: the painted lines as smooth curves on the finished asphalt
+    ("lines_orto", "lines_orto", "lines_orto_step", {"report": True}),   # 2026-12-30: lines, arrows, stop lines as the 10 cm aerial photo has them
     ("steep_skin", "steep_skin", "steep_skin_step", {"report": True}),   # v3.0: the steep banks round, not faceted
     ("steep_yards", "steep_skin", "steep_yards_step", {"report": True}),   # v3.1.1: no asphalt on the steep yard faces
     ("skin_grass", "steep_skin", "skin_grass_step", {"report": True}),   # v3.1.2: the meadow banks grass, not pale earth
