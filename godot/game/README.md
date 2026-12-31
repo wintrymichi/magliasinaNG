@@ -120,6 +120,7 @@ xvfb-run godot --path godot/game res://tests/intro_test.tscn -- --packages=<f> -
 godot --path godot/game --disable-vsync res://tests/bench.tscn -- --packages=<f> --spawn=x --road=<j>  # speed on a recorded road, pictures, flicker (its header)
 xvfb-run godot --path godot/game res://tests/tree_gallery.tscn -- --out=<folder>                       # every tree from several distances
 xvfb-run godot --fixed-fps 30 --path godot/game res://tests/effects.tscn -- --packages=<f> --spawn=magliaso --list="slide,60,1,ASPHALT"   # pictures while driving: blur, smoke, dust, spray
+xvfb-run godot --path godot/game res://tests/shaders_test.tscn 2>&1 | grep -E "SHADER ERROR|drawn"    # every variant of every shader compiles; after each change of a .gdshaderinc
 xvfb-run godot --path godot/game res://tests/graphics_test.tscn -- --packages=<f> --spawn=magliaso     # every graphics setting, picture of the page
 xvfb-run godot --path godot/game res://tests/cars_test.tscn -- --packages=<f> --out=<folder>         # car, colour, gearbox and assists in the menu
 xvfb-run godot --path godot/game res://tests/start_test.tscn -- --packages=<f> --out=<folder>        # start, menu, a place, with pictures
