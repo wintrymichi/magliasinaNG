@@ -9,8 +9,13 @@ extends RefCounted
 const DT := 0.1
 const BRAKE := 2.2
 const GAP := 2.0
-const LIMITS := [0, 300, 700, 1200, 1200]   ## cars, by the player's choice
-const SHARE := [0.0, 0.5, 1.0, 1.8, 1.8]
+## By the player's choice (none, few, normal, many, rush hour): most cars, traffic inside the canton, over the border, length of the
+## queue before the customs, most cars a metre outside it.
+const LIMITS := [0, 200, 450, 900, 1200]
+const SHARE := [0.0, 0.3, 0.6, 1.2, 2.4]
+const BORDER := [0.0, 0.3, 0.5, 1.0, 1.3]
+const QUEUES := [0.0, 0.1, 0.3, 0.8, 1.3]
+const DENSE := [0.0, 0.03, 0.03, 0.045, 0.065]
 const REACH := 1100.0
 const DROP := 1400.0
 const JAM_M := 7.6                          ## one car in a queue
@@ -94,6 +99,7 @@ func step() -> void:
 		if net.road[l] >= 0:
 			_ask(l, row)
 		_drive(l, row)
+	_guard()
 	for l: int in on.keys():
 		_move(l)
 	_take_bodies()
@@ -107,9 +113,9 @@ func step() -> void:
 
 func _day() -> void:
 	_inside = curve(INSIDE_DAY, hour) * SHARE[amount]
-	_out = curve(OUT_DAY, hour) * minf(SHARE[amount], 1.0)
-	_in = curve(IN_DAY, hour) * minf(SHARE[amount], 1.0)
-	_queue = curve(QUEUE_DAY, hour) * [0.0, 0.3, 0.8, 1.0, 1.0][amount]
+	_out = curve(OUT_DAY, hour) * BORDER[amount]
+	_in = curve(IN_DAY, hour) * BORDER[amount]
+	_queue = curve(QUEUE_DAY, hour) * QUEUES[amount]
 
 
 ## Metres of queue before customs post `p` now.
@@ -187,7 +193,7 @@ func _wanted() -> void:
 			continue
 		var d := (net.flow[l] * _inside + net.flow_out[l] * _out + net.flow_in[l] * _in) / 3600.0 / maxf(net.limit[l] / 3.0 * 0.8, 3.0)
 		if d > 0.0:
-			d = minf(d, 0.045)
+			d = minf(d, DENSE[amount])
 			_dens[l] = d
 			_target += d * m
 	_scale = clampf((LIMITS[amount] - queued * 0.9) / maxf(_target, 1.0), 0.15, 1.0)
@@ -776,6 +782,23 @@ func _drive(l: int, row: Array) -> void:
 			at = nx
 			far += net.length(nx)
 			hops += 1
+			# a short lane between two junctions: slow enough to stop at its end too, where it will have to ask
+			if net.road[at] >= 0 and net.length(at) < 25.0 and (net.sign_at[at] or net.light[at] >= 0 or not net.flags[at] & TrafficNet.RING and _crossed(at)):
+				want = minf(want, sqrt(9.0 + 2.0 * 1.8 * maxf(far, 0.0)))
+		# who left the same lane for another way: its tail may still be here
+		var out := l if roads else net.from[l]
+		var start := end - c.s if roads else -c.s
+		if start < look and net.first_next[out + 1] - net.first_next[out] > (0 if roads else 1):
+			for k in range(net.first_next[out], net.first_next[out + 1]):
+				if net.next[k] == l:
+					continue
+				var r: Array = on.get(net.next[k], [])
+				if r and r[-1] != c and not r[-1].body and r[-1].s - r[-1].long < 4.0 and (roads or r[-1].s > c.s):
+					var g: float = start + r[-1].s - r[-1].long
+					if g < gap:
+						gap = g
+						ahead = r[-1]
+						ahead_v = ahead.v
 		if ahead and ahead.body and absf(ahead_v) < 0.3 and gap > 0.5:
 			# room to pull out and pass
 			if gap < 10.0 and c.v < 0.5:
@@ -798,6 +821,120 @@ func _drive(l: int, row: Array) -> void:
 		if c.change_in <= 0.0 and roads:
 			c.change_in = 0.8
 			_lanes(l, c, row, i, want, gap, ahead_v)
+
+
+## Does anybody cross at the end of this lane?
+func _crossed(l: int) -> bool:
+	for k in range(net.first_next[l], net.first_next[l + 1]):
+		var w := net.next[k]
+		if net.first_con[w] < net.first_con[w + 1]:
+			return true
+	return false
+
+
+## The last look before two cars touch, whatever the rules say: near a junction each car compares its places in the next moments with
+## those of the others, and brakes if they meet. Of two that both move only one does: the one that has the other more in front of it.
+func _guard() -> void:
+	var grid := {}
+	for c in cars:
+		if not c.born:
+			var k := Vector2i(floori(c.p1.x / 16.0), floori(c.p1.z / 16.0))
+			if grid.has(k):
+				grid[k].append(c)
+			else:
+				grid[k] = [c]
+	for c in cars:
+		if c.born or c.gone or c.far2 > 700.0 * 700.0:
+			continue
+		var l := c.link
+		if net.road[l] >= 0 and c.around <= 0.0 and c.s > c.long + 3.0 and (net.length(l) - c.s > 9.0 or c.asked != l):
+			continue                         # in its lane, where it follows the one ahead
+		if time < c.free_till:
+			continue
+		var stop := _in_the_way(c, grid)
+		if stop:
+			c.a = minf(c.a, -7.0 if c.v > 0.5 else -2.0)
+			if c.v < 0.5:
+				c.kept += DT
+				if c.kept > 5.0 + c.id % 5:
+					c.kept = 0.0
+					c.free_till = time + 2.5
+		else:
+			c.kept = maxf(c.kept - DT, 0.0)
+
+
+func _in_the_way(c: TrafficAgent, grid: Dictionary) -> bool:
+	var half: float = TrafficKinds.ALL[c.kind].wide / 2.0
+	var near: Array[TrafficAgent] = []
+	var k := Vector2i(floori(c.p1.x / 16.0), floori(c.p1.z / 16.0))
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			for o: TrafficAgent in grid.get(k + Vector2i(x, z), []):
+				if o == c:
+					continue
+				var d := o.p1 - c.p1
+				var m := (c.long + o.long) / 2.0 + (maxf(c.v, 1.5) + o.v) * SOON[-1] + 0.5
+				if absf(d.y) > 2.5 or d.x * d.x + d.z * d.z > m * m:
+					continue
+				var mine := d.dot(c.d1)
+				if mine < -c.long * 0.5 or o.v > 1.5 and c.v > 1.5 and (mine < -d.dot(o.d1) or mine == -d.dot(o.d1) and c.id < o.id):
+					continue                 # that one looks out
+				if touch(c.p1 - o.p1, c.d1, c.long / 2.0, half, o.d1, o.long / 2.0, TrafficKinds.ALL[o.kind].wide / 2.0):
+					continue                 # too late: they part as they go on
+				near.append(o)
+	if near.is_empty():
+		return false
+	_look_ahead(c)
+	for o in near:
+		var w: float = TrafficKinds.ALL[o.kind].wide / 2.0
+		var moves := o.v > 1.5
+		if moves:
+			_look_ahead(o)
+		for i in SOON.size():
+			var a: Array = c.soon[i]
+			var at: Vector3 = o.soon[i][0] if moves else o.p1
+			if touch(a[0] - at, a[1], c.long / 2.0, half + 0.08, o.soon[i][1] if moves else o.d1, o.long / 2.0, w):
+				return true
+	return false
+
+
+const SOON := [0.35, 0.7, 1.05, 1.4]        ## s
+
+
+func _look_ahead(c: TrafficAgent) -> void:
+	if c.soon_at == time:
+		return
+	c.soon_at = time
+	c.soon.clear()
+	for t: float in SOON:
+		c.soon.append(_pose_at(c, maxf(c.v, 1.5) * t))
+
+
+## Where the car will be `m` metres on: [place, direction].
+func _pose_at(c: TrafficAgent, m: float) -> Array:
+	var a := _point(c, c.s + m - c.long * 0.19)
+	var b := _point(c, c.s + m - c.long * 0.81)
+	var d := a - b
+	var at := (a + b) * 0.5 + c.shift
+	if c.aside > 0.0:
+		at += Vector3.UP.cross(d).normalized() * c.aside
+	return [at, d.normalized() if d.length_squared() > 0.01 else c.d1]
+
+
+func _point(c: TrafficAgent, s: float) -> Vector3:
+	var l := c.link
+	if s < net.length(l):
+		return _behind(c, c.s - s)
+	for i in 3:
+		s -= net.length(l)
+		var n := net.next[net.first_next[l]] if net.road[l] < 0 else (c.next if l == c.link else _way_from(c, l))
+		if n < 0:
+			s += net.length(l)
+			break
+		l = n
+		if s < net.length(l):
+			break
+	return net.place(l, s, base.x * 38400, -base.y * 38400)
 
 
 ## May a car pull out to pass what stands in its lane? Not on a roundabout or a motorway, and only with nobody coming.
@@ -980,6 +1117,17 @@ func _pose(c: TrafficAgent) -> void:
 		d += left * c.veer * d.length()
 	if d.length_squared() > 0.01:
 		c.d1 = d.normalized()
+
+
+## Do two rectangles on the ground overlap? `o`: middle of the first from the middle of the second; directions, half lengths and widths.
+static func touch(o: Vector3, da: Vector3, la: float, wa: float, db: Vector3, lb: float, wb: float) -> bool:
+	var p := Vector2(o.x, o.z)
+	var a := Vector2(da.x, da.z).normalized()
+	var b := Vector2(db.x, db.z).normalized()
+	var c := absf(a.dot(b))
+	var s := absf(a.cross(b))
+	return absf(p.dot(a)) < la + lb * c + wb * s and absf(p.cross(a)) < wa + lb * s + wb * c \
+			and absf(p.dot(b)) < lb + la * c + wa * s and absf(p.cross(b)) < wb + la * s + wa * c
 
 
 ## The place `m` metres behind the front of a car, on the links it came by.

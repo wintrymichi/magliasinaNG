@@ -30,6 +30,7 @@ func _initialize() -> void:
 	var worst := 0.0
 	var sum := 0.0
 	var jumps := 0
+	var pairs := {}
 	var past := {}
 	var hit := {}
 	var steps := int(seconds / TrafficSim.DT)
@@ -55,12 +56,21 @@ func _initialize() -> void:
 				jumps += 1
 		if i % int(10.0 / TrafficSim.DT) == 0:
 			_say(sim, i * TrafficSim.DT)
+		if i % 5 == 0:
+			overlaps(sim, pairs)
 		if i % 100 == 0 or i == steps - 1:
 			log.append(sim.cars.map(func(c: TrafficAgent) -> Array:
 				return [snappedf(c.p1.x + sim.base.x * 384.0 - 7230.0, 0.1), snappedf(-(c.p1.z - sim.base.y * 384.0) - 4731.0, 0.1), snappedf(c.v, 0.1), c.goal, snappedf(c.waited, 0.1), c.id, snappedf(c.d1.x, 0.01), snappedf(-c.d1.z, 0.01), c.long]))
-	var inside := overlaps(sim)
-	print("a step: %.2f ms, the longest %.1f; %d cars; %.1f us a car; %d pairs in each other; %d jumps; passed %s" % [sum / steps, worst, sim.cars.size(),
-			sum / steps * 1000.0 / maxi(sim.cars.size(), 1), inside, jumps, sim.passed])
+	var why := {}
+	for q: Array in pairs.values():
+		var w: String = q[1].get_slice("  ", 0)
+		w = "con" + (" join" if "join" in w else "") if "con" in w else w
+		why[w] = why.get(w, 0) + 1
+	print("  why: ", why)
+	for q: Array in pairs.values():
+		print("  in each other from %.0f s for %.1f s at %s" % [q[0], q[2] * 0.5, q[1]])
+	print("a step: %.2f ms, the longest %.1f; %d cars; %.1f us a car; %d pairs of cars were in each other; %d jumps; passed %s" % [sum / steps, worst, sim.cars.size(),
+			sum / steps * 1000.0 / maxi(sim.cars.size(), 1), pairs.size(), jumps, sim.passed])
 	if sim.body_places:
 		print("%d cars went round the one that stands there, %d through it" % [past.size(), hit.size()])
 	if _option("out", "") != "":
@@ -93,33 +103,59 @@ func _say(sim: TrafficSim, t: float) -> void:
 	print("%4d s: %d cars, %d stand, mean %.0f km/h, %d wait over 30 s" % [t, sim.cars.size(), stand, v / maxi(sim.cars.size(), 1) * 3.6, long])
 
 
-## Cars whose boxes cut each other.
-static func overlaps(sim: TrafficSim) -> int:
+## Pairs of cars whose boxes (shrunk by 5 cm all round) cut each other, within 650 m; written once each.
+static func overlaps(sim: TrafficSim, pairs: Dictionary) -> int:
+	var cells := {}
 	var n := 0
-	var grid := {}
 	for c in sim.cars:
-		var k := Vector2i(floori(c.p1.x / 15.0), floori(c.p1.z / 15.0))
+		if c.far2 > 650.0 * 650.0:
+			continue                         # too far off to be seen, and not looked after (_guard)
+		var k := Vector2i(floori(c.p1.x / 16.0), floori(c.p1.z / 16.0))
 		for x in [-1, 0, 1]:
 			for z in [-1, 0, 1]:
-				for o: TrafficAgent in grid.get(k + Vector2i(x, z), []):
-					if absf(o.p1.y - c.p1.y) < 2.5 and _cut(c, o):
-						n += 1
-						if n < 12:
-							print("  in each other: %d (link %d s %.1f v %.1f) and %d (link %d s %.1f v %.1f) at %.0f,%.0f" % [c.id, c.link, c.s, c.v, o.id, o.link, o.s, o.v,
-								c.p1.x + sim.base.x * 384.0 - 7230.0, -(c.p1.z - sim.base.y * 384.0) - 4731.0])
-		grid.get_or_add(k, []).append(c)
+				for o: TrafficAgent in cells.get(k + Vector2i(x, z), []):
+					if absf(o.p1.y - c.p1.y) > 2.5:
+						continue
+					var a: Dictionary = TrafficKinds.ALL[c.kind]
+					var b: Dictionary = TrafficKinds.ALL[o.kind]
+					if not TrafficSim.touch(c.p1 - o.p1, c.d1, c.long / 2.0 - 0.05, a.wide / 2.0 - 0.05, o.d1, o.long / 2.0 - 0.05, b.wide / 2.0 - 0.05):
+						continue
+					n += 1
+					var id := Vector2i(mini(c.id, o.id), maxi(c.id, o.id))
+					if not pairs.has(id):
+						var say := func(q: TrafficAgent) -> String:
+							return "%s link %d%s%s s %.1f/%.1f v %.1f long %.1f shift %.1f" % [q.id, q.link, " across" if sim.net.road[q.link] < 0 else "", " ring" if sim.net.flags[q.link] & TrafficNet.RING else "",
+									q.s, sim.net.length(q.link), q.v, q.long, q.shift.length()]
+						pairs[id] = [sim.time, relation(sim, c, o) + "  %.0f,%.0f  %s | %s" % [c.p1.x + sim.base.x * 384.0 - 7230.0, -(c.p1.z - sim.base.y * 384.0) - 4731.0, say.call(c), say.call(o)], 0]
+					pairs[id][2] += 1
+		if not cells.has(k):
+			cells[k] = []
+		cells[k].append(c)
 	return n
 
 
-static func _cut(a: TrafficAgent, b: TrafficAgent) -> bool:
-	var d := Vector2(b.p1.x - a.p1.x, b.p1.z - a.p1.z)
-	var fa := Vector2(a.d1.x, a.d1.z).normalized()
-	var fb := Vector2(b.d1.x, b.d1.z).normalized()
-	var wa: float = TrafficKinds.ALL[a.kind].wide / 2.0 - 0.1
-	var wb: float = TrafficKinds.ALL[b.kind].wide / 2.0 - 0.1
-	for f: Vector2 in [fa, fa.orthogonal(), fb, fb.orthogonal()]:
-		var ra := absf(f.dot(fa)) * a.long / 2.0 + absf(f.dot(fa.orthogonal())) * wa
-		var rb := absf(f.dot(fb)) * b.long / 2.0 + absf(f.dot(fb.orthogonal())) * wb
-		if absf(d.dot(f)) > ra + rb:
-			return false
-	return true
+## Why they could meet: the ways across the junction that each is on, was on last or waits for, and what the file says of the two.
+static func relation(sim: TrafficSim, a: TrafficAgent, b: TrafficAgent) -> String:
+	var n := sim.net
+	var way := func(c: TrafficAgent) -> int:
+		if n.road[c.link] < 0:
+			return c.link
+		if c.s < c.long and c.trail and n.road[c.trail[0]] < 0:
+			return c.trail[0]
+		return c.next if n.length(c.link) - c.s < 12.0 else -1
+	var x: int = way.call(a)
+	var y: int = way.call(b)
+	if x < 0 or y < 0:
+		return "lane"
+	if x == y:
+		return "same way"
+	var out := PackedStringArray()
+	if n.from[x] == n.from[y]:
+		out.append("part")
+	if n.next[n.first_next[x]] == n.next[n.first_next[y]]:
+		out.append("join")
+	for q: Array in [[x, y], [y, x]]:
+		for k in range(n.first_con[q[0]], n.first_con[q[0] + 1]):
+			if n.con[k] == q[1]:
+				out.append("con %d %.1f-%.1f" % [n.con_who[k], n.con_mine[k], n.con_theirs[k]])
+	return " ".join(out) if out else "not known"

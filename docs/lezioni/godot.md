@@ -311,7 +311,7 @@
 - Gridlock at the Caslano roundabout: splitter islands had been taken for roundabouts (now: one-way loops by shape), and a full ring never
   empties: a car enters only below 62 % and only with room behind the exit. Side roads need somebody who lets them in.
 - A thing the player hits must be a body of the physics one or two ticks before the contact: a kinematic body has no mass to give way,
-  the car stops as at a wall. `TrafficBodies.touch` looks two ticks ahead.
+  the car stops as at a wall. `TrafficSim.touch` looks two ticks ahead.
 - The thread and the main thread take turns, no locks: the main thread writes into the simulation only between two steps. What is on the
   screen is one step (0.1 s) old, and the bodies use the same old places.
 - Models: the first skin was wound the wrong way, and the picture showed the inside of the far side. Look at a picture before
