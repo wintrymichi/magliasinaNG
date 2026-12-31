@@ -35,9 +35,9 @@ class Body(Shape):
         self.cab = dict(belt=.93, plan=Curve((-1.0, .745), (-.4, .790), (.4, .802), (1.2, .790), (1.9, .745)),
                         lean=.26, curve=.22,
                         roof=Curve((-.9, 1.300), (-.3, 1.395), (.3, 1.430), (.95, 1.425), (1.6, 1.390), (2.0, 1.350)),
-                        roof_crown=.024, r_roof=.045, r_pillar=.035, r_back=.045,
+                        roof_crown=.024, r_roof=.055, r_pillar=.040, r_back=.065,
                         screen=((-.99, .900), (-.29, 1.395), .15, .022),
-                        back=((1.875, .93), (1.56, 1.390), .06, .015), fillet=.014)
+                        back=((1.875, .93), (1.56, 1.390), .06, .015), fillet=.030)
 
 
 def spot(mesh, at, r=.082):
@@ -50,7 +50,7 @@ def spot(mesh, at, r=.082):
     mesh.merge(m, np.array([[0, 0, 1.0], [0, 1, 0], [-1, 0, 0]]), at)
 
 
-def build(h=.0185, out=None):
+def build(h=.0165, out=None):
     b = Body()
     k = kit.Skin(b, h)
     k.flow(-.06, .045, .085, arcs=(.012, .034, .062, .085))
@@ -191,7 +191,7 @@ def build(h=.0185, out=None):
     kit.badge(k["+bonnet"], b, k.on_front([0], [.812])[0], .024)
     kit.badge(B, b, k.on_rear([0], [.900])[0], .030)
     # --- tail
-    kit.plate(B, b, k.on_rear([0], [.741])[0])
+    kit.plate(B, b, k.on_rear([0], [.741])[0], True)
     q = k.on_rear([.50], [.335])[0]
     P = Mesh()
     kit.pipe(P, (.50, .325, q[2] + .018), .046)

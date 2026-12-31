@@ -13,7 +13,7 @@ GAME = os.path.join(os.path.dirname(HERE), "game", "car")
 CARS = ("compatta", "sportiva", "rally")
 
 
-def one(car, h=.0185, blend=None):
+def one(car, h=.0165, blend=None):
     import bpy
     import carlib as c
     import kit

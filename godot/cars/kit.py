@@ -295,15 +295,29 @@ def honeycomb(mesh, mat, skin, inside, x0, x1, y0, y1, cell=.030, r=.0032, sink=
     mesh.add(mat, P, N, c.orient(P, N, T))
 
 
-def plate(mesh, f, at, w=.26, h=.055, off=.004):
-    """A blank number plate with its frame, flat on the bodywork."""
+def plate(mesh, f, at, rear=False, off=.004):
+    """A number plate in its frame, flat on the bodywork: Swiss sizes, front 300 x 80, rear 500 x 110 mm. The picture is
+    drawn by number_plate.py, which has the same strips."""
     at = np.asarray(at, float)
+    w, h = (.250, .055) if rear else (.150, .040)
+    x0, y0, x1, y1 = (0, 64, 2048, 514) if rear else (0, 540, 1688, 990)
     n = unit(c.gradient(f, at[None]))[0]
     n[0] = 0
     n = unit(n)
     R = np.stack([[1.0, 0, 0], np.cross(n, [1.0, 0, 0]), n], 1)
     c.slab("black", at + n * off, (w + .007, h + .007, .009), .003, R, mesh)
     c.slab("plate", at + n * (off + .0072), (w, h, .003), .001, R, mesh)
+    up = np.array([0, n[2] * n[2], -n[1] * n[2]])
+    up = unit(up)
+    right = np.cross(up, n)
+    a, b = np.meshgrid(np.linspace(0, 1, 9), np.linspace(0, 1, 3))
+    a, b = a.ravel(), b.ravel()
+    P = at + n * (off + .0105) + right * ((a - .5) * 2 * (w - .001))[:, None] + up * ((b - .5) * 2 * (h - .001))[:, None]
+    uv = np.column_stack([(x0 + (x1 - x0) * a) / 2048, 1 - (y1 - (y1 - y0) * b) / 1024])
+    i = np.array([r * 9 + q for r in range(2) for q in range(8)])
+    T = np.concatenate([np.stack([i, i + 1, i + 9], 1), np.stack([i + 1, i + 10, i + 9], 1)])
+    N = np.tile(n, (len(P), 1))
+    mesh.add("plate", P, N, c.orient(P, N, T), uv)
 
 
 def mirror(mesh, at, size=(.095, .062, .055), root=None, cap="paint", foot="gloss"):

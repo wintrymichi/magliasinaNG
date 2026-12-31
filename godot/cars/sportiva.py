@@ -40,10 +40,10 @@ class Body(Shape):
                         roof=Curve((-.7, 1.205), (-.2, 1.280), (.2, 1.302), (.6, 1.288), (1.1, 1.215), (1.7, 1.06)),
                         roof_crown=.030, r_roof=.060, r_pillar=.040, r_back=.05,
                         screen=((-.92, .83), (-.03, 1.285), .20, .035),
-                        back=((1.86, .885), (.82, 1.265), .13, .030), fillet=.022)
+                        back=((1.86, .885), (.82, 1.265), .13, .030), fillet=.034)
 
 
-def build(h=.0185, out=None):
+def build(h=.0165, out=None):
     b = Body()
     k = kit.Skin(b, h)
     k.flow(-.10, -.055, .035, .07)
@@ -166,7 +166,7 @@ def build(h=.0185, out=None):
     kit.badge(k["+bonnet"], b, k.on_front([0], [.655])[0], .032)
     kit.badge(B, b, k.on_rear([0], [.766])[0], .030)
     # --- tail
-    kit.plate(R, b, k.on_rear([0], [.515])[0])
+    kit.plate(R, b, k.on_rear([0], [.515])[0], True)
     for x in (-.33, -.20, -.07, .07, .20, .33):
         q = k.on_rear([abs(x)], [.29])[0]
         c.slab("black", (x, .272, q[2] - .045), (.005, .070, .075), .004, None, R, 1)

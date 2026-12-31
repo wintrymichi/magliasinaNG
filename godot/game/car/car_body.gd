@@ -67,6 +67,8 @@ static func _made(n: String) -> StandardMaterial3D:
 		m.emission_enabled = true
 		m.emission = Color(more.glow[0], more.glow[1], more.glow[2]).linear_to_srgb()
 		m.emission_energy_multiplier = more.glow[3]
+	if n == "plate":
+		m.albedo_texture = load(FOLDER + "number_plate.png")
 	if more.has("two"):
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return m

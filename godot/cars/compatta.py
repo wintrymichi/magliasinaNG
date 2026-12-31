@@ -36,20 +36,10 @@ class Body(Shape):
                         roof=Curve((-.9, 1.33), (-.3, 1.425), (.3, 1.468), (.95, 1.445), (1.6, 1.352), (2.0, 1.27)),
                         roof_crown=.030, r_roof=.055, r_pillar=.045, r_back=.05,
                         screen=((-1.07, .90), (-.20, 1.42), .20, .035),
-                        back=((1.93, .93), (1.46, 1.385), .12, .025), fillet=.018)
-
-    def extra(self, P, b):
-        # the roof's spoiler over the rear window
-        x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
-        top = self.cab["roof"](z) + .004 - .028 * (x / .6) ** 2
-        s = smax((y - top), (top - .030 - .05 * np.maximum(1.68 - z, 0) - y), .012)
-        s = smax(s, z - (1.690 - .10 * x ** 2), .012)
-        s = smax(s, 1.34 - z, .01)
-        s = smax(s, x - (.575 - .14 * (z - 1.35)), .02)
-        return smin(b, s, .012)
+                        back=((1.93, .93), (1.46, 1.385), .12, .025), fillet=.030)
 
 
-def build(h=.0185, out=None):
+def build(h=.0165, out=None):
     b = Body()
     k = kit.Skin(b, h)
     k.flow(-.10, -.055, .035, .07)
@@ -93,7 +83,7 @@ def build(h=.0185, out=None):
 
     # --- panels
     k.cut("bumper_f", view("side", [(-2.4, 0), (-1.50, 0), (-1.50, .545), (-1.66, .585), (-1.80, .645), (-2.4, .715)], .02))
-    k.cut("cowl", lambda P: np.maximum(np.maximum(-1.035 - P[:, 2] + .16 * P[:, 0] ** 2, P[:, 2] + .80), np.maximum(P[:, 0] - .735, P[:, 1] - 1.0)))
+    k.cut("cowl", lambda P: np.maximum(np.maximum(-1.035 - P[:, 2] + .16 * P[:, 0] ** 2, P[:, 2] + .80), np.maximum(P[:, 0] - .700, P[:, 1] - 1.0)))
     k.cut("bonnet", lambda P: np.maximum(np.maximum(P[:, 0] - .735 - .05 * (P[:, 2] + 1.0), P[:, 2] + .9), .70 - P[:, 1]))
     df = view("side", [(-.80, .275), (.345, .275), (.345, 1.418), (-.45, 1.418), (-1.1, .955), (-.875, .945), (-.86, .80)], .02, out=.4)
     df = kit.behind_screen(b, df, .034)
@@ -178,7 +168,7 @@ def build(h=.0185, out=None):
     kit.badge(B, b, k.on_rear([0], [.905])[0])
     # --- tail: plate in its hollow, exhaust, fins
     p = k.on_rear([0], [.71])[0]
-    kit.plate(B, b, p)
+    kit.plate(B, b, p, True)
     for x in (-.40, -.20, .20, .40):
         q = k.on_rear([abs(x)], [.325])[0]
         c.slab("black", (x, .315, q[2] - .035), (.006, .062, .050), .005, None, R, 1)
@@ -191,6 +181,15 @@ def build(h=.0185, out=None):
     X = k["extra"]
     kit.wiper(X, b, (-.60, .965, -1.10), (.03, .975, -1.12), (-.02, .945, -1.05))
     kit.wiper(X, b, (.06, .985, -1.10), (.55, .985, -1.0), (.56, .945, -.97))
+    # the roof's spoiler over the rear window
+    def lid(P):
+        x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
+        top = b.cab["roof"](z) + .005 - .028 * (x / .6) ** 2
+        s = smax(y - top, top - .026 - .05 * np.maximum(1.68 - z, 0) - y, .010)
+        s = smax(s, z - (1.690 - .10 * x ** 2), .010)
+        s = smax(np.maximum(s, 1.36 - z), x - (.575 - .14 * (z - 1.35)), .016)
+        return np.maximum(s, -b(P) - .006)
+    c.solid("paint", lid, (-.62, 1.28, 1.33), (.62, 1.46, 1.72), .0095, k["+spoiler"], turn=12)
     kit.fin(X, b, 1.22)
     kit.bones(k, .80)
 
@@ -205,7 +204,7 @@ def build(h=.0185, out=None):
     disc, cal = kit.brake(.155)
     return kit.whole(k, sw, wheel(out).merge(disc), cal, {
         "bonnet": (0, .93, -1.02), "boot": (0, 1.36, 1.36), "door_f": (.86, .60, -.83), "door_r": (.87, .62, .355),
-        "bumper_front": (0, .50, -1.75), "bumper_rear": (0, .52, 1.78), "wing_f": (.80, .80, -1.10), "mirror_": (.80, .955, -.60)})
+        "spoiler": (0, 1.40, 1.42), "bumper_front": (0, .50, -1.75), "bumper_rear": (0, .52, 1.78), "wing_f": (.80, .80, -1.10), "mirror_": (.80, .955, -.60)})
 
 
 def wheel(out):
