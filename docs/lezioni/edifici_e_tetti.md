@@ -266,4 +266,7 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
 - Every vertex of buildings/house_looks carries the plan centre of its house in the second uv, for games that break one house.
   `cdae_cut.py` dropped the second uv at tile borders (fixed by the exporter's thread).
 - Two render3d scenes of Lugano at once run a 15 GB container out of memory: one at a time.
-- Not checked yet: the look in BeamNG and in the Godot game, and the FPS.
+- Seen in the Godot game on ti_1_5 (tests/look.tscn on the cloud's software Vulkan; near, 100 and 300 m, 14:00 and 22:00): colours,
+  surfaces and lit windows are right. The first version drew 11-15 % more pieces by day in the same views: every new material of a
+  shape is a draw call more in every pass. Now a shape has one smooth plaster besides the old one, frames lie on the atlas.
+- Not checked yet: the look in BeamNG, and the FPS.

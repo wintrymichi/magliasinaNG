@@ -218,7 +218,6 @@
   "/levels/ticino/art/shapes/buildings/house_looks/t_casa_wood_*": {"licence": "CC0-1.0", "source": "beamng/pipeline/house_photos.py"},
   "/levels/ticino/art/shapes/buildings/house_looks/t_casa_atlas_*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/house_looks.py"},
   "/levels/ticino/art/shapes/buildings/house_looks/t_casa_grime_*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/house_looks.py"},
-  "/levels/ticino/art/shapes/buildings/house_looks/t_casa_trim_*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/house_looks.py"},
   "/levels/ticino/art/shapes/buildings/catene/t_catene_signs*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/catene.py"},
   "/levels/ticino/art/shapes/buildings/catene/t_catene_white*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/catene.py"},
   "/levels/ticino/art/shapes/buildings/citta/t_bld_brick*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/citta.py"},

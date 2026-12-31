@@ -72,3 +72,11 @@ def test_every_piece_carries_the_mark_of_its_house():
     a = cdae.mesh_arrays(cdae.finest_meshes(d)[0])
     low = a["verts"][:, 2] < 2
     assert np.allclose(a["tverts2"][low], (6.25, -23.5)) and np.allclose(a["tverts2"][~low], (26.0, -54.0))
+
+
+def test_frames_go_on_a_white_spot_of_the_atlas():
+    q = hl.Quads((1.0, 2.0))
+    q.add(hl.TRIM, [(0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1)], [(0, 0), (1, 0), (1, 1), (0, 1)])
+    near = hl.framed(q)
+    (P, uv, c, mark), = near.q[hl.ATLAS]
+    assert list(near.q) == [hl.ATLAS] and uv.max() < 0.01 and mark == (1.0, 2.0) and hl.TRIM in q.q
