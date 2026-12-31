@@ -158,7 +158,7 @@ func _tune() -> void:
 	_lock_rear = s.lock_rear
 	_lock_max = s.lock_max
 	_handbrake_nm = s.handbrake
-	var grip := Vector2(s.grip, s.grip)
+	var grip := Vector2(s.grip, s.grip * s.rear_grip)
 	if drift:
 		if s.front_drive < 1.0:
 			_front_drive = s.front_drive * 0.25
@@ -267,13 +267,9 @@ func _physics_process(dt: float) -> void:
 	engine.open = hand and _front_drive < 1.0
 	engine.keep = drift and (hand or absf(angle) > 0.2)
 	# a foot, and more so a key, does not let the clutch go in no time
-	# and with some gas it waits, or goes down again a little, while the engine is about to stall
-	if clutch > engine.clutch:
-		engine.clutch = move_toward(engine.clutch, clutch, dt * 12.0)
-	elif engine.clutch > 0.02 and gas > 0.1 and absf(engine.rpm_in(engine.gear, shaft())) < spec.idle * 1.3 and engine.gear != 0:
-		engine.clutch = clampf(engine.clutch - dt * 3.5 * clampf((engine.rpm / spec.idle - 1.2 - 1.2 * gas) * 2.0, -1.0, 1.0), clutch, 1.0)
-	else:
-		engine.clutch = move_toward(engine.clutch, clutch, dt * 3.5)
+	engine.clutch = move_toward(engine.clutch, clutch, dt * (12.0 if clutch > engine.clutch else 3.5))
+	# with some gas the driver lets it slip until the car is fast enough for the gear
+	engine.slipping = gas > 0.1 and absf(engine.rpm_in(engine.gear, speed / wheels[2].radius)) < spec.idle * 1.3
 	for n in SUBSTEPS:
 		var turn := shaft()
 		engine.throttle = pedal.x

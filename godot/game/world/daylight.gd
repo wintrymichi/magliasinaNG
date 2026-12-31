@@ -12,10 +12,10 @@ const LAT := 46.0
 const LON := 8.9
 const PATTERN := 24000.0                 ## the clouds' pattern repeats: the same number as in sky.gdshader
 const SUN_POWER := 11.0                  ## irradiance above the air: the sun at noon is then about 2.6 as a light
-const EYE_OPEN := 1.25                    ## the most and the least that auto exposure makes of the light
+const EYE_OPEN := 1.45                    ## the most and the least that auto exposure makes of the light
 const EYE_CLOSED := 0.8
 const FILL := 0.24                       ## of the sun's light on level ground that lit things give back to the shadows
-const DAY_EXPOSURE := 0.60               ## asphalt of 0.12 in the sun is a middle grey, 115 to 135 of 255
+const DAY_EXPOSURE := 0.64               ## asphalt of 0.12 in the sun is a middle grey, 130 to 145 of 255
 const WIND := Vector2(6.5, 2.5)
 
 var hour := 16.5:                        ## local summer time, 0-24
@@ -138,20 +138,28 @@ func _noise() -> void:
 	m.fractal_octaves = 4
 	m.frequency = 0.028
 	sky_mat.set_shader_parameter("cloud_map", ImageTexture.create_from_image(m.get_seamless_image(256, 256)))
-	# threads and flakes of the ice clouds high up
+	# r: where the ice clouds are; g: their threads, a noise pulled sixteen times longer than wide
 	m.seed = 71
-	m.fractal_octaves = 6
-	m.frequency = 0.010
+	m.fractal_octaves = 3
+	m.frequency = 0.005
 	var ice := m.get_seamless_image(512, 512)
-	n.seed = 31
-	n.fractal_octaves = 1
-	n.frequency = 0.05
-	var flakes := n.get_seamless_image(512, 512, true)
+	m.seed = 83
+	m.fractal_octaves = 3
+	m.frequency = 0.022
+	var threads := m.get_seamless_image(32, 512)
+	# one more column on each side, so that the pulled picture still closes
+	var wide := Image.create_empty(34, 512, false, threads.get_format())
+	wide.blit_rect(threads, Rect2i(31, 0, 1, 512), Vector2i(0, 0))
+	wide.blit_rect(threads, Rect2i(0, 0, 32, 512), Vector2i(1, 0))
+	wide.blit_rect(threads, Rect2i(0, 0, 1, 512), Vector2i(33, 0))
+	wide.resize(544, 512, Image.INTERPOLATE_CUBIC)
+	threads = wide.get_region(Rect2i(16, 0, 512, 512))
 	ice.convert(Image.FORMAT_RG8)
+	threads.convert(Image.FORMAT_L8)
 	var both := ice.get_data()
-	var small := flakes.get_data()
-	for i in small.size():
-		both[i * 2 + 1] = small[i]
+	var pulled := threads.get_data()
+	for i in pulled.size():
+		both[i * 2 + 1] = pulled[i]
 	ice = Image.create_from_data(512, 512, false, Image.FORMAT_RG8, both)
 	ice.generate_mipmaps()
 	sky_mat.set_shader_parameter("cirrus_map", ImageTexture.create_from_image(ice))
@@ -266,13 +274,13 @@ func _apply_hour() -> void:
 	sky_mat.set_shader_parameter("clear", fill)
 	env.ambient_light_color = Color(given.r, given.g, given.b).linear_to_srgb()
 	env.tonemap_agx_contrast = lerpf(1.25, 1.18, fill)
-	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE, 0.80, closed), 1.5, smoothstep(0.25, -0.05, s.y)), 1.9, night)
+	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE, 0.80, closed), 1.9, smoothstep(0.25, -0.05, s.y)), 1.9, night)
 	env.fog_density = 0.000045 * haze
 	if _attributes:
 		# how bright a street is on average at this hour (measured), and how far the eye may go from it
 		var usual := lerpf(lerpf(0.09, 0.55, smoothstep(0.0, 0.35, s.y)), 0.015, night) * lerpf(1.0, 0.87, smoothstep(0.6, 0.86, cover))
 		_attributes.auto_exposure_scale = usual
-		_attributes.auto_exposure_min_sensitivity = usual / EYE_OPEN / 0.00125
+		_attributes.auto_exposure_min_sensitivity = usual / lerpf(EYE_OPEN, 1.25, fill) / 0.00125
 		_attributes.auto_exposure_max_sensitivity = usual / EYE_CLOSED / 0.00125
 	changed_at = Time.get_ticks_msec()
 	var up_light := Vector3(0.20, 0.30, 0.48) * smoothstep(-0.12, 0.5, s.y) + Vector3(0.012, 0.018, 0.034) * (0.3 + night)

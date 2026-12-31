@@ -84,7 +84,7 @@ static func _away(l: Dictionary) -> void:
 static func _cover(chain: Array) -> void:
 	var from := -1.0
 	for l: Dictionary in chain:
-		if not l.there:
+		if not l.there or not is_instance_valid(l.node):
 			if from < 0.0:
 				from = l.own.x
 			continue
@@ -168,7 +168,7 @@ func _take(_world: TicinoWorld, most: int) -> int:
 		var mesh: Mesh = ResourceLoader.load_threaded_get(path)
 		for e: Array in _reading[path]:
 			var l: Dictionary = e[1]
-			if not is_instance_valid(l.node) or not is_instance_valid(e[2]) or e[2].is_queued_for_deletion() or mesh == null:
+			if not is_instance_valid(l.node) or not is_instance_valid(e[2]) or e[2].is_queued_for_deletion() or not e[2].visible or mesh == null:
 				continue
 			l.node.mesh = mesh
 			l.node.remove_meta("away")
