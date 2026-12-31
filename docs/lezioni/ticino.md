@@ -4038,3 +4038,8 @@ What went wrong on the way:
   probably memory, not proven) at 16:33Z, and this was seen only at 17:45Z: the job was still taken for running, and michi had been told so. Now the
   stages put their log and the memory on the release every 5 minutes (`<zone>_live.txt`) with NET_WORKERS 2. Read the state of the JOBS, not of an
   earlier check, before saying "no failure", and look again an hour after the start.
+- Whole build of ti_1_0 with these rules (run 52806269946, 2026-12-31 02:07Z), `drive_check` against the version before: obstacles in lanes 172 -> 94 m,
+  walls 15 -> 9, steps 27 -> 29; `wall_teeth` leaves 47,581 samples over 1 m for 60,592. Two places got worse, both outside the 212 tiles compared
+  (problemi_noti 48, 49): compare tiles in the hills too, not only the ones nearest to the pictures.
+- A whole build of ti_1_0 takes 8 h 10 (stages 1 h, `pavements` alone 1.5-2.5 h), not 5.5 h: add up the `[finish ...: s]` lines of the last logs before giving a time.
+- `level_check` of the new zone: two collision shapes of roads over 65,535 vertices (road_m3_+21_+03, +22_+03); `swap_buildings` and the slices split them.
