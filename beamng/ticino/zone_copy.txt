@@ -1,0 +1,7 @@
+# zones .github/workflows/zone_copy.yml copies: <zone> <from draft> <to draft> <sha256 of the zip>
+# 2026-12-31: written over or cut off by a build of another branch; the checked zones of the swap of 31.12 (what is online) instead
+ti_0_3 ticino-zones-swap ticino-zones-v39 bdd82466a7f17136b524420fca6b4ccd9dd5e67c4fa84830b3b2ccb1d7c3addb
+ti_0_4 ticino-zones-swap ticino-zones-v39 e72a787b3dc527c76127f858ae6344aa0a956d3da8fb4aedc3dd536c6ef36444
+ti_2_4 ticino-zones-swap ticino-zones-v39 9c9f3960cc7d2bdc66272644a12b5cf473ba30a1ff6632d86e87536f8e88d8a3
+ti_m1_3 ticino-zones-swap ticino-zones-v39 e6be29ebfd55bd715d52d34ce8d01ffc66f702fac8d91fdc29db465290bad7b9
+ti_m2_3 ticino-zones-swap ticino-zones-v39 693629b9a8c99339b3b28248e186e240dfd8918d586032b664092ccecd98a8d4

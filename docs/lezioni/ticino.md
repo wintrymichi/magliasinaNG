@@ -4124,3 +4124,5 @@ What went wrong on the way:
 - Now `beamng/ticino/draft_guard.sh` stops a run of any other branch that names a draft of the list on `ticino`; it must put a draft of its own on the first line of zones_release.txt
   (zone_patch: zone_patch_release.txt). A swap of another branch writes to `ticino-zones-swap-prova` / `malcantone-swap-prova`. A branch gets this only once it has merged `ticino`: until
   then its old workflows still write everywhere.
+- Repair (michi's yes, 31.12 23:33Z): `zone_copy.yml` copies the five zips of `ticino-zones-swap` into v39. They hold every step up to clean_ground already, so they have no line in
+  all_lines.txt, and a later, better `house_looks` cannot run on them: for that these five need a whole build from `ticino`.
