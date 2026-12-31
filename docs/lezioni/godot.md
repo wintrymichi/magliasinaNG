@@ -537,6 +537,11 @@
 - A zone made again alone leaves steps at its neighbours: a tile takes its last row of heights from the next tile, so the packs south and west of it hold the old
   ground (ti_0_m1, up to 2.2 m at 12 samples of the joint with ti_0_m2). The joint check says "has another one round itself". Export the neighbours in the
   same run; those named without `@` take the border from the drafts named with it (`draft_zone.py --border-of`).
+- The houses of Via Zurigo were plain grey in the game: eight pictures of a new place had no line in `shared/asset_map.json`, so the gate withheld them, and only
+  a number at the end of the log said so. Every new place needs its line there; each withheld picture is a `::warning::` now.
+- What makes central Lugano heavy (49 tiles round 36_16, all levels, 31.12.2026): 27,800 surfaces with 1.2 GB of data, but 5.9 GB in the 64 KB steps of Direct3D 12; 24,600
+  surfaces have under 3,000 corners. The new houses add 7 % (house_looks 327 MB in steps, the hand-made Via Zurigo about 60), so the weight was there before. Joining the
+  surfaces of a tile with the same material and draw distance saves only 0.3 of 2.4 GB outside the houses.
 - Zones that lie finished on another draft (the four without street photo data) go in with `<zone> @ <draft>` in `zones.txt`; `godot_trial.yml`, which did
   something like it for the tests, is gone.
 
