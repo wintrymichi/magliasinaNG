@@ -18,7 +18,7 @@ func _ready() -> void:
 		get_viewport().disable_3d = Game.option("draw") == ""      # --draw=0: many more leaps, the renderer still gets every change
 		var way := Vector3(-1, 0, 0) if n % 2 else Vector3(-0.7, 0, 0.7)
 		var frames := randi_range(20, 90)
-		var stay := randi_range(0, 400)      # long enough for the fine levels of home to leave the card
+		var stay := randi_range(300, 600)      # long enough for the fine levels of home to leave the card
 		var here := home
 		for i in frames + stay:              # carried away
 			await get_tree().process_frame
@@ -31,7 +31,8 @@ func _ready() -> void:
 			1: Graphics.set_option("grass", 0 if Graphics.get_option("grass") else 4, false)
 			2: Graphics.set_option("tall", 2 if Graphics.get_option("tall") != 2 else 0, false)
 		var t := WorldOrigin.tile
-		var at := home - Vector3(t.x * 384.0, 0, -t.y * 384.0)
+		# not to the very same place: what stood round that is ready, the next houses are only known
+		var at := home - Vector3(t.x * 384.0, 0, -t.y * 384.0) + Vector3(randf_range(-110, 110), 0, randf_range(-110, 110))
 		if n % 4 == 3:
 			g.jump_to({"name": "back", "tile": WorldOrigin.tile_at(at), "p": WorldOrigin.local_at(at), "yaw": 0.0}, true)
 			await g.ready_to_drive

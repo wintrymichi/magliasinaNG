@@ -688,3 +688,16 @@
 - Our tests had not seen it: they jump far away (everything is loaded anew) or drive on. `tests/grass_leap_test.tscn` goes 680 m away, waits
   up to 400 frames so that the fine levels go, and leaps back; it showed the error within 30 leaps. After every change of streaming run it, and search every test's log for `SCRIPT ERROR`.
 - `tests/fast_test.tscn`: 400 km/h along a lane, by the clock: road under the car and a second ahead at every step (5.9 km, 31.12.2026).
+
+### What the scripts cost while driving (31.12.2026)
+
+- The PC showed that in Lugano the processor is the limit, not the card. `tests/frame_cost.gd` calls every script of the game with a clock while the car is
+  carried 1.2 km (40 m up, or it breaks houses all the way and that is measured). Traffic is almost nothing (its thinking is on a thread of its own).
+- The largest was `Destruction`, 1.25 ms in **each** of 120 physics steps a second: `Breaking._signs` looked at every small sign of nine tiles in every step.
+  Now signs are in squares of 16 m, only meshes round the car are asked, a new tile's children are looked at for 0.2 ms a step, and the box of a collision body is
+  worked out by the worker that makes the body. 0.22 ms, longest 3 instead of 7.
+- Entering a tile: taking over the far view (2 ms) and letting old tiles go (up to 4 ms) were in the same picture; now one after the other, and `FarView` tells the renderer only what changed.
+- `Performance.TIME_PHYSICS_PROCESS` and `TIME_PROCESS` are the **worst of the last second**, not the last frame, and TIME_PROCESS has the drawing in it: "script 31 ms" from the PC was
+  mostly not scripts. `--slow=<ms>` now splits every long picture into physics scripts, physics server, scripts, sync, draw and rest.
+- The released engine can be tried in the cloud: export the Linux preset with `run/main_scene` set to a test and `tests/*` not excluded. `--main-pack` and `--script` are refused by export templates.
+  There build 22's code died at leap 27 with `--metres=1300`; 680 m is too near for the fine levels to leave at every quality.

@@ -30,6 +30,8 @@ var _behind := {}                # key hidden behind cells that wait to go -> ho
 var _over := {}                  # key of a finer cell or a real node -> key of the level 2 cell it covers a tile of
 var _held := {}                  # far key -> keys of real nodes that stay until this cell is there
 var _both := {}                  # keys of cells that are drawn together with their real tile (shaders/fade.gdshaderinc)
+var _shown := {}                 # key -> [visible, drawn together with the real one, that one], as last given to the renderer
+var _bits := {}                  # key -> the tiles cut out of it, the same
 var _tile := NOWHERE
 var _task := -1
 var _unsure := false
@@ -100,7 +102,7 @@ func forget() -> void:
 		_task = -1
 	for k: String in nodes:
 		nodes[k].free()
-	for d: Dictionary in [nodes, _jobs, _asked, _want, _old, _behind, _held, _over, _both]:
+	for d: Dictionary in [nodes, _shown, _bits, _jobs, _asked, _want, _old, _behind, _held, _over, _both]:
 		d.clear()
 	queue.clear()
 	_tile = NOWHERE
@@ -118,6 +120,8 @@ func add(job: Dictionary, node: Node3D, loaded: Dictionary) -> bool:
 	if not _want.has(job.key):
 		return false
 	nodes[job.key] = node
+	_shown.erase(job.key)
+	_bits.erase(job.key)
 	_jobs[job.key] = job
 	job.frees = _held.get(job.key, [])
 	_held.erase(job.key)
@@ -184,8 +188,14 @@ func _show(key: String, loaded: Dictionary) -> void:
 	if nodes.has(key):
 		var n: GeometryInstance3D = nodes[key]
 		var real: Node3D = loaded.get(_jobs[key].real)
-		n.visible = _behind.get(key, 0) <= 0 and (real == null or _both.has(key))
-		n.set_instance_shader_parameter("both", real != null and _both.has(key))
+		var both := real != null and _both.has(key)
+		var seen: bool = _behind.get(key, 0) <= 0 and (real == null or both)
+		var state := [seen, both, real.get_instance_id() if real else 0]
+		if _shown.get(key) == state:         # _apply looks at all of them, telling the renderer took it 5 ms
+			return
+		_shown[key] = state
+		n.visible = seen
+		n.set_instance_shader_parameter("both", both)
 		if real is MeshInstance3D and real.material_override:
 			real.material_override.set_shader_parameter("both", n.visible)
 
@@ -202,6 +212,9 @@ func _cut(key: String, loaded: Dictionary) -> void:
 		for k: String in by[bit]:
 			if loaded.has(k) or nodes.has(k) and nodes[k].visible:
 				bits |= 1 << bit
+	if _bits.get(key, -1) == bits:
+		return
+	_bits[key] = bits
 	(nodes[key] as GeometryInstance3D).set_instance_shader_parameter("covered", bits)
 
 

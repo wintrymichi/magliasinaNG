@@ -454,36 +454,29 @@ func _signs(dt: float) -> void:
 	var xf := d.car.global_transform
 	var me := AABB(xf * Vector3(0, 0.7, 0), Vector3.ZERO).grow(2.3)
 	var v := d.car.linear_velocity
-	for t: Variant in d._holders:
-		if not is_instance_valid(t):
+	for h in d.signs:
+		if not h.ready or not is_instance_valid(h.node):
 			continue
-		for h: MeshCut.Holder in d._holders[t]:
-			if not h.split or not h.ready or not is_instance_valid(h.node):
+		var zero := h.node.global_position
+		for part in h.parts_near(AABB(me.position - zero, me.size)):
+			var box: AABB = part.box
+			if box.size.x < 0.0 or box.size.y < 0.0 or box.size.z < 0.0 or box.size.x > 9.0 or box.size.z > 9.0:
+				continue                            # a part without a triangle left, or a big one
+			var mid := box.get_center() + zero
+			var l := xf.affine_inverse() * (mid - v * dt * 1.6)
+			var reach := minf(maxf(box.size.x, box.size.z) / 2.0, 0.5)
+			if absf(l.x) > 0.84 + reach or absf(l.z) > 1.97 + reach:
 				continue
-			var zero := h.node.global_position
-			for k in range(h.parts.size() - 1, -1, -1):
-				var part := h.parts[k]
-				var box: AABB = part.box
-				if box.size.x < 0.0 or box.size.y < 0.0 or box.size.z < 0.0:
-					continue                        # a part without a triangle left
-				if not me.intersects(AABB(box.position + zero, box.size)) or box.size.x > 9.0 or box.size.z > 9.0:
-					continue
-				var mid := box.get_center() + zero
-				var l := xf.affine_inverse() * (mid - v * dt * 1.6)
-				var reach := minf(maxf(box.size.x, box.size.z) / 2.0, 0.5)
-				if absf(l.x) > 0.84 + reach or absf(l.z) > 1.97 + reach:
-					continue
-				if box.position.y + zero.y > xf.origin.y + 1.2:
-					continue                     # it hangs higher than the car
-				var to := _touch(mid)
-				if not d.strike(to[0], to[1], 700.0, 22.0, "metal"):
-					continue
-				_sign_off(h, k, v)
+			if box.position.y + zero.y > xf.origin.y + 1.2:
+				continue                     # it hangs higher than the car
+			var to := _touch(mid)
+			if not d.strike(to[0], to[1], 700.0, 22.0, "metal"):
+				continue
+			_sign_off(h, part, v)
 
 
-func _sign_off(h: MeshCut.Holder, k: int, v: Vector3) -> void:
-	var part := h.parts[k]
-	h.parts.remove_at(k)
+func _sign_off(h: MeshCut.Holder, part: Dictionary, v: Vector3) -> void:
+	part.gone = true
 	var box: AABB = part.box
 	var mid := box.get_center()
 	var mesh := h.take(part.tris, mid)

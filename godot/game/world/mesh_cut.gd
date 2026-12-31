@@ -28,6 +28,7 @@ class Hole:
 
 ## The arrays of one mesh, or the faces of one collision body.
 class Holder:
+	const PART_M := 16.0
 	var node: Node3D                     # MeshInstance3D, or the CollisionShape3D of a body
 	var surfaces: Array[Array] = []      # Mesh arrays; for a body only vertices and indices
 	var mats: Array[Material] = []
@@ -41,6 +42,7 @@ class Holder:
 	var path := ""                       # of the mesh as it came
 	var solid := false                   # collision
 	var parts: Array[Dictionary] = []    # with `split`: the things in a mesh of many small ones
+	var squares := {}                    # with `split`: square of PART_M -> its parts; one that flew off has "gone"
 	var split := false
 	var drawn := false                   # the node has our mesh, with the holes
 
@@ -157,7 +159,26 @@ class Holder:
 				boxes.append(b)
 				tris.append(mine)
 		for i in boxes.size():
-			parts.append({"box": boxes[i].grow(-0.06), "tris": tris[i]})
+			var part := {"box": boxes[i].grow(-0.06), "tris": tris[i]}
+			parts.append(part)
+			for k in _squares(part.box):
+				squares.get_or_add(k, []).append(part)
+
+	static func _squares(b: AABB) -> Array[Vector2i]:
+		var out: Array[Vector2i] = []
+		for x in range(floori(b.position.x / PART_M), floori(b.end.x / PART_M) + 1):
+			for z in range(floori(b.position.z / PART_M), floori(b.end.z / PART_M) + 1):
+				out.append(Vector2i(x, z))
+		return out
+
+	## The things that may touch the box (in the mesh's own axes).
+	func parts_near(b: AABB) -> Array[Dictionary]:
+		var out: Array[Dictionary] = []
+		for k in _squares(b):
+			for part: Dictionary in squares.get(k, []):
+				if not part.has("gone") and b.intersects(part.box) and not out.any(func(q: Dictionary) -> bool: return is_same(q, part)):
+					out.append(part)
+		return out
 
 	## Cuts the hole (in the mesh's own axes). Returns what came out: [{kind, poly, normal, colour, edges}], edges being
 	## the sides that lie on the border of the hole.

@@ -13,6 +13,7 @@ signal broke(what: String, at: Vector3, lost: float)   ## lost: m/s the car lost
 const J_M2 := {"wall": 13000.0, "stone": 21000.0, "inner": 3500.0}   ## to break a square metre
 const NEAR_M := 45.0
 const WATCH_S := 0.25
+const SLICE_US := 200                   ## for the search in one step
 const TASKS := 3                        ## meshes read at a time
 const DOWN := Vector3(0, 40, 0)
 
@@ -30,10 +31,17 @@ var on := true:
 var holes := {}                         # tile -> Array[MeshCut.Hole]
 var posts: Array[Dictionary] = []       # signs that are gone: {hole, mesh}
 var stats := {"walls": 0, "worst_ms": 0.0, "step_ms": 0.0}
+var took := [0, 0, 0, 0]                # microseconds of the last step: looking round, preparing, things, walls
 var _holders := {}                      # node of a tile -> Array[MeshCut.Holder]
 var _rooms: Array[Dictionary] = []      # {tile, at, side, n, half, holders}
+var signs: Array[MeshCut.Holder] = []   # meshes of many small things round the car, for breaking.gd
 var _wait := 0.0
 var _rest := false                      # nothing near to prepare
+var _to_see: Array[Array] = []          # tiles that came: [node, its children that are still to be looked at]
+var _round := 0                         # rounds since the last rest
+var _scan: Array = []                   # nodes of _holders that this round has still to look through
+var _found: Array[Array] = []           # what it has found: [distance squared, holder]
+var _next: Array[Array] = []            # the same of the last round, the nearest at the end
 var _tasks := {}                        # MeshCut.Holder -> task that reads it
 var _urgent := {}                       # holders that wait for a hole, however far they are
 var _later: Array[Callable] = []        # the rest of a blow, a little every frame
@@ -66,8 +74,11 @@ func _physics_process(dt: float) -> void:
 	if _wait <= 0.0:
 		_wait = WATCH_S
 		_watch()
-		_rest = false
+		if _rest:
+			_rest = false
+			_round = 0
 	t.append(Time.get_ticks_usec())
+	_see_more()
 	_prepare()
 	t.append(Time.get_ticks_usec())
 	breaking.look(dt)
@@ -75,6 +86,8 @@ func _physics_process(dt: float) -> void:
 	if car.linear_velocity.length_squared() > 9.0:
 		_walls(dt)
 	t.append(Time.get_ticks_usec())
+	for i in 4:
+		took[i] = t[i + 1] - t[i]
 	var ms: float = (t[-1] - t[0]) / 1000.0
 	stats.step_ms = lerpf(stats.step_ms, ms, 0.02)
 	if ms > stats.worst_ms:
@@ -164,27 +177,57 @@ func _watch() -> void:
 			var k := c + Vector2i(dx, dy)
 			var n: Node3D = world.loaded.get("cell_%d_%d_0" % [k.x, k.y])
 			_see(n, Vector2i(floori(k.x / 6.0), floori(k.y / 6.0)))
+	signs.clear()
+	var me := AABB(car.global_position, Vector3.ZERO).grow(6.0 + car.linear_velocity.length() * WATCH_S * 2.0)
+	for n: Variant in _holders:
+		if n.has_meta("signs"):
+			for h: MeshCut.Holder in _holders[n]:
+				if h.split and is_instance_valid(h.node) and _box(h).intersects(me):
+					signs.append(h)
 
 
 func _see(n: Node3D, tile: Vector2i) -> void:
 	if n == null or _holders.has(n):
 		return
 	var list: Array[MeshCut.Holder] = []
-	for c in n.get_children():
-		if c is MeshInstance3D:
-			var h := _holder(c)
-			if h:
-				list.append(h)
-		elif c is StaticBody3D and c.has_meta("ground"):
-			var h := MeshCut.Holder.new()
-			h.node = c.get_child(0)
-			h.solid = true
-			list.append(h)
 	_holders[n] = list
 	n.set_meta("break_tile", tile)
-	# holes made before the tile was let go
-	for h in list:
-		_again(h)
+	_to_see.append([n, n.get_children()])
+
+
+## A tile has hundreds of children: a few a step.
+func _see_more() -> void:
+	var until := Time.get_ticks_usec() + SLICE_US
+	while not _to_see.is_empty() and Time.get_ticks_usec() < until:
+		var n: Variant = _to_see[0][0]
+		var kids: Array = _to_see[0][1]
+		if kids.is_empty() or not is_instance_valid(n):
+			_to_see.pop_front()
+			continue
+		var c: Variant = kids.pop_back()
+		if not is_instance_valid(c) or c.has_meta("held"):
+			continue
+		var h: MeshCut.Holder = null
+		if c is MeshInstance3D:
+			h = _holder(c)
+		elif c is StaticBody3D and c.has_meta("ground"):
+			h = MeshCut.Holder.new()
+			h.node = c.get_child(0)
+			h.solid = true
+			if c.has_meta("box"):
+				h.box = c.get_meta("box")
+				h.boxed = true
+		if h:
+			_hold(n, c, h)
+
+
+func _hold(n: Node3D, c: Node3D, h: MeshCut.Holder) -> void:
+	c.set_meta("held", true)
+	_holders[n].append(h)
+	if h.split:
+		n.set_meta("signs", true)
+	_rest = false
+	_again(h)                                # holes made before the tile was let go
 
 
 ## Something that can break, null for anything else.
@@ -208,33 +251,35 @@ func _holder(c: MeshInstance3D) -> MeshCut.Holder:
 func _came(tile: Node3D, c: MeshInstance3D) -> void:
 	if not _holders.has(tile):
 		return
-	for old: MeshCut.Holder in _holders[tile]:
-		if is_same(old.node, c):             # it was away and is back, without the holes it had
-			_rest = false
-			if old.drawn:
-				old.show()
-			return
+	if c.has_meta("held"):
+		for old: MeshCut.Holder in _holders[tile]:
+			if is_same(old.node, c):         # it was away and is back, without the holes it had
+				_rest = false
+				if old.drawn:
+					old.show()
+				return
 	var h := _holder(c)
 	if h:
-		_holders[tile].append(h)
-		_rest = false
-		_again(h)
+		_hold(tile, c, h)
 
 
 ## The box of a holder's mesh in the scene.
 func _box(h: MeshCut.Holder) -> AABB:
-	if h.solid and not h.boxed:
-		h.box = AABB()
-		h.boxed = true
-		var f: PackedVector3Array = (h.node.shape as ConcavePolygonShape3D).get_faces()
-		if f:
-			h.box.position = f[0]
-			for v in f:
-				h.box = h.box.expand(v)
 	if not h.boxed:
-		h.box = h.node.get_aabb()
 		h.boxed = true
+		h.box = box_of((h.node.shape as ConcavePolygonShape3D).get_faces()) if h.solid else h.node.get_aabb()
 	return AABB(h.box.position + h.node.global_position, h.box.size)
+
+
+static func box_of(f: PackedVector3Array) -> AABB:
+	if f.is_empty():
+		return AABB()
+	var a := f[0]
+	var b := a
+	for v in f:
+		a = a.min(v)
+		b = b.max(v)
+	return AABB(a, b - a)
 
 
 ## May this box (scene) touch the holder? For a body its cell of 64 m is asked first, its own box takes longer.
@@ -256,36 +301,50 @@ func _prepare() -> void:
 			_tasks.erase(h)
 			_urgent.erase(h)
 			_again(h)
-	if _tasks.size() >= TASKS or _rest and _urgent.is_empty():
+	if not _rest:
+		_search()
+	if _tasks.size() >= TASKS:
 		return
+	var h: MeshCut.Holder = null
+	for q: MeshCut.Holder in _urgent.keys():
+		if q.ready or not is_instance_valid(q.node):
+			_urgent.erase(q)
+		elif not _tasks.has(q) and not q.away():
+			h = q
+			break
+	while h == null and not _next.is_empty():
+		h = _next.pop_back()[1]
+		if h.ready or not is_instance_valid(h.node) or _tasks.has(h) or h.away():
+			h = null
+	if h:
+		h.read()
+		_tasks[h] = WorkerThreadPool.add_task(h.index)
+
+
+## Looks through the meshes for those near the car that are not ready, in rounds of a few steps each.
+func _search() -> void:
+	var until := Time.get_ticks_usec() + SLICE_US
 	var p := car.global_position + car.linear_velocity * 1.0
-	var best := NEAR_M * NEAR_M
-	var next: MeshCut.Holder = null
-	var boxes := 2                           # a body's box takes a while: a few a step
-	for n: Variant in _holders:
-		if not is_instance_valid(n):
+	while Time.get_ticks_usec() < until:
+		if _scan.is_empty():
+			_found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+			_next = _found
+			_found = []
+			_scan = _holders.keys()
+			_rest = _next.is_empty() and _round > 1 and _to_see.is_empty()      # all is there: again when the car has moved on
+			_round += 1
+			return
+		var n: Variant = _scan.pop_back()
+		if not is_instance_valid(n) or not _holders.has(n):
 			continue
 		for h: MeshCut.Holder in _holders[n]:
 			if h.ready or not is_instance_valid(h.node) or _tasks.has(h) or h.away():
 				continue
-			if _urgent.has(h):
-				next = h
-				best = -1.0
-				break
-			if h.solid and not h.boxed:
-				boxes -= 1
-				if boxes < 0:
-					continue
 			var b := _box(h)
 			var q := p.clamp(b.position, b.end)
 			var d := Vector2(q.x - p.x, q.z - p.z).length_squared()
-			if d < best:
-				best = d
-				next = h
-	_rest = next == null and boxes >= 0      # all is there: look again when the car has moved on
-	if next:
-		next.read()
-		_tasks[next] = WorkerThreadPool.add_task(next.index)
+			if d < NEAR_M * NEAR_M:
+				_found.append([d, h])
 
 
 func _exit_tree() -> void:
@@ -335,10 +394,10 @@ func _signs_again(h: MeshCut.Holder) -> void:
 		if q.mesh != h.path:
 			continue
 		var p: Vector3 = q.hole.box.get_center() + WorldOrigin.to_scene(q.hole.tile) - h.node.global_position
-		for k in range(h.parts.size() - 1, -1, -1):
-			if h.parts[k].box.get_center().distance_to(p) < 0.1:
-				h.take(h.parts[k].tris, Vector3.ZERO)
-				h.parts.remove_at(k)
+		for part in h.parts:
+			if not part.has("gone") and part.box.get_center().distance_to(p) < 0.1:
+				h.take(part.tris, Vector3.ZERO)
+				part.gone = true
 				changed = true
 	if changed:
 		h.show()
