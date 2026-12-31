@@ -22,6 +22,7 @@ import tilepool
 WELD = 0.01
 RISE = 0.30            # m per m: the top of a wall climbs no steeper, unless its foot does
 FOOT_RISE = 1.15       # times as steep as its foot
+STEEPEST = 1.0         # ... and never steeper than this
 WAVE = 7.0             # m: half the length of a bump in a top that goes
 KEEP = 0.3             # m of a wall that always stand over its foot
 PAVED = 1.1            # m beside a wall: it holds the paving there
@@ -74,8 +75,28 @@ def window(s, L, h):
 
 
 def slide(z, a, b, f):
+    """f (np.min, np.max, np.mean or np.median) of the ring z over the windows a to b."""
     Z = np.tile(z, 3)
-    return np.array([f(Z[i:j]) for i, j in zip(a, b)])
+    if f is np.mean:
+        c = np.r_[0, np.cumsum(Z)]
+        return (c[b] - c[a]) / (b - a)
+    w = b - a
+    if f is np.median:
+        k = int(w.max())
+        i = a[:, None] + np.arange(k)
+        m = np.sort(np.where(i < b[:, None], Z[np.minimum(i, len(Z) - 1)], np.inf), 1)
+        r = np.arange(len(a))
+        return (m[r, (w - 1) // 2] + m[r, w // 2]) / 2
+    # the least of the two halves, each a power of two wide
+    g = np.minimum if f is np.min else np.maximum
+    out, T, k = np.empty(len(a)), Z, 1
+    while True:
+        i = (w >= k) & (w < 2 * k)
+        out[i] = g(T[a[i]], T[b[i] - k])
+        if not (w >= 2 * k).any():
+            return out
+        T = np.r_[g(T[:-k], T[k:]), T[-k:]]
+        k *= 2
 
 
 def calm_ring(xy, z, foot, least):
@@ -87,11 +108,18 @@ def calm_ring(xy, z, foot, least):
         return z
     a, b = window(s, L, min(2.0, L / 3))
     f = slide(foot, a, b, np.median)
-    cost = np.maximum(RISE * d, FOOT_RISE * np.abs(np.roll(f, -1) - f))
+    a, b = window(s, L, min(3.0, L / 4))
+    f = slide(f, a, b, np.mean)                      # the ground's slope, not the jumps of its survey
+    fall = np.abs(np.roll(f, -1) - f) / np.maximum(d, 1e-6)
+    a, b = window(s, L, min(3.0, L / 4))
+    cost = d * np.maximum(RISE, np.minimum(FOOT_RISE * slide(np.where(d > 0.05, fall, 0), a, b, np.max), STEEPEST))
     # a bump: up and down again within twice WAVE, along one side of the wall
     w = min(WAVE, L / 5)
     a, b = window(s, L, w)
     y = np.minimum(z, slide(slide(z, a, b, np.min), a, b, np.max) + 0.15)
+    # not where the outline turns back at the end of the wall: the high end of a wall that climbs with its road is no bump
+    X = np.tile(xy, (3, 1))
+    y = np.where(np.linalg.norm(X[np.minimum(b, 3 * len(z) - 1)] - X[a], axis=1) < 1.8 * w, z, y)
     y = envelope(y, cost)
     keep = np.maximum(least, f + KEEP)
     keep = np.where(np.isfinite(keep), keep, -1e6)
@@ -194,16 +222,23 @@ def wall_of(L, near, s):
             if h:
                 foot[j] = side[h, 2].min()
     foot = np.where(np.isfinite(foot), np.minimum(foot, Q[:, 2]), Q[:, 2] - 1)
-    paved, house = beside(L, near, Q)
-    least = np.maximum(paved + 0.05, house + 0.1)
     new = Q[:, 2].copy()
-    at = 0
-    for r in loops:
-        w = slice(at, at + len(r))
-        y = calm_ring(Q[w, :2], Q[w, 2], foot[w], least[w])
-        if (Q[w, 2] - y).max() > SEEN:
-            new[w] = y
-        at += len(r)
+    none = np.full(len(Q), -np.inf)
+    at = np.r_[0, np.cumsum([len(r) for r in loops])]
+    todo = []
+    for i in range(len(loops)):
+        w = slice(at[i], at[i + 1])
+        if (Q[w, 2] - calm_ring(Q[w, :2], Q[w, 2], foot[w], none[w])).max() > SEEN:
+            todo.append(w)
+    if todo:                                      # what they hold: looked up only for these
+        k = np.concatenate([np.arange(w.start, w.stop) for w in todo])
+        paved, house = beside(L, near, Q[k])
+        least = none
+        least[k] = np.maximum(paved + 0.05, house + 0.1)
+        for w in todo:
+            y = calm_ring(Q[w, :2], Q[w, 2], foot[w], least[w])
+            if (Q[w, 2] - y).max() > SEEN:
+                new[w] = y
     # tops that are one (two outlines of a wall, the lids between them) stay one
     ch = np.flatnonzero(new < Q[:, 2] - 0.01)
     if len(ch):
@@ -572,7 +607,8 @@ def fronts(H, W, walls, x0, y0, sq):
     if walls is not None and bad.any():
         n = (m - 1) * cg.SUB
         top = np.full(n * n, -np.inf)
-        np.maximum.at(top, *walls)
+        cell, z = walls() if callable(walls) else walls
+        np.maximum.at(top, cell, z)
         t = np.arange(0.3, OUT[0], 0.25)
         c = np.floor(((P[bad, None] + o[bad, None] * t[:, None]) - [x0, y0]) / cg.STEP).astype(int)
         c = np.clip(c, 0, n - 1)
@@ -583,12 +619,13 @@ def fronts(H, W, walls, x0, y0, sq):
     return Q[i, j], np.maximum(L[i, j], zb[i] + 0.05), P[bad]
 
 
-EDGE_UNDER = 0.035      # m the ground lies under the free edge of a yard
-HANG = 0.08, 1.6       # m it hangs lower: it comes up; more is a real drop
+EDGE_UNDER = 0.02      # m the ground lies under the free edge of a yard
+HANG = 0.15, 1.6       # m it hangs lower: it comes up; more is a real drop
 
 
-def at_edges(H, A, B, floor, lo, hi, sq, low):
-    """The ground comes to the free edges (A to B) of the yards, from both sides. H is changed in place."""
+def at_edges(H, A, B, floor, lo, hi, sq):
+    """The ground comes up to the free edges (A to B) of yards, paths and pavements that hang over it. H is changed in place. Ground that stands
+    over an edge is clean_ground's."""
     m = H.shape[0]
     k = ((np.minimum(A, B)[:, :2] < hi).all(1) & (np.maximum(A, B)[:, :2] > lo).all(1)) if len(A) else np.zeros(0, bool)
     if not k.any():
@@ -606,7 +643,6 @@ def at_edges(H, A, B, floor, lo, hi, sq, low):
     if not len(q):
         return
     cs = cg.corners(q[:, 0], q[:, 1])
-    cg.press(H, cs, z, low)
     # how high a corner may come: under the paving there, a little over the edge beside it
     top = np.full(H.shape, np.inf)
     for r, c, w in cs:
@@ -652,6 +688,15 @@ def ground_job(S, job):
     H = ter.heights(r0, r0 + m + 1, c0, c0 + m + 1).copy()
     H0, n = H.copy(), m * cg.SUB
     v, u = (a.ravel() for a in np.mgrid[0:n, 0:n])
+    W = cg.feet(kind["house"])
+
+    def tops():
+        T = here(S["walls"](lo, hi))
+        return cg.raster(T, x0, y0, n) if len(T) else (np.zeros(0, int), np.zeros(0))
+    behind = ((S["xy"] > lo - REACH) & (S["xy"] < hi + REACH)).all(1)
+    if not behind.any() and not any(((S[k][:, :2] > lo) & (S[k][:, :2] < hi)).all(1).any() for k in ("a", "b")) and \
+            not len(fronts(H, W, tops, x0, y0, ter.sq)[0]):
+        return None
     # how low a corner of the ground may go: not from under the paving, not under the foot of a house
     low = np.full(H.shape, ter.z0)
     T = kind["road"]
@@ -660,7 +705,6 @@ def ground_job(S, job):
     for a in (0, 1):
         for b in (0, 1):
             np.maximum.at(low, (cell // n // cg.SUB + a, cell % n // cg.SUB + b), np.where(z < H[cell // n // cg.SUB, cell % n // cg.SUB] + 1, z - 0.35, -np.inf))
-    W = cg.feet(kind["house"])
     if len(W[0]):
         i = np.floor((W[0] - lo) / ter.sq).astype(int)
         foot = np.full(H.shape, np.inf)
@@ -673,10 +717,10 @@ def ground_job(S, job):
     # behind and on the walls that are lower now
     cx, cy = x0 + (u + 0.5) * cg.STEP, y0 + (v + 0.5) * cg.STEP
     bad = np.zeros(0, int)
-    for _ in range(2):
+    for _ in range(2 if behind.any() else 0):
         g = cg.ground(H, cg.corners((u + 0.5) / cg.SUB, (v + 0.5) / cg.SUB))
         L = np.full(n * n, np.inf)
-        k = ((S["xy"] > lo - REACH) & (S["xy"] < hi + REACH)).all(1)
+        k = behind
         if k.any():
             xy, top, new = S["xy"][k], S["top"][k], S["new"][k]
             t = cKDTree(xy)
@@ -701,11 +745,10 @@ def ground_job(S, job):
         if not len(bad):
             break
         cg.press(H, cg.corners((u[bad] + 0.5) / cg.SUB, (v[bad] + 0.5) / cg.SUB), L[bad], low)
-    T = here(S["walls"](lo, hi))
-    Q, L, P = fronts(H, W, cg.raster(T, x0, y0, n) if len(T) else None, x0, y0, ter.sq)
+    Q, L, P = fronts(H, W, tops, x0, y0, ter.sq)
     if len(Q):
         cg.press(H, cg.corners(Q[:, 0], Q[:, 1]), L, low)
-    at_edges(H, S["a"], S["b"], (cell, z), lo, hi, ter.sq, low)
+    at_edges(H, S["a"], S["b"], (cell, z), lo, hi, ter.sq)
     a, b = r - r0, c - c0
     h, w = min(BLOCK, ter.n - r), min(BLOCK, ter.n - c)
     new, old = H[a:a + h, b:b + w], H0[a:a + h, b:b + w]

@@ -27,7 +27,7 @@ new shapes stay ordinary objects of the scene.
 
     python swap_buildings.py LEVELROOT --steps lugano_centro [--redo lugano_riforma ...] [--report x.json]
 
---steps: finish steps of build_level.FINISH, run in its order (zebra_photo and lines_orto, the paint of the roads, after them; dirt_roads, house_looks, low_tubes, clean_ground, street_ground, piazze and stone_kerbs, last). --redo: groups (art/shapes/<group> + props/<group>) a step made
+--steps: finish steps of build_level.FINISH, run in its order (zebra_photo and lines_orto, the paint of the roads, after them; dirt_roads, house_looks, calm_lines, low_tubes, clean_ground, street_ground, piazze and stone_kerbs, last). --redo: groups (art/shapes/<group> + props/<group>) a step made
 before: they are taken out first, so that the step makes them again. LEVELROOT holds levels/; it is changed in place.
 """
 import argparse, glob, importlib, json, os, re, shutil, sys, tempfile, time
@@ -1047,6 +1047,19 @@ def clean_ground(root, steps, report=None):
         put(os.path.abspath(report), json.dumps({"steps": done, "before": a, "after": b, "worse": bad, "places": worst}, indent=1).encode("utf-8"))
 
 
+def calm_lines(root, report=None):
+    """The step calm_lines on the finished level; a second run finds little more to do."""
+    import calm_lines as cl
+    import finish_guard as fg
+    if not ZONE:
+        raise SwapError("calm_lines: Ticino zones only")
+    lv = os.path.join(root, "levels", LEVEL_NAME)
+    reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
+    cl.calm_lines_step(root, report)
+    fg.mark(reg, "calm_lines", "done", note="swapped in on the finished level (swap_buildings.py)")
+    fg.save(lv, reg)
+
+
 def street_ground(root, report=None):
     """The step street_ground on the finished level; a second run changes nothing."""
     import finish_guard as fg
@@ -1103,8 +1116,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         hand = [n for n in a.steps if n not in ("zebra_photo", "lines_orto", "citta", "under_decks", "mouth_ramps", "lugano_corsie", "acqua", "one_tree", "trees_off_houses",
-                                                "entrance_signs", "dirt_roads", "house_looks", "low_tubes", "clean_ground", "street_ground", "piazze", "stone_kerbs", "shared_edits",
-                                                "textures_dds")]      # these after the others, in this order
+                                                "entrance_signs", "dirt_roads", "house_looks", "calm_lines", "low_tubes", "clean_ground", "street_ground", "piazze", "stone_kerbs",
+                                                "shared_edits", "textures_dds")]      # these after the others, in this order
         import fault_count
         wrong = fault_count.count(a.root)
         if hand:
@@ -1135,6 +1148,8 @@ def main(argv=None):
             dirt_roads(a.root, a.report.replace(".json", "_dirt_roads.json") if a.report else None)
         if "house_looks" in a.steps:                         # after the last step that touches a house or a road
             house_looks(a.root, a.report.replace(".json", "_house_looks.json") if a.report else None)
+        if "calm_lines" in a.steps:                          # the walls, before the ground that is measured against them
+            calm_lines(a.root, a.report.replace(".json", "_calm_lines.json") if a.report else None)
         if {"low_tubes", "clean_ground"} & set(a.steps):     # after every step that moves the ground
             clean_ground(a.root, a.steps, a.report.replace(".json", "_ground.json") if a.report else None)
         if "street_ground" in a.steps:                       # after every step that lays paint or wear, or looks for yards
