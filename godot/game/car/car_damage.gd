@@ -37,8 +37,15 @@ var hurt := false                      ## the driving is spoilt
 var _parts := {}                       ## name -> {node, home, parent, mid, wear, open, turn, state}
 var _bent := []                        ## [source material, the bent one]
 var _pieces: Array[RigidBody3D] = []
-var _crack: StandardMaterial3D
+var _ahead: Array[GeometryInstance3D] = []
+var _drawn := 0
+var _dark: ShaderMaterial               ## of a broken lamp
 var _steam: CPUParticles3D
+
+## Made once and kept: a material that is new at the first blow is compiled then, and the picture stands still.
+static var _crack: StandardMaterial3D
+static var _shard: BoxMesh
+static var _puff: QuadMesh
 
 signal spoilt                          ## the first time the driving suffers
 
@@ -50,6 +57,17 @@ func _init(c: Car, b: CarBody, s: CarSound = null) -> void:
 	car.struck_all.connect(_on_blow)
 	car.placed.connect(repair)
 	WorldOrigin.shifted.connect(_on_shifted)
+	_make()
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.05, 0.05, 0.055)
+	dark.roughness = 0.6
+	_dark = cage.bend(dark, false)
+	bind()
+
+
+static func _make() -> void:
+	if _crack:
+		return
 	_crack = StandardMaterial3D.new()
 	_crack.albedo_color = Color(0.72, 0.76, 0.78, 0.55)
 	_crack.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -64,7 +82,64 @@ func _init(c: Car, b: CarBody, s: CarSound = null) -> void:
 	_crack.albedo_texture = t
 	_crack.uv1_triplanar = true
 	_crack.uv1_scale = Vector3.ONE * 2.0
-	bind()
+	_shard = BoxMesh.new()
+	_shard.size = Vector3(0.012, 0.004, 0.015)
+	_shard.material = StandardMaterial3D.new()
+	_shard.material.albedo_color = Color(0.75, 0.85, 0.88)
+	_shard.material.roughness = 0.1
+	_puff = QuadMesh.new()
+	_puff.size = Vector2(0.5, 0.5)
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	mat.billboard_keep_scale = true      # puffs not born yet have the scale 0
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var g := GradientTexture2D.new()
+	g.fill = GradientTexture2D.FILL_RADIAL
+	g.fill_from = Vector2(0.5, 0.5)
+	g.fill_to = Vector2(0.5, 0.0)
+	g.gradient = Gradient.new()
+	g.gradient.colors = PackedColorArray([Color(1, 1, 1, 0.28), Color(1, 1, 1, 0)])
+	mat.albedo_texture = g
+	_puff.material = mat
+
+
+## Draws one of each thing that only a blow brings into the picture, too small to be seen, in the first pictures of the
+## world: the card's programs for them are then made behind the loading screen. ShaderWarmup is not enough, its little
+## picture has other effects switched on, and for the card that is another program.
+func draw_ahead() -> void:
+	for n in _ahead:
+		n.queue_free()
+	var out: Array[GeometryInstance3D] = []
+	for m: Mesh in [_shard, _puff]:
+		var p := CPUParticles3D.new()
+		p.mesh = m
+		p.amount = 4
+		p.gravity = Vector3.ZERO
+		p.initial_velocity_max = 0.0
+		p.preprocess = 0.5
+		out.append(p)
+	if _parts.has("windscreen"):
+		# the pane's own mesh: a program also depends on what the mesh stores for each point
+		var w: Node3D = _parts.windscreen.node
+		for mi: Node in [w] + w.find_children("*", "MeshInstance3D", true, false):
+			if mi is MeshInstance3D and mi.mesh:
+				var pane := MeshInstance3D.new()
+				pane.mesh = mi.mesh
+				pane.material_override = _crack
+				out.append(pane)
+	for n in out:
+		n.scale = Vector3.ONE * 0.001
+		n.extra_cull_margin = 1000.0           # also when the camera looks elsewhere
+		add_child(n)
+	_ahead = out
+	_drawn = 0
+
+
+func _ready() -> void:
+	draw_ahead()
+	Graphics.changed.connect(func(_key: String) -> void: draw_ahead())     # other effects, other programs
 
 
 ## Takes the body as it is now; again when the car got another model.
@@ -91,6 +166,8 @@ func bind() -> void:
 		if n:
 			_parts[k] = {"node": n, "home": n.transform, "parent": n.get_parent(), "mid": _box(n).get_center(), "wear": 0.0,
 					"open": 0.0, "turn": 0.0, "loose": false}
+	if is_inside_tree():
+		draw_ahead()
 
 
 func _bend(from: StandardMaterial3D, done: Dictionary) -> Material:
@@ -162,10 +239,7 @@ func _on_blow(a: Vector3, b: Vector3, change: Vector3) -> void:
 
 func _break_lamp(k: String) -> void:
 	broken[k] = true
-	var dark := StandardMaterial3D.new()
-	dark.albedo_color = Color(0.05, 0.05, 0.055)
-	dark.roughness = 0.6
-	_dress(_parts[k].node, cage.bend(dark, false))
+	_dress(_parts[k].node, _dark)
 	_shards(_parts[k].mid, 14)
 
 
@@ -247,12 +321,7 @@ func _spoil(at: Vector3, v: float) -> void:
 # ---------------------------------------------------------------- small things that fly
 func _shards(at: Vector3, n: int) -> void:
 	var p := CPUParticles3D.new()
-	var m := BoxMesh.new()
-	m.size = Vector3(0.012, 0.004, 0.015)
-	m.material = StandardMaterial3D.new()
-	m.material.albedo_color = Color(0.75, 0.85, 0.88)
-	m.material.roughness = 0.1
-	p.mesh = m
+	p.mesh = _shard
 	p.amount = n
 	p.one_shot = true
 	p.explosiveness = 0.95
@@ -275,23 +344,7 @@ func _shards(at: Vector3, n: int) -> void:
 func _smoke(on: bool) -> void:
 	if on and _steam == null:
 		_steam = CPUParticles3D.new()
-		var m := QuadMesh.new()
-		m.size = Vector2(0.5, 0.5)
-		var mat := StandardMaterial3D.new()
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		mat.vertex_color_use_as_albedo = true
-		mat.billboard_keep_scale = true      # puffs not born yet have the scale 0
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		var g := GradientTexture2D.new()
-		g.fill = GradientTexture2D.FILL_RADIAL
-		g.fill_from = Vector2(0.5, 0.5)
-		g.fill_to = Vector2(0.5, 0.0)
-		g.gradient = Gradient.new()
-		g.gradient.colors = PackedColorArray([Color(1, 1, 1, 0.28), Color(1, 1, 1, 0)])
-		mat.albedo_texture = g
-		m.material = mat
-		_steam.mesh = m
+		_steam.mesh = _puff
 		_steam.amount = 26
 		_steam.lifetime = 1.8
 		_steam.local_coords = false
@@ -319,6 +372,14 @@ func _smoke(on: bool) -> void:
 # ---------------------------------------------------------------- every picture
 ## After CarBody.pose, which puts the wheels where the suspension has them.
 func update(dt: float) -> void:
+	if _ahead and not get_viewport().disable_3d:
+		_drawn += 1
+		for n in _ahead:
+			n.global_position = body.global_position + Vector3(0, 0.6, 0)
+			if _drawn > 20:
+				n.queue_free()
+		if _drawn > 20:
+			_ahead.clear()
 	for m: Array in _bent:
 		CarCage.follow(m[0], m[1])
 	cage.update(dt)

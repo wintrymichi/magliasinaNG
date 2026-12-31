@@ -106,9 +106,10 @@ func _make(a: TrafficAgent) -> RigidBody3D:
 	b.set_meta("traffic", a)
 	var low := 0.28
 	var tall: float = k.high
-	if k.high < 2.0:
-		_box(b, Vector3(k.wide - 0.06, tall * 0.62 - low, k.long - 0.05), Vector3(0, (tall * 0.62 + low) / 2.0, 0))
-		_box(b, Vector3(k.wide - 0.4, tall * 0.38, k.long * 0.5), Vector3(0, tall * 0.81, k.long * 0.07))
+	if k.has("cabin"):
+		var belt := tall * (0.62 if tall < 2.0 else 0.5)
+		_box(b, Vector3(k.wide - 0.06, belt - low, k.long - 0.05), Vector3(0, (belt + low) / 2.0, 0))
+		_box(b, Vector3(k.wide - (0.4 if tall < 2.0 else 0.2), tall - belt, k.cabin[1] - k.cabin[0]), Vector3(0, (tall + belt) / 2.0, (k.cabin[0] + k.cabin[1]) / 2.0))
 	else:
 		_box(b, Vector3(k.wide - 0.06, tall - low, k.long - 0.05), Vector3(0, (tall + low) / 2.0, 0))
 	for x in [-1, 1]:
@@ -163,7 +164,7 @@ func _physics_process(dt: float) -> void:
 			var reach: float = m[2] + k.long / 2.0 + 2.5
 			if absf(o.y) > 2.0 or o.x * o.x + o.z * o.z > reach * reach:
 				continue
-			if touch(o + rel * dt * 2.0, m[1], m[2] + 0.03, m[3] + 0.03, -at.basis.z, k.long / 2.0, k.wide / 2.0):
+			if TrafficSim.touch(o + rel * dt * 2.0, m[1], m[2] + 0.03, m[3] + 0.03, -at.basis.z, k.long / 2.0, k.wide / 2.0):
 				_let_loose(q, b, v)
 				break
 	for a: TrafficAgent in _near.keys():
@@ -177,15 +178,16 @@ func _physics_process(dt: float) -> void:
 	traffic.stats.tick_ms = lerpf(traffic.stats.tick_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.02)
 
 
-## Do two rectangles on the ground overlap? `o`: middle of the first from the middle of the second; directions, half lengths and widths.
-static func touch(o: Vector3, da: Vector3, la: float, wa: float, db: Vector3, lb: float, wb: float) -> bool:
-	var p := Vector2(o.x, o.z)
-	var a := Vector2(da.x, da.z).normalized()
-	var b := Vector2(db.x, db.z).normalized()
-	var c := absf(a.dot(b))
-	var s := absf(a.cross(b))
-	return absf(p.dot(a)) < la + lb * c + wb * s and absf(p.cross(a)) < wa + lb * s + wb * c \
-			and absf(p.dot(b)) < lb + la * c + wa * s and absf(p.cross(b)) < wb + la * s + wa * c
+## One car drawn by itself, with the shader of all.
+static func one_of(mesh: Mesh, paint: float, signs: float, roll: float) -> MultiMesh:
+	var m := MultiMesh.new()
+	m.transform_format = MultiMesh.TRANSFORM_3D
+	m.use_colors = true
+	m.use_custom_data = true
+	m.mesh = mesh
+	m.instance_count = 1
+	m.buffer = PackedFloat32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, paint, signs, roll, 0, 0, 0, 0, 0])
+	return m
 
 
 ## From now on the physics moves it.
@@ -199,15 +201,8 @@ func _let_loose(q: Array, b: RigidBody3D, v: Vector3) -> void:
 	w.body = b
 	w.now = b.global_transform
 	w.before = w.now
-	var m := MultiMesh.new()
-	m.transform_format = MultiMesh.TRANSFORM_3D
-	m.use_colors = true
-	m.use_custom_data = true
-	m.mesh = TrafficModels.meshes[a.kind][0]
-	m.instance_count = 1
-	m.buffer = PackedFloat32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, a.paint, 7, a.roll, 0, 0, 0, 0, 0])
 	w.skin = MultiMeshInstance3D.new()
-	w.skin.multimesh = m
+	w.skin.multimesh = one_of(TrafficModels.meshes[a.kind][0], a.paint, a.signs(7), a.roll)
 	add_child(w.skin)
 	w.skin.global_transform = w.now
 	wrecks.append(w)

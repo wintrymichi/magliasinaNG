@@ -578,7 +578,7 @@ func _work(j: Dictionary) -> void:
 					if c is GeometryInstance3D:
 						InstanceChunk.set_last(c, 384.0 * j.r)
 					if c is InstanceChunk:
-						c.build()
+						c.build(true)
 					if c is GeometryInstance3D:
 						InstanceChunk.apply(c)
 					if c is MeshInstance3D:      # it gets its mesh in _grow

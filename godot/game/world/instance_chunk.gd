@@ -18,7 +18,7 @@ var last := 0.0
 ## The player's choices (Graphics "grass" and "detail"), the same numbers as in the shader's global parameters.
 ## Kept for the collision only: something else is drawn in its place (TreeLibrary.plant).
 var silent := false
-## What build() made; it is drawn from when the node enters the scene (TicinoWorld.MESHES_A_FRAME).
+## What build(true) made; it is drawn from when the node enters the scene (TicinoWorld.MESHES_A_FRAME).
 var made: MultiMesh
 const SOFT := 0.1                      ## part of the distance, before and behind a change of level, in which both are drawn
 static var grass := 1.0
@@ -74,7 +74,7 @@ static func set_last(n: GeometryInstance3D, m: float) -> void:
 
 
 ## May run on a worker thread, before the node is in the scene.
-func build() -> void:
+func build(later := false) -> void:
 	if multimesh != null or made != null or silent:
 		return
 	var m := MultiMesh.new()
@@ -91,7 +91,10 @@ func build() -> void:
 		m.buffer = buf
 	else:
 		m.buffer = xf
-	made = m
+	if later:
+		made = m
+	else:
+		multimesh = m
 
 
 func _enter_tree() -> void:

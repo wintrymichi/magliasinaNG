@@ -24,6 +24,8 @@ class Shape:
     corner_f = .10
     corner_r = .08
     lip = .035                                # radius at the floor
+    axles = (-AXLE, AXLE)
+    hub = HUB
     arch = .365                               # radius of the wheel openings
     flare = (.012, .012)                      # how far the arches come out, front and rear
     flare_w = .13                             # over what width they fade
@@ -42,8 +44,8 @@ class Shape:
     def lower(self, P):
         x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
         w = self.plan(z) - self.section(y - self.shoulder(z))
-        for a, fl in ((-AXLE, self.flare[0]), (AXLE, self.flare[1])):
-            d = np.hypot(y - HUB - self.arch_dy, z - a) - self.arch
+        for a, fl in zip(self.axles, self.flare):
+            d = np.hypot(y - self.hub - self.arch_dy, z - a) - self.arch
             w = w + fl * (1 - smooth(0.012, self.flare_w, d)) * smooth(.12, .3, y)
         for line, depth, soft, side in self.creases:
             w = w - np.maximum(depth(z), 0) * smooth(-soft, soft, side * (y - line(z))) * (1 - smooth(.05, .30, side * (y - line(z))))
@@ -75,7 +77,7 @@ class Shape:
             zz = z0 + (z1 - z0) * t - s * bow * x ** 2 * 1.0 + s * bulge * 4 * t * (1 - t)
             k = 1 / np.hypot(1, (z1 - z0) / (y1 - y0))
             g = smax(g, s * (z - zz) * k, c["r_pillar"] if s < 0 else c.get("r_back", c["r_pillar"]))
-        return smax(g, c["belt"] - .05 - y, .01) - grow
+        return smax(g, c["belt"] - c.get("under", .05) - y, .01) - grow
 
     def __call__(self, P):
         b = self.lower(P)

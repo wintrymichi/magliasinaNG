@@ -154,6 +154,11 @@
 - Particles that are not born yet have the scale 0; with `BILLBOARD_PARTICLES` they are drawn at full size, black, unless the
   material has `billboard_keep_scale`.
 - The contact impulses of one wall add up to more than the car's change of speed: damage goes by the change of speed.
+- **The first hard blow held the picture** (57 ms on the main PC, 31.12.2026; 3.6 s in the cloud with empty shader caches, the second
+  blow nothing). Splinters, steam and the cracked windscreen were materials made at that moment. Making them earlier was not
+  enough, and drawing them in `ShaderWarmup` changed nothing: its small picture has other effects on, and the card's program
+  depends on those and on what the mesh stores for each point. Now `CarDamage.draw_ahead` draws them, tiny, in the first
+  20 pictures of the real scene, the cracks on the windscreen's own mesh: 0.18 s against 0.17 s for the later blows.
 - firing-order has a level control like a recorder's: do not make its volume follow the revs a second time.
 - Wikimedia Commons answers 429 after a few quick downloads: `fetch.py` waits 25 s between files and respects Retry-After.
 - Every loop file has 0.1 s of its end before its start, and Godot loops from there (`loop_offset`), away from the unsettled first
@@ -306,7 +311,7 @@
 - Gridlock at the Caslano roundabout: splitter islands had been taken for roundabouts (now: one-way loops by shape), and a full ring never
   empties: a car enters only below 62 % and only with room behind the exit. Side roads need somebody who lets them in.
 - A thing the player hits must be a body of the physics one or two ticks before the contact: a kinematic body has no mass to give way,
-  the car stops as at a wall. `TrafficBodies.touch` looks two ticks ahead.
+  the car stops as at a wall. `TrafficSim.touch` looks two ticks ahead.
 - The thread and the main thread take turns, no locks: the main thread writes into the simulation only between two steps. What is on the
   screen is one step (0.1 s) old, and the bodies use the same old places.
 - Models: the first skin was wound the wrong way, and the picture showed the inside of the far side. Look at a picture before
@@ -318,6 +323,26 @@
 - `--fixed-fps` in a test runs faster than the clock, so `stats.late` counts steps there that are in time in the game.
 - Pictures with the map take 1 to 4 minutes with the software renderer: nothing else beside it, `RenderingServer.render_loop_enabled = false`
   until the picture. Two at the same time passed the time limit and gave nothing.
+- Cars drove into each other at junctions (124 pairs in 150 s at Lugano). Causes: two ways that leave the same lane do not count as a
+  conflict, so nobody looked at the tail of a car that turned off; a short lane between two junctions let a car stop inside the one behind
+  it; ways of neighbouring junctions that cross are not in the file at all. `TrafficSim._guard` now looks at the real places of the next
+  1.4 s within 700 m of the player. Who has waited 5 to 10 s goes on, or two cars wait for each other for ever.
+  Left: 0 to 46 pairs in 500 s at the greatest amount, most in Lugano. `traffic_sim_test.gd` counts them and says why.
+- "Normal" and "rush hour" looked alike in the afternoon, for both were near the limit of cars. The limit, share and queues are now set for each amount
+  (`LIMITS` .. `DENSE` in `traffic_sim.gd`): 85 against 448 cars at Magliaso at 16:30.
+- `tests/traffic_test.gd --hit=1` picks a car that stands, in dense traffic each time another scene: one failed check of the soft hit
+  in five runs is the scene (a third car pushed), not the code. Run it again with another `--seconds`.
+- Cars that pull out to pass the player's standing car were held by `_guard`, which saw that car in their way: it leaves out what they pass.
+  On the busiest roads few get a gap to pass, before as now.
+- `--script` tests compile without autoloads, and a class that names one fails even through another class.
+- The shader read the packed lamps and plate with `int(x + 0.5)`: above 8.4 million a float has no halves, it rounds to the next number, and every
+  braking car with an Italian plate would have blinked. Whole numbers in a float are exact up to 16.7 million: `int(x)`. Seen in the night pictures.
+- Before writing a remedy for something the game thread was told of, fetch its branch: the preparing of the first vehicle was written
+  twice the same night (`DrawAhead` stayed).
+- Vehicles from Blender: triangles in a .glb run the other way round than in Godot's arrays (`make_traffic.py` turns them). The number of the plate goes
+  in the same number as the lamps (times 8), a float holds 24 bits. The glass is a second surface with its own shader, both with
+  `traffic_move.gdshaderinc`, or the glass stays behind when the car moves.
+
 ## The game stops for ever while loading (31.12.2026)
 - `jump_test` froze in 5 of 5 runs after the new trees, and on the PC 6 of 9 starts did, with three copies at once. The tests of the
   merge had passed: jump_test had run just before it, not after. Run it after every merge that touches loading.
@@ -376,6 +401,35 @@
   gave 64 and 72 fps in two runs four minutes apart, and older ones 53 to 70. Two changes looked like a gain in single runs (at most
   120 new nodes a frame; not sending unchanged instance shader numbers of the far view) and gave nothing when measured in turn with
   and without them: 66.9 and 66.5 with, 64.3 and 72.1 without. Both were taken out. Measure A, B, A, B on a free PC.
-  - What is known: the slow frames come within 10 m after a tile border (50 m and 92 m of that road). The scripts take 1 to 13 ms of
-    them, the drawing on the main thread 10 to 29 ms, the graphics card its usual 8 ms. Frames with 120 new nodes were as slow as
-    frames with 570, so the number of nodes in a frame is not the cause. The cause inside the drawing is still open.
+- **A node whose shader has `instance uniform`s costs the engine 0.04 ms when it gets its mesh, not when it enters the scene**
+  (2026-12-31, solved). For the numbers of the node the engine looks for a free place from the first place on
+  (`MaterialStorage::_global_shader_uniform_allocate`), past the 25,000 nodes of Lugano. 100 new nodes in the drawing's setup:
+  no mesh 0.03 ms, a plain material 0.7 ms, a world shader 4.4 ms, though none of them was in a scene.
+  - So `PackedScene.instantiate()` on a loading thread makes the main thread's next frame long, whatever the limit for `add_child`:
+    that is why frames with 120 new nodes were as slow as frames with 570 and the node limit gained nothing.
+  - Now `TicinoWorld._work` takes the meshes off again and `_grow` gives them back, 30 a frame (`MESHES_A_FRAME`); `InstanceChunk`
+    keeps its MultiMesh in `made` until it enters the scene. Lugano, in turn: worst 1 % 87.7 and 89.4 fps with (longest 14.5 and
+    14.2 ms), 70.1 and 69.3 without (41.5 and 40.9 ms). Magliaso, once each: 98.3 and 90.6 fps.
+  - My first version changed `build()` for everybody: `NearSolids._redraw` got a chunk without instances and the bins, benches and
+    planters near the car were gone. All tests passed; only pictures of the same drive with and without the change, laid over each
+    other, showed it. Now only the loading asks for it (`build(true)`), and `tests/loose_shown_test.tscn` guards it.
+  - Still there: the engine can draw between `instantiate()` and the taking off (one frame of 3.7 ms setup seen), and the start of
+    a map pays the search for every node. Fewer nodes a tile (packages) would help both.
+  - How it was found: `--remote-debug` with `EngineDebugger.profiler_enable("visual", true)` sends the engine's own times of every
+    part of the drawing ("Prepare Render Frame" was 13 of 22 ms); then small batches made on a worker thread, one property at a time.
+
+## The first of a thing holds the picture (31.12.2026)
+- With traffic one picture of 0.3 to 0.4 s came at a hit on the PC. The hit itself costs under 1 ms; letting a vehicle go and denting it
+  need no new program of the card. What does: the first vehicle, the first dust and pieces of a house, the car's first splinters.
+- `DrawAhead` draws them tiny in the first pictures of the world. `tests/draw_ahead_test.tscn` with empty caches, software renderer:
+  first vehicle 4,825 to 20 ms, first pieces and dust 4,689 to 42 ms. A new kind of thing that appears only in play belongs in it.
+- Particles do not take the scale of their node: the dust drawn ahead hung before the road as two brown panes in the first pictures after the
+  loading page. Behind the camera they are not drawn at all (the next first dust: 1,373 ms), so they are now 300 m off, under the ground (39 ms).
+- My first version drew the dust 3 m before the camera, and particles ignore the scale of their node: two brown panes for 20 pictures.
+  All tests passed; the traffic thread saw it in a picture. After a change to the first pictures, look at the first pictures.
+
+## Open after the morning build of 2026-12-31 (build seven, commit 02424624)
+- Measured on the main PC: first hit on a vehicle 18 ms, on a house 16 ms (0.3-0.4 s before). Ultra 1440p, mean / worst 1 %: customs 111/101, Lugano 77/60, Magliaso 68/49.
+- One frame of 78 ms at the finish of a race, probably the result page.
+- Near trees are missing in the very first picture at Paradiso.
+- Slow frames (10 to 29 ms, drawing part of the main thread) within 10 m after a tile border in Lugano. Solved: see "A node whose shader has `instance uniform`s" above.
