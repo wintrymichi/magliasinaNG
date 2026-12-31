@@ -22,7 +22,9 @@ python godot/export/export_zone.py --src base --src zone --assets free --zone ti
 On GitHub `.github/workflows/godot_zones.yml` does this, and the `.pck`, for the zones in `zones.txt`; the files go to the draft release `godot-ticino`. At the end `zone_list.py`
 writes `zones.json` (tiles and size of every zone) and checks the joints between all the zones on the release.
 The job `game` puts the Windows game there as `TicinoDrive.zip` with `LEGGIMI.txt`; the line `game` alone in `zones.txt` makes only that; `rest` makes the zones that
-are not on the release yet. When `BUILDER` of `build_pack.gd` changes, everything on the draft is removed first: old packs do not open in the new game.
+are not on the release yet. Old packs do not open in the game of another
+`BUILDER` (`build_pack.gd`): the run stops then, unless the line `new builder` allows it to remove everything on the draft first.
+The line `to: godot-ticino-<name>` writes to another draft.
 The line `from: <release>` in `zones.txt` takes another source than `ticino-nightly`. `.github/workflows/godot_rebuild.yml` makes one: it runs finish
 steps on the finished zones of the pipeline, slices them and makes the base again, on the drafts `ticino-godot-zones` and `ticino-godot` (`rebuild.txt`).
 

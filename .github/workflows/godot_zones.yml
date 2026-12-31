@@ -12,7 +12,6 @@ concurrency:
 permissions:
   contents: write          # drafts can be read and written only with it
 env:
-  TAG: godot-ticino
   GH_TOKEN: ${{ github.token }}
   GH_REPO: ${{ github.repository }}
   GODOT_SHA256: 282e94c68452b889e85f8ce42bc08ddc3bab8fce0633c567ddd4856c02e1942a
@@ -27,6 +26,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: The draft it writes to
+        run: |
+          t=$(sed -n 's/^to: *\([^ #]*\).*/\1/p' godot/export/zones.txt); t=${t:-godot-ticino}
+          case "$t" in godot-ticino*) echo "TAG=$t" >> "$GITHUB_ENV";; *) echo "::error::to: $t is not a draft of the Godot packages"; exit 1;; esac
       - run: pip install --quiet pytest numpy pillow scipy && python -m pytest -q godot/export/tests shared
       - name: The draft release
         run: |
@@ -41,6 +44,9 @@ jobs:
           builder=$(sed -n 's/^const BUILDER := \([0-9]*\).*/\1/p' godot/game/tools/build_pack.gd); test -n "$builder"
           gh release view "$TAG" --json assets --jq '.assets[].name' > assets.txt
           if ! grep -qx "builder_$builder.txt" assets.txt; then
+            if [ -s assets.txt ] && ! grep -qx "new builder" godot/export/zones.txt; then
+              echo "::error::$TAG holds packages of another builder. The line \"new builder\" in zones.txt removes them all; \"to:\" names another draft"; exit 1
+            fi
             for try in 1 2 3 4 5; do          # GitHub answers 500 now and then
               while read -r n; do gh release delete-asset "$TAG" "$n" -y < /dev/null || sleep 5; done < assets.txt
               gh release view "$TAG" --json assets --jq '.assets[].name' > assets.txt
@@ -61,7 +67,7 @@ jobs:
           rows = [x for x in (r.split("#")[0].strip() for r in open("godot/export/zones.txt")) if x]
           tag = next((r[5:].strip() for r in rows if r.startswith("from:")), "ticino-nightly")
           print("from=" + tag)
-          names = [r for r in rows if not r.startswith("from:")]
+          names = [r for r in rows if not r.startswith(("from:", "to:")) and r != "new builder"]
           have = {m[1] for n in zipremote.assets(tag) if (m := re.fullmatch(r"ticino_(ti_m?\d+_m?\d+)_\d+\.zip", n))}
           want = [x for x in names if x != "game"]
           done = {n[:-len(".manifest.json")] for n in open("assets.txt").read().split() if n.endswith(".manifest.json")}
@@ -89,6 +95,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: The draft it writes to
+        run: |
+          t=$(sed -n 's/^to: *\([^ #]*\).*/\1/p' godot/export/zones.txt); t=${t:-godot-ticino}
+          case "$t" in godot-ticino*) echo "TAG=$t" >> "$GITHUB_ENV";; *) echo "::error::to: $t is not a draft of the Godot packages"; exit 1;; esac
       - name: Room on the disk, tools
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
@@ -143,6 +153,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: The draft it writes to
+        run: |
+          t=$(sed -n 's/^to: *\([^ #]*\).*/\1/p' godot/export/zones.txt); t=${t:-godot-ticino}
+          case "$t" in godot-ticino*) echo "TAG=$t" >> "$GITHUB_ENV";; *) echo "::error::to: $t is not a draft of the Godot packages"; exit 1;; esac
       - name: The game for Windows
         run: |
           set -euo pipefail
@@ -177,6 +191,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: The draft it writes to
+        run: |
+          t=$(sed -n 's/^to: *\([^ #]*\).*/\1/p' godot/export/zones.txt); t=${t:-godot-ticino}
+          case "$t" in godot-ticino*) echo "TAG=$t" >> "$GITHUB_ENV";; *) echo "::error::to: $t is not a draft of the Godot packages"; exit 1;; esac
       - name: The textures of every zone on the release, each once
         run: |
           set -euo pipefail
