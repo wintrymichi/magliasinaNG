@@ -3,6 +3,8 @@
 # v38 = motorways, bridges, tunnels and signs of 2026-12-25, every zone
 # v39 = v38 with underpasses, passages of Lugano station, cliffs, aprons and strips under bridges put right (2026-12-26)
 # v40 = the four zones of the Malcantone with road axis, walls, facades and lamps from open data and open street photos (2026-12-31)
+# v41 = ti_1_0 of v40 with house_looks, low_tubes and clean_ground
+ticino-zones-v41
 ticino-zones-v40
 ticino-zones-v39
 ticino-zones-v38

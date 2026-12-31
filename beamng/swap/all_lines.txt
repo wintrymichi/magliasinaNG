@@ -1,9 +1,8 @@
 # The whole swap line of every level today: copy the lines you need into list.txt (a swap starts from the last FULL build, so a line is always whole).
 # Bring a line up to date here in the commit that changes it in list.txt. dirt_roads runs in all zones: its materials are shared by the whole map.
 # house_looks (Ticino only) runs in all zones too, so that the houses look alike everywhere; low_tubes and clean_ground (the ground) after it.
-# ti_0_0, ti_0_m1, ti_m1_0, ti_1_0: these short lines are for the whole builds of 2026-12-31 in the draft ticino-zones-v40 (open data only),
-# which have every other step already. On an older build of these zones the lines of f8abafb4 hold.
-ti_0_0 steps=house_looks,low_tubes,clean_ground
+# ti_0_0, ti_0_m1, ti_m1_0, ti_1_0 have no line: their whole builds of 2026-12-31 (drafts ticino-zones-v40, ti_1_0 in ticino-zones-v41; open
+# data only) have every step, and house_looks, low_tubes and clean_ground must not run twice. A later step gets a line with it alone.
 ti_0_1 steps=tamaro_linea,foppa,lines_orto,one_tree,trees_off_houses,dirt_roads,house_looks,low_tubes,clean_ground
 ti_0_2 steps=rivera,tamaro_linea,zebra_photo,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads,house_looks,low_tubes,clean_ground
 ti_0_3 steps=lavertezzo,diga_verzasca,corippo,lines_orto,one_tree,trees_off_houses,dirt_roads,house_looks,low_tubes,clean_ground
@@ -13,10 +12,8 @@ ti_0_6 steps=giornico,lines_orto,one_tree,trees_off_houses,dirt_roads,house_look
 ti_0_7 steps=mouth_ramps,lines_orto,one_tree,trees_off_houses,dirt_roads,house_looks,low_tubes,clean_ground
 ti_0_8 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,house_looks,low_tubes,clean_ground
 ti_0_9 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,house_looks,low_tubes,clean_ground
-ti_0_m1 steps=house_looks,low_tubes,clean_ground
 ti_0_m2 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,house_looks,low_tubes,clean_ground
 ti_0_m3 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,house_looks,low_tubes,clean_ground
-ti_1_0 steps=house_looks,low_tubes,clean_ground
 ti_1_1 steps=zebra_photo,lines_orto,one_tree,trees_off_houses,dirt_roads,house_looks,low_tubes,clean_ground
 ti_1_2 steps=aree_a2,zebra_photo,citta,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads,house_looks,low_tubes,clean_ground
 ti_1_3 steps=bellinzona_centro,icec,castelli_bellinzona,aree_a2,zebra_photo,citta,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads,house_looks,low_tubes,clean_ground
@@ -51,7 +48,6 @@ ti_3_6 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,house_looks,low_tub
 ti_3_7 steps=lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads,house_looks,low_tubes,clean_ground
 ti_3_8 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,house_looks,low_tubes,clean_ground
 ti_3_9 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,house_looks,low_tubes,clean_ground
-ti_m1_0 steps=house_looks,low_tubes,clean_ground
 ti_m1_1 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,house_looks,low_tubes,clean_ground
 ti_m1_2 steps=locarno_centro,madonna_sasso,ascona,cpt_locarno,mcd_locarno,muralto,brissago,shore,zebra_photo,citta,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads,house_looks,low_tubes,clean_ground
 ti_m1_3 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,house_looks,low_tubes,clean_ground
