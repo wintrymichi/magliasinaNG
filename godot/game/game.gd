@@ -54,6 +54,7 @@ func _ready() -> void:
 	add_child(solids)
 	destruction = Destruction.new(world, car, solids)
 	add_child(destruction)
+	add_child(DrawAhead.new(DrawAhead.rubble.bind(destruction.rubble)))
 	destruction.on = Driving.get_option("breaking") == 1
 	car_sound = CarSound.new(car)
 	destruction.sound = car_sound

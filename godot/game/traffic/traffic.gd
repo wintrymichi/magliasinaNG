@@ -106,6 +106,7 @@ func restart(at: Vector3, anew: bool) -> void:
 		if amount() == 0:
 			return
 		TrafficModels.load_all()
+		add_child(DrawAhead.new(DrawAhead.traffic))
 		_thread.start(_run)
 	bodies.clear(at, INF if anew else 14.0)
 	if anew:

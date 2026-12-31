@@ -377,3 +377,9 @@
   frees what its audio thread may still read two frames later (see above). Menu and loading now run at 120 fps at most
   (`Settings.calm`), and volumes are set only when they change audibly (`Sound.loud`). A likely cause, not a proven one.
 - A car placed 5 cm above the ground hangs there as long as the menu holds it. At 0 cm it stands as it does after settling.
+
+## The first of a thing holds the picture (31.12.2026)
+- With traffic one picture of 0.3 to 0.4 s came at a hit on the PC. The hit itself costs under 1 ms; letting a vehicle go and denting it
+  need no new program of the card. What does: the first vehicle, the first dust and pieces of a house, the car's first splinters.
+- `DrawAhead` draws them tiny in the first pictures of the world. `tests/draw_ahead_test.tscn` with empty caches, software renderer:
+  first vehicle 4,825 to 20 ms, first pieces and dust 4,689 to 42 ms. A new kind of thing that appears only in play belongs in it.
