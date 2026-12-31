@@ -85,6 +85,12 @@ void fragment() {
 	} else if (part == 12) {
 		ALBEDO = vec3(0.70, 0.71, 0.71);
 		ROUGHNESS = 0.45;
+	} else if (part >= 14) {
+		// a traffic light: red, yellow, green
+		vec3 c = part == 14 ? vec3(1.0, 0.03, 0.02) : (part == 15 ? vec3(1.0, 0.45, 0.02) : vec3(0.03, 1.0, 0.35));
+		ALBEDO = c * 0.05;
+		ROUGHNESS = 0.3;
+		EMISSION = c * (bits == part - 14 ? 5.0 : 0.0);
 	} else {
 		ALBEDO = vec3(0.006);
 		ROUGHNESS = 0.95;

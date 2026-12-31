@@ -3,11 +3,12 @@ class_name TrafficModels
 
 const FILE := "res://traffic/models.bin"
 const LEVELS := 3
-## Metres up to which a level is drawn, at the menu's middle detail.
-const UPTO := [38.0, 130.0, 900.0]
 
 static var meshes: Array = []              ## [kind][level]
+static var signal_head: ArrayMesh          ## a traffic light on its pole
+static var halo: ArrayMesh                 ## the points of light of a car at night: four squares, UV2.x says which lamp
 static var material: ShaderMaterial
+static var _arrays: Array = []             ## of the finest level, for the dents
 
 
 static func load_all() -> void:
@@ -36,8 +37,92 @@ static func load_all() -> void:
 			a[Mesh.ARRAY_TEX_UV] = f.get_buffer(v * 8).to_vector2_array()
 			a[Mesh.ARRAY_TEX_UV2] = f.get_buffer(v * 8).to_vector2_array()
 			a[Mesh.ARRAY_INDEX] = f.get_buffer(i * 4).to_int32_array()
-			var m := ArrayMesh.new()
-			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-			m.surface_set_material(0, material)
-			all.append(m)
+			all.append(_mesh(a, material))
+			if l == 0:
+				_arrays.append(a)
 		meshes.append(all)
+	_make_signal()
+	_make_halo()
+
+
+static func _mesh(a: Array, m: Material) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	mesh.surface_set_material(0, m)
+	return mesh
+
+
+## A model with dents: [[place, direction times depth]]. For a worker thread, it takes some ms.
+static func dented(kind: int, dents: Array) -> ArrayMesh:
+	var a: Array = _arrays[kind].duplicate()
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX].duplicate()
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL].duplicate()
+	var part: PackedVector2Array = a[Mesh.ARRAY_TEX_UV].duplicate()
+	var hub: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+	for d: Array in dents:
+		var at: Vector3 = d[0]
+		var push: Vector3 = d[1]
+		var wide := 0.45 + push.length() * 1.3
+		for i in v.size():
+			if hub[i].x > 0.0:
+				continue                         # the wheels stay round
+			var p := v[i]
+			var o := p - at
+			o.y *= 0.6
+			var w := exp(-o.length_squared() / (wide * wide))
+			if w < 0.03:
+				continue
+			# the same crumple for points at the same place
+			var c := Vector3(sin(p.x * 17.0 + p.y * 23.0), sin(p.y * 19.0 + p.z * 13.0), sin(p.z * 21.0 + p.x * 11.0))
+			v[i] = p + push * w * (0.8 + 0.35 * c.x) + c * push.length() * 0.12 * w
+			n[i] = (n[i] + c * 0.45 * w).normalized()
+			if w > 0.55 and int(part[i].x + 0.5) in [3, 4, 5, 6]:
+				part[i].x = 2.0                  # a broken lamp
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_TEX_UV] = part
+	return _mesh(a, material)
+
+
+static func _make_signal() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var box := func(size: Vector3, at: Vector3, part: int) -> void:
+		var b := BoxMesh.new()
+		b.size = size
+		var q := b.get_mesh_arrays()
+		for i: int in q[Mesh.ARRAY_INDEX]:
+			st.set_normal(q[Mesh.ARRAY_NORMAL][i])
+			st.set_uv(Vector2(part, 0))
+			st.set_uv2(Vector2.ZERO)
+			st.add_vertex(q[Mesh.ARRAY_VERTEX][i] + at)
+	box.call(Vector3(0.11, 3.4, 0.11), Vector3(0, 1.7, 0), 9)
+	box.call(Vector3(0.34, 0.98, 0.20), Vector3(0, 2.95, 0.14), 2)
+	for k in 3:
+		# red on top; the lamps look back at who comes
+		var mid := Vector3(0, 3.25 - 0.30 * k, 0.245)
+		for i in 14:
+			var a := TAU * i / 14.0
+			var b := TAU * (i + 1) / 14.0
+			for p: Vector3 in [Vector3.ZERO, Vector3(cos(b), sin(b), 0), Vector3(cos(a), sin(a), 0)]:
+				st.set_normal(Vector3.BACK)
+				st.set_uv(Vector2(14 + k, 0))
+				st.set_uv2(Vector2.ZERO)
+				st.add_vertex(mid + p * 0.105)
+		box.call(Vector3(0.25, 0.02, 0.18), mid + Vector3(0, 0.125, 0.08), 2)
+	signal_head = st.commit()
+	signal_head.surface_set_material(0, material)
+
+
+static func _make_halo() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 4:
+		for p: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+			st.set_uv(p)
+			st.set_uv2(Vector2(k, 0))
+			st.add_vertex(Vector3(p.x - 0.5, 0.5 - p.y, 0))
+	halo = st.commit()
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/traffic_halo.gdshader")
+	halo.surface_set_material(0, m)

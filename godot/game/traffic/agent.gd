@@ -29,6 +29,7 @@ var shift := Vector3.ZERO               ## the rest of a change of lane, fades
 var lift := 0.0                         ## what a ray found the road higher than the file says
 var body := false                       ## not driven: the player, or a car that was hit and is a body of the physics now
 var held_up := 0.0                      ## s it has been standing behind the player
+var roll := 0.0                         ## how far its wheels have turned (rad)
 var lamp := 0.0                         ## brake lamps
 var far2 := 0.0                         ## squared distance to the player
 var gone := false

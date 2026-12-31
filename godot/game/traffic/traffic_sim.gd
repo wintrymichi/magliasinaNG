@@ -281,6 +281,34 @@ func take_out(c: TrafficAgent) -> void:
 	_remove(c)
 
 
+## A car that was only pushed a little drives on from `at` (metres from the corner of tile 0_0). False: there is no room now.
+func put_back(c: TrafficAgent, at: Vector3) -> bool:
+	if not active.has(c.link):
+		return false
+	var end := net.length(c.link)
+	var mid := maxf(c.s - c.long / 2.0, 0.0)
+	var on_lane := net.place(c.link, mid, 0, 0)
+	var dir := (net.place(c.link, mid + 1.0, 0, 0) - on_lane).normalized()
+	var off := at - on_lane
+	off.y = 0.0
+	var along := off.dot(dir)
+	var s := c.s + along
+	if (off - dir * along).length() > 2.0 or absf(along) > 6.0 or s < 0.5 or s > end - 0.1 or not _room(c.link, s, 0.5, -5.5):
+		return false
+	c.s = s
+	c.shift = off - dir * along
+	c.v = 0.0
+	c.a = 0.0
+	c.next = -2
+	c.asked = -1
+	c.gone = false
+	c.body = false
+	c.born = true
+	cars.append(c)
+	_insert(c)
+	return true
+
+
 ## Cars that come into the picture from outside, out of side streets, and as many more or fewer as the hour wants.
 func _births() -> void:
 	_wanted()
