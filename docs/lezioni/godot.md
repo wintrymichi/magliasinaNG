@@ -566,6 +566,11 @@
 - Plants that take their colour from the ground are brown on dead leaves: there the shader uses a green of its own.
 - Tests on a user's PC run on a Windows desktop of their own (`CreateDesktop`): nothing is seen, neither mouse nor focus is touched, and the frame times are the same.
 
+## A white glow from a blade too small to be seen (31.12.2026)
+- With the grass, one spot of 2 x 2 black pixels with a big white glow stood on a house wall at Magliaso (cloud, MSAA 4x; not without MSAA, not without grass).
+  Blades that have shrunk to almost nothing were still drawn. Limits on colour and normal in the fragment part did not cure it; hiding blades under
+  1.2 cm in the vertex part did. Whether a real card shows it is not known. Look for pure black pixels in test pictures by a script: the eye takes the glow for a lamp.
+
 ## Camera, smoke, wet road, mirror (31.12.2026)
 - Auto exposure with the engine's default limits (0 to 8 times) made the whole picture white: after `disable_3d` its first measure is of nothing. The limits must be
   near the usual brightness of the hour (`Daylight.EYE_OPEN`, `EYE_CLOSED`); the usual brightness was measured with a linear tonemapper, from 0.8 by day to 0.015 at night.
