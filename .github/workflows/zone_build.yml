@@ -60,6 +60,7 @@ jobs:
           echo "finishing steps only, on the stages of run: ${F:-no}"
           echo "$Z"
           ZT=$(grep -v '^\s*#' beamng/ticino/zones_release.txt | awk 'NF {print $1; exit}')
+          bash beamng/ticino/draft_guard.sh "$ZT"      # another branch names a draft of its own
           gh release view "$ZT" >/dev/null 2>&1 || \
             gh release create "$ZT" --draft --target "$GITHUB_SHA" --title "Ticino zones (draft, not a release)" \
               --notes "Pipeline builds of Ticino zones (beamng/ticino/zones.py) of branch $GITHUB_REF_NAME. Not a release."
