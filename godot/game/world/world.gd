@@ -55,6 +55,7 @@ var _shaders := {}                      # zone -> {parameter: value} of its terr
 var _kept: Array[Shader] = []
 var _far_materials := {}                # kind -> material
 var trees: TreeField
+var levels := Levels.new()
 var _last_focus := Vector3.INF
 var _last_cell := Vector2i(1 << 30, 0)
 var stats := {"added": 0, "worst_add_ms": 0.0, "worst_kind": ""}
@@ -307,6 +308,7 @@ func _process(_dt: float) -> void:
 	_meshes_left = 1 << 30
 	if gentle or budget_ms <= ADD_BUDGET_MS:
 		_meshes_left = MESHES_STANDING if not gentle and _stands() else MESHES_A_FRAME
+	_meshes_left -= levels.step(self, _meshes_left)
 	_add_ready(minf(budget_ms, ADD_BUDGET_MS) if gentle else budget_ms)
 	took = [t1 - t0, t2 - t1, t3 - t2, Time.get_ticks_usec() - t3]
 
@@ -362,6 +364,7 @@ func _exit_tree() -> void:
 		l.clear()
 	_jobs.clear()
 	_running = 0
+	levels.finish()
 
 
 func _stands() -> bool:
@@ -394,6 +397,7 @@ func _start_jobs() -> void:
 				_zone_shader(j.zone, j.files, j.res)
 			j.shader = _shaders[j.zone]
 		j.erase("files")
+		j.here = focus - _place(j)
 		_works.append(WorkerThreadPool.add_task(_work.bind(j)))
 
 
@@ -525,6 +529,11 @@ func load_now(dist := 500.0) -> void:
 		elif Time.get_ticks_msec() - since > STUCK_MS:
 			since = Time.get_ticks_msec()
 			_tell_stuck()
+	# the fine levels of what stands here come after their tiles
+	levels.again()
+	since = Time.get_ticks_msec()
+	while not index.zones.is_empty() and levels.missing > 0 and Time.get_ticks_msec() - since < STUCK_MS:
+		await get_tree().process_frame
 	budget_ms = ADD_BUDGET_MS
 	stats = {"added": 0, "worst_add_ms": 0.0, "worst_kind": ""}
 
@@ -610,7 +619,9 @@ func _work(j: Dictionary) -> void:
 						c.build(true)
 					if c is GeometryInstance3D:
 						InstanceChunk.apply(c)
-					if c is MeshInstance3D:      # it gets its mesh in _grow
+				node.set_meta("levels", Levels.sort_out(node.get_children(), j.here))
+				for c in node.get_children():
+					if c is MeshInstance3D and c.mesh:      # it gets its mesh in _grow
 						c.set_meta("mesh", c.mesh)
 						c.mesh = null
 		"far":

@@ -59,7 +59,12 @@ static func possible() -> bool:
 	return rd != null and rd.has_feature(RenderingDevice.SUPPORTS_RAY_QUERY)
 
 
+func _level_came(tile: Node3D, _n: MeshInstance3D) -> void:
+	_tiles.erase(tile.get_meta("job").key)
+
+
 func _ready() -> void:
+	world.levels.came.connect(_level_came)
 	_rd = RenderingServer.get_rendering_device()
 	_positions = _rd.vertex_buffer_create(POSITIONS * 12, PackedByteArray(), STORAGE | AS_INPUT)
 	_index16 = _rd.index_buffer_create(INDICES, RenderingDevice.INDEX_BUFFER_FORMAT_UINT16, PackedByteArray(), false, STORAGE | AS_INPUT)
