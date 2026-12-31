@@ -19,6 +19,8 @@ const int OPENING = 16;
 const int PLINTH = 17;                  // the rendered base of a house: cement, dirtier than the wall
 
 const int CELLS = 18;                    // windows and doors of the houses from the plan of the map (bld_house_atlas)
+const int BRICK = 19;                   // walls of the town blocks: the colour of the house also picks the pattern
+const int PANEL = 20;
 
 const float WALL_M = 4.8;               // goes into 384 (detail.gdshaderinc)
 const float DEPTH_M = 0.32;             // openings_relief.a: 0 is 8 cm in front of the wall, 1 is 24 cm behind it
@@ -147,6 +149,86 @@ void wall_add(bool base, int years, vec3 place, vec3 own, float foot, float eave
 			n = normalize(n + (right * (sr.r * 2.0 - 1.0) + up * (sr.g * 2.0 - 1.0)) * 1.3 * gone * (1.0 - smoothstep(40.0, 120.0, far_m)));
 			rough = mix(rough, 0.95, gone);
 		}
+	}
+}
+
+// How much of a pixel (px metres wide) a joint covers, whose middle is d away; joints come every `pitch` metres
+float joint_in(float d, float wide, float px, float pitch) {
+	return mix(clamp((wide * 0.5 - d) / max(px, 1e-4) + 0.5, 0.0, 1.0), wide / pitch, smoothstep(0.35 * pitch, pitch, px));
+}
+
+// Bricks and slabs, laid by the place on the map
+void block_add(bool brick, vec3 place, vec3 own, float foot, float eave, float far_m, inout vec3 n, inout vec3 colour, inout float rough) {
+	vec3 px = dFdx(place), py = dFdy(place), a = abs(n), right, up = vec3(0.0, 1.0, 0.0);
+	vec2 at, dx, dy;
+	if (a.y > 0.6) {
+		at = place.xz; dx = px.xz; dy = py.xz; right = vec3(1.0, 0.0, 0.0); up = vec3(0.0, 0.0, -1.0);
+	} else if (a.x > a.z) {
+		at = vec2(place.z, -place.y); dx = vec2(px.z, -px.y); dy = vec2(py.z, -py.y); right = vec3(0.0, 0.0, 1.0);
+	} else {
+		at = vec2(place.x, -place.y); dx = vec2(px.x, -px.y); dy = vec2(py.x, -py.y); right = vec3(1.0, 0.0, 0.0);
+	}
+	float h1 = hash_of(own, 1.0), h2 = hash_of(own, 2.0);
+	// size of a block, joint, how far each row is moved, how different the blocks are, how rough
+	vec2 size = vec2(0.25, 0.075);
+	float wide = 0.011, slide = 0.5, differ = 0.20, holes = 0.0;
+	vec3 joint = vec3(0.40, 0.38, 0.34);
+	rough = 0.88;
+	if (!brick) {
+		joint = colour * 0.30;
+		if (h2 < 0.30) { size = vec2(1.20, 0.60); wide = 0.010; differ = 0.13; rough = 0.62; }                           // gneiss
+		else if (h2 < 0.55) { size = vec2(0.96, 0.48); wide = 0.006; slide = 0.0; differ = 0.08; rough = 0.55; }          // travertine
+		else if (h2 < 0.78) { size = vec2(2.40, 1.20); wide = 0.014; slide = 0.0; differ = 0.05; rough = 0.80; holes = 1.0; }   // concrete
+		else { size = vec2(0.60, 3.00); wide = 0.012; slide = 0.0; differ = 0.035; rough = 0.42; }                        // tall plates
+	}
+	vec2 g = at / size;
+	float row = floor(g.y);
+	g.x += slide * mod(row, 2.0);
+	vec2 id = vec2(floor(g.x), row), q = fract(g), pw = abs(dx) + abs(dy);
+	vec2 d = (0.5 - abs(q - 0.5)) * size;                                      // to the nearest joints, m
+	float j = max(joint_in(d.x, wide, pw.x, size.x), joint_in(d.y, wide, pw.y, size.y));
+	float seen = 1.0 - smoothstep(0.3, 1.0, max(pw.x / size.x, pw.y / size.y));             // can single blocks be told apart
+	float tone = hash_at(id, 1.0) - 0.5, kind = hash_at(id, 2.0);
+	vec3 one = vec3(1.0 + 2.0 * differ * tone);
+	if (brick) one *= mix(vec3(1.0), kind > 0.86 ? vec3(0.62, 0.60, 0.66) : kind < 0.14 ? vec3(1.16, 1.08, 0.94) : vec3(1.0), 0.8);
+	else one *= 1.0 + 0.05 * (kind - 0.5) * vec3(1.0, 0.0, -1.0);
+	colour *= mix(vec3(1.0), one, seen);
+
+	// the grain: of gneiss in stretched clouds, of travertine in level bands with pores
+	vec2 gs = brick ? vec2(0.9, 0.9) : h2 < 0.30 ? vec2(2.4, 0.6) : h2 < 0.55 ? vec2(4.0, 0.25) : vec2(2.0, 2.0);
+	vec2 own_at = at + (brick ? vec2(0.0) : vec2(hash_at(id, 3.0), hash_at(id, 4.0)) * 7.0);
+	float grain = clamp((textureGrad(weather_tex, own_at / gs, dx / gs, dy / gs).r - 0.5) * 5.0, -1.0, 1.0);
+	colour *= 1.0 + grain * (brick ? 0.10 : h2 < 0.55 ? 0.13 : 0.06);
+	if (holes > 0.0) {
+		vec2 t = abs(abs(q - 0.5) - vec2(0.25, 0.30)) * size;
+		float r = length(t);
+		float dot_ = (1.0 - smoothstep(0.014 - 0.5 * pw.x, 0.018 + 0.5 * pw.x, r)) * (1.0 - smoothstep(0.02, 0.06, pw.x));
+		colour *= 1.0 - 0.55 * dot_;
+	}
+	float near = relief_left(far_m);
+	if (near > 0.0) {
+		vec4 s = surface_read(1, at, dx, dy);
+		n = normalize(n + (right * s.x + up * s.y) * near * (brick ? 1.0 : 0.45));
+		colour *= mix(1.0, s.w, near * 0.7);
+	}
+	// no slab hangs quite in line with the next: the sky in them jumps; and the rims are round
+	n = normalize(n + (right * (hash_at(id, 5.0) - 0.5) + up * (hash_at(id, 6.0) - 0.5)) * (brick ? 0.05 : 0.018) * seen);
+	vec2 rim = (1.0 - smoothstep(vec2(wide * 0.5), vec2(wide * 0.5 + 0.007), d)) * sign(q - 0.5);
+	n = normalize(n + (right * rim.x - up * rim.y) * 0.5 * (1.0 - smoothstep(0.004, 0.012, max(pw.x, pw.y))));
+	colour = mix(colour, joint, j * (brick ? 0.85 : 0.75));
+	rough = mix(rough, 0.95, j);
+	if (surface_on <= 0.0 || a.y > 0.6) return;
+
+	// weather: clouds, streaks, a dark foot and rim
+	float w1 = clamp((textureGrad(weather_tex, at / 24.0, dx / 24.0, dy / 24.0).r - 0.5) * 5.0, -1.0, 1.0);
+	float w3 = clamp((textureGrad(weather_tex, at / 6.0, dx / 6.0, dy / 6.0).r - 0.5) * 5.0, -1.0, 1.0);
+	float run = clamp((textureGrad(weather_tex, at / 8.0, dx / 8.0, dy / 8.0).b - 0.5) * 4.5, -1.0, 1.0);
+	float age = 0.25 + 0.65 * h1;
+	colour *= 1.0 + age * (0.13 * w1 + 0.07 * w3 + (holes > 0.0 ? 0.16 : 0.08) * run);
+	if (foot > -50.0) {
+		float damp = 1.0 - smoothstep(0.15, 0.55 + 0.4 * w3, foot);
+		colour *= 1.0 - damp * 0.30 * vec3(0.9, 1.0, 1.15);
+		colour *= 1.0 - (1.0 - smoothstep(0.0, 0.5 + 1.2 * age * clamp(0.4 + 0.8 * run, 0.0, 1.3), eave)) * 0.28 * age;
 	}
 }
 
