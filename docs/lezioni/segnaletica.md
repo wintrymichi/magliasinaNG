@@ -262,3 +262,5 @@ Third reading (2026-12-30), after a look at 139 places of the second one with th
   not on the coarse photo, not beside yellow bars.
 
 Known gaps: bicycle signs, words outside of the list, some chevrons and very worn bars, the kerb-side end of guide lines at junctions.
+- Four zones of the north (ti_m1_6, ti_m2_5, ti_m3_2, ti_m3_8) had no yellow line before `lines_orto`, so no material `mp_road_paint_yellow` either: level_check
+  stopped their swap (2026-12-31). The step now writes the material beside the white one. A step that lays a material must see to it that the level has it.
