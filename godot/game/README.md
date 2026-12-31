@@ -30,7 +30,7 @@ player's PC).
 
 | File | What it does |
 |---|---|
-| `world/slow_frames.gd` | Only with `--slow=<ms>`: the log names every longer frame and what took the time |
+| `world/slow_frames.gd` | Only with `--slow=<ms>`: the log names every longer frame and where its time went (scripts, physics, drawing, waiting), and the means every 5 s |
 | `world/black_box.gd` | What the log holds when the game stops for good: settings and driver at the start, place, speed and card memory every 10 s, and a thread of its own that says when no new picture came for 6 s. Every line goes to the disk at once (`flush_stdout_on_print`) |
 | `world/levels.gd` | The fine detail levels of far houses, roads and walls are not on the graphics card; a coarser one stands in until they are back. `tests/levels_test.tscn` drives past and looks for gaps; `--levels=all` keeps everything |
 | `--background=1` | For tests on a PC that somebody uses: the window never takes the mouse or the keyboard |
@@ -113,6 +113,9 @@ godot --headless --path godot/game --script res://tests/mesh_file_test.gd -- <pa
 godot --headless --path godot/game res://tests/sound_test.tscn -- --car=0 --out=<wav>                # records a drive, 32 s
 xvfb-run godot --path godot/game res://tests/around_test.tscn -- --packages=<f>                    # what the ambience finds
 xvfb-run godot --path godot/game res://tests/jump_test.tscn -- --packages=<f>                        # loading never hangs
+godot --headless --max-fps 60 --path godot/game res://tests/grass_leap_test.tscn -- --packages=<f> --spawn=magliaso_paese --metres=1300   # away and back again, no script error
+godot --headless --max-fps 100 --path godot/game --script res://tests/frame_cost.gd -- --packages=<f> --spawn=lugano_lungolago   # which script takes how long while driving
+godot --headless --max-fps 60 --path godot/game res://tests/fast_test.tscn -- --packages=<f> --carry=1 --least=16   # the map in time at 400 km/h
 godot --headless --fixed-fps 60 --path godot/game res://tests/far_test.tscn -- --packages=<f>        # no holes in the far view
 xvfb-run godot --path godot/game res://tests/flicker.tscn -- --packages=<f> --step=0.002                # pixels that flicker; --order
 godot --headless --path godot/game res://tests/holes_test.tscn -- --packages=<f>                     # collision of tiles with holes
@@ -128,6 +131,8 @@ xvfb-run godot --path godot/game res://tests/start_test.tscn -- --packages=<f> -
 xvfb-run godot --path godot/game res://tests/shots.tscn -- --packages=<f> --spawn=magliaso --tag=x   # pictures
 xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=magliaso "--list=day;hour=20.7/evening;hour=23/night"
 godot --headless --fixed-fps 120 --path godot/game res://tests/race_test.tscn -- --packages=<f> --race=105 --times=<empty folder> --runs=2 --recover=1   # a car drives a race
+xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=carabietta --place=27,5,297.65,532.6,-75.1,164 --list="a/cam=297.29,532.95,-65.86,-14,1,65"   # any place: tile, position, yaw
+xvfb-run godot --path godot/game res://tests/sky.tscn -- "--list=weather=1/cam=0,18,75;hour=20.5"     # the sky alone, no map
 xvfb-run godot --path godot/game --fixed-fps 30 res://tests/race_look.tscn -- --packages=<f> --race=101 --times=<folder> --menu=1 --at=280,1650      # its pictures
 godot --headless --path godot/game --script res://tests/traffic_sim_test.gd -- --at=-690,-2700 --hour=17.5 --amount=3 --seconds=120   # the traffic alone: cost, overlaps, customs
 godot --headless --fixed-fps 60 --path godot/game res://tests/traffic_test.tscn -- --packages=<f> --hit=1   # in the game, with two hits; xvfb-run and --out=<folder>: pictures

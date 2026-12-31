@@ -62,6 +62,7 @@ var budget_ms := ADD_BUDGET_MS
 var took: Array[int] = [0, 0, 0, 0]     ## us of the last frame: tiles, far view, starting jobs, adding (SlowFrames)
 var _loaders := int(Game.option("loaders", "0"))      # tests: at most so many pieces read and sent to the card side by side
 var _meshes_left := MESHES_A_FRAME
+var _look_again := false                 # the far view has changed: tiles that waited for it may go
 var gentle := false                      ## load_now takes no more of a frame than driving: a video plays
 var _near_all := 0                       # pieces load_now waits for
 var _near_m := 0.0
@@ -370,8 +371,11 @@ func _process(_dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_update_tiles()
 	var t1 := Time.get_ticks_usec()
-	if index.far.update(WorldOrigin.tile_at(focus), loaded):
+	if _look_again:                         # in the picture after: both take some milliseconds
+		_look_again = false
 		_refresh_tiles()
+	elif index.far.update(WorldOrigin.tile_at(focus), loaded):
+		_look_again = true
 	var t2 := Time.get_ticks_usec()
 	_start_jobs()
 	var t3 := Time.get_ticks_usec()
@@ -651,6 +655,7 @@ static func _near(jobs: Array, dist: float) -> bool:
 ## Forgets everything; what the workers still make is thrown away when it comes.
 func clear() -> void:
 	_run += 1
+	_look_again = false
 	if _tiles_task >= 0:
 		Pool.wait(_tiles_task)
 		_tiles_task = -1
@@ -768,6 +773,7 @@ func _cell_node(data: PackedByteArray) -> Node3D:
 			cs.shape = s
 			var b := StaticBody3D.new()
 			b.set_meta("ground", g)
+			b.set_meta("box", Destruction.box_of(faces))      # it takes a while, and this is a worker
 			b.add_child(cs)
 			root.add_child(b)
 	return root

@@ -21,6 +21,7 @@ var own_clutch := false:       ## the driver has a clutch pedal: gears need it, 
 		own_clutch = on
 var clutch := 0.0              ## the pedal, 1 is down
 var open := false              ## the handbrake opens the clutch, as in a rally car
+var slipping := false          ## pulling away with the pedal: the clutch takes what the engine gives, not more
 var stalled := false
 var starting := 0.0            ## seconds left of the starter
 var refused := ""              ## why the last asked shift did not happen, for the player
@@ -176,6 +177,8 @@ func step(dt: float, shaft: float, give: float) -> float:
 			bite = smoothstep(spec.idle * (0.95 + throttle * 0.9), spec.idle * (1.9 + throttle * 2.2), rpm)
 		if own_clutch:
 			bite = 1.0 - smoothstep(0.15, 0.75, clutch)
+			if slipping:
+				bite = minf(bite, maxf(t + (rpm - spec.idle * (1.4 + 1.9 * throttle)) * 0.2, 0.0) / spec.clutch_nm)
 		if open:
 			bite = 0.0
 		var both := 1.0 / (dt * (1.0 / spec.engine_inertia + k * k * give))

@@ -196,7 +196,7 @@ func _ready() -> void:
 	await _shot("pole", Vector3(3.8, 2.0, -5.8))
 	await _shot("pole_rear", Vector3(1.6, 1.4, 4.6))
 
-	await _go(Vector3(9.0, 0, 0))
+	await _go(Vector3(10.5, 0, 0))
 	_solid(post, Vector3(4.0, 2.5, 0.1))
 	await _steps(140)
 	_ok("sideways into a pole", damage.cage.at(Vector3(0.88, 0.6, 0.1)).x < -0.1, damage.cage.at(Vector3(0.88, 0.6, 0.1)))

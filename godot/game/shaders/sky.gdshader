@@ -21,7 +21,7 @@ uniform int air_steps = 12;
 uniform sampler3D cloud_shape : filter_linear, repeat_enable;     // R: billows
 uniform sampler3D cloud_detail : filter_linear, repeat_enable;    // R: small billows
 uniform sampler2D cloud_map : filter_linear, repeat_enable;       // R: where the clouds are
-uniform sampler2D cirrus_map : filter_linear_mipmap, repeat_enable;      // R: threads of ice, G: flakes
+uniform sampler2D cirrus_map : filter_linear_mipmap, repeat_enable;      // R: where, G: threads, long in x
 uniform float cirrus = 0.0;                  // how much ice cloud high above the others
 
 const float R = 6371000.0;
@@ -158,26 +158,25 @@ vec4 clouds(vec3 d, float dither, int steps, vec3 behind, vec3 around) {
 		T *= 1.0 - a;
 		if (T < 0.02) { T = 0.0; break; }
 	}
-	vec3 c = cloud_light * cloud_light_power * sun + around * amb;
+	// lit clouds are the whitest things of a clear day, two to three times brighter than the blue around them; not the haze before them
+	vec3 c = (cloud_light * cloud_light_power * sun + around * amb) * mix(1.0, 2.9, clear);
 	// the haze between here and the cloud
 	return vec4(mix(behind * (1.0 - T), c, exp(-t0 / 26000.0)) * far, mix(1.0, T, far));
 }
 
-/// Threads of ice high up: a pattern pulled long by the wind, one layer, four looks into a picture.
+/// Threads of ice high up: a pattern pulled long by the wind, one layer, three looks into a picture.
 /// All factors of p are whole numbers, so that the pattern closes where the clouds' place is wrapped.
 vec4 ice(vec3 d, vec3 behind, vec3 around) {
 	if (d.y < 0.03 || cirrus <= 0.0) return vec4(0.0, 0.0, 0.0, 1.0);
 	float t = reach(ICE - min(sky_clouds.y, ICE - 100.0), d.y);
 	vec2 p = (sky_clouds.xz + d.xz * t) / PATTERN;
 	float lod = max(log2(t / 14000.0), 0.0);
-	vec2 wide = vec2(textureLod(cirrus_map, p.yx, 3.0).r, textureLod(cirrus_map, p.yx + 0.5, 3.0).r);
-	float bend = 0.13 * sin(TAU * (p.x + p.y)) + 0.04 * sin(TAU * (2.0 * p.x - p.y) + 1.0);
-	vec2 q = vec2(p.x + p.y, (p.y - p.x) * 5.0 + bend * 2.0);
-	float thread = textureLod(cirrus_map, q, lod + 1.0).r * 0.6 + textureLod(cirrus_map, q * vec2(1.0, 3.0) + 0.37, lod + 1.3).r * 0.4;
-	float there = smoothstep(0.80 - 0.50 * cirrus, 1.10 - 0.50 * cirrus, wide.r + 0.35 * (thread - 0.5));
-	float a = there * (smoothstep(0.36, 0.78, thread) * 0.80 + 0.12);
-	float flakes = textureLod(cirrus_map, p * 7.0, lod + 1.0).g;
-	a = max(a, smoothstep(0.55, 0.85, flakes) * smoothstep(0.55, 0.75, wide.g) * 0.4 * cirrus);
+	float wide = textureLod(cirrus_map, p.yx, 3.0).r;
+	float bend = 0.035 * sin(TAU * (p.x + p.y)) + 0.015 * sin(TAU * (2.0 * p.x - p.y) + 1.0);
+	vec2 q = vec2(p.x + p.y, (p.y - p.x) * 2.0 + bend * 2.0);
+	float thread = textureLod(cirrus_map, q, lod + 0.5).g * 0.65 + textureLod(cirrus_map, q * vec2(1.0, 3.0) + 0.37, lod + 1.0).g * 0.35;
+	float there = smoothstep(0.62 - 0.45 * cirrus, 1.15 - 0.45 * cirrus, wide + 0.25 * (thread - 0.5));
+	float a = there * (smoothstep(0.20, 0.95, thread) * 0.48 + 0.08);
 	a *= smoothstep(0.03, 0.16, d.y);
 	float mu = dot(d, cloud_light_dir);
 	vec3 c = cloud_light * cloud_light_power * (0.17 + 0.35 * hg(mu, 0.7)) + around * 0.75;
@@ -203,8 +202,6 @@ void sky() {
 		vec3 around = mix(mix(near, up, 0.6), vec3(dot(near + up, vec3(0.11, 0.30, 0.09))), mix(0.55, 0.85, closed)) * mix(1.15, 2.1, closed);
 		float dither = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 		vec4 c = clouds(EYEDIR, AT_CUBEMAP_PASS ? 0.5 : dither, AT_CUBEMAP_PASS ? 8 : cloud_steps, near, around);
-		// lit clouds are the whitest things of a clear day, two to three times brighter than the blue around them
-		c.rgb *= mix(1.0, 2.9, clear);
 		if (c.a > 0.01) {
 			vec4 high = ice(EYEDIR, near, around);
 			c = vec4(c.rgb + high.rgb * c.a, c.a * high.a);
