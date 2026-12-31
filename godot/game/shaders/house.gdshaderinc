@@ -110,15 +110,20 @@ void wall_add(bool base, int years, vec3 place, vec3 own, float foot, float eave
 	// the north side stays damp and greens
 	colour = mix(colour, colour * vec3(0.74, 0.79, 0.64), shade * smoothstep(0.05, 0.8, 0.8 * w1 + 0.5 * w2 + 0.5 * (age - 0.4)) * (0.10 + 0.50 * age));
 
-	// pieces mended: cement that nobody painted, or paint that is not quite the same. Trowelled edges, not a ruler's
-	vec2 g = (at + 0.10 * vec2(w3, w2)) / vec2(4.8, 3.2), id = floor(g), q = fract(g);
+	// pieces mended: cement that nobody painted, or paint that is not quite the same. Half a metre to one and a half, by hand
+	vec2 g = at / vec2(4.8, 3.2), id = floor(g);
 	if (hash_at(id, 1.0) < 0.42 * smoothstep(0.25, 0.9, age)) {
-		vec2 lo = vec2(hash_at(id, 2.0), hash_at(id, 3.0)) * 0.42 + 0.04, hi = 0.96 - vec2(hash_at(id, 4.0), hash_at(id, 5.0)) * 0.42;
-		vec2 fine = vec2(0.02) + (abs(dx) + abs(dy)) / vec2(4.8, 3.2);
-		vec2 e = smoothstep(lo, lo + fine, q) * (1.0 - smoothstep(hi - fine, hi, q));
+		vec2 half_m = vec2(0.22 + 0.50 * hash_at(id, 4.0), 0.18 + 0.42 * hash_at(id, 5.0));
+		vec2 mid = vec2(1.0 + 2.8 * hash_at(id, 2.0), 0.9 + 1.4 * hash_at(id, 3.0));
+		vec2 off = fract(g) * vec2(4.8, 3.2) - mid;
+		off.x += off.y * 0.5 * (hash_at(id, 7.0) - 0.5);                              // never square
+		float ragged = clamp((textureGrad(weather_tex, at / 0.75, dx / 0.75, dy / 0.75).r - 0.5) * 5.0, -1.0, 1.0);
+		vec2 o = abs(off) - half_m + 0.22;
+		float rim = length(max(o, vec2(0.0))) + min(max(o.x, o.y), 0.0) - 0.22 + 0.13 * w3 + 0.07 * ragged;      // m, 0 at the edge
+		float soft_m = 0.03 + length(abs(dx) + abs(dy));
 		float h = hash_at(id, 6.0);
-		vec3 other = h < 0.45 ? mix(colour, vec3(0.44, 0.43, 0.40) * (0.9 + 0.2 * h1), 0.62) : colour * (h < 0.75 ? 1.12 : 0.88);
-		colour = mix(colour, other, e.x * e.y);
+		vec3 other = h < 0.45 ? mix(colour, vec3(0.44, 0.43, 0.40) * (0.9 + 0.2 * h1), 0.45) : colour * (h < 0.75 ? 1.10 : 0.90);
+		colour = mix(colour, other, 1.0 - smoothstep(-soft_m, soft_m, rim));
 	}
 	if (foot < -50.0) return;
 
@@ -135,9 +140,10 @@ void wall_add(bool base, int years, vec3 place, vec3 own, float foot, float eave
 		float under = 1.0 - smoothstep(0.0, tongue, eave);
 		colour *= 1.0 - under * (0.10 + 0.30 * age) * vec3(0.92, 1.0, 1.08);
 	}
-	// where the plaster of an old house has come off, the wall of field stones shows: low down and at a few places higher up
+	// where the plaster of an old house has come off, the wall of field stones shows, low down: higher up the spots were so small
+	// that from across the street only their dark rim was seen, like black leaves
 	if (years >= 3 ? years == 4 : age > 0.62) {
-		float fall = 0.65 * w1 + 0.80 * w2 + 0.16 * w3 + 0.85 * (1.0 - smoothstep(0.2, 2.2, foot)) - 0.25 * step(0.0, eave) * (1.0 - smoothstep(0.0, 1.0, eave));
+		float fall = 0.65 * w1 + 0.80 * w2 + 0.16 * w3 + 0.85 * (1.0 - smoothstep(0.2, 2.2, foot)) - 1.5 * smoothstep(1.4, 2.2, foot) - 0.25 * step(0.0, eave) * (1.0 - smoothstep(0.0, 1.0, eave));
 		float edge = 1.10 - 0.25 * (age - 0.7);
 		float wide = 0.05 + 0.25 * length(abs(dx) + abs(dy));
 		float gone = smoothstep(edge, edge + wide, fall);
@@ -271,21 +277,41 @@ void house_add(int kind, vec2 uv, vec3 own, vec3 place, vec3 t, vec3 b, float fa
 	rough = mix(rough, 0.97, moss);
 }
 
-// Windows, shutters, doors. The atlas has a depth: near by the eye sees past the reveal onto the pane, and through the pane to the
-// curtain. `v`: from the eye to the pixel, in the axes t, b, n of the quad (n towards the eye); `start`: the depth
-// at which the look begins, what stands farther out is flat
+// Windows, shutters, doors. The atlas has a depth: near by the eye sees past the reveal onto the bars and panes.
+// `v`: from the eye to the pixel, in the axes t, b, n of the quad (n towards the eye); `start`: the depth at which the look
+// begins, what stands farther out is flat.
+// Bar or pane is decided at the depth of the glass, and curtain and room stay where the pane is: the picture does not hold what is
+// behind the bars, and a search beyond the pane ended between bar and curtain, so that the glass looked smashed.
+const float GLASS = 0.42;               // every casement of the two atlases ends there
+bool is_pane(vec4 relief) {
+	return relief.b < 0.10;
+}
+
 vec2 opening_uv(sampler2D relief, vec2 size_m, float start, vec2 uv, vec3 v, float far_m, vec2 dx, vec2 dy) {
 	float k = 1.0 - smoothstep(18.0, 30.0, far_m);
 	if (k <= 0.0 || v.z > -0.05) return uv;
 	vec2 slide = v.xy / -v.z * vec2(1.0, -1.0) * DEPTH_M / size_m * k;           // for a depth of 1
-	const int N = 10;
-	float at = start, step_d = (1.0 - start) / float(N), before = 0.0;
-	vec2 p = uv;
+	vec2 glass = uv + slide * (GLASS - start), p = uv;
+	const int N = 8;
+	if (is_pane(textureGrad(relief, glass, dx, dy))) {
+		// a reveal or a bar that stands in front of the pane there
+		for (int i = 0; i < 3; i++) {
+			float at = mix(start, GLASS, float(i) / 3.0);
+			vec2 q = uv + slide * (at - start);
+			vec4 t = textureGrad(relief, q, dx, dy);
+			if (!is_pane(t) && t.a <= at) return q;
+		}
+		return glass;
+	}
+	float step_d = (1.0 - start) / float(N), at = start, before = 0.0;
 	for (int i = 0; i < N; i++) {
-		float d = max(start, textureGrad(relief, p, dx, dy).a);
+		vec4 t = textureGrad(relief, p, dx, dy);
+		if (is_pane(t)) return glass;                                           // the side of a bar
+		float d = max(start, t.a);
 		if (d <= at) {
 			float over = at - d, under = max(before, 1e-4);
-			return p - slide * step_d * (over / (over + under)) * step(1.0, float(i));
+			p -= slide * step_d * (over / (over + under)) * step(1.0, float(i));
+			return is_pane(textureGrad(relief, p, dx, dy)) ? glass : p;
 		}
 		before = d - at;
 		at += step_d;
