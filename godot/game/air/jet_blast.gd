@@ -22,7 +22,7 @@ func _ready() -> void:
 	_bits.emitting = false
 	_bits.explosiveness = 1.0
 	var box := PrismMesh.new()
-	box.size = Vector3(0.5, 0.35, 0.05)
+	box.size = Vector3(0.45, 0.2, 0.05)
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color(0.10, 0.10, 0.11)
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -36,9 +36,11 @@ func _ready() -> void:
 	_bits.initial_velocity_max = 34.0
 	_bits.angular_velocity_min = -500.0
 	_bits.angular_velocity_max = 500.0
+	_bits.angle_min = -180.0
+	_bits.angle_max = 180.0
 	_bits.particle_flag_rotate_y = true
-	_bits.scale_amount_min = 0.4
-	_bits.scale_amount_max = 1.8
+	_bits.scale_amount_min = 0.25
+	_bits.scale_amount_max = 1.1
 	add_child(_bits)
 	_light.omni_range = 140.0
 	_light.light_color = Color(1.0, 0.6, 0.3)
