@@ -663,6 +663,10 @@
   times longer than wide when it is made (not in the shader, where the skewed look-up showed as dots), over wide regions, no flakes.
 - A white glare at the horizon: the brighter clouds were multiplied after the haze in front of them was mixed in. Light the cloud
   first, then mix the haze.
+- Dusk after the dark asphalt: build 23 had the road and the shaded side nearly black at sunset, though the exposure there had been
+  raised by a quarter. The road reflects almost three times less than before, and under a low sun only the sky lights it. More exposure
+  only bleaches the sky; `DUSK_LIFT` gives light to the shade itself (ambient colour, no cost). `sky.tscn` now has a wall that hides
+  the low sun: road in its shadow 29 before and 54 now at 20:42, 23 and 41 at 21:36; 16:30 the same, 23:30 16 and 19.
 - `sky.gd` first saved its weather among the player's settings, and the next picture of a place came without clouds: `set_option(.., false)`.
 - `tests/sky.tscn` shows the sky alone in 15 s; the same change judged in a town takes 5 minutes.
 - `look.gd` at a heavy place ran out of time: after the loading screen the 3D view is drawn again, 3 s a frame without a card, 100 frames of
