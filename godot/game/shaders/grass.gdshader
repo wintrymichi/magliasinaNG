@@ -102,6 +102,7 @@ void vertex() {
 		vec2 bend = vec2(sin(t * 131.0 + root.x * 0.55 + CUSTOM0.w * 3.0), cos(t * 113.0 + root.z * 0.6 + CUSTOM0.w * 2.0) * 0.6) + vec2(0.9, 0.3) * gust;
 		v.xz += bend * CUSTOM1.w * CUSTOM1.w * 0.11 * high * (0.35 + 0.65 * gust);
 		VERTEX = vec3(foot.x - at.x + v.x, h + v.y, at.y - foot.y - v.z);
+		if (high < 0.012 || wide < 0.05) VERTEX = vec3(0.0, -1e4, 0.0);    // too small to be seen: such a sliver gave a broken number with MSAA
 
 		// the colour of the ground below, so that nothing is seen where the grass ends
 		vec2 uv = vec2(foot.x, 384.0 - foot.y) / 384.0;
@@ -130,11 +131,15 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = tone;
-	NORMAL = normalize(lit);
+	// what lies between the corners of a very thin blade can run out of all bounds: then a plain green
+	bool sound = up > -0.5 && up < 1.5 && dot(lit, lit) > 0.05 && dot(lit, lit) < 2.0 && dot(tone, tone) < 3.0;
+	vec3 colour = sound ? max(tone, vec3(0.0)) : vec3(0.05, 0.08, 0.02);
+	float high = sound ? clamp(up, 0.0, 1.0) : 0.5;
+	ALBEDO = colour;
+	NORMAL = sound ? normalize(lit) : normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.2;
-	BACKLIGHT = tone * vec3(0.55, 0.60, 0.25) * up;
-	AO = mix(0.45, 1.0, clamp(up * 1.6, 0.0, 1.0)) * texture(rt_ao, SCREEN_UV).r;
+	BACKLIGHT = colour * vec3(0.55, 0.60, 0.25) * high;
+	AO = mix(0.45, 1.0, clamp(high * 1.6, 0.0, 1.0)) * texture(rt_ao, SCREEN_UV).r;
 	AO_LIGHT_AFFECT = 0.25;
 }
