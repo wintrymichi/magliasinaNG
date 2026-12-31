@@ -39,19 +39,20 @@ func _process(_dt: float) -> void:
 		return
 	_drawn += 1
 	for n: Node3D in _things:
-		n.global_position = cam.global_position - cam.global_basis.z * 3.0
+		# particles do not take the scale of their node, dust would hang before the road as a brown pane: so far off, under the ground
+		n.global_position = cam.global_position - cam.global_basis.z * (300.0 if n is GPUParticles3D else 3.0) + (Vector3.DOWN * 80.0 if n is GPUParticles3D else Vector3.ZERO)
 	if _drawn > PICTURES:
 		for n: Node3D in _things:
 			n.queue_free()
 		_things.clear()
 
 
-## A vehicle of the traffic, its points of light, a traffic light.
+## A vehicle of the traffic (one with see-through glass), its points of light, a traffic light.
 static func traffic() -> Array:
 	var out := []
 	if TrafficModels.meshes.is_empty():
 		return out
-	for mesh: Mesh in [TrafficModels.meshes[0][0], TrafficModels.halo, TrafficModels.signal_head]:
+	for mesh: Mesh in [TrafficModels.meshes[1][0], TrafficModels.halo, TrafficModels.signal_head]:
 		var m := MultiMesh.new()
 		m.transform_format = MultiMesh.TRANSFORM_3D
 		m.use_colors = true

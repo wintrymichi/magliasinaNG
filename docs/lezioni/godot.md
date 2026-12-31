@@ -323,6 +323,24 @@
 - `--fixed-fps` in a test runs faster than the clock, so `stats.late` counts steps there that are in time in the game.
 - Pictures with the map take 1 to 4 minutes with the software renderer: nothing else beside it, `RenderingServer.render_loop_enabled = false`
   until the picture. Two at the same time passed the time limit and gave nothing.
+- Cars drove into each other at junctions (124 pairs in 150 s at Lugano). Causes: two ways that leave the same lane do not count as a
+  conflict, so nobody looked at the tail of a car that turned off; a short lane between two junctions let a car stop inside the one behind
+  it; ways of neighbouring junctions that cross are not in the file at all. `TrafficSim._guard` now looks at the real places of the next
+  1.4 s within 700 m of the player. Who has waited 5 to 10 s goes on, or two cars wait for each other for ever.
+  Left: 0 to 46 pairs in 500 s at the greatest amount, most in Lugano. `traffic_sim_test.gd` counts them and says why.
+- "Normal" and "rush hour" looked alike in the afternoon, for both were near the limit of cars. The limit, share and queues are now set for each amount
+  (`LIMITS` .. `DENSE` in `traffic_sim.gd`): 85 against 448 cars at Magliaso at 16:30.
+- `tests/traffic_test.gd --hit=1` picks a car that stands, in dense traffic each time another scene: one failed check of the soft hit
+  in five runs is the scene (a third car pushed), not the code. Run it again with another `--seconds`.
+- Cars that pull out to pass the player's standing car were held by `_guard`, which saw that car in their way: it leaves out what they pass.
+  On the busiest roads few get a gap to pass, before as now.
+- `--script` tests compile without autoloads, and a class that names one fails even through another class.
+- Before writing a remedy for something the game thread was told of, fetch its branch: the preparing of the first vehicle was written
+  twice the same night (`DrawAhead` stayed).
+- Vehicles from Blender: triangles in a .glb run the other way round than in Godot's arrays (`make_traffic.py` turns them). The number of the plate goes
+  in the same number as the lamps (times 8), a float holds 24 bits. The glass is a second surface with its own shader, both with
+  `traffic_move.gdshaderinc`, or the glass stays behind when the car moves.
+
 ## The game stops for ever while loading (31.12.2026)
 - `jump_test` froze in 5 of 5 runs after the new trees, and on the PC 6 of 9 starts did, with three copies at once. The tests of the
   merge had passed: jump_test had run just before it, not after. Run it after every merge that touches loading.
@@ -383,3 +401,5 @@
   need no new program of the card. What does: the first vehicle, the first dust and pieces of a house, the car's first splinters.
 - `DrawAhead` draws them tiny in the first pictures of the world. `tests/draw_ahead_test.tscn` with empty caches, software renderer:
   first vehicle 4,825 to 20 ms, first pieces and dust 4,689 to 42 ms. A new kind of thing that appears only in play belongs in it.
+- Particles do not take the scale of their node: the dust drawn ahead hung before the road as two brown panes in the first pictures after the
+  loading page. Behind the camera they are not drawn at all (the next first dust: 1,373 ms), so they are now 300 m off, under the ground (39 ms).

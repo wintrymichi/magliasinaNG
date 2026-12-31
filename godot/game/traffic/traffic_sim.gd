@@ -870,7 +870,7 @@ func _in_the_way(c: TrafficAgent, grid: Dictionary) -> bool:
 	for x in range(-1, 2):
 		for z in range(-1, 2):
 			for o: TrafficAgent in grid.get(k + Vector2i(x, z), []):
-				if o == c:
+				if o == c or o.body and c.around > 0.0:       # it passes that one, see _drive
 					continue
 				var d := o.p1 - c.p1
 				var m := (c.long + o.long) / 2.0 + (maxf(c.v, 1.5) + o.v) * SOON[-1] + 0.5
