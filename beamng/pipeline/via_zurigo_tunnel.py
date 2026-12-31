@@ -4,7 +4,8 @@ vaulted tube of 1970 stone and concrete: grey ashlar portals, on the town's side
 stained vault with one row of twin lamps at the crown and white tiles along both kerbs.
 
 The carriageway, the pavements, the paint and the lights of "tunnels" stay; its walls, ceiling, panels, lamps and concrete portals go. The height of the
-floor is read from its asphalt, so that a rebuilt tube still fits. The earth, the holes in it and the stone walls beside the mouths are not touched."""
+floor is read from its asphalt, so that a rebuilt tube still fits. Of the stone walls beside the mouths
+go the faces that reach into the tube; squares of the ground in it are opened."""
 import json
 import os
 import sys
@@ -69,6 +70,9 @@ class Tubo:
         self.portal(A, WEST, 1, 335.6)
         for a, b in LIDS:
             self.lid(self.m, a, b)
+        for a, b in ((EAST - 0.2, 1.5), (LENGTH - 1.5, WEST + 0.2)):  # under the joints of the tube's road with the street's: the sky was seen through them
+            w = HALF + 0.3
+            self.m.face(BETON, *((u, v, self.z(u) - 0.15) for u, v in ((a, -w), (b, -w), (b, w), (a, w))), (0.0, 0.0, 1.0), hue(BETON, (66, 66, 68)), 4.0)
 
     # ------------------------------------------------------------------ inside
     def vault(self, m, d):
@@ -293,6 +297,24 @@ def banks(C):
     return in_tube(np.einsum("kc,ncd->nkd", B, C)).any(1)
 
 
+def clear_walls(root):
+    """Drops the faces of the level's walls that reach into the tube (the survey's wall beside the east mouth ran 2 m into it as three strips). -> how many"""
+    f, n = os.path.join(root, "levels", LEVEL_NAME, "main", "MissionGroup", "walls", "items.level.json"), 0
+    lines = open(f, encoding="utf-8").read().splitlines() if os.path.exists(f) else []
+    for o in (json.loads(ln) for ln in lines if ln.strip()):
+        p, pos = os.path.join(root, o.get("shapeName", "").lstrip("/")), np.asarray(o.get("position", (0, 0, 0)), float)
+        if not p.endswith(".dae") or not os.path.exists(p) or np.hypot(*(pos[:2] - O)) > 400:
+            continue
+        with open(p, encoding="utf-8") as h:
+            t, q, _ = dr.rewrite_dae(h.read(), pos, banks, corners=True)
+        if q:
+            with open(p + ".tmp", "w", encoding="utf-8") as h:
+                h.write(t)
+            os.replace(p + ".tmp", p)
+            n += q
+    return n
+
+
 def open_ground(ter):
     """Opens the squares of the ground that stand in the vault behind the two portals (its box had other mouths). Returns how many."""
     k = np.arange(0.0, 1.01, 0.125)
@@ -367,6 +389,7 @@ def via_zurigo_tunnel_step(root, report=None):
     with open(path + ".tmp", "w", encoding="utf-8") as f:
         f.write(r[0])
     os.replace(path + ".tmp", path)
+    print(f"{GROUP}: {clear_walls(root)} faces of the level's walls taken out of the tube", flush=True)
     ter = tunnels.Terrain(os.path.join(root, "levels", LEVEL_NAME))
     n = open_ground(ter)
     if n:

@@ -3972,6 +3972,7 @@ michi: "poter trasportarti dove vuoi, non solo nei landmark". A click on the bar
 - `rezip.py` puts back only what a step changed: Lua that is newer than the stable zip does not come along by itself. "Package the Malcantone" in
   swap_buildings.yml copies the four files of the traffic (the only ones of `beamng/mod/lua` and `scripts` that differ from v3.7). New Lua of the mod: add it there.
 - "[all base]" reads the small files of every zone: a zone built again in the meantime changes the base a little (two parking spots) before its slices are made.
+
 ## Via Zurigo at Lugano and its tunnel by hand (`via_zurigo*.py`, 2026-12-30; renders and measures, not seen in the game)
 
 82 houses, the street's things and the road tunnel under the station in ti_1_0. On a finished zone: `swap_buildings.py ROOT --steps via_zurigo via_zurigo_tunnel`,
@@ -3989,6 +3990,9 @@ about 3 min (before `citta`). Photos: docs/via_zurigo_foto.md.
      (`rewrite_dae(..., corners=True)`).
   2. squares of the ground behind the mouths that were outside the box but inside the vault: `open_ground` makes them holes, `lid` closes the top above them.
   3. a green post in the carriageway that was not there: perf_view drew the skirt of a terrain block along a hole. Mended in perf_view.
+- On the zone built again (31.12, floor 324.75 instead of 323.53 at the east mouth) the step read the new floor by itself. New there: three strips of the survey's wall
+  beside the mouth stood 2 m into the opening (`clear_walls` takes them out) and the sky showed through a joint of a few cm between the tube's road and the street's
+  (a dark plate 15 cm under it). A step tried on the old zone only is not tried: look at the mouths again on every new build.
 - Mistakes on the way: (1) a cornice at the height of the gable's top hung in the air at the eaves (church, 96): take the roof's height at the corner. (2) Corner stones over a
   lower wing stood free (35): only where the wall is. (3) The survey's own tower inside the new one (89): cut the roof triangles above the eaves. (4) Renders taken
   while the swap still ran showed a level without roads: wait for "level changed" in the log. (5) Two names cut off at the edge of their picture ("HOTEL
