@@ -6,6 +6,7 @@ render_mode cull_disabled, specular_schlick_ggx;
 
 global uniform sampler2D wave_normals : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform vec4 day_light : source_color;                // of the sun and the sky on level ground; a: strength
+#include "res://shaders/fade.gdshaderinc"
 global uniform float wave_clock;             // seconds, starts again every 384 s
 
 uniform sampler2D screen : hint_screen_texture, filter_linear, repeat_disable;
@@ -32,6 +33,7 @@ vec2 slope(vec2 uv) {
 }
 
 void fragment() {
+	if (fade_grain(FRAGCOORD.xy) < tile_fade(at.xz - INV_VIEW_MATRIX[3].xz, view_m)) discard;
 	// whole numbers of repeats in 384 m and of repeats in 384 s
 	vec2 p = at.xz / 384.0;
 	float t = wave_clock / 384.0;

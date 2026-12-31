@@ -47,12 +47,15 @@ func _ray(a: Vector3, b: Vector3, mask := 1) -> Dictionary:
 func _find(what: String, nth: int) -> Dictionary:
 	var list := []
 	var home := g.car.global_position
-	for i in 200:
+	# by the clock: without a display 200 frames are over before the workers have read anything
+	var t0 := Time.get_ticks_msec()
+	var idle := 0
+	while idle < 20 and Time.get_ticks_msec() - t0 < 40000:
 		g.destruction._watch()
 		g.destruction._prepare()
 		await get_tree().physics_frame
-		if i > 20 and g.destruction._tasks.is_empty():
-			break
+		idle = idle + 1 if g.destruction._tasks.is_empty() and g.world._queue.is_empty() else 0
+	print("waited %d ms for the meshes near the car" % (Time.get_ticks_msec() - t0))
 	if what in ["house", "inner", "wall"]:
 		for t: Node3D in g.destruction._holders:
 			for h: MeshCut.Holder in g.destruction._holders[t]:

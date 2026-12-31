@@ -290,3 +290,9 @@
 - One start in Lugano opens pack files 24,302 times at 21,523 places. On a hard disk that is minutes of seeking, so
   `world/read_ahead.gd` reads the near packs in one go, with low priority, while there is RAM. It waits until the first
   thing is loaded: before that it does not know where the car is and read the wrong zone.
+
+## Tests that fail for reasons of their own (31.12.2026)
+- `destruction_test` said "nothing to hit: house" after the new trees were merged. It waited 200 frames for the meshes near the car;
+  without a display those are over in a moment while 947 files still wait. It now waits by the clock (about 11 s here).
+- `race_test` needs an empty `--times` folder: with the times of an earlier run it says "FAIL the time is kept".
+- A big oak stops a car at 70 km/h, as it should: that case is tested with `--holds=1`. Rails near Mezzovico, not Magliaso.

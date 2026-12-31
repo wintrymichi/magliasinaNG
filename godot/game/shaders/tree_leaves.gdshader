@@ -1,0 +1,65 @@
+shader_type spatial;
+render_mode cull_disabled, alpha_to_coverage;
+#include "res://shaders/tree.gdshaderinc"
+
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_disable;
+uniform float through = 0.75;          // light that comes through the leaves
+uniform int bake = 0;                  // 1: colour, 2: normal and shade, for the flat pictures (tools/build_trees.gd)
+
+varying vec3 soft;
+varying vec3 across;
+varying vec3 own;
+
+void vertex() {
+	vec3 root = MODEL_MATRIX[3].xyz;
+	float d = distance(root, MAIN_CAM_INV_VIEW_MATRIX[3].xyz) / detail;
+	seed = INSTANCE_CUSTOM.x;
+	fade = 1.0;
+	if (bake == 0) {
+		fade = 1.0 - smoothstep(mix(FADE_FROM, FADE_TO, 0.4), FADE_TO, d);      // the flat picture is nearly there by then
+		float keep = keep_at(d);
+		float k = smoothstep(CUSTOM0.w - 0.07, CUSTOM0.w, keep) * pow(keep, -0.40);
+		if (d < INSTANCE_CUSTOM.y || d >= INSTANCE_CUSTOM.z) k = 0.0;
+		VERTEX = mix(CUSTOM0.xyz, VERTEX, k);
+		vec3 at = root + CUSTOM0.xyz;
+		float size = length(MODEL_MATRIX[1].xyz);
+		vec3 s = sway(root, clamp(CUSTOM0.y / 25.0, 0.0, 1.0), CUSTOM0.y * size + 5.0) * 2.0;
+		float t = wave_clock * 0.0163624617;
+		s += vec3(sin(t * 173.0 + at.x * 2.1 + CUSTOM0.w * 40.0), sin(t * 211.0 + at.z * 1.7 + CUSTOM0.w * 60.0), sin(t * 149.0 + at.y * 2.3)) * 0.022 * COLOR.g;
+		VERTEX += s * mat3(MODEL_MATRIX) / (size * size);
+	}
+	own = NORMAL;
+	soft = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	across = normalize((MODELVIEW_MATRIX * vec4(TANGENT, 0.0)).xyz);
+}
+
+void fragment() {
+	vec4 c = texture(albedo_tex, UV);
+	if (fade < 1.0 && fade <= grain(FRAGCOORD.xy)) discard;
+	vec3 col = c.rgb * (bake > 0 ? vec3(1.0) : tree_tint(seed));
+	ALBEDO = col * LEAF_LIFT * mix(0.74, 1.0, COLOR.r);
+	ALPHA = c.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.45;
+	ALPHA_ANTIALIASING_EDGE = 0.3;
+	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(albedo_tex, 0));
+	vec3 m = texture(normal_tex, UV).rgb * 2.0 - 1.0;
+	vec3 n = normalize(soft);
+	vec3 t = normalize(across - n * dot(across, n));
+	NORMAL = normalize(n + (t * m.x + cross(n, t) * m.y) * 0.45);
+	AO = mix(0.45, 1.0, COLOR.r) * texture(rt_ao, SCREEN_UV).r;
+	AO_LIGHT_AFFECT = 0.1;
+	ROUGHNESS = 0.62;
+	SPECULAR = 0.22;
+	BACKLIGHT = col * vec3(0.95, 1.0, 0.45) * through * COLOR.r;
+	if (bake == 1) {
+		ALBEDO = vec3(0.0);
+		EMISSION = c.rgb * mix(0.74, 1.0, COLOR.r);
+	} else if (bake == 2) {
+		ALBEDO = vec3(0.0);
+		EMISSION = normalize(own) * 0.5 + 0.5;
+	} else if (bake == 3) {
+		ALBEDO = vec3(0.0);
+		EMISSION = vec3(COLOR.r);
+	}
+}

@@ -76,6 +76,8 @@ func _headlights() -> void:
 			_heads.append(l)
 	for l in _heads:
 		l.visible = on
+	if car is CarBody:
+		(car as CarBody).set_lamps(on)
 
 
 func _process(dt: float) -> void:
