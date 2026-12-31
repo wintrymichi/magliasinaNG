@@ -584,7 +584,7 @@ func _tile_scene(file: String, objects: Array, instances: Array, lights: Array) 
 				if o.get("solid", false):
 					_solid(root, mi)
 			mi.add_to_group("g_" + str(o.group).get_slice("/", 0), true)
-			if i < ends.size() - 1 and Levels.may_leave(mi.mesh.resource_path):
+			if i < ends.size() - 1 and InstanceChunk.may_leave(mi.mesh.resource_path):
 				# only named: the game reads it when the car comes near, a coarser one stands in for it until then
 				mi.set_meta("mid", mi.mesh.get_aabb().get_center())
 				mi.set_meta("soft", InstanceChunk.own_shaders(mi))
