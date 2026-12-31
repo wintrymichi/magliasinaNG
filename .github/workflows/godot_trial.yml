@@ -1,0 +1,120 @@
+# One zone with the house and ground steps of this branch as Godot packs, to be measured on a PC before the steps go into the
+# zones for good. godot/export/trial.txt: "<zone> <asset number of the finished zone>...". It writes only to the draft
+# godot-prova-case, and is taken out again when the trials are over.
+name: Godot trial
+
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["godot/export/trial.txt"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: godot-trial
+  cancel-in-progress: false
+
+jobs:
+  trial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: godot-prova-case
+      GODOT_SHA256: 282e94c68452b889e85f8ce42bc08ddc3bab8fce0633c567ddd4856c02e1942a
+      # the big disk of the runner: nothing has to be cleared away for room
+      W: /mnt/w
+      MAGLIASO_ROOT: /mnt/bm
+      MAGLIASO_DATASET: ${{ github.workspace }}
+      MAGLIASO_BEAMNG_USER: /mnt/bm/beamng_user
+      MAGLIASO_BEAMNG_GAME: /nonexistent
+      MAGLIASO_NO_PHOTO_TEXTURES: "1"
+      MAGLIASO_CDAE: "1"
+      PYTHONHASHSEED: "0"
+      PYTHONUNBUFFERED: "1"
+      TILE_WORKERS: "4"
+      PATCH_WORKERS: "3"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: The zone and the draft
+        run: |
+          set -euo pipefail
+          line=$(grep -v '^ *#' godot/export/trial.txt | grep -v '^ *$' | sed -n 1p)
+          read -r Z IDS <<< "$line"
+          [[ "$Z" =~ ^ti_m?[0-9]+_m?[0-9]+$ && "$IDS" =~ ^[0-9\ ]+$ ]] || { echo "::error::not a zone and its asset numbers"; exit 1; }
+          have=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name==\"$TAG\") | .draft")
+          case "$have" in
+            "") gh release create "$TAG" --draft --title "Godot port: trial packs" --notes "Made by godot_trial.yml for a measure. A draft: not published.";;
+            true) ;;
+            *) echo "::error::$TAG exists and is not one draft"; exit 1;;
+          esac
+          { echo "ZONE=$Z"; echo "IDS=$IDS"; echo "MAGLIASO_ZONE=$GITHUB_WORKSPACE/beamng/ticino/zones/ti/$Z.json"; } >> "$GITHUB_ENV"
+          sudo install -d -o "$USER" "$W" "$W/zips" "$MAGLIASO_ROOT" "$MAGLIASO_ROOT/logs" "$MAGLIASO_BEAMNG_USER"
+          df -h / /mnt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Tools
+        run: |
+          set -euo pipefail
+          pip install --progress-bar off -q -r beamng/pipeline/requirements.txt meshoptimizer==0.2.30a0 libigl==2.6.3 fast_simplification==0.2.0 pyproj
+          curl -sSfL --retry 5 -o "$W/zips/godot.zip" https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q "$W/zips/godot.zip" -d "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64" "$RUNNER_TEMP/godot"
+          echo "$GODOT_SHA256  $RUNNER_TEMP/godot" | sha256sum -c
+      - name: The finished zone, the houses, the ground
+        run: |
+          set -euo pipefail
+          for i in $IDS; do
+            curl -sSfL --retry 5 --retry-all-errors -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
+              "https://api.github.com/repos/$GH_REPO/releases/assets/$i" -o "$W/zips/zone.zip"
+            unzip -q -o "$W/zips/zone.zip" "levels/$ZONE/*" -d "$MAGLIASO_BEAMNG_USER"
+          done
+          sleep 1; touch "$W/mark"; sleep 1
+          cd beamng/pipeline
+          python swap_buildings.py "$MAGLIASO_BEAMNG_USER" --steps house_looks low_tubes clean_ground --report "$W/swap.json"
+          python level_check.py "$MAGLIASO_BEAMNG_USER" "$W/level_check.json"
+          df -h / /mnt
+      - name: Slice
+        run: |
+          set -euo pipefail
+          (cd beamng/ticino && python region_slice.py --zone "$ZONE" --src "$MAGLIASO_BEAMNG_USER" --out "$W/slice" --workers 4)
+          # the materials and pictures of the steps, which the base would hold
+          cd "$MAGLIASO_BEAMNG_USER/levels/$ZONE"
+          find . -newer "$W/mark" -type f \( -name '*materials.json' -o -name '*.png' -o -name '*.jpg' -o -name '*.dds' \) | while read -r f; do
+            q="$W/sup/levels/ticino/$f"; mkdir -p "$(dirname "$q")"
+            case "$f" in *.json) sed "s#levels/$ZONE/#levels/ticino/#g" "$f" > "$q";; *) cp "$f" "$q";; esac
+          done
+          df -h / /mnt
+      - name: Package
+        run: |
+          set -euo pipefail
+          python godot/export/fetch_zone.py base "$W/base" --far-of "$ZONE"
+          python godot/export/fetch_zone.py "$ZONE" "$W/border" --base "$W/base" --border-only
+          python shared/assets/fetch.py --release "$W/cc0"
+          python shared/assets/make.py "$W/free" --cc0 "$W/cc0" | tail -1
+          src="--src $W/sup --src $W/slice --src $W/border --src $W/base"
+          python godot/export/buried.py --src "$W/slice" --src "$W/base" --zone "$ZONE" --places 5
+          python godot/export/export_zone.py $src --assets "$W/free" --zone "$ZONE" --out "$W/pkg/$ZONE" --map-version trial --commit "$GITHUB_SHA"
+          python shared/assets/check.py "$W/pkg/$ZONE"
+          python godot/export/check_package.py "$W/pkg/$ZONE" $src
+          df -h / /mnt
+      - name: Packs
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/godot" --headless --path godot/game --import > import.log 2>&1 || { tail -50 import.log; exit 1; }
+          mkdir -p "$W/out"
+          "$RUNNER_TEMP/godot" --headless --path godot/game --script res://tools/build_pack.gd -- "$W/pkg/$ZONE" "$W/out" --textures-apart
+          "$RUNNER_TEMP/godot" --headless --path godot/game --script res://tools/pack_textures.gd -- "$W/out" "$W/out/textures"
+          cd "$W/out"; test -f "$ZONE.pck"; test -f textures_0.pck
+          sha256sum *.pck > SHA256SUMS.txt; cat SHA256SUMS.txt; ls -l
+          for f in *.pck; do [ "$(stat -c %s "$f")" -lt 2147483648 ] || { echo "::error::$f is over 2 GiB"; exit 1; }; done
+          up() { for k in 1 2 3 4; do timeout 900 gh release upload "$TAG" "$1" --clobber && return 0; sleep $((k * 20)); done; return 1; }
+          for f in *.pck SHA256SUMS.txt; do up "$f"; done
