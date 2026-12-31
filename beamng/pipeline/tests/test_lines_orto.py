@@ -195,3 +195,21 @@ def test_the_beam_of_a_gantry_is_not_paint():
     assert lo.across(lane + [ln((-2, 40), (7, 41))]) == {2}
     assert lo.across(lane + [ln((0, 40), (-9, 40))]) == set()             # a side road's line ends at the edge line
     assert lo.across(lane + [ln((-2, 20), (7, 60))]) == set()             # a lane that crosses at a slant
+
+
+def test_a_level_without_yellow_paint_gets_its_material():
+    import json
+
+    class Zi:
+        def __init__(self, **files):
+            self.f = {k.replace("__", "/") + ".materials.json": json.dumps(v).encode() for k, v in files.items()}
+            self.NameToInfo = self.f
+
+        def read(self, n):
+            return self.f[n]
+    zi = Zi(levels__x__a={"other": {}}, levels__x__b={lo.WHITE: {"name": lo.WHITE}})
+    out = lo.yellow_material(zi, "levels/x")
+    assert list(out) == ["levels/x/b.materials.json"]
+    d = json.loads(out["levels/x/b.materials.json"])
+    assert set(d) == {lo.WHITE, lo.YELLOW} and d[lo.YELLOW]["mapTo"] == lo.YELLOW
+    assert lo.yellow_material(Zi(levels__x__a={lo.WHITE: {}, lo.YELLOW: {}}), "levels/x") == {}
