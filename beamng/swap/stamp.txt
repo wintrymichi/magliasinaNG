@@ -40,3 +40,4 @@
 2026-12-29T01:05:13Z the game's own trees everywhere: 87 zones and the Malcantone (textures as DDS)
 2026-12-29T07:05:37Z five side roads without the ledge at the bridge (mouth_ramps)
 2026-12-29T14:02:57Z Lugano: ramp of Paradiso, Piazza Indipendenza, lights of Paradiso (lugano_corsie)
+2026-12-31T00:04:19Z road lines from the aerial photo: 86 zones (ti_1_0 is being built) and the Malcantone
