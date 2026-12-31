@@ -109,7 +109,7 @@ files when a new mistake costs time (see "Documenting errors" below).
 | docs/lezioni/muri.md | Walls: holes, gaps, feet, saw-tooth tops |
 | docs/lezioni/ponti.md | Bridges, the Via Golf underpass, the railway |
 | docs/lezioni/strade_e_cordoli.md | Road seams and sags, pavements and kerbs, roundabouts, paved edges, road wear, asphalt age |
-| docs/lezioni/segnaletica.md | Bus stop paint, islands, bus shelters, street furniture, crossings from the aerial photo, jetties and boats, signs before the motorway entrances (Ticino) |
+| docs/lezioni/segnaletica.md | Bus stop paint, all lines and arrows read in the aerial photo (lines_orto), islands, bus shelters, street furniture, crossings from the aerial photo, jetties and boats, signs before the motorway entrances (Ticino) |
 | docs/lezioni/edifici_e_tetti.md | Floating roofs, roof details, buildings from photos, landmarks |
 | docs/lezioni/vegetazione.md | Far-tree imposters, undergrowth, forest floor |
 | docs/lezioni/traffico_e_ai.md | AI roads, lanes, islands, give way, parking |

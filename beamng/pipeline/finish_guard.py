@@ -74,6 +74,7 @@ STEPS = {
     "zebra_photo": step(False, after=["markings", "road_seams", "road_humps", "pavements", "edge_bites"]),
     "dirt_roads": step(False, after=["*", "road_seams", "road_humps", "edge_bites", "one_ground", "verge_grass", "perf_stream"]),
     "straight_lines": step(False, after=["markings", "road_seams", "road_humps", "pavements", "edge_bites", "zebra_photo"]),
+    "lines_orto": step(False, after=["markings", "stop_paint", "road_seams", "road_humps", "pavements", "edge_bites", "zebra_photo", "straight_lines"]),
     "steep_skin": step(False),
     "steep_yards": step(False, after=["steep_skin"]),
     "skin_grass": step(False, after=["steep_skin"]),
