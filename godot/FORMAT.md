@@ -82,7 +82,9 @@ then the raw data. Offsets are bytes from the start of the data.
 ```
 
 `pos` and `normal` float32 x 3, `uv` and `uv2` float32 x 2, `color` uint8 x 4 (RGBA, sRGB), `index` uint32.
-`uv2`, `color` and `normal` may be null. Finest level first; `end_m` is the distance where the level stops being drawn
+`marks`, only on the walls of houses, uint8 x 4: 0, 0, 8 x (metres over the ground + 4), 8 x metres under the top of the wall; the third
+is 0 where it is not known (`export/marks.py`).
+`uv2`, `color`, `marks` and `normal` may be null or missing. Finest level first; `end_m` is the distance where the level stops being drawn
 (0 = no limit). Triangles are **clockwise seen from outside** (as `ArrayMesh` wants and as `.cdae` has them) and UVs have
 V = 0 at the top of the image. The game does not flip anything.
 

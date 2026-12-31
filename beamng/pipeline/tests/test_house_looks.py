@@ -119,7 +119,9 @@ def test_parts_take_the_new_cells_of_the_atlas():
     (P, uv, c, mark), = q.b[(1, hl.ATLAS)]
     assert mark == (10.0, 20.0) and P[..., 1].max() < 20.02 and uv.min() > 0 and uv.max() * 4096 < 3232          # under case_auto's cells
     boxes = [house_parts.cell_box(n) for n in house_parts.CELLS]
-    assert all(max(b) + house_parts.CELL < 3232 for b in boxes) and min(min(b) for b in boxes) > 40
+    size = [house_parts.cell_size(n) for n in house_parts.CELLS]
+    assert all(x + s < 4096 and y + s < 3232 for (x, y), s in zip(boxes, size)) and min(min(b) for b in boxes) > 40
+    assert not any(abs(a[0] - b[0]) < min(s, t) and abs(a[1] - b[1]) < min(s, t) for i, (a, s) in enumerate(zip(boxes, size)) for b, t in list(zip(boxes, size))[:i])
     a = q.arrays(np.zeros(3), [hl.ATLAS])
     assert len(a["tris"]) <= 2 * len(P) and len(a["uvs2"]) == len(a["positions"])
     assert q.arrays(np.zeros(3), [hl.ATLAS], levels=(0, 2)) is None

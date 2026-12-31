@@ -834,7 +834,7 @@ def city(root, report=None):
     lv = os.path.join(root, "levels", LEVEL_NAME)
     reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
     if not citta.citta_step(root, report):
-        raise SwapError("citta: no city in this level, or it has its houses already (they are made once, from the old walls)")
+        raise SwapError("citta: no city in this level, or it has the houses of this version already")
     zone_names.zone_names_step(root)
     fg.mark(reg, "citta", "done", note="swapped in on the finished level (swap_buildings.py)")
     fg.save(lv, reg)
