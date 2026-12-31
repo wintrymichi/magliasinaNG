@@ -8,6 +8,7 @@ import numpy as np
 import citta
 import house_face as hf
 import house_looks as hl
+import house_parts
 import undressed
 
 sys.path.append(os.path.join(os.path.dirname(hl.__file__), "..", "ticino"))
@@ -87,3 +88,20 @@ def test_neighbours_of_a_street_differ():
     S = [citta.vary(citta.style("condominio", citta.Dice(f"{i}:3")), citta.Dice(f"{i}:3")) for i in range(40)]
     assert len({(s["wall"], s["base"], s["balcony"], s["rail"], s["field"] is None, s["piers"] is None, s["top"] is None, str(s["shutters"])) for s in S}) > 25
     assert citta.unlike(S[0], S[0]) > max(2.5, np.median([citta.unlike(S[0], s) for s in S[1:]]) + 1)
+
+
+def test_a_bent_front_still_gets_its_windows():
+    """The two triangles of a front 12 m wide that is 10 cm out of plane: one wall for the gaps, the window as far out as the wall is there."""
+    a, b, c, d = (np.array(v, float) for v in ((0, 0, 0), (12, 0.1, 0), (12, 0, 9), (0, 0, 9)))
+    t = np.array([[a, b, c], [a, c, d]])
+    n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    n /= np.linalg.norm(n, axis=1)[:, None]
+    P = np.array([[1.2, 0, z] for z in (1.7, 4.7, 7.6)] + [[10.8, 0.05, z] for z in (1.7, 4.7, 7.6)], float)
+    op = SimpleNamespace(P=P, N=np.array([[0, -1.0, 0]] * 6), S=np.array([[1.0, 1.3]] * 6), C=np.full((6, 3), 200, np.uint8), K=np.array(["window0"] * 6),
+                         board=np.zeros(6, bool), bal=[])
+    X = SimpleNamespace(op=op, roofed=SimpleNamespace(share=lambda p: 0.0), ground=lambda x, y: 0.0)
+    got = []
+    new = hf.gaps(X, t, n, np.arange(6), "5:5", lambda c, *a: got.append(c), house_parts.planes, house_parts.at_height, house_parts.without)
+    assert len(new) == len(got) >= 3 and all(2 < c[0] < 10 for c in got)
+    for c in got:
+        assert -0.03 < hf.depth_at(t, np.array([0, -1.0, 0]), np.array([1.0, 0, 0]), c[0], c[2] + 0.6) + c[1] < 0.03

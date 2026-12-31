@@ -430,6 +430,16 @@ def leaf_cell(size):
 
 
 # ------------------------------------------------------------------ more windows
+def depth_at(tt, nn, e, u, z):
+    """How far out the wall of these triangles is at (u, z); None where there is none."""
+    a, b, c = (np.c_[tt[:, i] @ e, tt[:, i, 2]] for i in range(3))
+    d = tt @ nn
+    f = lambda p, q: (q[:, 0] - p[:, 0]) * (z - p[:, 1]) - (q[:, 1] - p[:, 1]) * (u - p[:, 0])
+    w = np.stack([f(b, c), f(c, a), f(a, b)], 1)
+    k = np.flatnonzero(((w >= -1e-6).all(1) | (w <= 1e-6).all(1)) & (np.abs(w.sum(1)) > 1e-6))
+    return float((w[k[0]] * d[k[0]]).sum() / w[k[0]].sum()) if len(k) else None
+
+
 def gaps(X, t, n, ops, key, window, planes, at_height, without):
     """Windows in the wide empty parts of the fronts of a house (its upright walls t, n) that have windows. window: house_looks.window.
     -> [(middle, direction, size)] of the new ones."""
@@ -443,12 +453,19 @@ def gaps(X, t, n, ops, key, window, planes, at_height, without):
     sh = tone_of(op, ops, key) if lou.sum() >= 2 else None
     bl = tuple(int(v) for v in np.median(op.C[ops][rol], 0)) if rol.any() else None
     style = dict(sh=sh, blind=bl, frame=(232, 230, 224), sill=(150, 148, 142))
-    new = []
-    for s in planes(t, n):
+    new, done = [], []
+    for s in sorted(planes(t, n), key=lambda s: -np.linalg.norm(np.cross(t[s][:, 1] - t[s][:, 0], t[s][:, 2] - t[s][:, 0]), axis=1).sum()):
         tt, nn = t[s], n[s].mean(0)
         nn = np.array([nn[0], nn[1], 0.0]) / math.hypot(nn[0], nn[1])
         e = np.array([-nn[1], nn[0], 0.0])
         o = float(np.median(tt.reshape(-1, 3) @ nn))
+        # a front is seldom quite plane: its two triangles lie in planes of their own (the ochre house at Magliaso kept its blank wall for that)
+        if any(m @ nn > 0.985 and abs(o - q) < 0.3 for m, q in done):
+            continue
+        done.append((nn, o))
+        tt = t[(n @ nn > 0.985) & (np.abs(t @ nn - o).max(1) < 0.35)]
+        if not len(tt):
+            continue
         on = (N @ nn > 0.95) & (np.abs(P @ nn - o) < 0.3)
         mine = np.flatnonzero(on & win)
         if not len(mine) or np.ptp(tt @ e) < GAP + 1.5:
@@ -479,7 +496,11 @@ def gaps(X, t, n, ops, key, window, planes, at_height, without):
                     bal = any(q[1] @ nn > .9 and abs((q[0] - base) @ nn) < 2.5 and abs(q[0] @ e - uc) < q[2] / 2 + side and z - 0.35 < q[0][2] < z + h + 0.2 for q in op.bal)
                     if hit.any() or bal:
                         continue
-                    c = np.array([base[0], base[1], z])
+                    out = [depth_at(tt, nn, e, uc + x, z + y) for x in (-w / 2, w / 2) for y in (0, h)]
+                    if None in out or max(out) - min(out) > 0.08:
+                        continue
+                    at = nn * max(out) + e * uc
+                    c = np.array([at[0], at[1], z])
                     window(c + nn * 0.004, nn, w, h, style, f"{k}:{j}:{z:.1f}")
                     new.append((c + [0, 0, h / 2] + nn * 0.034, nn, (w, h), "window_s" if sh else "window"))
     return new
