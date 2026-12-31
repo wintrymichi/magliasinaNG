@@ -121,7 +121,7 @@ files when a new mistake costs time (see "Documenting errors" below).
 | docs/lezioni/sito.md | The website (web/) |
 | docs/lezioni/luci_e_suoni.md | Night lights and ambient sounds |
 | docs/lezioni/foto_di_riferimento.md | Street photo reference (Mapillary, Panoramax), reference crops |
-| docs/cadenazzo_foto.md, docs/lugano_sud_foto.md, docs/aree_a2_foto.md, docs/ambri_foto.md, docs/mogno_foto.md, docs/corippo_sonogno_foto.md, docs/tamaro_foto.md, docs/faido_foto.md, docs/serfontana_foto.md, docs/gurin_foto.md, docs/brissago_foto.md, docs/foroglio_foto.md, docs/riva_foto.md, docs/manno_foto.md, docs/muralto_foto.md | Photo credits of the places by hand (Ticino) |
+| docs/cadenazzo_foto.md, docs/lugano_sud_foto.md, docs/aree_a2_foto.md, docs/ambri_foto.md, docs/mogno_foto.md, docs/corippo_sonogno_foto.md, docs/tamaro_foto.md, docs/faido_foto.md, docs/serfontana_foto.md, docs/gurin_foto.md, docs/brissago_foto.md, docs/foroglio_foto.md, docs/riva_foto.md, docs/manno_foto.md, docs/muralto_foto.md, docs/via_zurigo_foto.md | Photo credits of the places by hand (Ticino) |
 | docs/lezioni/ticino.md | Only on branch `ticino`: the streaming level of all Ticino (zones, slices, base, Lua streamer, helper, installer, tests). Push Ticino work only to `ticino` |
 | docs/lezioni/godot.md, shared/README.md | The Godot port (`godot/`, `shared/`): exporter, game, sync (`shared/sync.py`), licences |
 | docs/lezioni/case_e_terreno_consegna.md | Hand-over of the new houses and the clean ground: where the steps go, which lines, what comes after |

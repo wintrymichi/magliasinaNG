@@ -27,8 +27,6 @@ For the next round of the Ticino zones (one set for BeamNG and Godot). The code 
 - Draw calls in the Godot game, same views, old against new: Lugano (Breganzona) 3-7 % more, with the parts made in Blender.
 - Tests: 1,490 of the pipeline passed on this branch.
 - Not looked at yet: BeamNG itself, FPS.
-- Branches not merged yet that touch the same files (31.12): `claude/project-thread-25yvvw` (conflict only in docs/lezioni/ticino.md) and
-  `claude/project-thread-uq9opg` (also in `beamng/swap/all_lines.txt`: keep its steps and put the three at the end of the line).
 
 ## The ground, zone by zone (31.12.2026)
 
