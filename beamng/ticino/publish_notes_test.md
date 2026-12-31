@@ -12,6 +12,9 @@ one ([`ticino-nightly`](https://github.com/wintrymichi/magliasinaNG/releases/tag
 
 Everything of the public version 5, and:
 
+- **New looks for the houses** everywhere: plaster, stone and roof tiles from photos, calmer colours, windows, chimneys, dormers, canopies and corner stones. Hand-made buildings stay as
+  they were.
+- **Clean ground**: earth and grass no longer lie over roads, tracks and roofs, the teeth of ground before tall walls and the lone spikes are gone, and buried railway tubes no longer push up a hill.
 - **Road lines from the aerial photo**, in the whole canton: centre and edge lines, arrows, stop lines, give-way teeth and hatched areas now lie where the 10 cm photo of swisstopo
   shows them. Where the photo cannot see the road (under trees and bridges, in tunnels) the old lines stay.
 - **Lugano built again**: the parapet of the bridge at the Cassarate, the pit at Piazza Manzoni, the tube in the street at the station, the ramp of the underpass, the humps in Via San
@@ -30,8 +33,10 @@ Both follow [BeamNG.Earth](https://github.com/TecnaGamer/BeamNG.Earth) by TecnaG
 
 - The multiplayer has not run in the game so far, only in tests outside it; nor has the larger number of cars. How many frames the traffic costs has not been measured.
 - To switch the traffic off for good: `"traffic": false` in `settings/ticino.json` in the game's user folder.
-- Lines, Lugano and Via Zurigo were checked with measures and renders only.
+- Houses, ground, lines, Lugano and Via Zurigo were checked with measures and renders only.
 - Two small places in Lugano got worse: the mouth of a side lane on the Brè side is 0.8 m under the road, and a road edge above Pregassona has a dent of 2 x 2 m.
+- The new houses hold more detail; what that costs in frames has not been measured.
+- In one zone in the mountains of the far north the ground is still the old one.
 - On the A2 bridge at Mendrisio the dashes are missing for about 100 m.
 - The known limitations of the stable version hold here too, but for the missing traffic.
 
