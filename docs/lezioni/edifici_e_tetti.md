@@ -361,6 +361,22 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
   (872). A piece of plinth without width stopped the step in the whole zone, not in the small box it was tried on: run a whole zone before a
   hand-over. Cost in ti_1_0: 613,000 triangles for 59,864 openings, plinths 0.63 to 0.91 million, house_looks 5.9 million; 330 s on 4 cores.
 - The generated houses inside the Malcantone are made new too since that evening (`left_alone` is only the places made by hand).
+- **"ma non cambia niente", "sono troppi uguali le case" (michi, 2026-12-31).** Frames, dirt and photo plaster are not seen at 20-30 m on a phone. What is seen is
+  shape and big colour: `house_looks` version 3 has windows 21 cm deep, shutters as leaves that stand open, ajar or closed in one tone a house
+  (`house_face.py`), portals with arch and keystone, string courses, windows in blank stretches over 3 m, pots, bins and benches at the door.
+- **Half of the houses had never been dressed.** case_auto left the flat pictures of `bld_openings` and the relief boards on them, on michi's street at
+  Magliaso too, so a change to the openings did nothing there. `undressed.py` reads those pictures; the step draws them as real windows and takes
+  the pictures and their boards off (57,000 in ti_0_m1).
+- **citta version 2: neighbours unlike.** The style of a town house is still drawn from its place; if it looks like a house within 26 m
+  (`citta.unlike`), it is drawn again up to a few times. Ground floor, top floor, fields, pilasters, awnings and roof edge vary on their own. The step can
+  run again on a level that has version 1: the old walls are kept in the collision shapes `bld_*_col.cdae` (`lost_walls`).
+- **Slabs and bricks have their look in the material's name** (`citta.LOOKS`: five of each). The Godot shader first chose a look from the vertex colour,
+  but the six old stone tones all fell on the same one. A new name must be known to `farbld.py` (WALL, TEX_MEAN) and `close_walls.py`, else the far
+  house loses its foot; the test of the far house found it.
+- **Lugano did not fit into 16 GB.** The parts of 23,000 houses as Python lists took 5.3 GB in the main process and four workers beside it were killed. The
+  parts now travel and wait packed (`Quads.packed`) and each tile is unpacked, drawn and written by a worker. A killed step leaves a level half
+  changed: start again from a fresh copy (a second run on it gave 5,544 "blind" homes and no shutter at all).
+- The search for windows on garage doors compared every window with every garage door: 186 s in Lugano, now a tree.
 - With MAGLIASO_ZONE set in the shell two tests that expect the Malcantone fail (test_finish_guard, test_mendrisio_fixes): run pytest without it.
 - One index into a flat box (`box[0]` for `box[:2]`) painted plaster on every dormer window: look at each kind of part from close by
   (a camera per kind, set from the placed parts) before looking at a street.

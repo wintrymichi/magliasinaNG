@@ -834,7 +834,7 @@ def city(root, report=None):
     lv = os.path.join(root, "levels", LEVEL_NAME)
     reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
     if not citta.citta_step(root, report):
-        raise SwapError("citta: no city in this level, or it has its houses already (they are made once, from the old walls)")
+        raise SwapError("citta: no city in this level, or it has the houses of this version already")
     zone_names.zone_names_step(root)
     fg.mark(reg, "citta", "done", note="swapped in on the finished level (swap_buildings.py)")
     fg.save(lv, reg)
@@ -942,6 +942,38 @@ def dirt_roads(root, report=None):
 
 
 BRANDS = ("poster_names", "sign_names", "hand_signs")
+
+
+def apart(fn, *args):
+    """A step in a process of its own, so that its memory goes back before the next one: in Lugano sign_names kept 5.7 GB and the houses 6.4 GB, and
+    the workers of the walls then ran out of 16 GB (2026-12-31). A step only writes files."""
+    import multiprocessing as mp
+    import tilepool
+    if "fork" not in mp.get_all_start_methods():             # Windows
+        fn(*args)
+        return
+
+    def run():
+        tilepool.MAIN_PID = os.getpid()                      # it may start workers
+        code = 1
+        try:
+            fn(*args)
+            code = 0
+        except SwapError as e:
+            print(f"swap_buildings: {e}", flush=True)
+        except BaseException:
+            import traceback
+            traceback.print_exc()
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(code)                                       # the pool of a failed step keeps Python from ending
+    sys.stdout.flush()
+    p = mp.get_context("fork").Process(target=run)
+    p.start()
+    p.join()
+    if p.exitcode:
+        why = "killed, most likely out of memory" if p.exitcode < 0 else "its error stands above"
+        raise SwapError(f"{fn.__name__} failed ({why})")
 
 
 def brands(root, steps, report=None):
@@ -1145,50 +1177,51 @@ def main(argv=None):
                                                 "textures_dds")]      # these after the others, in this order
         import fault_count
         wrong = fault_count.count(a.root)
+        print("swap: faults before", json.dumps(wrong), flush=True)
         if hand:
             swap(a.root, hand, a.redo, a.report)
         if "zebra_photo" in a.steps:                         # works on the compiled paint itself
             import zebra_photo
-            zebra_photo.zebra_photo_step(a.root, a.report.replace(".json", "_zebra.json") if a.report else None)
+            apart(zebra_photo.zebra_photo_step, a.root, a.report.replace(".json", "_zebra.json") if a.report else None)
         if "lines_orto" in a.steps:                          # after the crossings, where the new lines stop
             import lines_orto
-            lines_orto.lines_orto_step(a.root, a.report.replace(".json", "_lines.json") if a.report else None)
+            apart(lines_orto.lines_orto_step, a.root, a.report.replace(".json", "_lines.json") if a.report else None)
         if "citta" in a.steps:
-            city(a.root, a.report.replace(".json", "_citta.json") if a.report else None)
+            apart(city, a.root, a.report.replace(".json", "_citta.json") if a.report else None)
         if "under_decks" in a.steps:
-            under_decks(a.root, a.report.replace(".json", "_under_decks.json") if a.report else None)
+            apart(under_decks, a.root, a.report.replace(".json", "_under_decks.json") if a.report else None)
         if "mouth_ramps" in a.steps:                         # moves roads, ground and plants: before what looks at them
-            mouth_ramps(a.root, a.report.replace(".json", "_mouth_ramps.json") if a.report else None)
+            apart(mouth_ramps, a.root, a.report.replace(".json", "_mouth_ramps.json") if a.report else None)
         if "lugano_corsie" in a.steps:
-            lugano_corsie(a.root, a.report.replace(".json", "_corsie.json") if a.report else None)
+            apart(lugano_corsie, a.root, a.report.replace(".json", "_corsie.json") if a.report else None)
         if "acqua" in a.steps:
-            water(a.root, a.report.replace(".json", "_acqua.json") if a.report else None)
+            apart(water, a.root, a.report.replace(".json", "_acqua.json") if a.report else None)
         if "one_tree" in a.steps:                            # before trees_off_houses, which looks at the crowns
-            one_tree(a.root, a.report.replace(".json", "_one_tree.json") if a.report else None)
+            apart(one_tree, a.root, a.report.replace(".json", "_one_tree.json") if a.report else None)
         if "trees_off_houses" in a.steps:                    # after every house, before the signs that look for free places
-            trees_off_houses(a.root, a.report.replace(".json", "_trees.json") if a.report else None)
+            apart(trees_off_houses, a.root, a.report.replace(".json", "_trees.json") if a.report else None)
         if "entrance_signs" in a.steps:
-            entrance_signs(a.root, a.report.replace(".json", "_entrance_signs.json") if a.report else None)
+            apart(entrance_signs, a.root, a.report.replace(".json", "_entrance_signs.json") if a.report else None)
         if "dirt_roads" in a.steps:
-            dirt_roads(a.root, a.report.replace(".json", "_dirt_roads.json") if a.report else None)
+            apart(dirt_roads, a.root, a.report.replace(".json", "_dirt_roads.json") if a.report else None)
         if set(BRANDS) & set(a.steps):                       # after every step that hangs up a sign
-            brands(a.root, a.steps, a.report)
+            apart(brands, a.root, a.steps, a.report)
         if "house_looks" in a.steps:                         # after the last step that touches a house or a road
-            house_looks(a.root, a.report.replace(".json", "_house_looks.json") if a.report else None)
+            apart(house_looks, a.root, a.report.replace(".json", "_house_looks.json") if a.report else None)
         if "calm_lines" in a.steps:                          # the walls, before the ground that is measured against them
-            calm_lines(a.root, a.report.replace(".json", "_calm_lines.json") if a.report else None)
+            apart(calm_lines, a.root, a.report.replace(".json", "_calm_lines.json") if a.report else None)
         if {"low_tubes", "clean_ground"} & set(a.steps):     # after every step that moves the ground
-            clean_ground(a.root, a.steps, a.report.replace(".json", "_ground.json") if a.report else None)
+            apart(clean_ground, a.root, a.steps, a.report.replace(".json", "_ground.json") if a.report else None)
         if "street_ground" in a.steps:                       # after every step that lays paint or wear, or looks for yards
-            street_ground(a.root, a.report.replace(".json", "_street_ground.json") if a.report else None)
+            apart(street_ground, a.root, a.report.replace(".json", "_street_ground.json") if a.report else None)
         if "piazze" in a.steps:                              # on the final ground, off everything that stands there
-            piazze(a.root, a.report.replace(".json", "_piazze.json") if a.report else None)
+            apart(piazze, a.root, a.report.replace(".json", "_piazze.json") if a.report else None)
         if "stone_kerbs" in a.steps:                         # after every step that moves a pavement or looks at its materials
-            stone_kerbs(a.root, a.report.replace(".json", "_stone_kerbs.json") if a.report else None)
+            apart(stone_kerbs, a.root, a.report.replace(".json", "_stone_kerbs.json") if a.report else None)
         if "shared_edits" in a.steps:                        # after every step that places something
-            shared_edits(a.root, a.report.replace(".json", "_shared_edits.json") if a.report else None)
+            apart(shared_edits, a.root, a.report.replace(".json", "_shared_edits.json") if a.report else None)
         if "textures_dds" in a.steps:                        # always the last: from here on the level has no PNG to read
-            dds_textures(a.root, a.report.replace(".json", "_textures_dds.json") if a.report else None)
+            apart(dds_textures, a.root, a.report.replace(".json", "_textures_dds.json") if a.report else None)
         fit_meshes(a.root)
         if fault_count.COUNTERS:
             left = fault_count.count(a.root)

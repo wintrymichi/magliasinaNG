@@ -86,6 +86,22 @@ BRICK = _hex("b5765a", "a8674c", "c08a68", "9c6048", "b98d72", "c7a688")
 STONE = _hex("c9c1b2", "b8b2a8", "d6cfc2", "a59f96", "c4b49c", "8f8c88")
 SHUTTER = _hex("55684f", "6d7a68", "4d5a55", "7c7f7c", "6b5444", "8b9389")
 PARAPET = _hex("e8e6e0", "d6d2c8", "c4beb0", "ebe9e4", "b7a68c", "8f9a94", "a77c5e")
+# version 2 (michi 2026-12-31, on a street of Lugano: "sono troppi uguali le case aggiungi più varietà")
+STRONG = _hex("d6bb86", "d59a72", "c98468", "a9b08e", "a3aeb4", "b5aca0", "f2f0ea", "c9ab74", "d8b8a0", "9f8f80", "e8d9a8", "bcc4b4")
+MODERN = _hex("f1efe9", "6a6d70", "b0705a", "cbbfa8", "8f959a", "dcd6ca", "a88f74", "e6e4de")
+PERSIANA = _hex("3f5f47", "55684f", "6b4a34", "7f3f34", "5f7380", "8a6a48", "8b9389", "d8d4c6", "4d5a55")
+TOP = _hex("6f6a64", "8a5a44", "a59f96", "d6cfc2", "55595c", "b89a78")
+SHOP = _hex("a8322c", "2f5a46", "d8d2c0", "35506e", "c8743c", "6b2f3a", "d0a53c", "3e4144")
+# Slabs and bricks have their look in the name of the material: (colour, grey of the vertices). The Godot game draws them itself and takes only light
+# and dark from the vertices (godot/game/shaders/house.gdshaderinc, block_add: the greys are its fourth numbers); for BeamNG each has its picture.
+LOOKS = {"bld_panel_gneiss": ((133, 138, 141), 0.755), "bld_panel_travertine": ((206, 186, 156), 0.71), "bld_panel_concrete": ((158, 158, 153), 0.60),
+         "bld_panel_pale": ((212, 213, 212), 0.713), "bld_panel_dark": ((78, 81, 83), 0.713), "bld_brick_dark": ((101, 66, 60), 0.397),
+         "bld_brick_red": ((158, 91, 66), 0.462), "bld_brick_yellow": ((188, 160, 115), 0.557), "bld_brick_white": ((203, 200, 191), 0.652)}
+ORANGE = "bld_brick_orange"          # the bricks with the colour of the house
+WALL_TILE.update({k: WALL_TILE[k[:9]] for k in (*LOOKS, ORANGE)})
+MEAN[ORANGE] = MEAN["bld_brick"]
+VERSION = 2
+NEXT = 26.0                 # m between the plans of two houses that must not look alike
 AWNING = _hex("c8743c", "b84f3a", "d8b46a", "6f8a78", "c9b89a", "8a5a44")
 RAIL = _hex("3a3c3e", "4a4c4c", "8c9092", "e4e4e0", "55605a")
 
@@ -175,6 +191,94 @@ def style(kind, dice):
     if kind in ("dopoguerra", "condominio", "mattone", "nuovo") and c(0.3, "less"):
         s["awning"] = None
     return s
+
+
+def vary(s, dice):
+    """Version 2: the same kinds, with what makes one house of a street unlike the next: its colour, a ground floor and a top floor of their
+    own, fields between the windows, pilasters, shutters, the edge of the roof, awnings. Changes the style s."""
+    c, kind = dice.chance, s["kind"]
+    s.update(top=None, field=None, piers=None, edge=None, tent=None, green=c(0.45, "plants"), shop=dice.of(SHOP, "shopcolour"))
+    old = kind in ("borgo", "palazzo")
+    if s["wall"] in ("bld_brick", "bld_panel"):
+        s["wall"], s["tone"] = named(s["wall"], dice, "walllook")
+    elif s["wall"] == "bld_plaster":
+        if not old and c(0.62, "strong"):
+            s["tone"] = dice.of(MODERN if kind in ("nuovo", "ufficio") else STRONG, "strongtone")
+        elif old and c(0.35, "strong"):
+            s["tone"] = dice.of(STRONG, "strongtone")
+    if s["shutters"] or kind in ("dopoguerra", "condominio") and s["win"][0] == "quad" and c(0.35, "moreshutters"):
+        s["shutters"] = dice.of(PERSIANA, "persiana")
+    white = (236, 234, 228)
+    light = min(s["tone"]) > 200
+    if kind == "dopoguerra" and c(0.45, "frames"):
+        s["surround"] = white if not light else (178, 172, 160)
+    if kind in ("dopoguerra", "condominio", "mattone") and not s["base"] and c(0.6, "groundfloor"):
+        s["base"], s["base_col"] = dice.of((("bld_panel", (150, 146, 138)), ("bld_panel", (188, 180, 164)), ("bld_plaster", (122, 116, 108)),
+                                            ("bld_plaster", (204, 198, 186)), ("bld_brick", (156, 98, 74))), "basekind")
+    if s["base"] == "bld_panel" and old:                        # the granite of the old town houses
+        s["base"], s["base_col"] = ("bld_panel_gneiss", LOOKS["bld_panel_gneiss"][0]) if c(0.6, "granite") else ("bld_panel_travertine", LOOKS["bld_panel_travertine"][0])
+    elif s["base"] in ("bld_brick", "bld_panel"):
+        s["base"], s["base_col"] = named(s["base"], dice, "baselook")
+    if not old and c(0.42, "attic"):
+        s["top"] = named("bld_panel", dice, "atticlook") if kind in ("nuovo", "ufficio", "mattone") else ("bld_plaster", dice.of(TOP, "atticcolour"))
+    u = dice.u("rhythm")
+    dark = tuple(int(v * 0.62) for v in s["tone"])
+    if kind in ("dopoguerra", "condominio", "ufficio", "mattone") and s["row"] != "nastro":
+        if u < 0.34:
+            s["field"] = dice.of((dark, white if not light else (196, 160, 110), (140, 84, 62), (112, 124, 118), (120, 130, 142)), "fieldcolour")
+        elif u < 0.58 and s["balcony"] != "long":
+            s["piers"] = (white if not light else tuple(int(v * 0.8) for v in s["tone"]), 0.42, 0.22)
+    elif s["row"] == "nastro" and u < 0.4:
+        s["piers"] = ((70, 72, 74) if c(0.5, "darkpiers") else white, 0.16, 0.30)
+    if kind in ("dopoguerra", "condominio", "mattone", "nuovo"):
+        s["edge"] = dice.of((None, (0.22, 0.75, white), (0.30, 0.45, (92, 90, 88)), (0.55, 0.12, white), (0.20, 1.0, (188, 182, 172))), "edge")
+        if s["edge"]:
+            s["cornice"] = s["edge"][:2]
+    if kind in ("dopoguerra", "condominio") and c(0.4, "tents"):
+        s["tent"] = dice.of(AWNING, "tentcolour")
+    if s["balcony"] and not old and s["rail"] == "rails" and c(0.5, "railtone"):
+        s["rail_col"] = dice.of(_hex("e4e4e0", "3a3c3e", "7a4a38", "4f6a58"), "railcolour")
+    return s
+
+
+def named(kind, dice, salt, tone=None):
+    """(material, colour) of a wall of slabs or bricks: one of the looks, a little lighter or darker from house to house. tone: the colour it had."""
+    if kind == "bld_panel":
+        m = dice.of(("bld_panel_gneiss", "bld_panel_travertine", "bld_panel_travertine", "bld_panel_concrete", "bld_panel_pale", "bld_panel_dark"), salt)
+    else:
+        m = dice.of(("bld_brick_dark", "bld_brick_red", "bld_brick_red", ORANGE, "bld_brick_yellow", "bld_brick_white"), salt)
+    if m == ORANGE:
+        return m, dice.of(BRICK, salt + "tone")
+    k = dice.between(0.88, 1.1, salt + "tone")
+    return m, tuple(min(255, int(v * k)) for v in LOOKS[m][0])
+
+
+def unlike(a, b):
+    """How much two houses look alike (0 not at all)."""
+    d = sum((x - y) ** 2 for x, y in zip(a["tone"], b["tone"])) ** 0.5
+    same = lambda k: a.get(k) == b.get(k)
+    return (2.2 * max(0.0, 1 - d / 75) + 1.0 * (same("kind") and same("wall")) + 0.6 * same("balcony") + 0.5 * (same("shutters") and a["shutters"] is not None)
+            + 0.6 * ((a["field"] is None) == (b["field"] is None) and (a["piers"] is None) == (b["piers"] is None)) + 0.4 * ((a["top"] is None) == (b["top"] is None))
+            + 0.4 * same("win"))
+
+
+def neighbours(houses):
+    """Gives every house a roll of its dice (House.roll) that does not look like its neighbours: in the order of their place, so every build
+    comes to the same."""
+    plans = [h.plan for h in houses]
+    tree = shapely.STRtree(plans)
+    order = sorted(range(len(houses)), key=lambda i: (round(plans[i].centroid.x), round(plans[i].centroid.y)))
+    done = {}
+    for i in order:
+        near = [(done[j], plans[i].distance(plans[j])) for j in tree.query(plans[i], predicate="dwithin", distance=NEXT) if j in done]
+        best = None
+        for roll in range(10 if near else 1):
+            houses[i].roll = roll
+            s = houses[i].choose()
+            cost = sum(unlike(s, t) * (1.6 if d < 1 else 1.0) for t, d in near) + 0.02 * roll
+            if best is None or cost < best[0]:
+                best = cost, roll, s
+        houses[i].roll, done[i] = best[1], best[2]
 
 
 # ------------------------------------------------------------------ reading the level
@@ -339,7 +443,7 @@ class Sheet:
         """Beyond the near level all but the railings goes on the picture of the storeys (its white: the colour alone), so
         a tile is one or two draw calls."""
         if level and mat not in ("mp_citta_rows", "mp_citta_rails"):
-            col = np.clip(np.asarray(col, float) * MEAN.get(mat, 1.0), 0, 1)
+            col = seen(col, mat)
             uv, mat = np.broadcast_to(WHITE, np.asarray(uv).shape), "mp_citta_rows"
         self.parts[level, mat].append((W, uv, col))
 
@@ -397,8 +501,22 @@ class Sheet:
 
 
 def tint(rgb, mat=None):
+    """The colour of the vertices for a wall that shall look like rgb."""
     c = np.asarray(rgb, float) / 255.0
+    if mat in LOOKS:
+        look, grey = LOOKS[mat]
+        return np.full(3, min(1.0, grey * float(np.clip(c.mean() * 255 / np.mean(look), 0.7, 1.25))))
     return np.clip(c / MEAN.get(mat, 1.0), 0, 1)
+
+
+def seen(col, mat):
+    """The other way round: what a wall with these vertices looks like."""
+    col = np.asarray(col, float)
+    if mat in LOOKS:
+        look, grey = LOOKS[mat]
+        col = col / grey * np.asarray(look) / 255.0
+        return np.clip(col, 0, 1)
+    return np.clip(col * MEAN.get(mat, 1.0), 0, 1)
 
 
 def facades_of(P):
@@ -443,6 +561,7 @@ class House:
     ground = property(lambda self: _S["ground"])
     high = property(lambda self: _S["solid"])
     shops = property(lambda self: _S["shops"])
+    roll = 0
 
     def __init__(self, P, plan, rec):
         self.plan, self.rec, self.extra = plan, rec, None
@@ -482,7 +601,11 @@ class House:
         if not year and rec.get("gbaup"):
             year = {8011: 1910, 8012: 1930, 8013: 1955, 8014: 1965, 8015: 1975, 8016: 1983, 8017: 1988, 8018: 1993,
                     8019: 1998, 8020: 2003, 8021: 2008, 8022: 2013, 8023: 2018}.get(rec["gbaup"])
-        return style(kind_of(year, rec.get("gklas"), d), d)
+        kind = kind_of(year, rec.get("gklas"), d)                 # (what the register does not know may change with the roll)
+        d = d if not self.roll else Dice(f"{d.key}#{self.roll}")
+        if not rec.get("gklas") and not year:
+            kind = kind_of(year, None, d)
+        return vary(style(kind, d), d)
 
     def dress(self, sh):
         rec = self.rec or {}
@@ -519,6 +642,14 @@ class House:
         tone = tint(s["tone"], wall)
         btone = tint(s["base_col"], base) if s["base"] else tone * (0.93 if s["kind"] != "nuovo" else 1)
         zg = self.z0 + s["ground"] - 0.25                      # where the ground floor's wall ends
+        if s["base"] or wall != "bld_plaster" and s["kind"] == "condominio":
+            bm = base if s["base"] else "bld_plaster"
+            zones = [(-1e4, zg, bm, btone if s["base"] else tint(s["base_col"], bm)), (zg, 1e4, wall, tone)]
+        else:
+            zones = [(-1e4, 1e4, wall, tone)]
+        if s["top"] and self.n >= 3:
+            zt_ = self.z0 + s["ground"] + (self.n - 1) * self.fh - 0.05
+            zones[-1:] = [(zones[-1][0], zt_, *zones[-1][2:]), (zt_, 1e4, s["top"][0], tint(s["top"][1], s["top"][0]))]
         us = np.arange(0.5, max(L, 1.0), 1.0)
         p = o + a * us[:, None]
         near = np.minimum(self.high(*(p + nr * 1.3).T), self.high(*(p + nr * 2.2).T))      # what stands against it
@@ -621,14 +752,10 @@ class House:
         hole = shapely.union_all(shapely.box(*W.T)) if len(W) else shapely.Polygon()
         cut = F.difference(hole) if len(W) else F
         for lv, G in (((0,), cut), ((1, 2), F.simplify(0.08))):
-            if s["base"] or wall != "bld_plaster" and s["kind"] == "condominio":
-                bm = base if s["base"] else "bld_plaster"
-                sh.wall(lv, bm, G.intersection(shapely.box(-1, -1e4, L + 1, zg)), btone if s["base"] else tint(s["base_col"], bm))
-                sh.wall(lv, wall, G.intersection(shapely.box(-1, zg, L + 1, 1e4)), tone)
-            else:
-                sh.wall(lv, wall, G, tone)
-        self.windows(sh, wins, s, tone, idx, (base, btone, zg) if s["base"] else ("bld_plaster", tint(s["base_col"], "bld_plaster"), zg)
-                     if wall != "bld_plaster" and s["kind"] == "condominio" else (wall, tone, zg))
+            for a_, b_, m_, t_ in zones:
+                sh.wall(lv, m_, G if len(zones) == 1 else G.intersection(shapely.box(-1, a_, L + 1, b_)), t_)
+        self.windows(sh, wins, s, zones, idx)
+        self.rhythm(sh, s, wins, balc, F, L, nb, c0, bw, zg, zt, near, us, idx)
         for i, (u, z, w, h) in enumerate(shut):
             if d.chance(0.12, f"closed{idx}/{i}"):
                 q = [(u - w / 2, z, u, z + h), (u, z, u + w / 2, z + h)]
@@ -637,10 +764,13 @@ class House:
             sh.rects((0,), "mp_citta_atlas", q, art.rects()["persiana"][0], tint(s["shutters"]), 0.05)
             sh.boxes((0,), "bld_plaster", [(x0, x1, z0, z1, 0, 0.05) for x0, z0, x1, z1 in q], tint(s["shutters"]) * 0.8, "lr")
         # far: one strip of windows a storey
+        def far_tone(z):
+            m_, t_ = next((q[2], q[3]) for q in zones if z + 1.2 < q[1])
+            return seen(t_, m_)
         for r_, u0, u1, z, z1, nw in strips:
             v0, v1 = art.row_v(r_)
-            sh.rects((1,), "mp_citta_rows", [(u0, z, u1, z1)], (0, v0, nw / 4, v1), tone_far(s, wall), 0.08)
-            sh.rects((2,), "mp_citta_rows", [(u0, z, u1, z1)], (0, v0, nw / 4, v1), tone_far(s, wall), 0.15)
+            sh.rects((1,), "mp_citta_rows", [(u0, z, u1, z1)], (0, v0, nw / 4, v1), far_tone(z), 0.08)
+            sh.rects((2,), "mp_citta_rows", [(u0, z, u1, z1)], (0, v0, nw / 4, v1), far_tone(z), 0.15)
         self.balconies(sh, balc, s, d, bw, idx)
         # bands, cornice, plinth
         clear = near < zt - 1.0
@@ -656,7 +786,7 @@ class House:
             h, out = s["cornice"]
             for i, j in runs(clear & shapely.covers(F, shapely.box(np.maximum(us - 0.45, 0.03), zt - h - 0.3, np.minimum(us + 0.45, L - 0.03), zt - 0.12))):
                 sh.boxes((0, 1), "bld_plaster", [(us[i] - 0.5, min(us[j] + 0.5, L), zt - h - 0.05, zt - 0.05, 0, out)],
-                         tint(s["surround"] or (222, 218, 208), "bld_plaster"), "flrb")
+                         tint(s["edge"][2] if s["edge"] else s["surround"] or (222, 218, 208), "bld_plaster"), "flrb")
         if L > 0.6 and s["kind"] != "nuovo" and not s["base"]:
             q = [(max(0, u - 0.5), min(L, u + 0.5), g - 0.3, g + 0.55, 0, 0.02) for u, g, c in zip(us, soil, near) if c < g + 1.0
                  and F.covers(shapely.box(max(0.03, u - 0.45), g + 0.05, min(L - 0.03, u + 0.45), g + 0.5))]
@@ -736,8 +866,62 @@ class House:
                 continue
             wins.append((cc[i] - w / 2, z, cc[i] + w / 2, z + h, name, s["recess"]))
 
-    def windows(self, sh, wins, s, tone, idx, foot):
-        """foot: material and colour of the wall below a height."""
+    def rhythm(self, sh, s, wins, balc, F, L, nb, c0, bw, zg, zt, near, us, idx):
+        """Fields of colour under the windows, pilasters between the bays, awnings over shops and windows."""
+        W = [w for w in wins if w[1] > zg]
+        if s["field"] and W:
+            q = []
+            by = {}
+            for w in W:
+                by.setdefault(round((w[0] + w[2]) / 2, 1), []).append(w)
+            for col in by.values():
+                col.sort(key=lambda w: w[1])
+                for a, b in zip([None] + col[:-1], col):
+                    lo = a[3] if a is not None else b[1] - 0.75
+                    if 0.25 < b[1] - lo < 2.2:
+                        q.append((b[0], lo + 0.02, b[2], b[1] - 0.06))
+            q = [r for r in q if F.covers(shapely.box(*r)) and near[min(int(r[0]), len(near) - 1)] < r[1]
+                 and not any(z - 0.3 < r[3] and z + 1.1 > r[1] and u0 < r[2] and u1 > r[0] for _, z, u0, u1 in balc)]
+            if q:
+                sh.rects((0, 1), "bld_plaster", q, (0, 0, 0.3, 0.3), tint(s["field"], "bld_plaster"), 0.012)
+        if s["piers"] and nb > 1:
+            col, w, out = s["piers"]
+            q = []
+            for u in [c0[0]] + [c + bw for c in c0]:
+                u = min(max(u, w / 2 + 0.02), L - w / 2 - 0.02)
+                i = min(int(u), len(near) - 1)
+                z0, z1 = max(zg, near[i] + 0.3), zt - (s["cornice"][0] if s["cornice"] else 0.0) - 0.06
+                if z1 - z0 < 3 or any(x[0] < u + w / 2 + 0.03 and x[2] > u - w / 2 - 0.03 and x[3] > z0 for x in wins) or \
+                        any(a < u + w / 2 and b > u - w / 2 for _, _, a, b in balc) or not F.covers(shapely.box(u - w / 2, z0, u + w / 2, z1 - 0.02)):
+                    continue
+                q.append((u - w / 2, u + w / 2, z0, z1, 0, out))
+            sh.boxes((0,), "bld_plaster", q, tint(col, "bld_plaster"), "flr")
+            sh.boxes((1,), "bld_plaster", q, tint(col, "bld_plaster"), "f")
+        d = self.dice
+        tents = [(w, 1.25, 0.65, s["shop"]) for i, w in enumerate(wins) if w[4] == "vetrina" and d.chance(0.6 if s["kind"] != "ufficio" else 0.15, "shoptent")]
+        if s["tent"]:
+            tents += [(w, 0.75, 0.6, s["tent"]) for i, w in enumerate(W) if w[4] in ("quad", "scuro") and d.chance(0.22, f"tent{idx}/{i}")]
+        for colour in {t[3] for t in tents}:
+            A = np.array([(w[0] - 0.05, w[2] + 0.05, w[3] + 0.08, out, drop) for w, out, drop, c in tents if c == colour])
+            x0, x1, zz, out, drop = A.T
+            zero = zz * 0
+            sh.quads((0, 1), "mp_citta_cloth", np.stack([np.stack(q, 1) for q in ((x0, zz - drop, out), (x1, zz - drop, out), (x1, zz, zero + 0.05), (x0, zz, zero + 0.05))], 1),
+                     ((0, 0), (1, 0), (1, 1), (0, 1)), tint(colour))
+            sh.quads((0,), "mp_citta_cloth", np.stack([np.stack(q, 1) for q in ((x0, zz - drop - 0.2, out), (x1, zz - drop - 0.2, out), (x1, zz - drop, out), (x0, zz - drop, out))], 1),
+                     ((0, 0), (1, 0), (1, 1), (0, 1)), tint(colour) * 0.9)
+        if s["green"] and balc:
+            q = []
+            for j, (k, z, u0, u1) in enumerate(balc):
+                x = u0 + 0.2
+                while x + 0.9 < u1:
+                    if d.chance(0.3, f"plant{idx}/{j}/{x:.0f}"):
+                        q.append((x, x + 0.8, z + 0.92, z + 1.16 + 0.2 * d.u(f"tall{idx}/{j}/{x:.0f}"), s["depth"] - 0.05, s["depth"] + 0.22))
+                    x += 1.1
+            if q:
+                sh.boxes((0,), "bld_plaster", q, tint(d.of(((86, 112, 62), (104, 124, 70), (72, 98, 60)), "leaf"), "bld_plaster"), "flrtb")
+
+    def windows(self, sh, wins, s, zones, idx):
+        """zones: from and to which height the wall has which material and colour."""
         if not wins:
             return
         W = np.array([w[:4] for w in wins])
@@ -754,11 +938,11 @@ class House:
             sh.rects((0,), m, W[q], uv[q], (1, 1, 1), -re[q])
         u0, z0, u1, z1 = W.T
         o = np.zeros(len(W))
-        wall = s["wall"]
         for Q, dark in ((((u0, z0, o), (u0, z0, -re), (u0, z1, -re), (u0, z1, o)), 0.92), (((u1, z0, -re), (u1, z0, o), (u1, z1, o), (u1, z1, -re)), 0.92),
                         (((u0, z1, -re), (u1, z1, -re), (u1, z1, o), (u0, z1, o)), 0.8)):
             q = np.stack([np.stack(p, 1) for p in Q], 1)
-            for mat, c, k in ((foot[0], foot[1], z0 < foot[2]), (wall, tone, z0 >= foot[2])):
+            for za, zb, mat, c in zones:
+                k = (z0 >= za) & (z0 < zb)
                 sh.quads((0,), mat, q[k], q[k][:, :, [2, 1]] / WALL_TILE[mat], c * dark)
         low = np.array([w[4] in ("legno", "portone", "box", "vetrina") for w in wins])
         out = 0.05 if s["kind"] != "ufficio" else 0.02
@@ -1047,6 +1231,8 @@ def materials():
            # the walls from both sides, as bld_plaster: some gables of the survey face inwards
            m("bld_brick", "t_bld_brick_b", 0.9, normal_map=f"{L}/t_bld_brick_nm.normal.png", double_sided=True),
            m("bld_panel", "t_bld_panel_b", 0.6, normal_map=f"{L}/t_bld_panel_nm.normal.png", double_sided=True)]
+    out += [m(k, f"t_{k}_b" if k in LOOKS else "t_bld_brick_b", 0.9 if "brick" in k else 0.6, normal_map=f"{L}/t_{k[:9]}_nm.normal.png", double_sided=True)
+            for k in (*LOOKS, ORANGE)]
     for q, pic in ((out[1], "t_citta_atlas_e"), (out[3], "t_citta_rows_e")):
         q["Stages"][0].update(emissiveMap=f"{L}/{pic}.color.png", emissiveFactor=[1, 1, 1], instanceEmissive=True)
     out[4]["Stages"][0]["opacityMap"] = f"{L}/t_citta_rails_o.data.png"
@@ -1067,6 +1253,58 @@ def pictures(folder):
                      ("t_bld_brick_nm.normal", bn), ("t_bld_panel_b.color", p), ("t_bld_panel_nm.normal", pn), ("t_citta_cloth.color", cloth),
                      ("t_citta_glass.color", glass)):
         im.save(f"{folder}/{name}.png")
+    for k, (look, grey) in LOOKS.items():
+        im = b if "brick" in k else p
+        a = np.asarray(im.resize((im.width // 2, im.height // 2), Image.LANCZOS).convert("RGB"), float)
+        a = a.mean(2, keepdims=True) * (np.asarray(look) / (255.0 * grey * MEAN[k[:9]]))
+        Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(f"{folder}/t_{k}_b.color.png")
+
+
+def made(lv):
+    """The version of the step the level has (1: before there was a version.json)."""
+    p = f"{lv}/{D}/version.json"
+    return json.load(open(p))["citta"] if os.path.exists(p) else 1
+
+
+def lost_walls(root, rows, reach, have):
+    """The upright walls of the collision shapes that no drawn wall (have) stands for: those of the houses the step took over. One array a
+    shape."""
+    from scipy.spatial import cKDTree
+    n0 = np.cross(have[:, 1] - have[:, 0], have[:, 2] - have[:, 0])
+    ln = np.linalg.norm(n0, axis=1)
+    have, n0, ln = have[ln > 1e-6], n0[ln > 1e-6], ln[ln > 1e-6]
+    # points on the drawn walls, half a metre apart
+    k = np.maximum(1, np.ceil(np.sqrt(ln / 2) / 0.6)).astype(int)
+    pts, nrm = [], []
+    for m in np.unique(np.minimum(k, 40)):
+        t = np.flatnonzero(np.minimum(k, 40) == m)
+        i, j = np.meshgrid(np.arange(m + 1), np.arange(m + 1))
+        ok = i + j <= m
+        w = np.stack([1 - (i[ok] + j[ok]) / m, i[ok] / m, j[ok] / m], 1)
+        pts.append(np.einsum("kc,tcd->tkd", w, have[t]).reshape(-1, 3)), nrm.append(np.repeat(n0[t] / ln[t, None], len(w), 0))
+    pts, nrm = np.concatenate(pts), np.concatenate(nrm)
+    tree = cKDTree(pts)
+    for o in rows:
+        if o.get("class") != "TSStatic" or "_col." not in o.get("shapeName", "") or not reach.buffer(300).contains(shapely.Point(o["position"][:2])):
+            continue
+        W, _ = triangles(root, o)
+        n = np.cross(W[:, 1] - W[:, 0], W[:, 2] - W[:, 0])
+        l_ = np.linalg.norm(n, axis=1)
+        up = (l_ > 1e-6) & (np.abs(n[:, 2]) < 0.05 * np.maximum(l_, 1e-9))
+        W, n = W[up], n[up] / l_[up, None]
+        if not len(W):
+            continue
+        c = W.mean(1)
+        d, i = tree.query(c, k=8, distance_upper_bound=1.2)
+        i = np.minimum(i, len(pts) - 1)
+        same = np.isfinite(d) & (np.abs(np.einsum("tkd,td->tk", nrm[i], n)) > 0.97) & (np.abs(np.einsum("tkd,td->tk", pts[i] - c[:, None], n)) < 0.12)
+        there = same.any(1)
+        lab = houses_of_walls(W)
+        area = l_[up]
+        share = np.bincount(lab, area * there) / np.maximum(np.bincount(lab, area), 1e-9)
+        lost = share[lab] < 0.35
+        if lost.any():
+            yield W[lost]
 
 
 # ------------------------------------------------------------------ the step
@@ -1080,12 +1318,13 @@ def citta_step(root, report=None, only=None, workers=3):
     boxes = [c["box"] for c in cities()["cities"] if c["zone"] == LEVEL_NAME]
     if not boxes:
         return 0
-    if glob.glob(f"{lv}/{D}/*.cdae"):
+    again = bool(glob.glob(f"{lv}/{D}/*.cdae"))
+    if again and made(lv) >= VERSION:
         print("citta: the level has the city houses already, nothing done", flush=True)
         return 0
     rows = rows_of(items(lv, "buildings"))
     shell = [o for o in rows if o.get("class") == "TSStatic" and "/buildings/bld_" in o.get("shapeName", "")
-             and "_col." not in o["shapeName"]]
+             and "_col." not in o["shapeName"] and "bld_citta_" not in o["shapeName"]]
     if not shell or not shell[0]["shapeName"].endswith(".cdae"):
         raise SystemExit("citta: runs on a finished level (.cdae shapes)")
     area = shapely.unary_union([shapely.box(*b) for b in boxes])
@@ -1103,6 +1342,12 @@ def citta_step(root, report=None, only=None, workers=3):
         q = houses_of_walls(W)
         lab.append(q + n)
         n += int(q.max()) + 1 if len(q) else 0
+    known = n                                                  # houses from here on have their walls from the collision shapes
+    if again:
+        for W in lost_walls(root, rows, reach, np.concatenate(walls)):
+            q = houses_of_walls(W)
+            walls.append(W), lab.append(q + n)
+            n += int(q.max()) + 1
     P, lab = np.concatenate(walls), np.concatenate(lab)
     high = Heights(reach.bounds)
     for W in roofs:
@@ -1137,6 +1382,8 @@ def citta_step(root, report=None, only=None, workers=3):
     for i, plan in plans.items():
         T = P[cuts[i]]
         c = T.reshape(-1, 3).mean(0)
+        if again and lab[cuts[i][0]] < known:                  # it has walls: the first round left it alone
+            continue
         if np.ptp(T[:, :, 2]) < 8 or not shapely.contains_xy(want, c[0], c[1]):
             continue
         # a neighbour that only touches a hand-made house is not left out
@@ -1160,6 +1407,7 @@ def citta_step(root, report=None, only=None, workers=3):
                 h.ix = cuts[i]
                 houses.append(h)
     houses.sort(key=lambda h: h.ix[0])
+    neighbours(houses)
     print(f"citta: {len(houses)} houses, left {dict(why)}, {time.time() - t0:.0f} s", flush=True)
     if not houses:
         return 0
@@ -1187,7 +1435,13 @@ def citta_step(root, report=None, only=None, workers=3):
         houses[i - 2].extra = P[ix[(who == i) & flush]]
     # the pieces out
     todo = [(root + o["shapeName"], o["position"], True) for o in shell if reach.contains(shapely.Point(o["position"][:2]))]
-    for g in PIECES:
+    if again:                                                  # those pieces went the first time
+        todo = []
+        for f in glob.glob(f"{lv}/{D}/bld_citta_*.cdae"):
+            os.remove(f)
+        sb.stream_drop(lv, lambda s: "/bld_citta_" in s)
+        sb.put_rows(items(lv, "buildings"), [o for o in rows if "/bld_citta_" not in o.get("shapeName", "")])
+    for g in PIECES if not again else ():
         for o in rows_of(items(lv, g)):
             if o.get("class") == "TSStatic" and o["shapeName"].endswith(".cdae") and reach.contains(shapely.Point(o["position"][:2])):
                 todo.append((root + o["shapeName"], o["position"], False))
@@ -1206,7 +1460,7 @@ def citta_step(root, report=None, only=None, workers=3):
         print(f"citta: pieces out {rep['out']}, {time.time() - t0:.0f} s", flush=True)
         for tile, data, tri, kinds in ex.map(_build, sorted(tiles)):
             name = "bld_citta_%+03d_%+03d.cdae" % tile
-            open(f"{folder}/{name}", "wb").write(data)
+            sb.put(f"{folder}/{name}", data)
             rep["triangles"] = [a + b for a, b in zip(rep["triangles"], tri)]
             rep["kinds"] += kinds
             new.append(bng.tsstatic(f"/levels/{LEVEL_NAME}/{D}/{name}", [(tile[0] + 0.5) * TILE, (tile[1] + 0.5) * TILE, 0.0],
@@ -1221,6 +1475,7 @@ def citta_step(root, report=None, only=None, workers=3):
         sb.stream_drop(lv, lambda s: root + s in emptied)
     sb.put_rows(items(lv, "buildings"), rows_of(items(lv, "buildings")) + new)
     pictures(folder)
+    sb.put(f"{folder}/version.json", json.dumps({"citta": VERSION}).encode())
     bng.write_materials(f"{folder}/citta.materials.json", materials())
     rep.update(mb=round(sum(os.path.getsize(f) for f in glob.glob(f"{folder}/*.cdae")) / 1e6, 1), kinds=dict(rep["kinds"]),
                emptied=len(emptied), seconds=round(time.time() - t0))

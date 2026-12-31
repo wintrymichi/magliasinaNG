@@ -343,7 +343,8 @@ def _at(size, cell, box):
 
 def rename(zi, folder, changed):
     """The new pictures {old name: (PIL image or bytes)} into the level: under a new name with the materials that use them where the
-    names carry a hash (zone_names.py), under the old one elsewhere."""
+    names carry a hash (zone_names.py), under the old one elsewhere. Other places may use the same pictures from their own folders
+    (via_zurigo_sud and via_zurigo_mezzo those of via_zurigo): their materials and shapes follow."""
     out, names, base = {}, {}, {}
     for n, img in changed.items():
         data = img if isinstance(img, bytes) else _png(img)
@@ -356,8 +357,14 @@ def rename(zi, folder, changed):
         else:
             out[n] = data
     if base:
-        for mf in [n for n in zi.namelist() if n.startswith(folder + "/") and n.endswith("materials.json")]:
-            mats, new = json.loads(zi.read(mf)), {}
+        folders = {folder}
+        art = folder[:folder.index("/art/") + 5] if "/art/" in folder else folder + "/"
+        for mf in [n for n in zi.namelist() if n.startswith(art) and n.endswith("materials.json")]:
+            raw = zi.read(mf)
+            if not any(a.encode() in raw for a in base):
+                continue
+            folders.add(os.path.dirname(mf))
+            mats, new = json.loads(raw), {}
             for k, m in mats.items():
                 text = json.dumps(m)
                 t2 = text
@@ -370,7 +377,7 @@ def rename(zi, folder, changed):
                 new[k] = json.loads(t2)
             out[mf] = (json.dumps(new, indent=1) + "\n").encode("utf-8")
         n = sum(zone_names.rename_shape((zi.path(f), names)) for f in zi.namelist()
-                if f.startswith(folder + "/") and f.endswith((".cdae", ".dae")))
+                if f.startswith(tuple(d + "/" for d in folders)) and f.endswith((".cdae", ".dae")))
         if names and not n:
             raise ValueError(f"hand_signs: no shape in {folder} uses {sorted(names)}")
     ls.write_files(zi, out)

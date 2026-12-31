@@ -24,6 +24,7 @@ import shapely
 import shapely.affinity
 import shapely.ops
 from scipy import ndimage
+from scipy.spatial import cKDTree
 from shapely.geometry import LineString, Point, Polygon, box
 import bng
 import cdae
@@ -55,9 +56,19 @@ THROUGH = {"motorway": 12, "trunk": 9, "primary": 8, "secondary": 7.5, "tertiary
            "secondary_link": 6, "tertiary_link": 6}                  # m wide: carriageways that keep their asphalt
 FOOD = {"cafe", "restaurant", "bar", "pub", "ice_cream"}
 FLOORS = ("roads/surfaces", "roads/sidewalks", "roads/islands", "roads/roundabouts")
+RAMPS = "props/rampe_lugano"                                   # the slab over the car park of Piazza Castello, bare: its wide flat part is a floor; its lanes stay free
+LIDS = ("walls", RAMPS)
+YARDS = ("walls", "roads/sidewalks", "roads/islands")          # wide flat tops of these beside a road are squares too: yards()
+YARD_WIDE, YARD_MIN, YARD_ROAD, YARD_STEP = 6.0, 200.0, 7.0, 0.8     # m wide at least, m2, m from the road's edge, m over the road
+YARD_SLOPE = 0.2                                               # nine tenths of it are flatter: no heap, no step, no embankment in it
+YARD_FRONT = 0.4                                               # of its edge along roads: not the courts behind the houses
+BLOCK = 200.0                                                  # m: the pavings of a block are one shape, few surfaces for the card
+TUFT_R, CLUMP_HALF = 0.35, 0.9                                # m: a tuft's foot, half a row of tufts
+POS = re.compile(r'"pos":\s*\[([^\]]+)\]')
+TUFTS = "edge_"                                                # the grass along the roads (verge_grass.py): none on a paving
 # groups of the level that every zone has: a floor in any other one was laid by a hand-made step
 COMMON = re.compile(r"^(roads/(surfaces|sidewalks|islands|roundabouts|markings|guardrails|fences|delineators)|walls|railway|tunnels|level_objects.*|buildings(/(case_auto|relief|extras|"
-                    r"house_looks|catene|details))?|props(/(osm|street_life|street_lights|photo_details|shopfronts|cartelloni|fuel|delineators|direction_signs|entrance_signs|"
+                    r"house_looks|catene|details))?|props(/(osm|street_life|street_lights|photo_details|shopfronts|rampe_lugano|cartelloni|fuel|delineators|direction_signs|entrance_signs|"
                     r"bus_shelters|country_poles|motorway|traffic_lights|lake|benzinai_auto))?)$")
 LAMP = {"range": 18.0, "innerAngle": 110.0, "outerAngle": 160.0, "intensity": 3000.0}
 RADIUS = {"fountain": 2.1, "fountain_trough": 1.6, "fountain_bowl": 2.4, "bench_granite": .95, "bench_wood": .95, "table": .4, "chair": .35, "umbrella": .35, "umbrella_closed": .3, "lamp": .25,
@@ -105,8 +116,7 @@ class Osm:
 
     def like_a_square(self, g):
         """A place without a name between houses, not a wide path or the runway of an old airfield (Ascona)."""
-        R = np.array(g.minimum_rotated_rectangle.exterior.coords)
-        if g.area < 0.12 * max(np.hypot(*(R[1] - R[0])), np.hypot(*(R[2] - R[1]))) ** 2:
+        if not not_a_strip(g):
             return False
         h = shapely.union_all([a for a, _ in self.near("houses", g.buffer(14))] or [Polygon()]).buffer(14)
         return g.boundary.intersection(h).length > 0.2 * g.boundary.length
@@ -150,13 +160,19 @@ class Osm:
 
 
 # ------------------------------------------------------------------ the level round a square
+def no_ground(ter, P):
+    """Where the terrain is cut open (layer 255)."""
+    c, r = (np.clip(((P[:, k] - o) / ter.sq).astype(int), 0, ter.n - 1) for k, o in ((0, ter.x0), (1, ter.y0)))
+    return ter.lay[r, c] == 255
+
+
 class Level:
     def __init__(self, root):
         self.root, self.lv = root, f"levels/{LEVEL_NAME}"
         self.zi = bng.LevelFiles(root)
         self.ter = Terrain(self.zi, self.lv)
         self.ls = LevelShapes(self.zi, self.lv)
-        self.box = {}
+        self.box, self.boxes = {}, None
         self.cache = {}
         g = os.path.join(root, self.lv, "main", "MissionGroup")
         self.ai = [(LineString([p[:2] for p in o["nodes"]]), max(p[3] for p in o["nodes"]), o.get("drivability", 1))
@@ -165,7 +181,7 @@ class Level:
         P, big = [], []
         for f in glob.glob(os.path.join(root, self.lv, "forest", "*.forest4.json")):
             t = os.path.basename(f).split(".")[0]
-            if t.startswith(("far_", "edge_", "skin_")):
+            if t.startswith(("far_", TUFTS, "skin_")):
                 continue
             for o in rows_of(f):
                 P.append(o["pos"][:2])
@@ -186,27 +202,154 @@ class Level:
         c = s.world(np.array([[x, y, z] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])]))
         return c.min(0), c.max(0)
 
-    def near(self, b, pad=0.5):
-        """{group: [(material, triangles)]} of everything that reaches into the box b (x0, y0, x1, y1), the finest detail."""
+    def near(self, b, pad=0.5, keep=None):
+        """{group: [(material, triangles)]} of everything that reaches into the box b (x0, y0, x1, y1), the finest detail; keep(group) picks groups."""
         out = {}
         x0, y0, x1, y1 = b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad
-        for s in self.ls.shapes:
-            if not s.file.endswith(".cdae") or abs(s.pos[0] - x0) > 1500 or abs(s.pos[1] - y0) > 1500:
+        if self.boxes is None:
+            self.drawn = [s for s in self.ls.shapes if s.file.endswith(".cdae")]
+            self.boxes = np.array([np.concatenate([a[:2] for a in self.head(s)]) for s in self.drawn]).reshape(-1, 4)
+        B = self.boxes
+        for i in np.flatnonzero((B[:, 0] <= x1) & (B[:, 2] >= x0) & (B[:, 1] <= y1) & (B[:, 3] >= y0)):
+            s = self.drawn[i]
+            if keep and not keep(s.group):
                 continue
-            lo, hi = self.head(s)
-            if lo[0] > x1 or hi[0] < x0 or lo[1] > y1 or hi[1] < y0:
-                continue
-            key = (s.file, tuple(s.pos))
-            if key not in self.cache:
+            if i not in self.cache:
                 if len(self.cache) > 160:
                     self.cache.clear()
-                self.cache[key] = self.ls.tris(s)
-            for m, T in self.cache[key]:
-                a, c = T[:, :, :2].min(1), T[:, :, :2].max(1)
+                self.cache[i] = [(m, T, T[:, :, :2].min(1), T[:, :, :2].max(1)) for m, T in self.ls.tris(s)]
+            for m, T, a, c in self.cache[i]:
                 k = (a[:, 0] <= x1) & (c[:, 0] >= x0) & (a[:, 1] <= y1) & (c[:, 1] >= y0)
                 if k.any():
                     out.setdefault(s.group, []).append((m, T[k]))
         return out
+
+
+def yards(lev, core, taken):
+    """[(id, None, polygon, tags)]: the bare islands, forecourts and slabs beside a road that no square of OpenStreetMap covers
+    (`taken`): flat faces of walls, pavements and islands, together YARD_WIDE wide, at the height of the road."""
+    x0, y0, x1, y1 = core
+    taken = taken.buffer(0.5)
+    lines = [(g, w) for g, w, d in lev.ai if d > 0.05 and g.length > 0.1 and g.intersects(box(*core).buffer(30))]
+    if not lines:
+        return []
+    R = np.concatenate([np.array(g.segmentize(4.0).coords)[:, :2] for g, _ in lines])
+    road = cKDTree(R)
+    L = []
+    for s in lev.ls.shapes:
+        if s.group not in YARDS or not s.file.endswith(".cdae"):
+            continue
+        lo, hi = lev.head(s)
+        if lo[0] > x1 or hi[0] < x0 or lo[1] > y1 or hi[1] < y0:
+            continue
+        for _, T in lev.ls.tris(s):
+            T = T[road.query(T[:, :, :2].mean(1), distance_upper_bound=60)[0] < 60]
+            n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+            L.append(T[n[:, 2] > 0.97 * np.linalg.norm(n, axis=1).clip(1e-9)])
+    T = np.concatenate(L) if L else np.zeros((0, 3, 3))
+    if not len(T):
+        return []
+    # a coarse picture first: joining the narrow tops of all the walls of a zone would take minutes
+    # first by the area of the faces in 2 m squares, over 6 x 6 m; then by points in squares of half a metre
+    e, f = T[:, 1, :2] - T[:, 0, :2], T[:, 2, :2] - T[:, 0, :2]
+    area = np.abs(e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]) / 2
+    o = T[:, :, :2].min((0, 1)) - 8
+    w, h = ((T[:, :, :2].max((0, 1)) - o + 8) / 2).astype(int) + 1
+    i, j = ((T[:, :, :2].mean(1) - o) / 2).astype(int).T
+    A = np.minimum(np.bincount(j * w + i, area, minlength=w * h).reshape(h, w), 4.0)
+    big = np.linalg.norm(T - np.roll(T, 1, 1), axis=2).max(1) > 2.0
+    B = ndimage.maximum_filter(ndimage.uniform_filter(A, 3), 5) > 2.4
+    T = np.concatenate([T[big], T[~big & B[j, i]]])             # the large faces and the dense small ones
+    c, big = 0.5, big.sum()
+    X = np.concatenate([inner(q, c) for q in T[:big, :, :2]] + [samples(T[big + i:big + i + 50_000], 0.25)[:, :2] for i in range(0, max(1, len(T) - big), 50_000)])
+    o = X.min(0) - 8
+    M = np.zeros((((X.max(0) - o + 8) / c).astype(int) + 1)[::-1], bool)
+    i, j = ((X - o) / c).astype(int).T
+    M[j, i] = True
+    print(f"piazze: yards, {len(T)} faces looked at", flush=True)
+    n = int((YARD_WIDE - 1) / c) - 1
+    M = ndimage.maximum_filter(ndimage.minimum_filter(ndimage.binary_closing(M, np.ones((3, 3))), n), n)
+    lab, n = ndimage.label(ndimage.maximum_filter(M, 5))
+    k = lab[tuple(((T[:, :, :2].mean(1) - o) / c).astype(int).T[::-1])]
+    T, k = T[k > 0], k[k > 0]
+    F = np.round(T[:, :, :2], 2)
+    e, f = F[:, 1] - F[:, 0], F[:, 2] - F[:, 0]
+    flat = np.abs(e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]) > 1e-4
+    T, k, F = T[flat], k[flat], F[flat]
+    order = np.argsort(k, kind="stable")
+    T, F, cuts = T[order], F[order], np.flatnonzero(np.diff(k[order])) + 1
+    g = [Polygon()]
+    for q in np.split(shapely.polygons(F), cuts) if len(F) else []:
+        if shapely.area(q).sum() < YARD_MIN:
+            continue
+        u = shapely.union_all(q).buffer(0.06)
+        g.append(u.buffer(-YARD_WIDE / 2).buffer(YARD_WIDE / 2).intersection(u).difference(taken))
+    beds = np.array([a.buffer(w / 2) for a, w in lines])
+    beside = shapely.STRtree(beds)
+    top = cKDTree(T[:, :, :2].mean(1))
+    out = []
+    parts = [max(pieces(q.buffer(-0.3).buffer(0.3)), key=lambda a: a.area, default=Polygon()) for u in g for q in pieces(u)]
+    parts = [p for p in parts if p.area >= YARD_MIN and not_a_strip(p) and box(*core).contains(p.representative_point())]
+    along_road = lambda p: p.boundary.intersection(shapely.union_all(beds[beside.query(p, predicate="dwithin", distance=YARD_ROAD)]).buffer(YARD_ROAD)).length
+    parts = [p for p in parts if along_road(p) > 20]            # less than that is no front of any place that is large enough
+    for p in sorted(parts, key=lambda p: (p.centroid.x // 400, p.centroid.y // 400)):
+        p = p.difference(roofed(lev, p))                        # the slabs go on under the houses; OpenStreetMap's houses are only there round its squares
+        for q in pieces(p.buffer(-YARD_WIDE / 2).buffer(YARD_WIDE / 2 + 0.05).intersection(p)):
+            k = beside.query(q, predicate="dwithin", distance=YARD_ROAD)
+            if q.area < YARD_MIN or not not_a_strip(q) or not len(k):
+                continue
+            edges = shapely.union_all(beds[k])
+            front = q.boundary.intersection(edges.buffer(YARD_ROAD)).length / q.length
+            if front < YARD_FRONT:
+                continue
+            a, b = shapely.ops.nearest_points(q, edges)
+            z = T[top.query([a.x, a.y])[1], :, 2].mean()
+            if abs(z - float(lev.ter.at(np.array([b.x]), np.array([b.y]))[0])) > YARD_STEP:
+                continue                                        # a terrace over the road, the roof of a garage
+            c = q.representative_point()
+            out.append((f"y{round(c.x)}_{round(c.y)}", None, q.simplify(0.05), {"yard": True, "surface": None, "front": round(front, 2)}))
+    return sorted(out, key=lambda q: q[0])
+
+
+def roofed(lev, p):
+    """What stands under a roof of the level in the polygon p, without eaves and balconies."""
+    r = Raster(p.bounds, grid=(lev.ter.x0, lev.ter.y0, lev.ter.sq))
+    A = np.zeros((r.h, r.w), bool)
+    for v in lev.near(p.bounds, 3.0, keep=lambda k: k.startswith("buildings") or not COMMON.match(k)).values():
+        for _, T in v:
+            n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+            T = T[np.abs(n[:, 2]) > 0.15 * np.linalg.norm(n, axis=1)]
+            m = T.mean(1)
+            T = T[m[:, 2] > lev.ter.at(m[:, 0], m[:, 1]) + 2.2]
+            big = np.linalg.norm(T - np.roll(T, 1, 1), axis=2).max(1) > 2
+            for i in range(0, len(T), 4000):
+                r.mark(A, samples(T[i:i + 4000][~big[i:i + 4000]], 0.4))
+            for q in T[big]:
+                r.mark(A, inner(q[:, :2] - (r.x0, r.y0), CELL) + (r.x0, r.y0))
+    A = ndimage.binary_opening(ndimage.binary_closing(A, np.ones((3, 3))), np.ones((5, 5)))
+    i, j = np.nonzero(A)
+    if not len(i):
+        return Polygon()
+    h = CELL / 2 + 0.01
+    x, y = r.x0 + j * CELL, r.y0 + i * CELL
+    return shapely.union_all(shapely.box(x - h, y - h, x + h, y + h)).simplify(0.4).buffer(0.3, join_style="mitre")
+
+
+def inner(q, c):
+    """The points of a grid with squares of c m in the triangle q (3, 2)."""
+    a, b = np.floor(q.min(0) / c), np.ceil(q.max(0) / c)
+    P = np.stack(np.meshgrid(np.arange(a[0], b[0] + 1), np.arange(a[1], b[1] + 1)), -1).reshape(-1, 2) * c
+    e, f, r = q[1] - q[0], q[2] - q[0], P - q[0]
+    det = e[0] * f[1] - e[1] * f[0]
+    if abs(det) < 1e-9:
+        return P[:0]
+    u, v = (r[:, 0] * f[1] - r[:, 1] * f[0]) / det, (e[0] * r[:, 1] - e[1] * r[:, 0]) / det
+    return P[(u >= -.02) & (v >= -.02) & (u + v <= 1.02)]
+
+
+def not_a_strip(g):
+    R = np.array(g.minimum_rotated_rectangle.exterior.coords)
+    return g.area >= 0.12 * max(np.hypot(*(R[1] - R[0])), np.hypot(*(R[2] - R[1]))) ** 2
 
 
 class Raster:
@@ -281,10 +424,15 @@ class Place:
         top = heights(r.P, np.concatenate(floor), g, -0.6, 1.2) if floor else np.full(len(g), np.nan)
         self.top = np.fmax(top, g).reshape(r.h, r.w)
         # the wide flat top of a wall is a floor too: the lid of an underground car park (Piazza del Sole)
-        if "walls" in near:
-            h = heights(r.P, np.concatenate([T for _, T in near["walls"]]), self.top.ravel(), -0.1, 0.4).reshape(r.h, r.w)
-            n = int(3.0 / CELL) | 1
-            lid = ndimage.binary_opening(ndimage.binary_closing(np.isfinite(h), np.ones((3, 3))), np.ones((n, n))) & np.isfinite(h)
+        lids = [T for k in LIDS for m, T in near.get(k, ()) if "asphalt" not in m]
+        wide = lambda h: ndimage.binary_opening(ndimage.binary_closing(np.isfinite(h), np.ones((3, 3))), np.ones((int(3.0 / CELL) | 1,) * 2)) & np.isfinite(h)
+        if RAMPS in near:                                       # the ground was cut down for the storey under it: the slab lies metres over the terrain
+            h = heights(r.P, np.concatenate(lids + floor), g, 1.0, 8.0).reshape(r.h, r.w)
+            lid = wide(h) & ndimage.maximum_filter(np.isfinite(heights(r.P, np.concatenate([T for _, T in near[RAMPS]]), g, -8.0, 8.0)).reshape(r.h, r.w), 5)
+            self.top[lid] = h[lid]
+        if lids:
+            h = heights(r.P, np.concatenate(lids), self.top.ravel(), -0.1, 0.4).reshape(r.h, r.w)
+            lid = np.isfinite(h) & (wide(h) | (ndimage.uniform_filter(np.isfinite(h).astype(float), 7) > 0.4))      # or a slab in pieces
             self.top[lid] = np.maximum(self.top, np.nan_to_num(h, nan=-1e9))[lid]
         area = r.inside(poly)
         mine = [T for k, v in near.items() if not COMMON.match(k) for _, T in v]
@@ -324,6 +472,17 @@ class Place:
             q = shapely.union_all(q[shapely.intersects(q, poly)].tolist() or [Polygon()]).buffer(1.6).buffer(-0.7)
             cut.append(q)
             self.painted = q
+        low = np.zeros((r.h, r.w), bool)
+        if RAMPS in near:                                       # its lanes and wells, below the slab round them
+            low = ndimage.binary_opening(ndimage.grey_closing(self.top, size=(19, 19)) - self.top > 0.45, np.ones((3, 3)))
+        hole = low | no_ground(lev.ter, r.P).reshape(r.h, r.w) & ~np.isfinite(top.reshape(r.h, r.w)) & (self.top - g.reshape(r.h, r.w) < 1.0)      # a ramp that goes down through the ground: no floor over it
+        if (hole & area).any():
+            i, j = np.nonzero(hole)
+            cut.append(shapely.union_all(shapely.box(r.x0 + (j - .5) * CELL, r.y0 + (i - .5) * CELL, r.x0 + (j + .5) * CELL, r.y0 + (i + .5) * CELL)).buffer(0.6))
+        drive = [T for m, T in near.get(RAMPS, ()) if "asphalt" in m]                         # the lanes down into the car park, with their walls
+        if drive:
+            q = shapely.polygons(np.concatenate(drive)[:, :, :2])
+            cut.append(shapely.union_all(q[shapely.area(q) > 1e-6]).buffer(0.45, join_style="mitre"))
         lanes = [lev.ai[i] for i in lev.ai_tree.query(zone, predicate="intersects")]
         self.lanes = shapely.union_all([a.buffer(max(w, 3.2) / 2 + 0.6) for a, w, d in lanes if d > 0.05] or [Polygon()])
         free = poly.difference(shapely.union_all(cut).buffer(0))
@@ -358,6 +517,20 @@ class Place:
         w = np.clip((far - 0.4) / 1.6, 0, 1)
         w = w * w * (3 - 2 * w)
         self.floor = np.maximum(self.top, even * w + self.top * (1 - w)) + LIFT
+
+
+def uneven(pl):
+    """A yard that is no yard: its ground, as the paving would lie on it, has heaps or steps. Squares of OpenStreetMap are squares, however steep."""
+    if not pl.tags.get("yard"):
+        return False
+    pl.level()
+    z = np.where(pl.r.inside(pl.free.buffer(-0.3)), pl.floor, np.nan)
+    n = int(2.0 / CELL)
+    if min(z.shape) <= n:
+        return True
+    d = np.hypot(z[n:, :-n] - z[:-n, :-n], z[:-n, n:] - z[:-n, :-n]) / (n * CELL)
+    d = d[np.isfinite(d)]
+    return not len(d) or float(np.percentile(d, 90)) > YARD_SLOPE
 
 
 # ------------------------------------------------------------------ the paving
@@ -395,6 +568,18 @@ class Mesh:
         self.P.append(P), self.N.append(N), self.U.append(U)
         self.T.setdefault(mat, []).append(np.arange(self.n, self.n + k).reshape(-1, 3))
         self.n += k
+
+
+def joined(meshes):
+    out = Mesh()
+    for m in meshes:
+        out.P += m.P
+        out.N += m.N
+        out.U += m.U
+        for k, L in m.T.items():
+            out.T.setdefault(k, []).extend(t + out.n for t in L)
+        out.n += m.n
+    return out
 
 
 def pave(pl, mesh, style):
@@ -622,7 +807,7 @@ def furnish(pl):
         c = (has("fountain") or has("drinking_water"))[0]
         middle = (c.x, c.y)
         pl.things.append((c.x, c.y, 2.0))
-    elif not open_.is_empty and A > 130:
+    elif not open_.is_empty and A > 130 and not pl.tags.get("yard"):
         c = shapely.maximum_inscribed_circle(max(pieces(open_), key=lambda p: p.area), 0.5)
         rad = c.length
         x, y = c.coords[0]
@@ -648,7 +833,7 @@ def furnish(pl):
             a = shapely.ops.nearest_points(free, near[0])[0] if near[0].distance(free) < 6 and p.distance(free) > 12 else a
         if a.distance(p) < 14 and all(math.hypot(a.x - q[0], a.y - q[1]) > 7 for q in spots):
             spots.append((a.x, a.y, p))
-    if not spots and A > 260 and rnd("café") < 0.75 and not walls.is_empty:       # a square without one: a small one by the longest front
+    if not spots and A > 260 and not pl.tags.get("yard") and rnd("café") < 0.75 and not walls.is_empty:       # a square without one: a small one by the longest front
         best = [q for q in along(big.exterior, 2.0, 0.0, big.exterior.is_ccw) if walls.distance(Point(q[0], q[1])) < 1.5]
         if best:
             q = best[int(rnd("where") * len(best))]
@@ -746,7 +931,7 @@ def furnish(pl):
             t.put("bench_wood" if pl.town else "bench_granite", *(np.array(middle) + v * (4.6 if A > 900 else 3.6)), face(-v), rad=0.8)
     # --- lanterns along the edge, not under a tree
     n = 0
-    lights = min(14, max(2, int(big.exterior.length / 17)))
+    lights = min(4 if pl.tags.get("yard") else 14, max(2, int(big.exterior.length / 17)))
     for x, y, m in along(big.exterior, max(12.0, big.exterior.length / lights / 1.4), 0.75, big.exterior.is_ccw):
         if n < lights and all(math.hypot(x - q[0], y - q[1]) > 3 for q in pl.trees) and t.put("lamp", x, y, face(m)):
             t.lights.append((x, y, t.z(x, y) + 3.55))
@@ -870,6 +1055,11 @@ def materials():
 
 
 # ------------------------------------------------------------------ the step
+def by_place(q):
+    """Squares in blocks: the shapes that neighbours share are read once."""
+    return int(q[2].centroid.x // 400), int(q[2].centroid.y // 400), q[0]
+
+
 def piazze_step(root, report=None, only=None):
     """only: a box (x0, y0, x1, y1), a try on some squares."""
     t0 = time.time()
@@ -882,12 +1072,15 @@ def piazze_step(root, report=None, only=None):
     osm = Osm()
     sq = osm.squares(only or core)
     rep = {"squares": [], "left": []}
+    lev = Level(root)
+    n = len(sq)
+    sq += yards(lev, only or core, shapely.union_all([q[2] for q in osm.squares((-1e9, -1e9, 1e9, 1e9))]))
+    sq.sort(key=by_place)
     if not sq:
         print("piazze: no square in this zone", flush=True)
         return 0
-    lev = Level(root)
-    print(f"piazze: {len(sq)} squares, level read, {time.time() - t0:.0f} s", flush=True)
-    objs, items, lights, ntri = [], [], [], 0
+    print(f"piazze: {n} squares, {len(sq) - n} yards, level read, {time.time() - t0:.0f} s", flush=True)
+    objs, items, lights, ntri, floors, blocks = [], [], [], 0, [], {}
     for ident, name, poly, tags in sq:
         pl = Place(lev, osm, ident, name, poly, tags)
         c = poly.representative_point()
@@ -898,20 +1091,16 @@ def piazze_step(root, report=None, only=None):
         if pl.free.area < 0.2 * poly.area or pl.free.area < 45:
             rep["left"].append({**row, "why": "road, car park or houses"})
             continue
+        if uneven(pl):
+            rep["left"].append({**row, "why": "heaps or steps"})
+            continue
         pl.kind = pl.style()
         pl.paved = pl.kind is not None
         if pl.paved:
+            floors.append(pl.free)
             pl.level()
             mesh, row["under"] = paved(pl)
-            o = np.array([round(c.x), round(c.y), 0.0])
-            data, n = encode_paving(mesh, o)
-            f = f"piazza_{ident}"
-            put(os.path.join(folder, f + ".cdae"), data)
-            ob = bng.tsstatic(f"/levels/{LEVEL_NAME}/{D}/{f}.cdae", o, collision=True)
-            ob["__parent"] = GROUP
-            objs.append(ob)
-            ntri += n
-            row["triangles"] = n
+            blocks.setdefault((int(c.x // BLOCK), int(c.y // BLOCK)), []).append(mesh)
         t = furnish(pl)
         items += t.out
         lights += t.lights
@@ -920,6 +1109,15 @@ def piazze_step(root, report=None, only=None):
             kinds[q[0].replace("prop_piazza_", "")] = kinds.get(q[0].replace("prop_piazza_", ""), 0) + 1
         row["things"] = kinds
         rep["squares"].append(row)
+    for (i, j), M in sorted(blocks.items()):
+        o = np.array([(i + .5) * BLOCK, (j + .5) * BLOCK, 0.0])
+        data, n = encode_paving(joined(M), o)
+        f = f"piazza_{i}_{j}"
+        put(os.path.join(folder, f + ".cdae"), data)
+        ob = bng.tsstatic(f"/levels/{LEVEL_NAME}/{D}/{f}.cdae", o, collision=True)
+        ob["__parent"] = GROUP
+        objs.append(ob)
+        ntri += n
     if not rep["squares"]:
         print("piazze: nothing to do", rep["left"], flush=True)
         return 0
@@ -944,12 +1142,38 @@ def piazze_step(root, report=None, only=None):
     objs += [{"class": "SpotLight", "persistentId": bng.pid(), "position": [round(float(v), 3) for v in p], "rotationMatrix": [1.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0], **LAMP,
               "intensityUnit": "lm", "brightness": 0.7, "color": [1.0, 0.68, 0.40, 1.0], "castShadows": False, "isEnabled": False, "nightLight": "1", "__parent": GROUP} for p in lights]
     put(os.path.join(g, GROUP, "items.level.json"), enc(objs))
+    rep["tufts"] = weed(lvl, floors)
     place(lvl, items)
     rep.update(things=len(items), lights=len(lights), triangles=ntri, seconds=round(time.time() - t0))
     print("piazze:", {k: v for k, v in rep.items() if k not in ("squares", "left")}, len(rep["squares"]), "squares,", len(rep["left"]), "left as they are", flush=True)
     if report:
         put(os.path.abspath(report), json.dumps(rep, indent=1, ensure_ascii=False).encode())
     return 0
+
+
+def weed(lvl, floors):
+    """Takes the tufts of grass off the pavings. A clump is a row of tufts along its x axis: it goes when any part of it stands there."""
+    if not floors:
+        return 0
+    g = shapely.union_all(floors)
+    shapely.prepare(g)
+    gone = 0
+    for f in sorted(glob.glob(os.path.join(lvl, "forest", TUFTS + "*.forest4.json"))):
+        with open(f, encoding="utf-8") as h:                    # two million lines in a large zone: only the few near a paving are read whole
+            rows = [r for r in h if r.strip()]
+        if not rows:
+            continue
+        P = np.array([POS.search(r).group(1).split(",")[:2] for r in rows], float)
+        k = np.flatnonzero(shapely.dwithin(shapely.points(P), g, TUFT_R + 2 * CLUMP_HALF))
+        G = shapely.points(P[k])
+        if "clump" in os.path.basename(f) and len(k):
+            d = np.array([[v * o.get("scale", 1.0) * CLUMP_HALF for v in o["rotationMatrix"][:2]] for o in (json.loads(rows[q]) for q in k)], float)
+            G = shapely.linestrings(np.stack([P[k] - d, P[k] + d], 1))
+        off = set(k[shapely.dwithin(G, g, TUFT_R)].tolist())
+        if off:
+            gone += len(off)
+            put(f, "".join(r for q, r in enumerate(rows) if q not in off).encode())
+    return gone
 
 
 def place(lvl, items):
@@ -970,6 +1194,38 @@ def place(lvl, items):
             managed[t] = {"name": t, "internalName": t, "class": "TSForestItemData", "persistentId": bng.pid(), "radius": RADIUS[t[12:]],
                           "shapeFile": f"/levels/{LEVEL_NAME}/{D}/{t}.dae"}
     put(md, json.dumps(managed, indent=1).encode())
+
+
+def faults(root):
+    """What is still wrong, for fault_count.py: islands and forecourts by a road, squares of OpenStreetMap without a paving of this step or of a
+    hand-made one (squares that are all road or car park stay in the number), and tufts of grass that stand on a paving."""
+    core = json.load(open(ZONE))["core_local"] if isinstance(ZONE, str) else ZONE["core_local"]
+    osm, lev = Osm(), Level(root)
+    sq = osm.squares(core)
+    every = shapely.union_all([q[2] for q in osm.squares((-1e9, -1e9, 1e9, 1e9))])
+    laid = [T[:, :, :2] for s in lev.ls.shapes if s.group == "props/" + GROUP and s.file.endswith(".cdae") for m, T in lev.ls.tris(s) if "piazza" in m]
+    floor = shapely.STRtree(shapely.polygons(np.concatenate(laid)) if laid else [])
+
+    def bare(p):
+        x0, y0, x1, y1 = p.bounds
+        x, y = (a.ravel() for a in np.meshgrid(np.arange(x0, x1, 2.0) + 1, np.arange(y0, y1, 2.0) + 1))
+        k = shapely.contains_xy(p, x, y)
+        P = np.stack([x[k], y[k]], 1)
+        if not len(P) or len(np.unique(floor.query(shapely.points(P), predicate="intersects")[0])) > 0.12 * len(P):
+            return False
+        mine = [T for g, v in lev.near(p.bounds).items() if not COMMON.match(g) for _, T in v]
+        return not mine or np.isfinite(heights(P, np.concatenate(mine), lev.ter.at(P[:, 0], P[:, 1]), -0.3, 1.2)).mean() <= 0.12
+
+    tufts = 0
+    for f in glob.glob(os.path.join(root, lev.lv, "forest", TUFTS + "*.forest4.json")):
+        P = [o["pos"][:2] for o in rows_of(f)]
+        if P and laid:
+            tufts += len(np.unique(floor.query(shapely.points(P), predicate="intersects")[0]))
+    n = {"bare_squares": 0, "bare_forecourts": 0, "tufts_on_squares": tufts}
+    for q in sorted(sq + yards(lev, core, every), key=by_place):
+        if bare(q[2]) and not (q[3].get("yard") and uneven(Place(lev, osm, *q))):
+            n["bare_forecourts" if q[3].get("yard") else "bare_squares"] += 1
+    return n
 
 
 if __name__ == "__main__":

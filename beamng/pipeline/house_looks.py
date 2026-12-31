@@ -30,7 +30,7 @@ A finish step for the Ticino zones, after compile_shapes and citta: it reads and
 too (zone_patch.yml). Not idempotent: it refuses a level that has its group.
     python build_level.py --finish house_looks
 """
-import hashlib, json, math, os, re, shutil, struct, time
+import hashlib, json, math, os, pickle, re, shutil, struct, time, zlib
 import numpy as np
 import shapely
 from PIL import Image
@@ -43,6 +43,7 @@ import case_auto as ca
 import cdae
 import close_walls
 import deep_windows
+import house_face
 import house_parts
 import optimize_level
 import plinths
@@ -50,6 +51,7 @@ import pura_cantonale as pc
 import relief_tiles
 import steep_roofs
 import tilepool
+import undressed
 from config import LEVEL_NAME, PROJECT, ZONE
 from house_photos import MEANS, UV_M
 from level_shapes import plain
@@ -64,7 +66,7 @@ SURFACES = {"plaster_fine": "bld_plaster_fine", "plaster_trowel": "bld_plaster_t
             "wood": "bld_wood_boards"}
 SAME = {"bld_stone": "stone", "bld_roof_piode": "piode", "bld_roof_coppi": "coppi", "bld_roof_tegole": "tegole"}
 WALLS = ("bld_plaster", "bld_stone")
-VERSION = 2             # 2: fronts by use, slits, steep roofs, openings set back, plinths, the Malcantone too
+VERSION = 3             # 3: the big strokes of house_face.py; 2: fronts by use, slits, steep roofs, openings set back, plinths, the Malcantone too
 GRIME, ATLAS, LIT = "bld_house_grime", "bld_house_atlas", "bld_house_lit"
 OLD_NAMES = {**{v: "bld_plaster" for k, v in SURFACES.items() if k.startswith(("plaster", "wood"))}, **{SURFACES[v]: k for k, v in SAME.items()},
              ATLAS: "mp_auto_atlas", LIT: "mp_auto_lit"}
@@ -342,7 +344,7 @@ class Quads:
     """Quads by material: corners counter-clockwise seen from their normal. mark: the plan centre of the house they hang on."""
 
     def __init__(self, mark=(0.0, 0.0)):
-        self.q, self.mark = {}, mark
+        self.q, self.mark, self.later = {}, mark, []
         self.b = {}                 # {(level, material): [(corners (k, 4, 3), uvs, colours, mark)]}: whole parts, level 0 small, 1 big, 2 far
 
     def block(self, mat, P, uv, c, level=0):
@@ -356,6 +358,21 @@ class Quads:
             self.q.setdefault(k, []).extend(v)
         for k, v in other.b.items():
             self.b.setdefault(k, []).extend(v)
+        self.later += other.later
+
+    def packed(self):
+        """What a worker sends back: the parts of a zone lie packed until their tile is written (as they are, those of Lugano take 4 GB and no
+        machine of 16 has room for the workers beside them, 2026-12-31)."""
+        return zlib.compress(pickle.dumps((self.q, self.b), 5), 1), self.later
+
+    @classmethod
+    def unpacked(cls, packs):
+        out = cls()
+        for data, _ in packs:
+            x = cls()
+            x.q, x.b = pickle.loads(zlib.decompress(data))
+            out.merge(x)
+        return out
 
     def materials(self):
         return {m for m in self.q} | {m for _, m in self.b}
@@ -593,44 +610,69 @@ class Roofed:
 
 
 def window(q, c, n, w, h, style, k):
+    """A window for draw_window, once it is known whether the wall has room for it (new_windows)."""
+    q.later.append((np.asarray(c, float), np.asarray(n, float), w, h, style, k, q.mark))
+
+
+def draw_window(q, c, n, w, h, style, k, deep):
     """A window on a wall as case_auto builds it. c: the middle of its lower edge on the wall; style: shutter colour or None (a
-    roller blind), frame, sill."""
+    roller blind), frame, sill; deep: m the pane goes behind the wall."""
     X = CTX
     e = np.array([-n[1], n[0], 0.0])
     z = np.array([0, 0, 1.0])
     white = (255, 255, 255, 255)
 
-    def box(mat, u0, u1, z0, z1, d0, d1, col, uv=None):
+    def box(mat, u0, u1, z0, z1, d0, d1, col, faces=(0, 1, 2, 3, 4)):
         p = lambda u, zz, d: c + e * u + z * zz + n * d
         f = [(p(u0, z0, d1), p(u1, z0, d1), p(u1, z1, d1), p(u0, z1, d1)), (p(u1, z0, d1), p(u1, z0, d0), p(u1, z1, d0), p(u1, z1, d1)),
              (p(u0, z0, d0), p(u0, z0, d1), p(u0, z1, d1), p(u0, z1, d0)), (p(u0, z1, d1), p(u1, z1, d1), p(u1, z1, d0), p(u0, z1, d0)),
              (p(u0, z0, d0), p(u1, z0, d0), p(u1, z0, d1), p(u0, z0, d1))]
-        for i, g in enumerate(f):
-            if uv is None:
-                q.add(mat, g, [(0, 0), (1, 0), (1, 1), (0, 1)], tuple(col) + (255,))
-            elif i < 3:                                        # a leaf: its edges take a line of the picture
-                q.add(mat, g, uv if i == 0 else [uv[0], uv[0], uv[3], uv[3]], tuple(col) + (255,))
+        for i in faces:
+            q.add(mat, f[i], [(0, 0), (1, 0), (1, 1), (0, 1)], tuple(col) + (255,))
     g = lambda u, zz, d: c + e * u + z * zz + n * d
     uvs = X.uv
+    pane = OUT if not deep else 0.03 - deep
     lit = _u(k, "lit") < 0.25
-    q.add(LIT if lit else ATLAS, (g(-w / 2, 0, OUT), g(w / 2, 0, OUT), g(w / 2, h, OUT), g(-w / 2, h, OUT)),
-          uvs["window%d" % int(_u(k, "pane") * 4)], white)
-    r = 0.07
-    for u0, u1, z0, z1 in ((-w / 2 - r, -w / 2, -r, h + r), (w / 2, w / 2 + r, -r, h + r), (-w / 2, w / 2, h, h + r)):
-        box(TRIM, u0, u1, z0, z1, 0, 0.05, style["frame"])
-    box(TRIM, -w / 2 - 0.08, w / 2 + 0.08, -0.07, -0.01, 0, 0.12, style["sill"])
+    cell = style.get("cell")
+    if cell:
+        lit = lit and cell == "door_glass"
+    q.add(LIT if lit else ATLAS, (g(-w / 2, 0, pane), g(w / 2, 0, pane), g(w / 2, h, pane), g(-w / 2, h, pane)),
+          uvs[cell or "window%d" % int(_u(k, "pane") * 4)], tuple(style.get("tone", white[:3])) + (255,))
+    r, back = 0.07, min(0.0, pane)
+    for u0, u1, z0, z1, faces in ((-w / 2 - r, -w / 2, -r, h + r, (0, 1, 2)), (w / 2, w / 2 + r, -r, h + r, (0, 1, 2)), (-w / 2, w / 2, h, h + r, (0, 3, 4))):
+        box(TRIM, u0, u1, z0, z1, back, 0.05, style["frame"], faces)      # (front, sides or top and underside: the others meet)
+    if style["sill"] is not None:
+        box(TRIM, -w / 2 - 0.08, w / 2 + 0.08, -0.07, 0.0, back, 0.12, style["sill"], (0, 1, 2, 3))
     if style["sh"] is not None:
-        if _u(k, "state") < 0.2:
-            leaves = ((-w / 2, 0.0, 0.06), (0.0, w / 2, 0.06))
-        else:
-            leaves = ((-w - r, -w / 2 - r, 0.03), (w / 2 + r, w + r, 0.03))
-        for u0, u1, d in leaves:
-            box(ATLAS, u0, u1, -0.02, h + 0.02, d, d + 0.03, style["sh"], uvs["louvre"])
+        for side in (-1, 1):
+            t = 180.0 if style.get("closed") else house_face.turn_of(k if _u(k, "half") < 0.8 else f"{k}:{side}", True)
+            hinge = c + e * side * (w / 2 + (r if t < 90 else 0.0)) + n * (0.018 if t < 90 else 0.05) - z * 0.02
+            house_face.leaf(q, ATLAS, np.asarray(uvs["louvre"], float), hinge, e * side, n, w / 2, h + 0.04, t, style["sh"])
     elif style["blind"] is not None:
         dn = h * (0.15, 0.35, 0.6, 0.0)[int(_u(k, "down") * 4)]
         if dn:
-            q.add(ATLAS, (g(-w / 2, h - dn, 0.025), g(w / 2, h - dn, 0.025), g(w / 2, h, 0.025), g(-w / 2, h, 0.025)), uvs["roller"],
+            q.add(ATLAS, (g(-w / 2, h - dn, back + 0.02), g(w / 2, h - dn, back + 0.02), g(w / 2, h, back + 0.02), g(-w / 2, h, back + 0.02)), uvs["roller"],
                   tuple(style["blind"]) + (255,))
+
+
+def redraw(X, q, mine, ops, key):
+    """The flat pictures of a house (numbers mine in X.op) as windows and doors of their own."""
+    op = X.op
+    sh = house_face.tone_of(op, ops, key)
+    blind = ((236, 234, 228), (206, 204, 198), (150, 146, 140), (118, 92, 70))[int(_u(key, "blind") * 4)]
+    frame = (150, 148, 142) if sh and _u(key, "granite") < 0.4 else (232, 230, 224) if sh or _u(key, "frame") < 0.7 else (92, 90, 88)
+    wood = ((92, 62, 42), (70, 84, 66), (110, 78, 50), (86, 88, 90))[int(_u(key, "wood door") * 4)]
+    for j in mine:
+        p, n, (w, h), kind, own, closed, lit, name, *_ = X.old.F[op.own[j]]
+        c = p - np.array([0, 0, h / 2]) - n * 0.026
+        k = f"{key}:{p[0]:.1f}:{p[1]:.1f}:{p[2]:.1f}"
+        style = dict(sh=sh if own else None, blind=blind if not own and kind in ("win", "tall") else None, frame=frame, sill=GRANITE, closed=closed)
+        if kind in ("door", "garage"):
+            metal = "metal" in name or "grey" in name or "modern" in name
+            style.update(cell="garage" if kind == "garage" else "door_glass" if "glass" in name else "door_metal" if metal and "door_metal" in X.uv else "door",
+                         tone=((124, 88, 58), (112, 114, 114), (206, 204, 196), (84, 92, 88))[int(_u(key, "gate") * 4)] if kind == "garage" else (130, 132, 132) if metal else wood,
+                         blind=None, sill=None, frame=GRANITE if kind == "door" else frame)
+        window(q, c, n, w, h, style, k)
 
 
 def blank_fronts(t, n, hull, others, ops, q, key):
@@ -814,10 +856,11 @@ def dress_house(h, key, hull, age, t, n, at, ops, q, stacks, roof, G, mats, look
         stone += mats[M[j]] == "bld_stone"
         if C is not None and mats[M[j]] == "bld_plaster":
             tone.append(C[T[j, 0], :3] / 255.0)
-    wall = calm(np.median(tone, 0)[None])[0] * np.array(MEANS["plaster"]) if tone else np.array((205, 200, 188.0))
+    wall = house_face.lime(calm(np.median(tone, 0)[None]))[0] * np.array(MEANS["plaster"]) if tone else np.array((205, 200, 188.0))
     stone = stone > 0.5 * len(at[:: max(1, len(at) // 40)])
     op = X.op
     P, N, S, K = op.P[ops], op.N[ops], op.S[ops], op.K[ops]
+    board = np.r_[op.board[ops], np.array([v[3] == "window_s" for v in new], bool)]
     if new:
         a, b, c, d = zip(*new)
         P, N, S, K = np.r_[P, a], np.r_[N, b], np.r_[S, c], np.r_[K.astype("U12"), np.array(d, "U12")]
@@ -828,8 +871,12 @@ def dress_house(h, key, hull, age, t, n, at, ops, q, stacks, roof, G, mats, look
     bal = [op.bal[i] for i in op.bal_tree.query_ball_point(((x0 + x1) / 2, (y0 + y1) / 2), math.hypot(x1 - x0, y1 - y0) / 2 + 2)
            if hull.distance(shapely.Point(op.bal[i][0][:2] - op.bal[i][1][:2] * op.bal[i][3] / 2)) < 0.4] if op.bal_tree is not None else []
     wood = tuple(v * 0.45 for v in look[1][:3]) if isinstance(look, tuple) else (112, 86, 64)
-    H = house_parts.House(X.kit, q, key, kind, t, n, hull, tuple(wall), roof, (P, N, S, K), bal, stacks,
+    H = house_parts.House(X.kit, q, key, kind, t, n, hull, tuple(wall), roof, (P, N, S, K, None, board), bal, stacks,
                           X.panels, X.ground, X.roofed, wood)
+    year = X.register.of(hull)[2]
+    old = 0 < year < 1946 or not year and (age == "old" or stone)
+    house_face.dress(H, X, old, kind == "palazzo" and (old or not year) and _u(key, "courses") < 0.7 or kind == "village" and old and tall > 7.5 and _u(key, "courses") < 0.25,
+                     tuple(wall), ATLAS)
     out = H.dress()
     out["is_" + kind] = 1
     return out
@@ -851,7 +898,8 @@ def shape_work(job):
     """(new bytes of a building shape, {tile: Quads}, counts)."""
     X, f, pos = CTX, job[0], np.asarray(job[1], float)
     d = cdae.read(f)
-    rep = dict(houses=0, left=0, rafters=0, boards=0, old=0, trowel=0, fine=0, windows=0, slabs=0)
+    rep = dict(houses=0, left=0, rafters=0, boards=0, old=0, trowel=0, fine=0, windows=0, slabs=0, gaps=0, leaves=0)
+    rep["redrawn"] = set()
     nm = Names(d)
     mats = [plain(x) for x in nm.names]
     near = {id(m) for m in cdae.finest_meshes(d)}
@@ -912,7 +960,7 @@ def shape_work(job):
             wall = up & (ln > 1e-6)
             q = Quads((round(c.x * 4) / 4, round(c.y * 4) / 4))
             holy = bool(len(sacred) and shapely.contains_xy(hull.buffer(1.0), sacred[:, 0], sacred[:, 1]).any())
-            front, new = None, []
+            front, new, more = None, [], []
             if wall.any() and not holy:
                 stone = np.mean([mats[G[k][1][5][j]] == "bld_stone" for k, j in at[rows]]) > 0.5
                 front = blind(X, key, hull, t[wall], n[wall], stone, i, others, size, q)
@@ -929,7 +977,7 @@ def shape_work(job):
                 continue
             rep["houses"] += 1
             kinds = X.op.K[i]
-            leaves = int((kinds == "louvre").sum())
+            leaves = int((kinds == "louvre").sum()) + 2 * int(X.op.board[i].sum())
             wide = [j for j in i if str(X.op.K[j]).startswith("window")]
             age = "old" if leaves >= 2 else "new" if len(wide) >= 2 else "shed"
             if new and front.kind not in ("farm", "store", "tech", "garage"):
@@ -944,6 +992,13 @@ def shape_work(job):
             dirt(t[wall], n[wall], plinth[pl_of == h], sills, q, deep_windows.Holes(*(v[i[X.op.deep[i]]] for v in (X.op.P, X.op.N, X.op.S))))
             if wall.any() and not holy and front is None:
                 rep["windows"] += blank_fronts(t[wall], n[wall], hull, others, i, q, key)
+                more = house_face.gaps(X, t[wall], n[wall], i, key, lambda *a, q=q: window(q, *a), house_parts.planes, house_parts.at_height, house_parts.without)
+                rep["gaps"] += len(more)
+            mine = [int(j) for j in i if X.op.own[j] >= 0]
+            if mine and not holy:
+                redraw(X, q, mine, i, key)
+                rep["redrawn"].update(int(X.op.own[j]) for j in mine)
+            rep["leaves"] += house_face.leaves(q, X.op, X.leaves, i, key, ATLAS, X.uv["louvre"])
             under = (n[:, 2] < -0.25) & (np.abs(n[:, 2]) < 0.995) & (ln > 1e-6)
             if under.any() and not (kind == "fine" and _u(key, "eaves") < 0.4):
                 g = 0.62 + 0.38 * _u(key, "wood")
@@ -951,7 +1006,7 @@ def shape_work(job):
                 house[h] = (kind, tint)
                 rep["boards"] += int(under.sum())
                 rep["rafters"] += rafters(t[under], tint, q)
-            todo.append((h, key, hull, age, t[wall], n[wall], rows, i, q, holy, new))
+            todo.append((h, key, hull, age, t[wall], n[wall], rows, i, q, holy, new + more))
     # one smooth plaster a shape, fine or trowelled, the one most of its houses have: every material is a draw call more
     kinds = [v[0] if isinstance(v, tuple) else v for v in house.values()]
     much, less = ("fine", "trowel") if kinds.count("fine") > kinds.count("trowel") else ("trowel", "fine")
@@ -1018,6 +1073,7 @@ def shape_work(job):
             fresh = pl.copy()
             fresh[np.flatnonzero(pl)[X.coloured(P[pl])]] = False
             C[fresh, :3] = np.round(calm(C[fresh, :3] / 255.0) * 255).astype(np.uint8)
+            C[pl, :3] = np.round(house_face.lime(C[pl, :3] / 255.0) * 255).astype(np.uint8)
             if FAR in mats:
                 t = T[M0 == mats.index(FAR)]
                 t = t[np.abs(N[t[:, 0], 2]) < 0.35]
@@ -1030,11 +1086,16 @@ def shape_work(job):
             j = np.concatenate([np.zeros(0, int)] + [a[a[:, 0] == k, 1] for a in plates])
             v = np.unique(T0[j[np.isin(M0[j], [i for i, x in enumerate(mats) if x == "bld_plaster"])]])
             cement(C, v[~X.coloured(P[v])])
-        off = X.op.leaves(P, T) & np.array([i >= 0 and mats[i].startswith("bld_openings") for i in M0], bool)
+        glass = np.array([i >= 0 and mats[i].startswith("bld_openings") for i in M0], bool)
+        off = X.op.leaves(P, T) & glass
+        if id(m) in near and rep["redrawn"] and glass.any():
+            b = X.old.boxes(sorted(rep["redrawn"]))
+            j = np.flatnonzero(glass)
+            off[j] |= undressed.on_pictures(b, cKDTree(b[0]), P[T[j]])
         if off.any() and not off.all():
             T, M = T[~off], M[~off]
         put_back(m, T, M, C, UV)
-    return cdae.encode_raw(d), tiles, rep
+    return cdae.encode_raw(d), {k: q.packed() for k, q in tiles.items()}, rep
 
 
 def cement(C, v):
@@ -1057,13 +1118,18 @@ def dress_work(job):
                 v = np.unique(T[M == i])
                 if X.some_left:
                     v = v[~X.left_at(V[v] + pos)]
+                w = v
                 v = v[~X.coloured(V[v].astype(float) + pos)]
                 C[v, :3] = np.round(calm(C[v, :3] / 255.0) * 255).astype(np.uint8)
+                C[w, :3] = np.round(house_face.lime(C[w, :3] / 255.0) * 255).astype(np.uint8)
                 v = v[X.op.slabs(V[v].astype(float) + pos)]                # balconies of cement, not of a tone their house does not have
                 cement(C, v)
-        off = X.op.leaves(V.astype(float) + pos, T)
+        off = X.op.leaves(V.astype(float) + pos, T) | house_face.gone(X.leaves, X.op, V.astype(float) + pos, UV, T, box_of(X.uv["louvre"]))
         if "/extras/" in f.replace(os.sep, "/"):
             off |= X.op.before_doors(V.astype(float) + pos, T)
+        if X.old_tree is not None and "/relief/" in f.replace(os.sep, "/"):
+            j = np.flatnonzero(np.isin(M, [i for i, x in enumerate(d["materials"]) if plain(x["name"]).startswith("bld_openings")]))
+            off[j] |= undressed.on_pictures(X.old_boxes, X.old_tree, V[T[j]].astype(float) + pos)
         if off.any() and not off.all():
             T, M = T[~off], M[~off]
         elif off.all() and len(off):
@@ -1293,6 +1359,7 @@ def deep_openings(X, shapes, n):
     """The openings of case_auto that can go back into their wall (deep_windows.Holes); X.op.deep: which of X.op."""
     op = X.op
     k = np.flatnonzero([str(v).startswith(deep_windows.KINDS) for v in op.K])
+    k = k[op.own[k] < 0]
     k = k[~shapely.contains_xy(X.region, op.P[k, 0], op.P[k, 1])] if len(k) else k
     H = deep_windows.Holes(op.P[k], op.N[k], op.S[k])
     cover, bad = np.zeros(len(k)), np.zeros(len(k), bool)
@@ -1303,7 +1370,54 @@ def deep_openings(X, shapes, n):
     k = k[(cover > deep_windows.COVER) & ~bad]
     op.deep = np.zeros(len(op.P), bool)
     op.deep[k] = True
+    op.deep |= op.own >= 0              # most of these get room for theirs (new_windows)
     return deep_windows.Holes(op.P[k], op.N[k], op.S[k])
+
+
+def new_windows(tiles, shapes, deep, n):
+    """Which of the windows of blank_fronts and house_face.gaps have room back in the wall. tiles: {tile: [Quads.packed()]}. -> (every opening that
+    gets a hole, {tile: [has room]}, how many have)"""
+    new = [(t, w) for t, packs in sorted(tiles.items()) for _, later in packs for w in later]
+    if not new:
+        return deep, {}, 0
+    H = deep_windows.Holes(np.array([c + [0, 0, h / 2] + m * 0.03 for _, (c, m, w, h, *_) in new]), np.array([w[1] for _, w in new]),
+                           np.array([w[2:4] for _, w in new], float))
+    cover, bad = np.zeros(len(new)), np.zeros(len(new), bool)
+    for c, b in tilepool.pmap(deep_windows.test_work, [(f, np.asarray(p, float), H, corners) for f, p in shapes], n, label="house_looks, new windows"):
+        for i, v in c.items():
+            cover[i] += v
+        bad[b] = True
+    ok = (cover > deep_windows.COVER) & ~bad
+    room = {}
+    for (t, _), x in zip(new, ok):
+        room.setdefault(t, []).append(bool(x))
+    return deep_windows.Holes(np.concatenate([deep.P, H.P[ok]]), np.concatenate([deep.N, H.N[ok]]), np.concatenate([deep.S, H.S[ok]])), room, int(ok.sum())
+
+
+def tile_work(job):
+    """A tile of the group: its shape and how many triangles it has, None if there is nothing in it."""
+    (tx, ty), packs, room = job
+    q = Quads.unpacked(packs)
+    for (c, m, w, h, style, k, mark), deep in zip((x for _, later in packs for x in later), room):
+        q.mark = mark
+        draw_window(q, c, m, w, h, style, k, deep_windows.DEPTH if deep else 0.0)
+    if not q.q and not q.b:
+        return None
+    near = framed(q)
+    mats = sorted(near.materials())
+    origin = np.array([(tx + 0.5) * TILE, (ty + 0.5) * TILE, 0.0])
+    a = near.arrays(origin, mats)
+    if a is None:
+        return None
+    r = 0.5 * float(np.linalg.norm(np.ptp(a["positions"], axis=0))) * optimize_level.PIX_K
+    lods = [(max(4, round(r / DRAW_SMALL)), a)]
+    mid = near.arrays(origin, mats, only=lambda m: m in (ATLAS, LIT), levels=(1,))
+    if mid is not None:
+        lods.append((max(3, round(r / DRAW)), mid))
+    far = q.arrays(origin, mats, only=lambda m: m in (ATLAS, LIT), levels=(2,))
+    if far is not None:
+        lods.append((max(2, round(r / DRAW_FAR)), far))
+    return cdae.encode_details(lods, mats, "looks_a"), len(a["tris"])
 
 
 def garage_windows(jobs):
@@ -1377,7 +1491,7 @@ def roads(level):
 
 
 class Context:
-    def __init__(self, root, level, shapes, again=False):
+    def __init__(self, root, level, shapes, again=False, n=1):
         # version 1 calmed the colours already, all but those of the Malcantone, which it left alone
         self.done = shapely.box(-1e6, -1e6, 1e6, 1e6) if again else shapely.Polygon()
         if again and ZONE:
@@ -1387,6 +1501,10 @@ class Context:
         self.uv = {k: A.uv(k) for k in A.cells}
         self.op = Openings(level, A.cells)
         self.op.also_in(*garage_windows(shapes))
+        self.old = undressed.Set(self.op, tilepool.pmap(undressed.find, [(f, np.asarray(p, float), corners) for f, p in shapes], n, label="house_looks, flat windows"),
+                                 lambda p, r=left_alone(): shapely.contains_xy(r, p[0], p[1]))
+        self.op.tree = cKDTree(self.op.P[:, :2]) if len(self.op.P) else None
+        self.old_boxes, self.old_tree = None, None
         self.ground = pc.Ground(root, f"levels/{LEVEL_NAME}")
         self.roofed = Roofed(shapes)
         self.panels = solar_panels(level)
@@ -1394,6 +1512,7 @@ class Context:
         lo, hi = np.min(u, 0), np.max(u, 0)
         self.kit = house_parts.Kit([box_of(self.uv[f"window{i}"]) for i in range(4)], (*(lo + (hi - lo) * (0.12, 0.2)), *(lo + (hi - lo) * (0.4, 0.8))),
                                    ATLAS, LIT, A.S)
+        self.leaves = house_face.plan(self.op)
         self.new_uv = {k: house_parts.cell_uv(k, A.S) for k in ("gate", "glazing")}
         self.register = building_register.Register()
         self.roads = roads(level)
@@ -1448,17 +1567,25 @@ def house_looks_step(root, report=None, only=None):
     jobs = pick(every, BLD)
     dressed = pick(_rows(f"{g}/case_auto/items.level.json"), r"\.cdae$")
     boxes = [j for k in ("extras", "relief") for j in pick(_rows(f"{g}/{k}/items.level.json"), r"\.cdae$")]
-    CTX = Context(root, level, pick(every, BLD), bool(before))
+    CTX = Context(root, level, pick(every, BLD), bool(before), n)
     print("house_looks: %d openings, %d windows in garage doors, %d balconies, %.0f s" % (len(CTX.op.P), len(CTX.op.boxes[0]), len(CTX.op.bal), time.time() - t0), flush=True)
     deep = deep_openings(CTX, jobs, n)
+    CTX.leaves = {j: v for j, v in CTX.leaves.items() if not CTX.left_at(CTX.op.P[j][None])[0]}
     rep, tiles, blinds = {"steep_roofs": len(low), "slits": slits, "plinths_joined": joined, "set_back": len(deep.P)}, {}, []
+    drawn = set()
     for (f, _), (data, new, r) in zip(jobs, tilepool.pmap(shape_work, jobs, n, label="house_looks, shapes")):
         _put(f, data)
         blinds += r.pop("blind")
+        drawn |= r.pop("redrawn")
         for k, v in r.items():
             rep[k] = rep.get(k, 0) + v
         for k, q in new.items():
-            tiles.setdefault(k, Quads()).merge(q)
+            tiles.setdefault(k, []).append(q)
+    rep["redrawn"] = len(drawn)
+    if drawn:
+        CTX.old_boxes = CTX.old.boxes(sorted(drawn))
+        CTX.old_tree = cKDTree(CTX.old_boxes[0])
+    deep, room, rep["new_set_back"] = new_windows(tiles, jobs, deep, n)
     rep["plinths"], rep["hole_triangles"] = 0, 0
     for (f, _), (data, k, more) in zip(jobs, tilepool.pmap(walls_work, [(f, p, deep) for f, p in jobs], n, label="house_looks, walls")):
         if data is not None:
@@ -1479,29 +1606,16 @@ def house_looks_step(root, report=None, only=None):
     objs, ntri = [], 0
     folder = os.path.join(level, *D.split("/"))
     os.makedirs(folder, exist_ok=True)
-    for (tx, ty), q in sorted(tiles.items()):
-        if not q.q and not q.b:
+    jobs2 = [(t, packs, room.get(t, ())) for t, packs in sorted(tiles.items())]
+    for ((tx, ty), *_), made_of in zip(jobs2, tilepool.pmap(tile_work, jobs2, n, label="house_looks, tiles")):
+        if made_of is None:
             continue
-        near = framed(q)
-        mats = sorted(near.materials())
-        origin = np.array([(tx + 0.5) * TILE, (ty + 0.5) * TILE, 0.0])
-        a = near.arrays(origin, mats)
-        if a is None:
-            continue
-        r = 0.5 * float(np.linalg.norm(np.ptp(a["positions"], axis=0))) * optimize_level.PIX_K
-        lods = [(max(4, round(r / DRAW_SMALL)), a)]
-        mid = near.arrays(origin, mats, only=lambda m: m in (ATLAS, LIT), levels=(1,))
-        if mid is not None:
-            lods.append((max(3, round(r / DRAW)), mid))
-        far = q.arrays(origin, mats, only=lambda m: m in (ATLAS, LIT), levels=(2,))
-        if far is not None:
-            lods.append((max(2, round(r / DRAW_FAR)), far))
         name = f"looks_{tx:+03d}_{ty:+03d}"
-        _put(os.path.join(folder, name + ".cdae"), cdae.encode_details(lods, mats, "looks_a"))
-        o = bng.tsstatic(f"/levels/{LEVEL_NAME}/{D}/{name}.cdae", origin, collision=False)
+        _put(os.path.join(folder, name + ".cdae"), made_of[0])
+        o = bng.tsstatic(f"/levels/{LEVEL_NAME}/{D}/{name}.cdae", np.array([(tx + 0.5) * TILE, (ty + 0.5) * TILE, 0.0]), collision=False)
         o["__parent"] = GROUP
         objs.append(o)
-        ntri += len(a["tris"])
+        ntri += made_of[1]
     pictures(folder)
     _put(os.path.join(folder, "version.json"), json.dumps({"house_looks": VERSION}).encode())
     bng.write_materials(os.path.join(folder, GROUP + ".materials.json"), materials())

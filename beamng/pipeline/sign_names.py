@@ -12,7 +12,7 @@ fronts, the chain stores and the petrol stations, and puts the new ones in their
 In a Ticino zone pictures and materials carry the hash of their content (zone_names.py), so what changes gets a new name.
 A second run finds no old sign and changes nothing.
 """
-import hashlib, io, json, os, re, time, types
+import hashlib, io, json, os, re, time, types, uuid
 import numpy as np
 from PIL import Image
 import bng
@@ -317,6 +317,8 @@ def _named(base, data, hashed):
 
 def _material(m, name, pic):
     m = json.loads(json.dumps(m))
+    if name != m["name"]:                        # several pages come from one: two materials must not share the id
+        m["persistentId"] = str(uuid.uuid5(uuid.NAMESPACE_URL, pic + "/" + name))
     m["name"] = m["mapTo"] = name
     for st in m["Stages"]:
         for k, v in st.items():
@@ -441,10 +443,12 @@ def shops(zi, lv, known, out, rep):
         P /= np.c_[np.full(len(q), PAGE), np.array(heights)[q]][:, None]
         moved[f, i, s] = (P, [names[g.group(1), v] for v in q])
     used = set()
+    # a shape may list a sign page that none of its faces shows any more: such a line must not name a material that is gone
+    gone = {m: names[SIGN.match(ls.plain(m)).group(1), 0] for m in M if SIGN.match(ls.plain(m)) and m not in names.values() and sheets}
     for f in F.files:
         if not f.endswith(".cdae"):
             raise ValueError(f"sign_names: {f} is not compiled: run the step after compile_shapes")
-        data, seen = _rewrite(F.docs[f], {k[1:]: v for k, v in moved.items() if k[0] == f}, rename)
+        data, seen = _rewrite(F.docs[f], {k[1:]: v for k, v in moved.items() if k[0] == f}, rename, gone)
         used |= seen
         if data is not None:
             out[f] = data
@@ -452,9 +456,9 @@ def shops(zi, lv, known, out, rep):
     out[mf] = (json.dumps(keep, indent=1) + "\n").encode("utf-8")
 
 
-def _rewrite(d, moved, rename):
+def _rewrite(d, moved, rename, gone=None):
     """(the compiled shape with new texture coordinates and materials, the materials it uses). moved: {(mesh, first index):
-    (uv (k, 3, 2), [material of each triangle])}."""
+    (uv (k, 3, 2), [material of each triangle])}. gone: {material that is no more: one that stands in for it where no face shows it}."""
     mats = [rename.get(m["name"], m["name"]) for m in d["materials"]]
     hit = any(a != m["name"] for a, m in zip(mats, d["materials"]))
     first = {}
@@ -514,6 +518,9 @@ def _rewrite(d, moved, rename):
         m["indices"] = (m["indices"][0], m["indices"][1], I.astype("<u4").tobytes())
         m["tverts"] = (len(uv), m["tverts"][1], uv.tobytes())
         hit = True
+    left = [(gone or {}).get(n, n) for n in mats]
+    hit = hit or left != mats
+    mats = left
     for m, n in zip(d["materials"], mats):
         m["name"] = n
     return (cdae.encode_raw(d) if hit else None), set(mats)

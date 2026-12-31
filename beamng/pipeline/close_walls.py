@@ -156,8 +156,8 @@ def add(m, rows):
 def close(d, pos, corners, plain):
     """The slits in the walls of a decoded shape closed; how many strips. corners, plain: house_looks' (mesh arrays, name of a material)."""
     names = [plain(m["name"]) for m in d["materials"]]
-    solid = np.array([n in SOLID for n in names] + [False])
-    skin = np.array([n in WALLS for n in names] + [False])
+    solid = np.array([n.startswith(SOLID) for n in names] + [False])
+    skin = np.array([n.startswith(WALLS) for n in names] + [False])
     meshes = cdae.finest_meshes(d)
     P, wall, of = [], [], []
     for k, m in enumerate(meshes):

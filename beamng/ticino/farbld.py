@@ -69,12 +69,18 @@ TEX_MEAN = {
     "bld_stone_dry": (124.0, 121.0, 114.0), "bld_roof_coppi_f": (156.5, 146.6, 138.6), "bld_roof_tegole_f": (187.0, 175.7, 167.1),
     "bld_roof_piode_f": (179.7, 172.4, 161.3),
 }
+# the looks of slabs and bricks (citta.LOOKS): the picture is the look's colour over the grey of the vertices
+TEX_MEAN.update({
+    "bld_panel_gneiss": (176.0, 183.0, 187.0), "bld_panel_travertine": (255.0, 255.0, 220.0), "bld_panel_concrete": (255.0, 255.0, 255.0),
+    "bld_panel_pale": (255.0, 255.0, 255.0), "bld_panel_dark": (109.0, 114.0, 116.0), "bld_brick_dark": (254.0, 166.0, 151.0),
+    "bld_brick_red": (255.0, 197.0, 143.0), "bld_brick_yellow": (255.0, 255.0, 206.0), "bld_brick_white": (255.0, 255.0, 255.0),
+    "bld_brick_orange": (204.0, 198.0, 192.0)})
 TEX_FILE = {"bld_roof_coppi": "t_roof_coppi_b", "bld_roof_tegole": "t_roof_tegole_b",
             "bld_roof_piode": "t_roof_piode_b", "bld_roof_flat": "t_roof_flat_b", "bld_roof_metal": "t_roof_metal_b",
             "bld_plaster": "t_bld_plaster_b", "bld_stone": "t_bld_stone_b", "bld_ashlar": "t_bld_ashlar_b",
             "bld_landmark": "t_bld_landmark_b", "bld_landmark_lit": "t_bld_landmark_b"}
 ROOF = re.compile(r"^bld_roof_")
-WALL = re.compile(r"^bld_(plaster|plaster_fine|plaster_trowel|plaster_old|stone|stone_dry|ashlar|landmark|landmark_lit|brick|panel)$")
+WALL = re.compile(r"^bld_(plaster|plaster_fine|plaster_trowel|plaster_old|stone|stone_dry|ashlar|landmark|landmark_lit|brick(_[a-z]+)?|panel(_[a-z]+)?)$")
 WALL_DEFAULT = (0.82, 0.80, 0.76)
 # the walls have no windows, shadows or plinths: the mean light of a front instead, darker at the foot (house_looks.py does the same to
 # the far level of a zone's own houses). Full plaster made a hillside of pale cubes (Monte Bre from Lugano, michi, 2026-12-31).

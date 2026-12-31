@@ -277,3 +277,15 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - Every build downloaded the 104 MB zip of release v1.1 "for the neutral textures". Reading the code showed that only one file of it was
   still used, the material definitions of the game's trees (36 kB). It is `beamng/dati/forest_materials.json` now, and MAGLIASO_REFERENCE_ZIP
   is gone. Look at what is really read from an old zip before planning a replacement for it.
+
+## Many steps in one swap run out of memory (2026-12-31)
+
+- The first try of the whole new line on Lugano (ti_1_0, 13 steps on a finished level) was killed three times on a machine of 16 GB, the size of the GitHub
+  ones. Python gives little back: after `sign_names` the process held 5.7 GB, after `house_looks` 6.4 GB, and each worker of the next step starts as a
+  copy of it. Now `swap_buildings.apart` runs every later step in a process of its own, and `fault_count` every counter.
+- A counter in a process of its own counted as a worker for `tilepool.workers()` and so got no workers: `calm_lines` took over 7 minutes for its count
+  instead of 3.5. `tilepool.MAIN_PID` names the process that may start workers.
+- Killing the main process leaves its forked workers behind, 5.5 GB each at most: look for them (`ps`, parent 1) before the next try.
+- `level_check` on the first zone found what no counter had: shapes that still named a sign page `sign_names` had taken away, and two materials with one
+  persistentId. Run it on every trial, not only the counters.
+- A zone zip of `ticino-zones-swap` has its dirt bands already: a trial of a whole line starts from the zip of the last full build (`ticino-zones-v39`).

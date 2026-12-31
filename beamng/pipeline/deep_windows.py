@@ -14,7 +14,7 @@ import shapely
 import cdae
 import close_walls
 
-DEPTH = 0.15                    # m from the wall's face to the picture
+DEPTH = 0.21                    # m from the wall's face to the picture
 PLATE = 0.06                    # m from the picture to the plate behind it
 LAYER = (-0.07, 0.035)          # m: the wall the opening lies on, seen from the picture (positive: outwards; mostly 3 to 4 cm behind it)
 EDGE = 0.01                     # m the hole is wider than the picture: hidden by the frame
