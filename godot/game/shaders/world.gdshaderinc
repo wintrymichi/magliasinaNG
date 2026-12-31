@@ -216,7 +216,7 @@ void fragment() {
 			wall_add(surface == PLINTH, made, place, vcol.rgb, marks.x, marks.y, length(VERTEX), n, colour, rough);
 		} else if (surface == BRICK || surface == PANEL) {
 			colour *= surface == BRICK ? 0.62 : 0.84;              // the mean of the pictures of the packs, linear
-			block_add(surface == BRICK, place, vcol.rgb, marks.x, marks.y, length(VERTEX), n, colour, rough);
+			block_add(surface == BRICK, made, place, vcol.rgb, marks.x, marks.y, length(VERTEX), n, colour, rough);
 		} else {
 			house_add(surface, UV, vcol.rgb, place, (INV_VIEW_MATRIX * vec4(TANGENT, 0.0)).xyz, (INV_VIEW_MATRIX * vec4(BINORMAL, 0.0)).xyz,
 					length(VERTEX), n, colour, rough);

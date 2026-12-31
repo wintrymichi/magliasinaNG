@@ -157,8 +157,17 @@ float joint_in(float d, float wide, float px, float pitch) {
 	return mix(clamp((wide * 0.5 - d) / max(px, 1e-4) + 0.5, 0.0, 1.0), wide / pitch, smoothstep(0.35 * pitch, pitch, px));
 }
 
-// Bricks and slabs, laid by the place on the map
-void block_add(bool brick, vec3 place, vec3 own, float foot, float eave, float far_m, inout vec3 n, inout vec3 colour, inout float rough) {
+// The colours that the city gives its houses (citta.py, STONE and BRICK) lie in groups; within a group they are too close to
+// be told apart by the vertices' eight bits. Slabs: 1 gneiss, 2 travertine, 3 concrete, 4 pale plates, 5 dark plates.
+// Bricks: 1 dark, 2 red, 3 the colour of the house, 4 yellow, 5 whitewashed.
+int look_of(bool brick, vec3 own) {
+	vec2 q = log(max(own.rb, vec2(0.004)) / max(own.g, 0.004));
+	if (brick) return q.x > 1.0 ? 1 : q.x > 0.83 ? 2 : q.x > 0.66 ? 3 : q.x > 0.50 ? 4 : 5;
+	return q.x > 0.14 ? 2 : q.y < -0.163 ? 1 : q.y > -0.11 ? 3 : 4;
+}
+
+// Bricks and slabs, laid by the place on the map. look: as above, 0: the colour of the house decides
+void block_add(bool brick, int look, vec3 place, vec3 own, float foot, float eave, float far_m, inout vec3 n, inout vec3 colour, inout float rough) {
 	vec3 px = dFdx(place), py = dFdy(place), a = abs(n), right, up = vec3(0.0, 1.0, 0.0);
 	vec2 at, dx, dy;
 	if (a.y > 0.6) {
@@ -168,7 +177,14 @@ void block_add(bool brick, vec3 place, vec3 own, float foot, float eave, float f
 	} else {
 		at = vec2(place.x, -place.y); dx = vec2(px.x, -px.y); dy = vec2(py.x, -py.y); right = vec3(1.0, 0.0, 0.0);
 	}
-	float h1 = hash_of(own, 1.0), h2 = hash_of(own, 2.0);
+	if (look == 0) look = look_of(brick, own);
+	float h1 = hash_of(own, 1.0);
+	// its own colour, as light or dark as the house's (the vertices darken towards the ground)
+	vec4 mine = brick ? (look == 1 ? vec4(0.13, 0.055, 0.045, 0.13) : look == 2 ? vec4(0.34, 0.105, 0.055, 0.18) : look == 4 ? vec4(0.50, 0.35, 0.17, 0.27) :
+			look == 5 ? vec4(0.60, 0.58, 0.53, 0.38) : vec4(0.0)) :
+			look == 1 ? vec4(0.235, 0.255, 0.265, 0.53) : look == 2 ? vec4(0.62, 0.49, 0.33, 0.46) : look == 3 ? vec4(0.34, 0.34, 0.32, 0.32) :
+			look == 4 ? vec4(0.66, 0.67, 0.66, 0.47) : vec4(0.075, 0.080, 0.088, 0.47);
+	if (mine.a > 0.0) colour = mix(colour, mine.rgb * clamp(colour.g / mine.a, 0.45, 1.35), 0.85);
 	// size of a block, joint, how far each row is moved, how different the blocks are, how rough
 	vec2 size = vec2(0.25, 0.075);
 	float wide = 0.011, slide = 0.5, differ = 0.20, holes = 0.0;
@@ -176,9 +192,9 @@ void block_add(bool brick, vec3 place, vec3 own, float foot, float eave, float f
 	rough = 0.88;
 	if (!brick) {
 		joint = colour * 0.30;
-		if (h2 < 0.30) { size = vec2(1.20, 0.60); wide = 0.010; differ = 0.13; rough = 0.62; }                           // gneiss
-		else if (h2 < 0.55) { size = vec2(0.96, 0.48); wide = 0.006; slide = 0.0; differ = 0.08; rough = 0.55; }          // travertine
-		else if (h2 < 0.78) { size = vec2(2.40, 1.20); wide = 0.014; slide = 0.0; differ = 0.05; rough = 0.80; holes = 1.0; }   // concrete
+		if (look == 1) { size = vec2(1.20, 0.60); wide = 0.010; differ = 0.13; rough = 0.62; }                           // gneiss
+		else if (look == 2) { size = vec2(0.96, 0.48); wide = 0.006; slide = 0.0; differ = 0.08; rough = 0.55; }          // travertine
+		else if (look == 3) { size = vec2(2.40, 1.20); wide = 0.014; slide = 0.0; differ = 0.05; rough = 0.80; holes = 1.0; }   // concrete
 		else { size = vec2(0.60, 3.00); wide = 0.012; slide = 0.0; differ = 0.035; rough = 0.42; }                        // tall plates
 	}
 	vec2 g = at / size;
@@ -195,10 +211,10 @@ void block_add(bool brick, vec3 place, vec3 own, float foot, float eave, float f
 	colour *= mix(vec3(1.0), one, seen);
 
 	// the grain: of gneiss in stretched clouds, of travertine in level bands with pores
-	vec2 gs = brick ? vec2(0.9, 0.9) : h2 < 0.30 ? vec2(2.4, 0.6) : h2 < 0.55 ? vec2(4.0, 0.25) : vec2(2.0, 2.0);
+	vec2 gs = brick ? vec2(0.9, 0.9) : look == 1 ? vec2(2.4, 0.6) : look == 2 ? vec2(4.0, 0.25) : vec2(2.0, 2.0);
 	vec2 own_at = at + (brick ? vec2(0.0) : vec2(hash_at(id, 3.0), hash_at(id, 4.0)) * 7.0);
 	float grain = clamp((textureGrad(weather_tex, own_at / gs, dx / gs, dy / gs).r - 0.5) * 5.0, -1.0, 1.0);
-	colour *= 1.0 + grain * (brick ? 0.10 : h2 < 0.55 ? 0.13 : 0.06);
+	colour *= 1.0 + grain * (brick ? 0.10 : look <= 2 ? 0.13 : 0.06);
 	if (holes > 0.0) {
 		vec2 t = abs(abs(q - 0.5) - vec2(0.25, 0.30)) * size;
 		float r = length(t);
