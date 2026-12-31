@@ -84,3 +84,71 @@ static func rubble(r: Rubble) -> Array:
 		q.visibility_aabb = p.visibility_aabb
 		out.append(q)
 	return out
+
+
+## The kinds of thing the map is made of: shader, vertex format, whether it is one of many in a MultiMesh, whether it casts a shadow.
+## Godot builds a program for each at the first picture that has one, some 30 of them in the first metres of a drive. All
+## those of a drive are in here: `tests/kinds.gd` looks for more. A new shader or vertex format of the exporter belongs here.
+const NTU := Mesh.ARRAY_FORMAT_VERTEX | Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_TANGENT | Mesh.ARRAY_FORMAT_TEX_UV
+const NTCU := NTU | Mesh.ARRAY_FORMAT_COLOR
+const TREE := NTCU | Mesh.ARRAY_FORMAT_CUSTOM0
+const WORLD := [
+	["terrain", Mesh.ARRAY_FORMAT_VERTEX | Mesh.ARRAY_FORMAT_TEX_UV, false, true],
+	["far", NTCU & ~Mesh.ARRAY_FORMAT_TEX_UV, false, false],
+	["water", NTU, false, true],
+	["world_opaque", NTU, false, true], ["world_opaque", NTCU, false, true], ["world_opaque", NTCU, true, true],
+	["world_opaque_2s", NTU, false, true], ["world_opaque_2s", NTCU, false, true],
+	["world_scissor", NTU, false, true], ["world_scissor", NTCU, false, true], ["world_scissor", NTCU, true, true], ["world_scissor", NTCU, true, false],
+	["world_scissor_2s", NTU, false, true], ["world_scissor_2s", NTCU, false, true],
+	["world_blend", NTU, false, true], ["world_blend", NTCU, false, true], ["world_blend_2s", NTU, false, true],
+	["tree_wood", TREE, true, true], ["tree_leaves", TREE, true, true], ["tree_far", NTU, true, true],
+]
+
+
+static func world() -> Array:
+	var out := []
+	for k: Array in WORLD:
+		var mesh := _triangle(k[1])
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://shaders/%s.gdshader" % k[0])
+		mesh.surface_set_material(0, mat)
+		var n: GeometryInstance3D
+		if k[2]:
+			var m := MultiMesh.new()
+			m.transform_format = MultiMesh.TRANSFORM_3D
+			m.use_custom_data = true
+			m.mesh = mesh
+			m.instance_count = 1
+			m.buffer = PackedFloat32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0])
+			n = MultiMeshInstance3D.new()
+			n.multimesh = m
+		else:
+			n = MeshInstance3D.new()
+			n.mesh = mesh
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if k[3] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.append(n)
+	return out
+
+
+static func _triangle(format: int) -> ArrayMesh:
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP])
+	a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2])
+	var flags := 0
+	if format & Mesh.ARRAY_FORMAT_NORMAL:
+		a[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK])
+	if format & Mesh.ARRAY_FORMAT_TANGENT:
+		a[Mesh.ARRAY_TANGENT] = PackedFloat32Array([1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1])
+	if format & Mesh.ARRAY_FORMAT_COLOR:
+		a[Mesh.ARRAY_COLOR] = PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE])
+	if format & Mesh.ARRAY_FORMAT_TEX_UV:
+		a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN])
+	if format & Mesh.ARRAY_FORMAT_CUSTOM0:
+		var c := PackedFloat32Array()
+		c.resize(12)
+		a[Mesh.ARRAY_CUSTOM0] = c
+		flags = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, flags)
+	return m
