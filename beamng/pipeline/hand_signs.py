@@ -33,6 +33,7 @@ CELLS = {
     "agno_flp": ("agno_flp", {"posta": "posta"}),
     "airolo": ("airolo", {
         "coup": "coop", "dennar": "denner", "raiffeison": "raiffeisen", "statto": "bancastato", "chicco": "cafe:chicco d'oro",
+        "borello": ("board", "BORELLO  FOTO LAMPO", (72, 92, 84), (246, 236, 210)),
         "birra": [(120,), ((0, 226, 120, 340), ("disc", *BLOND))],
         "totem": [(150,), ((0, 138, 150, 214), "coop"), ((0, 298, 150, 358), "sokar"), ((0, 362, 150, 422), "raiffeisen")]}),
     "ambri": ("ambri", {"bianco": "bank:efg", "giallo": "cafe:chicco d'oro"}),
@@ -83,7 +84,7 @@ CELLS = {
         "coup_box": "coop", "coup_letters": "coop", "pasta_sign": "posta", "postbox": "postbox", "raiff_fascia": "raiffeisen",
         "raiff_totem": [((0, 0, 500, 1420), "raiffeisen")], **{f"coop_poster{k}": [((0, 0, 420, 91), "coop")] for k in range(3)}}),
     "curio_bedigliora": ("curio_bedigliora", {"beer": ("disc", *AMBER), "shop_window": [((331, 24, 482, 131), "sunrise|Gratta e Spera")]}),
-    "da_renato": ("da_renato", {"swisslos": "sunrise|Gratta e Spera"}),
+    "da_renato": ("da_renato", {"sign": ("renata",), "swisslos": "sunrise|Gratta e Spera"}),
     "distributori_magliaso": ("distributori_magliaso", {
         "avya_box": "avya", "avya_totem": [((0, 0, 600, 331), "avya")], "ene_letters": "ene", "ene_shop": "ene|Bottega",
         "ene_totem": [((0, 0, 500, 461), "ene")], "pump_avya": [(FACE, "avya")], "pump_ene": [(FACE, "ene")], "flag_pirello": "tyres:pirelli",
@@ -140,7 +141,7 @@ CELLS = {
                             "mildwest": "restaurant:old wild west"}),
     "negozi_d": ("nd_bioggio|nd_manno|nd_gravesano", {
         "s_pasta": "posta", "s_pasta_box": "logo:posta", "s_bricko": "brico", "s_bricko_s": "brico", "s_lidal": "lidl", "s_lidal_w": "lidl",
-        "s_metabo": "hilti"}),
+        "s_metabo": "hilti", "s_schlupp": [((20, 30, 420, 170), "hilti"), ((1680, 30, 2380, 170), "brico")]}),
     "negozi_magliaso": ("negozi_magliaso", {
         "coup_flag": "coop", "coup_letters": "coop", "dinner_box": "denner", "dinner_flag": "denner", "humps": "logo:mcdonalds",
         "mcd_flag0": "mcdonalds", "mcd_flag1": "mcdonalds", "mcd_flag2": "mcdonalds", "mcd_letters": "mcdonalds", "pronto_sign": "coop_pronto",
@@ -214,6 +215,13 @@ def draw(spec, old):
         return im
     if isinstance(spec, tuple) and spec[0] == "shop":
         return _shop(sf.sign_image, sf.BRANDS, spec[1], w, h)
+    if spec == ("renata",):                             # a small local place keeps its name, not the beer beside it
+        import da_renato
+        return da_renato.sign_face(beer=False).resize((w, h))
+    if isinstance(spec, tuple) and spec[0] == "board":
+        sk = sf.Sketch(w, h, (*spec[2], 255), "RGBA")
+        sk.text(spec[1], (w * 0.04, h * 0.2, w * 0.96, h * 0.8), "sans", (*spec[3], 255))
+        return sk.done()
     if isinstance(spec, tuple):
         _, words, bg, fg = spec
         sk = sf.Sketch(w, h, (0, 0, 0, 0), "RGBA")

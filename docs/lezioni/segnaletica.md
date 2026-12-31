@@ -292,3 +292,5 @@ Known gaps: bicycle signs, words outside of the list, some chevrons and very wor
   level; `_gutters` checks that the white lines between the cells are where they should be and stops otherwise.
 - A brand has colour in the vertices too: the canopies of the stations carry it, not only the picture.
 - Letters drawn light for a dark fascia vanish on a white one: letters and fascia change together.
+- Names that are not chains count too: beers on parasols and hanging signs, tool makers on a fascia, a film maker on a photo shop. "Birra Moretta" on
+  the parasols of the lakeside in Lugano was read as the real beer in a picture of the game. One letter changed is not an invented name.
