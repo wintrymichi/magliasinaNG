@@ -251,3 +251,9 @@ def test_of_three_walls_one_stays():
     w = [straight(0, 3, 0), straight(0.9, 4, 1), straight(1.8, 5, 2)]
     L = Level({("roads/surfaces", "far.cdae"): [("mp_road_asphalt", sheet(0, 40, -60, -58))]})
     assert cl.doubles(L, cl.Near(L, Flat()), w)[0] == 2 and [q.sunk.all() for q in w] == [False, True, True]
+
+
+def test_two_walls_that_touch_get_one_top():
+    front, back = straight(0, 3, 0), straight(0.4, 3.8, 0)
+    (n, _, _), _ = two(front, back, {})
+    assert n == 1 and not front.sunk.any() and not back.sunk.any() and np.allclose(back.new, 3) and np.allclose(front.new, 3)

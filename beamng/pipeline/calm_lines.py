@@ -291,6 +291,7 @@ ALONG = 0.8            # m along the wall: corners beside each other
 SIDES = 0.9            # m along the middle line that count for one place of a wall
 LEFT = 5.0             # m of a wall, or this share of it, may have no other one beside it, and it still goes
 SHARE = 0.15
+TOUCH = 0.12           # m: walls that touch have no faces between them: neither goes, they get one top
 MORE = 0.3             # m the upper of two walls has to hold over the lower one, to stay
 RUN = 1.5, 1.0         # m: shorter breaks in a double (twice this) are closed, shorter doubles left alone
 
@@ -336,7 +337,7 @@ def runs(on, s, L):
 
 def double_job(S, i):
     """The corners of the walls of one shape that have another wall beside them, one row for each: (corner; shape and corner of the other wall; the top
-    the ground goes by if this one goes; should this one go; may it)."""
+    the ground goes by if this one goes; should this one go; may it; do they touch)."""
     L, near, w = S["L"], S["near"], S["w"]
     lo, hi = w[i].xy.min(0) - 4, w[i].xy.max(0) + 4
     J = [j for j, (a, b) in enumerate(S["b"]) if (a < hi).all() and (b > lo).all()]
@@ -347,7 +348,7 @@ def double_job(S, i):
     z, foot, xy = (np.concatenate([getattr(w[j], k) for j in J]) for k in ("new", "foot", "xy"))
     me = np.flatnonzero(own == i)
     n = len(me)
-    none = np.zeros((0, 6))
+    none = np.zeros((0, 7))
     first = np.r_[0, np.cumsum([len(w[j].xy) for j in J])]
     hit = cKDTree(C).query_ball_point(C[me], CLEAR + THICK)
     p, q = np.repeat(np.arange(n), [len(h) for h in hit]), np.concatenate([np.asarray(h, np.int64) for h in hit])
@@ -399,7 +400,7 @@ def double_job(S, i):
     holds = by_road | by_ground
     want = np.where(up, ~holds & ~turn & (front[lo_] | ~front[hi_]), turn)
     may = np.where(up, ~holds, dz < 0.5)
-    return np.c_[p, own[q], q - first[np.searchsorted(np.asarray(J), own[q])], np.minimum(z[q], z[a]), want, may]
+    return np.c_[p, own[q], q - first[np.searchsorted(np.asarray(J), own[q])], np.minimum(z[q], z[a]), want, may, gap < TOUCH]
 
 
 def chosen(w, rows, along):
@@ -407,10 +408,10 @@ def chosen(w, rows, along):
     first; a wall that stays for one is not taken away for another."""
     at = np.r_[0, np.cumsum([len(q.xy) for q in w])]
     n = at[-1]
-    what, stays, level = np.zeros(n, bool), np.zeros(n, bool), np.concatenate([q.new for q in w]).copy()
+    what, stays, level, touch = np.zeros(n, bool), np.zeros(n, bool), np.concatenate([q.new for q in w]).copy(), np.zeros(n, bool)
     rows = [np.c_[at[i] + q[:, 0], at[q[:, 1].astype(int)] + q[:, 2], q[:, 3:]] for i, q in enumerate(rows) if len(q)]
     if not rows:
-        return what, stays, level, at
+        return what, stays, level, touch, at
     rows = np.concatenate(rows)
     a, b = rows[:, 0].astype(int), rows[:, 1].astype(int)
     m = np.max([q.part.max() for q in w]) + 1
@@ -434,7 +435,8 @@ def chosen(w, rows, along):
         k = k[~what[b[k]] & ~stays[a[k]]]
         what[a[k]], stays[b[k]] = True, True
         np.minimum.at(level, a[k], rows[k, 2])
-    return what, stays, level, at
+        np.logical_or.at(touch, a[k], rows[k, 5] > 0)
+    return what, stays, level, touch, at
 
 
 def lengths(q):
@@ -453,10 +455,10 @@ def doubles(L, near, w):
         return 0, 0.0, np.zeros((0, 2))
     S = {"L": L, "near": near, "w": w, "m": [middles(q) for q in w], "b": [(q.xy.min(0), q.xy.max(0)) for q in w]}
     along = np.concatenate([lengths(q) for q in w])
-    what_, stays_, level_, at_ = chosen(w, list(tilepool.imap(double_job, list(range(len(w))), S)), along)
+    what_, stays_, level_, touch_, at_ = chosen(w, list(tilepool.imap(double_job, list(range(len(w))), S)), along)
     count, m, at = 0, 0.0, [np.zeros((0, 2))]
     for i, (q, (C, _, _)) in enumerate(zip(w, S["m"])):
-        what, stays, level = (v[at_[i]:at_[i + 1]] for v in (what_, stays_, level_))
+        what, stays, level, touch = (v[at_[i]:at_[i + 1]] for v in (what_, stays_, level_, touch_))
         q.level = q.new.copy()
         new = q.new.copy()
         for r in np.unique(q.part[what]):
@@ -486,9 +488,12 @@ def doubles(L, near, w):
             on[:] = True
             src = k[what[k]]                                     # closed breaks: as the nearest one that goes
             j = src[cKDTree(q.xy[src]).query(q.xy[k[on]])[1]]
-            q.sunk[k[on]] = True
             q.level[k[on]] = np.minimum(level[j], q.new[k[on]])
-            new[k[on]] = np.minimum(q.foot[k[on]], q.level[k[on]]) - 0.3
+            if np.average(touch[k], weights=along + 1e-6) > 0.2:  # the outer side touches nothing
+                new[k[on]] = q.level[k[on]]
+            else:
+                q.sunk[k[on]] = True
+                new[k[on]] = np.minimum(q.foot[k[on]], q.level[k[on]]) - 0.3
             count, m = count + 1, m + along[on].sum() / 2
             at.append(q.xy[k[on]])
         q.new = new
