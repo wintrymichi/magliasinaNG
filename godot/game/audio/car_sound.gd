@@ -23,6 +23,7 @@ var _want := []                          # engine to make: name, idle, limit
 var _clicks := 0
 var _cut := false
 var _idles := true
+var _dead := false                       # the engine has stalled
 var _loops := {}                         # name -> player
 var _shots: Array[AudioStreamPlayer3D] = []
 var _next_shot := 0
@@ -82,7 +83,7 @@ static func _voice(p: AudioStreamPlayer3D, volume: float, pitch := 1.0) -> void:
 		if p.playing:
 			p.stop()
 		return
-	p.volume_db = linear_to_db(volume)
+	Sound.loud(p, linear_to_db(volume))
 	p.pitch_scale = clampf(pitch, 0.05, 4.0)
 	if not p.playing:
 		p.play(randf() * 1.2)
@@ -116,6 +117,8 @@ func _run_engine(to: AudioStreamGeneratorPlayback) -> void:
 	# without a sound card (tests) Godot mixes 4096 frames at once
 	var spare := 0 if AudioServer.get_driver_name() == "Dummy" else maxi(to.get_frames_available() - AHEAD, 0)
 	var asked := false
+	var off := false
+	var fade := 0.0
 	var still := PackedVector2Array()
 	while not _stop:
 		_lock.lock()
@@ -143,6 +146,26 @@ func _run_engine(to: AudioStreamGeneratorPlayback) -> void:
 			to.push_buffer(still)
 			continue
 		sim.set_place(2 if Sound.inside_now > 0.5 else 0)
+		if _dead:
+			# it dies in half a second; its last turns are louder than its idle, so they are faded
+			if not off:
+				off = true
+				fade = 0.5
+			var last := still
+			if fade > 0.0:
+				sim.hold(0.0, 0.0, true, 0.12)
+				last = sim.render(mini(n, 512))
+				for i in last.size():
+					last[i] *= fade
+					fade = maxf(fade - 0.00002, 0.0)
+			else:
+				last.resize(n)
+				last.fill(Vector2.ZERO)
+			to.push_buffer(last)
+			continue
+		if off:
+			off = false
+			sim.start()
 		if _start < 0.4 or sim.is_starting() or _idles:
 			sim.free_idle(_gas)
 		else:
@@ -207,13 +230,14 @@ func _play_engine(_dt: float) -> void:
 	_rpm = e.rpm
 	_gas = e.throttle
 	_cut = e.cut
+	_dead = e.stalled
 	if e.shifting > 0.0:                   # up: the spark is cut; down: a dab of gas
 		_cut = e.load < 0.2
 		_gas = 0.0 if _cut else 0.45
 	_idles = _gas < 0.03 and e.rpm < car.spec.idle * 1.12 and absf(car.speed) < 0.6
 	var cam := get_viewport().get_camera_3d()
 	var far := cam.global_position.distance_to(global_position) if cam else 0.0
-	_motor.volume_db = linear_to_db(LOUD * minf(1.0, 9.0 / maxf(far, 0.1)))
+	Sound.loud(_motor, linear_to_db(LOUD * minf(1.0, 9.0 / maxf(far, 0.1))))
 
 
 func _play_tyres(_dt: float) -> void:

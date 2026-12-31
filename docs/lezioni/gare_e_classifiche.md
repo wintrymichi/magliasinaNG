@@ -121,3 +121,23 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - `copy_scripts` gives the mod's Lua files names of the race. A new one in `lua/ge/extensions/magliaso/` without `local LEVEL = ...` stopped
   the cut ("no LEVEL line", gomme.lua, found 2026-12-24 before v3.6.1), its name must be in the renaming pattern, and files under
   `lua/vehicle/extensions/magliaso/` were not copied at all. Test: `test_cronoscalata.py`.
+
+## The same races in the Godot game (2026-12-31)
+
+- `python -m shared.races` writes `godot/game/race/races.json` out of the frozen missions, `race_lines.json` and `races.json`. Run it after any change of a
+  mission: `shared/tests/test_races.py` fails when the two games differ. Times are not comparable with the BeamNG leaderboards (other cars).
+- A line of whole metres has pieces of up to 540 m. Looking for the car's place only in pieces that begin within 80 m of the last one stopped it for
+  ever before a long straight (Monte Brè, 1,199 m): keep the metres driven, not only the piece.
+- The line of an AI road is the middle of the carriageway: it runs through pedestrian islands (Giubiasco, 157 m) and the flower bed of Pura
+  (001 at 1,257 m, 209 at 532 m). A test driver that follows it hits their signs; a player goes round them.
+- `godot --fixed-fps 120 --headless` drives a climb of 7 km in 40 s: `tests/race_test.tscn` is a cheap check of a whole road for things that stand on
+  it. Three at a time in the cloud (2.8 GB each): six ran out of memory. Its log says where it hit something ("hit 16.1 ... at 4647 m").
+- Results of 2026-12-31 on the packs of builder 13: 24 driven whole, two in parts: Nara (narrow road: the test driver catches on
+  a wall's end at 8,390 m and on a bridge at 10,902 m; the rest was driven from checkpoints 29 and 38) and Penz (the route turns back on itself within 6 m at 4,080 m, too tight for it).
+  Also hit, and passed: 109 at 4,655 m (a house corner over the right half of the lane), 107 at 366 m, 003 at 288 m, 002 at 6 m and 3,769 m.
+  003 at 288 m stops a test car that follows the line at 74 km/h (stuck beside the road); at 50 and 65 km/h it gets through.
+  109 at 4,655 m and 003 at 288 m are not map faults (checked by the Lugano thread): narrow village streets (3.8 m and 2.8-3 m) between real houses,
+  whose fronts stand 1 to 1.5 m from the middle. Leave the houses; the car has to go slowly on the middle line. The other places are not checked.
+- `Engine.time_scale = 0` for a picture gives a step of 0 s and NaN in the car's sound: pause the tree instead (tests/race_look.gd).
+- A pack whose textures are missing ("Can't load dependency res://common/textures") means that `textures_0.pck` is older than the zone: fetch it again.
+- Found by the race test's pause (`--pause=1`): a car frozen by the menu had lost its speed when the menu closed. The game now gives it back (`Game._hold`).

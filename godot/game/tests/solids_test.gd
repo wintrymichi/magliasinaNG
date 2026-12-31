@@ -11,6 +11,7 @@ func _ready() -> void:
 	g.testing = true
 	add_child(g)
 	await g.ready_to_drive
+	g.destruction.on = false                 # how things hold; tests/destruction_test.gd: how they break
 	for i in 120:
 		await get_tree().physics_frame
 	var worst := 0

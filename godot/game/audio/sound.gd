@@ -126,6 +126,13 @@ func place(inside: float, echo: float, dt: float) -> void:
 	AudioServer.set_bus_effect_enabled(world, 0, _echo > 0.02)
 
 
+## Sets a volume only when one can hear the difference. For each new one Godot makes a list that its audio thread reads without a
+## lock and that is freed two frames later, so the fewer the better.
+static func loud(p: Node, db: float) -> void:
+	if absf(p.volume_db - db) > 0.15:
+		p.volume_db = db
+
+
 ## Fades the world out (menu, loading) or in.
 func hush(on: bool) -> void:
 	_hush_to = 0.0 if on else 1.0

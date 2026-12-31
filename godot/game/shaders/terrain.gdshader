@@ -2,6 +2,9 @@ shader_type spatial;
 // One 384 m tile. The mesh is a flat grid shared by all tiles; heights, normals and layers come from the tile's
 // textures. Only tile coordinates are used (0..384), never the scene's or the world's: see world_origin.gd.
 
+#include "res://shaders/fade.gdshaderinc"
+
+uniform bool both = false;                                       // the far view has this tile too: change over to it
 uniform sampler2D heights : filter_nearest, repeat_disable;      // 257 x 257, metres, row 0 = south
 uniform sampler2D normals : filter_linear, repeat_disable;       // 257 x 257, x and z
 uniform sampler2D layers : filter_nearest, repeat_disable;       // 258 x 258, one square of border; 255 = hole
@@ -16,6 +19,7 @@ uniform vec4 step_edges = vec4(1.0);                             // the same of 
 
 global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disable;   // see occlusion_effect.gd
 
+varying vec2 rel;
 varying vec2 smp;                                                // samples from the south-west corner
 
 void vertex() {
@@ -42,6 +46,7 @@ void vertex() {
 	}
 	VERTEX = vec3(s.x * 1.5, h, -s.y * 1.5);
 	NORMAL = vec3(0.0, 1.0, 0.0);
+	rel = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz - MAIN_CAM_INV_VIEW_MATRIX[3].xz;
 }
 
 vec4 layer_colour(int l, vec2 uv, vec2 dx, vec2 dy) {
@@ -52,7 +57,7 @@ vec4 layer_colour(int l, vec2 uv, vec2 dx, vec2 dy) {
 void fragment() {
 	ivec2 sq = clamp(ivec2(floor(smp)), ivec2(0), ivec2(255));
 	int here = int(texelFetch(layers, sq + 1, 0).r * 255.0 + 0.5);
-	if (here == 255) discard;
+	if (here == 255 || both && fade_grain(FRAGCOORD.xy) < tile_fade(rel, view_m)) discard;
 	vec2 uv = vec2(smp.x, 256.0 - smp.y) / 256.0;
 	vec2 dx = dFdx(uv), dy = dFdy(uv);
 	// the four squares round the point, blended between their middles

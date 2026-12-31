@@ -4,15 +4,19 @@ extends CanvasLayer
 ## picture, credits. Works with mouse, keyboard and gamepad.
 ##
 ## Pages fill themselves from autoloads, when there are: Sound (VOLUMES, get_volume, set_volume, ui) and Graphics
-## (OPTIONS, get_option, set_option, the same shape as Settings).
+## (OPTIONS, get_option, set_option, the same shape as Settings). Driving is a third one of that shape: gearbox and assists.
 
 signal jump(place: Dictionary)
 signal closed
+signal race_chosen(race: Dictionary)
+signal race_left
+signal car_chosen(spec: CarSpec, paint: Color)
 
 const KEYS_IT := {"Up": "Freccia su", "Down": "Freccia giù", "Left": "Freccia sinistra", "Right": "Freccia destra",
 	"Space": "Spazio", "Escape": "Esc", "Enter": "Invio", "Shift": "Maiusc", "Backspace": "Cancella"}
 
 var at_start := false            ## the menu at the start: there is no drive to go back to
+var races := RacePage.new(_hook)
 var _root := Control.new()
 var _go := Button.new()
 var _entries := {}               # page -> Button
@@ -26,6 +30,8 @@ var _none := UiTheme.label("Nessun luogo con questo nome.", 17, 500, UiTheme.MUT
 var _rows := {}                  # action -> [keyboard Button, gamepad Button]
 var _waiting := ""               # the action that waits for a key
 var _hint := UiTheme.label("", 16, 500, UiTheme.MUTED)
+var cars := CarsPage.new(_hook)
+var _turned := 0.0               # how far the player turned the view of the car, not taken yet
 
 
 func _init() -> void:
@@ -70,11 +76,23 @@ func _ready() -> void:
 	_frame.visible = false
 	var around := UiTheme.margins(34)
 	around.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	around.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	around.mouse_filter = Control.MOUSE_FILTER_PASS
+	around.gui_input.connect(_drag)
 	around.add_child(_frame)
 	all.add_child(around)
 
 	_add_page(left, "places", "Luoghi", _places_page())
+	_add_page(left, "races", "Cronoscalate", races)
+	races.chosen.connect(func(r: Dictionary) -> void:
+		close()
+		race_chosen.emit(r))
+	races.gave_up.connect(func() -> void:
+		close()
+		race_left.emit())
+	cars.chosen.connect(func(s: CarSpec, c: Color) -> void: car_chosen.emit(s, c))
+	_add_page(left, "cars", "Auto", cars)
+	if has_node("/root/Driving"):
+		_add_page(left, "driving", "Cambio e aiuti", _driving_page())
 	_add_page(left, "controls", "Comandi", _controls_page())
 	if has_node("/root/Sound"):
 		_add_page(left, "sound", "Audio", _sound_page(get_node("/root/Sound")))
@@ -119,7 +137,7 @@ func _sound(what: String) -> void:
 # ---------------------------------------------------------------- open and close
 func open(start := false) -> void:
 	at_start = start
-	_go.text = "Guida" if start else "Continua"
+	_go.text = "Parti" if start else "Continua"
 	_show_page("")
 	visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -170,6 +188,8 @@ func _show_page(key: String) -> void:
 	_show_keys()
 	_page = key
 	_frame.visible = key != ""
+	# the car stays in sight over its page
+	_frame.size_flags_vertical = Control.SIZE_SHRINK_END if key == "cars" else Control.SIZE_EXPAND_FILL
 	for k: String in _pages:
 		_pages[k].visible = k == key
 		_entries[k].set_pressed_no_signal(k == key)
@@ -185,6 +205,48 @@ static func _scroll(inside: Control) -> ScrollContainer:
 	inside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s.add_child(inside)
 	return s
+
+
+# ---------------------------------------------------------------- the car
+func shows_car() -> bool:
+	return visible and _page == "cars"
+
+
+func _drag(e: InputEvent) -> void:
+	if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		_turned -= e.relative.x * 0.008
+
+
+## What the player turned the view since the last call, with the mouse or the right stick (radians).
+func take_turn(dt: float) -> float:
+	var t := _turned
+	_turned = 0.0
+	for pad in Input.get_connected_joypads():
+		var x := Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X)
+		if absf(x) > 0.2:
+			t -= x * dt * 2.0
+	return t
+
+
+# ---------------------------------------------------------------- gearbox and assists
+func _driving_page() -> Control:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	var driving := get_node("/root/Driving")
+	var all: Dictionary = driving.get("OPTIONS")
+	for k: String in all:
+		var grid := _pairs()
+		_options(grid, driving, [k])
+		grid.get_child(0).custom_minimum_size.x = 260
+		v.add_child(grid)
+		if all[k].size() > 3:
+			var l := UiTheme.label(all[k][3], 15, 500, UiTheme.MUTED)
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			v.add_child(l)
+		var gap := Control.new()
+		gap.custom_minimum_size.y = 8
+		v.add_child(gap)
+	return _scroll(v)
 
 
 # ---------------------------------------------------------------- places
@@ -267,7 +329,10 @@ func _controls_page() -> Control:
 	grid.add_theme_constant_override("v_separation", 7)
 	for t: String in ["Comando", "Tastiera", "Gamepad o volante"]:
 		grid.add_child(UiTheme.label(t, 15, 650, UiTheme.MUTED))
-	for a: String in Controls.ACTIONS:
+	# the places of the H lever come last, few need them
+	var lever := func(a: String) -> bool: return a.begins_with("gear_")
+	var all := Controls.ACTIONS.keys()
+	for a: String in all.filter(func(k: String) -> bool: return not lever.call(k)) + all.filter(lever):
 		var l := UiTheme.label(Controls.ACTIONS[a][0])
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(l)
@@ -288,7 +353,16 @@ func _controls_page() -> Control:
 	reset.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	reset.pressed.connect(func() -> void: Controls.restore_defaults())
 	_hook(reset)
-	v.add_child(reset)
+	var rumble := CheckButton.new()
+	rumble.text = "Vibrazione del gamepad"
+	rumble.button_pressed = Rumble.enabled
+	rumble.toggled.connect(func(on: bool) -> void: Rumble.set_enabled(on))
+	_hook(rumble)
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 30)
+	foot.add_child(reset)
+	foot.add_child(rumble)
+	v.add_child(foot)
 	return v
 
 
@@ -372,10 +446,10 @@ static func _pairs() -> GridContainer:
 	return grid
 
 
-## A row for each entry of `from`.OPTIONS: key -> [Italian name, names of the choices, ...].
-func _options(grid: Control, from: Node) -> void:
+## A row for each entry of `from`.OPTIONS, or for those of `keys`: key -> [Italian name, names of the choices, ...].
+func _options(grid: Control, from: Node, keys := []) -> void:
 	var all: Dictionary = from.get("OPTIONS")
-	for k: String in all:
+	for k: String in (keys if keys else all.keys()):
 		grid.add_child(UiTheme.label(all[k][0]))
 		var o := OptionButton.new()
 		for c: String in all[k][1]:

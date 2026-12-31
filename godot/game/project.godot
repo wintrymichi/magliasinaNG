@@ -23,6 +23,7 @@ boot_splash/show_image=false
 
 WorldOrigin="*res://world/world_origin.gd"
 Controls="*res://ui/controls.gd"
+Driving="*res://car/driving.gd"
 Graphics="*res://world/graphics.gd"
 Sound="*res://audio/sound.gd"
 Settings="*res://ui/settings.gd"
@@ -74,6 +75,14 @@ lamps={
 "type": "float",
 "value": 0.0
 }
+view_m={
+"type": "float",
+"value": 3840.0
+}
+traffic_t={
+"type": "float",
+"value": 1.0
+}
 wave_clock={
 "type": "float",
 "value": 0.0
@@ -81,5 +90,8 @@ wave_clock={
 
 [rendering]
 
+; every cell of the far view has shader numbers of its own; with all the zones there are more than the 4,096 of the default
+; size, and those over it drew the coarse ground through the asphalt. Things of the tiles have some too: 34,000 nodes at most, room for 65,536
+limits/global_shader_variables/buffer_size=1048576
 textures/default_filters/anisotropic_filtering_level=4
 anti_aliasing/quality/msaa_3d=2

@@ -11,9 +11,14 @@ var body := CarBody.new()
 var camera := ChaseCamera.new()
 var daylight := Daylight.new()
 var night_lights := NightLights.new()
+var _lamp := OmniLight3D.new()       # lights the car at night while it is being chosen in the menu
 var solids: NearSolids
+var destruction: Destruction
 var car_sound: CarSound
+var damage: CarDamage
 var world_sound: WorldSound
+var traffic: Traffic
+var trial: TimeTrial                     # the hill climbs
 var ray_tracing: RayTracing              # only while it is switched on and the card can do it
 var hud: Hud
 var testing := false                    # the inputs come from a test
@@ -23,6 +28,7 @@ var intro: Intro                         # only while the video at the start is 
 var _turn := 0.7                         # of the camera round the car, in the menu at the start
 var _before := Transform3D.IDENTITY      # of the car, one physics step ago
 var _now := Transform3D.IDENTITY
+var _speeds := []                        # of the car while it is held
 var _safe := {}                          # the last good place: tile, local position, yaw
 var _safe_in := 0.0
 var _jump := 0                           # counts the jumps
@@ -46,14 +52,27 @@ func _ready() -> void:
 	add_child(car)
 	solids = NearSolids.new(world, car)
 	add_child(solids)
+	destruction = Destruction.new(world, car, solids)
+	add_child(destruction)
+	add_child(DrawAhead.new(DrawAhead.rubble.bind(destruction.rubble)))
+	destruction.on = Driving.get_option("breaking") == 1
 	car_sound = CarSound.new(car)
+	destruction.sound = car_sound
 	car_sound.ground_of = world.ground_name
 	body.add_child(car_sound)
+	damage = CarDamage.new(car, body, car_sound)
+	add_child(damage)
+	damage.set_mode(Driving.get_option("damage"))
+	damage.spoilt.connect(func() -> void: hud.message("Auto danneggiata: %s la ripara" % Controls.label(Controls.codes("reset")[0])))
 	world_sound = WorldSound.new(world, solids)
 	add_child(world_sound)
 	add_child(Rumble.new(car))
 	add_child(body)
 	add_child(camera)
+	_lamp.position = Vector3(-1.5, 2.0, 0.0)
+	_lamp.omni_range = 12.0
+	_lamp.visible = false
+	camera.add_child(_lamp)
 	add_child(night_lights)
 	add_child(daylight)
 	camera.make_current()
@@ -61,7 +80,19 @@ func _ready() -> void:
 	add_child(hud)
 	menu = GameMenu.new()
 	add_child(menu)
-	menu.jump.connect(jump_to.bind(true))
+	menu.jump.connect(func(place: Dictionary) -> void:
+		trial.stop()
+		jump_to(place, true))
+	menu.car_chosen.connect(use_car)
+	trial = TimeTrial.new(self)
+	add_child(trial)
+	menu.races.set_up(trial, world.index)
+	menu.race_chosen.connect(trial.start)
+	menu.race_left.connect(trial.stop)
+	menu.cars.show_car(car.spec, car.spec.paint)
+	traffic = Traffic.new(self)
+	traffic.on = get_tree().current_scene == self or option("traffic") != ""     # a test drives on an empty road, unless it asks
+	add_child(traffic)
 	loading = LoadingScreen.new()
 	add_child(loading)
 	loading.begin("", null)
@@ -72,6 +103,13 @@ func _ready() -> void:
 		add_child(intro)
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	car.ground_of = world.ground_name
+	Driving.apply(car)
+	Driving.changed.connect(func(key: String) -> void:
+		Driving.apply(car)
+		if key == "damage":
+			damage.set_mode(Driving.get_option("damage"))
+		elif key == "breaking":
+			destruction.on = Driving.get_option("breaking") == 1)
 	WorldOrigin.shifted.connect(_on_shifted)
 	process_physics_priority = -10           # the origin moves before the car's step
 	var dirs := PackedStringArray([OS.get_executable_path().get_base_dir().path_join("zones"), "user://zones",
@@ -81,6 +119,8 @@ func _ready() -> void:
 	for i in 2:
 		await get_tree().process_frame       # the loading screen is there before the packages are opened
 	var start := get_tree().current_scene == self and alone
+	if get_tree().current_scene == self:     # not in a test, which wants the car it knows
+		_last_car()
 	if intro and not start:
 		intro.end()
 	if world.index.load_from(dirs) == 0:
@@ -90,8 +130,14 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		car.freeze = true
 		return
+	var t1 := Time.get_ticks_msec()
 	menu.set_spawns(world.index.spawns, map_version())
+	var ahead := ReadAhead.new()
+	ahead.world = world
+	add_child(ahead)
 	await ShaderWarmup.run(self)
+	print("start: packages open at %d ms, first shaders in %d ms" % [t1, Time.get_ticks_msec() - t1])
+	ready_to_drive.connect(_tell_first_picture, CONNECT_ONE_SHOT)
 	Graphics.changed.connect(_on_graphics)
 	for k: String in ["ao", "view", "detail"]:
 		_on_graphics(k)
@@ -104,7 +150,11 @@ func _ready() -> void:
 		world.gentle = true                  # the map loads under the video, in small steps
 		intro.done.connect(func() -> void: world.gentle = false)
 		intro.play()
-	jump_to.call_deferred(_find_spawn(where), true)
+	var first := trial.book.find(option("race")) if option("race") != "" else {}
+	if first and trial.book.playable(first, world.index):
+		trial.start.call_deferred(first)
+	else:
+		jump_to.call_deferred(_find_spawn(where), true)
 	if option("shot") != "":
 		await ready_to_drive
 		await world.load_now(1e9)
@@ -160,14 +210,15 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	var mine := _jump
 	if screen:
 		loading.begin(GameMenu.pretty(place.name), world, "Mappa " + map_version())
-		if get_tree().current_scene == self:
+		if get_tree().current_scene == self and not place.has("race"):
 			Settings.remember_place(place.name)
 		await get_tree().process_frame
 		if mine != _jump:
 			return
 	# close by (a reset) what is loaded stays, and so does the origin
 	var at := WorldOrigin.to_scene(place.tile, place.p)
-	if world.loaded.is_empty() or at.distance_to(world.focus) > 800.0 or not world.ready_at(at):
+	var anew := world.loaded.is_empty() or at.distance_to(world.focus) > 800.0 or not world.ready_at(at)
+	if anew:
 		world.clear()
 		WorldOrigin.reset(place.tile)
 		at = place.p
@@ -175,6 +226,9 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	world.velocity = Vector3.ZERO
 	_moving = true
 	car.freeze = true
+	car.set_physics_process(true)
+	_speeds = []
+	traffic.restart(at, anew)
 	await world.load_now()
 	var under := is_instance_valid(intro) and not intro.over
 	if under:
@@ -186,10 +240,12 @@ func jump_to(place: Dictionary, screen := false) -> void:
 		return                              # another jump began meanwhile
 	var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, 3, 0), at - Vector3(0, 30, 0), 1, [car.get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var up := Vector3.UP
 	if hit:
-		at = hit.position + Vector3(0, 0.05, 0)
-	car.place(at, place.yaw)
-	_now = Transform3D(Basis(Vector3.UP, place.yaw), at)
+		at = hit.position
+		up = _ground_up(at, place.yaw)
+	car.place(at, place.yaw, up)
+	_now = car.global_transform
 	_before = _now
 	_safe = {"tile": WorldOrigin.tile_at(at), "p": WorldOrigin.local_at(at), "yaw": place.yaw}
 	camera.snap(_now)
@@ -198,6 +254,48 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	if loading.visible:
 		loading.finish(under)
 	ready_to_drive.emit()
+
+
+## Which way is up for a car that stands there: from the ground under its four wheels. In the menu the car is held, so its
+## springs do not lay it on a slope.
+func _ground_up(at: Vector3, yaw: float) -> Vector3:
+	var b := Basis(Vector3.UP, yaw)
+	var p: Array[Vector3] = []
+	for c: Vector3 in [Vector3(-0.75, 0, -1.3), Vector3(0.75, 0, 1.3), Vector3(0.75, 0, -1.3), Vector3(-0.75, 0, 1.3)]:
+		var o := at + b * c
+		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o + Vector3(0, 1, 0),
+				o - Vector3(0, 1, 0), 1, [car.get_rid()]))
+		if hit.is_empty():
+			return Vector3.UP
+		p.append(hit.position)
+	var up := (p[1] - p[0]).cross(p[2] - p[3]).normalized()
+	return up if up.y > 0.85 else Vector3.UP        # steeper is a wall or an edge, not a slope
+
+
+## For the log: how long the first pictures of the world took. A new game on a graphics card that never saw it needs longer.
+func _tell_first_picture() -> void:
+	var t0 := Time.get_ticks_msec()
+	if DisplayServer.get_name() == "headless":
+		return
+	while get_viewport().disable_3d:
+		await get_tree().process_frame
+	for i in 3:
+		await RenderingServer.frame_post_draw
+	print("start: place loaded at %d ms, first pictures in %d ms%s" % [t0, Time.get_ticks_msec() - t0,
+			" (first time with this game and card)" if Settings.first_pictures() else ""])
+	Settings.remember_pictures()
+
+
+func is_moving() -> bool:
+	return _moving
+
+
+## Back to the last good place; in a race to its last checkpoint.
+func _rescue() -> void:
+	if trial.state == TimeTrial.RUN:
+		trial.recover()
+	elif _safe and not trial.holds():
+		jump_to(_safe)
 
 
 func _on_shifted(delta: Vector3) -> void:
@@ -211,9 +309,9 @@ func _physics_process(dt: float) -> void:
 	_now = car.global_transform
 	if _moving:
 		return
-	WorldOrigin.follow(_now.origin)
+	WorldOrigin.follow(_now.origin, car.linear_velocity.length_squared() < 0.1)
 	# no ground there yet: wait for it instead of falling through
-	car.freeze = not world.ready_at(car.global_position) or menu.visible
+	_hold(not world.ready_at(car.global_position) or menu.visible)
 	if car.freeze:
 		return
 	_remember(dt)
@@ -221,10 +319,25 @@ func _physics_process(dt: float) -> void:
 	if not world.index.tiles.has(t) and not _safe.is_empty():
 		hud.message("Qui finisce la mappa installata.")
 		_safe.yaw += PI
-		jump_to(_safe)
+		_rescue()
 	elif _now.origin.y < world.lowest_at(_now.origin) - 40.0:
 		hud.message("Sei caduto sotto il terreno: segnala il punto, tile %s." % t)
-		jump_to(_safe)
+		_rescue()
+
+
+## Stops the car in the middle of its drive, or lets it go on as fast as it was: a frozen body forgets its speed.
+func _hold(on: bool) -> void:
+	if on and not car.freeze:
+		_speeds = [car.linear_velocity, car.angular_velocity] if car.linear_velocity.length() > 0.5 else []
+		car.freeze = true
+		car.set_physics_process(_speeds.is_empty())     # a car that stands goes on finding its ground
+	elif not on and car.freeze:
+		car.freeze = false
+		car.set_physics_process(true)
+		if _speeds:
+			car.linear_velocity = _speeds[0]
+			car.angular_velocity = _speeds[1]
+		_speeds = []
 
 
 func _remember(dt: float) -> void:
@@ -241,10 +354,16 @@ func _process(dt: float) -> void:
 	var t := _before.interpolate_with(_now, Engine.get_physics_interpolation_fraction())
 	body.global_transform = t
 	body.pose(car)
+	damage.update(dt)
 	hud.visible = not menu.visible
-	if menu.at_start:
-		_turn += dt * 0.07
-		camera.circle(t, _turn, get_world_3d().direct_space_state, car.get_rid())
+	var quiet := _moving or menu.visible or loading.visible
+	if quiet != Settings._calm:
+		Settings.calm(quiet)
+	_lamp.light_energy = daylight.night * 0.6
+	_lamp.visible = menu.shows_car() and daylight.night > 0.0
+	if menu.at_start or menu.shows_car():
+		_turn += dt * 0.07 + menu.take_turn(dt)
+		camera.circle(t, _turn, get_world_3d().direct_space_state, car.get_rid(), menu.shows_car())
 	else:
 		camera.follow(t, car.linear_velocity, dt, Input.is_action_pressed("look_back"),
 				get_world_3d().direct_space_state, car.get_rid())
@@ -254,10 +373,17 @@ func _process(dt: float) -> void:
 	hud.update(car, world)
 	Sound.hush(_moving or menu.visible)
 	Sound.place(1.0 if camera.mode == 2 else 0.0, world_sound.update(camera.global_position, car.linear_velocity.length(), dt), dt)
-	if not testing:
+	if trial.holds():
+		# at the lights and after the finish; the foot leaves the brake before the gearbox takes it for reverse
+		car.gas = 0.0
+		car.brake = 0.7 if car.speed > 2.0 else 0.0
+		car.handbrake = 0.0 if car.speed > 2.0 else 1.0
+		car.steer = 0.0
+	elif not testing:
 		car.gas = Input.get_action_strength("gas")
 		car.brake = Input.get_action_strength("brake")
 		car.handbrake = Input.get_action_strength("handbrake")
+		car.clutch = Input.get_action_strength("clutch")
 		var s := Input.get_action_strength("right") - Input.get_action_strength("left")
 		car_sound.horn(Input.is_action_pressed("horn"))
 		car_sound.handbrake(car.handbrake > 0.5)
@@ -265,33 +391,84 @@ func _process(dt: float) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if menu.visible or _moving:
+	if menu.visible or _moving or _gears(e):
 		return
 	if e.is_action_pressed("menu"):
 		menu.open()
 	elif e.is_action_pressed("camera"):
 		camera.mode = (camera.mode + 1) % 3
 		hud.message(ChaseCamera.NAMES[camera.mode])
-	elif e.is_action_pressed("reset") and _safe:
-		jump_to(_safe)
+	elif e.is_action_pressed("reset"):
+		_rescue()
+	elif e.is_action_pressed("race"):
+		trial.ask()
 	elif e.is_action_pressed("gearbox"):
-		car.engine.automatic = not car.engine.automatic
-		hud.message("Cambio automatico" if car.engine.automatic else "Cambio manuale")
-	elif e.is_action_pressed("shift_up"):
-		car.engine.shift_by(1, car.shaft())
-	elif e.is_action_pressed("shift_down"):
-		if not car.engine.shift_by(-1, car.shaft()) and car.engine.gear > 1:
-			hud.message("Troppo veloce per quella marcia")
+		hud.message("Cambio: " + Driving.turn("gearbox"))
 	elif e.is_action_pressed("assists"):
-		car.assists = not car.assists
-		hud.message("Aiuti alla guida: " + ("ABS, trazione e stabilità" if car.assists else "spenti"))
+		var on := 0 if Driving.AIDS.any(func(k: String) -> bool: return Driving.get_option(k) == 1) else 1
+		for k: String in Driving.AIDS:
+			Driving.set_option(k, on)
+		hud.message("ABS, trazione e stabilità " + ("accesi" if on else "spenti"))
+	elif e.is_action_pressed("drift"):
+		var mode := Driving.turn("mode")
+		hud.message("Modalità %s%s" % [mode.to_lower(), ": questa auto scivola con il freno a mano"
+				if car.drift and car.spec.front_drive == 1.0 else ""])
 	elif e.is_action_pressed("next_car"):
 		next_car()
 
 
+## Gears by hand. The buttons of a wheel's H lever stay pressed while a gear is in; keys are only tapped.
+func _gears(e: InputEvent) -> bool:
+	if e.is_echo() or car.engine.automatic:
+		return false
+	var asked := false
+	if Driving.get_option("gearbox") == Driving.LEVER:
+		for g in range(-1, 7):
+			var a := "gear_" + ("r" if g < 0 else ("n" if g == 0 else str(g)))
+			if e.is_action_pressed(a):
+				asked = true
+				car.engine.shift_into(g, car.shaft())
+			elif e is InputEventJoypadButton and e.is_action_released(a) and car.engine.gear == g:
+				car.engine.shift_into(0, car.shaft())
+				return true
+	else:
+		for d: int in [1, -1]:
+			if e.is_action_pressed("shift_up" if d > 0 else "shift_down"):
+				asked = true
+				car.engine.shift_by(d, car.shaft())
+	if asked and car.engine.refused:
+		hud.message(car.engine.refused)
+	return asked
+
+
 func next_car() -> void:
+	if trial.active():
+		hud.message("In gara l'auto non si cambia.")
+		return
 	var all := CarSpec.all()
 	var i := all.find_custom(func(s: CarSpec) -> bool: return s.name == car.spec.name)
-	car.fit(all[(i + 1) % all.size()])
-	body.repaint(car.spec.paint)
-	hud.message(car.spec.name)
+	var s := all[(i + 1) % all.size()]
+	use_car(s, s.paint)
+	hud.message(s.name)
+
+
+## Changes the car where it stands or drives, and keeps the choice for the next start.
+func use_car(s: CarSpec, paint: Color) -> void:
+	if s.name != car.spec.name:
+		trial.stop()                         # another car, another race
+		car.fit(s)
+		if body.has_method("fit"):           # a body of its own for each car
+			body.call("fit", s)
+			camera.eyes = body.eyes()
+		damage.bind()
+	body.repaint(paint)
+	menu.cars.show_car(s, paint)
+	if get_tree().current_scene == self:
+		Settings.remember_car(s.name, paint)
+
+
+func _last_car() -> void:
+	var last := Settings.last_car()
+	for s in CarSpec.all():
+		if last and s.name == last[0]:
+			use_car(s, last[1])

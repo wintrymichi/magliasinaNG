@@ -33,11 +33,35 @@ holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the p
 | `t_casa_{coppi,atlas}_*` (houses, `house_photos.py`): clay_roof_tiles | Amal Kumar (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/clay_roof_tiles |
 | `t_casa_{tegole,atlas}_*` (houses, `house_photos.py`): roof_09 | Rob Tuytel (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/roof_09 |
 | `t_casa_{wood,atlas}_*` (houses, `house_photos.py`): weathered_brown_planks | Dimitrios Savva, Rico Cilliers (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/weathered_brown_planks |
+| `game/world/rubble/brick*.jpg`: red_brick | Rob Tuytel (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/red_brick |
+| `game/world/rubble/plaster*.jpg`: white_plaster_02 | Rob Tuytel (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/white_plaster_02 |
+| `game/world/rubble/floor.jpg`: laminate_floor_02 | Dario Barresi, Charlotte Baglioni (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/laminate_floor_02 |
+| `game/world/rubble/rubble*.jpg`: rubble | Amal Kumar (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/rubble |
 | the other `textures/*.png` drawn by `shared/assets/make.py` (leaves, grass blades, fern, birch bark, wire mesh, road wear) | MagliasinaNG | CC BY-NC 4.0 | our code, no picture read |
 | `meshes/*.tdm` drawn by `shared/assets/make.py` (trees, bushes, rocks, guard rails, street furniture) | MagliasinaNG | CC BY-NC 4.0 | our code; only the outer sizes of the replaced models were measured |
 | Textures of buildings, signs, walls, tracks and shops of the level (list in `shared/asset_map.json`, "textures") | MagliasinaNG | CC BY-NC 4.0 | drawn by `beamng/pipeline`, checked writer by writer |
+| `godot/game/traffic/models.bin`: the eight vehicles of the traffic | MagliasinaNG | CC BY-NC 4.0 | made of curves by `godot/cars/traffic/make_traffic.py`, no model read, no brand |
+| `godot/game/traffic/plates.png`: letters and arms of the number plates | MagliasinaNG; letters from Archivo | CC BY-NC 4.0; font OFL 1.1 | drawn by `godot/cars/traffic/make_plates.py`; the numbers are made up |
+| `godot/game/traffic/ticino.net`: lanes, junctions, lights and flows | MagliasinaNG | CC BY-NC 4.0 | made by `godot/export/traffic_net.py` from the level's own `ai/roads.json` and `ai/signals.json`; roads as in the map (see its sources) |
 | Rock of the waterfall of Foroglio and of the gorge of Lavertezzo | © swisstopo (SWISSIMAGE), changed | open geodata of the Confederation, source to be named | `beamng/dati/foroglio_cascata.jpg`, `lavertezzo_gola.jpg` |
 | Flag and arms of Neggio (in the town hall's texture) | Wikimedia Commons | public domain | `beamng/dati/neggio_bandiera.png`, `neggio_stemma.png` |
+| `godot/game/trees/mesh/*.res`, `godot/game/trees/textures/far_*.webp`: the trees of the game | MagliasinaNG | CC BY-NC 4.0 | grown by `godot/trees/make_trees.py`, no model read |
+| `godot/game/trees/textures/leaf_chestnut*.webp`: LeafSet014 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=LeafSet014 |
+| `godot/game/trees/textures/leaf_beech*.webp`: LeafSet024 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=LeafSet024 |
+| `godot/game/trees/textures/leaf_birch*.webp`: LeafSet001 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=LeafSet001 |
+| `godot/game/trees/textures/leaf_oak*.webp`: LeafSet016 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=LeafSet016 |
+| `godot/game/trees/textures/leaf_robinia*.webp`: LeafSet022 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=LeafSet022 |
+| `godot/game/trees/textures/bark_birch*.webp`: Bark009 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Bark009 |
+| `godot/game/trees/textures/bark_oak*.webp`: Bark001 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Bark001 |
+| `godot/game/trees/textures/bark_robinia*.webp`: Bark007 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Bark007 |
+| `godot/game/trees/textures/bark_spruce*.webp`: Bark014 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Bark014 |
+| `godot/game/trees/textures/bark_chestnut*.webp`: bark_willow_02 | Charlotte Baglioni (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/bark_willow_02 |
+| `godot/game/trees/textures/bark_beech*.webp`: japanese_sycamore | Charlotte Baglioni (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/japanese_sycamore |
+| `godot/game/trees/textures/bark_larch*.webp`: pine_bark | Dimitrios Savva (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/pine_bark |
+| `godot/game/trees/textures/bark_palm*.webp`: palm_bark | Charlotte Baglioni (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/palm_bark |
+| `godot/game/trees/textures/leaf_spruce*.webp` | MagliasinaNG | CC BY-NC 4.0 | drawn by `godot/trees/make_twigs.py`, no picture read |
+| `godot/game/trees/textures/leaf_larch*.webp` | MagliasinaNG | CC BY-NC 4.0 | drawn by `godot/trees/make_twigs.py`, no picture read |
+| `godot/game/trees/textures/leaf_palm*.webp` | MagliasinaNG | CC BY-NC 4.0 | drawn by `godot/trees/make_twigs.py`, no picture read |
 
 The CC0 textures are cut to our sizes and brought to our colours by `shared/assets/make.py`; the asphalt and the kerb carry a drawing of ours on top.
 CC0 asks for no credit: we give it anyway. Allowed licences: CC0, CC BY, OFL (fonts), MIT, public domain.

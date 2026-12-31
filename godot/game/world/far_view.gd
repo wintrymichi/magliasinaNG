@@ -3,7 +3,8 @@ extends RefCounted
 ## What is drawn beyond the real tiles: coarse ground, woods and houses out to the horizon (manifest key "far").
 ##
 ## Every kind is a quadtree: a cell of level k covers 2^k x 2^k tiles and is split while it is near. Where the real
-## tiles are drawn, they take the cells' place. A cell that is no longer wanted stays until all that comes in its place
+## tiles are drawn, they take the cells' place; on the last ring of real tiles both are there and the shaders change over from one to
+## the other. A cell that is no longer wanted stays until all that comes in its place
 ## is loaded, and what comes in its place stays hidden until then: never a hole, never two grounds at once.
 ##
 ## Working out the cells takes tens of milliseconds, so a worker thread does it when the car enters another tile, from
@@ -28,6 +29,7 @@ var _old := {}                   # key of a cell that waits to go -> {key of wha
 var _behind := {}                # key hidden behind cells that wait to go -> how many
 var _over := {}                  # key of a finer cell or a real node -> key of the level 2 cell it covers a tile of
 var _held := {}                  # far key -> keys of real nodes that stay until this cell is there
+var _both := {}                  # keys of cells that are drawn together with their real tile (shaders/fade.gdshaderinc)
 var _tile := NOWHERE
 var _task := -1
 var _unsure := false
@@ -63,7 +65,7 @@ func update(here: Vector2i, loaded: Dictionary, wait := false) -> bool:
 		return false
 	var again := false
 	if _task >= 0 and (wait or WorkerThreadPool.is_task_completed(_task)):
-		WorkerThreadPool.wait_for_task_completion(_task)
+		Pool.wait(_task)
 		_task = -1
 		_apply(loaded)
 		again = _unsure
@@ -80,7 +82,7 @@ func update(here: Vector2i, loaded: Dictionary, wait := false) -> bool:
 ## Another radius for the real ground. The worker reads `near`: it finishes first.
 func set_ground(tiles: int) -> void:
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		Pool.wait(_task)
 		_task = -1
 	near = near.duplicate()
 	near.ground = tiles
@@ -94,11 +96,11 @@ func thinking() -> bool:
 
 func forget() -> void:
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		Pool.wait(_task)
 		_task = -1
 	for k: String in nodes:
 		nodes[k].free()
-	for d: Dictionary in [nodes, _jobs, _asked, _want, _old, _behind, _held, _over]:
+	for d: Dictionary in [nodes, _jobs, _asked, _want, _old, _behind, _held, _over, _both]:
 		d.clear()
 	queue.clear()
 	_tile = NOWHERE
@@ -180,7 +182,12 @@ func _settle(old: String, loaded: Dictionary) -> void:
 
 func _show(key: String, loaded: Dictionary) -> void:
 	if nodes.has(key):
-		nodes[key].visible = _behind.get(key, 0) <= 0 and not loaded.has(_jobs[key].real)
+		var n: GeometryInstance3D = nodes[key]
+		var real: Node3D = loaded.get(_jobs[key].real)
+		n.visible = _behind.get(key, 0) <= 0 and (real == null or _both.has(key))
+		n.set_instance_shader_parameter("both", real != null and _both.has(key))
+		if real is MeshInstance3D and real.material_override:
+			real.material_override.set_shader_parameter("both", n.visible)
 
 
 ## A cell of level 2 that finer cells or real tiles cover only in part does not draw there.
@@ -209,6 +216,14 @@ func _apply(loaded: Dictionary) -> void:
 	for i in range(queue.size() - 1, -1, -1):
 		if _asked.has(queue[i].key):
 			queue.remove_at(i)
+	var both := _both
+	_both = _made.both
+	for key: String in both:
+		if not _both.has(key):
+			_show(key, loaded)
+	for key: String in _both:
+		if not both.has(key):
+			_show(key, loaded)
 	for key: String in before:
 		_show(key, loaded)
 	for key: String in _behind:
@@ -227,7 +242,7 @@ func _apply(loaded: Dictionary) -> void:
 # ---------------------------------------------------------------- worker thread: only its arguments and what never changes
 func _make(here: Vector2i, there: Dictionary, rubbish: Array) -> void:
 	rubbish.clear()
-	var out := {"want": {}, "real": {}, "old": {}, "behind": {}, "over": {}, "cut": {}, "queue": [] as Array[Dictionary]}
+	var out := {"want": {}, "real": {}, "old": {}, "behind": {}, "over": {}, "cut": {}, "both": {}, "queue": [] as Array[Dictionary]}
 	for kind: String in _kinds:
 		var k: Dictionary = _kinds[kind]
 		for c: Vector2i in k.has[k.levels[0]]:
@@ -284,7 +299,10 @@ func _visit(out: Dictionary, here: Vector2i, kind: String, n: int, c: Vector2i) 
 		real = real_of.call(kind, c)
 		if real != "" and d <= near[kind]:
 			out.real["%s_%d_%d" % [kind, c.x, c.y]] = real
-			return
+			if d < near[kind] - 1:
+				return
+		if real != "":
+			out.both[_key(kind, 0, c)] = true
 	elif n + 1 < k.levels.size() and d <= SPLIT * pow(2.0, level - 2):
 		var f: int = 1 << (level - int(k.levels[n + 1]))
 		var has: Dictionary = k.has[k.levels[n + 1]]
@@ -320,8 +338,15 @@ func _visit(out: Dictionary, here: Vector2i, kind: String, n: int, c: Vector2i) 
 		for bit: int in by:
 			for o: String in by[bit]:
 				out.over[o] = key
+	var prio := 1500.0 + 40.0 * d - 100.0 * level
+	# all the ground first, then the woods, both before the car is given to the player (TicinoWorld.load_now): otherwise the mountains
+	# are missing, or bare, and what stands on them floats
+	if kind == "ground":
+		prio = minf(450.0 + 0.2 * d - level, 480.0)
+	elif kind == "trees":
+		prio = minf(481.0 + 0.1 * d, 499.0)
 	out.want[key] = {"key": key, "kind": "far", "far": kind, "level": level, "cell": c, "at": c * size, "real": real, "by": by,
-			"zone": k.has[level][c], "prio": 1500.0 + 40.0 * d - 100.0 * level}
+			"zone": k.has[level][c], "prio": prio}
 
 
 static func _key(kind: String, level: int, c: Vector2i) -> String:
