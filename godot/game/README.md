@@ -117,6 +117,7 @@ godot --headless --max-fps 100 --path godot/game --script res://tests/frame_cost
 godot --headless --max-fps 60 --path godot/game res://tests/fast_test.tscn -- --packages=<f> --carry=1 --least=16   # the map in time at 400 km/h
 #   in central Lugano at town speed: --least=8 --kmh=90 --metres=1400 --box=33,14,37,18 --slow=14
 xvfb-run -a godot --path godot/game res://tests/shaders_test.tscn   # draws every shader once: no SHADER ERROR in the log
+godot --headless --path godot/game res://tests/view_count.tscn -- --packages=<f> --spawn=lugano --tile=36,16 --at=76,274,-221   # triangles and draws at a place, by kind
 godot --headless --fixed-fps 60 --path godot/game res://tests/far_test.tscn -- --packages=<f>        # no holes in the far view
 xvfb-run godot --path godot/game res://tests/flicker.tscn -- --packages=<f> --step=0.002                # pixels that flicker; --order
 godot --headless --path godot/game res://tests/holes_test.tscn -- --packages=<f>                     # collision of tiles with holes

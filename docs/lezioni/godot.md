@@ -729,3 +729,10 @@
 - Shader of many materials: nested `?:` with `textureGrad` became real branches with `texture()` (the picture's number is flat, so the derivatives are right), and shadows of solid things no
   longer read the table. Same three groups of houses drawn by both: mean difference 0.1 to 0.2 of 255, only the mip level of single pixels. The gain on the card is not measured yet.
 - A whole Lugano view takes the software renderer more than 7 minutes. To compare a shader load one or two packs and draw single meshes with a lamp: 15 s. Load only the zone that is looked at, or memory runs out.
+
+### New houses: count what is in view, not what is in the zone (31.12.2026)
+
+- The house parts of Lugano grew from 5.9 to 17.7 million triangles, and we expected the card to suffer. That is the sum over the whole zone; the parts have three levels (75, 130 and 600 m).
+  `tests/view_count.tscn` counts what the distances let through at a place: tile (36, 16) 26.3 million triangles before, 26.6 with the new houses; at the place in Lugano with the most new house
+  parts, tile (40, 20), 26.1 and 26.6. A third of it is far trees, 8.7 million. Nothing to simplify for the triangles; the shader of the fronts is what the PC has to measure.
+- Two wrong counts first: moving the car without `jump_to` leaves `world.focus` where it was, so the tiles of another place were counted; and the trial pack of central Lugano was compared with a whole zone.
