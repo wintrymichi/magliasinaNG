@@ -148,7 +148,7 @@ func close() -> void:
 	_waiting = ""
 	visible = false
 	at_start = false
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	Settings.hide_mouse()
 	closed.emit()
 
 

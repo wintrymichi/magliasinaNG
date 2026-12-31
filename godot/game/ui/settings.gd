@@ -26,6 +26,9 @@ var _cfg := ConfigFile.new()
 
 func _ready() -> void:
 	_cfg.load(FILE)
+	if Game.option("background") != "":
+		get_window().unfocusable = true
+		get_window().mouse_passthrough = true
 	last_place = str(_cfg.get_value("game", "last_place", ""))
 	for k: String in OPTIONS:
 		if _cfg.has_section_key("display", k):
@@ -122,6 +125,12 @@ func _write_driver(driver: String) -> void:
 	var f := ConfigFile.new()
 	f.set_value("rendering", "rendering_device/driver.windows", driver)
 	f.save(DRIVER_FILE)
+
+
+## While driving. With --background=1, for tests on a PC that somebody uses, the window never takes the mouse or the keys.
+func hide_mouse() -> void:
+	if Game.option("background") == "":
+		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 
 
 ## In the menu and while loading, where next to nothing is drawn, frames of a fraction of a millisecond do no good: the audio
