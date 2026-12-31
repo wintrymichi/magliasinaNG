@@ -44,6 +44,7 @@ import close_walls
 import house_parts
 import optimize_level
 import pura_cantonale as pc
+import relief_tiles
 import steep_roofs
 import tilepool
 from config import LEVEL_NAME, PROJECT, ZONE
@@ -1365,6 +1366,11 @@ def house_looks_step(root, report=None, only=None):
     dressed += boxes
     for (f, _), data in zip(dressed, tilepool.pmap(dress_work, dressed, n, label="house_looks, case_auto")):
         _put(f, data)
+    enc = lambda x: ("\n".join(json.dumps(o, separators=(",", ":")) for o in x) + "\n").encode()
+    small = relief_tiles.retile(level, LEVEL_NAME, _rows, _file, corners, plain, _put) if only is None else None
+    if small:
+        _put(os.path.join(g, "relief/items.level.json"), enc(small[0]))
+        rep["relief"] = small[1]
     objs, ntri = [], 0
     folder = os.path.join(level, *D.split("/"))
     os.makedirs(folder, exist_ok=True)
@@ -1396,7 +1402,6 @@ def house_looks_step(root, report=None, only=None):
     items = os.path.join(g, "items.level.json")
     rows = [o for o in _rows(items) if o.get("name") != GROUP]
     rows.append({"name": GROUP, "class": "SimGroup", "persistentId": bng.pid(), "__parent": "buildings"})
-    enc = lambda x: ("\n".join(json.dumps(o, separators=(",", ":")) for o in x) + "\n").encode()
     _put(items, enc(rows))
     _put(os.path.join(g, GROUP, "items.level.json"), enc(objs))
     by = {}
