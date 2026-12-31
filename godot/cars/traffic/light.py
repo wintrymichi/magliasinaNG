@@ -19,7 +19,7 @@ LEVELS = 3
 # what a piece of the skin is made of, by level
 MADE = {
     "body": ("paint",) * 3, "under": ("under",) * 3, "trim": ("black", "black", "black"), "seal": ("black", "black", "glass"), "pillar": ("black", "black", "glass"),
-    "glass": ("glass",) * 3, "frit": ("black", "black", "glass"), "head": (None, "black", "black"), "core": (None, "head", "head"), "blink_f": (None, "blink_right", "head"),
+    "glass": ("glass",) * 3, "frit": ("black", "black", "glass"), "head": (None, "black", "head"), "core": (None, "head", "head"), "blink_f": (None, "blink_right", "head"),
     "tail": ("tail",) * 3, "blink_r": ("blink_right",) * 3, "ring": ("gap", "black", "tail"), "grille": (None, "black", "black"), "duct": (None, "black", "paint"),
     "panel": ("black", "black", "paint"),
 }
@@ -28,10 +28,14 @@ MADE = {
 class Vehicle(Shape):
     """A shape with what is cut into it. `cuts`: (label, field, among) in their order."""
     name = ""
+    h = .022                    # fineness of the first mesh
+    cabin = (None, None)        # z where the inside begins and ends
+    truck = False
+    lining, low = 420, .36      # triangles of the metal's inner side, and where it begins
     tyre = .205                 # width
     track = .77                 # middle of the wheel
     spokes = 5
-    budget = (1930, 950, 280)   # triangles of the half skin
+    budget = (1880, 950, 280)   # triangles of the half skin
     cuts = ()
     seams = ()                  # ("side" | "top" | "rear", [(z, y) | (x, z) | (x, y) ...])
     handles = ()                # (z, y)
@@ -45,10 +49,39 @@ class Vehicle(Shape):
     bench = 1.10                # z of the rear seat's back edge, or None
     wheel_at = (-.36, .86, -.22)
 
+    def inside(self, m, k):
+        inside(m, self, k)
 
-def skin(v, h=.022):
+    def more(self, m, k, level):
+        """What only this vehicle has."""
+
+
+class Skin(kit.Skin):
+    """Finds points on longer and wider bodies too."""
+
+    def _from(self, a, b, axis, end, sink):
+        a, b = np.broadcast_arrays(np.asarray(a, float), np.asarray(b, float))
+        O = np.insert(np.stack([a.ravel(), b.ravel()], 1), axis, (self.f.hi if end > 0 else self.f.lo)[axis] + end * .05, axis=1)
+        D = np.zeros(3)
+        D[axis] = -end
+        return self._sunk(c.march(self.f, O, D), sink)
+
+    def on_front(self, x, y, sink=0.0):
+        return self._from(x, y, 2, -1, sink)
+
+    def on_rear(self, x, y, sink=0.0):
+        return self._from(x, y, 2, 1, sink)
+
+    def on_side(self, z, y, sink=0.0):
+        return self._from(y, z, 0, 1, sink)
+
+    def on_top(self, x, z, sink=0.0):
+        return self._from(x, z, 1, 1, sink)
+
+
+def skin(v):
     """The half skin with all its labels."""
-    k = kit.Skin(v, h)
+    k = Skin(v, v.h)
     for q, _, soft, _ in v.creases:                 # the mesh follows the creases
         for d in (-soft, 0, soft):
             k.crease(lambda P: P[:, 1] - q(P[:, 2]) - d)
@@ -78,7 +111,10 @@ def cut_skin(k, level):
         T, L = T[~free], L[~free]
     u, inv = np.unique(T, return_inverse=True)
     shape = {i: {"under": .02, "black": .5}.get(n, 1.0) for i, n in enumerate(names)}
-    P, T, _, L = thin.thin(s.P[u], inv.reshape(-1, 3), unit(c.gradient(k.f, s.P[u])), L, k.f.budget[level], shape)
+    if "paint" in names:
+        shape[names.index("paint")] = 12.0          # the large smooth faces show every wave
+    P, T, N, L = thin.thin(s.P[u], inv.reshape(-1, 3), unit(c.gradient(k.f, s.P[u])), L, k.f.budget[level], shape)
+    T = thin.turn_edges(P, T, N, L, lambda Q: unit(c.gradient(k.f, Q)))
     out = {}
     for i, n in enumerate(names):
         t = T[L == i]
@@ -124,7 +160,7 @@ def seam(m, k, how, pts, w=.006, off=.004, mat="gap", step=.085, tris=None):
     elif how == "front":
         P = k.on_front(q[:, 0], q[:, 1])
     else:
-        P = c.march(k.f, np.column_stack([q[:, 0], np.full(len(q), 2.2), q[:, 1]]), (0, -1, 0))
+        P = k.on_top(q[:, 0], q[:, 1])
     N = unit(c.gradient(k.f, P))
     if tris is not None:
         P = drop(tris, P, *{"side": (0, 1), "rear": (2, 1), "front": (2, -1), "top": (1, 1)}[how])
@@ -185,16 +221,25 @@ def quad(m, mat, at, u, w, n):
     m.add(mat, P, N, c.orient(P, N, np.array([[0, 1, 2], [0, 2, 3]])))
 
 
+def block(m, mat, at, half, level=1, r=.012):
+    """A box: with soft edges near by, plain in the lighter levels."""
+    if level == 0:
+        c.slab(mat, at, half, r, None, m, 1)
+        return
+    x, y, z = half
+    for a, u, w in (((x, 0, 0), (0, y, 0), (0, 0, z)), ((0, y, 0), (0, 0, z), (x, 0, 0)), ((0, 0, z), (x, 0, 0), (0, y, 0))):
+        for s in (-1, 1):
+            quad(m, mat, np.asarray(at, float) + s * np.array(a), np.array(u), np.array(w), unit(s * np.array(a, float)))
+
+
 def lump(m, mat, f, lo, hi, h, want):
     """A soft thing from its field, with about `want` triangles."""
     P, T = c.nets(f, lo, hi, h, relax=2)
-    P, T, N, _ = thin.thin(P, T, unit(c.gradient(f, P)), 0 * T[:, 0], want)
-    if callable(mat):
-        g = mat(P[T].mean(1))
-        for n in sorted(set(g)):
-            m.add(n, P, N, T[g == n])
-    else:
-        m.add(mat, P, N, T)
+    g = mat(P[T].mean(1)) if callable(mat) else np.full(len(T), mat)
+    names, g = np.unique(g, return_inverse=True)
+    P, T, N, g = thin.thin(P, T, unit(c.gradient(f, P)), g.ravel(), want)
+    for i, n in enumerate(names):
+        m.add(str(n), P, N, T[g == i])
 
 
 def wheels(r, w, level, spokes=5, double=True, truck=False):
@@ -252,6 +297,8 @@ def houses(m, v, level, inner=.42):
     a = np.linspace(-.30, np.pi + .30, n)
     k = np.arange(n - 1)
     for z in v.axles:
+        if z > v.hi[2]:
+            continue
         outer = float(v.plan(z)) - .045
         pts = np.stack([np.sin(a) * r + y0, np.cos(a) * r + z], 1)
         P = np.concatenate([np.column_stack([np.full(n, x), pts]) for x in (inner, outer)])
@@ -268,8 +315,23 @@ def person(m, at, hands, h=.030):
     x, y, z = at
     neck = np.array([x, y + .52, z + .10])
     head = neck + (0, .165, -.035)
-    lump(m, "driver", lambda P: smin(ball(P, head, (.078, .115, .098)), rod(P, neck - (0, .03, 0), head, .050), .02), head - .22, head + .18, .020, 130)
-    lump(m, "under", lambda P: np.maximum(ball(P, head + (0, .018, .012), (.088, .120, .104)), np.maximum(.012 - (P[:, 1] - head[1]) - .9 * (P[:, 2] - head[2]), -9)), head - .2, head + .2, .022, 80)
+
+    def face(P):
+        q = np.column_stack([np.abs(P[:, 0] - head[0]), P[:, 1:] - head[1:]])
+        s = smin(ball(q, (0, .020, .012), (.076, .098, .098)), ball(q, (0, -.050, -.022), (.056, .068, .070)), .03)     # skull and jaw
+        s = smin(s, rod(q, (0, .012, -.088), (0, -.020, -.106), .009, .015), .012)                                    # nose
+        s = smax(s, .020 - np.linalg.norm(q - (.032, .016, -.103), axis=1), .012)                                     # eyes lie deeper
+        s = smin(s, ball(q, (.077, -.004, .012), (.012, .030, .018)), .008)                                           # ears
+        return smin(s, rod(P, neck - (0, .05, -.01), head + (0, -.03, .02), .050), .02) - .007 * hair(P)
+
+    def hair(P):
+        q = np.column_stack([np.abs(P[:, 0] - head[0]), P[:, 1:] - head[1:]])
+        return smooth(-.006, .006, np.minimum(q[:, 1] - .058 + .95 * np.maximum(-q[:, 2] - .03, 0) * -1 + 1.6 * np.maximum(q[:, 2] - .0, 0) + .3 * np.minimum(q[:, 2] + .03, 0), 1))
+    P, T = c.nets(face, head - (.12, .26, .15), head + (.12, .16, .15), .0125, relax=2)
+    dark = (hair(P[T].mean(1)) > .5).astype(int)
+    P, T, N, dark = thin.thin(P, T, unit(c.gradient(face, P)), dark, 270)
+    m.add("driver", P, N, T[dark == 0])
+    m.add("under", P, N, T[dark == 1])
     chest, hip = neck - (0, .16, .01), np.array([x, y + .06, z - .07])
 
     def body(P):
@@ -283,6 +345,18 @@ def person(m, at, hands, h=.030):
     lump(m, "black", body, (x - .36, y - .10, z - .66), (x + .36, y + .62, z + .28), h, 420)
     for hand in hands:
         lump(m, "driver", lambda P: ball(P, hand, (.034, .045, .040)), np.asarray(hand) - .06, np.asarray(hand) + .06, .020, 24)
+
+
+def rider(m, at, cloth, turn=0.0):
+    """Somebody on a bus seat, seen from the chest up."""
+    x, y, z = at
+    neck = np.array([x, y + .54, z + .02])
+    head = neck + (0, .155, -.03)
+    R = rot(0, turn)
+    lump(m, cloth, lambda P: smin(rod(P * (.74, 1, 1), (neck - (0, .17, 0)) * (.74, 1, 1), (x * .74, y + .10, z), .115, .12), rod(P, neck - (.155, .08, 0), neck + (.155, -.08, 0), .062), .06), neck - (.32, .62, .24), neck + (.32, .08, .24), .034, 90)
+    at_ = lambda P: (P - head) @ R
+    f = lambda P: smin(smin(ball(at_(P), (0, 0, 0), (.078, .118, .096)), rod(at_(P), (0, .01, -.085), (0, -.022, -.106), .010, .014), .014), rod(P, neck - (0, .06, 0), head, .050), .02)
+    lump(m, lambda P: np.where((at_(P)[:, 1] > .055) | (at_(P)[:, 2] > .025) & (at_(P)[:, 1] > -.07), "under", "driver"), f, head - (.12, .24, .14), head + (.12, .15, .14), .016, 110)
 
 
 def chair(m, at, w=.235, h=.032):
@@ -299,16 +373,22 @@ def chair(m, at, w=.235, h=.032):
     lump(m, "seat", f, o + (-.30, -.16, -.55), o + (.30, .86, .40), h, 260)
 
 
-def inside(m, v, k, level0):
-    """What is seen through the glass. The metal's inner side first: without it one would look through the far door."""
+def lining(m, v, k, want, z0, z1, low=.36, off=.028):
+    """The inner side of the metal: without it one would look through the far door."""
     P, T = k.s.part([n for n in set(k.s.L) if MADE.get(n.split(".")[0], ("paint",))[0] in ("paint", "black", "gap") and n not in ("grille", "duct")])
     g = P[T]
-    z0 = v.cab["screen"][0][0]
-    T = T[(g[:, :, 1].min(1) > .36) & (g[:, :, 2].min(1) > z0 + .02)]
+    T = T[(g[:, :, 1].min(1) > low) & (g[:, :, 2].min(1) > z0) & (g[:, :, 2].max(1) < z1)]
     u, inv = np.unique(T, return_inverse=True)
-    P, T, N, _ = thin.thin(P[u], inv.reshape(-1, 3), unit(c.gradient(v, P[u])), 0 * T[:, 0], 420)
-    half = Mesh().add("interior", P - N * .028, -N, T[:, ::-1])
+    P, T, N, _ = thin.thin(P[u], inv.reshape(-1, 3), unit(c.gradient(v, P[u])), 0 * T[:, 0], want)
+    half = Mesh().add("interior", P - N * off, -N, T[:, ::-1])
     m.merge(half.mirrored())
+
+
+def inside(m, v, k):
+    """What is seen through the glass."""
+    z0 = v.cab["screen"][0][0]
+    end = v.cabin[1] or 9
+    lining(m, v, k, v.lining, z0 + .02, end, v.low)
     dy, dz = v.dash
     w = float(v.cab["plan"](dz)) - .05
     room = lambda P: v(P) + .035
@@ -316,13 +396,17 @@ def inside(m, v, k, level0):
                                        np.maximum(dy - .30 - P[:, 1], z0 - .02 - P[:, 2]), .01), room(P))
     lump(m, "interior", f, (-w - .1, dy - .33, z0 - .1), (w + .1, dy + .08, dz + .08), .036, 260)
     c.slab("gap", (0, dy + .02, dz - .035), (.115, .062, .008), .004, rot(-12), m, 1)
-    c.slab("interior", (0, .42, -.12), (.10, .14, .42), .03, None, m, 1)
-    quad(m, "interior", (0, .30, .35), np.array([.72, 0, 0]), np.array([0, 0, 1.35]), (0, 1, 0))
-    quad(m, "interior", (0, .62, z0 + .10), np.array([.66, 0, 0]), np.array([0, .30, 0]), (0, 0, 1))
+    c.slab("interior", (0, v.seat[1] - .05, v.wheel_at[2] + .10), (.10, .14, .42), .03, None, m, 1)
+    z1 = min(end, 1.70)
+    quad(m, "interior", (0, v.seat[1] - .17, (z0 + z1) / 2), np.array([w - .05, 0, 0]), np.array([0, 0, (z1 - z0) / 2]), (0, 1, 0))
+    if v.cabin[1]:
+        top = float(v.cab["roof"](z1)) - .06
+        quad(m, "interior", (0, (.3 + top) / 2 - .05, z1 - .02), np.array([w - .10, 0, 0]), np.array([0, (top - .3) / 2 - .05, 0]), (0, 0, -1))
+    quad(m, "interior", (0, dy - .36, z0 + .10), np.array([.66, 0, 0]), np.array([0, .30, 0]), (0, 0, 1))
     x, y, z = v.seat
     for s in (-1, 1):
         chair(m, (s * x, y, z))
-    if v.bench:
+    if v.bench is not None:
         c.slab("seat", (0, y - .03, v.bench - .24), (.60, .08, .25), .05, None, m, 1)
         c.slab("seat", (0, y + .24, v.bench + .10), (.60, .29, .055), .045, rot(20), m, 1)
         for s in (-.33, .33):
@@ -384,15 +468,17 @@ def outside(m, v, k, level):
     sides = {"blink_right": "blink_left"}
     m.merge(half).merge(half, np.diag([-1.0, 1, 1]), mats=sides)
     if level < 2:
-        for i, (x, y) in enumerate(v.plates):
-            plate(m, v, (k.on_rear if i else k.on_front)([x], [y])[0], bool(i), level)
+        for i, at in enumerate(v.plates):
+            if at:
+                plate(m, v, (k.on_rear if i else k.on_front)([at[0]], [at[1]])[0], bool(i), level)
         if v.mirror:
             mirrors(m, v, level)
+    v.more(m, k, level)
 
 
-def build(v, h=.022):
+def build(v):
     """name -> (mesh, origin): body_0.. and the wheels."""
-    k = skin(v, h)
+    k = skin(v)
     out = {}
     P = k.s.P[np.unique(k.s.T[k.s.L != "void"])]
     print("%s: wide %.3f high %.3f long %.3f, from %.3f to %.3f" % (v.name, 2 * P[:, 0].max(), P[:, 1].max(), np.ptp(P[:, 2]), P[:, 2].min(), P[:, 2].max()))
@@ -400,9 +486,9 @@ def build(v, h=.022):
         m = Mesh()
         outside(m, v, k, level)
         if level == 0:
-            inside(m, v, k, None)
+            v.inside(m, k)
         out["body_%d" % level] = (m, np.zeros(3))
-        w = wheels(v.hub, v.tyre, level, v.spokes)
+        w = wheels(v.hub, v.tyre, level, v.spokes, True, v.truck)
         for a, z in zip("fr", v.axles):
             for side, s in (("l", -1.0), ("r", 1.0)):
                 t = Mesh().merge(w, np.diag([s, 1, 1]), (s * v.tyre / 2, 0, 0))

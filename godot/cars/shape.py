@@ -77,7 +77,7 @@ class Shape:
             zz = z0 + (z1 - z0) * t - s * bow * x ** 2 * 1.0 + s * bulge * 4 * t * (1 - t)
             k = 1 / np.hypot(1, (z1 - z0) / (y1 - y0))
             g = smax(g, s * (z - zz) * k, c["r_pillar"] if s < 0 else c.get("r_back", c["r_pillar"]))
-        return smax(g, c["belt"] - .05 - y, .01) - grow
+        return smax(g, c["belt"] - c.get("under", .05) - y, .01) - grow
 
     def __call__(self, P):
         b = self.lower(P)
