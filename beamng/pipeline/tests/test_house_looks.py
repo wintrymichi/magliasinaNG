@@ -113,13 +113,13 @@ def test_solid_parts_look_outwards():
 def test_parts_take_the_new_cells_of_the_atlas():
     q = hl.Quads((10.0, 20.0))
     kit().put(q, "canopy_wood", (10, 20, 3), (1, 0, 0), (0, 1, 0), (0, 0, 1), roof="piode")
-    (P, uv, c, mark), = q.b[(False, hl.ATLAS)]
+    (P, uv, c, mark), = q.b[(1, hl.ATLAS)]
     assert mark == (10.0, 20.0) and P[..., 1].max() < 20.02 and uv.min() > 0 and uv.max() * 4096 < 3232          # under case_auto's cells
     boxes = [house_parts.cell_box(n) for n in house_parts.CELLS]
     assert all(max(b) + house_parts.CELL < 3232 for b in boxes) and min(min(b) for b in boxes) > 40
     a = q.arrays(np.zeros(3), [hl.ATLAS])
     assert len(a["tris"]) <= 2 * len(P) and len(a["uvs2"]) == len(a["positions"])
-    assert q.arrays(np.zeros(3), [hl.ATLAS], far=True) is None
+    assert q.arrays(np.zeros(3), [hl.ATLAS], levels=(0, 2)) is None
 
 
 def house(kind, **k):
@@ -146,7 +146,7 @@ def test_a_house_gets_a_chimney_on_its_roof_and_quoins_at_its_corners():
         H, q = house("rustico", key=str(i))
         for k, v in H.dress().items():
             seen[k] = seen.get(k, 0) + v
-        P = np.concatenate([b[0].reshape(-1, 3) for (far, _), v in q.b.items() if not far for b in v])
+        P = np.concatenate([b[0].reshape(-1, 3) for (level, _), v in q.b.items() if level < 2 for b in v])
         assert P[:, 2].min() > -0.5 and P[:, 2].max() < 10.5 and np.abs(P[:, :2] - (5, 4)).max() < 6.5
     assert seen["stack"] == seen["head"] and 6 <= seen["stack"] <= 12 and seen["quoin"] > 12 * 4 * 15
     assert seen.get("canopy") and "dormer" not in seen
@@ -183,3 +183,20 @@ def test_the_offset_of_a_plane_does_not_depend_on_where_the_house_stands():
     for shift in ((0, 0, 0), (7000.0, 41000.0, 300.0)):
         n = H.n + np.random.default_rng(1).normal(0, 1e-5, H.n.shape)
         assert len(house_parts.planes(H.t + np.array(shift), n)) == 4
+
+
+def test_small_parts_go_first():
+    k = kit()
+    assert set(house_parts.SMALL) < set(k.parts)
+    q = hl.Quads((0.0, 0.0))
+    k.put(q, "lamp", (0, 0, 3), (1, 0, 0), (0, 1, 0), (0, 0, 1))
+    k.put(q, "awning", (0, 0, 3), (1, 0, 0), (0, 1, 0), (0, 0, 1))
+    k.put(q, "far_head", (0, 0, 3), (1, 0, 0), (0, 1, 0), (0, 0, 1), far=True)
+    assert {level for level, _ in q.b} == {0, 1, 2} and hl.DRAW_SMALL < hl.DRAW < hl.DRAW_FAR
+    n = [len(q.arrays(np.zeros(3), [hl.ATLAS], levels=v)["tris"]) for v in ((0, 1), (1,), (2,))]
+    assert n[0] > n[1] > n[2]
+
+
+def test_the_window_atlas_casts_no_shadow():
+    m = {x["name"]: x for x in hl.materials()}
+    assert not any(m[n].get("castShadows", True) for n in (hl.ATLAS, hl.LIT, hl.GRIME))
