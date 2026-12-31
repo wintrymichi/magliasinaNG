@@ -146,6 +146,7 @@ func set_lamps(on: bool) -> void:
 	_lit = on
 	_mats.lamp_front.emission_energy_multiplier = 3.0 if on else DRL
 	_mats.beam.emission_energy_multiplier = 6.0 if on else 0.25
+	_mats.dish.emission_energy_multiplier = 1.8 if on else 0.0
 
 
 ## Shows the wheels where the suspension has them, and the brake lights.
