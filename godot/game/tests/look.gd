@@ -25,11 +25,19 @@ func _run() -> void:
 	g.testing = true
 	add_child(g)
 	await g.ready_to_drive
+	RenderingServer.render_loop_enabled = false      # nothing is drawn while things only load or need time
+	if Game.option("place") != "":
+		# tile x, tile y, x, y, z, yaw in degrees: the car stands there, and cam= counts from that tile
+		var at := Game.option("place").split_floats(",")
+		await g.jump_to({"name": "place", "tile": Vector2i(int(at[0]), int(at[1])), "p": Vector3(at[2], at[3], at[4]), "yaw": deg_to_rad(at[5])})
+		print("   placed at %d s" % (Time.get_ticks_msec() / 1000))
 	g.daylight.env.background_mode = Environment.BG_COLOR      # the software renderer needs seconds for the sky
 	get_viewport().disable_3d = true          # the loading screen has switched it on again
 	await g.world.load_now(float(Game.option("reach", "1500")))
+	print("   loaded at %d s" % (Time.get_ticks_msec() / 1000))
 	for i in 60:
 		await get_tree().physics_frame
+	RenderingServer.render_loop_enabled = true
 	g.hud.visible = false
 	get_viewport().disable_3d = false
 	g.daylight.env.background_mode = Environment.BG_SKY
@@ -101,10 +109,10 @@ func _run() -> void:
 		g.hud.visible = false
 		# a drawn frame takes seconds without a graphics card: what only needs time gets it without the map
 		if not at_once:
-			get_viewport().disable_3d = true
+			RenderingServer.render_loop_enabled = false
 			for f in 40:
 				await get_tree().process_frame
-			get_viewport().disable_3d = false
+			RenderingServer.render_loop_enabled = true
 		for f in 1 if at_once else int(Game.option("frames", "4")):
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
