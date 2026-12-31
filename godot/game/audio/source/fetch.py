@@ -2,9 +2,9 @@
 """Downloads the recordings named in fetch.json, with their licence. Runs in godot_sounds.yml: the cloud container
 cannot reach the two sites.
 
-    python3 godot/game/audio/source/fetch.py OUT
+    python3 godot/game/audio/source/fetch.py OUT [LIST.json]        # fetch.json if none is named
 
-fetch.json: {"commons_search": ["words"...], "commons": ["File:..."], "bigsoundbank_search": ["words"...],
+fetch.json: {"commons_search": ["words"...], "commons_video_search": ["words"...] (their sound is what counts), "commons": ["File:..."], "bigsoundbank_search": ["words"...],
 "bigsoundbank": ["car-interior-80km-h-s0505", ...]}. A search only lists what
 it finds (OUT/found.json: title, licence, author, seconds); files are taken only by name. A Commons file is taken only when the
 site's own data give a licence in ALLOWED, a BigSoundBank one only when its page says that it is free. OUT/sources.json has author, licence, address and sha256 of every file.
@@ -80,7 +80,7 @@ def commons(**q):
 def main():
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
-    with open(os.path.join(HERE, "fetch.json")) as fh:
+    with open(os.path.join(HERE, sys.argv[2] if len(sys.argv) > 2 else "fetch.json")) as fh:
         want = json.load(fh)
     found, sources, bad = {}, {}, []
 
@@ -91,6 +91,8 @@ def main():
 
     for q in want.get("commons_search", []):
         found[q] = commons(generator="search", gsrsearch="filetype:audio " + q, gsrnamespace=6, gsrlimit=50)
+    for q in want.get("commons_video_search", []):
+        found["video " + q] = commons(generator="search", gsrsearch="filetype:video " + q, gsrnamespace=6, gsrlimit=50)
     for q in want.get("bigsoundbank_search", []):
         page = get("https://bigsoundbank.com/search?" + urllib.parse.urlencode({"q": q})).decode("utf-8", "replace")
         found["bsb " + q] = sorted(set(re.findall(r"[a-z0-9-]+-s\d{4}(?=\.html)", page)))
