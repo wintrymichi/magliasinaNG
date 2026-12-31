@@ -81,3 +81,21 @@ def test_a_tube_is_pressed_under_the_square_but_never_too_low():
     f = np.array([100.0, 100.0, 100.0])
     k = lt.pressed(f, f + 6.8, np.array([108.0, 105.3, 101.0]), lt.CLEAR)
     assert k[0] == 1 and np.isclose(k[1] * 6.8, 5.0) and np.isclose(k[2] * 6.8, lt.CLEAR + lt.SHELL)
+
+
+def test_plants_go_down_with_the_ground_of_their_own_level():
+    class Files:
+        def namelist(self):
+            return ["levels/z/forest/g.forest4.json", "levels/z/main/items.level.json"]
+
+        def read(self, name):
+            return b'{"pos":[5004.5,-2998.5,100.0],"type":"g"}\n{"pos":[5004.5,-2998.5,104.0],"type":"g"}\n{"pos":[5020.0,-2980.0,100.0],"type":"g"}\n'
+
+    class Ter:
+        x0, y0, sq, n = 5000.0, -3000.0, 1.5, M + 1
+    H1 = flat()
+    H1[1, 3] = 99.0
+    out, n = cg.forest_changes(Files(), "levels/z", Ter, flat(), H1)
+    assert n == 1 and list(out) == ["levels/z/forest/g.forest4.json"]
+    rows = out["levels/z/forest/g.forest4.json"].decode().splitlines()
+    assert '99.0]' in rows[0] and '104.0]' in rows[1] and '100.0]' in rows[2]

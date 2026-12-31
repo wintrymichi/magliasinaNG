@@ -103,3 +103,29 @@ Not seen in the game yet: buoyancy, current, look of the `River` joints, `Sim.de
 the main PC, never for this class), fps.
 - `ter.lay` holds 255 where the ground is opened (tunnels, car parks): a table indexed by layer needs 256 entries. dirt_roads passed on three
   levels and stopped in Lugano after 25 minutes (IndexError 255, 2026-12-28). Try a new step for all zones on ti_1_0 or ti_1_m2 too, which have holes.
+
+## Ground that comes out of roads, tracks and roofs (steps `low_tubes` and `clean_ground`, 2026-12-31)
+
+michi on Lugano: "il terreno che salta fuori ogni tanto". Measured on the finished ti_1_0 (points every 0.5 m, ground over what is drawn by more than
+4 cm), before and after the two steps: asphalt 7,650 -> 1,096 m2, tracks 8,310 -> 219, roofs not wholly buried 16,400 -> 1,646, single
+vertices more than 1 m over all round them 444 -> 104. 274 s on that zone with 3 processes, 801,000 vertices (median drop 15 cm).
+
+- Cause, the pipeline's and so BeamNG's too: `terrain_spikes` and `wall_teeth` run before `one_ground`, which fits the ground again, and before the
+  places made by hand, which bring floors of their own. Running `terrain_spikes` again at the end is not enough (466 -> 157 spikes: it leaves every
+  vertex near a mesh alone). A step that repairs the ground belongs after the last one that writes it.
+- The mounds of rock on the platforms of the station and before the cathedral were neither terrain noise nor `steep_skin`: `tunnels.mound` covers a tube
+  that is not deep enough, and every railway tube is 6.3-7.3 m high, the funicular's too. `low_tubes` presses the tube instead, only where the mound
+  buries a street or a square. Without that condition it also took 22 good hillside portals, down to 12 m under their ground.
+- The ground without a mound is a grey opening with a window wider than the mound (15 squares): it leaves slopes as they are.
+- Lowering a blade of ground before a wall can bare the wall's own foot (a hole under the round wall at 6795, -840): never under the lowest point of the
+  wall there.
+- Both diagonals count: the game cuts the squares along alternate ones, Godot always along the same one. `clean_ground` looks at the higher of the two.
+- Measuring: points outside the terrain window were clamped to its edge and gave "paths hundreds of metres under the ground" on Monte Boglia. Take what
+  is outside as a hole.
+- A big flat roof "floating" over its house (Trevano, 7127, 4833) was only the gap between wall top and roof in the mesh: look at a picture before
+  calling a measure a fault.
+- `drive_check` after the steps: no void on 461 km, 72 small events instead of 66; the new ones are meshes and ground that meet at the threshold, the
+  pictures there are the same as before.
+- `wall_teeth.forest_changes` takes the place of the ground from the configuration (`MAGLIASO_ZONE`): run with `--level` of another zone it moved 4 plants
+  of 1.7 million and said nothing. `clean_ground.forest_changes` takes it from the level. A step that runs before the slice (`ticino_all.yml`) must read
+  everything from the level.
