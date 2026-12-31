@@ -35,6 +35,7 @@ D = "art/shapes/props/piazze"
 DATI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati")
 DATA = os.path.join(DATI, "piazze")
 OSM = os.path.join(DATI, "piazze_osm.json.gz")
+PORFIDO = ("Piazza della Riforma",)     # old squares known for their setts, whatever their size
 CELL = 0.5               # m, the squares of the height raster
 LIFT = 0.024             # m of the paving over what lies there (road overlays lie 4-20 mm over the asphalt: they go under it)
 CLEAR = 0.018            # m, the least of it everywhere
@@ -335,6 +336,8 @@ class Place:
     def style(self):
         """porfido, acciottolato, lastre, or None: the ground stays as it is."""
         s = self.tags.get("surface")
+        if self.name in PORFIDO:
+            return "porfido"
         if s in SOFT:
             return None
         if s in SURFACE:
