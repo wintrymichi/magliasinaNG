@@ -17,7 +17,7 @@ ti_0_9 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_n
 ti_0_m1 steps=lines_orto,poster_names,sign_names,hand_signs,house_looks,calm_lines,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_0_m2 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,calm_lines,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_0_m3 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,calm_lines,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
-ti_1_0 steps=lugano_casino,rampe_lugano,lines_orto,poster_names,sign_names,hand_signs,house_looks,calm_lines,low_tubes,clean_ground,street_ground,piazze,stone_kerbs redo=lugano_casino,lugano_indipendenza
+ti_1_0 steps=lugano_casino,rampe_lugano,citta,lines_orto,poster_names,sign_names,hand_signs,house_looks,calm_lines,low_tubes,clean_ground,street_ground,piazze,stone_kerbs redo=lugano_casino,lugano_indipendenza
 ti_1_1 steps=zebra_photo,lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,calm_lines,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_1_2 steps=aree_a2,zebra_photo,citta,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads,poster_names,sign_names,hand_signs,house_looks,calm_lines,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_1_3 steps=bellinzona_centro,icec,castelli_bellinzona,aree_a2,zebra_photo,citta,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads,poster_names,sign_names,hand_signs,house_looks,calm_lines,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
@@ -28,9 +28,9 @@ ti_1_7 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_n
 ti_1_8 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,calm_lines,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_1_9 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,calm_lines,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_1_m1 steps=lugano_sud,melide,generoso,san_salvatore,shore,zebra_photo,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads,poster_names,sign_names,hand_signs,house_looks,calm_lines,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
-# ti_1_m2 and ti_2_m3 were built whole on 2026-12-28 with every step in them: only what came after goes in their lines (a second citta is an error); one_tree and trees_off_houses may run again
-ti_1_m2 steps=deck_notches,lines_orto,one_tree,trees_off_houses,poster_names,sign_names,hand_signs,house_looks,calm_lines,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
-ti_2_m3 steps=lines_orto,poster_names,sign_names,hand_signs,house_looks,calm_lines,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
+# ti_1_m2 and ti_2_m3 were built whole on 2026-12-28 with every step in them: only what came after goes in their lines, and citta, whose version 2 replaces the houses of version 1; one_tree and trees_off_houses may run again
+ti_1_m2 steps=deck_notches,citta,lines_orto,one_tree,trees_off_houses,poster_names,sign_names,hand_signs,house_looks,calm_lines,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
+ti_2_m3 steps=citta,lines_orto,poster_names,sign_names,hand_signs,house_looks,calm_lines,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_1_m3 steps=zebra_photo,under_decks,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads,poster_names,sign_names,hand_signs,house_looks,calm_lines,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_2_0 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,calm_lines,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_2_1 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,calm_lines,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
