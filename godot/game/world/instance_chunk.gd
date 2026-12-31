@@ -73,6 +73,12 @@ static func _own(mesh: Mesh) -> bool:
 	return true
 
 
+## May the fine levels of this mesh be away (Levels)? WorldSound listens for all water. Here and not in Levels: the pack builder
+## runs without autoloads and cannot use a script that names them.
+static func may_leave(path: String) -> bool:
+	return not ".water" in path
+
+
 ## A thing that is drawn up to `m` metres from the car. A number of the node and not a copy of its material: making copies on
 ## the loading threads can stop the loading for ever (docs/lezioni/godot.md).
 static func set_last(n: GeometryInstance3D, m: float) -> void:
