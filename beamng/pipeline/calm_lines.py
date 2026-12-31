@@ -27,6 +27,8 @@ WAVE = 7.0             # m: half the length of a bump in a top that goes
 KEEP = 0.3             # m of a wall that always stand over its foot
 PAVED = 1.1            # m beside a wall: it holds the paving there
 HOUSE = 1.5            # m beside a wall: it goes no lower than the foot of a house there
+BEHIND = 2.5, 4.5      # m beside a wall: a terrace it holds has its height at both
+LEVEL = 0.4            # m between the two: it is a terrace, no slope
 SEEN = 0.25            # m: a wall nowhere more than this over its calm line is left alone
 SAME = 0.6, 0.3        # m apart on plan and in height: two tops that are one
 
@@ -146,20 +148,24 @@ def faces_of(L, s, most=6_000_000):
 class Near(cg.Near):
     """The paving and the houses near a box."""
 
-    def __init__(self, L):
+    def __init__(self, L, ter=None):
+        self.ter = ter
         self.s = [(s, k) for s in L.shapes for k in [cg.kind(s.group)] if k in ("road", "place", "house")]
         b = [L.bounds(s) for s, _ in self.s]
         self.s = [q for q, v in zip(self.s, b) if v is not None]
         self.b = np.array([[*v[0][:2], *v[1][:2]] for v in b if v is not None]).reshape(-1, 4)
 
 
-def beside(L, near, P):
-    """For the points P (x, y, z) on tops of walls: the highest paving within PAVED m not over them, the lowest foot of a house within HOUSE m (-inf)."""
-    lo, hi = P[:, :2].min(0) - 3, P[:, :2].max(0) + 3
+def beside(L, near, P, across):
+    """For the points P (x, y, z) on tops of walls: the highest paving within PAVED m not over them, the lowest foot of a house within HOUSE m, the
+    terrace beside them (across: the direction over the wall), all -inf where there is none. The survey's ground under a house is one flat patch, that
+    is no terrace."""
+    lo, hi = P[:, :2].min(0) - 5, P[:, :2].max(0) + 5
     n = int(np.ceil((hi - lo).max() / cg.STEP))
     if n > 4000:
-        return np.full(len(P), -np.inf), np.full(len(P), -np.inf)
+        return (np.full(len(P), -np.inf),) * 3
     pc, pz, foot = [], [], np.full((n, n), np.inf)
+    under = np.zeros(n * n, bool)
     for s, k in near((*lo, *hi)):
         for _, T in L.tris(s):
             T = T[(T[:, :, :2].min(1) < hi).all(1) & (T[:, :, :2].max(1) > lo).all(1)]
@@ -170,6 +176,8 @@ def beside(L, near, P):
             if k != "house":
                 c, z = cg.raster(T[(q[:, 2] > cg.UP_NZ * a) & (a > (2 * cg.AREA if k == "place" else 1e-6))], *lo, n)
                 pc.append(c), pz.append(z)
+            if k == "house":
+                under[cg.raster(T[a > 1e-6], *lo, n)[0]] = True
             if k != "road":
                 Q, _, zb, _ = cg.feet(T)
                 i = np.floor((Q - lo) / cg.STEP).astype(int)
@@ -187,7 +195,18 @@ def beside(L, near, P):
                 out[j] = z.max(initial=-np.inf)
     r = int(np.ceil(HOUSE / cg.STEP))
     f = ndi.minimum_filter(foot, 2 * r + 1, mode="nearest")[i[:, 1], i[:, 0]]
-    return out, np.where(np.isfinite(f), f, -np.inf)
+    held = np.full(len(P), -np.inf)
+    if near.ter is not None:
+        under = ndi.binary_dilation(under.reshape(n, n), np.ones((3, 3)), iterations=2)
+        for side in (1, -1):
+            h, top = np.full(len(P), np.inf), np.full(len(P), -np.inf)
+            for d in BEHIND:
+                q = P[:, :2] + side * d * across
+                i = np.clip(np.floor((q - lo) / cg.STEP).astype(int), 0, n - 1)
+                g = near.ter.at(q[:, 0], q[:, 1])
+                h, top = np.minimum(h, np.where(under[i[:, 1], i[:, 0]], -np.inf, g)), np.maximum(top, g)
+            held = np.maximum(held, np.where(top - h < LEVEL, h, -np.inf))
+    return out, np.where(np.isfinite(f), f, -np.inf), held
 
 
 class Wall:
@@ -232,9 +251,11 @@ def wall_of(L, near, s):
             todo.append(w)
     if todo:                                      # what they hold: looked up only for these
         k = np.concatenate([np.arange(w.start, w.stop) for w in todo])
-        paved, house = beside(L, near, Q[k])
+        d = np.concatenate([np.roll(Q[w, :2], -1, 0) - np.roll(Q[w, :2], 1, 0) for w in todo])
+        across = np.c_[d[:, 1], -d[:, 0]] / np.maximum(np.linalg.norm(d, axis=1), 1e-9)[:, None]
+        paved, house, held = beside(L, near, Q[k], across)
         least = none
-        least[k] = np.maximum(paved + 0.05, house + 0.1)
+        least[k] = np.maximum(np.maximum(paved + 0.05, house + 0.1), np.minimum(held + 0.05, Q[k, 2]))
         for w in todo:
             y = calm_ring(Q[w, :2], Q[w, 2], foot[w], least[w])
             if (Q[w, 2] - y).max() > SEEN:
@@ -544,13 +565,12 @@ def lone_wear_job(S, s):
     them, and their places."""
     L = S["L"]
     b = L.bounds(s)
-    lo, hi = b[0] - 1, b[1] + 1
+    lo, hi = b[0][:2] - 1, b[1][:2] + 1
     U = [np.zeros((0, 3, 3))]
-    for o in L.shapes:
-        c = L.bounds(o)
-        if o.group != s.group and c is not None and (c[0] < hi).all() and (c[1] > lo).all():
-            T = np.concatenate([up_faces(t) for _, t in L.tris(o)] or U)
-            U.append(T[(T[:, :, :2].min(1) < hi[:2]).all(1) & (T[:, :, :2].max(1) > lo[:2]).all(1)])
+    for o, k in S["near"]((*lo, *hi)):
+        if k != "house" and o.group != s.group:
+            T = faces_of(L, o)
+            U.append(up_faces(T[(T[:, :, :2].min(1) < hi).all(1) & (T[:, :, :2].max(1) > lo).all(1)].astype(np.float64)))
     U = np.concatenate(U)
     at, m2 = [np.zeros((0, 2))], [0.0]
 
@@ -765,9 +785,9 @@ EDGE_UNDER = 0.02      # m the ground lies under the free edge of a yard
 HANG = 0.15, 1.6       # m it hangs lower: it comes up; more is a real drop
 
 
-def at_edges(H, A, B, floor, lo, hi, sq):
+def at_edges(H, A, B, floor, lo, hi, sq, walls=None):
     """The ground comes up to the free edges (A to B) of yards, paths and pavements that hang over it. H is changed in place. Ground that stands
-    over an edge is clean_ground's."""
+    over an edge is clean_ground's. walls: the fine cells with the top of a wall; an edge a wall holds hangs over nothing."""
     m = H.shape[0]
     k = ((np.minimum(A, B)[:, :2] < hi).all(1) & (np.maximum(A, B)[:, :2] > lo).all(1)) if len(A) else np.zeros(0, bool)
     if not k.any():
@@ -781,6 +801,17 @@ def at_edges(H, A, B, floor, lo, hi, sq):
     out = np.c_[d[:, 1], -d[:, 0]] / np.maximum(np.linalg.norm(d, axis=1), 1e-9)[:, None]
     q = (X[:, :2] + out * 0.1 - lo) / sq
     ok = ((q > 1) & (q < m - 2)).all(1)
+    n = (m - 1) * cg.SUB
+    if ok.any():
+        w = walls() if callable(walls) else walls
+        if w is not None and len(w[0]):
+            held = np.zeros(n * n, bool)
+            held[w[0]] = True
+            held = ndi.binary_dilation(held.reshape(n, n), np.ones((3, 3)))
+            for t in (0.1, 0.5):
+                i = np.clip(np.floor((X[ok, :2] + out[ok] * t - lo) / cg.STEP).astype(int), 0, n - 1)
+                j = np.flatnonzero(ok)
+                ok[j[held[i[:, 1], i[:, 0]]]] = False
     q, z = q[ok], X[ok, 2] - EDGE_UNDER
     if not len(q):
         return
@@ -790,7 +821,6 @@ def at_edges(H, A, B, floor, lo, hi, sq):
     for r, c, w in cs:
         np.minimum.at(top, (r, c), np.broadcast_to(z[:, None], r.shape) + 0.05)
     top = np.minimum(top, H + HANG[1])
-    n = (m - 1) * cg.SUB
     F = np.full((n, n), np.inf)
     np.minimum.at(F, (floor[0] // n, floor[0] % n), floor[1])
     f = ndi.minimum_filter(F, 2, mode="constant", cval=np.inf)[::cg.SUB, ::cg.SUB]
@@ -901,7 +931,7 @@ def ground_job(S, job):
     Q, L, P = fronts(H, W, tops, x0, y0, ter.sq)
     if len(Q):
         cg.press(H, cg.corners(Q[:, 0], Q[:, 1]), L, low)
-    at_edges(H, S["a"], S["b"], (cell, z), lo, hi, ter.sq)
+    at_edges(H, S["a"], S["b"], (cell, z), lo, hi, ter.sq, tops)
     a, b = r - r0, c - c0
     h, w = min(BLOCK, ter.n - r), min(BLOCK, ter.n - c)
     new, old = H[a:a + h, b:b + w], H0[a:a + h, b:b + w]
@@ -988,8 +1018,8 @@ def plain_place(s):
     return s.rot is None or np.allclose(s.rot, np.eye(3))
 
 
-def measure_walls(L, only=None):
-    near = Near(L)
+def measure_walls(L, ter=None, only=None):
+    near = Near(L, ter)
     S = [s for s in L.shapes if s.group == "walls" and plain_place(s) and (only is None or only(s))]
     w = list(tilepool.imap(wall_job, S, {"L": L, "near": near}))
     return near, [s for s, q in zip(S, w) if q is not None], [q for q in w if q is not None]
@@ -1064,7 +1094,7 @@ def calm_lines_step(root, report=None, level=None, box=None):
         done = {n: d for n, d in tilepool.imap(scrap_shape_job, jobs, {"L": L, "faces": F, "corners": X}) if d is not None}
         ls.write_files(zi, done)
         rep["files"] = rep.get("files", 0) + len(done)
-    r = list(tilepool.imap(lone_wear_job, [s for s in L.shapes if s.group == "roads/markings" and plain_place(s) and only(s)], {"L": L}))
+    r = list(tilepool.imap(lone_wear_job, [s for s in L.shapes if s.group == "roads/markings" and plain_place(s) and only(s)], {"L": L, "near": Near(L)}))
     ls.write_files(zi, {n: d for n, d, _, _ in r if d is not None})
     rep["files"] = rep.get("files", 0) + sum(d is not None for _, d, _, _ in r)
     rep.update(lone_wear=cluster(np.concatenate([p for *_, p in r] or [np.zeros((0, 2))])), lone_wear_m2=round(sum(m for _, _, m, _ in r)))
@@ -1088,7 +1118,7 @@ def calm_lines_step(root, report=None, level=None, box=None):
         rep["files"] = rep.get("files", 0) + len(done)
         jobs, seen = later, set()
     said("yards")
-    near, S, w = measure_walls(L, only)
+    near, S, w = measure_walls(L, ter, only)
     n = [waves(q) for q in w]
     rep.update(walls=sum(len(np.unique(q.ring)) for q in w), wall_waves=sum(a for a, _ in n),
                wall_places=cluster(np.concatenate([q.xy[q.top - q.new > SEEN] for q in w] or [np.zeros((0, 2))])))
@@ -1126,10 +1156,10 @@ def calm_lines_step(root, report=None, level=None, box=None):
 def faults(root, level=None):
     """What the step would still find in a finished level (fault_count.py)."""
     zi, lv, L, ter = level_of(root, level)
-    near, S, w = measure_walls(L)
+    near, S, w = measure_walls(L, ter)
     at = pavement_fins(L)[-1]
     marks = [s for s in L.shapes if s.group == "roads/markings" and plain_place(s)]
-    lone = sum(m for _, _, m, _ in tilepool.imap(lone_wear_job, marks, {"L": L}))
+    lone = sum(m for _, _, m, _ in tilepool.imap(lone_wear_job, marks, {"L": L, "near": near}))
     return {"wall_waves": sum(waves(q)[0] for q in w), "pavement_fins": cluster(at), "lone_wear_m2": round(lone)}
 
 

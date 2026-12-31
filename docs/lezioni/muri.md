@@ -72,3 +72,5 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - Walls less than about 0.45 m over the road beside them are kerbs: `stone_kerbs` has them, after this step.
 - Lowering the ground behind a lowered wall must stop at the wall: some tops of the survey are a plate over a whole terrace, and the first version sank
   the terrace at 6186, 1396 by 7 m because of it. Only the top within 2 m of the outline counts, and only ground the wall really held.
+- The ground of a real terrace (level at 2.5 and 4.5 m beside the wall, no house over it) keeps the top up; the flat patch under a house does not. What
+  looks like a dug-out terrace in the heights is often such a house: at 9027, 1326 its flat roof lies at the height of the patch. Ask the shapes first.

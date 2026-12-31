@@ -66,6 +66,12 @@ def test_the_ground_comes_up_to_a_hanging_edge():
     H = flat()
     cl.at_edges(H, a + [0, 0, 5], b + [0, 0, 5], none, lo, hi, 1.5)
     assert np.allclose(H, 10)                                    # a real drop
+    n = int(36 / cl.cg.STEP)
+    v, u = np.mgrid[0:n, 0:n]
+    for side in (18.0, 18.4):
+        k = np.abs((v + 0.5) * cl.cg.STEP - side) < 0.3
+        cl.at_edges(H, a, b, none, lo, hi, 1.5, ((v * n + u)[k], None))
+        assert np.allclose(H, 10)                                # a wall holds it
 
 
 @pytest.mark.parametrize("wall", [False, True])
@@ -141,12 +147,12 @@ def test_stains_without_asphalt_go_and_the_others_stay():
     L = Level({("roads/surfaces", "a.cdae"): [("mp_hard_asphalt", sheet(0, 10, 0, 10))],
                ("roads/markings", "b.cdae"): [("mp_wear_variation", sheet(0, 20, 0, 10, lambda x: 0 * x + 0.02)),
                                               ("mp_line_white", sheet(12, 16, 0, 2, lambda x: 0 * x + 0.02))]})
-    _, data, m2, at = cl.lone_wear_job({"L": L}, L.shapes[1])
+    _, data, m2, at = cl.lone_wear_job({"L": L, "near": cl.Near(L)}, L.shapes[1])
     assert m2 == pytest.approx(100) and at[:, 0].min() > 10
     d = cl_cdae.decode(data)
     n = [int(c) // 3 for m in cl_cdae.finest_meshes(d) for _, c, _ in cl_cdae.mesh_arrays(m)["primitives"]]
     assert sorted(n) == [4, 50]                                  # paint is not wear
-    assert cl.lone_wear_job({"L": L}, cl.ls.Shape("a.cdae", None, None, None, "roads/markings", "a", None))[1] is None
+    assert cl.lone_wear_job({"L": L, "near": cl.Near(L)}, cl.ls.Shape("a.cdae", None, None, None, "roads/markings", "a", None))[1] is None
 
 
 def test_scraps_of_a_yard_on_a_bank_go():
@@ -158,3 +164,15 @@ def test_scraps_of_a_yard_on_a_bank_go():
     gone, _ = cl.scraps_of(L, L.shapes[0])
     x = gone.mean(1)[:, 0]
     assert ((x > 10) & (x < 14)).sum() == len(steep) and ((x > 30) & (x < 32)).sum() == len(scrap) and len(x) == len(steep) + len(scrap)
+
+
+def test_a_terrace_beside_a_wall_is_held_but_not_the_patch_under_a_house():
+    class Ground:
+        def at(self, x, y):
+            return np.where(y > 0, 18.0, np.where(x < 100, 10.0, 10.0))
+    x = np.arange(0, 40, 1.0)
+    P = np.c_[x, 0 * x, 0 * x + 18]
+    house = sheet(-10, 20, 1, 20, lambda x: 0 * x + 25)
+    L = Level({("buildings", "h.cdae"): [("wall", house)]})
+    held = cl.beside(L, cl.Near(L, Ground()), P, np.tile([0.0, 1.0], (40, 1)))[2]
+    assert (held[x > 22] == 18).all() and (held[x < 18] == 10).all()
