@@ -307,6 +307,18 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
   next full build, and `house_looks` presses the same gables down in finished zones (roof, gable walls, collision; windows and chimneys above go).
   First try flattened a belfry (2 m2) and a villa with real steep gables: a gable must have 8 m2 and walls of 2 to 10 m, or a rise over 3.5 times
   its half width. Towers with walls over 10 m stay, some of them are trees too. The far houses (farbld) keep the old shape until a full build.
+- **Blind buildings (michi, 2026-12-31: the block of flats beside the railway at Agno, "ci sono diversi edifici così fixxali tutti").** About one
+  building in five had openings on less than 2 % of its walls. facades.py leaves out every opening that does not fit its rules, and a wall
+  drawn as several planes, a slope or a lower wing in front is enough for none to be left (why this block of 2014, class 1122, got none was not
+  found: its record is only in the build). `blank_fronts` did not help: it skips plans over 700 m2 and gives barn windows where it knows
+  nothing. Now `blind_fronts.py` gives such a building a front by its use from the federal register (`dati/registro_ticino.npz`, made by
+  building_register.yml, because the finished level no longer has the register). Learned on the way:
+  - `Roofed` knew only *whether* there is a roof in front of a wall. The house's own lower wing counted as a neighbour, and the storey over it stayed
+    blank. It keeps the height of the roof now (`over(P, z)`).
+  - A curved front is a row of narrow planes: a minimum width for an opening leaves all of it blank. One pane per plane.
+  - In a try on one zone look at the buildings that got *few* openings for their size, not at those that got many.
+  - What stays blank on purpose: under 14 m2, walls under 2.1 m, tanks and silos, towers, walls with neighbours all round, parts of other houses, and
+    the places made by hand (their own models carry the windows, so the plain walls behind them look blind to a count).
 - With MAGLIASO_ZONE set in the shell two tests that expect the Malcantone fail (test_finish_guard, test_mendrisio_fixes): run pytest without it.
 - One index into a flat box (`box[0]` for `box[:2]`) painted plaster on every dormer window: look at each kind of part from close by
   (a camera per kind, set from the placed parts) before looking at a street.

@@ -35,7 +35,9 @@ import shapely
 from PIL import Image
 from scipy.spatial import cKDTree
 import area
+import blind_fronts
 import bng
+import building_register
 import case_auto as ca
 import cdae
 import house_parts
@@ -536,22 +538,34 @@ def dirt(tris, nrm, foot, sills, out):
 
 
 class Roofed:
-    """What is under a roof, on a grid of 1 m of the zone: a wall with a roof in front of it faces a neighbour."""
+    """What is under a roof, on a grid of 1 m of the zone: a wall with a roof in front of it faces a neighbour. top: the height of that roof."""
 
     def __init__(self, jobs):
         from PIL import ImageDraw
         b = area.zone_box().bounds if ZONE else (-5e3, -5e3, 5e3, 5e3)
         self.o = np.floor(b[:2])
-        im = Image.new("L", (int(b[2] - b[0]) + 2, int(b[3] - b[1]) + 2))
+        im = Image.new("F", (int(b[2] - b[0]) + 2, int(b[3] - b[1]) + 2), -1e4)
         d = ImageDraw.Draw(im)
+        tris, high = [np.zeros((0, 6))], [np.zeros(0)]
         for f, pos in jobs:
             s = cdae.read(f)
             for m in cdae.finest_meshes(s):
                 V, _, _, _, T, M = corners(m)
                 on = np.array([k >= 0 and s["materials"][k]["name"].startswith("bld_roof_") for k in M], bool)
-                for t in (V[T[on]][..., :2] + np.asarray(pos[:2]) - self.o).round(1).reshape(-1, 6).tolist():
-                    d.polygon(t, fill=1)
-        self.a = np.asarray(im)
+                tris.append((V[T[on]][..., :2] + np.asarray(pos[:2]) - self.o).round(1).reshape(-1, 6))
+                high.append(V[T[on]][..., 2].max(1) + pos[2])
+        tris, high = np.concatenate(tris), np.concatenate(high)
+        k = np.argsort(high, kind="stable")                       # the highest last
+        for t, z in zip(tris[k].tolist(), high[k].tolist()):
+            d.polygon(t, fill=z)
+        self.top = np.asarray(im)
+        self.a = self.top > -9e3
+
+    def over(self, P, z):
+        """Share of the points with a roof higher than z."""
+        i = np.round(P - self.o).astype(int)
+        ok = (i >= 0).all(1) & (i[:, 0] < self.a.shape[1]) & (i[:, 1] < self.a.shape[0])
+        return float((self.top[i[ok, 1], i[ok, 0]] > z).mean()) if ok.any() else 0.0
 
     def share(self, P):
         i = np.round(P - self.o).astype(int)
@@ -772,8 +786,8 @@ def stack_top(t):
     return np.array([c[0], c[1], z]), a / max(np.linalg.norm(a), 1e-9), float(np.linalg.norm(a)), float(np.linalg.norm(b))
 
 
-def dress_house(h, key, hull, age, t, n, at, ops, q, stacks, roof, G, mats, look):
-    """The parts of the kit on one house. -> {part: how many}"""
+def dress_house(h, key, hull, age, t, n, at, ops, q, stacks, roof, G, mats, look, new=()):
+    """The parts of the kit on one house. new: the openings blind_fronts gave it. -> {part: how many}"""
     X = CTX
     stone, tone = 0, []
     for k, j in at[:: max(1, len(at) // 40)]:
@@ -784,18 +798,34 @@ def dress_house(h, key, hull, age, t, n, at, ops, q, stacks, roof, G, mats, look
     wall = calm(np.median(tone, 0)[None])[0] * np.array(MEANS["plaster"]) if tone else np.array((205, 200, 188.0))
     stone = stone > 0.5 * len(at[:: max(1, len(at) // 40)])
     op = X.op
-    win = sum(str(k).startswith("window") for k in op.K[ops])
+    P, N, S, K = op.P[ops], op.N[ops], op.S[ops], op.K[ops]
+    if new:
+        a, b, c, d = zip(*new)
+        P, N, S, K = np.r_[P, a], np.r_[N, b], np.r_[S, c], np.r_[K.astype("U12"), np.array(d, "U12")]
+    win = sum(str(k).startswith(("window", "ribbon")) for k in K)
     tall = float(np.ptp(t[:, :, 2])) if len(t) else 0.0
     kind = house_parts.house_type(stone, age, hull.area, tall, win, roof is None or roof[1] == "flat")
     x0, y0, x1, y1 = hull.bounds
     bal = [op.bal[i] for i in op.bal_tree.query_ball_point(((x0 + x1) / 2, (y0 + y1) / 2), math.hypot(x1 - x0, y1 - y0) / 2 + 2)
            if hull.distance(shapely.Point(op.bal[i][0][:2] - op.bal[i][1][:2] * op.bal[i][3] / 2)) < 0.4] if op.bal_tree is not None else []
     wood = tuple(v * 0.45 for v in look[1][:3]) if isinstance(look, tuple) else (112, 86, 64)
-    H = house_parts.House(X.kit, q, key, kind, t, n, hull, tuple(wall), roof, (op.P[ops], op.N[ops], op.S[ops], op.K[ops]), bal, stacks,
+    H = house_parts.House(X.kit, q, key, kind, t, n, hull, tuple(wall), roof, (P, N, S, K), bal, stacks,
                           X.panels, X.ground, X.roofed, wood)
     out = H.dress()
     out["is_" + kind] = 1
     return out
+
+
+def blind(X, key, hull, t, n, stone, ops, others, size, q):
+    """blind_fronts.Front of a house whose openings cover next to nothing of its walls, None of one that has its openings.
+    others, size: middles and areas of the plain openings of the shape."""
+    wall = np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum() / 2
+    on = shapely.contains_xy(hull.buffer(0.5), others[:, 0], others[:, 1])
+    kinds = X.op.K[ops]
+    s = [j for j, k in zip(ops, kinds) if str(k) not in ("louvre", "roller")]
+    if (X.op.S[s].prod(1).sum() if s else 0) + size[on].sum() > blind_fronts.BLIND * wall:
+        return None
+    return blind_fronts.Front(X, q, key, hull, t, n, np.r_[X.op.P[s].reshape(-1, 3), others[on]], *X.register.of(hull), stone, ATLAS, LIT, TRIM)
 
 
 def shape_work(job):
@@ -809,7 +839,9 @@ def shape_work(job):
     G = [(m, corners(m)) for m in d["meshes"] if m["type"] == 0]
     # the houses, from the nearest meshes together
     W, WN, at = [], [], []
+    rep["blind"] = []
     plinth, others, sacred = [], [np.zeros((0, 3))], [np.zeros((0, 3))]
+    size = [np.zeros(0)]
     for k, (m, (V, N, UV, C, T, M)) in enumerate(G):
         if id(m) not in near:
             continue
@@ -821,7 +853,8 @@ def shape_work(job):
             elif i >= 0 and mats[i] == "bld_plinth":
                 plinth.append(P[T[sel]][:, ::-1])
             elif i >= 0 and mats[i].startswith("bld_openings"):
-                others.append(P[T[sel]].mean(1))
+                p = P[T[sel]]
+                others.append(p.mean(1)), size.append(np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1) / 2)
             elif i >= 0 and mats[i].startswith("bld_landmark"):
                 sacred.append(P[T[sel]].mean(1))
     tiles, todo, stacks, plates = {}, [], [], []
@@ -829,7 +862,7 @@ def shape_work(job):
     if W:
         W, WN, at = np.concatenate(W), np.concatenate(WN), np.concatenate(at)
         lab = ca.components(W)
-        others, sacred = np.concatenate(others), np.concatenate(sacred)
+        others, sacred, size = np.concatenate(others), np.concatenate(sacred), np.concatenate(size)
         wtree = cKDTree(W.mean(1))
         plinth = np.concatenate(plinth) if plinth else np.zeros((0, 3, 3))
         pl_of = np.full(len(plinth), -1)
@@ -850,32 +883,47 @@ def shape_work(job):
                     stacks.append((hull.centroid, t))
                 continue
             c = hull.centroid
-            if X.leave(hull):
-                rep["left"] += 1
-                house[h] = None
-                continue
-            rep["houses"] += 1
             key = f"{c.x:.0f}:{c.y:.0f}"
             i = X.op.on(hull)
-            kinds = X.op.K[i]
-            leaves = int((kinds == "louvre").sum())
-            wide = [j for j in i if str(X.op.K[j]).startswith("window")]
-            age = "old" if leaves >= 2 else "new" if len(wide) >= 2 else "shed"
-            u = _u(key, "plaster")
-            kind = {"old": "old" if u < 0.45 else "trowel", "new": "fine" if u < 0.7 else "trowel",
-                    "shed": "old" if u < 0.4 else "trowel"}[age]
-            house[h] = kind
-            rep[kind] += 1
-            q = Quads((round(c.x * 4) / 4, round(c.y * 4) / 4))
             n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
             ln = np.linalg.norm(n, axis=1)
             n = n / np.maximum(ln, 1e-9)[:, None]
             up = np.abs(n[:, 2]) < 0.1
             n[(n * WN[rows]).sum(1) < 0] *= -1
-            sills = [(X.op.P[j] - [0, 0, X.op.S[j, 1] / 2 + 0.07], X.op.N[j], X.op.S[j, 0]) for j in wide]
-            dirt(t[up & (ln > 1e-6)], n[up & (ln > 1e-6)], plinth[pl_of == h], sills, q)
             wall = up & (ln > 1e-6)
-            if wall.any() and not (len(sacred) and shapely.contains_xy(hull.buffer(1.0), sacred[:, 0], sacred[:, 1]).any()):
+            q = Quads((round(c.x * 4) / 4, round(c.y * 4) / 4))
+            holy = bool(len(sacred) and shapely.contains_xy(hull.buffer(1.0), sacred[:, 0], sacred[:, 1]).any())
+            front, new = None, []
+            if wall.any() and not holy:
+                stone = np.mean([mats[G[k][1][5][j]] == "bld_stone" for k, j in at[rows]]) > 0.5
+                front = blind(X, key, hull, t[wall], n[wall], stone, i, others, size, q)
+            if front is not None:
+                hand = X.by_hand.intersects(hull)
+                new = [] if hand else front.draw()
+                rep["blind"].append((front.kind, round(c.x, 1), round(c.y, 1), round(front.zb, 1), round(hull.area), round(front.zt - front.zb, 1), front.use,
+                                     len(new), "hand" if hand else ""))
+            if X.leave(hull):
+                rep["left"] += 1
+                house[h] = None
+                if new:                                          # the Malcantone keeps its houses, only the blind ones get a front
+                    tiles.setdefault((int(c.x // TILE), int(c.y // TILE)), Quads()).merge(q)
+                continue
+            rep["houses"] += 1
+            kinds = X.op.K[i]
+            leaves = int((kinds == "louvre").sum())
+            wide = [j for j in i if str(X.op.K[j]).startswith("window")]
+            age = "old" if leaves >= 2 else "new" if len(wide) >= 2 else "shed"
+            if new and front.kind not in ("farm", "store", "tech", "garage"):
+                age = "old" if 0 < front.year < 1946 else "new"
+            u = _u(key, "plaster")
+            kind = {"old": "old" if u < 0.45 else "trowel", "new": "fine" if u < 0.7 else "trowel",
+                    "shed": "old" if u < 0.4 else "trowel"}[age]
+            house[h] = kind
+            rep[kind] += 1
+            sills = [(X.op.P[j] - [0, 0, X.op.S[j, 1] / 2 + 0.07], X.op.N[j], X.op.S[j, 0]) for j in wide]
+            sills += [(p - [0, 0, s[1] / 2 + 0.07], m, s[0]) for p, m, s, k in new if k.startswith("window")]
+            dirt(t[wall], n[wall], plinth[pl_of == h], sills, q)
+            if wall.any() and not holy and front is None:
                 rep["windows"] += blank_fronts(t[wall], n[wall], hull, others, i, q, key)
             under = (n[:, 2] < -0.25) & (np.abs(n[:, 2]) < 0.995) & (ln > 1e-6)
             if under.any() and not (kind == "fine" and _u(key, "eaves") < 0.4):
@@ -884,8 +932,7 @@ def shape_work(job):
                 house[h] = (kind, tint)
                 rep["boards"] += int(under.sum())
                 rep["rafters"] += rafters(t[under], tint, q)
-            todo.append((h, key, hull, age, t[wall], n[wall], rows, i, q, bool(len(sacred) and shapely.contains_xy(
-                hull.buffer(1.0), sacred[:, 0], sacred[:, 1]).any())))
+            todo.append((h, key, hull, age, t[wall], n[wall], rows, i, q, holy, new))
     # one smooth plaster a shape, fine or trowelled, the one most of its houses have: every material is a draw call more
     kinds = [v[0] if isinstance(v, tuple) else v for v in house.values()]
     much, less = ("fine", "trowel") if kinds.count("fine") > kinds.count("trowel") else ("trowel", "fine")
@@ -895,11 +942,11 @@ def shape_work(job):
         roofs = roofs_of(G, near, mats, pos, {x[0]: x[2] for x in todo}, slabs)
         tops = [stack_top(t) for _, t in stacks]
         at_stack = shapely.STRtree([c for c, _ in stacks]) if stacks else None
-        for h, key, hull, age, t, n, rows, i, q, church in todo:
+        for h, key, hull, age, t, n, rows, i, q, church, new in todo:
             c = hull.centroid
             if not church:
                 mine = [tops[k] for k in at_stack.query(hull.buffer(0.3), predicate="contains")] if stacks else []
-                for k, v in dress_house(h, key, hull, age, t, n, at[rows], i, q, mine, roofs.get(h), G, mats, house[h]).items():
+                for k, v in dress_house(h, key, hull, age, t, n, at[rows], i, q, mine, roofs.get(h), G, mats, house[h], new).items():
                     rep["p_" + k] = rep.get("p_" + k, 0) + v
             tiles.setdefault((int(c.x // TILE), int(c.y // TILE)), Quads()).merge(q)
     # the meshes: materials of the near ones by house, colours everywhere
@@ -1215,6 +1262,17 @@ def left_alone():
     return shapely.union_all([p for p in parts if p is not None])
 
 
+def roads(level):
+    """The middles of the roads, a point every 5 m at most."""
+    P = []
+    for o in _rows(os.path.join(level, "main/MissionGroup/AIRoads/items.level.json")):
+        a = np.array([p[:2] for p in o.get("nodes", ())], float)
+        for p, q in zip(a[:-1], a[1:]):
+            m = max(1, int(np.hypot(*(q - p)) / 5))
+            P.append(p + (q - p) * np.arange(m)[:, None] / m)
+    return cKDTree(np.concatenate(P)) if P else None
+
+
 class Context:
     def __init__(self, root, level, shapes):
         A = pc.textures({"houses": []})[1]
@@ -1228,9 +1286,20 @@ class Context:
         lo, hi = np.min(u, 0), np.max(u, 0)
         self.kit = house_parts.Kit([box_of(self.uv[f"window{i}"]) for i in range(4)], (*(lo + (hi - lo) * (0.12, 0.2)), *(lo + (hi - lo) * (0.4, 0.8))),
                                    ATLAS, LIT, A.S)
+        self.new_uv = {k: house_parts.cell_uv(k, A.S) for k in ("gate", "glazing")}
+        self.register = building_register.Register()
+        self.roads = roads(level)
+        self.by_hand = ca.skip_regions() or shapely.Polygon()
         self.region = core = left_alone()
         shapely.prepare(core)
         self.some_left = not core.is_empty
+
+    def road_at(self, c):
+        """The direction from a point to the nearest road, None where there is none within 80 m."""
+        if self.roads is None:
+            return None
+        d, i = self.roads.query(c)
+        return (self.roads.data[i] - c) / max(d, 0.1) if d < 80 else None
 
     def leave(self, hull):
         return self.some_left and self.region.intersects(hull)
@@ -1260,9 +1329,10 @@ def house_looks_step(root, report=None, only=None):
     boxes = [j for k in ("extras", "relief") for j in pick(_rows(f"{g}/{k}/items.level.json"), r"\.cdae$")]
     CTX = Context(root, level, pick(every, BLD))
     print("house_looks: %d openings, %d windows in garage doors, %d balconies, %.0f s" % (len(CTX.op.P), len(CTX.op.boxes[0]), len(CTX.op.bal), time.time() - t0), flush=True)
-    rep, tiles = {"steep_roofs": len(low)}, {}
+    rep, tiles, blinds = {"steep_roofs": len(low)}, {}, []
     for (f, _), (data, new, r) in zip(jobs, tilepool.pmap(shape_work, jobs, n, label="house_looks, shapes")):
         _put(f, data)
+        blinds += r.pop("blind")
         for k, v in r.items():
             rep[k] = rep.get(k, 0) + v
         for k, q in new.items():
@@ -1304,12 +1374,17 @@ def house_looks_step(root, report=None, only=None):
     enc = lambda x: ("\n".join(json.dumps(o, separators=(",", ":")) for o in x) + "\n").encode()
     _put(items, enc(rows))
     _put(os.path.join(g, GROUP, "items.level.json"), enc(objs))
+    by = {}
+    for b in blinds:
+        k = "by hand" if b[8] else b[0] if b[7] or b[0][0] == "-" else "nothing fits"
+        by[k] = by.get(k, 0) + 1
+    rep["blind_fronts"] = dict(sorted(by.items()))
     rep.update(shapes=len(jobs), tiles=len(objs), triangles=ntri, seconds=round(time.time() - t0))
     print("house_looks:", rep, flush=True)
     if report:
         os.makedirs(os.path.dirname(os.path.abspath(report)), exist_ok=True)
         with open(report, "w") as f:
-            json.dump(rep, f, indent=1)
+            json.dump({**rep, "blind": blinds}, f, indent=1)
     return 0
 
 
