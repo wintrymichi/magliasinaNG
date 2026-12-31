@@ -158,14 +158,24 @@ def shape_id(shape):
     return re.sub(r"[^\w\-.]", "_", s.replace("/", ".").replace("+", ""))
 
 
+def read_shape(path):
+    """A decoded shape; a .dae (what the forest items have) compiled on the way."""
+    if path.endswith(".cdae"):
+        return shapes.cdae.read(path)
+    import dae2cdae
+    with open(path, "rb") as f:
+        data = re.sub(rb'<node id="(Colmesh|collision)-1".*?</node>', b"", f.read(), flags=re.S)       # for the collision: not drawn
+    return shapes.cdae.decode(dae2cdae.compile_bytes(data))
+
+
 def material_names(path):
-    return [m["name"] for m in shapes.cdae.read(path)["materials"]]
+    return [m["name"] for m in read_shape(path)["materials"]]
 
 
 def convert(job):
     """One shape to .tdm bytes in a worker: (id, bytes or None when nothing of it is drawn, offset)."""
     mid, path, use, view, endless = job
-    lods, off = shapes.convert(shapes.cdae.read(path), use.__getitem__, view, endless)
+    lods, off = shapes.convert(read_shape(path), use.__getitem__, view, endless)
     if mid.startswith("far."):      # placed by its tile alone, and without textures
         for s in (s for lod in lods for s in lod["surfaces"]):
             s["pos"], s["uv"] = s["pos"] + off, None
@@ -265,8 +275,8 @@ def _run(src, level, name, tiles, out, workers, asset_map, version, commit, asse
         """The mesh that stands for a shape of the game, or None."""
         if shape not in free:
             e = gate.get("shapes", shape)
-            free[shape] = e and "free." + os.path.basename(e["mesh"]).rsplit(".", 1)[0]
-            if e and free[shape] not in meshes:
+            free[shape] = e and not e.get("own") and "free." + os.path.basename(e["mesh"]).rsplit(".", 1)[0]
+            if free[shape] and free[shape] not in meshes:
                 meshes[free[shape]] = w.write(f"mesh/{free[shape]}.tdm", mats.free_mesh(e["mesh"]))
                 origins[f"mesh/{free[shape]}.tdm"] = e["mesh"]
         return free[shape]
@@ -289,6 +299,12 @@ def _run(src, level, name, tiles, out, workers, asset_map, version, commit, asse
         view[sh] = max(view.get(sh, 0), o.get("v", 0))
         if o["g"] in ENDLESS:
             endless.add(sh)
+    # forest types with a shape of the level's own (the squares' things, piazze.py): an entry with "own" in the asset map
+    own, items = {}, src.json(LEVEL + "art/forest/managedItemData.json", {})
+    for t in sorted({types[int(q[0])] for c in tiles for q in src.json(LEVEL + "tiles/t_%d_%d.trees.json" % c, [])}):
+        sh = items.get(t, {}).get("shapeFile", "") if (gate.get("shapes", t) or {}).get("own") else ""
+        if sh.startswith("/" + LEVEL) and src.find(sh):
+            own[t], paths[sh], view[sh] = sh, src.find(sh), 0
     jobs, offsets, drawn = [], {}, {}
     far = {k: sh for k, sh in far_shapes(S, tiles).items() if src.find(sh)}
     far_id = {sh: "far.%s.%d.%s" % k for k, sh in far.items()}
@@ -366,12 +382,13 @@ def _run(src, level, name, tiles, out, workers, asset_map, version, commit, asse
         rows = src.json(LEVEL + f"tiles/t_{key}.trees.json", [])
         for r, oid in zip(rows, ids.tree_ids(rows, types, level.alias((cx, cy)))):
             t = types[int(r[0])]
-            if not free_id(t):
+            mid = mesh_id(own[t]) if t in own else free_id(t)
+            if not mid or not drawn.get(mid, True):
                 skipped["forest " + t] += 1
                 continue
             yaw = r[4] - SINGLE_YAW if r[4] >= SINGLE_YAW - 360 else r[4]
             q = axes.mat_quat(axes.to_godot(axes.forest_matrix(yaw, *r[6:8])))
-            names, xf = inst[(free[t], "cover" if ids.is_cover(t) else "forest", NEAR_RADIUS if int(r[0]) in near else FOREST_RADIUS)]
+            names, xf = inst[(mid, "cover" if ids.is_cover(t) else "forest", NEAR_RADIUS if int(r[0]) in near else FOREST_RADIUS)]
             names.append(oid)
             xf.append(np.round([*axes.vec(np.array(r[1:4], float) - anchor), *q, r[5]], 4).tolist())
         tile = {"objects": entries, "lights": lights, "instances": [

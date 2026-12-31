@@ -171,3 +171,19 @@ def test_tiles_share_their_corners_at_the_end_of_the_map(missing):
             assert (h[4] == H[(x, y + 1)][0]).all()
     if (0, 0) in H and (1, 1) in H:
         assert H[(0, 0)][4, 4] == H[(1, 1)][0, 0]
+
+
+def test_a_forest_shape_of_our_own_goes_out_without_its_collision(tmp_path, monkeypatch):
+    """A thing of the squares (piazze.py) is a .dae with a collision node: three levels to draw, nothing else; the map clears it."""
+    for v in ("ROOT", "BEAMNG_USER", "DATASET"):                # the pipeline's config wants folders
+        monkeypatch.setenv("MAGLIASO_" + v, str(tmp_path))
+    import piazze
+    import shapes
+    p = str(tmp_path / "prop_piazza_bench_wood.dae")
+    piazze.write_thing(p, piazze.kit(), "bench_wood")
+    lods, off = shapes.convert(export_zone.read_shape(p), lambda m: (m, True))
+    assert len(lods) == 3 and not np.any(off) and [bool(x["end_m"]) for x in lods] == [True] * 3
+    n = [sum(len(s["index"]) for s in x["surfaces"]) // 3 for x in lods]
+    assert n[0] > n[1] > n[2] > 0 and export_zone.material_names(p) == ["mp_piazza_kit"]
+    gate = materials.Gate(export_zone.ASSET_MAP)
+    assert gate.get("shapes", "prop_piazza_bench_wood")["own"]

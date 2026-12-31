@@ -102,6 +102,14 @@ class Osm:
         L = getattr(self, kind)
         return [L[i] for i in self.tree[kind].query(g, predicate="intersects")]
 
+    def like_a_square(self, g):
+        """A place without a name between houses, not a wide path or the runway of an old airfield (Ascona)."""
+        R = np.array(g.minimum_rotated_rectangle.exterior.coords)
+        if g.area < 0.12 * max(np.hypot(*(R[1] - R[0])), np.hypot(*(R[2] - R[1]))) ** 2:
+            return False
+        h = shapely.union_all([a for a, _ in self.near("houses", g.buffer(14))] or [Polygon()]).buffer(14)
+        return g.boundary.intersection(h).length > 0.2 * g.boundary.length
+
     def squares(self, core):
         """[(id, name, polygon, tags)]: areas that touch are one square, named after its biggest named part."""
         x0, y0, x1, y1 = core
@@ -132,6 +140,8 @@ class Osm:
             g = shapely.union_all([q[1] for q in m]).buffer(0.2, join_style="mitre").buffer(-0.2, join_style="mitre")
             t = dict(m[0][2])
             t.setdefault("surface", next((q[2]["surface"] for q in m if q[2].get("surface")), None))
+            if not t.get("name") and t.get("place") != "square" and not self.like_a_square(g):
+                continue
             c = g.representative_point()
             if x0 <= c.x < x1 and y0 <= c.y < y1 and g.area >= AREA_MIN:
                 out.append((m[0][0], t.get("name"), g, t))
@@ -712,7 +722,9 @@ def furnish(pl):
                         v = np.array([math.cos(a), math.sin(a)])
                         t.put("bench_granite", *(p + v * 2.15), face(v))
         want = min(want, 4)
-    for x, y, m in [q for ring, ccw in rings for q in along(ring, 7.5, 3.4, ccw)]:
+    row = [q for ring, ccw in rings for q in along(ring, 7.5, 3.4, ccw)]
+    gap = max(1, len(row) // max(1, want))                                           # spread round the square, then the places left
+    for x, y, m in [q for i in range(gap) for q in row[i::gap]]:
         if len(got) >= want:
             break
         if t.tree(x, y, kind, (6.6 if A < 600 else 7.8) / TREES[kind] * (0.92 + 0.16 * u01(x, y, "tall"))):

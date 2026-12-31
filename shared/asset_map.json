@@ -206,6 +206,10 @@
   "/levels/ticino/art/shapes/buildings/case_auto/t_auto_glass*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/case_auto.py"},
   "/levels/ticino/art/shapes/buildings/case_auto/t_auto_lit*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/case_auto.py"},
   "/levels/ticino/art/shapes/buildings/case_auto/t_auto_plaster*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/case_auto.py"},
+  "/levels/ticino/art/shapes/props/piazze/t_piazza_atlas_*": {"licence": "CC BY-NC 4.0", "source": "beamng/blender/square_parts.py"},
+  "/levels/ticino/art/shapes/props/piazze/t_piazza_porfido_*": {"licence": "CC BY-NC 4.0", "source": "beamng/blender/square_grounds.py"},
+  "/levels/ticino/art/shapes/props/piazze/t_piazza_acciottolato_*": {"licence": "CC BY-NC 4.0", "source": "beamng/blender/square_grounds.py"},
+  "/levels/ticino/art/shapes/props/piazze/t_piazza_lastre_*": {"licence": "CC BY-NC 4.0", "source": "beamng/blender/square_grounds.py"},
   "/levels/ticino/art/shapes/buildings/case_auto/t_auto_stone*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/case_auto.py"},
   "/levels/ticino/art/shapes/buildings/case_auto/t_auto_white*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/case_kit.py"},
   "/levels/ticino/art/shapes/buildings/house_looks/t_casa_plaster_fine_*": {"licence": "CC0-1.0", "source": "beamng/pipeline/house_photos.py"},
@@ -883,6 +887,7 @@
   "/levels/ticino/art/terrains/t_bank_fall*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/bank_ground.py"}
  },
  "shapes": {
+  "prop_piazza_*": {"own": true, "licence": "CC BY-NC 4.0", "source": "beamng/blender/square_parts.py"},
   "cypress_hedge_3m": {"mesh": "meshes/cypress_hedge_3m.tdm", "licence": "CC BY-NC 4.0", "source": "shared/assets/make.py"},
   "cypress_tree": {"mesh": "meshes/cypress_tree.tdm", "licence": "CC BY-NC 4.0", "source": "shared/assets/make.py"},
   "fluffy_bush": {"mesh": "meshes/fluffy_bush.tdm", "licence": "CC BY-NC 4.0", "source": "shared/assets/make.py"},

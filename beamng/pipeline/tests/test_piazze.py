@@ -150,3 +150,10 @@ def test_materials_are_the_same_in_every_zone():
 def test_a_level_that_has_it_is_left_alone(tmp_path):
     os.makedirs(os.path.join(tmp_path, "levels", pz.LEVEL_NAME, *pz.D.split("/")))
     assert pz.piazze_step(str(tmp_path)) == 0
+
+
+def test_a_runway_or_a_wide_path_is_no_square():
+    o = pz.Osm.__new__(pz.Osm)
+    o.near = Osm().near
+    assert o.like_a_square(SQUARE)
+    assert not o.like_a_square(box(0, 26, 200, 30)) and not o.like_a_square(box(300, 300, 340, 330))
