@@ -14,7 +14,7 @@ ti_0_9 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,house_looks,low_tub
 ti_0_m1 steps=morcote,shore,zebra_photo,mouth_ramps,lines_orto,one_tree,trees_off_houses,dirt_roads,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_0_m2 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_0_m3 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
-ti_1_0 steps=via_zurigo,via_zurigo_tunnel,lines_orto,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
+ti_1_0 steps=lugano_casino,via_zurigo,via_zurigo_tunnel,lines_orto,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs redo=lugano_casino,lugano_indipendenza
 ti_1_1 steps=zebra_photo,lines_orto,one_tree,trees_off_houses,dirt_roads,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_1_2 steps=aree_a2,zebra_photo,citta,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_1_3 steps=bellinzona_centro,icec,castelli_bellinzona,aree_a2,zebra_photo,citta,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs

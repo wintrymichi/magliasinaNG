@@ -1,0 +1,36 @@
+# The uses of all buildings of Ticino from the public register (building_register.py): the cloud sessions cannot reach its server.
+# Started by beamng/verifica/registro/stamp.txt; commits beamng/dati/registro_ticino.npz to the branch.
+name: building register
+
+on:
+  push:
+    paths:
+      - beamng/verifica/registro/stamp.txt
+
+permissions:
+  contents: write
+
+jobs:
+  register:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy==2.4.6 requests==2.33.1 pyproj==3.7.2 shapely==2.1.2
+      - name: Extract
+        working-directory: beamng/pipeline
+        run: |
+          mkdir -p "$RUNNER_TEMP/r"
+          export MAGLIASO_ROOT="$RUNNER_TEMP/r" MAGLIASO_DATASET="$GITHUB_WORKSPACE" MAGLIASO_BEAMNG_GAME=/nonexistent MAGLIASO_BEAMNG_USER="$RUNNER_TEMP/r/u"
+          export MAGLIASO_ZONE="$GITHUB_WORKSPACE/beamng/ticino/zones/ti/ti_0_0.json"
+          python building_register.py ../dati/registro_ticino.npz
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add beamng/dati/registro_ticino.npz
+          git commit -m "Register of the buildings of Ticino, extract [skip ci]" || exit 0
+          git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME"

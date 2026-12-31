@@ -29,7 +29,7 @@ CELL = 1000                     # px of a cell in the atlas of 4096
 # class of the kit -> (cell, metres across it)
 AREA = {"stone": ("granite", 2.0), "plaster": ("lime", 2.44), "wall": ("lime", 2.44), "wood": ("planks", 1.95), "piode": ("slabs", 2.93),
         "clay": ("lime", 2.44), "cloth": ("cloth", 2.0), "tegole": ("tiles", 3.9), "coppi": ("canal", 3.9)}
-CELLS = ("granite", "lime", "planks", "slabs", "tiles", "canal", "cloth")
+CELLS = ("granite", "lime", "planks", "slabs", "tiles", "canal", "cloth", "gate", "glazing")
 GRANITE, IRON, CLAY = (158, 156, 150), (52, 52, 54), (176, 104, 74)
 SHUT = (232, 230, 224)
 AWNINGS = ((206, 118, 52), (196, 160, 92), (92, 122, 88), (150, 60, 52), (212, 200, 172), (96, 112, 138))
@@ -43,6 +43,13 @@ def cell_box(name):
     """(x0, y0) px from the lower left corner of the atlas: free of case_auto's cells (over 3232) and of the white spot in the corner."""
     i = CELLS.index(name)
     return 64 + i % 3 * (CELL + 16), 64 + i // 3 * (CELL + 16)
+
+
+def cell_uv(name, size=4096):
+    """Corners of a whole cell, from the lower left one, as the atlas of case_auto gives its own."""
+    x, y = cell_box(name)
+    a, b, c, d = (x + 2) / size, (y + 2) / size, (x + CELL - 2) / size, (y + CELL - 2) / size
+    return np.array([(a, b), (c, b), (c, d), (a, d)])
 
 
 def cells(photos):
@@ -69,11 +76,58 @@ def cells(photos):
     weave = 1 + 0.03 * np.sin(np.arange(CELL) * 2.1)
     out["cloth"] = np.clip(st[None, :, None] * weave[:, None, None], 0, 1).astype(np.float32) * np.ones(3, np.float32), \
         np.full((CELL, CELL), 0.9, np.float32), flat
+    out["gate"], out["glazing"] = gate_cell(), glazing_cell()
     return out
 
 
+def _bumps(h, k):
+    nm = np.full((*h.shape, 3), (0.5, 0.5, 1.0), np.float32)
+    nm[..., 0] -= (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * k
+    nm[..., 1] += (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * k
+    return np.clip(nm, 0, 1)
+
+
+def gate_cell():
+    """The sectional gate of a workshop, tinted by its colour: seven panels of ribbed sheet, the fourth from the ground of glass."""
+    from scipy.ndimage import gaussian_filter
+    y, x = np.mgrid[0:CELL, 0:CELL].astype(np.float32) / CELL
+    row, v = np.divmod((1 - y) * 7, 1)
+    c = np.full((CELL, CELL), 0.86, np.float32)
+    rib = np.where(np.abs((v * 4) % 1 - 0.5) < 0.09, 1.0, 0.0)
+    c *= 1 - 0.12 * gaussian_filter(rib, 1.2)
+    h = -rib
+    seam = v < 0.035
+    c[seam] *= 0.45
+    h[seam] = -2
+    u = (x * 5) % 1
+    glass = (row == 3) & (u > 0.07) & (u < 0.93) & (v > 0.16) & (v < 0.86)
+    c *= 0.94 + 0.06 * gaussian_filter(np.random.default_rng(5).standard_normal((CELL, CELL)).astype(np.float32), (90, 12)) * 30
+    c *= 1 - 0.25 * np.clip(1 - (1 - y) * 14, 0, 1)                    # dirt at the foot
+    col = np.clip(c, 0, 1)[..., None] * np.ones(3, np.float32)
+    col[glass] = np.array([0.10, 0.12, 0.14]) * (1 + 0.8 * (x[glass] * 3 % 1)[:, None])
+    return col.astype(np.float32), np.where(glass, 0.08, 0.5).astype(np.float32), _bumps(gaussian_filter(np.where(glass, -2, h), 1.0), 0.12)
+
+
+def glazing_cell():
+    """Two tall panes of the front of a shop or an office: a dim room with a counter and lamps, no name, no goods."""
+    from scipy.ndimage import gaussian_filter
+    y, x = np.mgrid[0:CELL, 0:CELL].astype(np.float32) / CELL
+    z = 1 - y
+    room = np.array([0.13, 0.135, 0.14]) * (0.6 + 0.6 * z)[..., None]
+    room[z < 0.12] = (0.17, 0.155, 0.14)                                  # the floor
+    counter = (z > 0.10) & (z < 0.33) & (x > 0.58) & (x < 0.9)
+    room[counter] = (0.22, 0.20, 0.18)
+    for a in (0.18, 0.42, 0.66, 0.88):
+        room += 0.30 * np.exp(-((x - a) ** 2 / 0.0012 + (z - 0.86) ** 2 / 0.00012))[..., None] * np.array([1.0, 0.95, 0.85])
+    room = gaussian_filter(room, (3, 3, 0))
+    room += (0.05 + 0.10 * np.clip(1.6 * (x * 0.7 + z - 0.75), 0, 1))[..., None] * np.array([0.75, 0.9, 1.05])     # the sky in the panes
+    frame = (np.abs(x - 0.5) < 0.012) | (np.abs(z - 0.78) < 0.008) | (z < 0.02)
+    room[frame] = (0.2, 0.205, 0.215)
+    return np.clip(room, 0, 1).astype(np.float32), np.where(frame, 0.4, 0.06).astype(np.float32), _bumps(gaussian_filter(frame.astype(np.float32) * 2, 1.5), 0.12)
+
+
 MEAN = {"granite": (184, 182, 177), "lime": MEANS["plaster"], "planks": MEANS["wood"], "slabs": MEANS["piode"], "tiles": MEANS["tegole"],
-        "canal": MEANS["coppi"], "cloth": (255, 255, 255)}
+        "canal": MEANS["coppi"], "cloth": (255, 255, 255), "gate": (255, 255, 255), "glazing": (255, 255, 255)}
 
 
 class Kit:
