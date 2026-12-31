@@ -21,6 +21,8 @@ uniform vec2 mask_from;                                          // the cell's c
 uniform vec2 plants[32];                                         // of a layer: height in metres, share of the blades
 uniform vec4 spans = vec4(0.0, 14.0, 38.0, 75.0);                // where the levels change, and the end
 uniform float share = 1.0;                                       // the player's choice
+uniform sampler2D mown : filter_linear, repeat_disable;          // over the cell: 1 = by the houses, where the grass is kept short
+uniform bool tall = false;                                       // the grass that nobody mows, above the meadow's
 
 global uniform float wave_clock;
 global uniform vec4 grass_car;                                   // the car's middle in the scene; w: half its width
@@ -64,7 +66,22 @@ void vertex() {
 	int under = int(texelFetch(layers, i + 1, 0).r * 255.0 + 0.5);
 	vec2 plant = l > 31 || under > 31 ? vec2(0.0) : plants[l];
 	if (under < 32 && plants[under].y <= 0.0) plant = vec2(0.0);         // never on asphalt or water
-	bool closed = texelFetch(mask, clamp(ivec2((foot - mask_from) * 2.0), ivec2(0), ivec2(127)), 0).r > 0.5;
+	ivec2 square = ivec2((foot - mask_from) * 2.0);
+	bool closed = texelFetch(mask, clamp(square, ivec2(0), ivec2(127)), 0).r > 0.5;
+	float kept = texture(mown, ((foot - mask_from) / 4.0 + 0.5) / 17.0).r;
+	float places = soft_noise(foot * 0.09);
+	if (tall) {
+		// in drifts, not by the houses, and lower and thinner over the last metre and a half to the road
+		plant.y *= (1.0 - smoothstep(0.05, 0.6, kept)) * smoothstep(0.12, 0.45, places);
+		float edge = 0.0;
+		for (int k = 0; k < 8 && plant.y > 0.0; k++) {
+			ivec2 b = ivec2(k % 4 < 2 ? 1 : -1, k % 2 == 0 ? 1 : -1) * (k < 4 ? 1 : 2);
+			edge = max(edge, texelFetch(mask, clamp(square + b, ivec2(0), ivec2(127)), 0).r * (k < 4 ? 1.0 : 0.5));
+		}
+		plant *= vec2(1.0 - 0.45 * edge, 1.0 - 0.65 * edge);
+	} else {
+		plant.x = mix(plant.x, min(plant.x, 0.11), kept);
+	}
 
 	if (!here || closed || plant.y <= 0.0) {
 		VERTEX = vec3(0.0, -1e4, 0.0);
@@ -113,16 +130,19 @@ void vertex() {
 			float rough = 0.0;
 			weather_add(SURFACE_WEATHER[k] * surface_on, SURFACE_PATCH[k] * surface_on, uv * 384.0, false, vec2(0.2, 0.0), vec2(0.0, 0.2), g, rough);
 		}
+		vec2 gn = texture(normals, (s + 0.5) / 257.0).rg;
+		// green in the valley, straw on the slopes that look south, and in patches
+		float dry = clamp((tall ? 0.34 : 0.10) + 0.9 * (soft_noise(foot * 0.045) - 0.5) + 1.7 * gn.y, 0.0, 1.0) * (1.0 - kept) * step(0.2, plants[l].x);
 		float grey = dot(g, vec3(0.3, 0.6, 0.1));
 		vec3 green = mix(g, grey * vec3(0.80, 1.18, 0.42), 0.45);
 		// on dead leaves the plants are green all the same
 		green = mix(vec3(0.075, 0.125, 0.028), green, smoothstep(0.92, 1.15, g.g / max(g.r, 0.001)));
 		green *= mix(vec3(0.82, 0.92, 0.80), vec3(1.22, 1.08, 0.82), fract(CUSTOM0.w * 7.3)) * mix(0.88, 1.12, wild);
+		green = mix(green, vec3(0.30, 0.235, 0.105) * mix(0.75, 1.25, fract(CUSTOM0.w * 13.7)), clamp(dry * 1.5 - fract(CUSTOM0.w * 5.1) * 0.5, 0.0, tall ? 0.9 : 0.7));
 		float gone = smoothstep(spans.w * 0.45, spans.w * 0.9, d);
 		tone = mix(mix(green * mix(0.55, 1.38, CUSTOM1.w), g, gone), COLOR.rgb, COLOR.a * (1.0 - gone));
 		up = mix(CUSTOM1.w, 1.0, gone);
 
-		vec2 gn = texture(normals, (s + 0.5) / 257.0).rg;
 		vec3 ground = vec3(gn.x, sqrt(max(0.0, 1.0 - dot(gn, gn))), gn.y);
 		vec3 own = vec3(turned(NORMAL.xz, turn), 0.0);
 		own = vec3(own.x, NORMAL.y, -own.y);
@@ -139,7 +159,7 @@ void fragment() {
 	NORMAL = sound ? normalize(lit) : normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.2;
-	BACKLIGHT = colour * vec3(0.55, 0.60, 0.25) * high;
+	BACKLIGHT = colour * (tall ? vec3(0.85, 0.80, 0.50) : vec3(0.55, 0.60, 0.25)) * high;
 	AO = mix(0.45, 1.0, clamp(high * 1.6, 0.0, 1.0)) * texture(rt_ao, SCREEN_UV).r;
 	AO_LIGHT_AFFECT = 0.25;
 }

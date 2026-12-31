@@ -21,13 +21,20 @@ const MEADOW := [["GardenGrassVerge", 0.17, 0.95], ["GardenGrass", 0.12, 1.0], [
 		["ForestFloorVerge", 0.26, 0.5], ["ForestFloor2Verge", 0.26, 0.5], ["BankWood", 0.24, 0.3], ["Bank", 0.26, 0.55]]
 const WOOD := [["ForestFloorVerge", 0.42, 1.0], ["ForestFloor2Verge", 0.42, 1.0], ["ForestRock", 0.30, 0.35], ["ForestFloor", 0.46, 1.0],
 		["BankWood", 0.42, 0.8]]
-const KINDS := ["meadow", "wood"]
+## Where nobody mows: above the meadow's plants, away from the houses
+const TALL := [["GardenGrass", 0.0, 0.0], ["GrassVerge", 0.82, 1.0], ["Grass", 0.92, 1.0], ["ForestFloorVerge", 0.6, 0.4], ["ForestFloor2Verge", 0.6, 0.4],
+		["BankWood", 0.0, 0.0], ["Bank", 0.7, 0.6]]
+const KINDS := ["meadow", "wood", "tall"]
+const TALLS := [0.0, 0.45, 1.0]        ## share of the tall blades (Graphics "tall")
+const LAWN := Vector2(10.0, 24.0)      ## m from a house's wall: mown so far, and all wild from there
 
 var world: TicinoWorld
 var choice := -1
+var tall := 0
 var _meshes := []                      # [kind][level]
 var _nodes := {}                       # [cell, kind, level] -> MultiMeshInstance3D
 var _cells := {}                       # cell -> what _make_cell gives; only the worker touches it while it runs
+var _walls := {}                       # cell -> points of its houses' walls, m from the cell's corner; the worker's too
 var _plants := {}                      # zone -> [plants of the layers for each kind]
 var _task := -1
 var _made := {}
@@ -59,9 +66,10 @@ static func _tile_of(cell: Vector2i) -> Vector2i:
 	return Vector2i(floori(cell.x / 6.0), floori(cell.y / 6.0))
 
 
-func set_choice(c: int) -> void:
-	if c != choice:
+func set_choice(c: int, t: int) -> void:
+	if c != choice or t != tall:
 		choice = c
+		tall = t
 		_changed = true
 
 
@@ -134,16 +142,23 @@ func _process(_dt: float) -> void:
 			var col := ""
 			if world.index.cells.has(c):
 				col = world.index.path(world.index.cells[c], "col/c_%d_%d.bin" % [c.x, c.y])
-			want.append({"cell": c, "dist": dist, "eye": e, "corner": in_tile, "ground": ground.get_meta("terrain"),
+			var near := []                 # the houses round it: [cell, file, their ground type]
+			for ny in range(-1, 2):
+				for nx in range(-1, 2):
+					var n := c + Vector2i(nx, ny)
+					if world.index.cells.has(n):
+						var z: String = world.index.cells[n]
+						near.append([n, world.index.path(z, "col/c_%d_%d.bin" % [n.x, n.y]), world.index.zones[z].ground_types.find("default")])
+			want.append({"cell": c, "dist": dist, "near": near, "eye": e, "corner": in_tile, "ground": ground.get_meta("terrain"),
 					"look": drawn.material_override, "plants": _plants[zone], "col": col})
 	want.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.dist < b.dist)
-	_task = WorkerThreadPool.add_task(_fill.bind(want, choice))
+	_task = WorkerThreadPool.add_task(_fill.bind(want, choice, tall))
 
 
-## [PackedVector2Array for the meadow's plants, for the wood's]
+## [PackedVector2Array for the meadow's plants, for the wood's, for the tall ones]
 static func _plants_of(names: Array) -> Array:
 	var out := []
-	for table: Array in [MEADOW, WOOD]:
+	for table: Array in [MEADOW, WOOD, TALL]:
 		var p := PackedVector2Array()
 		p.resize(32)
 		for i in mini(names.size(), 32):
@@ -156,7 +171,7 @@ static func _plants_of(names: Array) -> Array:
 
 
 # ---------------------------------------------------------------- worker thread
-func _fill(want: Array, which: int) -> void:
+func _fill(want: Array, which: int, talls: int) -> void:
 	var c: Array = CHOICES[which]
 	var ends := [0.0, c[1], c[2], c[3]]
 	var lists := {}
@@ -175,12 +190,12 @@ func _fill(want: Array, which: int) -> void:
 		var eye: Vector2 = w.eye - w.corner
 		for kind in KINDS.size():
 			var list: PackedFloat32Array = one.patches[kind]       # east, north in the cell, 1 = few blades
-			if list.is_empty():
+			if list.is_empty() or kind == 2 and talls == 0:
 				continue
 			var m: ShaderMaterial = one.looks[kind]
-			if one.which != which:
+			if one.which != which * 10 + talls:
 				m.set_shader_parameter("spans", Vector4(0.0, c[1], c[2], c[3]))
-				m.set_shader_parameter("share", c[0])
+				m.set_shader_parameter("share", c[0] * (TALLS[talls] if kind == 2 else 1.0))
 			var bufs := [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
 			for a in range(0, list.size(), 3):
 				var dx := list[a] - eye.x
@@ -207,10 +222,13 @@ func _fill(want: Array, which: int) -> void:
 				mm.instance_count = bufs[l].size() / 16
 				mm.buffer = bufs[l]
 				lists[[w.cell, kind, l]] = [mm, m]
-		one.which = which
+		one.which = which * 10 + talls
 	for k: Vector2i in _cells.keys():
 		if not used.has(k):
 			_cells.erase(k)
+	for k: Vector2i in _walls.keys():
+		if not range(9).any(func(i: int) -> bool: return used.has(k + Vector2i(i % 3 - 1, i / 3 - 1))):
+			_walls.erase(k)
 	_made = {"lists": lists, "missing": missing}
 
 
@@ -227,12 +245,16 @@ func _make_cell(w: Dictionary) -> Dictionary:
 				cover(bits, by[g], d, corner)
 	var out := {"patches": [], "looks": [], "low": INF, "high": -INF, "which": -1}
 	var lay := d.layers.get_data()
+	var short := _lawn(w)
+	var short_tex: ImageTexture = null
 	var tex: ImageTexture = null
 	for kind in KINDS.size():
 		var plants: PackedVector2Array = w.plants[kind]
 		var list := PackedFloat32Array()
 		for j in SIDE:
 			for i in SIDE:
+				if kind == 2 and mini(mini(short[j * 17 + i], short[j * 17 + i + 1]), mini(short[j * 17 + i + 17], short[j * 17 + i + 18])) > 150:
+					continue
 				# five by five points of the patch: does anything grow at one of them?
 				var free := false
 				var most := 0.0
@@ -261,6 +283,7 @@ func _make_cell(w: Dictionary) -> Dictionary:
 		if not list.is_empty():
 			if tex == null:
 				tex = ImageTexture.create_from_image(Image.create_from_data(MASK, MASK, false, Image.FORMAT_R8, bits))
+				short_tex = ImageTexture.create_from_image(Image.create_from_data(17, 17, false, Image.FORMAT_R8, short))
 			m = ShaderMaterial.new()
 			m.shader = preload("res://shaders/grass.gdshader")
 			for k: String in ["heights", "normals", "layers", "albedo", "layer_tint", "layer_repeat", "layer_kind"]:
@@ -268,7 +291,50 @@ func _make_cell(w: Dictionary) -> Dictionary:
 			m.set_shader_parameter("mask", tex)
 			m.set_shader_parameter("mask_from", corner)
 			m.set_shader_parameter("plants", plants)
+			m.set_shader_parameter("mown", short_tex)
+			m.set_shader_parameter("tall", kind == 2)
 		out.looks.append(m)
+	return out
+
+
+## 17 x 17 points over the cell, 4 m apart: 255 by the houses, where the grass is mown, 0 where it is left alone.
+func _lawn(w: Dictionary) -> PackedByteArray:
+	var walls := PackedVector2Array()
+	for n: Array in w.near:
+		if not _walls.has(n[0]):
+			var data := FileAccess.get_file_as_bytes(n[1])
+			_walls[n[0]] = walls_of(ColCell.read(data).get(n[2], PackedVector3Array())) if data.size() > 10 else PackedVector2Array()
+		var by := Vector2(n[0] - w.cell) * CELL
+		for p: Vector2 in _walls[n[0]]:
+			walls.append(p + by)
+	var out := PackedByteArray()
+	out.resize(17 * 17)
+	for i in out.size():
+		var at := Vector2(i % 17, i / 17) * PATCH
+		var least := LAWN.y * LAWN.y
+		for p in walls:
+			least = minf(least, at.distance_squared_to(p))
+		out[i] = int(255.0 * (1.0 - smoothstep(LAWN.x, LAWN.y, sqrt(least))))
+	return out
+
+
+## Where walls of more than 2.5 m stand, one point for each 4 m square: east and north from the cell's corner.
+static func walls_of(tris: PackedVector3Array) -> PackedVector2Array:
+	var seen := {}
+	for t in range(0, tris.size(), 3):
+		var a := tris[t]
+		var b := tris[t + 1]
+		var c := tris[t + 2]
+		if maxf(a.y, maxf(b.y, c.y)) - minf(a.y, minf(b.y, c.y)) < 2.5:
+			continue
+		var n := (b - a).cross(c - a)
+		if absf(n.y) > 0.1 * n.length():
+			continue
+		for p: Vector3 in [a, b, c, (a + b) / 2, (b + c) / 2, (c + a) / 2]:
+			seen[Vector2i(floori(p.x / PATCH), floori(-p.z / PATCH))] = true
+	var out := PackedVector2Array()
+	for k: Vector2i in seen:
+		out.append((Vector2(k) + Vector2(0.5, 0.5)) * PATCH)
 	return out
 
 

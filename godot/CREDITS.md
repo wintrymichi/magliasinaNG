@@ -42,6 +42,8 @@ holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the p
 | Textures of buildings, signs, walls, tracks and shops of the level (list in `shared/asset_map.json`, "textures") | MagliasinaNG | CC BY-NC 4.0 | drawn by `beamng/pipeline`, checked writer by writer |
 | `godot/game/traffic/models.bin`: the eight vehicles of the traffic | MagliasinaNG | CC BY-NC 4.0 | made of curves by `godot/cars/traffic/make_traffic.py`, no model read, no brand |
 | `godot/game/traffic/plates.png`: letters and arms of the number plates | MagliasinaNG; letters from Archivo | CC BY-NC 4.0; font OFL 1.1 | drawn by `godot/cars/traffic/make_plates.py`; the numbers are made up |
+| `godot/game/air/models/`: the fighter and its paint | our own work | CC BY-NC 4.0, as the rest of the map | made of curves and painted by `godot/jet/`, no real type, no maker's sign |
+| `godot/game/audio/jet/`: its sounds | Work With Sounds / Torsten Nilsson; Joseph Sardin (BigSoundBank) | CC BY 4.0; free | cut and changed, see `godot/game/audio/CREDITS.md` |
 | `godot/game/traffic/ticino.net`: lanes, junctions, lights and flows | MagliasinaNG | CC BY-NC 4.0 | made by `godot/export/traffic_net.py` from the level's own `ai/roads.json` and `ai/signals.json`; roads as in the map (see its sources) |
 | Rock of the waterfall of Foroglio and of the gorge of Lavertezzo | © swisstopo (SWISSIMAGE), changed | open geodata of the Confederation, source to be named | `beamng/dati/foroglio_cascata.jpg`, `lavertezzo_gola.jpg` |
 | Flag and arms of Neggio (in the town hall's texture) | Wikimedia Commons | public domain | `beamng/dati/neggio_bandiera.png`, `neggio_stemma.png` |

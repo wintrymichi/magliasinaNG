@@ -20,6 +20,7 @@ var _in := 0.0
 
 func _ready() -> void:
 	_halo.shader = load("res://shaders/lamp_halo.gdshader")
+	_halo.render_priority = CarShade.ON_GLASS
 	_quad.size = Vector2.ONE
 	_quad.material = _halo
 	Graphics.changed.connect(func(k: String) -> void: if k == "lights": _build())

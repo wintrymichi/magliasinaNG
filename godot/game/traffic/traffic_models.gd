@@ -25,6 +25,7 @@ static func load_all() -> void:
 	material.set_shader_parameter("glyphs", load("res://traffic/plates.png"))
 	glass = ShaderMaterial.new()
 	glass.shader = load("res://shaders/traffic_glass.gdshader")
+	glass.render_priority = CarShade.GLASS
 	var f := FileAccess.open(FILE, FileAccess.READ)
 	if f == null or f.get_buffer(4).get_string_from_ascii() != "TMD2":
 		push_error("traffic: no models")
@@ -139,4 +140,5 @@ static func _make_halo() -> void:
 	halo = st.commit()
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/traffic_halo.gdshader")
+	m.render_priority = CarShade.ON_GLASS
 	halo.surface_set_material(0, m)
