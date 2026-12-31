@@ -21,6 +21,7 @@ from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 import case_kit as kit
 import facciate as fc
 import lugano_riva as lr
+import lugano_vetrine as lv
 import luoghi
 from breno import Frame
 from facciate import DEPTH, PLASTER, STONE, rect
@@ -445,6 +446,8 @@ def drop(big, small):
     return h.buffer(1.2, quad_segs=6).buffer(-1.0, quad_segs=6)
 
 
+EDGE, SEAM = (206, 200, 186), (150, 146, 136)
+KIOSKS = ("chiosco_bar", "chiosco_giornali", "chiosco_pane")
 DROPS = (((6694.0, 1654.0, 5.4), (6704.0, 1653.6, 1.7)), ((6756.2, 1658.0, 5.6), (6752.6, 1649.6, 1.9)), ((6781.6, 1659.8, 5.3), (6771.9, 1661.5, 2.0)))
 
 
@@ -465,21 +468,35 @@ class Castello(World):
             G = g(a[0], a[1])
             z0, z1 = G + 3.5, G + 5.1
             low = c + (top - c) * 0.86
-            for i in range(len(top)):                        # the leaning edge
+            for i in range(len(top)):                        # the leaning edge, clad in sheets of metal with a seam at every joint
                 j = (i + 1) % len(top)
                 e = top[j] - top[i]
                 n = np.array([-e[1], e[0]]) / max(np.hypot(*e), 1e-6)
-                m.quad(STONE, [(*low[i], z0), (*low[j], z0), (*top[j], z1), (*top[i], z1)], (*n, -0.4), [(i, 0), (i + 1, 0), (i + 1, 1), (i, 1)], (222, 208, 170))
+                m.quad(STONE, [(*low[i], z0), (*low[j], z0), (*top[j], z1), (*top[i], z1)], (*n, -0.4), [(i, 0), (i + 1, 0), (i + 1, 1), (i, 1)], EDGE)
+                d.tube(METAL, [(*(low[i] + n * 0.01), z0 + 0.02), (*(top[i] + n * 0.01), z1 - 0.1)], 0.022, SEAM, k=4)
             m.poly_flat(STONE, low, z0, False, (118, 34, 44), 2.0)
             m.poly_flat(STONE, top, z1, True, (92, 90, 86), 2.0)
-            d.ring(METAL, corners(Polygon(top).buffer(0.05)), z1 - 0.08, z1 + 0.05, (170, 164, 146))
+            d.ring(METAL, corners(Polygon(top).buffer(0.09)), z1 - 0.16, z1 + 0.1, (74, 76, 78))                      # the edge of the roof: a dark metal lip,
+            d.ring(METAL, corners(Polygon(low).buffer(0.05)), z0 - 0.07, z0 + 0.05, (74, 76, 78))                     # another where the edge meets the red ceiling
+            for t in np.linspace(0, 2 * math.pi, 10, endpoint=False):                                                  # lamps sunk into the ceiling round the kiosk
+                x, y = a[0] + a[2] * 0.72 * math.cos(t), a[1] + a[2] * 0.72 * math.sin(t)
+                if Polygon(low).buffer(-0.25).contains(Point(x, y)):
+                    d.poly_flat(METAL, corners(Point(x, y).buffer(0.13, quad_segs=2)), z0 - 0.015, False, (255, 246, 224), 1.0)
             k = corners(Point(a[0], a[1]).buffer(a[2] * 0.56, quad_segs=5))
-            m.ring(STONE, k, G - 0.6, z0 + 0.02, (206, 192, 158), 2.0)
-            for s, cell in ((1, "chiosco"), (5, "porta_c"), (11, "chiosco"), (15, "chiosco")):
+            m.ring(STONE, k, G - 0.6, z0 + 0.02, (74, 80, 84), 2.0)                                                    # (dark as its glass: from afar only this is drawn)
+            out = corners(Point(a[0], a[1]).buffer(a[2] * 0.56 + 0.05, quad_segs=5))
+            d.ring(STONE, out, G - 0.4, G + 0.32, (150, 146, 138), 2.0)                                               # a foot of granite, glass over it, a head of dark metal
+            d.ring(METAL, out, z0 - 0.5, z0 - 0.02, (52, 56, 58))
+            here = KIOSKS[DROPS.index((a, b))]
+            for s in range(len(k)):
                 p, q = k[s], k[(s + 1) % len(k)]
                 e = q - p
-                n = np.array([-e[1], e[0]]) / np.hypot(*e) * 0.03
-                d.face(GLASS_CELL, (*(q + n), G + 0.05), (*(p + n), G + 0.05), (*(p + n), G + 2.35), (*(q + n), G + 2.35), (*n, 0), WHITE, uvs=A.uv(cell))
+                n = np.array([-e[1], e[0]]) / np.hypot(*e)
+                door = s == 5
+                lo = G + 0.02 if door else G + 0.32
+                p, q = p + n * (0.06 if door else 0.03), q + n * (0.06 if door else 0.03)
+                d.face(GLASS_CELL, (*q, lo), (*p, lo), (*p, z0 - 0.5), (*q, z0 - 0.5), (*n, 0), WHITE, uvs=A.uv("porta_k" if door else "vetro_c" if s % 3 == 2 else here))
+                d.box(METAL, k[s][0] - 0.045, k[s][0] + 0.045, k[s][1] - 0.045, k[s][1] + 0.045, G + 0.3, z0, (52, 56, 58), skip=("-z", "+z"))
 
 
 # ---------------------------------------------------------------- the monument of the independence
@@ -691,7 +708,10 @@ def pictures(A, rng):
     A.put("nastro_n", ribbon(300, 330, rng, (40, 43, 46), (44, 52, 60), 58, 3))
     A.put("nastro_b", ribbon(260, 150, rng, (44, 92, 140), (58, 74, 90), 84))
     A.put("vetro_c", kit.curtain_cell(240, 330, rng, frame=(40, 66, 96), mull=2, trans=0.32, base=(50, 54, 54), sky=34))
-    A.put("chiosco", kit.curtain_cell(170, 235, rng, frame=(92, 84, 66), mull=2, trans=0.3, base=(60, 66, 70), sky=44))
+    own = np.random.default_rng(1231)                        # michi, 2026-12-31: the kiosks were bare concrete with a black door
+    for i, k in enumerate(("bar", "giornali", "pane")):
+        A.put(KIOSKS[i], lv.kiosk(k, 130, 340, own))
+    A.put("porta_k", kit.curtain_cell(130, 390, own, frame=(46, 50, 52), mull=1, trans=0.24, base=(96, 88, 74), sky=40))
     A.put("porta_c", fc.panel_door(170, 235, (44, 52, 58), 2))
     A.put("stendardo_n", banner((58, 54, 58), True))
     A.put("stendardo_b", banner((62, 84, 128), False))
