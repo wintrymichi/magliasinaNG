@@ -11,7 +11,7 @@ Every file of the repository and what it is; the folders of screenshots and rend
 ├── docs/release/RELEASE_v*.md                # Release notes, one per version (v2.0 … v3.4)
 ├── docs/discord/v*.md                       # Discord announcements, one per version (Italian, how to: README.md)
 ├── docs/gallery.md                           # Pictures of every version, with how each was tested
-├── docs/how_the_map_is_made.md               # The pipeline in short, how a release is built, the panorama dataset
+├── docs/how_the_map_is_made.md               # The pipeline in short, how a release is built
 ├── docs/quality_and_verification.md          # Automatic checks, drive test, photo review, in-game tests
 ├── docs/sources_and_licences.md              # Licence, data sources and attribution, credits
 ├── docs/repository_layout.md                 # This file
@@ -21,9 +21,6 @@ Every file of the repository and what it is; the folders of screenshots and rend
 ├── docs/tests.md                             # How to run the fast pytest suite of the pipeline
 ├── docs/tools/                               # Scripts that check the docs (links, the CLAUDE.md split)
 ├── .gitignore                                # Keeps the local street photos and Python caches out
-├── panorami/                                 # 360° panoramas (local only, not in the repository)
-├── viste/                                    # 16 perspective views per panorama (local only)
-├── storici_2013_2014/                        # Panoramas of 2013/2014 (local only)
 ├── .github/                                  # GitHub configuration
 │   └── workflows/                            # GitHub Actions (status and proposals: docs/manutenzione.md)
 │       ├── classifiche_deploy.yml            # Deploys the time trial leaderboard worker
@@ -74,7 +71,7 @@ Every file of the repository and what it is; the folders of screenshots and rend
 │   │   ├── extract_buildings.py              # Extractor of swissBUILDINGS3D LOD2 walls, roofs and floors
 │   │   ├── facades.py                        # Facades: windows, doors, shops, balconies, roofs (v2.2)
 │   │   ├── far_trees.py                      # Far trees away from roads: drawn models, imposters (v2.7, baked since v3.0.40)
-│   │   ├── fences.py                         # Railings and fences on roadside wall crests, from panoramas
+│   │   ├── fences.py                         # Chain-link fences of OpenStreetMap, on the walls and the ground
 │   │   ├── fix_probe.py                      # Why a road has a step: cells and top faces around it (v3.0)
 │   │   ├── forest_fill.py                    # Far trees on the woods outside the cadastral survey (v3.0)
 │   │   ├── bus_shelters.py                   # Shelters with a bench at the bus stops (v3.0)
@@ -89,7 +86,7 @@ Every file of the repository and what it is; the folders of screenshots and rend
 │   │   ├── islands.py                        # Raised traffic islands with the keep-right sign (v3.0)
 │   │   ├── italy_mats.py                     # Materials on the textures of the game's Italy level (v3.0)
 │   │   ├── lake_tour.py                      # Piers and boats check: sites, renders, game views (v2.8)
-│   │   ├── lamps.py                          # Street lamps: cantonal road (panoramas), villages (v2.8)
+│   │   ├── lamps.py                          # Street lamps by rule (v2.8)
 │   │   ├── lamps_tour.py                     # Village street lamps check: sites, renders, views (v2.8)
 │   │   ├── landmark_textures.py              # Textures of the bell chambers, portals, windows and granite (v3.0.40)
 │   │   ├── landmarks.py                      # Churches, bell towers and the Monte Lema cable car (v3.0.40)
@@ -119,7 +116,7 @@ Every file of the repository and what it is; the folders of screenshots and rend
 │   │   ├── patch_release.py                  # Patch: the v1.1 road fixes into the v1.0 zip (v1.1)
 │   │   ├── paved_tour.py                     # Sites and before/after views of the paved edges check (v2.8)
 │   │   ├── places.py                         # Villages from swissNAMES3D for the spawn points (v2.0)
-│   │   ├── poles.py                          # Poles, lamps and sign plates located in segmented panoramas
+│   │   ├── poles.py                          # Delineators and wooden poles along the roads
 │   │   ├── prepare_work.py                   # Seeds WORK with the results kept in dati (v2.0)
 │   │   ├── preview_smooth.py                 # Quick 3D preview of the smoothed survey curves (v3.0)
 │   │   ├── props.py                          # Shared parts of the drawn street furniture
