@@ -206,15 +206,15 @@ def _replace(path, text):
     os.replace(path + ".tmp", path)
 
 
-def old_shops(root, B):
+def old_shops(root, B, place=MURALTO, group=GROUP):
     """The automatic shop fronts and awnings of the old houses hang up to 2 m before their walls: they go with them (JUSK had the old board under its canopy)."""
     lv = f"levels/{LEVEL_NAME}"
     row = f"{lv}/main/MissionGroup/props/shopfronts/items.level.json"
     zi = bng.LevelFiles(root)
     if row not in zi.NameToInfo:
         return
-    keep = [Polygon(MURALTO.uv(*q["poly"])).buffer(1.3) for k, q in MURALTO.data()["case"].items() if int(k) not in MURALTO.made]
-    area = translate(unary_union([b.outline().buffer(1.2) for b in B]).difference(unary_union(keep)), *MURALTO.origin)
+    keep = [Polygon(place.uv(*q["poly"])).buffer(1.3) for k, q in place.data()["case"].items() if int(k) not in place.made]
+    area = translate(unary_union([b.outline().buffer(1.2) for b in B]).difference(unary_union(keep)), *place.origin)
     new, lines, n = {}, [], 0
     for ln in zi.read(row).decode("utf-8").splitlines():
         o = json.loads(ln) if ln.strip() else {}
@@ -230,12 +230,12 @@ def old_shops(root, B):
     for sn, s in new.items():
         _replace(os.path.join(root, sn), s)
     _replace(os.path.join(root, row), "\n".join(lines) + "\n")
-    print(f"{GROUP}: {n} triangles of the old shop fronts gone", flush=True)
+    print(f"{group}: {n} triangles of the old shop fronts gone", flush=True)
 
 
-def green(root, B):
+def green(root, B, place=MURALTO, group=GROUP):
     """No plant of the level stays inside a wall or under an arcade, no street object inside a wall."""
-    walls, inside = (unary_union([translate(b.outline().buffer(-x), *MURALTO.origin) for b in B]) for x in (0.5, 1.2))
+    walls, inside = (unary_union([translate(b.outline().buffer(-x), *place.origin) for b in B]) for x in (0.5, 1.2))
     gone = 0
     for f in glob.glob(os.path.join(root, "levels", LEVEL_NAME, "forest", "*.forest4.json")):
         with open(f, encoding="utf-8") as h:
@@ -246,7 +246,7 @@ def green(root, B):
         if bad.any():
             gone += int(bad.sum())
             _replace(f, "".join(x + "\n" for x, b in zip(L, bad) if not b))
-    print(f"{GROUP}: {gone} plants out of the walls", flush=True)
+    print(f"{group}: {gone} plants out of the walls", flush=True)
 
 
 def muralto_step(root, report=None):

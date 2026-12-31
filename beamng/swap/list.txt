@@ -5,8 +5,4 @@
 # shared_edits (the changes of shared/edits) needs no box either.
 # redo:  groups (art/shapes/<group>) the level already has from an earlier build and the steps make again.
 # The level is always the one of the last FULL build (never an earlier swap): name every step that build does not have yet.
-ti_m1_6 steps=mouth_ramps,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads
-ti_m2_5 steps=lines_orto,one_tree,trees_off_houses,dirt_roads
-ti_m3_2 steps=lines_orto,one_tree,trees_off_houses,dirt_roads
-ti_m3_8 steps=gottardo,lines_orto,one_tree,trees_off_houses,dirt_roads
-ti_m5_6 steps=lines_orto,one_tree,trees_off_houses,dirt_roads
+ti_1_0 steps=via_zurigo,via_zurigo_tunnel,lines_orto
