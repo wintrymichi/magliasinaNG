@@ -107,7 +107,7 @@ xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn
 godot --headless --fixed-fps 120 --path godot/game res://tests/race_test.tscn -- --packages=<f> --race=105 --times=<empty folder> --runs=2 --recover=1   # a car drives a race
 xvfb-run godot --path godot/game --fixed-fps 30 res://tests/race_look.tscn -- --packages=<f> --race=101 --times=<folder> --menu=1 --at=280,1650      # its pictures
 godot --headless --path godot/game --script res://tests/traffic_sim_test.gd -- --at=-690,-2700 --hour=17.5 --amount=3 --seconds=120   # the traffic alone: cost, overlaps, customs
-godot --headless --fixed-fps 60 --path godot/game res://tests/traffic_test.tscn -- --traffic=1 --packages=<f> --at=-690,-2700 --hit=1   # in the game, with two hits; xvfb-run and --out=<folder>: pictures
+godot --headless --fixed-fps 60 --path godot/game res://tests/traffic_test.tscn -- --packages=<f> --hit=1   # in the game, with two hits; xvfb-run and --out=<folder>: pictures
 xvfb-run godot --path godot/game res://tests/traffic_look.tscn -- --out=<folder>                     # the eight vehicles, no map
 xvfb-run godot --path godot/game res://tests/race_spot.tscn -- --packages=<f> --race=001 --at=1253 --times=<folder> --out=<folder>   # what is in the way there
 ```

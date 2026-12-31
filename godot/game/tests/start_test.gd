@@ -26,9 +26,12 @@ func _ready() -> void:
 func _run() -> void:
 	var before := Settings.last_place
 	Settings.last_place = ""
-	g = load("res://scenes/main.tscn").instantiate()
-	get_tree().root.add_child(g)
-	get_tree().current_scene = g                 # as when the game starts by itself
+	# as when the game starts by itself: it is the current scene before its _ready, which asks for that
+	get_tree().current_scene = null
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
+	while not get_tree().current_scene is Game:
+		await get_tree().process_frame
+	g = get_tree().current_scene
 	_ok("the loading screen is there at once", g.loading.visible)
 	await get_tree().process_frame
 	await _shot("0_first")
@@ -75,6 +78,12 @@ func _run() -> void:
 	_ok("driving there: " + places[0].text, not g.car.freeze and g.hud.visible and not g.loading.visible)
 	_ok("the place is remembered", GameMenu.pretty(Settings.last_place) == places[0].text)
 	await _shot("4_drive")
+	if Driving.get_option("traffic") > 0:
+		for i in 600:
+			if g.traffic.stats.cars > 0:
+				break
+			await get_tree().create_timer(0.05).timeout
+		_ok("traffic: %d cars" % g.traffic.stats.cars, g.traffic.stats.cars > 0)
 	Settings.remember_place(before)
 	print("FAILED: %d" % bad if bad else "all passed")
 	get_tree().quit(1 if bad else 0)

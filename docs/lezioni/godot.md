@@ -337,6 +337,9 @@
 - `--script` tests compile without autoloads, and a class that names one fails even through another class.
 - The shader read the packed lamps and plate with `int(x + 0.5)`: above 8.4 million a float has no halves, it rounds to the next number, and every
   braking car with an Italian plate would have blinked. Whole numbers in a float are exact up to 16.7 million: `int(x)`. Seen in the night pictures.
+- `traffic_test` said "0 cars" on the PC: it had been started without `--traffic=1`, and a game inside a test has no traffic unless asked
+  (`Game._ready`). The same happens in the cloud. The test now switches the traffic on itself, and stands at the customs when no place is given. A
+  test must not need an option to test its own subject. `start_test` now starts the game as a player does and counts the cars.
 - Before writing a remedy for something the game thread was told of, fetch its branch: the preparing of the first vehicle was written
   twice the same night (`DrawAhead` stayed).
 - Vehicles from Blender: triangles in a .glb run the other way round than in Godot's arrays (`make_traffic.py` turns them). The number of the plate goes
