@@ -14,6 +14,8 @@ because a mesh was near. This step is the last that touches the ground, and look
    the wall. A foot sample in front of a face with the ground BLADE m over where the ground further out goes on to is lowered.
 3. spikes: a vertex more than SPIKE m over the 3 x 3 opening of the ground and over its second highest neighbour goes down to it.
 
+4. heaps: a roof under a heap of earth (a building site when the ground was measured) gets the ground round it without the heap.
+
 The game cuts the squares along alternate diagonals, the Godot port all along the same one: the ground must be right for both, so
 the higher of the two is looked at. The ground is only ever lowered. Local (blocks with a margin) and without chance, so two zones
 get the same ground at their border where their meshes are the same. A second run finds little more to do and does no harm.
@@ -21,9 +23,12 @@ get the same ground at their border where their meshes are the same. A second ru
 import argparse, json, os, re, time
 import numpy as np
 from scipy import ndimage as ndi
+from scipy.spatial import cKDTree
 import level_shapes as ls
 import tilepool
 
+CAP = "steep_bank"     # the material of that cap
+CAP_UNDER, CAP_OVER, CAP_BESIDE = 0.06, 1.5, 0.5    # m it lies under a floor; higher over one is a hill; a corner beside the floor goes down at most
 STEP = 0.375           # m between the points looked at (a quarter of a square)
 SUB = 4
 BLOCK, MARGIN = 192, 40     # squares: what a block writes, and what it sees round it
@@ -37,10 +42,19 @@ ROOF_EPS = 0.05
 BLADE, BLADE_TOL = 0.35, 0.10
 OUT = (0.12, 1.7, 3.2)      # m in front of a wall: the blade, the ground it should go on from, and that one's slope
 WALL_NZ, WALL_H = 0.3, 0.4
+HANGS = 4.0            # m a foot hangs over the ground: more is a balcony, a bridge, an upper wall
 FOOT_CELL = 0.75       # m: cells in which the lowest point of the walls is their foot
 SPIKE = 0.45
+CLIFF = 6.0            # m between the neighbours of a vertex (1.5 m apart): from here it is a rock face
+HEAP = 41              # squares (62 m): wider than a heap of earth
+HEAP_ALL, HEAP_END = 10.0, 26.0     # m from a buried roof
+HEAP_DEEP, HEAP_ROOF = 1.0, 150.0   # m of earth on a roof and m2 of roof under it that make one (a small roof in a steep slope is a terrace)
+HEAP_WALLS = 0.1       # of the ground round it at the foot of a wall: more is a terraced garden
+HOLD = 8               # squares round the foot of a wall that keep a bank to it
+BANK = 0.6             # the ground beside a road falls no steeper to where the heap was
 ON_GROUND = 0.5        # m a plant's foot may be off the ground and still stand on it
 PASSES = 6
+TURNS = 3
 UP_NZ = 0.6
 AREA = 0.3             # m2 of a face of a hand-made place or a house, at least, to be a floor or a roof
 ROADS = ("roads/surfaces", "roads/sidewalks", "roads/islands", "roads/roundabouts")
@@ -183,7 +197,8 @@ def spikes(H, F0):
     for _ in range(PASSES):
         op = ndi.grey_opening(H, size=(3, 3))
         nb = np.sort(np.stack([np.roll(H, (a, b), (0, 1)) for a in (-1, 0, 1) for b in (-1, 0, 1) if a or b]), 0)
-        hit = (H - op > SPIKE) & (H - nb[-2] > SPIKE * 0.6)
+        rock = np.maximum(SPIKE, (nb[-1] - nb[0] - CLIFF) / 2)          # on a cliff the vertices of the rock itself stand out by metres
+        hit = (H - op > rock) & (H - nb[-2] > rock * 0.6)
         hit[[0, -1]] = hit[:, [0, -1]] = False
         to = np.maximum(np.maximum(op, nb[3]), np.where(np.isfinite(F0), F0, -np.inf))
         hit &= to < H - 0.05
@@ -216,6 +231,44 @@ def feet(T):
     return P, o[i], zb[i], zt[i]
 
 
+def lowest_foot(P, zb, x0, y0, width):
+    """The lowest point of the walls round each of the points P."""
+    cell = np.floor((P - [x0, y0]) / FOOT_CELL).astype(np.int64)
+    k = int(np.ceil(width / FOOT_CELL)) + 1
+    foot = np.full((k, k), np.inf)
+    np.minimum.at(foot, (cell[:, 1], cell[:, 0]), zb)
+    return ndi.minimum_filter(foot, 3, mode="nearest")[cell[:, 1], cell[:, 0]]
+
+
+def feet_back(H, H0, W, F0, x0, y0, sq):
+    """The ground that went away under the foot of a wall comes back as high as it was or as the foot, but not into a floor (F0)."""
+    P, o, zb, _ = W
+    m = H.shape[0]
+    q = (P + o * OUT[0] - [x0, y0]) / sq if len(P) else np.zeros((0, 2))
+    ok = (q > 0.01).all(1) & (q < m - 1.01).all(1) & ((P > [x0, y0]).all(1) & (P < [x0 + (m - 1) * sq, y0 + (m - 1) * sq]).all(1) if len(P) else True)
+    if not ok.any():
+        return 0
+    foot = lowest_foot(P[ok], zb[ok], x0, y0, m * sq)
+    cs = corners(q[ok, 0], q[ok, 1])
+    top = np.minimum(H0, np.where(np.isfinite(F0), F0, np.inf))
+    n = 0
+    for turn in range(PASSES):
+        up = np.zeros(H.shape)
+        for r, c, w in cs:
+            g, was = (H[r, c] * w).sum(1), (H0[r, c] * w).sum(1)
+            need = np.minimum(foot, was) - g
+            bad = (need > 0.03) & (need < HANGS)
+            n += 0 if turn else int(bad.sum())
+            room = np.maximum(top[r, c] - H[r, c], 0) * w
+            t = np.clip(need / np.maximum(room.sum(1), 1e-6), 0, 1)
+            k = bad[:, None] & (w > 0.02)
+            np.maximum.at(up, (r[k], c[k]), (t[:, None] * np.maximum(top[r, c] - H[r, c], 0))[k])
+        if not up.any():
+            break
+        H += up
+    return n
+
+
 def blades(H, W, x0, y0, sq, low):
     """Rule 2: H lowered in place; the number of foot samples with a blade."""
     P, o, zb, zt = W
@@ -233,11 +286,7 @@ def blades(H, W, x0, y0, sq, low):
     bad = (g0 > L + BLADE) & (g0 > zb + 0.1) & (g0 < zt + 1.0) & (zt > L)
     if bad.any():
         # never under the wall's own foot: the ground there would show a gap below it (the round wall at 6795, -840)
-        cell = np.floor((P - [x0, y0]) / FOOT_CELL).astype(np.int64)
-        k = int(np.ceil(m * sq / FOOT_CELL)) + 1
-        foot = np.full((k, k), np.inf)
-        np.minimum.at(foot, (cell[:, 1], cell[:, 0]), zb)
-        foot = ndi.minimum_filter(foot, 3, mode="nearest")[cell[:, 1], cell[:, 0]][bad]
+        foot = lowest_foot(P, zb, x0, y0, m * sq)[bad]
         sub = [(r[bad], c[bad], w[bad]) for r, c, w in cs[0]]
         floor = np.full(H.shape, low)
         for r, c, w in sub:
@@ -261,7 +310,7 @@ def block(S, job):
         for mat, T in S["L"].tris(s):
             lo, hi = T[:, :, :2].min(1), T[:, :, :2].max(1)
             T = T[(lo < box[2:]).all(1) & (hi > box[:2]).all(1)]
-            if len(T) and (k != "rail" or "ballast" in mat):
+            if len(T) and (k != "rail" or "ballast" in mat or "deck" in mat):
                 parts[k].append(T)
     if not any(parts.values()):
         return None
@@ -271,6 +320,11 @@ def block(S, job):
     v, u = (a.ravel() for a in np.mgrid[0:n, 0:n])
     cs = corners((u + 0.5) / SUB, (v + 0.5) / SUB)
     hole = np.repeat(np.repeat(ter.lay[r0:r0 + m, c0:c0 + m] == 255, SUB, 0), SUB, 1).ravel()
+
+    lids = [T for s, b in S.get("caps", ()) if (b[0][:2] < box[2:]).all() and (b[1][:2] > box[:2]).all()
+            for mat, T in S["L"].tris(s) if CAP in mat]
+    if lids and hole.any():                                 # the cap tunnels.py laid over the holes beside a tube is ground too
+        hole[raster(np.concatenate(lids), x0, y0, n)[0]] = False
 
     def up(T, area=0.0):
         q = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
@@ -282,7 +336,8 @@ def block(S, job):
     walls = feet(np.concatenate([parts["wall"], parts["house"]]))
     cnt = {"floor_points": 0, "roof_points": 0, "blades": 0, "spikes": 0}
     F0 = None
-    for turn in range(2):
+    heap = np.zeros((m + 1, m + 1), bool)
+    for turn in range(TURNS):
         g = ground(H, cs)
         F = seen_floor(np.r_[cell, roofc], np.r_[z, roofz], g, n)          # what is the highest under the ground
         onroof = np.full(n * n, -np.inf)
@@ -305,6 +360,9 @@ def block(S, job):
             bad = ((under & take[lab]).ravel()) & isroof & ~hole
             if not turn:
                 cnt["roof_points"] = int(bad.sum())
+                deep = take & (most > HEAP_DEEP) & (ndi.sum(under, lab, np.arange(k + 1)) * STEP ** 2 > HEAP_ROOF)
+                v1, u1 = np.nonzero(under & deep[lab])
+                heap[(v1 + SUB // 2) // SUB, (u1 + SUB // 2) // SUB] = True
             if bad.any():
                 push(H, bad, np.where(isroof, F, np.nan), cs, n, low, ROOF_EPS)
         b = blades(H, walls, x0, y0, ter.sq, low)
@@ -316,10 +374,126 @@ def block(S, job):
             cnt["blades"], cnt["spikes"] = b, s
         if not (b or s or bad.any()):
             break
+    if feet_back(H, H0, walls, F0, x0, y0, ter.sq):
+        F = seen_floor(cell, z, ground(H, cs), n)
+        bad = poked(F, ground(H, cs), n) & ~hole
+        if bad.any():
+            q = np.flatnonzero(bad)
+            press(H, [(i[q], j[q], w[q]) for i, j, w in cs], F[q] - EPS, low)
+    spikes(H, F0)                                            # single corners left up by the last passes
     a, b = r - r0, c - c0
     h, w = min(BLOCK, ter.n - r), min(BLOCK, ter.n - c)
     new, old = H[a:a + h, b:b + w], H0[a:a + h, b:b + w]
+    if heap.any():
+        ways = np.zeros((m + 1, m + 1), bool)
+        ways[cell // n // SUB, cell % n // SUB] = True
+        foot = np.full((m + 1, m + 1), np.inf)
+        if len(walls[0]):
+            q = np.round((walls[0] - [x0, y0]) / ter.sq).astype(np.int64)
+            ok = ((q >= 0) & (q <= m)).all(1)
+            np.minimum.at(foot, (q[ok, 1], q[ok, 0]), walls[2][ok])
+        cnt["heap"] = (r0, c0, heap, ways, foot)
     return (r, c, np.where(new < old - 1e-3, new, np.inf), cnt) if (new < old - 1e-3).any() else None
+
+
+def level_mounds(H, B, R, foot, sq):
+    """Heaps of earth of the survey (a building site that is a building now) round the roofs B they buried (vertices): down to the ground without the
+    heap (an opening wider than it: a slope stays), all of it within HEAP_ALL m of the roof, less and less to HEAP_END. A road, a track or a square (R) keeps
+    its bank, a wall its foot, with the ground round it. H is lowered in place; the number of roofs."""
+    lab, k = ndi.label(ndi.binary_dilation(B, iterations=2))
+    half, n = HEAP // 2, 0
+    v, u = np.mgrid[-HOLD:HOLD + 1, -HOLD:HOLD + 1]
+    cone = -BANK * sq * np.hypot(v, u)
+    out = np.array(H)
+    pad = int(np.ceil(HEAP_END / sq)) + 1
+    for a, b in ndi.find_objects(lab):
+        a0, a1, b0, b1 = max(a.start - pad, 0), min(a.stop + pad, len(H)), max(b.start - pad, 0), min(b.stop + pad, len(H))
+        u0, v0 = max(a0 - 2 * half, 0), max(b0 - 2 * half, 0)
+        O = ndi.grey_opening(H[u0:a1 + 2 * half, v0:b1 + 2 * half], size=(HEAP, HEAP))[a0 - u0:a1 - u0, b0 - v0:b1 - v0]
+        w = (slice(a0, a1), slice(b0, b1))
+        ring = ndi.binary_dilation(B[w], iterations=10) & ~ndi.binary_dilation(B[w], iterations=2)
+        if np.isfinite(foot[w][ring]).mean() > HEAP_WALLS:
+            continue
+        n += 1
+        d = ndi.distance_transform_edt(~B[w]) * sq
+        drop = (H[w] - O) * np.clip((HEAP_END - d) / (HEAP_END - HEAP_ALL), 0, 1)
+        if R[w].any():
+            drop = np.minimum(drop, BANK * np.maximum(ndi.distance_transform_edt(~R[w]) * sq - 1.5 * sq, 0))
+        hold = np.minimum(np.where(np.isfinite(foot[w]), foot[w], -1e6), H[w])
+        new = np.maximum(H[w] - np.maximum(drop, 0), ndi.grey_dilation(hold, structure=cone, mode="constant", cval=-1e6))
+        new = np.minimum(new, H[w])
+        out[w] = np.minimum(out[w], new)
+    H[:] = out
+    return n
+
+
+def caps_of(L):
+    """The tubes of tunnels.py that have a cap of ground over the holes beside them, with their bounds."""
+    out = [(s, L.bounds(s)) for s in L.shapes if s.group == "tunnels" and "/tunnel_" in s.file]
+    return [(s, b) for s, b in out if b is not None and any(CAP in m for m, _ in L.tris(s))]
+
+
+def top_floor(near, L, box):
+    """(height of the highest road, track or hand-made floor at the points of a fine grid over the box, its x0, y0, cells)"""
+    x0, y0 = box[0] - 1.0, box[1] - 1.0
+    n = int(np.ceil((max(box[2] - x0, box[3] - y0) + 1.0) / STEP))
+    F = np.full(n * n, -np.inf)
+    for s, k in near((x0, y0, x0 + n * STEP, y0 + n * STEP)):
+        if k not in ("road", "rail", "place"):
+            continue
+        for _, T in L.tris(s):
+            q = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+            T = T[q[:, 2] > UP_NZ * np.linalg.norm(q, axis=1)]
+            if len(T):
+                c, z = raster(T, x0, y0, n)
+                np.maximum.at(F, c, z)
+    return F.reshape(n, n), x0, y0
+
+
+def under_floor(V, I, F, x0, y0):
+    """The heights of the points V of a cap (triangles I) laid so that nothing of it stands through the floor F over it."""
+    z = V[:, 2].copy()
+    B = np.array([(a, b, 6 - a - b) for a in range(7) for b in range(7 - a)]) / 6.0
+    P = np.einsum("kj,tjd->tkd", B, V[I][:, :, :2])
+    c = np.clip(np.floor((P - [x0, y0]) / STEP).astype(int), 0, F.shape[0] - 1)
+    f = F[c[..., 1], c[..., 0]] - CAP_UNDER
+    own = np.zeros(len(V), bool)                      # a corner under the floor itself goes all the way, one beside it a little
+    own[I[(f > -np.inf)[:, np.flatnonzero(B.max(1) == 1)][:, np.argsort(np.argmax(B[B.max(1) == 1], 1))]]] = True
+    least = np.where(own, -np.inf, z - CAP_BESIDE)
+    for _ in range(PASSES):
+        e = z[I] @ B.T - f
+        e[~((e > 1e-3) & (e < CAP_OVER))] = 0
+        if not e.any():
+            break
+        w = B[None] * (z[I] > least[I])[:, None]
+        t = e / np.maximum((w ** 2).sum(2), 1e-6)
+        d = np.zeros(len(V))
+        np.maximum.at(d, I, (t[..., None] * w).max(1))
+        z = np.maximum(z - d, least)
+    return z
+
+
+def caps_down(zi, L, ter, H0, H1, caps, near):
+    """{file: bytes} of the tubes whose cap lay on ground that is lower now, or stands through a floor."""
+    out = {}
+    for s, b in caps:
+        T = np.concatenate([T for m, T in L.tris(s) if CAP in m])
+        V, I = np.unique(T.reshape(-1, 3), axis=0, return_inverse=True)
+        I = I.reshape(-1, 3)
+        tree = cKDTree(V)
+        at = [(V[:, 1] - ter.y0) / ter.sq, (V[:, 0] - ter.x0) / ter.sq]
+        g0, g1 = (ndi.map_coordinates(H, at, order=1, mode="nearest") for H in (H0, H1))
+        new = V + np.where(np.abs(g0 - V[:, 2]) < 1.0, g1 - g0, 0.0)[:, None] * [0, 0, 1.0]
+        new = under_floor(new, I, *top_floor(near, L, (*V[:, :2].min(0), *V[:, :2].max(0))))
+
+        def change(W, finest, N, U):
+            d, j = tree.query(W, distance_upper_bound=0.01)
+            on = d < 0.01
+            return np.where(on, new[np.where(on, j, 0)] - W[:, 2], 0.0)
+        data = ls.moved(zi, s, change)
+        if data is not None:
+            out[s.file] = data
+    return out
 
 
 def forest_changes(zi, lv, ter, H0, H1):
@@ -377,16 +551,31 @@ def clean_ground_step(root, report=None, level=None, box=None):
         w = BLOCK * ter.sq
         jobs = [(r, c) for r, c in jobs if box[0] - w < ter.x0 + c * ter.sq < box[2] and box[1] - w < ter.y0 + r * ter.sq < box[3]]
     q = ter.q.copy()
-    rep = {"vertices": 0, "drop_m_p50_p90_max": [0, 0, 0], "floor_points": 0, "roof_points": 0, "blades": 0, "spikes": 0, "forest_items": 0}
-    for res in tilepool.imap(block, jobs, {"ter": ter, "L": L, "near": Near(L)}):
+    rep = {"vertices": 0, "drop_m_p50_p90_max": [0, 0, 0], "floor_points": 0, "roof_points": 0, "blades": 0, "spikes": 0, "heaps": 0, "forest_items": 0}
+    heaps, caps, near = [], caps_of(L), Near(L)
+    for res in tilepool.imap(block, jobs, {"ter": ter, "L": L, "near": near, "caps": caps}):
         if res is None:
             continue
         r, c, new, cnt = res
+        if "heap" in cnt:
+            heaps.append(cnt.pop("heap"))
         for k, v in cnt.items():
             rep[k] += v
         w = q[r:r + new.shape[0], c:c + new.shape[1]]
         m = np.isfinite(new)
         w[m] = np.minimum(w[m], np.clip(np.floor((new[m] - ter.z0) / ter.maxh * 65535), 0, 65535).astype("<u2"))
+    if heaps:
+        B, R, foot = np.zeros(q.shape, bool), np.zeros(q.shape, bool), np.full(q.shape, np.inf)
+        for r, c, b, w, f in heaps:
+            a = (slice(r, r + len(b)), slice(c, c + len(b)))
+            a = tuple(slice(v.start, min(v.stop, ter.n)) for v in a)
+            h, k = a[0].stop - r, a[1].stop - c
+            B[a] |= b[:h, :k]
+            R[a] |= w[:h, :k]
+            foot[a] = np.minimum(foot[a], f[:h, :k])
+        G = ter.z0 + q.astype(np.float64) * (ter.maxh / 65535)
+        rep["heaps"] = level_mounds(G, B, R, foot, ter.sq)
+        q = np.minimum(q, np.clip(np.floor((G - ter.z0) / ter.maxh * 65535 + 1e-6), 0, 65535).astype("<u2"))
     ch = q < ter.q
     rep["vertices"] = int(ch.sum())
     if rep["vertices"]:
@@ -394,6 +583,7 @@ def clean_ground_step(root, report=None, level=None, box=None):
         rep["drop_m_p50_p90_max"] = [round(float(v), 2) for v in (*np.percentile(d, (50, 90)), d.max())]
         H0, H1 = (ter.z0 + a.astype(np.float64) * (ter.maxh / 65535) for a in (ter.q, q))
         out, rep["forest_items"] = forest_changes(zi, lv, ter, H0, H1)
+        out.update(caps_down(zi, L, ter, H0, H1, caps, near))
         out[ter.name] = ter.file(q)
         ls.write_files(zi, out)
     if report:

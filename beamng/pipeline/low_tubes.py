@@ -23,6 +23,7 @@ MOUND = 0.4            # m of ground over the opened one that is a mound
 COVER = 0.3            # m of ground over the pressed shell
 SHELL = 0.5            # m, tunnels.SHELL
 CLEAR = 3.6            # m of clear height that stay over a track
+CABLE, STEEP = 2.7, 0.12   # ... and of a funicular, whose track climbs more than STEEP
 NEAR = 8.0             # m round the floor where a buried street or square is looked for
 ROADS = ("roads/surfaces", "roads/sidewalks", "roads/islands")
 REACH = 12.0           # m beside the floor's middle that belong to the mound
@@ -34,6 +35,14 @@ def pressed(floor, top, target, clear):
     """The factor for the heights over the floor so that the shell's top comes COVER under target, at least clear + SHELL high."""
     h = np.maximum(top - floor, 0.1)
     return np.clip(np.maximum(target - COVER - floor, clear + SHELL) / h, 0, 1)
+
+
+def climb(F):
+    """How steep the floor points F lie, from end to end."""
+    if len(F) < 3:
+        return 0.0
+    A = np.column_stack([F[:, :2] - F[:, :2].mean(0), np.ones(len(F))])
+    return float(np.linalg.norm(np.linalg.lstsq(A, F[:, 2], rcond=0.05)[0][:2]))
 
 
 def buried(L, ter, H, box):
@@ -89,13 +98,28 @@ def tube(ter, H, parts, L):
     cov &= (d < NEAR) & (B[j, 2] > F[:, 2] - 1.0)
     if not cov.any():
         return None
-    k = np.where(cov, pressed(F[:, 2], top, o, CLEAR), 1.0)
+    k = np.where(cov, pressed(F[:, 2], top, o, CABLE if climb(F) > STEEP else CLEAR), 1.0)
     roof = g > top - 0.3                                     # inside the hill: a deep stretch keeps its height
     d, j = cKDTree(F[roof, :2]).query(F[:, :2])
     k = np.where(roof, k, k[roof][j])                      # the portal is as high as the tube behind it
     near = cKDTree(F[:, :2]).query_ball_point(F[:, :2], SMOOTH / 2)
     k = np.array([k[q].mean() for q in near])
     return (F, k, (a, b), O) if k.min() < 0.98 else None
+
+
+class Press:
+    """How far the points P of one tube go down: heights over its floor points F times their factors k."""
+
+    def __init__(self, F, k):
+        self.F, self.k, self.tree = F, k, cKDTree(F[:, :2])
+
+    def __call__(self, P):
+        d, j = self.tree.query(P[:, :2], k=min(4, len(self.F)))
+        d, j = d.reshape(len(P), -1), j.reshape(len(P), -1)
+        w = 1 / (d + 0.5) ** 2
+        w /= w.sum(1)[:, None]
+        f, q = (self.F[j, 2] * w).sum(1), (self.k[j] * w).sum(1)
+        return np.where(P[:, 2] > f + 0.3, (q - 1) * (P[:, 2] - f - 0.3), 0.0)
 
 
 def low_tubes_step(root, report=None, level=None):
@@ -120,15 +144,8 @@ def low_tubes_step(root, report=None, level=None):
         if t is None:
             continue
         F, k, (a, b), O = t
-        tree = cKDTree(F[:, :2])
-
-        def lower(P):
-            d, j = tree.query(P[:, :2], k=min(4, len(F)))
-            w = 1 / (d.reshape(len(P), -1) + 0.5) ** 2
-            j = j.reshape(len(P), -1)
-            w /= w.sum(1)[:, None]
-            f, q = (F[j, 2] * w).sum(1), (k[j] * w).sum(1)
-            return np.where(P[:, 2] > f + 0.3, (q - 1) * (P[:, 2] - f - 0.3), 0.0)
+        lower = Press(F, k)
+        tree = lower.tree
         # the ground: the old one, or the shell and 1:1 down from it
         n, m = O.shape
         top = np.full((n, m), -np.inf)
