@@ -98,3 +98,5 @@
 2026-12-30T15:07:55Z only the base: traffic round the car (ai/cells), multiplayer
 2026-12-30T17:04:36Z only the base: 12 to 20 traffic cars, traffic beside BeamMP
 2026-12-31T01:58:30Z road lines from the photo: 86 zones, no base (ti_1_0 follows)
+2026-12-31T03:19:03Z ti_0_7 and ti_2_0 again (upload cut), no base
+2026-12-31T04:23:11Z Lugano built whole, with Via Zurigo and the road lines; the base

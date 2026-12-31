@@ -1139,6 +1139,7 @@ FINISH = [
     ("cpt_locarno", "cpt_locarno", "cpt_locarno_step", {"report": True}),   # Locarno by hand: the technical school, the emergency centre, the exhibition hall, the houses round them
     ("mcd_locarno", "mcd_locarno", "mcd_locarno_step", {"report": True}),   # Locarno by hand: the restaurant beside the station, the portal, the shops
     ("muralto", "muralto", "muralto_step", {"report": True}),   # Locarno by hand: the houses round the station, Via Stazione, the station square
+    ("via_zurigo", "via_zurigo", "via_zurigo_step", {"report": True}),   # Lugano by hand: the houses along Via Zurigo and the lower Via San Gottardo, railings, boards, the gantry
     ("lugano_sud", "lugano_sud", "lugano_sud_step", {"report": True}),   # Grancia by hand: Centro Lugano Sud, the round centre, the halls and shops round them
     ("aree_a2", "aree_a2", "aree_a2_step", {"report": True}),   # the service areas of the A2 by hand: Bellinzona Sud and Nord, Coldrerio on both sides
     ("serfontana", "serfontana", "serfontana_step", {"report": True}),   # Morbio Inferiore by hand: the shopping centre, its roof and multi-storey car parks
@@ -1179,6 +1180,7 @@ FINISH = [
     ("airolo_portale", "airolo", "portale_step", {"report": True}),   # the south portal of the Gotthard road tunnel by hand, fitted to the two mouths tunnels made
     ("passaggi", "passaggi", "passaggi_step", {"report": True}),   # Ticino zones: the passages for people under the station of Lugano, their stairs and ramps
     ("rampe_lugano", "rampe_lugano", "rampe_step", {"report": True}),   # Lugano: the car park under Piazza Castello to drive through, the dead ramps at the LAC and in Paradiso closed
+    ("via_zurigo_tunnel", "via_zurigo_tunnel", "via_zurigo_tunnel_step", {"report": True}),   # Lugano by hand: the stone portals, the vault, the tiles and lamps of the tunnel at the end of Via Zurigo
     ("deck_notches", "deck_notches", "deck_notches_step", {"report": True}),   # Ticino zones: notches of the lane between a bridge deck and the road that meets it closed (Mendrisio)
     ("forest_props", "forest_props", "forest_props_step", {"report": True}),   # v3.2: street objects as forest items
     ("lod", "lod", "lod_step", {"report": True}),   # v3.2: Beamtal-like detail levels, culls, the skin's collision mesh

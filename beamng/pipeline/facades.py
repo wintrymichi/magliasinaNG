@@ -317,6 +317,9 @@ def age_class(year):
 
 
 PHOTO_COOL = 0.35         # a blue, violet or green cast is the sky and the trees on a white or grey facade: less saturation there
+PHOTO_SAT = (0.30, 0.3)   # over this saturation only this share of the rest: a sunny facade beside asphalt in the blue shade comes out orange
+PHOTO_OWN = 0.45          # the rest is the nearest of the plasters (TONES): the light left in a photo pulls less
+PHOTO_DARK = (0.68, 0.5)  # under this luminance only this share of the way down: a facade in the shade beside asphalt in the sun
 PHOTO_SHUTTERS = ("verde", "verde_scuro", "bordeaux", "grigio")   # shutter colours the measurement tells apart
 PHOTO_BROWN = ("marrone", "legno")                                 # brown: also dark glass and shade, so more is needed
 SHOP_FRONT = ("shop=", "craft=", "office=", "amenity=restaurant", "amenity=cafe", "amenity=bar", "amenity=pub",
@@ -348,9 +351,17 @@ def photo_tone(rgb):
     facades are rare here, their light is not: the saturation of these hues goes down to PHOTO_COOL."""
     import colorsys
     c = np.clip(np.asarray(rgb, float), 0, 1)
-    y = float(c @ np.array([0.2126, 0.7152, 0.0722]))
-    hue = colorsys.rgb_to_hsv(*c)[0] * 360.0
-    return np.clip(y + (c - y) * (PHOTO_COOL if 65.0 <= hue < 330.0 else 1.0), 0, 1)
+    lum = lambda q: float(q @ np.array([0.2126, 0.7152, 0.0722]))
+    h, sat, _ = colorsys.rgb_to_hsv(*c)
+    if 65.0 <= h * 360.0 < 330.0:
+        sat *= PHOTO_COOL
+    sat = min(sat, PHOTO_SAT[0] + max(sat - PHOTO_SAT[0], 0.0) * PHOTO_SAT[1])
+    y = lum(c)
+    y = max(y, PHOTO_DARK[0] - (PHOTO_DARK[0] - y) * PHOTO_DARK[1])
+    q = np.array(colorsys.hsv_to_rgb(h, sat, 1.0))
+    q = np.clip(q * y / lum(q), 0, 1)
+    P = np.array([t for v in TONES.values() for t in v])
+    return PHOTO_OWN * q + (1 - PHOTO_OWN) * P[np.argmin(((P - q) ** 2).sum(1))]
 
 
 def shop_front(kind):

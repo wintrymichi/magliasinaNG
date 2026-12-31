@@ -575,6 +575,8 @@ class View:
             sk = P[ring] - [0, 0, 3.0 * st if st > 1 else 1.0]
             j = np.arange(m)
             k = (j + 1) % m
+            open_ = lay.ravel()[np.minimum(ring[j], ring[k])] == 255      # no skirt along a hole: it stood as a green post in a tunnel
+            j, k = j[~open_], k[~open_]
             S = np.concatenate([np.stack([ring[j], ring[k], nr * nc + j], 1), np.stack([ring[k], nr * nc + k, nr * nc + j], 1)])
             self.raster(np.concatenate([T, S]), self.cam(np.concatenate([P, sk])), None, np.concatenate([C, C[ring]]),
                         bias=1 - {1: 1e-4, 2: 4e-4}.get(st, 1e-3), oid=0)

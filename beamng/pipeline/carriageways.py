@@ -171,7 +171,7 @@ def fit(lines, ends, node_pos, classes, roads, bridges, is_bridge):
     idx = [k for k, (p, L) in enumerate(lines) if one_way(p) and classes[p["OBJEKTART"]][1] == "road" and len(L) > 1]
     if not idx:
         return lines, {}
-    from network import densify, resample
+    from network import beside_stations, densify, polygon_at, resample, step_beside
     dense = {}
     for k in idx:
         L = lines[k][1]
@@ -193,6 +193,8 @@ def fit(lines, ends, node_pos, classes, roads, bridges, is_bridge):
     tree, TT = cKDTree(P[:, :2]), np.concatenate([tans[k] for k in idx])
     shift, width, good, dirs = {}, {}, {}, {}
     beside = Beside(lines, set(idx), classes)
+    roads = list(roads)
+    every = beside_stations(lines, roads)
     for k in idx:
         p, Q = lines[k][0], dense[k]
         nominal = classes[p["OBJEKTART"]][0]
@@ -211,6 +213,14 @@ def fit(lines, ends, node_pos, classes, roads, bridges, is_bridge):
         a2, b2 = np.maximum(a, lo), np.minimum(b, hi)
         # else the lines are too far off the survey to tell; a viaduct has the road under it, not beside it
         ok = (b2 - a2 >= RANGE[0] * nominal * 0.8) & (not is_bridge(p))
+        a, b = np.where(ok, a2, a), np.where(ok, b2, b)
+        # a road half a metre or more lower or higher, on a survey polygon of its own beside this one's: not over their border. It only
+        # narrows what was measured: as a limit in measure() it made the 30 m of the customs at Chiasso believable (A2, 21 m)
+        seed = 0.3 * nominal
+        C = Q[:, :2] + right_normals(tans[k]) * seed
+        step = step_beside(C, right_normals(tans[k]), Q[:, 2], polygon_at(C, roads), *every, roads)
+        a2, b2 = np.maximum(a, seed - step[:, 1]), np.minimum(b, seed + step[:, 0])
+        ok = b2 - a2 >= RANGE[0] * nominal * 0.8
         a, b = np.where(ok, a2, a), np.where(ok, b2, b)
         good[k] = np.isfinite(a)
         width[k] = np.maximum(_smooth(b - a, nominal), 0.8 * nominal)

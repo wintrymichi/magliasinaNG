@@ -359,6 +359,8 @@ class Survey:
 RAIL_MIN = 2                  # photos that agree on a rail; against one, one is enough where none is for it
 TONE_Y = (0.18, 0.75)         # the reflectance a plaster may have
 DARK_Y = 0.25
+# 700 brown and 242 dark red against 80 green ones in the first survey of all: doors, glass and shade in warm light. A green is one
+SHUTTERS = ("verde", "verde_scuro")
 SHUTTER_MIN = 0.05            # of the facade, in half of its photos or more
 
 
@@ -416,7 +418,7 @@ def gather_tones(rows):
         if len(v) == 1 and y < DARK_Y:                 # one photo alone and dark: shade, a truck or a tarpaulin more often than a wall
             continue
         rec = {"at": where[uid], "rgb": [round(float(c), 3) for c in _srgb(chroma * y)], "photos": len(v)}
-        c = Counter(k for _, _, sh in v.values() for k, s in sh.items() if s >= SHUTTER_MIN)
+        c = Counter(k for _, _, sh in v.values() for k, s in sh.items() if s >= SHUTTER_MIN and k in SHUTTERS)
         if c and len(v) >= 2:
             k, n = c.most_common(1)[0]
             if n >= max(2, len(v) / 2):
