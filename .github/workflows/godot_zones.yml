@@ -139,6 +139,7 @@ jobs:
           python godot/export/export_zone.py $src --assets w/free --zone "$ZONE" --out "w/pkg/$ZONE" --map-version "${MAP:-$FROM}" --commit "$GITHUB_SHA"
           python shared/assets/check.py "w/pkg/$ZONE"
           if [ "$ZONE" != far ]; then python godot/export/check_package.py "w/pkg/$ZONE" $src; fi
+          if [ "$ZONE" != far ]; then python godot/export/marks.py "w/pkg/$ZONE"; fi        # where the foot and the top of every house wall are
           rm -rf w/base w/zone w/own w/near w/free w/cc0
       - name: Pack
         run: |
