@@ -43,7 +43,7 @@ func _ready() -> void:
 			elif kv[0] == "hour":
 				day.hour = float(kv[1])
 			elif kv[0] in Graphics.OPTIONS:
-				Graphics.set_option(kv[0], int(kv[1]))
+				Graphics.set_option(kv[0], int(kv[1]), false)      # not into the saved settings
 		for i in int(Game.option("frames", "8")):
 			await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s_%d.png" % [Game.option("out", "/tmp/shots"), Game.option("tag", "sky"), n])

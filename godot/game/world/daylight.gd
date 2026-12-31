@@ -138,20 +138,28 @@ func _noise() -> void:
 	m.fractal_octaves = 4
 	m.frequency = 0.028
 	sky_mat.set_shader_parameter("cloud_map", ImageTexture.create_from_image(m.get_seamless_image(256, 256)))
-	# threads and flakes of the ice clouds high up
+	# r: where the ice clouds are; g: their threads, a noise pulled sixteen times longer than wide
 	m.seed = 71
-	m.fractal_octaves = 6
-	m.frequency = 0.010
+	m.fractal_octaves = 3
+	m.frequency = 0.005
 	var ice := m.get_seamless_image(512, 512)
-	n.seed = 31
-	n.fractal_octaves = 1
-	n.frequency = 0.05
-	var flakes := n.get_seamless_image(512, 512, true)
+	m.seed = 83
+	m.fractal_octaves = 3
+	m.frequency = 0.022
+	var threads := m.get_seamless_image(32, 512)
+	# one more column on each side, so that the pulled picture still closes
+	var wide := Image.create_empty(34, 512, false, threads.get_format())
+	wide.blit_rect(threads, Rect2i(31, 0, 1, 512), Vector2i(0, 0))
+	wide.blit_rect(threads, Rect2i(0, 0, 32, 512), Vector2i(1, 0))
+	wide.blit_rect(threads, Rect2i(0, 0, 1, 512), Vector2i(33, 0))
+	wide.resize(544, 512, Image.INTERPOLATE_CUBIC)
+	threads = wide.get_region(Rect2i(16, 0, 512, 512))
 	ice.convert(Image.FORMAT_RG8)
+	threads.convert(Image.FORMAT_L8)
 	var both := ice.get_data()
-	var small := flakes.get_data()
-	for i in small.size():
-		both[i * 2 + 1] = small[i]
+	var pulled := threads.get_data()
+	for i in pulled.size():
+		both[i * 2 + 1] = pulled[i]
 	ice = Image.create_from_data(512, 512, false, Image.FORMAT_RG8, both)
 	ice.generate_mipmaps()
 	sky_mat.set_shader_parameter("cirrus_map", ImageTexture.create_from_image(ice))
