@@ -32,7 +32,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/bm"
           export MAGLIASO_ROOT="$RUNNER_TEMP/bm"
-          timeout 1000 python foto_libere.py "$RUNNER_TEMP/piazze" 11547 22627 150 0 "Squares in Ticino+" "Fountains in Ticino+" "Squares in Bellinzona" "Squares in Lugano" "Squares in Locarno"
+          timeout 1000 python foto_libere.py "$RUNNER_TEMP/piazze" 11547 22627 90 0 "Squares in the canton of Ticino+" "Fountains in the canton of Ticino+" "search:Ticino piazza village fountain" "search:Piazza Ticino fontana" "search:Piazza Tesserete" "search:Piazza Biasca" "search:Piazza Mendrisio" "search:Piazza Ascona cafe" "search:Dorfplatz Tessin" "search:Dorfbrunnen Tessin"
           gh release view foto-piazze >/dev/null 2>&1 || gh release create foto-piazze --draft --target "$GITHUB_SHA" \
             --title "foto-piazze (modelling only, not public)" --notes "Free photos: licence and author in the index file."
-          cd "$RUNNER_TEMP" && zip -qr0 foto_piazze.zip piazze && ls -la foto_piazze.zip && gh release upload foto-piazze foto_piazze.zip --clobber
+          cd "$RUNNER_TEMP" && zip -qr0 foto_piazze2.zip piazze && ls -la foto_piazze2.zip && gh release upload foto-piazze foto_piazze2.zip --clobber
