@@ -944,6 +944,26 @@ def dirt_roads(root, report=None):
 BRANDS = ("poster_names", "sign_names", "hand_signs")
 
 
+def apart(fn, *args, **kw):
+    """fn in a process of its own, so that its memory goes back: sign_names keeps 5.7 GB in Lugano, and the houses after it need the room for their
+    workers (14 of 16 GB used, 2026-12-31). fn only writes files."""
+    import multiprocessing as mp
+    import tilepool
+    if "fork" not in mp.get_all_start_methods():             # Windows
+        fn(*args, **kw)
+        return
+
+    def run():
+        tilepool.MAIN_PID = os.getpid()                      # it may start workers
+        fn(*args, **kw)
+    sys.stdout.flush()
+    p = mp.get_context("fork").Process(target=run)
+    p.start()
+    p.join()
+    if p.exitcode:
+        raise SwapError(f"{getattr(fn, '__name__', fn)} failed in its process (exit code {p.exitcode}, its error stands above)")
+
+
 def brands(root, steps, report=None):
     """The invented brands on the finished level: billboards, shop signs, places by hand and petrol stations. Each may run again."""
     import build_level as bl
@@ -957,7 +977,7 @@ def brands(root, steps, report=None):
             continue
         _, mod, fn, _ = finish[n]
         t0 = time.time()
-        getattr(importlib.import_module(mod), fn)(root, report=report.replace(".json", f"_{n}.json") if report else None)
+        apart(getattr(importlib.import_module(mod), fn), root, report=report.replace(".json", f"_{n}.json") if report else None)
         print(f"swap: {n} {time.time() - t0:.0f} s", flush=True)
         fg.mark(reg, n, "done", note="swapped in on the finished level (swap_buildings.py)")
     if ZONE:
