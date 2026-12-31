@@ -17,15 +17,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(HERE), "textures")
 PHOTOS = os.path.join(HERE, "..", "..", "..", "beamng", "dati", "case_foto")
 LAYERS = ("plaster_trowel", "plaster_old", "stone", "piode", "coppi", "tegole")
+SIZE = 2048
 
 
 def main():
     col, rel = [], []
     for n in LAYERS:
-        p = os.path.join(PHOTOS, "t_casa_" + n)
-        col.append(np.asarray(Image.open(p + "_b.jpg").convert("RGB")))
-        nm, r = np.asarray(Image.open(p + "_nm.jpg").convert("RGB")), np.asarray(Image.open(p + "_r.jpg").convert("L"))
-        rel.append(np.dstack([nm[..., :2], r]))
+        c, nm, r = (Image.open(os.path.join(PHOTOS, f"t_casa_{n}_{k}.jpg")).convert(m).resize((SIZE, SIZE), Image.LANCZOS)
+                    for k, m in (("b", "RGB"), ("nm", "RGB"), ("r", "L")))
+        col.append(np.asarray(c))
+        rel.append(np.dstack([np.asarray(nm)[..., :2], np.asarray(r)]))
     Image.fromarray(np.concatenate(col)).save(os.path.join(OUT, "house_colour.jpg"), quality=92, subsampling=0)
     Image.fromarray(np.concatenate(rel)).save(os.path.join(OUT, "house_relief.jpg"), quality=92, subsampling=0)
     src = sys.argv[1]

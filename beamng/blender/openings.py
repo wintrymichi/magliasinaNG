@@ -6,7 +6,7 @@ uv stay those of bld_textures.modules() and pack(), so nothing in the levels has
 pixels from the same places).
 
     pip install bpy OpenEXR           # Python 3.13, no window needed
-    python openings.py OUT_DIR [--only win_verde door_green] [--scale 1]
+    python openings.py OUT_DIR [--only win_verde door_green] [--scale 1] [--keep DIR]
 
 Writes openings_b.png (colour with the shade of corners in it, alpha the cut-out), openings_n.png (normal, OpenGL) and
 openings_s.png (R shade of corners, G roughness, B depth: 0 is 8 cm in front of the wall, 1 is 24 cm behind it). Glass has a
@@ -677,7 +677,8 @@ def bake(name, W, H, pw, ph, scale, tmp):
     c.data.ortho_scale = W
     path = os.path.join(tmp, name + ".exr")
     s.render.filepath = path
-    bpy.ops.render.render(write_still=True)
+    if not os.path.exists(path):                            # rendered before and kept (--keep)
+        bpy.ops.render.render(write_still=True)
     ch = {}
     for p in OpenEXR.File(path, separate_channels=True).parts:             # a pass is a part of the file
         for n, v in p.channels.items():
@@ -731,6 +732,7 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--scale", type=int, default=1)
+    ap.add_argument("--keep", help="folder for the rendered modules; those already in it are not rendered again (after a stop)")
     q = ap.parse_args()
     os.makedirs(q.out, exist_ok=True)
     mods = bt.modules(np.random.default_rng(bt.SEED))
@@ -743,6 +745,9 @@ def main():
     srd[:] = (1.0, 0.85, FRONT / (FRONT + BACK))
     alpha = np.zeros((AH, AW), np.float32)
     with tempfile.TemporaryDirectory() as tmp:
+        if q.keep:
+            os.makedirs(q.keep, exist_ok=True)
+            tmp = q.keep
         for name, (x, y, w, h) in rects.items():
             if q.only and name not in q.only:
                 continue

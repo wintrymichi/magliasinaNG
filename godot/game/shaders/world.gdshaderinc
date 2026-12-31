@@ -28,7 +28,6 @@ varying flat vec3 glow;
 #define has_orm (pictures.z > -0.5)
 #define surface int(round(pictures.w))
 #define slope_earth (int(round(numbers.w)) == 1)
-#define has_marks (int(round(numbers.w)) == 2)
 #define PICTURE(at, small, big, own) (at < 999.5 ? textureGrad(small, vec3(UV, at), ddx, ddy) : at < 1999.5 ? textureGrad(big, vec3(UV, at - 1000.0), ddx, ddy) : textureGrad(own, UV, ddx, ddy))
 #else
 uniform vec4 tint : source_color = vec4(1.0);
@@ -52,7 +51,6 @@ global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disab
 uniform vec3 glow : source_color = vec3(0.0);
 uniform vec2 uv_scale = vec2(1.0);
 uniform int surface = -1;              // the kind of detail.gdshaderinc, set by world/surfaces.gd; -1: none
-uniform bool has_marks = false;        // UV2 says where on its wall a point is (Surfaces.fill, renew)
 uniform bool slope_earth = false;      // steep parts are the side of a road and show earth
 #endif
 
@@ -105,7 +103,10 @@ void vertex() {
 		if (whole_span.x > 0.0) change.x = smoothstep(whole_span.x * detail * 0.9, whole_span.x * detail * 1.1, d);
 		if (whole_span.y > 0.0) change.y = smoothstep(whole_span.y * detail * 0.9, whole_span.y * detail * 1.1, d);
 	}
-	marks = has_marks ? UV2 : vec2(-100.0);
+	marks = vec2(-100.0);
+#ifdef MANY
+	if (CUSTOM0.z > 0.0) marks = CUSTOM0.zw * 255.0 / 8.0 - vec2(4.0, 0.0);
+#endif
 	vcol = vec4(1.0);
 	if (vertex_colour) {
 		// sRGB, as the exporter writes them
@@ -118,7 +119,7 @@ void fragment() {
 		float g = fade_grain(FRAGCOORD.xy);
 		if (g < change.y || g >= change.x || change.z > 0.0 && g < tile_fade(rel, change.z)) discard;
 	}
-	bool house = surface >= WALL && surface <= OPENING;
+	bool house = surface >= WALL && surface <= PLINTH;
 #ifdef SCISSOR
 	bool opening = surface == OPENING;
 	vec2 atlas_dx = dFdx(UV), atlas_dy = dFdy(UV), atlas_uv = UV;
@@ -171,7 +172,7 @@ void fragment() {
 #ifdef SCISSOR
 	if (opening) {
 		float pane = 1.0 - smoothstep(0.08, 0.12, relief.b);
-		vec2 t = relief.rg * 2.0 - 1.0;
+		vec2 t = (relief.rg * 2.0 - 1.0) * 0.45;        // the corners' shade is in the colour; more, and slats and sills turn blue with the sky
 		// old panes are not quite flat: the sky in them bends
 		t = mix(t, 0.012 * vec2(cloud_at(place.xz + place.yy, 1.5, vec2(0.002), vec2(0.002)), cloud_at(place.yx, 1.5, vec2(0.002), vec2(0.002))), pane);
 		NORMAL = normalize(TANGENT * t.x + BINORMAL * t.y + NORMAL * sqrt(max(0.0, 1.0 - dot(t, t))));
@@ -184,8 +185,8 @@ void fragment() {
 		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		vec3 colour = ALBEDO;
 		float rough = 0.9;
-		if (surface == WALL) {
-			wall_add(place, vcol.rgb, marks.x, marks.y, length(VERTEX), n, colour, rough);
+		if (surface == WALL || surface == PLINTH) {
+			wall_add(surface == PLINTH, place, vcol.rgb, marks.x, marks.y, length(VERTEX), n, colour, rough);
 		} else {
 			house_add(surface, UV, vcol.rgb, place, (INV_VIEW_MATRIX * vec4(TANGENT, 0.0)).xyz, (INV_VIEW_MATRIX * vec4(BINORMAL, 0.0)).xyz,
 					length(VERTEX), n, colour, rough);

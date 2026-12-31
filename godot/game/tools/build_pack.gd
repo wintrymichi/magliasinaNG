@@ -238,7 +238,7 @@ func _water(n: String, m: ShaderMaterial) -> ShaderMaterial:
 # ---------------------------------------------------------------- many materials in one surface
 # A surface is a draw and three buffers of at least 64 KB each on the card, and a house has six to ten materials. So the
 # numbers of the materials are the rows of a table (materials/table.res), a vertex says its row (CUSTOM0, low byte and high
-# byte), and the pictures that most zones use are layers of texture arrays, the same for all zones (layers.json, made by
+# byte; the other two are the marks of a wall, FORMAT.md), and the pictures that most zones use are layers of texture arrays, the same for all zones (layers.json, made by
 # godot/export/layer_list.py). Any other picture stays by itself, and a surface can have one such set of pictures.
 #
 # For the game: table.res has the names of its rows as meta "names" and what is in it as "numbers" (20 for each row, as
@@ -322,7 +322,7 @@ func _table(names: PackedStringArray) -> void:
 		var uv: Array = d.get("uv_scale", [1, 1])
 		var glow := Color(1.0, 0.74, 0.42).srgb_to_linear() if n == "bld_openings_lit" else Color.BLACK
 		nums.append_array([tint.r, tint.g, tint.b, tint.a,
-				d.get("roughness", 0.9), d.get("metallic", 0.0), d.get("cutoff", 0.5), 2.0 if d.get("marks", false) else 0.0,      # what uv2 is: a wall's foot and top
+				d.get("roughness", 0.9), d.get("metallic", 0.0), d.get("cutoff", 0.5), 0.0,
 				_place(d, "albedo"), _place(d, "normal"), _place(d, "orm"), -1.0,
 				uv[0], uv[1], 1.0 if d.get("vertex_color", false) else 0.0, 0.0,
 				glow.r, glow.g, glow.b, 0.0])
@@ -466,7 +466,11 @@ func _join(list: Array, names: Array) -> Array:
 		var r: int = rows[names[i]]
 		var some := PackedInt32Array()
 		some.resize(n)
-		some.fill(r)                                  # low byte, high byte, 0, 0
+		some.fill(r)                                  # low byte, high byte, and of a wall where its foot and its top are
+		if a.size() > Mesh.ARRAY_MAX:
+			var marks: PackedInt32Array = a[Mesh.ARRAY_MAX]
+			for k in n:
+				some[k] = r | marks[k]
 		row.append_array(some.to_byte_array())
 		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 		parts.append_array([r, index.size(), idx.size()])
@@ -535,7 +539,7 @@ func _mesh(id: String, surfaces: Array, raw: PackedByteArray, base: int) -> Arra
 				return mesh
 			list.append(a)
 		if g[0] == "":
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, list[0])
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, list[0].slice(0, Mesh.ARRAY_MAX))
 			mesh.surface_set_material(mesh.get_surface_count() - 1, materials[g[1]])
 			parts.append(PackedInt32Array())
 			continue
@@ -581,6 +585,8 @@ func _arrays(id: String, s: Dictionary, raw: PackedByteArray, base: int) -> Arra
 		st.create_from_arrays(a)
 		st.generate_tangents()
 		a = st.commit_to_arrays()
+	if s.get("marks") != null and (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() == n:
+		a.append(_part(raw, base, s.marks, n * 4).to_int32_array())        # behind the arrays that Godot knows
 	return a
 
 

@@ -4,14 +4,14 @@ class_name Surfaces
 ## by its name when its zone's ground is loaded.
 
 enum { ASPHALT, CONCRETE, PLASTER, GRASS, LITTER, GRAVEL, ROCK, SOIL, PAINT, EDGE, WALK,
-		WALL, RUBBLE, PIODE, COPPI, TEGOLE, OPENING }                  # from WALL on: shaders/house.gdshaderinc
+		WALL, RUBBLE, PIODE, COPPI, TEGOLE, OPENING, PLINTH }                  # from WALL on: shaders/house.gdshaderinc
 
 ## Whole names, or the beginning of one with a * at the end; the first that fits counts. Only things that stand still: the relief
 ## lies on the map, a thing that moves would swim through it. The hand-made houses (mp_<name>_...) keep their own look, and
 ## mp_kerb_stone has none: the air holes of the concrete look wrong on granite.
 const KINDS := {
 	ASPHALT: ["mp_road_asphalt", "mp_far_asphalt", "mp_hard_asphalt", "mp_path_paved", "mp_yard_asphalt", "ter_asphalt"],
-	CONCRETE: ["mp_bridge_parapet", "mp_rail_deck", "mp_sidewalk_kerb", "mp_island_kerb", "bld_plinth", "bld_ashlar", "ter_concrete"],
+	CONCRETE: ["mp_bridge_parapet", "mp_rail_deck", "mp_sidewalk_kerb", "mp_island_kerb", "bld_ashlar", "ter_concrete"],
 	PLASTER: ["mp_wall_plaster*"],
 	GRASS: ["mp_rb_grass", "ter_grass*", "ter_gardengrass*", "ter_moss"],
 	LITTER: ["ter_forestfloor*"],
@@ -27,6 +27,7 @@ const KINDS := {
 	COPPI: ["bld_roof_coppi", "bld_roof_coppi_f"],
 	TEGOLE: ["bld_roof_tegole", "bld_roof_tegole_f"],
 	OPENING: ["bld_openings", "bld_openings_lit"],
+	PLINTH: ["bld_plinth"],
 }
 
 ## The tone of what cars drive on, as a factor (linear) on its picture, whose mean is 0.24. The picture is of old, pale asphalt, and
@@ -90,7 +91,7 @@ static func fill(table: ImageTexture) -> void:
 			nums[i * 20 + 1] = t.y
 			nums[i * 20 + 2] = t.z
 		if plain == "mp_road_asphalt":
-			nums[i * 20 + 7] = 1.0                        # slope_earth; 2 comes from the pack: uv2 says where on its wall a point is
+			nums[i * 20 + 7] = 1.0                        # slope_earth
 	table.update(Image.create_from_data(5, names.size(), false, Image.FORMAT_RGBAF, nums.to_byte_array()))
 
 
