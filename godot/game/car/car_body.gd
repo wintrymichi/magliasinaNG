@@ -62,6 +62,7 @@ static func _made(n: String) -> StandardMaterial3D:
 	var more: Dictionary = t[5]
 	if more.has("alpha"):
 		m.albedo_color.a = more.alpha
+		m.render_priority = CarShade.GLASS
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if more.has("glow"):
 		m.emission_enabled = true

@@ -92,7 +92,12 @@ static func _curve(k: float) -> GradientTexture1D:
 func _process(dt: float) -> void:
 	if blur:
 		blur.frame_s = dt
+		var flies := game.jet and game.jet.on
 		blur.car = game.body.global_transform * Transform3D(Basis(), Vector3(0, 0.75, 0))
+		if flies:
+			blur.car = game.jet.body.global_transform * Transform3D(Basis(), Vector3(0, 2.0, 3.0))
+		blur.half = JetBody.HALF if flies else BlurEffect.HALF
+		blur.leap = BlurEffect.LEAP + (game.jet.flight.speed * dt * 1.5 if flies else 0.0)
 	if _layer.visible:
 		_mat.set_shader_parameter("seed", float(Engine.get_frames_drawn() % 97) * 13.0)
 	_focus()

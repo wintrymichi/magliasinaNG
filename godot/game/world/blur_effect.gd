@@ -8,10 +8,15 @@ const FRAME_BYTES := 64 * 3 + 32
 var shutter := 0.008                     ## seconds
 var longest := 0.03                      ## parts of the picture's height
 var frame_s := 0.016
+const LEAP := 12.0                       ## m in one frame: the camera was put somewhere else, no blur
+var leap := LEAP
+var half := HALF
 var car := Transform3D.IDENTITY          ## middle of the drawn car
 var _rd: RenderingDevice
 var _shader: RID
 var _pipe: RID
+var _back: RID
+var _back_pipe: RID
 var _frame: RID
 var _sampler: RID
 var _then: Variant = null                # clip space from the scene, of the last frame
@@ -27,6 +32,8 @@ func _init() -> void:
 		return
 	_shader = _rd.shader_create_from_spirv((load("res://shaders/motion_blur.glsl") as RDShaderFile).get_spirv())
 	_pipe = _rd.compute_pipeline_create(_shader)
+	_back = _rd.shader_create_from_spirv((load("res://shaders/picture_back.glsl") as RDShaderFile).get_spirv())
+	_back_pipe = _rd.compute_pipeline_create(_back)
 	_frame = _rd.uniform_buffer_create(FRAME_BYTES)
 	var s := RDSamplerState.new()
 	s.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
@@ -36,7 +43,7 @@ func _init() -> void:
 
 func free_all() -> void:
 	enabled = false
-	for r: RID in [_frame, _sampler, _shader]:
+	for r: RID in [_frame, _sampler, _shader, _back]:
 		if r.is_valid():
 			_rd.free_rid(r)
 	_shader = RID()
@@ -59,7 +66,7 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	var proj := sd.get_cam_projection()
 	var cam := sd.get_cam_transform()
 	var then: Variant = _then
-	var jumped := cam.origin.distance_to(_eye) > 12.0
+	var jumped := cam.origin.distance_to(_eye) > leap
 	_then = proj * Projection(cam.affine_inverse())
 	_eye = cam.origin
 	if then == null or jumped or frame_s <= 0.0:
@@ -67,7 +74,7 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	var f := ReflectionEffect._matrix(proj.inverse())
 	f.append_array(ReflectionEffect._matrix(Projection(car.affine_inverse() * cam)))
 	f.append_array(ReflectionEffect._matrix((then as Projection) * Projection(cam)))
-	f.append_array([HALF.x, HALF.y, HALF.z, minf(shutter / frame_s, 1.0), longest, 0.0, 0.0, 0.0])
+	f.append_array([half.x, half.y, half.z, minf(shutter / frame_s, 1.0), longest, 0.0, 0.0, 0.0])
 	var bytes := f.to_byte_array()
 	_rd.buffer_update(_frame, 0, bytes.size(), bytes)
 	var size := b.get_internal_size()
@@ -84,6 +91,11 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	_rd.compute_list_bind_compute_pipeline(c, _pipe)
 	_rd.compute_list_bind_uniform_set(c, set_, 0)
 	_rd.compute_list_dispatch(c, (size.x + 7) / 8, (size.y + 7) / 8, 1)
+	_rd.compute_list_add_barrier(c)
+	const IMAGE := RenderingDevice.UNIFORM_TYPE_IMAGE
+	_rd.compute_list_bind_compute_pipeline(c, _back_pipe)
+	_rd.compute_list_bind_uniform_set(c, UniformSetCacheRD.get_cache(_back, 0, [
+			ReflectionEffect._uniform(IMAGE, 0, [out]), ReflectionEffect._uniform(IMAGE, 1, [b.get_color_texture()])]), 0)
+	_rd.compute_list_dispatch(c, (size.x + 7) / 8, (size.y + 7) / 8, 1)
 	_rd.compute_list_end()
-	_rd.texture_copy(out, b.get_color_texture(), Vector3.ZERO, Vector3.ZERO, Vector3(size.x, size.y, 1), 0, 0, 0, 0)
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cuts every sound of the game except the engine (godot/engine_sim) out of the free recordings named in source/sources.json.
 
-    python3 godot/game/audio/make_sounds.py RECORDINGS [OUT] [--only car|world|menu]
+    python3 godot/game/audio/make_sounds.py RECORDINGS [OUT] [--only car|world|menu|jet]
 
 RECORDINGS: the folder with the files of the draft release godot-recordings (source/fetch.py). Needs numpy and ffmpeg. The tools are in recordings.py.
 """
@@ -137,14 +137,42 @@ def menu(rec, out):
         R.save(out, "menu", name, c * level / np.abs(c).max(), q=4)
 
 
+def jet(rec, out):
+    """The fighter (air/jet_sound.gd). Its recordings are in the draft release godot-recordings-jet."""
+    # a Draken that stands with its engine turning over: the whine of the compressor
+    x = R.bed(R.steady(R.high(R.load(rec, "Drakenstartengine", 58, 92), 60)), 2.0)
+    R.save(out, "jet", "jet_whine", x * 0.09 / R.heard(x), looped=True, q=5)
+    # two low passes of the Draken at full power: the seconds when it is overhead, evened out and laid over each other. (The F-35B in the
+    # same release was recorded far too loud, nine samples of ten are cut off.)
+    passes = [R.steady(R.steady(R.high(R.load(rec, "passingtwotimes", a, b), 30), 0.25, 6), 0.5, 3) for a, b in ((12.9, 15.7), (32.7, 35.5))]
+    def roar(k, mix):
+        x = R.chain([R.speed(p, k) for p in passes], mix)
+        return x + np.roll(x, len(x) * 3 // 10) + np.roll(x, len(x) * 7 // 11)
+    y = roar(1.0, 0.7)
+    R.save(out, "jet", "jet_roar", y * 0.11 / R.heard(y), looped=True, q=5)
+    # deeper, for the afterburner
+    y = R.tint(roar(0.58, 1.0), -4.0 * np.maximum(np.log2(R.MID / 500), 0))
+    R.save(out, "jet", "jet_burner", y * 0.10 / R.heard(y), looped=True, q=5)
+    # the crash: a bang near by and one that rolls away
+    a = R.load(rec, "explosion-far-away-s1023")
+    b = R.load(rec, "explosion-2-s1808")
+    x = R.speed(a, 0.55)
+    y = R.speed(b, 0.5)
+    i, j = R.onsets(x, 1)[0], R.onsets(y, 1)[0]
+    x, y = x[i:] / np.abs(x).max(), y[j:] / np.abs(y).max()
+    x[:len(y)] += 0.8 * y[:len(x)]
+    x = np.tanh(x * 6 / np.abs(x).max())             # the bang is short and high: the thunder after it must be heard too
+    R.save(out, "jet", "jet_blast", R.fade(x * 0.95 / np.abs(x).max(), 0.002, 0.8), q=5)
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("recordings")
     a.add_argument("out", nargs="?", default=HERE)
-    a.add_argument("--only", choices=["car", "world", "menu"])
+    a.add_argument("--only", choices=["car", "world", "menu", "jet"])
     a = a.parse_args()
-    for k, f in (("car", car), ("world", world), ("menu", menu)):
-        if a.only in (None, k):
+    for k, f in (("car", car), ("world", world), ("menu", menu), ("jet", jet)):
+        if a.only == k or a.only is None and k != "jet":
             print(k)
             f(a.recordings, a.out)
 

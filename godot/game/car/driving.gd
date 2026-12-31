@@ -22,6 +22,8 @@ const OPTIONS := {
 	"stability": ["Controllo di stabilità", ["No", "Sì"], 1, "Frena una ruota quando l'auto comincia a girarsi."],
 	"steer_help": ["Aiuto al controsterzo", ["No", "Sì"], 1,
 			"Quando il retro scivola, lo sterzo gira un po' da solo dalla parte giusta. Utile con la tastiera."],
+	"jet_assist": ["Aiuto al volo (caccia)", ["No", "Sì"], 1,
+			"Il caccia si raddrizza da solo, non va in stallo e tira su prima di toccare terra. Senza, si possono fare le acrobazie."],
 	"damage": ["Danni all'auto", ["No", "Solo da vedere", "Completi"], 2,
 			"Completi: un urto forte rovina anche sterzo, gomme e motore. Rimettere l'auto in strada la ripara."],
 	"breaking": ["Distruzione", ["No", "Sì"], 1,
