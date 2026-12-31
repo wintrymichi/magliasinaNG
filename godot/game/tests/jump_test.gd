@@ -33,6 +33,7 @@ var _t := 0
 
 
 func _process(_dt: float) -> void:
+	get_viewport().disable_3d = true          # the loading screen gives it back: seconds a frame in the software renderer
 	if Time.get_ticks_msec() - _t > 4000:
 		_t = Time.get_ticks_msec()
 		var w: TicinoWorld = get_child(0).world
