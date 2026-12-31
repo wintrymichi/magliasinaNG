@@ -34,7 +34,7 @@ void fragment() {
 		ivec2 t = clamp(ivec2(floor(tile)), ivec2(0), ivec2(3));
 		if ((covered >> (t.x + 4 * t.y) & 1) == 1) discard;
 	}
-	if (both && fade_grain(FRAGCOORD.xy) >= tile_fade(rel, last > 0.0 ? last : view_m)) discard;
+	if (both && fade_far(fade_patch(at * TILE_M), FRAGCOORD.xy) >= tile_fade(rel, last > 0.0 ? last : view_m)) discard;
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;
