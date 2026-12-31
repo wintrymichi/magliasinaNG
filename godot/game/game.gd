@@ -93,6 +93,7 @@ func _ready() -> void:
 		if key == "lake":
 			_on_lake())
 	add_child(TyreSmoke.new(car))
+	add_child(CarShade.new(car))
 	menu.jump.connect(func(place: Dictionary) -> void:
 		trial.stop()
 		jump_to(place, true))

@@ -178,8 +178,20 @@ nothing changed for good) and the loading by the mod's modScript are still to be
   (never `[no base]` alone) before BeamNG or the Godot export reads the zones.
 - Driven in the Godot game at one lowered kerb in Biasca (15 and 40 km/h, 20 and 50 degrees): the car climbs as before, the
   jolt a little smaller (14 instead of 16 m/s2 at the worst).
-- Known and not touched by the step: pavements lying below their road or more than 0.3 m above it. In ti_1_5 (level coordinates)
-  6943,41045 (up to 0.86 m under), 8040,45040, 5800,40760, 6920,41600, 4560,41400, 7840,37360; about 100 m under and 110-220 m over.
+- Pavements level with nothing (ti_1_5): `pavements` moves only stretches with a steep face, so a flat one 0.3 m under its road, or 1 m over it, stayed.
+  `stone_kerbs` calls it first with `flat=True`, for those alone (SUNK, TALL, OTHER): 323 m of bad edge became 190 m. The rest is no fault: the
+  pavement is right with one road and touches a second one at another height (6939,41042; 8056,45025), or it is the walkway of a bridge, 0.3-0.4 m high.
+  A plain second run of `pavements` on a finished level moved many right stretches: do not do that.
+- Pale and dark patches with sharp edges on the yellow bars (michi's picture, Agno, ti_0_0 2497,1554; 2026-12-31): the paint lies 20 mm over the asphalt,
+  the wear 3-19 mm, but `road_wear.clear_of` lifts whole triangles of wear over the crests of the road, up to 20 mm OVER the paint. `street_ground` lifts every
+  piece of paint over the wear under it (at most 45 mm; 17,500 m2 in ti_0_0, 23,700 in ti_1_0, 1,400 in ti_0_9). At that cap a second run would lift again, so
+  the step leaves a level alone that has `mp_yard_asphalt`.
+- Forecourts looked like the road (same picture): `mp_hard_asphalt` was Italy's road asphalt. `street_ground` gives the yards in roads/surfaces
+  `mp_yard_asphalt` (`kerb_textures.yard`, 12 m a repeat, lanes along the longest side of the yard). Hand-made shapes keep the old one. At a mean tone of 150 it looked
+  like concrete in the sun; 137 now.
+- Order: clean_ground, street_ground, piazze (it measures the lifted paint), stone_kerbs, shared_edits.
+- Cost: ti_1_0 roads 3,005 to 3,021 MB raw with the new pictures, no triangle more from street_ground; ti_0_9 (a small mountain zone) 5,738 pavement triangles
+  before, 5,688 near and 4,634 far after.
 - v3.6 (2026-12-24, screenshot 5): a pavement between two roads at different heights was right on the side of its own road and
   climbed or fell 2-4 m to the other one (30-70 degrees, 4,900 m2 on the whole map). The first fix (every vertex to its nearest
   road) only moved the teeth: vertices at one place belong to two pieces, and between two roads the nearest one changes from
