@@ -33,8 +33,8 @@ class Level:
         self.ai = [(LineString([(5, -20), (5, 60)]), 3.0, 1)]
         self.ai_tree = shapely.STRtree([a[0] for a in self.ai])
 
-    def near(self, b, pad=0.5):
-        return self.extra
+    def near(self, b, pad=0.5, keep=None):
+        return {k: v for k, v in self.extra.items() if keep is None or keep(k)}
 
 
 class Osm:
@@ -192,6 +192,9 @@ def test_a_bare_slab_between_roads_is_a_square_a_wall_and_a_court_are_not():
     core = (-50, -50, 200, 200)
     got = pz.yards(lev, core, shapely.Polygon())
     assert len(got) == 1 and got[0][2].area == pytest.approx(676, rel=0.05) and got[0][3]["yard"]
+    lev.extra = {"buildings/citta": [("bld_roof", flat(22, -30, 60, 40, 209.0))]}          # the slab goes on under a house
+    p = pz.yards(lev, core, shapely.Polygon())[0][2]
+    assert p.bounds[2] < 22 and p.area > 280
     assert pz.yards(lev, core, box(0, -30, 40, 20)) == []                  # a square of OpenStreetMap has it
 
 
