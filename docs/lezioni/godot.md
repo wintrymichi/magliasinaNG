@@ -544,5 +544,25 @@
   `tests/levels_test.tscn` found it. In that test the loading needs real time: with `--fixed-fps` the frames go faster than the disk.
 - Whoever looks at the meshes of a tile's nodes must expect none (`c.mesh == null`): the sound of the water stopped there with an error.
 - Two full games with pictures at Lugano need more than the container's memory: one after the other, with `root.disable_3d` while they load.
+
+## Surface textures from Rust (31.12.2026)
+- The ground had only a colour, no normal and no roughness. A new texture for each material would have meant 87 zones again; two shared pictures laid by the
+  place on the map (`shaders/detail.gdshaderinc`) need no new pack. The place repeats every 384 m, so every size must go into 384.
+- Fine relief alone could hardly be seen: 3 mm on a pixel are gone after some metres. What changes the picture from the driver's seat are patches of half a metre
+  to three metres and the streaks on walls. Compare whole views, not only the texture.
+- Rock drawn as cells with dark clefts looked like paving; tilted broken faces of three sizes look like rock.
+- `--script` runs of `build_pack.gd` print "Compilation failed" for itself and then work all the same. Read to the end of the log before calling it broken.
+- In the cloud without `mesa-vulkan-drivers` Godot falls back to OpenGL without failing: black houses and no sky. Look for "Forward+" in the first lines.
+- Three `jump_test` at once with Vulkan in software need more than 15 GB with Magliaso and Airolo: one was killed for lack of memory. Two fit.
+
 - `tools/build_pack.gd` runs with `--script`, without autoloads: it must not use a class that names one, also not through another class (`Levels` did, by way of `Game`). In a folder
   with old import data the error was printed and the zone still built, so the log was not read to its head: test such a command in a clean clone, and read the first lines of the log.
+
+## Grass and undergrowth (31.12.2026)
+
+- Cost at 2560x1440, Direct3D 12, RTX 4070, without -> with: Magliaso high 121 -> 114 fps, ultra 84 -> 78; Lugano high 120 -> 118, ultra 84 -> 82; in the middle of a dense wood
+  high 103 -> 83. The card's memory does not grow: six patches and three bushes, only instances.
+- What made it cheap: the second level with one piece a blade (ultra 1.7 -> 0.85 ms), no shadows of bushes beyond 42 m, the second level's mesh from the start where few blades grow.
+- Grass must be wide enough to be seen: blades of 6 to 9 mm and lawns of 7 cm vanished in the picture, 10 to 18 mm and 12 cm are right.
+- Plants that take their colour from the ground are brown on dead leaves: there the shader uses a green of its own.
+- Tests on a user's PC run on a Windows desktop of their own (`CreateDesktop`): nothing is seen, neither mouse nor focus is touched, and the frame times are the same.

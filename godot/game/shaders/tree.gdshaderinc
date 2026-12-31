@@ -3,7 +3,7 @@
 // CUSTOM0: the vertex's anchor (the foot of its leafy branch, the middle of its bough) and its rank, 0 to 1. The farther the
 // tree, the fewer ranks are drawn: a card shrinks into its anchor while the others grow, one by one, so no step is seen.
 // A coarser mesh holds only the ranks that are still drawn where it takes over.
-// INSTANCE_CUSTOM: seed, from and to (m) of this mesh, 0. Beyond TREE_FAR the flat picture takes over (tree_far.gdshader).
+// INSTANCE_CUSTOM: seed, from and to (m) of this mesh, 0 or for undergrowth, which has no flat picture, where it ends. Beyond TREE_FAR the flat picture takes over (tree_far.gdshader).
 
 global uniform float detail;
 global uniform float wave_clock;

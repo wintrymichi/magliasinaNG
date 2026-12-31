@@ -8,7 +8,7 @@ class_name ShaderWarmup
 
 const SHADERS := ["world_opaque", "world_opaque_2s", "world_scissor", "world_scissor_2s", "world_blend", "world_blend_2s",
 		"water", "far", "terrain", "lamp_halo", "car_bent", "car_bent_2s", "car_bent_blend", "tree_wood", "tree_leaves", "tree_far",
-		"dust", "ghost", "traffic", "traffic_halo", "traffic_glass"]
+		"grass", "dust", "ghost", "traffic", "traffic_halo", "traffic_glass"]
 
 
 static func run(host: Node) -> void:
