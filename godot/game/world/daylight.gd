@@ -5,14 +5,17 @@ extends Node3D
 signal lamps_changed(on: bool)           ## street lamps and headlights
 
 const COVERAGE := [0.0, 0.40, 0.56, 0.86]                 ## of the sky, by Graphics' weather
+const ICE := [0.25, 0.55, 0.45, 0.0]                       ## clouds of ice high above the others, by the same
 const HOURS := [6.1, 9.0, 13.4, 16.5, 20.7, 21.6, 23.5]   ## by Graphics' time, summer time
 const SPEEDS := [0.0, 12.0, 60.0]
 const LAT := 46.0
 const LON := 8.9
 const PATTERN := 24000.0                 ## the clouds' pattern repeats: the same number as in sky.gdshader
 const SUN_POWER := 11.0                  ## irradiance above the air: the sun at noon is then about 2.6 as a light
-const EYE_OPEN := 1.45                    ## the most and the least that auto exposure makes of the light
-const EYE_CLOSED := 0.75
+const EYE_OPEN := 1.25                    ## the most and the least that auto exposure makes of the light
+const EYE_CLOSED := 0.8
+const FILL := 0.24                       ## of the sun's light on level ground that lit things give back to the shadows
+const DAY_EXPOSURE := 0.60               ## asphalt of 0.12 in the sun is a middle grey, 115 to 135 of 255
 const WIND := Vector2(6.5, 2.5)
 
 var hour := 16.5:                        ## local summer time, 0-24
@@ -135,6 +138,23 @@ func _noise() -> void:
 	m.fractal_octaves = 4
 	m.frequency = 0.028
 	sky_mat.set_shader_parameter("cloud_map", ImageTexture.create_from_image(m.get_seamless_image(256, 256)))
+	# threads and flakes of the ice clouds high up
+	m.seed = 71
+	m.fractal_octaves = 6
+	m.frequency = 0.010
+	var ice := m.get_seamless_image(512, 512)
+	n.seed = 31
+	n.fractal_octaves = 1
+	n.frequency = 0.05
+	var flakes := n.get_seamless_image(512, 512, true)
+	ice.convert(Image.FORMAT_RG8)
+	var both := ice.get_data()
+	var small := flakes.get_data()
+	for i in small.size():
+		both[i * 2 + 1] = small[i]
+	ice = Image.create_from_data(512, 512, false, Image.FORMAT_RG8, both)
+	ice.generate_mipmaps()
+	sky_mat.set_shader_parameter("cirrus_map", ImageTexture.create_from_image(ice))
 	# the water's waves: the slope of a noise, in red and green
 	m.seed = 3
 	m.fractal_octaves = 5
@@ -228,6 +248,7 @@ func _apply_hour() -> void:
 	sky_mat.set_shader_parameter("haze", haze)
 	sky_mat.set_shader_parameter("night", night)
 	sky_mat.set_shader_parameter("coverage", cover)
+	sky_mat.set_shader_parameter("cirrus", ICE[Graphics.get_option("weather")])
 	# the clouds are higher and see the sun a little longer
 	var high := sunlight(s.y + 0.03, haze * 0.6) * SUN_POWER / PI
 	var hp := maxf(maxf(high.x, high.y), high.z)
@@ -237,11 +258,19 @@ func _apply_hour() -> void:
 	sky_mat.set_shader_parameter("cloud_light", Color(high.x / hp, high.y / hp, high.z / hp).linear_to_srgb())
 	sky_mat.set_shader_parameter("cloud_light_power", hp * lerpf(1.0, 0.45, smoothstep(0.6, 0.86, cover)))
 	sky_mat.set_shader_parameter("cloud_light_dir", s if hp != top or light != high else moon)
-	env.tonemap_exposure = lerpf(lerpf(0.80, 1.5, smoothstep(0.25, -0.05, s.y)), 1.9, night)
+	# in a street about half of what lights a shadow is no sky but sunlit ground and walls: without it shadows had four times more
+	# blue than red and 1/16 of the sun's light. Not under a closed sky, whose light is white, and not by night
+	var fill := smoothstep(0.0, 0.25, s.y) * (1.0 - closed)
+	var given := tone.lerp(Color.WHITE, 0.4) * (top * dim * maxf(dir.y, 0.0) * FILL)
+	env.ambient_light_sky_contribution = 1.0 - 0.7 * fill
+	sky_mat.set_shader_parameter("clear", fill)
+	env.ambient_light_color = Color(given.r, given.g, given.b).linear_to_srgb()
+	env.tonemap_agx_contrast = lerpf(1.25, 1.18, fill)
+	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE, 0.80, closed), 1.5, smoothstep(0.25, -0.05, s.y)), 1.9, night)
 	env.fog_density = 0.000045 * haze
 	if _attributes:
 		# how bright a street is on average at this hour (measured), and how far the eye may go from it
-		var usual := lerpf(lerpf(0.09, 0.8, smoothstep(0.0, 0.35, s.y)), 0.015, night) * lerpf(1.0, 0.6, smoothstep(0.6, 0.86, cover))
+		var usual := lerpf(lerpf(0.09, 0.55, smoothstep(0.0, 0.35, s.y)), 0.015, night) * lerpf(1.0, 0.87, smoothstep(0.6, 0.86, cover))
 		_attributes.auto_exposure_scale = usual
 		_attributes.auto_exposure_min_sensitivity = usual / EYE_OPEN / 0.00125
 		_attributes.auto_exposure_max_sensitivity = usual / EYE_CLOSED / 0.00125

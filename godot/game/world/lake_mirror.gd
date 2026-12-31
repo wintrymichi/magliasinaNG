@@ -117,7 +117,7 @@ func _process(dt: float) -> void:
 	_cam.near = eye.near
 	_cam.far = eye.far
 	var e := daylight.env
-	for k: String in ["background_mode", "sky", "ambient_light_source", "ambient_light_sky_contribution", "reflected_light_source",
+	for k: String in ["background_mode", "sky", "ambient_light_source", "ambient_light_sky_contribution", "ambient_light_color", "ambient_light_energy", "reflected_light_source",
 			"fog_enabled", "fog_sky_affect", "fog_density", "fog_aerial_perspective", "fog_sun_scatter", "fog_light_color"]:
 		if _env.get(k) != e.get(k):
 			_env.set(k, e.get(k))

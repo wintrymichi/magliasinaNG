@@ -24,6 +24,9 @@ void vertex() {
 	// sRGB, as the exporter writes them
 	COLOR.rgb = mix(pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), COLOR.rgb / 12.92, lessThan(COLOR.rgb, vec3(0.04045)));
 	tile = vec2(VERTEX.x, -VERTEX.z) / 384.0;
+	// meadows that look south are straw, as in terrain.gdshader (no noise out here); woods are darker, houses not green
+	float meadow = smoothstep(0.07, 0.13, COLOR.g) * smoothstep(1.02, 1.12, COLOR.g / max(COLOR.r, 0.001)) * smoothstep(1.2, 1.5, COLOR.g / max(COLOR.b, 0.001)) * (1.0 - water);
+	COLOR.rgb = mix(COLOR.rgb, dot(COLOR.rgb, vec3(0.3, 0.6, 0.1)) * vec3(1.62, 1.27, 0.57), meadow * clamp((0.26 + 1.7 * NORMAL.z) * 1.5 - 0.25, 0.0, 0.8));
 }
 
 void fragment() {
