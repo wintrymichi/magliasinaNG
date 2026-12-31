@@ -133,5 +133,12 @@ vertices more than 1 m over all round them 444 -> 104. 274 s on that zone with 3
   station, last of Lugano, looked right and hid it, the funicular by the cathedral kept its vault. Look at more than one of the things a step changes.
 - A cap of `tunnels.py` over the holes beside a tube (`mp_steep_bank`) is ground: when the terrain goes down it must go down too, or flakes stay over the paving.
 - A roof dug out of a heap of earth (a building site when the ground was measured) lay in a trench: `level_mounds` takes the heap round it away too.
-- `ground_check.py` measures a finished zone (ground over asphalt, rails, roofs; feet of walls in the air; spikes): run it before and after, `--before`
-  ends with 1 when a value got worse.
+- `ground_check.py` measures a finished zone (ground over asphalt, rails, roofs; feet of walls in the air; spikes) and lists the worst places
+  (`--places`). The swap runs it before and after `low_tubes` and `clean_ground` and puts the old ground back where it got worse on balance (`reject`):
+  "no value may grow" was too strict, 65 m more of feet in the air stood against 5,600 m2 of ground gone at the Gotthard.
+- First on other kinds of zones: the vertices of a rock face stand out by metres and are no spikes (Val Bavona lost up to 40 m of rock: `CLIFF`); a wall's
+  foot must keep the ground it stood on (`feet_back`: 900 m of new gaps without it); a track on a bridge or a wall has no `mp_ballast`, its floor is
+  `mp_rail_deck` (Giornico, -1933, 48012, stayed under the grass).
+- Teeth of ground before the tall walls of the railway were the plainest fault of the valleys (Giornico, -1910, 48057): the same rule as in Lugano took them away.
+- Still wrong: a patch of rock where the paving of the square before the cathedral of Lugano has a hole (6142, 1568); a small house that stands on a
+  track (Giornico, -1874, 47934).
