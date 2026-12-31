@@ -77,9 +77,9 @@ void fragment() {
 	ALPHA_ANTIALIASING_EDGE = 0.3;
 	ALPHA_TEXTURE_COORDINATE = UV * px;
 	NORMAL = normalize(turn * (n.rgb * 2.0 - 1.0));
-	AO = mix(0.45, 1.0, n.a) * texture(rt_ao, SCREEN_UV).r;
-	AO_LIGHT_AFFECT = 0.1;
+	AO = mix(0.28, 1.0, n.a) * texture(rt_ao, SCREEN_UV).r;
+	AO_LIGHT_AFFECT = 0.35;
 	ROUGHNESS = 0.75;
-	SPECULAR = 0.15;
+	SPECULAR = 0.08;
 	BACKLIGHT = c * vec3(0.95, 1.0, 0.45) * through * n.a;
 }

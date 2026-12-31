@@ -100,8 +100,8 @@ func _ready() -> void:
 
 
 ## The player's choices: grass and undergrowth (GrassField.CHOICES, TreeField.THICK).
-func set_plants(grass_choice: int, woods_choice: int) -> void:
-	grass.set_choice(grass_choice)
+func set_plants(grass_choice: int, woods_choice: int, tall_choice: int) -> void:
+	grass.set_choice(grass_choice, tall_choice)
 	trees.set_thick(woods_choice)
 	_last_focus = Vector3.INF               # the ground's data may be needed farther out
 

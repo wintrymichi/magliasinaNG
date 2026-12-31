@@ -47,8 +47,11 @@ Nothing of this is in the packages, so every zone has it without a new export.
 - **Grass** (`game/world/grass_field.gd`, `game/shaders/grass.gdshader`): patches of 4 x 4 m modelled blade by blade in `make_grass.py`, made into
   meshes by `game/tools/build_grass.gd`. The layer of the ground says how high and how thick it grows (lawn, meadow, verge, ferns in the woods).
   A mask of each 64 m cell, made from the collision's triangles, keeps it off roads, houses and walls.
+- **Tall grass** (third kind of patch, own row "Erba alta fuori dai paesi"): tufts with seed heads above the meadow's plants, in drifts. None within 10 m
+  of a house's wall, where the meadow is a lawn of 11 cm; all of it from 24 m (`GrassField._lawn`). Lower and thinner over the last 1.5 m to the road,
+  straw-coloured on slopes that look south. Costs 0.9 ms of the graphics card at 2560 x 1440 in the middle of the meadows (82 to 76 fps), 0.2 ms in Magliaso.
 
 | Step | Script | Result |
 |---|---|---|
-| 1 | `blender --background --factory-startup --python make_grass.py -- <patches>` | `meadow_0.patch` to `wood_2.patch` |
+| 1 | `blender --background --factory-startup --python make_grass.py -- <patches>` | `meadow_0.patch` to `wood_2.patch`, `tall_0.patch` to `tall_2.patch` |
 | 2 | `godot --headless --path godot/game -s res://tools/build_grass.gd -- --from=<patches>` | `trees/grass/*.res` |
