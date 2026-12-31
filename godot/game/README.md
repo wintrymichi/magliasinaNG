@@ -29,6 +29,7 @@ player's PC).
 
 | File | What it does |
 |---|---|
+| `world/slow_frames.gd` | Only with `--slow=<ms>`: the log names every longer frame and what took the time |
 | `world/world_origin.gd` | Floating origin: positions are a whole tile (384 m) plus a local rest; the scene moves by whole tiles |
 | `world/world.gd` | Streaming: workers load and put together, the main thread adds nearest first with a time limit a frame |
 | `world/terrain_mesh.gd`, `shaders/terrain.gdshader` | Terrain: six flat grids shared by all tiles, heights from a texture, edges that match the coarser neighbour. Collision: height field, triangles where there are holes |

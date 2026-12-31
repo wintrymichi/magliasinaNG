@@ -44,6 +44,7 @@ var _running := 0
 var _works: Array[int] = []              # worker tasks that may still run
 var _run := 0                            # counts the jumps
 var budget_ms := ADD_BUDGET_MS
+var took: Array[int] = [0, 0, 0, 0]     ## us of the last frame: tiles, far view, starting jobs, adding (SlowFrames)
 var _meshes_left := MESHES_A_FRAME
 var gentle := false                      ## load_now takes no more of a frame than driving: a video plays
 var _near_all := 0                       # pieces load_now waits for
@@ -294,14 +295,19 @@ func _process(_dt: float) -> void:
 		_last_focus = focus
 		_last_cell = _cell_at(focus)
 		_refresh()
+	var t0 := Time.get_ticks_usec()
 	_update_tiles()
+	var t1 := Time.get_ticks_usec()
 	if index.far.update(WorldOrigin.tile_at(focus), loaded):
 		_refresh_tiles()
+	var t2 := Time.get_ticks_usec()
 	_start_jobs()
+	var t3 := Time.get_ticks_usec()
 	_meshes_left = 1 << 30
 	if gentle or budget_ms <= ADD_BUDGET_MS:
 		_meshes_left = MESHES_STANDING if not gentle and _stands() else MESHES_A_FRAME
 	_add_ready(minf(budget_ms, ADD_BUDGET_MS) if gentle else budget_ms)
+	took = [t1 - t0, t2 - t1, t3 - t2, Time.get_ticks_usec() - t3]
 
 
 func _files(j: Dictionary) -> PackedStringArray:

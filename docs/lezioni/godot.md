@@ -460,3 +460,16 @@
 - `destruction_test --what=rail --spawn=spawn_mezzovico` at 60 km/h is on the edge: the beam bends in 8 pieces and holds, or parts, from one run to
   the next, also with the code of build eight. A "FAILED" there with "rails bent 8" is no fault of the game.
 - `git checkout <old> -- <folder>` to compare with old code throws away what is not committed there: commit first.
+
+## Full screen without vertical sync can stop the driver (after build nine)
+- On the main PC 11 of 80 starts stopped for good at the start of the drive when a probe had switched to full screen in the running game with the sync
+  off, 0 of 40 as a player gets it (full screen from the settings, sync on). OBS's layer made no difference. Two people report the like in
+  NVIDIA's forum (topics 69163, 2019, and 354574): waits for a fence that never end around a change of the window on Windows, almost at once
+  with IMMEDIATE, next to never with FIFO. Godot's "disabled" is IMMEDIATE. Likely the same thing, not proved.
+- `Settings._show_window()` therefore changes the window with the sync on, waits 60 pictures, and then takes mailbox for "No" on NVIDIA
+  cards. `--present=immediate` and `--present=hasty` (as before) are there to compare. Tests must go through `Settings.set_option()`:
+  setting `get_window().mode` and the sync themselves brings the old way back.
+- One frame of 150 ms after the fourth jump on the PC cannot be repeated headless. `--slow=40` (`world/slow_frames.gd`) names in the log what every
+  frame over 40 ms was busy with: scripts, physics, drawing, new pipelines, memory of the card.
+- With the origin 1.2 km away the dashboard moves 0.15 mm a frame, seen as up to 0.7 pixel. In the view from the seat the origin now moves
+  at 830 m, so that no number passes 1,024 m, where the steps of a float double.

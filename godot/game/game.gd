@@ -55,6 +55,8 @@ func _ready() -> void:
 	destruction = Destruction.new(world, car, solids)
 	add_child(destruction)
 	add_child(DrawAhead.new(DrawAhead.rubble.bind(destruction.rubble)))
+	if option("slow") != "":
+		add_child(SlowFrames.new(world, float(option("slow"))))
 	destruction.on = Driving.get_option("breaking") == 1
 	car_sound = CarSound.new(car)
 	destruction.sound = car_sound
@@ -309,7 +311,7 @@ func _physics_process(dt: float) -> void:
 	_now = car.global_transform
 	if _moving:
 		return
-	WorldOrigin.follow(_now.origin, car.linear_velocity.length_squared() < 0.1)
+	WorldOrigin.follow(_now.origin, car.linear_velocity.length_squared() < 0.1, camera.mode == 2)
 	# no ground there yet: wait for it instead of falling through
 	_hold(not world.ready_at(car.global_position) or menu.visible)
 	if car.freeze:
