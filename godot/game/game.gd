@@ -204,9 +204,9 @@ func _on_graphics(key: String) -> void:
 			world.set_view([6, 8, 10][Graphics.get_option(key)])
 		"relief":
 			Surfaces.apply()
-		"detail", "grass", "woods":
+		"detail", "grass", "tall", "woods":
 			world.set_detail([0.6, 1.0, 1.6][Graphics.get_option("detail")])
-			world.set_plants(Graphics.get_option("grass"), Graphics.get_option("woods"))
+			world.set_plants(Graphics.get_option("grass"), Graphics.get_option("woods"), Graphics.get_option("tall"))
 		"ao", "reflections":
 			var ao := Graphics.get_option("ao") == Graphics.AO_RAYS
 			var reflections := Graphics.get_option("reflections") == Graphics.RAYS
