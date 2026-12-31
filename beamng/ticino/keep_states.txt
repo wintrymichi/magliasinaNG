@@ -1,4 +1,0 @@
-# The three Malcantone zones of 31.12.2026 from before house_looks: ti_0_0 lacks the finish from perf_distance on, the other two all of it.
-52977764484 root-ti_0_0-3 ti_0_0_before_perf_distance
-52977764484 root-ti_0_m1 ti_0_m1_before_finish
-52909987150 root-ti_m1_0 ti_m1_0_before_finish
