@@ -43,6 +43,8 @@ func _process(dt: float) -> void:
 	_clock -= dt
 	if _clock > 0.0:
 		return
+	if world.loaded.is_empty():
+		return                              # the car has no place yet
 	_clock = 2.0
 	var files := wanted(WorldOrigin.tile_at(world.focus), WorldOrigin.tile_at(world.focus + world.velocity * LOOK_S))
 	_lock.lock()
