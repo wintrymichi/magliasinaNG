@@ -198,6 +198,14 @@ def test_a_bare_slab_between_roads_is_a_square_a_wall_and_a_court_are_not():
     assert pz.yards(lev, core, box(0, -30, 40, 20)) == []                  # a square of OpenStreetMap has it
 
 
+def test_a_yard_with_heaps_stays_as_it_is_a_square_does_not():
+    lev = Level()
+    assert not pz.uneven(square(lev, yard=True))
+    lev.ter = Ground()
+    lev.ter.at = lambda x, y: 200 + 0.8 * np.sin(np.asarray(x) / 2.5)      # the bank of a river
+    assert pz.uneven(square(lev, yard=True)) and not pz.uneven(square(lev))
+
+
 def test_no_paving_over_an_open_ramp():
     lev = Level()
     lev.ter = Ground()

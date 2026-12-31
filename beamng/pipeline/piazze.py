@@ -60,6 +60,7 @@ RAMPS = "props/rampe_lugano"                                   # the slab over t
 LIDS = ("walls", RAMPS)
 YARDS = ("walls", "roads/sidewalks", "roads/islands")          # wide flat tops of these beside a road are squares too: yards()
 YARD_WIDE, YARD_MIN, YARD_ROAD, YARD_STEP = 6.0, 200.0, 7.0, 0.8     # m wide at least, m2, m from the road's edge, m over the road
+YARD_SLOPE = 0.2                                               # nine tenths of it are flatter: no heap, no step, no embankment in it
 YARD_FRONT = 0.4                                               # of its edge along roads: not the courts behind the houses
 BLOCK = 200.0                                                  # m: the pavings of a block are one shape, few surfaces for the card
 TUFT_R, CLUMP_HALF = 0.35, 0.9                                # m: a tuft's foot, half a row of tufts
@@ -516,6 +517,20 @@ class Place:
         w = np.clip((far - 0.4) / 1.6, 0, 1)
         w = w * w * (3 - 2 * w)
         self.floor = np.maximum(self.top, even * w + self.top * (1 - w)) + LIFT
+
+
+def uneven(pl):
+    """A yard that is no yard: its ground, as the paving would lie on it, has heaps or steps. Squares of OpenStreetMap are squares, however steep."""
+    if not pl.tags.get("yard"):
+        return False
+    pl.level()
+    z = np.where(pl.r.inside(pl.free.buffer(-0.3)), pl.floor, np.nan)
+    n = int(2.0 / CELL)
+    if min(z.shape) <= n:
+        return True
+    d = np.hypot(z[n:, :-n] - z[:-n, :-n], z[:-n, n:] - z[:-n, :-n]) / (n * CELL)
+    d = d[np.isfinite(d)]
+    return not len(d) or float(np.percentile(d, 90)) > YARD_SLOPE
 
 
 # ------------------------------------------------------------------ the paving
@@ -1076,6 +1091,9 @@ def piazze_step(root, report=None, only=None):
         if pl.free.area < 0.2 * poly.area or pl.free.area < 45:
             rep["left"].append({**row, "why": "road, car park or houses"})
             continue
+        if uneven(pl):
+            rep["left"].append({**row, "why": "heaps or steps"})
+            continue
         pl.kind = pl.style()
         pl.paved = pl.kind is not None
         if pl.paved:
@@ -1205,7 +1223,8 @@ def faults(root):
             tufts += len(np.unique(floor.query(shapely.points(P), predicate="intersects")[0]))
     n = {"bare_squares": 0, "bare_forecourts": 0, "tufts_on_squares": tufts}
     for q in sorted(sq + yards(lev, core, every), key=by_place):
-        n["bare_forecourts" if q[3].get("yard") else "bare_squares"] += int(bare(q[2]))
+        if bare(q[2]) and not (q[3].get("yard") and uneven(Place(lev, osm, *q))):
+            n["bare_forecourts" if q[3].get("yard") else "bare_squares"] += 1
     return n
 
 
