@@ -92,6 +92,14 @@ MODERN = _hex("f1efe9", "6a6d70", "b0705a", "cbbfa8", "8f959a", "dcd6ca", "a88f7
 PERSIANA = _hex("3f5f47", "55684f", "6b4a34", "7f3f34", "5f7380", "8a6a48", "8b9389", "d8d4c6", "4d5a55")
 TOP = _hex("6f6a64", "8a5a44", "a59f96", "d6cfc2", "55595c", "b89a78")
 SHOP = _hex("a8322c", "2f5a46", "d8d2c0", "35506e", "c8743c", "6b2f3a", "d0a53c", "3e4144")
+# Slabs and bricks have their look in the name of the material: (colour, grey of the vertices). The Godot game draws them itself and takes only light
+# and dark from the vertices (godot/game/shaders/house.gdshaderinc, block_add: the greys are its fourth numbers); for BeamNG each has its picture.
+LOOKS = {"bld_panel_gneiss": ((133, 138, 141), 0.755), "bld_panel_travertine": ((206, 186, 156), 0.71), "bld_panel_concrete": ((158, 158, 153), 0.60),
+         "bld_panel_pale": ((212, 213, 212), 0.713), "bld_panel_dark": ((78, 81, 83), 0.713), "bld_brick_dark": ((101, 66, 60), 0.397),
+         "bld_brick_red": ((158, 91, 66), 0.462), "bld_brick_yellow": ((188, 160, 115), 0.557), "bld_brick_white": ((203, 200, 191), 0.652)}
+ORANGE = "bld_brick_orange"          # the bricks with the colour of the house
+WALL_TILE.update({k: WALL_TILE[k[:9]] for k in (*LOOKS, ORANGE)})
+MEAN[ORANGE] = MEAN["bld_brick"]
 VERSION = 2
 NEXT = 26.0                 # m between the plans of two houses that must not look alike
 AWNING = _hex("c8743c", "b84f3a", "d8b46a", "6f8a78", "c9b89a", "8a5a44")
@@ -191,7 +199,9 @@ def vary(s, dice):
     c, kind = dice.chance, s["kind"]
     s.update(top=None, field=None, piers=None, edge=None, tent=None, green=c(0.45, "plants"), shop=dice.of(SHOP, "shopcolour"))
     old = kind in ("borgo", "palazzo")
-    if s["wall"] == "bld_plaster":
+    if s["wall"] in ("bld_brick", "bld_panel"):
+        s["wall"], s["tone"] = named(s["wall"], dice, "walllook")
+    elif s["wall"] == "bld_plaster":
         if not old and c(0.62, "strong"):
             s["tone"] = dice.of(MODERN if kind in ("nuovo", "ufficio") else STRONG, "strongtone")
         elif old and c(0.35, "strong"):
@@ -205,8 +215,12 @@ def vary(s, dice):
     if kind in ("dopoguerra", "condominio", "mattone") and not s["base"] and c(0.6, "groundfloor"):
         s["base"], s["base_col"] = dice.of((("bld_panel", (150, 146, 138)), ("bld_panel", (188, 180, 164)), ("bld_plaster", (122, 116, 108)),
                                             ("bld_plaster", (204, 198, 186)), ("bld_brick", (156, 98, 74))), "basekind")
+    if s["base"] == "bld_panel" and old:                        # the granite of the old town houses
+        s["base"], s["base_col"] = ("bld_panel_gneiss", LOOKS["bld_panel_gneiss"][0]) if c(0.6, "granite") else ("bld_panel_travertine", LOOKS["bld_panel_travertine"][0])
+    elif s["base"] in ("bld_brick", "bld_panel"):
+        s["base"], s["base_col"] = named(s["base"], dice, "baselook")
     if not old and c(0.42, "attic"):
-        s["top"] = ("bld_panel" if kind in ("nuovo", "ufficio", "mattone") else "bld_plaster", dice.of(TOP, "atticcolour"))
+        s["top"] = named("bld_panel", dice, "atticlook") if kind in ("nuovo", "ufficio", "mattone") else ("bld_plaster", dice.of(TOP, "atticcolour"))
     u = dice.u("rhythm")
     dark = tuple(int(v * 0.62) for v in s["tone"])
     if kind in ("dopoguerra", "condominio", "ufficio", "mattone") and s["row"] != "nastro":
@@ -225,6 +239,18 @@ def vary(s, dice):
     if s["balcony"] and not old and s["rail"] == "rails" and c(0.5, "railtone"):
         s["rail_col"] = dice.of(_hex("e4e4e0", "3a3c3e", "7a4a38", "4f6a58"), "railcolour")
     return s
+
+
+def named(kind, dice, salt, tone=None):
+    """(material, colour) of a wall of slabs or bricks: one of the looks, a little lighter or darker from house to house. tone: the colour it had."""
+    if kind == "bld_panel":
+        m = dice.of(("bld_panel_gneiss", "bld_panel_travertine", "bld_panel_travertine", "bld_panel_concrete", "bld_panel_pale", "bld_panel_dark"), salt)
+    else:
+        m = dice.of(("bld_brick_dark", "bld_brick_red", "bld_brick_red", ORANGE, "bld_brick_yellow", "bld_brick_white"), salt)
+    if m == ORANGE:
+        return m, dice.of(BRICK, salt + "tone")
+    k = dice.between(0.88, 1.1, salt + "tone")
+    return m, tuple(min(255, int(v * k)) for v in LOOKS[m][0])
 
 
 def unlike(a, b):
@@ -417,7 +443,7 @@ class Sheet:
         """Beyond the near level all but the railings goes on the picture of the storeys (its white: the colour alone), so
         a tile is one or two draw calls."""
         if level and mat not in ("mp_citta_rows", "mp_citta_rails"):
-            col = np.clip(np.asarray(col, float) * MEAN.get(mat, 1.0), 0, 1)
+            col = seen(col, mat)
             uv, mat = np.broadcast_to(WHITE, np.asarray(uv).shape), "mp_citta_rows"
         self.parts[level, mat].append((W, uv, col))
 
@@ -475,8 +501,22 @@ class Sheet:
 
 
 def tint(rgb, mat=None):
+    """The colour of the vertices for a wall that shall look like rgb."""
     c = np.asarray(rgb, float) / 255.0
+    if mat in LOOKS:
+        look, grey = LOOKS[mat]
+        return np.full(3, min(1.0, grey * float(np.clip(c.mean() * 255 / np.mean(look), 0.7, 1.25))))
     return np.clip(c / MEAN.get(mat, 1.0), 0, 1)
+
+
+def seen(col, mat):
+    """The other way round: what a wall with these vertices looks like."""
+    col = np.asarray(col, float)
+    if mat in LOOKS:
+        look, grey = LOOKS[mat]
+        col = col / grey * np.asarray(look) / 255.0
+        return np.clip(col, 0, 1)
+    return np.clip(col * MEAN.get(mat, 1.0), 0, 1)
 
 
 def facades_of(P):
@@ -726,7 +766,7 @@ class House:
         # far: one strip of windows a storey
         def far_tone(z):
             m_, t_ = next((q[2], q[3]) for q in zones if z + 1.2 < q[1])
-            return np.clip(np.asarray(t_) * MEAN.get(m_, 1.0), 0, 1)
+            return seen(t_, m_)
         for r_, u0, u1, z, z1, nw in strips:
             v0, v1 = art.row_v(r_)
             sh.rects((1,), "mp_citta_rows", [(u0, z, u1, z1)], (0, v0, nw / 4, v1), far_tone(z), 0.08)
@@ -1191,6 +1231,8 @@ def materials():
            # the walls from both sides, as bld_plaster: some gables of the survey face inwards
            m("bld_brick", "t_bld_brick_b", 0.9, normal_map=f"{L}/t_bld_brick_nm.normal.png", double_sided=True),
            m("bld_panel", "t_bld_panel_b", 0.6, normal_map=f"{L}/t_bld_panel_nm.normal.png", double_sided=True)]
+    out += [m(k, f"t_{k}_b" if k in LOOKS else "t_bld_brick_b", 0.9 if "brick" in k else 0.6, normal_map=f"{L}/t_{k[:9]}_nm.normal.png", double_sided=True)
+            for k in (*LOOKS, ORANGE)]
     for q, pic in ((out[1], "t_citta_atlas_e"), (out[3], "t_citta_rows_e")):
         q["Stages"][0].update(emissiveMap=f"{L}/{pic}.color.png", emissiveFactor=[1, 1, 1], instanceEmissive=True)
     out[4]["Stages"][0]["opacityMap"] = f"{L}/t_citta_rails_o.data.png"
@@ -1211,6 +1253,11 @@ def pictures(folder):
                      ("t_bld_brick_nm.normal", bn), ("t_bld_panel_b.color", p), ("t_bld_panel_nm.normal", pn), ("t_citta_cloth.color", cloth),
                      ("t_citta_glass.color", glass)):
         im.save(f"{folder}/{name}.png")
+    for k, (look, grey) in LOOKS.items():
+        im = b if "brick" in k else p
+        a = np.asarray(im.resize((im.width // 2, im.height // 2), Image.LANCZOS).convert("RGB"), float)
+        a = a.mean(2, keepdims=True) * (np.asarray(look) / (255.0 * grey * MEAN[k[:9]]))
+        Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(f"{folder}/t_{k}_b.color.png")
 
 
 def made(lv):
