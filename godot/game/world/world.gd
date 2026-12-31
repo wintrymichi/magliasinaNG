@@ -218,7 +218,9 @@ func _missing(want: Dictionary) -> Array[Dictionary]:
 			var j: Dictionary = want[k].duplicate()          # `want` is kept for the next time
 			j.key = k
 			if j.kind == "terrain" or j.kind == "objects":
-				j.prio = _tile_dist(j.at) + (100.0 if j.kind == "objects" else 0.0)
+				var m := _tile_dist(j.at)
+				# the ground that is farther away comes with the far view's ground, before the things on it
+				j.prio = m + 100.0 if j.kind == "objects" else minf(m, 400.0 + 0.01 * maxf(m - 400.0, 0.0))
 			out.append(j)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.prio < b.prio)
 	return out
@@ -534,7 +536,7 @@ func _tell_stuck() -> void:
 
 func _count_near() -> int:
 	var n := 0
-	for jobs: Array in [_near_queue, _queue, _jobs.values()]:
+	for jobs: Array in [_near_queue, _queue, index.far.queue, _jobs.values()]:
 		for j: Dictionary in jobs:
 			n += int(j.prio <= _near_m)
 	return n

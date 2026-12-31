@@ -338,8 +338,10 @@ func _visit(out: Dictionary, here: Vector2i, kind: String, n: int, c: Vector2i) 
 		for bit: int in by:
 			for o: String in by[bit]:
 				out.over[o] = key
+	# all the ground first, before the car is given to the player (TicinoWorld.load_now): without it the mountains are missing, or
+	# their woods and houses float
 	out.want[key] = {"key": key, "kind": "far", "far": kind, "level": level, "cell": c, "at": c * size, "real": real, "by": by,
-			"zone": k.has[level][c], "prio": 1500.0 + 40.0 * d - 100.0 * level}
+			"zone": k.has[level][c], "prio": minf(450.0 + 0.4 * d - level, 499.0) if kind == "ground" else 1500.0 + 40.0 * d - 100.0 * level}
 
 
 static func _key(kind: String, level: int, c: Vector2i) -> String:
