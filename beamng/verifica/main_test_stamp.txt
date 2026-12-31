@@ -1,1 +1,2 @@
 2026-12-31 20:45  first trial build of main after PR #226
+2026-12-31 21:10  the folder of the survey was missing (unzip -d makes one level only)

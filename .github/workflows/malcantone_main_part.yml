@@ -64,6 +64,7 @@ jobs:
           git fetch -q --depth 1 origin ticino
           git show FETCH_HEAD:beamng/pipeline/download_av.py > beamng/pipeline/download_av.py
           id=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name == "catasto-ticino") | .id' | sed -n 1p)
+          mkdir -p "$RUNNER_TEMP/av"                  # unzip -d makes one level of folders only
           git show FETCH_HEAD:beamng/ticino/av_files.txt | grep av_TI_ | while read -r sha name; do
             aid=$(gh api "repos/$GH_REPO/releases/$id/assets" --jq ".[] | select(.name == \"$name\") | .id")
             curl -sSfL --retry 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \

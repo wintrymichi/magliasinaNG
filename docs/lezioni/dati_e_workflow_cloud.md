@@ -42,6 +42,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   `os.path.exists("dsm05.npz")` found nothing and the first test build fit no LiDAR plane (line heights only).
   Check both names, load with Grid.load("<name>.npz"), and grep the build log for what the step really used.
 
+- `unzip -d a/b` makes `b` only: without `mkdir -p a` it stops with "cannot create extraction directory". The trial build of
+  main lost its first run to this, and 25 minutes because nobody looked at it: look at a new workflow after its first minutes.
+
 ## Getting results in and out
 
 - Actions artifacts and run log zips are blocked by the proxy; `get_job_logs` with return_content works, and a
