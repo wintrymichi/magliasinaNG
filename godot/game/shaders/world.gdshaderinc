@@ -6,23 +6,52 @@
 #include "res://shaders/surface.gdshaderinc"
 #include "res://shaders/detail.gdshaderinc"
 
+#ifdef MANY
+// Many materials in one surface (tools/build_pack.gd): CUSTOM0 says which, `table` holds a row of numbers for each. Their
+// pictures lie in arrays that all zones share, small (1024) and big (2048) ones; one set of its own a surface may have.
+uniform sampler2D table : filter_nearest, repeat_disable;
+uniform sampler2DArray albedo_small : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray albedo_big : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray normal_small : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray normal_big : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray orm_small : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray orm_big : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+varying flat vec4 tint;
+varying flat vec4 numbers;             // roughness, metallic, cutoff, slope_earth
+varying flat vec4 pictures;            // albedo, normal, orm: -1 none, a layer, 1000 + a big layer, 2000 the surface's own; kind of surface
+varying flat vec3 glow;
+#define roughness_k numbers.x
+#define metallic_k numbers.y
+#define cutoff numbers.z
+#define has_normal (pictures.y > -0.5)
+#define has_orm (pictures.z > -0.5)
+#define surface int(round(pictures.w))
+#define slope_earth (numbers.w > 0.5)
+#define PICTURE(at, small, big, own) (at < 999.5 ? textureGrad(small, vec3(UV, at), ddx, ddy) : at < 1999.5 ? textureGrad(big, vec3(UV, at - 1000.0), ddx, ddy) : textureGrad(own, UV, ddx, ddy))
+#else
 uniform vec4 tint : source_color = vec4(1.0);
+#endif
 uniform sampler2D albedo_tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D orm_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+#ifndef MANY
 uniform bool has_normal = false;
 uniform bool has_orm = false;
 uniform bool vertex_colour = false;
 uniform float roughness_k = 0.9;
 uniform float metallic_k = 0.0;
 uniform float cutoff = 0.5;
+#endif
 // lights behind the glass (the smooth parts of orm_tex) when the street lamps are on
 global uniform float lamps;
 // ray traced ambient occlusion (world/occlusion_effect.gd), white without it
 global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disable;
+#ifndef MANY
 uniform vec3 glow : source_color = vec3(0.0);
 uniform vec2 uv_scale = vec2(1.0);
 uniform int surface = -1;              // the kind of detail.gdshaderinc, set by world/surfaces.gd; -1: none
+uniform bool slope_earth = false;      // steep parts are the side of a road and show earth
+#endif
 
 // the player's choices: how far the verge grass goes, and where the detail levels change (InstanceChunk.apply)
 global uniform float grass;
@@ -40,6 +69,16 @@ varying vec2 rel;
 varying vec3 place;
 
 void vertex() {
+#ifdef MANY
+	int row = int(round(CUSTOM0.x * 255.0)) + 256 * int(round(CUSTOM0.y * 255.0));
+	tint = texelFetch(table, ivec2(0, row), 0);
+	numbers = texelFetch(table, ivec2(1, row), 0);
+	pictures = texelFetch(table, ivec2(2, row), 0);
+	vec4 more = texelFetch(table, ivec2(3, row), 0);
+	glow = texelFetch(table, ivec2(4, row), 0).rgb;
+	vec2 uv_scale = more.xy;
+	bool vertex_colour = more.z > 0.5;
+#endif
 	UV *= uv_scale;
 	// repeated things: this one may be too near or too far for this detail level (InstanceChunk.lod)
 	change = vec3(1.0, 0.0, max(last, INSTANCE_CUSTOM.w));
@@ -74,18 +113,32 @@ void fragment() {
 		float g = fade_grain(FRAGCOORD.xy);
 		if (g < change.y || g >= change.x || change.z > 0.0 && g < tile_fade(rel, change.z)) discard;
 	}
+#ifdef MANY
+	vec2 ddx = dFdx(UV), ddy = dFdy(UV);
+	vec4 c = tint * vcol;
+	if (pictures.x > -0.5) c *= PICTURE(pictures.x, albedo_small, albedo_big, albedo_tex);
+#else
 	vec4 c = texture(albedo_tex, UV) * tint * vcol;
+#endif
 	ALBEDO = c.rgb;
 #ifdef SCISSOR
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = cutoff;
 	ALPHA_ANTIALIASING_EDGE = 0.3;
+#ifdef MANY
+	ALPHA_TEXTURE_COORDINATE = UV * (pictures.x < 999.5 ? vec2(1024.0) : pictures.x < 1999.5 ? vec2(2048.0) : vec2(textureSize(albedo_tex, 0)));
+#else
 	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(albedo_tex, 0));
+#endif
 #endif
 #ifdef BLEND
 	ALPHA = c.a;
 #endif
+#ifdef MANY
+	vec3 orm = has_orm ? PICTURE(pictures.z, orm_small, orm_big, orm_tex).rgb : vec3(1.0);
+#else
 	vec3 orm = has_orm ? texture(orm_tex, UV).rgb : vec3(1.0);
+#endif
 	AO = orm.r * texture(rt_ao, SCREEN_UV).r;
 	ROUGHNESS = orm.g * roughness_k;
 	METALLIC = orm.b * metallic_k;
@@ -96,14 +149,37 @@ void fragment() {
 		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		vec3 colour = ALBEDO;
 		float rough = ROUGHNESS;
-		surface_add(surface, place, length(VERTEX), n, colour, rough);
+#ifdef BLEND
+		if (surface == EDGE) {
+			float a;
+			edge_add(place, UV.x, length(VERTEX), n, colour, rough, a);
+			ALPHA = a;
+		}
+#else
+		if (surface == PAINT) {
+			paint_add(place, length(VERTEX), n, colour, rough);
+		} else {
+			if (slope_earth && n.y > 0.5) {
+				// the slope from the edge of the asphalt down to the ground wears the road's material
+				float lip = 1.0 - smoothstep(0.935, 0.965, n.y);
+				vec2 px = dFdx(place.xz), py = dFdy(place.xz);
+				colour = mix(colour, verge_colour(0.45 + 1.6 * cloud_at(place.xz, 2.0, px, py), 1.0), lip);
+			}
+			surface_add(surface, place, length(VERTEX), n, colour, rough);
+			if (surface == 0) SPECULAR = 0.2;          // asphalt: rough down into its pores, or it is white against the sun
+		}
+#endif
 		ALBEDO = colour;
 		ROUGHNESS = rough;
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	}
 	if (has_normal) {
 		// what NORMAL_MAP does, written out: the wet road needs the normal
+#ifdef MANY
+		vec2 t = PICTURE(pictures.y, normal_small, normal_big, normal_tex).rg * 2.0 - 1.0;
+#else
 		vec2 t = texture(normal_tex, UV).rg * 2.0 - 1.0;
+#endif
 		NORMAL = normalize(TANGENT * t.x + BINORMAL * t.y + NORMAL * sqrt(max(0.0, 1.0 - dot(t, t))));
 	}
 #ifdef SCISSOR

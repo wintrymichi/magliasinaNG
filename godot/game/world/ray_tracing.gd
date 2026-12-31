@@ -320,6 +320,7 @@ func _add_mesh(mesh: Mesh) -> Array:
 	var geo: Array[RDAccelerationStructureGeometry] = []
 	var table := PackedByteArray()
 	var rid := mesh.get_rid()
+	var many: Array = mesh.get_meta("parts", [])       # surfaces of many materials (tools/build_pack.gd)
 	for i in mesh.get_surface_count():
 		var mat := mesh.surface_get_material(i) as ShaderMaterial
 		if mat == null or mat.shader == null or not "world_" in mat.shader.resource_path or "blend" in mat.shader.resource_path:
@@ -347,6 +348,22 @@ func _add_mesh(mesh: Mesh) -> Array:
 		var flags := 1 if wide else 0
 		if mat.get_shader_parameter("vertex_colour") and fmt & Mesh.ARRAY_FORMAT_COLOR:
 			flags |= 2
+		if i < many.size() and not many[i].is_empty():
+			var numbers: PackedFloat32Array = (mat.get_shader_parameter("table") as Texture2D).get_meta("numbers")
+			geo.pop_back()
+			for q in range(0, many[i].size(), 3):
+				var k: int = many[i][q] * 20
+				if _used.s + geo.size() >= MAX_SURFACES:
+					_full = true
+					return []
+				geo.append(_geometry(v, verts, x + many[i][q + 1], many[i][q + 2], wide, not cutout))
+				var f := (1 if wide else 0) | (16 if fmt & Mesh.ARRAY_FORMAT_TEX_UV else 0) | (8 if numbers[k + 16] > 0.0 else 0) \
+						| (2 if numbers[k + 14] > 0.5 and fmt & Mesh.ARRAY_FORMAT_COLOR else 0)
+				table.append_array(_surface(v, w, stride / 4,
+						RenderingServer.mesh_surface_get_format_offset(fmt, verts, Mesh.ARRAY_TEX_UV) / 4 if f & 16 else 0, x + many[i][q + 1], f,
+						_picture_at(mat, int(numbers[k + 8])), numbers[k + 6] if cutout else 0.0,
+						Color(numbers[k], numbers[k + 1], numbers[k + 2], numbers[k + 3]).linear_to_srgb(), Vector2(numbers[k + 12], numbers[k + 13])))
+			continue
 		var glow: Variant = mat.get_shader_parameter("glow")
 		if glow is Color and glow.r > 0.0:
 			flags |= 8
@@ -394,6 +411,28 @@ func _structure(geo: Array[RDAccelerationStructureGeometry], table: PackedByteAr
 	var blas := _rd.blas_create(geo, RenderingDevice.ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT)
 	_rd.blas_build(blas)
 	return [blas, first]
+
+
+## The same for a picture that lies at `place` (the table of materials, godot/FORMAT.md).
+func _picture_at(mat: ShaderMaterial, place: int) -> int:
+	if place < 0:
+		return 65535
+	if place >= 2000:
+		var own: Variant = mat.get_shader_parameter("albedo_tex")
+		return _picture(own) if own is Texture2D else 65535
+	var from: Texture2DArray = mat.get_shader_parameter("albedo_small" if place < 1000 else "albedo_big")
+	var key := [from, place]
+	if not _picture_of.has(key):
+		var layer := 65535
+		if _used.p < PICTURES:
+			layer = _used.p
+			_used.p += 1
+			var one := _rd.texture_create_shared_from_slice(RDTextureView.new(), RenderingServer.texture_get_rd_texture(from.get_rid(), true),
+					place % 1000, 0, from.get_mipmap_count() if from.has_mipmaps() else 1)
+			_copy_picture(one, layer, from.get_width())
+			_rd.free_rid(one)
+		_picture_of[key] = layer
+	return _picture_of[key]
 
 
 ## The layer that holds a small copy of `tex`.

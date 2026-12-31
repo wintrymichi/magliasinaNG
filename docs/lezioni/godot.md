@@ -563,6 +563,21 @@
 - In the cloud without `mesa-vulkan-drivers` Godot falls back to OpenGL without failing: black houses and no sky. Look for "Forward+" in the first lines.
 - Three `jump_test` at once with Vulkan in software need more than 15 GB with Magliaso and Airolo: one was killed for lack of memory. Two fit.
 
+### Roads like michi's target picture (31.12.2026)
+
+- The road was nearly white in the sun because of its material, not of the light: the picture of the asphalt has a mean of 0.24 linear, real asphalt
+  0.05-0.12. Agreed: this file's `TONES` own the carriageway (0.085), the pavements thread pavement 0.21, yards 0.165 and kerb 0.30, the graphics
+  thread corrects nothing for the road.
+- With the road dark, the light wear on it became brown clouds: every pale wear layer needs a tone of its own (blotch, age_old, variation, frayed).
+- Against the sun the asphalt stayed white at a flat angle: SPECULAR 0.2 instead of 0.4 for asphalt.
+- Chips in the paint are drawn as asphalt on the paint, not cut out: no discard, no second transparent layer, nothing to flicker. The threshold
+  softens as a pixel gets as wide as a chip (`marks_left`).
+- The picture of `mp_wear_edge` has no opacity in the Magliaso pack (3 pixels above 0 of 131,072), so 86,000 vertices were drawn for nothing. The
+  shader now draws that band itself; why the exporter loses the opacity is open.
+- Not told apart: an edge with a kerb and one without. The band lies on both; at a kerb it reads as dirt in the gutter, so it is kept narrow.
+- Nothing knows where wheels cross the paint: the wear goes by patches of the map.
+- `look.tscn` with two cameras 2 cm apart gives a cheap check for flicker (difference of the road's pixels, before and after).
+
 ## Grass and undergrowth (31.12.2026)
 
 - Cost at 2560x1440, Direct3D 12, RTX 4070, without -> with: Magliaso high 121 -> 114 fps, ultra 84 -> 78; Lugano high 120 -> 118, ultra 84 -> 82; in the middle of a dense wood
@@ -600,6 +615,13 @@
 - The green eggs in the planters are part of the packages' prop mesh. `world/pot_plants.gd` changes the mesh in place, so that all that goes by its path (solids, breaking) still works.
 - The tile of a place is not in the zone one thinks: (25, 16) is not in Lugano's pack alone, and a jump there waits for ever with the loading page. Test such a place with both zones.
 - A `--script` file must not name classes that use autoloads (`NearSolids`, `PotPlants`): it does not compile, and the running game then prints errors without end. Load them by path, and send the output to a file.
+- 2026-12-31, one surface for many materials (BUILDER 15): central Lugano (49 tiles) had 19,938 draws in the finest level and 28,120 surfaces, whose buffers take 5.97 GB
+  in the 64 KB steps of Direct3D 12 for 1.23 GB of data. With texture arrays: 9,121 draws, 15,726 surfaces, 3.83 GB. A surface may have one set of pictures of its
+  own beside the arrays: that alone saves nearly all that arrays for each zone would (counted: 15,400 surfaces against 14,400), so there are only arrays common to all.
+- A headless Godot has a dummy renderer: a `Texture2DArray` saved with `ResourceSaver` is empty (185 bytes) and loads with "img.is_null()". `texture_arrays.gd` writes
+  Godot's own `.ctexarray` by hand. In the project folder a `--textures-apart` build leaves grey arrays: the pictures come only from `pack_textures.gd`.
+- `Surfaces` cannot be used in the pack builder (it names the autoload `Graphics`): the kinds of surface are filled into the table by the game.
+- `compress()` picks BC1 or BC3 by looking at the picture: layers of one array need `compress_from_channels()`.
 
 ## The fighter (31.12.2026)
 - It is the car's own rigid body with other shapes and another step (`Car.wings`), not a second player object: map, origin, traffic, sounds of the place and damage signals follow

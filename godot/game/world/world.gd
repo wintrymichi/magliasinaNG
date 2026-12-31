@@ -779,13 +779,17 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	tint.resize(32)
 	rep.resize(32)
 	rough.resize(32)
+	var verge := PackedFloat32Array()
+	verge.resize(32)
 	var kinds := PackedInt32Array()
 	kinds.resize(32)
 	kinds.fill(-1)
 	for i in mini(m.layers.size(), 32):
 		var mat: ShaderMaterial = res[files.find(
 				index.path(zone, "materials/%s.res" % str(m.layers[i].material).validate_filename()))]
+		Surfaces.renew(mat, str(m.layers[i].material))
 		tint[i] = mat.get_shader_parameter("tint")
+		verge[i] = float(Surfaces.VERGES.get(str(m.layers[i].material), 0.0))
 		kinds[i] = Surfaces.kind_of(str(m.layers[i].material))
 		rough[i] = mat.get_shader_parameter("roughness_k")
 		# a whole number of repeats in a tile: no seam and no global coordinate
@@ -793,6 +797,10 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	# the other materials of the zone are the same objects that its houses and roads use: told here once, kept as long as the zone's look
 	var others: Array = []
 	for f in Surfaces.files(index.path(zone, "").trim_suffix("/")):
+		if res[files.find(f)] is ImageTexture:
+			Surfaces.fill(res[files.find(f)])
+			others.append(res[files.find(f)])
+			continue
 		var mat: ShaderMaterial = res[files.find(f)]
 		mat.set_shader_parameter("surface", Surfaces.kind_of(f.get_file().get_basename()))
 		Surfaces.renew(mat, f.get_file().get_basename())
@@ -801,7 +809,7 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	var arr := Texture2DArray.new()
 	arr.create_from_images((res[1] as TerrainLayers).images)
 	_shaders[zone] = {"albedo": arr, "layer_tint": tint,
-			"layer_repeat": rep, "layer_rough": rough, "layer_kind": kinds}
+			"layer_repeat": rep, "layer_rough": rough, "layer_kind": kinds, "layer_verge": verge}
 
 
 func _step_for(t: Vector2i) -> int:

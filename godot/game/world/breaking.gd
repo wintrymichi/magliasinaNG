@@ -402,7 +402,7 @@ static func _lean_mesh(mesh: Mesh, to: Vector3, angle: float, size: float) -> Ar
 			nr[k] = r * nr[k]
 		a[Mesh.ARRAY_VERTEX] = v
 		a[Mesh.ARRAY_NORMAL] = nr
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, MeshFile.flags(a))
 		out.surface_set_material(s, mesh.surface_get_material(s))
 	return out
 
