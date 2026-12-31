@@ -305,19 +305,28 @@ def plate(mesh, f, at, rear=False, off=.004):
     n[0] = 0
     n = unit(n)
     R = np.stack([[1.0, 0, 0], np.cross(n, [1.0, 0, 0]), n], 1)
-    c.slab("black", at + n * off, (w + .007, h + .007, .009), .003, R, mesh)
-    c.slab("plate", at + n * (off + .0072), (w, h, .003), .001, R, mesh)
+    # no big flat side behind the picture: when a blow bends the car, it would come through the finer picture
+    c.slab("black", at + n * off, (w + .007, h + .007, .009), .003, R, mesh, front=False)
     up = np.array([0, n[2] * n[2], -n[1] * n[2]])
     up = unit(up)
     right = np.cross(up, n)
     a, b = np.meshgrid(np.linspace(0, 1, 9), np.linspace(0, 1, 3))
     a, b = a.ravel(), b.ravel()
-    P = at + n * (off + .0105) + right * ((a - .5) * 2 * (w - .001))[:, None] + up * ((b - .5) * 2 * (h - .001))[:, None]
+    P = at + n * (off + .0105) + right * ((a - .5) * 2 * w)[:, None] + up * ((b - .5) * 2 * h)[:, None]
     uv = np.column_stack([(x0 + (x1 - x0) * a) / 2048, 1 - (y1 - (y1 - y0) * b) / 1024])
     i = np.array([r * 9 + q for r in range(2) for q in range(8)])
     T = np.concatenate([np.stack([i, i + 1, i + 9], 1), np.stack([i + 1, i + 10, i + 9], 1)])
     N = np.tile(n, (len(P), 1))
     mesh.add("plate", P, N, c.orient(P, N, T), uv)
+    # the frame's front: a band round the picture, on the same points
+    ring = [*range(9), 17, *range(26, 17, -1), 9]
+    out = P[ring] + right * (np.sign(a[ring] - .5) * np.isin(a[ring], (0, 1)) * .005)[:, None] \
+        + up * (np.sign(b[ring] - .5) * np.isin(b[ring], (0, 1)) * .005)[:, None] - n * .0015
+    k = len(ring)
+    i, j = np.arange(k), (np.arange(k) + 1) % k
+    P, N = np.concatenate([P[ring], out]), np.tile(n, (2 * k, 1))
+    T = np.concatenate([np.stack([i, j, i + k], 1), np.stack([j, j + k, i + k], 1)])
+    mesh.add("black", P, N, c.orient(P, N, T))
 
 
 def mirror(mesh, at, size=(.095, .062, .055), root=None, cap="paint", foot="gloss"):

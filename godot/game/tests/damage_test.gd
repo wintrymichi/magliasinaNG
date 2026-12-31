@@ -194,6 +194,7 @@ func _ready() -> void:
 	var other := damage.cage.at(Vector3(-0.75, 0.6, -2.0)).z
 	_ok("a pole makes a notch: deep there, less beside it", hit_side > other * 1.5 and hit_side > 0.2, [hit_side, other])
 	await _shot("pole", Vector3(3.8, 2.0, -5.8))
+	await _shot("pole_rear", Vector3(1.6, 1.4, 4.6))
 
 	await _go(Vector3(9.0, 0, 0))
 	_solid(post, Vector3(4.0, 2.5, 0.1))
