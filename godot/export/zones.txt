@@ -1,3 +1,6 @@
 # Zones godot_zones.yml exports and packs when this file is pushed: one a line, "far" for the coarse far view, "all" for the whole canton with "far",
 # "rest" for what is not on the release yet, "game" for only the Windows game.
-rest
+from: ticino-completo
+to: godot-ticino-14
+ti_1_0
+far
