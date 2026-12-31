@@ -25,6 +25,8 @@ files when a new mistake costs time (see "Documenting errors" below).
   makes the update files with which the launcher downloads only what changed (docs/lezioni/build_e_release.md).
 - main is the Malcantone only. Ticino and builder PRs go against `ticino` / `switzerland-builder`, never main:
   check a PR's base before merging (PR #113 was merged into main by mistake, see docs/lezioni/build_e_release.md).
+- Only `ticino` writes into the common zone drafts (beamng/ticino/draft_guard.sh). A build from another branch needs a draft of its own on the
+  first line of beamng/ticino/zones_release.txt; push a branch with old stamps in it with `[skip ci]` (docs/lezioni/ticino.md, 2026-12-31).
 - In-game tests that do not measure FPS: cap the frame rate at 30 fps. At the end restore the player's mod zip and
   temp cache and remove every test file from the user folder (docs/lezioni/test_nel_gioco_pc.md).
 - Do not use the laptop for load tests. Names of michi's PCs, user folders and similar personal details stay out of
