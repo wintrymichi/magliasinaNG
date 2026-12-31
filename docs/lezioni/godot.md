@@ -372,3 +372,10 @@
   frees what its audio thread may still read two frames later (see above). Menu and loading now run at 120 fps at most
   (`Settings.calm`), and volumes are set only when they change audibly (`Sound.loud`). A likely cause, not a proven one.
 - A car placed 5 cm above the ground hangs there as long as the menu holds it. At 0 cm it stands as it does after settling.
+- **One run of the bench proves nothing about the worst 1 %** (2026-12-31, lakeside of Lugano, `tests/bench.gd --slow`). The same build
+  gave 64 and 72 fps in two runs four minutes apart, and older ones 53 to 70. Two changes looked like a gain in single runs (at most
+  120 new nodes a frame; not sending unchanged instance shader numbers of the far view) and gave nothing when measured in turn with
+  and without them: 66.9 and 66.5 with, 64.3 and 72.1 without. Both were taken out. Measure A, B, A, B on a free PC.
+  - What is known: the slow frames come within 10 m after a tile border (50 m and 92 m of that road). The scripts take 1 to 13 ms of
+    them, the drawing on the main thread 10 to 29 ms, the graphics card its usual 8 ms. Frames with 120 new nodes were as slow as
+    frames with 570, so the number of nodes in a frame is not the cause. The cause inside the drawing is still open.

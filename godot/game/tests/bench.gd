@@ -4,6 +4,7 @@ extends Node
 ##       --spawn=magliaso --record=<path.json> [--seconds=70] [--speed=16]
 ##   then the measure:      godot --path godot/game --disable-vsync res://tests/bench.tscn -- --packages=<f> --spawn=magliaso \
 ##       --road=<path.json> [--size=2560x1440] [--speed=16] [--mute=1]
+##   --turn: the camera looks once round on the way (with a short road and --speed=1.2: a place, not a drive)
 ##   --where: means every 40 m; --slow: what happened in each frame over 13 ms
 ##   or a film:             godot ... --write-movie <a.avi> --fixed-fps 60 --resolution 1280x720 ... --road=<path.json> --film=20 --from=100
 ##   or pictures (--still: only the world follows the drive, the camera does not) every some metres:  ... --road=<path.json> --every=0.5 --count=80 --from=100 --out=<folder> --tag=x
@@ -12,8 +13,12 @@ extends Node
 ## The last node of the frame to be processed.
 class Tail extends Node:
 	var clock: Dictionary
+	var what := ""
 	func _process(_dt: float) -> void:
-		clock.done = Time.get_ticks_usec()
+		var now := Time.get_ticks_usec()
+		if now - clock.done > 1000 and what != "" and clock.done > clock.post:
+			clock.who = clock.get("who", "") + "%s %.1f, " % [what, (now - clock.done) / 1000.0]
+		clock.done = now
 
 
 var road: Array = []           # [tile x, tile y, x, y, z] every half metre
@@ -86,6 +91,13 @@ func _run() -> void:
 	tail.clock = clock
 	tail.process_priority = 1 << 20
 	add_child(tail)
+	if "--slow" in OS.get_cmdline_user_args():          # who takes the time: a clock behind each part of the game
+		for c in g.get_children():
+			var t := Tail.new()
+			t.clock = clock
+			t.what = c.name if not c.get_script() else (c.get_script() as Script).resource_path.get_file()
+			g.add_child(t)
+			g.move_child(t, c.get_index() + 1)
 	var had := 0
 	var mem := Vector2.ZERO
 	var pipes := 0
@@ -100,11 +112,12 @@ func _run() -> void:
 		gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
 		if "--slow" in OS.get_cmdline_user_args() and times[-1] > 13.0:
 			slow_ones.append("   parts of it: scripts %.1f, to the drawing %.1f, drawing %.1f, rest with physics %.1f ms" % [(clock.done - last_was) / 1000.0,
-					(clock.pre - clock.done) / 1000.0, (clock.post - clock.pre) / 1000.0, (now - clock.post) / 1000.0])
+					(clock.pre - clock.done) / 1000.0, (clock.post - clock.pre) / 1000.0, (now - clock.post) / 1000.0] + "; " + str(clock.get("who", "")))
 			slow_ones.append("BENCH slow at %.1f m: %.1f ms, GPU %.1f, draw %.1f + setup %.1f; new buffers %.1f MB, textures %.1f MB, nodes %d, pipelines %d; added %d %s, trees %s" % [seen, times[-1], gpu[-1],
 					RenderingServer.viewport_get_measured_render_time_cpu(vp), RenderingServer.get_frame_setup_time_cpu(),
 					(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) - mem.x) / 1e6, (Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) - mem.y) / 1e6,
 					int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)) - nodes, _pipelines() - pipes, g.world.stats.added - had, g.world.stats.worst_kind, g.world.trees._task])
+		clock.who = ""
 		had = g.world.stats.added
 		mem = Vector2(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED), Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED))
 		pipes = _pipelines()
@@ -163,6 +176,8 @@ func _put(g: Game, cam: Camera3D, at: float) -> void:
 	p = _point(at)
 	q = _point(at + 14.0)
 	cam.look_at_from_position(p + Vector3(0, 1.5, 0), q + Vector3(0, 1.4, 0))
+	if "--turn" in OS.get_cmdline_user_args():             # once round on the way: all that stands at this place
+		cam.rotate_y(TAU * at / maxf((road.size() - 60) * 0.5, 1.0))
 	g.world.focus = p
 
 
