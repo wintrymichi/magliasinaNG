@@ -26,7 +26,9 @@ def kind(group, shape):
     return next((v for k, v in KINDS if k in s), None)
 
 
-def measure(src, zone):
+def measure(src, zone, places=0):
+    """places: that many squares of 20 m with the most of it, as [m2, x, y, height] in the level's axes."""
+    spots = {}
     S = src.stream
     sq, step = S["square"], S["maxHeight"] / 65535
     under, whole, worst = collections.Counter(), collections.Counter(), collections.Counter()
@@ -65,14 +67,20 @@ def measure(src, zone):
                 d = np.where(hole, -1, h - c[m][:, 2])
                 under[k] += float(a[m][d > DEEP[k]].sum())
                 whole[k] += float(a[m].sum())
+                if places and k != "roofs":
+                    for (px, py, pz), w in zip(c[m][d > DEEP[k]], (a[m] * np.minimum(d, 1))[d > DEEP[k]]):
+                        q = spots.setdefault((k, int(px // 20), int(py // 20)), [0, px, py, pz])
+                        q[0] += w
                 if k != "roofs":
                     worst[k + " over 30 cm"] += float(a[m][d > 0.3].sum())
-    return {**{k: round(v) for k, v in under.items()}, **{k: round(v) for k, v in worst.items()}, "of": {k: round(v) for k, v in whole.items()}}
+    worse = sorted(([k, *(round(float(x), 1) for x in v)] for (k, _, _), v in spots.items()), key=lambda r: -r[1])[:places]
+    return {**({"places": worse} if places else {}), **{k: round(v) for k, v in under.items()}, **{k: round(v) for k, v in worst.items()}, "of": {k: round(v) for k, v in whole.items()}}
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--src", action="append", required=True)
     ap.add_argument("--zone", required=True)
+    ap.add_argument("--places", type=int, default=0, help="the worst places too, this many")
     a = ap.parse_args()
-    print(json.dumps({a.zone: measure(export_zone.Source(a.src), a.zone)}))
+    print(json.dumps({a.zone: measure(export_zone.Source(a.src), a.zone, a.places)}))
