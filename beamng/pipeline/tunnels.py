@@ -129,6 +129,7 @@ LID_HIGH = 2.5          # m over the shell's top up to which its missing strip i
 LID_SLOPE = 0.45        # m the mesh of a road may lie off the height of its line (crossfall)
 TRACK_DEEP, TRACK_WIDE = 0.6, 5.0        # m: rail, sleeper and ballast, the ground of a track lies under them (roads_over)
 LOW_CROWN = 2.6         # m of clear height a short road tunnel keeps under a road or a track (under_roads)
+LOW_RAIL = {"Schmalspur": 4.3, "Normalspur": 5.4}   # m of clear height a railway tube keeps under a road over it (Lugano station, 2026-12-30)
 LOW_LENGTH = 250.0      # m, no longer than this
 LOW_FLAT = 4.2          # m: under this its ceiling is flat
 ROAD_OVER = 0.12        # m the mound and the shell of a tube stay under a road that crosses it (Biaschina, 2026-12-25)
@@ -146,9 +147,11 @@ def lines():
         p = os.path.join(DATA, "tlm", layer + ".json")
         if os.path.exists(p):
             feats = json.load(open(p))["features"]
+            if key == "roads" and ZONE:
+                import network
+                network.portal_spikes(feats)
             src[key] = [f for f in feats if f["props"].get("KUNSTBAUTE") in KINDS | ({UNDER} if key == "roads" else set())]
             if key == "roads" and ZONE:                     # the plain roads that run under an embankment
-                import network
                 for f in feats:
                     for part in f["parts"] if (f["props"].get("KUNSTBAUTE") or "Keine") == "Keine" else ():
                         if len(part) > 1:
@@ -853,6 +856,11 @@ class Tube:
         if not over.any():
             return
         room = g - self.shell - 0.3
+        # the first station behind a portal, on the slope of the terrain model there, where the next one has all the room there is:
+        # the headwall holds that. The floor went down 0.5 m for it 6 m behind the portal, and up again (Lugano station, 2026-12-30)
+        for a, b in ((1, 2), (-2, -3)) if ZONE and len(g) > 6 else ():
+            if over[a] and room[a] < BOX_CROWN[1] <= room[b]:
+                over[a] = False
         self.set_crown(np.clip(np.percentile(room[over], 20), *BOX_CROWN))
         ends = np.minimum(self.s, self.s[-1] - self.s)
         tries = [(self.crown, BOX_SINK), (self.crown, BOX_SINK_MAX)]     # a dip: the deepest the grade allows, no more than is missing
@@ -876,20 +884,22 @@ class Tube:
         self.floor = self.P[:, 2] - self.rail_drop
 
     def under_roads(self, over, ter):
-        """The vault under what crosses it, `over` (roads_over): a railway tube up to LID_LOW lower (the contact wire keeps its
-        room), a road tunnel as low as LOW_CROWN. A short road tunnel also fits under the ground there: the ways to the garages of
+        """The vault under what crosses it, `over` (roads_over): a railway tube as low as LOW_RAIL (it went only LID_LOW
+        lower and left a road it could not pass under alone: the tube of the Ponte Tresa line stood 0.45 m out of the street at the
+        station of Lugano and threw a car over the wall, ti_1_0, 6056, 1326, supervince07, 2026-12-30), a road tunnel as low as LOW_CROWN. A short road tunnel also fits under the ground there: the ways to the garages of
         Castagnola and the underpasses of the station of Chiasso, which swissTLM3D calls tunnels, stood 1-2 m out of the ground,
         and the mound over them buried streets and tracks (2026-12-25)."""
         if self.box or getattr(self, "way", False):
             return
         want, road = self.crown, self.kind == "road"
+        rail = min(LOW_RAIL.get(self.props.get("OBJEKTART"), 5.4), self.crown)
         if len(over):
             s, n, i = self.local(over[:, :2])
             room = over[:, 2] - self.floor[i] - self.shell - ROAD_OVER
             mouth = PORTAL_OUT + HEAD + over[:, 3] / 2      # the headwall too stands under the road that passes over the portal
-            k = (np.abs(n) < over[:, 3] / 2 + 1.0) & (s >= self.s[0] - mouth) & (s <= self.s[-1] + mouth) & (room > (LOW_CROWN if road else self.crown) - LID_LOW)
+            k = (np.abs(n) < over[:, 3] / 2 + 1.0) & (s >= self.s[0] - mouth) & (s <= self.s[-1] + mouth) & (room > (LOW_CROWN if road else rail) - LID_LOW)
             if k.any():
-                least = self.crown - LID_LOW if not road else LOW_CROWN if self.length <= LOW_LENGTH else ROAD_CLEARANCE
+                least = rail if not road else LOW_CROWN if self.length <= LOW_LENGTH else ROAD_CLEARANCE
                 want = min(want, max(float(room[k].min()), least))
         mid = (self.s > 8.0) & (self.s < self.s[-1] - 8.0)
         if road and self.length <= LOW_LENGTH and not self.gallery.any() and mid.any():
