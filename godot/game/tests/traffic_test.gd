@@ -1,6 +1,6 @@
 extends Node
 ## The traffic in the game with the map: how it stands on the roads, what a hit does, pictures.
-##   godot --headless --fixed-fps 60 --path godot/game res://tests/traffic_test.tscn -- --traffic=1 --packages=<f> --at=<x,y in BeamNG metres> [--yaw=deg]
+##   godot --headless --fixed-fps 60 --path godot/game res://tests/traffic_test.tscn -- --packages=<f> [--at=<x,y in BeamNG metres>: the customs at Ponte Tresa] [--yaw=deg]
 ##       [--seconds=20] [--hit=1]
 ## With xvfb-run and --out=<folder> pictures: [--hour=17.5] [--up=metres above the road] [--side=metres to the right] [--size=960x540] [--near=metres of map] [--views=0: only the one of the hit]
 
@@ -22,9 +22,10 @@ func _run() -> void:
 	g.testing = true
 	Driving._cfg.set_value("driving", "traffic", int(Game.option("amount", "3")))
 	add_child(g)
+	g.traffic.on = true                               # other tests drive on an empty road (Game._ready)
 	g.daylight.hour = float(Game.option("hour", "17.5"))
 	await g.ready_to_drive
-	var at := Game.option("at", "-2350,-1650").split(",")
+	var at := Game.option("at", "-690,-2700").split(",")
 	var x := float(at[0]) + 7230.0
 	var y := float(at[1]) + 4731.0
 	var tile := Vector2i(floori(x / 384.0), floori(y / 384.0))
