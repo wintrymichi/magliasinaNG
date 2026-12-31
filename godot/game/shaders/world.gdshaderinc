@@ -173,11 +173,13 @@ void fragment() {
 	if (opening) {
 		float pane = 1.0 - smoothstep(0.08, 0.12, relief.b);
 		vec2 t = (relief.rg * 2.0 - 1.0) * 0.45;        // the corners' shade is in the colour; more, and slats and sills turn blue with the sky
+		t.y = min(t.y, 0.10);
 		// old panes are not quite flat: the sky in them bends
 		t = mix(t, 0.012 * vec2(cloud_at(place.xz + place.yy, 1.5, vec2(0.002), vec2(0.002)), cloud_at(place.yx, 1.5, vec2(0.002), vec2(0.002))), pane);
 		NORMAL = normalize(TANGENT * t.x + BINORMAL * t.y + NORMAL * sqrt(max(0.0, 1.0 - dot(t, t))));
 		SPECULAR = mix(0.4, 1.0, pane);
 		ROUGHNESS = mix(ROUGHNESS, 0.04, pane);
+		ALBEDO *= 1.0 - 0.35 * pane;                        // by day a room is darker than the street
 	}
 #endif
 #ifndef BLEND
