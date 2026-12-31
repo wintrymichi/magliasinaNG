@@ -74,6 +74,7 @@ STEPS = {
     "zebra_photo": step(False, after=["markings", "road_seams", "road_humps", "pavements", "edge_bites"]),
     "dirt_roads": step(False, after=["*", "road_seams", "road_humps", "edge_bites", "one_ground", "verge_grass", "perf_stream"]),
     "straight_lines": step(False, after=["markings", "road_seams", "road_humps", "pavements", "edge_bites", "zebra_photo"]),
+    "lines_orto": step(False, after=["markings", "stop_paint", "road_seams", "road_humps", "pavements", "edge_bites", "zebra_photo", "straight_lines"]),
     "steep_skin": step(False),
     "steep_yards": step(False, after=["steep_skin"]),
     "skin_grass": step(False, after=["steep_skin"]),
@@ -274,7 +275,8 @@ STEPS = {
     "one_tree": step(True, after=["*", "far_trees", "perf_race"]),
     "trees_off_houses": step(True, after=["*", "perf_race", "citta", "under_decks", "one_tree"]),
     "entrance_signs": step(True, after=["*", "perf_race", "citta"]),
-    "zone_names": step(True, after=["*", "perf_race", "citta", "entrance_signs"]),
+    "shared_edits": step(True, after=["*", "perf_race", "citta", "mouth_ramps", "one_tree", "trees_off_houses", "entrance_signs", "dirt_roads"]),
+    "zone_names": step(True, after=["*", "perf_race", "citta", "entrance_signs", "shared_edits"]),
     "textures_dds": step(True, after=["*", "perf_race", "perf_atlas", "one_tree", "trees_off_houses", "entrance_signs", "dirt_roads", "zone_names"]),
 }
 

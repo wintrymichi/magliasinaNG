@@ -65,7 +65,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   (found by the test, not by eye). Ask `name in files`.
 - Triangles of a mesh kept by the distance of their MIDDLE lose the long ones beside the point: use the corners too.
 
-## Traffic as BeamNG.Earth does it (2026-12-30; not tried in the game yet)
+## Traffic as BeamNG.Earth does it (2026-12-30; first nightly the same day)
 
 What: `ticino/traffic_cells.py` (build: `ai/cells/`), `ticino/traffic.lua` (the road map of the ground round the car),
 `magliaso/traffico.lua` (the cars, both maps). Studied in BeamNG.Earth 1.11.6 (MIT): docs/TRAFFIC_IMPROVEMENTS.md,
@@ -90,6 +90,17 @@ navgraph.lua, speeding.lua, overtake.lua.
   bridge was not found.
 - An AI car keeps the junction it drives to and reads its signals without a check: give the new signals with the old entries
   added (`lights.setSignalsLua`), or it stops with "attempt to index a nil value" (Earth's finding).
+- First look in the game (michi, 30.12, Lugano, automatic number): "nel traffico non ci sono praticamente macchine". Wrong
+  assumption: that the game's automatic number was enough. It is `trafficAmount` of the settings (set by the game to at
+  most 7) or, at 0, the cores, at most 10, for the whole ground round the player. Ours (`traffico.lua` setupAuto, both maps): 2 a
+  core, 12 to 20, less with little memory; the ones over the game's number are its light models (`Type` proptraffic), they
+  come back nearer (`spawnValue` 2), and under 40 fps they go one at a time, out of sight. A number the player chose, a
+  mission's, the career's and a BeamMP session's stay. Not measured in the game: what the extra cars cost.
+- `gameplay_traffic.toggle` (the key) calls its file's own setupTraffic: wrapping `gameplay_traffic.setupTraffic` alone
+  misses it, freeroam, the radial menu and ticino/traffic.lua go through the wrapped one.
+- `setActiveAmount(n)` puts to sleep the first cars of its list, in front of the player too: put one out of sight to sleep
+  (`setActive(0)`), then lower the number. A car that wakes is where it fell asleep: put it back on a road at once.
+- The frame rate limit is `fpsLimitEnabled` / `fpsLimit`: at a limit of 30 a check for "slow game" must not fire.
 - Not taken from Earth: the amount of traffic by population (off there too), far head lights at night (possible next).
 
 ## Parking

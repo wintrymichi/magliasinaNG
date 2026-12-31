@@ -10,4 +10,4 @@ tools=ticino-all-cdae
 level=copy
 # another text for the release than publish_notes.md
 notes=publish_notes_test.md
-stamp=2026-12-30 17:12 AI traffic and multiplayer
+stamp=2026-12-30 18:52 more traffic cars

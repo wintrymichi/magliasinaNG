@@ -199,3 +199,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   places; a steering that cuts corners left the line by 8 m in the car park of the Palazzo dei Congressi; nodes joined by distance (2.5 m) made
   a zigzag over a traffic island at (6146, 892). Build routes from the roads' own links and log position and damage every 0.2 s: the point of the
   first damage and its distance from the line tell the map's fault from the script's.
+
+## The edits made in Godot (beamng/verifica/sync_godot, 2026-12-30)
+
+- First try stopped before the game started: `Get-ChildItem -Recurse` does not look inside a junction, and `mods\ticino_zones` is
+  one when the zones are on another disk ("found 0 times"). List the folders of mods and look into each.
+- All 91 Ticino mods were off in db.json. Ask for the yes to switch mods on for the test in the same question as "is the PC free".
