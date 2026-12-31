@@ -125,7 +125,7 @@ def meadow(level, seed=3):
             for j in range(3):
                 blade(o, r, foot[k], rank[k], s, 0.32 * tall, 0.024, 0.9, way + 2.1 * j, 2 if level == 0 else 1)
         else:
-            blade(o, r, foot[k], rank[k], s, tall, r.uniform(0.010, 0.018), lean, way, [2, 2, 1][level])
+            blade(o, r, foot[k], rank[k], s, tall, r.uniform(0.010, 0.018), lean, way, [2, 1, 1][level])
     return o
 
 

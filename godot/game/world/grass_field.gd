@@ -14,7 +14,7 @@ const STEP := 3.0                      ## m the camera moves before the lists ar
 const MARGIN := 6.0                    ## m that the lists reach over a level's span: half a patch's diagonal and the step
 const CELLS_AT_ONCE := 4               ## new masks before what is there is shown
 ## The player's choices (Graphics "grass"): share of the blades, m where the levels change, m where it ends
-const CHOICES := [[0.0, 0.0, 0.0, 0.0], [0.5, 8.0, 18.0, 32.0], [0.7, 11.0, 28.0, 50.0], [1.0, 14.0, 38.0, 75.0], [1.0, 20.0, 52.0, 105.0]]
+const CHOICES := [[0.0, 0.0, 0.0, 0.0], [0.5, 8.0, 18.0, 32.0], [0.7, 11.0, 28.0, 50.0], [1.0, 14.0, 38.0, 75.0], [1.0, 16.0, 42.0, 95.0]]
 ## What grows on a layer, by the beginning of its name: height in metres, share of the blades. The first that fits.
 const MEADOW := [["GardenGrassVerge", 0.17, 0.95], ["GardenGrass", 0.12, 1.0], ["GrassVerge", 0.42, 0.95], ["Grass", 0.42, 1.0], ["Moss", 0.12, 0.8],
 		["ForestFloorVerge", 0.26, 0.5], ["ForestFloor2Verge", 0.26, 0.5], ["BankWood", 0.24, 0.3], ["Bank", 0.26, 0.55]]
