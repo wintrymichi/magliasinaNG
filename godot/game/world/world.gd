@@ -326,10 +326,10 @@ func _start(j: Dictionary) -> void:
 ## broke the exported game's memory (0xc0000374).
 func _exit_tree() -> void:
 	if _tiles_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_tiles_task)
+		Pool.wait(_tiles_task)
 		_tiles_task = -1
 	for t: int in _works:
-		WorkerThreadPool.wait_for_task_completion(t)
+		Pool.wait(t)
 	_works.clear()
 	for j: Dictionary in _reading:
 		for f: String in j.files:
@@ -356,7 +356,7 @@ func _start_jobs() -> void:
 		_start(index.far.next() if far else _queue.pop_front())
 	for t: int in _works.duplicate():
 		if WorkerThreadPool.is_task_completed(t):
-			WorkerThreadPool.wait_for_task_completion(t)
+			Pool.wait(t)
 			_works.erase(t)
 	for j: Dictionary in _reading.duplicate():
 		if Array(j.files).any(func(f: String) -> bool:

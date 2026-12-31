@@ -11,6 +11,8 @@ const OPTIONS := {
 	"intro": ["Video all'avvio", ["No", "Sì"], 1],
 }
 const FPS := [0, 30, 60, 120, 144]
+const CALM_FPS := 120
+var _calm := true
 
 var last_place := ""
 var _cfg := ConfigFile.new()
@@ -75,7 +77,15 @@ func _apply(key: String) -> void:
 		"vsync":
 			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if v == 1 else DisplayServer.VSYNC_DISABLED)
 		"fps":
-			Engine.max_fps = FPS[v]
+			calm(_calm)
+
+
+## In the menu and while loading, where next to nothing is drawn, frames of a fraction of a millisecond do no good: the audio
+## thread needs what the last two frames have freed (see Sound.loud), and the card runs hot.
+func calm(on: bool) -> void:
+	_calm = on
+	var most: int = FPS[get_option("fps")]
+	Engine.max_fps = most if not on else CALM_FPS if most == 0 else mini(most, CALM_FPS)
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
