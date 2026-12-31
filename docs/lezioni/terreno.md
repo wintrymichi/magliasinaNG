@@ -139,6 +139,10 @@ vertices more than 1 m over all round them 444 -> 104. 274 s on that zone with 3
 - First on other kinds of zones: the vertices of a rock face stand out by metres and are no spikes (Val Bavona lost up to 40 m of rock: `CLIFF`); a wall's
   foot must keep the ground it stood on (`feet_back`: 900 m of new gaps without it); a track on a bridge or a wall has no `mp_ballast`, its floor is
   `mp_rail_deck` (Giornico, -1933, 48012, stayed under the grass).
+- `level_mounds` dug out terraced gardens on the slopes over Locarno (-5513, 20618; 118 "heaps") and left the feet of pillars standing as spikes 5 m high. The one
+  true heap (Lugano, 8139, 5440) buries 740 m2 of roof with hardly a wall round it: now 150 m2 at least and walls at less than 10 % of the ground round it.
+  The measure found it (`worse: spikes`), then a picture. A rule made for one place needs a run on zones of another kind before it is handed over.
+- The last pass of a chain of corrections leaves single corners up: `spikes` runs once more at the end.
 - Teeth of ground before the tall walls of the railway were the plainest fault of the valleys (Giornico, -1910, 48057): the same rule as in Lugano took them away.
 - Still wrong: a patch of rock where the paving of the square before the cathedral of Lugano has a hole (6142, 1568); a small house that stands on a
   track (Giornico, -1874, 47934).
