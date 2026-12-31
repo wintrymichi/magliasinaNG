@@ -225,3 +225,17 @@ def test_report_without_a_hand_made_step(tmp_path, monkeypatch):
     monkeypatch.setattr(sb, "fit_meshes", lambda root: None)
     sb.main([str(tmp_path), "--steps", "entrance_signs", "--report", str(tmp_path / "swap.json")])
     assert (tmp_path / "swap.json").read_text().count("entrance_signs") == 1
+
+
+def test_new_houses_once(tmp_path, monkeypatch):
+    """house_looks changes the houses a second time on a level that has it: the swap stops there."""
+    import house_looks as hl
+    monkeypatch.setattr(sb, "ZONE", "ti_9_9")
+    os.makedirs(os.path.join(tmp_path, "levels", sb.LEVEL_NAME, *hl.D.split("/")))
+    with pytest.raises(sb.SwapError):
+        sb.house_looks(str(tmp_path))
+
+
+def test_all_lines_are_whole():
+    rows = read_list.read(open(os.path.join(HERE, "..", "..", "swap", "all_lines.txt"), encoding="utf-8").read())
+    assert all(("house_looks" in r["steps"].split()) == (r["name"] != "malcantone") for r in rows)

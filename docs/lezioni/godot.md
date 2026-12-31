@@ -18,6 +18,24 @@
 - Mesh names once held the `+` of the shape names; `shared/assets/check.py` refuses it, so `mesh_id` drops it.
 - A package of one tile (Airolo) shows windows without their house at its edge. Likely cause, not proved: the walls belong to a neighbour tile.
 - The level's asphalt has a mean of about sRGB 150 on purpose: a road that looks white means the light of the scene is too strong.
+- A zone is exactly 20 x 20 tiles and no tile, ID or collision cell is in two zones. The last row and column of its terrain are the neighbours'
+  first ones: without their blocks (`fetch_zone.py`) the edge repeats itself and the joint is not exact.
+- Drawing the pictures one after another took most of the time of a zone; several workers at the end brought ti_0_0 (400 tiles) to 2.5 minutes.
+- Every overlay of a road needs a `decal_order` of its own: with one number for all, the order they blend in changes from frame to frame and the
+  road flickers. Glass and water are see-through too, but must stay 0.
+- A release also holds `<zip>.<size>.mngpatch` files: look for names that end in `.zip`, not only for the start of the name.
+- The project folder refuses files over about 500 MB ("File too large"): split them.
+- The `.pck` of ti_1_0 (Lugano) is 2.12 GB, just under the 2 GiB GitHub takes for one release file.
+- Rounding the floats of the meshes (`tdm.STEPS`) made the `.pck` of ti_0_0 only 2 % smaller (1.34 to 1.31 GB).
+- `shared/assets/make.py` draws with the pipeline's modules and so needs `pyproj` too: the first run of the GitHub job stopped there.
+- The first run over the whole canton found two errors in zones at the end of the map: the corner a tile shares with three others got another
+  height in each when the zone beyond was missing (`Source.terrain`), and `check_package.py` could not take a zone without collision.
+- `check_package.py` stopped seven mountain zones (2 to 3 % of the collision corners not on anything drawn). Almost all were the foot of the vertical
+  sides, 0.5 m high, that roads have in the collision only: they are recognised now, and 99.9 % of the corners lie on what is drawn.
+- Beyond the end of the map there are ground blocks in no zone's core, each in the zip of one zone only. Its neighbours did not see them: 19 of 5016
+  tiles differed across a joint in their last row, 1.5 m at the outer end of the map. `fetch_zone.py` asks every zone beside such a block now;
+  the packages of 30.12.2026 still have the old rows.
+- `ti_0_0`, `ti_0_m1`, `ti_m1_0` and `ti_1_0` are to be exported again when their rebuilt sources are ready.
 
 ## Licences and free assets (`shared/asset_map.json`, `shared/assets/`)
 
@@ -31,6 +49,9 @@
 - The trees of Poly Haven have 300 thousand to 17 million triangles: no use for a forest of a hundred thousand. We draw ours and take their bark.
 - Leaf cards on one two-sided material went black at the edge of the crown: the engine turns the normal of a back face round. Two cards
   back to back with the same normals, culling on (`Part.card(both=True)`). Grass cards showed a line above the blades: the texture repeats, keep v off 0.
+- The base (`ticino_base_1.zip`) holds every material and texture of all 87 zones: one pass over it clears the whole canton (6,417 materials,
+  149 with a file of the game, 4,938 textures of ours). The game's shapes are only in the tile files: read those out of the zone zips with range requests,
+  without downloading 30 GB.
 - A texture of a new zone is not cleared until its writer has been looked at: add its family to "textures" by hand. The test
   `test_writers_of_cleared_textures_read_no_new_picture` fails when a checked writer starts to open pictures.
 
@@ -501,3 +522,13 @@
 - Count pipelines with `Performance.PIPELINE_COMPILATIONS_*`, also `_SPECIALIZATION`: the slow frames log had left that one out.
 - Direct3D 12 aligns every buffer to 64 KB, and Godot makes one per vertex, attribute and index part of each surface: at Lugano 168,000 buffers, 2.4 GB of data that would
   take 11.3 GB (calculated from the meshes, the PC must confirm). Many small meshes are dear there, on Vulkan they are not.
+
+## Export of the rebuilt zones (31.12.2026)
+- A slice cut lost the second uv of the shapes (`cdae_cut.py`): the house marks of `house_looks` were gone at every tile border. Found by comparing the
+  packages, not by a check: a cut has to give back every column it got.
+- 2026-12-31: a workflow of its own for the rebuilt zones (`godot_rebuild.yml`, second drafts of zones and slices) was written and taken out again the same
+  night: michi wants no double versions. The houses go through `swap_buildings.yml`, the ground through `ticino_all.yml`, the export reads what those leave.
+- The asset numbers of `ticino-zones-swap` change with every swap: a list noted before a run gives 404 after it. Ask `region_plan.py --assets ZONE` right before a download.
+- A folder with only one zone whose spawn points are all placeholders (`_mid`, `_pura`, `_magliaso`: ti_1_7) never starts: `zone_index.gd` hides those names, and
+  the game waits for ever. For a test picture add a zone with a named spawn, or take the filter out for the run.
+- `buried.py` counts road under road too. Where it still shows something after `clean_ground`, look before calling it ground.

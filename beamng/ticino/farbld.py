@@ -64,13 +64,17 @@ TEX_MEAN = {
     "bld_plaster": (227.3, 226.1, 223.9), "bld_stone": (109.9, 106.7, 96.4), "bld_ashlar": (156.1, 152.6, 143.4),
     "bld_landmark": (132.2, 127.0, 118.4), "bld_landmark_lit": (132.2, 127.0, 118.4),
     "bld_brick": (204.0, 198.0, 192.0), "bld_panel": (234.0, 234.0, 234.0),      # citta.py
+    # house_looks.py: the textures of house_photos.py, made with the means of those above (but the stone)
+    "bld_plaster_fine": (227.3, 226.1, 223.9), "bld_plaster_trowel": (227.3, 226.1, 223.9), "bld_plaster_old": (227.3, 226.1, 223.9),
+    "bld_stone_dry": (124.0, 121.0, 114.0), "bld_roof_coppi_f": (156.5, 146.6, 138.6), "bld_roof_tegole_f": (187.0, 175.7, 167.1),
+    "bld_roof_piode_f": (179.7, 172.4, 161.3),
 }
 TEX_FILE = {"bld_roof_coppi": "t_roof_coppi_b", "bld_roof_tegole": "t_roof_tegole_b",
             "bld_roof_piode": "t_roof_piode_b", "bld_roof_flat": "t_roof_flat_b", "bld_roof_metal": "t_roof_metal_b",
             "bld_plaster": "t_bld_plaster_b", "bld_stone": "t_bld_stone_b", "bld_ashlar": "t_bld_ashlar_b",
             "bld_landmark": "t_bld_landmark_b", "bld_landmark_lit": "t_bld_landmark_b"}
 ROOF = re.compile(r"^bld_roof_")
-WALL = re.compile(r"^bld_(plaster|stone|ashlar|landmark|landmark_lit|brick|panel)$")
+WALL = re.compile(r"^bld_(plaster|plaster_fine|plaster_trowel|plaster_old|stone|stone_dry|ashlar|landmark|landmark_lit|brick|panel)$")
 WALL_DEFAULT = (0.82, 0.80, 0.76)
 # a far tile's shape: kept under the engine's 16-bit vertex indices
 VERTS_MAX = 65000

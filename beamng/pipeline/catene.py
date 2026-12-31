@@ -177,7 +177,7 @@ def catene_step(root, report=None):
     import stazioni_ticino
     own = shapely.unary_union(stazioni_ticino.areas()           # the stations, the restaurant and the shopping centres by hand carry their own signs
                               + [luoghi.outline(p).buffer(2) for p in luoghi.places("mcd_locarno")]
-                              + [luoghi.outline(p) for kind in ("lugano_sud", "aree_a2", "serfontana", "muralto") for p in luoghi.places(kind)])
+                              + [luoghi.outline(p) for kind in ("lugano_sud", "aree_a2", "serfontana", "muralto", "via_zurigo") for p in luoghi.places(kind)])
     stores = [p for p in places if p.brand in CHAINS and not own.contains(shapely.Point(*p.p))]
     if os.environ.get("CATENE_ONLY"):
         stores = [p for p in stores if p.id in os.environ["CATENE_ONLY"].split(",")]
