@@ -22,6 +22,7 @@ var solids: NearSolids
 var rubble: Rubble
 var rails: Rails
 var breaking: Breaking
+var sound: CarSound
 var on := true:
 	set(v):
 		on = v
@@ -32,6 +33,7 @@ var stats := {"walls": 0, "worst_ms": 0.0, "step_ms": 0.0}
 var _holders := {}                      # node of a tile -> Array[MeshCut.Holder]
 var _rooms: Array[Dictionary] = []      # {tile, at, side, n, half, holders}
 var _wait := 0.0
+var _rest := false                      # nothing near to prepare
 var _tasks := {}                        # MeshCut.Holder -> task that reads it
 var _urgent := {}                       # holders that wait for a hole, however far they are
 var _later: Array[Callable] = []        # the rest of a blow, a little every frame
@@ -63,6 +65,7 @@ func _physics_process(dt: float) -> void:
 	if _wait <= 0.0:
 		_wait = WATCH_S
 		_watch()
+		_rest = false
 	t.append(Time.get_ticks_usec())
 	_prepare()
 	t.append(Time.get_ticks_usec())
@@ -110,6 +113,13 @@ func strike(at: Vector3, n: Vector3, energy: float, kg: float, what: String) -> 
 	bend_car(at - wide, at + wide, n * j / car.mass)
 	broke.emit(what, at, j / car.mass)
 	return true
+
+
+## A blow away from the car, such as a tree that lands.
+func sound_at(what: String, at: Vector3, volume: float) -> void:
+	var far := at.distance_to(car.global_position)
+	if sound and far < 60.0:
+		sound.shot("hit_%s_%d" % [what, randi() % maxi(Sound.count("hit_" + what), 1)], car.global_transform.affine_inverse() * at, volume, 0.75)
 
 
 ## The car's own damage (car_damage.gd): the ends of what it met and its change of speed there, all in the scene.
@@ -215,7 +225,7 @@ func _prepare() -> void:
 			_tasks.erase(h)
 			_urgent.erase(h)
 			_again(h)
-	if _tasks.size() >= TASKS:
+	if _tasks.size() >= TASKS or _rest and _urgent.is_empty():
 		return
 	var p := car.global_position + car.linear_velocity * 1.0
 	var best := NEAR_M * NEAR_M
@@ -241,6 +251,7 @@ func _prepare() -> void:
 			if d < best:
 				best = d
 				next = h
+	_rest = next == null and boxes >= 0      # all is there: look again when the car has moved on
 	if next:
 		next.read()
 		_tasks[next] = WorkerThreadPool.add_task(next.index)

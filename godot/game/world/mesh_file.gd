@@ -210,6 +210,12 @@ func _surface(s: Dictionary) -> Array:
 		a[Mesh.ARRAY_TANGENT] = tg
 	var ab: PackedByteArray = s.get("attribute_data", PackedByteArray())
 	var wide := (4 if format & Mesh.ARRAY_FORMAT_COLOR else 0) + (8 if format & Mesh.ARRAY_FORMAT_TEX_UV else 0) + (8 if format & Mesh.ARRAY_FORMAT_TEX_UV2 else 0)
+	var own := format & Mesh.ARRAY_FORMAT_CUSTOM0 != 0
+	if own:
+		if format >> Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT & 7 != Mesh.ARRAY_CUSTOM_RGBA_FLOAT:
+			push_error("MeshFile: custom data of another type")
+			return []
+		wide += 16
 	var p := 0
 	if format & Mesh.ARRAY_FORMAT_COLOR:
 		var c := PackedColorArray()
@@ -226,6 +232,13 @@ func _surface(s: Dictionary) -> Array:
 				uv[i] = Vector2(ab.decode_float(i * wide + p), ab.decode_float(i * wide + p + 4))
 			a[k[1]] = uv
 			p += 8
+	if own:
+		var cu := PackedFloat32Array()
+		cu.resize(n * 4)
+		for i in n:
+			for k in 4:
+				cu[i * 4 + k] = ab.decode_float(i * wide + p + k * 4)
+		a[Mesh.ARRAY_CUSTOM0] = cu
 	var ix := PackedInt32Array()
 	if s.has("index_count"):
 		var ib: PackedByteArray = s.index_data

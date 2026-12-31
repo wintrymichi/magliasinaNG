@@ -3,7 +3,7 @@ extends Node
 ##   godot --fixed-fps 60 --path godot/game res://tests/destruction_test.tscn -- --packages=<f> --spawn=magliaso_paese \
 ##       --what=house [--kmh=60] [--nth=0] [--angle=0] [--out=<folder>] [--mute=1]
 ## --what: house, inner (on through the house), rail, tree, light, electric, sign, hedge, or a part of a mesh's name.
-## --film=1 saves every second frame. --real=1 without --fixed-fps measures frame times.
+## --room=20: only where that many metres behind it are free. --film=1 saves every second frame. --real=1 without --fixed-fps measures frame times.
 
 var g: Game
 var fails := 0
@@ -117,6 +117,11 @@ func _find(what: String, nth: int) -> Dictionary:
 			var eye: Vector3 = p - dir * float(Game.option("back", "7")) + back
 			eye.y = down.position.y + float(Game.option("up", "2.6"))
 			ok = ok and _ray(eye, Vector3(p.x, eye.y - 1.0, p.z) - dir * 0.6).is_empty()        # the picture sees the place
+			ok = ok and _ray(Vector3(p.x, eye.y - 1.0, p.z) - dir * 1.2, eye).is_empty()
+			var room := float(Game.option("room", "0"))
+			for x: float in [-0.5, 0.0, 0.5] if room > 0.0 else []:
+				var o := Vector3(p.x, down.position.y + 1.6, p.z) + dir * 1.2
+				ok = ok and _ray(o, o + dir.rotated(Vector3.UP, x) * room).is_empty()
 			if not ok:
 				continue
 			nth -= 1
@@ -163,13 +168,19 @@ func _run(s: Dictionary, what: String) -> void:
 	for i in 6:
 		await get_tree().process_frame
 	await _shot("0_before")
-	var times: Array[float] = []
+	var real := Game.option("real") != ""
+	if real:
+		out = ""
+		for i in 2:
+			g.destruction.on = false
+			await _frames("standing, destruction off", 3.0)
+			g.destruction.on = true
+			await _frames("standing, destruction on ", 3.0)
 	for i in 60:
 		await get_tree().process_frame
-		times.append(Performance.get_monitor(Performance.TIME_PROCESS))
 	if Game.option("damage") == "0":
 		g.damage.set_mode(CarDamage.OFF)
-	g.destruction.on = true
+	g.destruction.on = Game.option("breaking") != "0"
 	g.car.linear_velocity = dir * kmh / 3.6
 	for w in g.car.wheels:
 		w.spin = kmh / 3.6 / w.radius
@@ -197,6 +208,11 @@ func _run(s: Dictionary, what: String) -> void:
 	var frames: Array[float] = []
 	var secs := float(Game.option("seconds", "4"))
 	var gas := float(Game.option("gas", "0"))
+	if real:
+		await _frames("the crash, 3 s           ", 3.0)
+		await _frames("after it, rubble lying   ", 3.0)
+		secs = 0.0
+		frames = [0.0]
 	for i in int(secs * 60):
 		g.car.gas = gas
 		await get_tree().process_frame
@@ -225,6 +241,23 @@ func _run(s: Dictionary, what: String) -> void:
 		fails += 1
 	if Game.option("again") != "":
 		await _again(s, eye, aim)
+
+
+## Frame times over some seconds; needs a run without --fixed-fps and with --disable-vsync.
+func _frames(what: String, secs: float) -> void:
+	var f: Array[float] = []
+	var end := Time.get_ticks_usec() + int(secs * 1e6)
+	var t0 := Time.get_ticks_usec()
+	while t0 < end:
+		await get_tree().process_frame
+		var t1 := Time.get_ticks_usec()
+		f.append((t1 - t0) / 1000.0)
+		t0 = t1
+	f.sort()
+	var all := 0.0
+	for x in f:
+		all += x
+	print("   %s: %.0f fps, median %.1f ms, 99%% %.1f ms, longest %.1f ms" % [what, 1000.0 * f.size() / all, f[f.size() / 2], f[int(f.size() * 0.99)], f[-1]])
 
 
 ## Drives far away and comes back: the damage must still be there.

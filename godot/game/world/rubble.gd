@@ -244,6 +244,15 @@ func add(b: RigidBody3D, small: bool) -> Piece:
 	return p
 
 
+## Takes a moving thing out again; what hung on it may already hang elsewhere.
+func drop(b: RigidBody3D) -> void:
+	for p in live:
+		if p.body == b:
+			live.erase(p)
+			break
+	b.queue_free()
+
+
 func body(mesh: Mesh, shape: Shape3D, kg: float, at: Transform3D, v: Vector3) -> RigidBody3D:
 	var b := RigidBody3D.new()
 	b.mass = kg
