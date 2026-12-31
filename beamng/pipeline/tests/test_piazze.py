@@ -1,0 +1,152 @@
+"""piazze.py: a square on a slope with a house, a road and a bump: what is paved, how high, what stands where."""
+import json
+import math
+import os
+import uuid
+import xml.etree.ElementTree as ET
+
+import numpy as np
+import pytest
+import shapely
+from shapely.geometry import LineString, Point, box
+
+import cdae
+import piazze as pz
+
+HOUSE = box(0, 30, 40, 42)
+SQUARE = box(0, 0, 40, 30)
+
+
+class Ground:
+    """A slope of 4 % with a sharp ridge of 12 cm, as the triangles of the terrain have them: 1.5 m squares from a corner of its own."""
+    x0, y0, sq = -300.1, -300.2, 1.5
+
+    def at(self, x, y):
+        return 200 + 0.04 * np.asarray(x) + 0.12 * np.clip(1 - np.abs(np.asarray(y) - 14.8) / 1.5, 0, 1)
+
+
+class Level:
+    def __init__(self, things=()):
+        self.ter, self.extra = Ground(), {}
+        self.items, self.tall = np.array(things, float).reshape(-1, 2), np.zeros(len(things), bool)
+        self.ai = [(LineString([(5, -20), (5, 60)]), 3.0, 1)]
+        self.ai_tree = shapely.STRtree([a[0] for a in self.ai])
+
+    def near(self, b, pad=0.5):
+        return self.extra
+
+
+class Osm:
+    def __init__(self, **k):
+        self.k = {"houses": [(HOUSE, {"building": "yes"})], "ways": [(LineString([(-5, 0), (45, 0)]), {"highway": "residential"})],
+                  "points": [(Point(20, 31), {"amenity": "restaurant"})], "other": [], **k}
+
+    def near(self, kind, g):
+        return [(a, t) for a, t in self.k[kind] if a.intersects(g)]
+
+
+def square(lev=None, osm=None, **tags):
+    pl = pz.Place(lev or Level(), osm or Osm(), "w1", "Piazza", SQUARE, tags)
+    pl.kind = pl.style()
+    pl.paved = pl.kind is not None
+    if pl.paved:
+        pl.level()
+    return pl
+
+
+@pytest.fixture(scope="module")
+def done():
+    pl = square()
+    mesh, under = pz.paved(pl)
+    return pl, mesh, under, pz.furnish(pl)
+
+
+def test_the_paving_covers_the_ground_and_leaves_the_road(done):
+    pl, mesh, under, _ = done
+    T = np.concatenate(mesh.P)[np.concatenate([t for q in mesh.T.values() for t in q])]
+    x, y = (a.ravel() for a in np.meshgrid(np.arange(1, 39, .31), np.arange(5, 29, .31)))
+    g = Ground().at(x, y)
+    z = pz.heights(np.stack([x, y], 1), T, g, -1, 1)
+    assert under < 0.005 and np.isfinite(z).all()
+    assert (z - g).min() > 0.002 and (z - g).max() < 0.25                    # over the ridge too, and no step to trip on
+    assert T[:, :, 1].min() > 2.0                                            # the carriageway stays
+
+
+def test_nothing_stands_on_a_lane_in_a_house_or_in_another_thing(done):
+    pl, _, _, t = done
+    assert len(t.out) > 20 and t.lights
+    kinds = {q[0] for q in t.out}
+    assert {"prop_piazza_table", "prop_piazza_chair", "prop_piazza_lamp"} <= kinds and any("fountain" in k for k in kinds)
+    lane = LineString([(5, -20), (5, 60)]).buffer(1.5)
+    for kind, x, y, z, *_ in t.out:
+        p = Point(x, y)
+        assert SQUARE.contains(p) and not lane.contains(p) and not HOUSE.contains(p), kind
+        assert -0.1 < z - Ground().at(x, y) < 0.25, kind
+    big = [q for q in t.out if any(k in q[0] for k in ("fountain", "tree_ring", "lamp", "umbrella", "bench", "planter"))]
+    for i, a in enumerate(big):
+        for b in big[:i]:
+            assert math.hypot(a[1] - b[1], a[2] - b[2]) > 0.6, (a, b)
+
+
+def test_the_same_square_every_time(done):
+    pl = square()
+    pz.paved(pl)
+    assert pz.furnish(pl).out == done[3].out
+
+
+def test_openstreetmap_says_the_ground():
+    assert square(surface="grass").kind is None
+    assert square(surface="cobblestone").kind == "acciottolato"
+    assert square(surface="paving_stones").kind == "lastre"
+
+
+def test_a_floor_made_by_hand_is_seen():
+    lev = Level()
+    c = np.array([(0, 0), (40, 0), (40, 30), (0, 30)], float)
+    P = np.c_[c, Ground().at(c[:, 0], c[:, 1]) + 0.13]
+    lev.extra = {"props/collegiata": [("mp_x", P[[[0, 1, 2], [0, 2, 3]]])]}
+    assert square(lev).hand > 0.9 and square().hand == 0
+
+
+def test_the_lid_of_a_car_park_is_ground():
+    lev = Level()
+    c = np.array([(8, 8), (30, 8), (30, 26), (8, 26)], float)
+    P = np.c_[c, Ground().at(c[:, 0], 0 * c[:, 1]) + 0.15]
+    lev.extra = {"walls": [("mp_wall_stone_top", P[[[0, 1, 2], [0, 2, 3]]])]}
+    pl = square(lev)
+    assert float(pl.r.ask(pl.floor, (20, 20))[0]) > Ground().at(20, 20) + 0.15 and not pl.taken[44:54, 44:54].any()
+
+
+def test_the_encoded_paving_reads_back(done):
+    data, n = pz.encode_paving(done[1], np.array([20.0, 15.0, 0.0]))
+    d = cdae.decode(data)
+    a = cdae.mesh_arrays(cdae.finest_meshes(d)[0])
+    assert n < 1500 and {m["name"] for m in d["materials"]} <= {f"mp_piazza_{g}" for g in pz.GROUNDS}
+    assert np.abs(a["verts"][:, 0]).max() < 21 and a["verts"][:, 2].min() > 199
+
+
+def test_every_thing_has_its_model_a_radius_and_a_place_in_the_plan(tmp_path):
+    z = pz.kit()
+    names = sorted({k.split(".")[0] for k in z.files})
+    assert set(names) == set(pz.RADIUS)
+    plan = json.load(open(os.path.join(pz.DATI, "..", "ticino", "zones", "ticino_plan.json")))["forestTypes"]
+    assert {f"prop_piazza_{n}" for n in names} <= set(plan)
+    for n in names:
+        p = str(tmp_path / f"{n}.dae")
+        pz.write_thing(p, z, n)
+        t = open(p, encoding="utf-8").read()
+        ET.fromstring(t)
+        assert t.count('name="Colmesh-1" type="NODE"') == 1 and t.count('id="collision-1"') == 1, n
+        for lo, hi in pz.solids(n, z[f"{n}.0.p"]):
+            assert all(a < b for a, b in zip(lo, hi)), n
+
+
+def test_materials_are_the_same_in_every_zone():
+    m = pz.materials()
+    assert [x["persistentId"] for x in m] == [x["persistentId"] for x in pz.materials()]
+    assert all(str(uuid.UUID(x["persistentId"])) == x["persistentId"] for x in m) and all(x["name"].startswith("mp_piazza_") for x in m)
+
+
+def test_a_level_that_has_it_is_left_alone(tmp_path):
+    os.makedirs(os.path.join(tmp_path, "levels", pz.LEVEL_NAME, *pz.D.split("/")))
+    assert pz.piazze_step(str(tmp_path)) == 0

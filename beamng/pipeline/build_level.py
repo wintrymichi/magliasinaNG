@@ -1276,6 +1276,7 @@ FINISH = [
     ("house_looks", "house_looks", "house_looks_step", {"report": True}),   # 2026-12-31, Ticino zones only: the generated houses with photo surfaces (CC0), calmer colours, rafters, dirt, windows on blank fronts (after every step that builds or cuts houses)
     ("low_tubes", "low_tubes", "low_tubes_step", {"report": True}),   # 2026-12-31, Ticino zones only: no mound over a shallow railway tunnel on a street or a square
     ("clean_ground", "clean_ground", "clean_ground_step", {"report": True}),   # 2026-12-31, Ticino zones only: no ground through roads, tracks, floors and roofs, no blades before walls (after every step that moves the ground)
+    ("piazze", "piazze", "piazze_step", {"report": True}),   # 2026-12-31, Ticino zones only: the empty squares with a paving, fountains, trees, benches, cafes (after clean_ground: on the final ground)
     ("shared_edits", "shared_edits", "shared_edits_step", {"report": True}),   # 2026-12-30, Ticino zones only: the changes made in the Godot editor or the World Editor (shared/edits), after every step that places something
     ("zone_names", "zone_names", "zone_names_step", {"report": True}),   # Ticino zones only: what one zone drew itself named by its content
     ("textures_dds", "textures_dds", "textures_dds_step", {"report": True}),   # 2026-12-29, Malcantone only, ALWAYS the last: the level's PNG textures as DDS (no cooking in the first drive)

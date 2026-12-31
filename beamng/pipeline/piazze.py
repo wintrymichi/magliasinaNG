@@ -4,7 +4,7 @@ In the finished zones a square was a patch of asphalt or cobbles between pavemen
 OpenStreetMap (dati/piazze_osm.json.gz, piazze_osm.py) in the zone's core:
 - paving: granite slabs, porphyry setts in arcs or river cobbles (what OpenStreetMap says the ground is made of; where it says nothing, by the
   size and the kind of place), a band of granite along the edge and strips across. It lies on the surfaces of the level (surface(): the
-  asphalt, the raised pavements, the ground), LIFT m over them, evened out inside, exactly on them at the edge;
+  asphalt and its wear, the raised pavements, the lid of an underground car park, the ground), LIFT m over them, evened out inside, exactly on them at the edge;
 - things (dati/piazze/parts.npz, modelled in Blender: beamng/blender/square_parts.py): a granite fountain in the middle when there is none, trees in a
   round of granite, benches, café tables under parasols before the cafés of OpenStreetMap, lanterns with their light, bollards towards
   the road, geraniums, camellias and oleanders in pots, the flags before a town hall, a board of notices, bins, a bicycle stand.
@@ -14,7 +14,7 @@ Left alone: squares made by hand (hand_made(): a floor of another step lies ther
 painted on the ground, houses. Nothing stands on an AI road, before the front of a house (DOOR m) or on what is there already. Same input, same
 squares: every choice comes from the number of the square.
 
-A finish step for the Ticino zones, on a finished level (swap_buildings.py), after the houses and trees and before low_tubes and clean_ground.
+A finish step for the Ticino zones, on a finished level (swap_buildings.py), after the houses, the trees and clean_ground: on the final ground.
 Not idempotent: it refuses a level that has its group.
     python piazze.py LEVELROOT [x0,y0,x1,y1]     (a try on one box)
 """
@@ -27,13 +27,14 @@ from scipy import ndimage
 from shapely.geometry import LineString, Point, Polygon, box
 import bng
 import cdae
-from config import LEVEL_NAME, PROJECT, ZONE
+from config import LEVEL_NAME, ZONE
 from level_shapes import LevelShapes, Terrain, pairs
 
 GROUP = "piazze"
 D = "art/shapes/props/piazze"
-DATA = os.path.join(PROJECT, "dati", "piazze")
-OSM = os.path.join(PROJECT, "dati", "piazze_osm.json.gz")
+DATI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati")
+DATA = os.path.join(DATI, "piazze")
+OSM = os.path.join(DATI, "piazze_osm.json.gz")
 CELL = 0.5               # m, the squares of the height raster
 LIFT = 0.024             # m of the paving over what lies there (road overlays lie 4-20 mm over the asphalt: they go under it)
 CLEAR = 0.018            # m, the least of it everywhere
@@ -200,8 +201,10 @@ class Level:
 class Raster:
     """Values on points every `step` m over a box; ask(): between them."""
 
-    def __init__(self, b, step=CELL):
-        self.x0, self.y0, self.step = b[0] - 2, b[1] - 2, step
+    def __init__(self, b, step=CELL, grid=(0.0, 0.0, 1.5)):
+        """grid: corner and squares of the terrain; its corners are points of the raster, or a ridge between two would look through."""
+        x, y, q = grid
+        self.x0, self.y0, self.step = x + math.floor((b[0] - 2 - x) / q) * q, y + math.floor((b[1] - 2 - y) / q) * q, step
         self.w, self.h = int((b[2] + 2 - self.x0) / step) + 2, int((b[3] + 2 - self.y0) / step) + 2
         x, y = np.meshgrid(self.x0 + np.arange(self.w) * step, self.y0 + np.arange(self.h) * step)
         self.P = np.stack([x.ravel(), y.ravel()], 1)
@@ -260,7 +263,7 @@ class Place:
     def __init__(self, lev, osm, ident, name, poly, tags):
         self.id, self.name, self.tags, self.poly, self.lev, self.osm = ident, name, tags, poly, lev, osm
         b = poly.bounds
-        self.r = r = Raster(b)
+        self.r = r = Raster(b, grid=(lev.ter.x0, lev.ter.y0, lev.ter.sq))
         near = lev.near(b, 3.0)
         g = lev.ter.at(r.P[:, 0], r.P[:, 1])
         floor = [T for k in (*FLOORS, "roads/markings") for _, T in near.get(k, ())]      # the wear of the asphalt lies on it as a shape
