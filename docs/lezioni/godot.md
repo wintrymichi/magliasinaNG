@@ -361,6 +361,12 @@
 - `traffic_test` said "0 cars" on the PC: it had been started without `--traffic=1`, and a game inside a test has no traffic unless asked
   (`Game._ready`). The same happens in the cloud. The test now switches the traffic on itself, and stands at the customs when no place is given. A
   test must not need an option to test its own subject. `start_test` now starts the game as a player does and counts the cars.
+- A picture of the owner's seemed to show a car on the wrong side (Lugano, tile 25_16, 31.12.2026, build eleven). Looking backwards, the
+  player stood in the mouth of a side road. Measured in the picture (the known width of the player's car gives metres at each height below
+  the horizon), the white car was 5.9 m from the player's axis, the lane northwards is 5.3 m from it by the data, the centre line 7 m: it was
+  in its lane. Check with the lanes of `ticino.net` before changing the rules.
+- Passing a standing car always went 2.7 m to the left, over the middle, even when that car stood half beside the road. Now only as far as it takes, not at all when
+  it stands left of the lane's middle, not back in while still beside it, and back behind it when it drives off. `traffic_sim_test.gd --face=1`.
 - Before writing a remedy for something the game thread was told of, fetch its branch: the preparing of the first vehicle was written
   twice the same night (`DrawAhead` stayed).
 - Vehicles from Blender: triangles in a .glb run the other way round than in Godot's arrays (`make_traffic.py` turns them). The number of the plate goes
@@ -556,6 +562,8 @@
   `tests/levels_test.tscn` found it. In that test the loading needs real time: with `--fixed-fps` the frames go faster than the disk.
 - Whoever looks at the meshes of a tile's nodes must expect none (`c.mesh == null`): the sound of the water stopped there with an error.
 - Two full games with pictures at Lugano need more than the container's memory: one after the other, with `root.disable_3d` while they load.
+- `tools/build_pack.gd` runs with `--script`, without autoloads: it must not use a class that names one, also not through another class (`Levels` did, by way of `Game`). In a folder
+  with old import data the error was printed and the zone still built, so the log was not read to its head: test such a command in a clean clone, and read the first lines of the log.
 
 ## Surface textures from Rust (31.12.2026)
 - The ground had only a colour, no normal and no roughness. A new texture for each material would have meant 87 zones again; two shared pictures laid by the
@@ -566,9 +574,6 @@
 - `--script` runs of `build_pack.gd` print "Compilation failed" for itself and then work all the same. Read to the end of the log before calling it broken.
 - In the cloud without `mesa-vulkan-drivers` Godot falls back to OpenGL without failing: black houses and no sky. Look for "Forward+" in the first lines.
 - Three `jump_test` at once with Vulkan in software need more than 15 GB with Magliaso and Airolo: one was killed for lack of memory. Two fit.
-
-- `tools/build_pack.gd` runs with `--script`, without autoloads: it must not use a class that names one, also not through another class (`Levels` did, by way of `Game`). In a folder
-  with old import data the error was printed and the zone still built, so the log was not read to its head: test such a command in a clean clone, and read the first lines of the log.
 
 ## Grass and undergrowth (31.12.2026)
 
@@ -583,3 +588,27 @@
 - With the grass, one spot of 2 x 2 black pixels with a big white glow stood on a house wall at Magliaso (cloud, MSAA 4x; not without MSAA, not without grass).
   Blades that have shrunk to almost nothing were still drawn. Limits on colour and normal in the fragment part did not cure it; hiding blades under
   1.2 cm in the vertex part did. Whether a real card shows it is not known. Look for pure black pixels in test pictures by a script: the eye takes the glow for a lamp.
+
+## Camera, smoke, wet road, mirror (31.12.2026)
+- Auto exposure with the engine's default limits (0 to 8 times) made the whole picture white: after `disable_3d` its first measure is of nothing. The limits must be
+  near the usual brightness of the hour (`Daylight.EYE_OPEN`, `EYE_CLOSED`); the usual brightness was measured with a linear tonemapper, from 0.8 by day to 0.015 at night.
+- A compositor effect or camera attributes of the WorldEnvironment also act on every other viewport of the same world. The lake's camera has an empty `Compositor` and attributes of its own;
+  otherwise the motion blur takes the lake's camera for the last place of the main one.
+- A mirrored camera has a mirrored basis, which turns all faces inside out. Mirrored and then turned over (`m * basis * m`, m = scale (1, -1, 1)) it is a proper one, and the picture stands on its head.
+  From under the water the ground shows its back and is not drawn, so no clipping plane was needed; the water itself has to go to a layer of its own.
+- The lakes are the meshes named `gen.water`; the first try took them for the rivers, and the mirror never came on. `draws` in the line of `look.gd` tells: with the mirror it nearly doubles.
+- `MAIN_CAM_INV_VIEW_MATRIX` exists only in vertex(). `--import` prints shader errors: run it after every change of an include.
+- Noise on a small puff of smoke vanished: the picture had less than one feature per puff. Choose the size by what is seen, not by metres.
+- Tried and taken out: bounced light from a small picture of the ground from above, smeared and read by walls. Against the same view without it the mean change was 1 to 3 of 255 levels, since the sky
+  shader already gives the ground's mean light from below; and it drew some 1,700 things once more every 14 m. SSIL stays.
+- Ray tracing asks for Vulkan now. The game starts with Direct3D 12, where ray queries were never tried: the menu says so and nothing is created. `--rays=1` lets it try.
+- A wait loop with `jobs -r | grep` in a pipeline sees no jobs (a subshell) and ended at once, and the shell took the game with it.
+
+## Shadows under a closed sky, dark under cars, planters (31.12.2026)
+- michi's picture of Agno: the shadows of the signs seemed cut off from their poles. Enlarged, the pole's shadow was there, down to its foot, but thin and pale (closed sky). Not a bias or a split:
+  look at the enlarged picture before turning those. The fault was a sharp shadow and a glint of the sun under a closed sky: now `shadow_opacity`, `shadow_blur` and `light_specular` follow the clouds.
+- Pale shadows showed the cars floating. SSAO does not see what is behind the bumper; a dark sheet with soft edges lies under every car (`world/car_shade.gd`, also a surface of the traffic's models).
+  0.65 dark with a 0.42 m edge was not to be seen from the driver's camera; 0.92 with 0.8 m is right.
+- The green eggs in the planters are part of the packages' prop mesh. `world/pot_plants.gd` changes the mesh in place, so that all that goes by its path (solids, breaking) still works.
+- The tile of a place is not in the zone one thinks: (25, 16) is not in Lugano's pack alone, and a jump there waits for ever with the loading page. Test such a place with both zones.
+- A `--script` file must not name classes that use autoloads (`NearSolids`, `PotPlants`): it does not compile, and the running game then prints errors without end. Load them by path, and send the output to a file.

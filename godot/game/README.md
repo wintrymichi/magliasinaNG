@@ -47,6 +47,10 @@ player's PC).
 | `world/zone_index.gd` | The packs: `<zone>.pck` with its `.part1.pck`..., `far.pck`, `textures_<n>.pck`; put them all in `zones` |
 | `shaders/world*` | Everything else: our own shaders, because loading `StandardMaterial3D` on threads can hang |
 | `world/daylight.gd`, `shaders/sky.gdshader` | Sun, moon, sky, clouds and air, all from the hour and the weather; shadows and the engine's effects as the player chose |
+| `world/film.gd` | The camera's part of the picture, each a row of the menu: motion blur (`blur_effect.gd`, `shaders/motion_blur.glsl`: a compute step from depth and the camera's way; the own car stays sharp), exposure that follows the light, focus, film colours with dark corners and grain (`shaders/film.gdshader`, under the panels) |
+| `world/tyre_smoke.gd` | Smoke of sliding tyres, dust on loose ground, spray on a wet road, from the wheels' numbers; `shaders/smoke.gdshader`, `smoke_move.gdshader` |
+| `shaders/surface.gdshaderinc` | The wet road and its puddles (menu row "Strade"), called last in the world's and the terrain's shader. Only the look: the grip does not change |
+| `world/lake_mirror.gd` | The lake as a true mirror (menu row "Lago a specchio", off at first): the scene once more from under the water at half the size, only while a lake is in the picture |
 | `world/graphics.gd` | Autoload Graphics: the player's choices for the picture (`OPTIONS`, `get_option`, `set_option`), kept in `user://graphics.cfg`. The four levels are `PRESETS`; changing a single row makes it "Personalizzata" |
 | `world/ray_tracing.gd`, `shaders/rt_world.glslinc` | Experimental, off at the start: gives houses, roads, ground and trees near the car to the card as a structure for ray queries. Needs Vulkan and a card with ray queries, of any maker |
 | `world/reflection_effect.gd`, `world/occlusion_effect.gd`, `shaders/rt_*.glsl` | What is traced: mirrors on smooth surfaces, and ambient occlusion within 6 m |
@@ -106,6 +110,7 @@ godot --headless --path godot/game res://tests/menu_test.tscn -- --packages=<f> 
 xvfb-run godot --path godot/game res://tests/intro_test.tscn -- --packages=<f> --intro=<v.ogv> --mode=play   # the video at the start; also --mode=skip, and --mode=none --intro=0
 godot --path godot/game --disable-vsync res://tests/bench.tscn -- --packages=<f> --spawn=x --road=<j>  # speed on a recorded road, pictures, flicker (its header)
 xvfb-run godot --path godot/game res://tests/tree_gallery.tscn -- --out=<folder>                       # every tree from several distances
+xvfb-run godot --fixed-fps 30 --path godot/game res://tests/effects.tscn -- --packages=<f> --spawn=magliaso --list="slide,60,1,ASPHALT"   # pictures while driving: blur, smoke, dust, spray
 xvfb-run godot --path godot/game res://tests/graphics_test.tscn -- --packages=<f> --spawn=magliaso     # every graphics setting, picture of the page
 xvfb-run godot --path godot/game res://tests/cars_test.tscn -- --packages=<f> --out=<folder>         # car, colour, gearbox and assists in the menu
 xvfb-run godot --path godot/game res://tests/start_test.tscn -- --packages=<f> --out=<folder>        # start, menu, a place, with pictures

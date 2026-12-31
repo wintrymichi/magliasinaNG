@@ -11,6 +11,11 @@ varying flat vec4 inst;
 varying flat int part;
 varying vec2 rub;
 
+#ifdef SHADE
+varying vec2 edge;
+varying flat float upright;
+#endif
+
 void vertex() {
 	float back = 1.0 - clamp(traffic_t, 0.0, 1.0);
 	inst = COLOR;
@@ -31,4 +36,11 @@ void vertex() {
 	VERTEX.xz = vec2(VERTEX.x * c + VERTEX.z * s, -VERTEX.x * s + VERTEX.z * c);
 	NORMAL.xz = vec2(NORMAL.x * c + NORMAL.z * s, -NORMAL.x * s + NORMAL.z * c);
 	VERTEX -= (INSTANCE_CUSTOM.xyz * back) * mat3(MODEL_MATRIX);
+#ifdef SHADE
+	edge = UV;
+	upright = smoothstep(0.75, 0.95, normalize(MODEL_MATRIX[1].xyz).y);      // not under a car that lies on its side
+	vec3 v = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v *= 1.0 - min(0.015, 0.15 / max(length(v), 0.1));                       // a little nearer: a road is never quite flat
+	POSITION = PROJECTION_MATRIX * vec4(v, 1.0);
+#endif
 }

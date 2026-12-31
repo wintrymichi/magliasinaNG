@@ -3,6 +3,7 @@
 // other for ever (docs/lezioni/godot.md).
 
 #include "res://shaders/fade.gdshaderinc"
+#include "res://shaders/surface.gdshaderinc"
 #include "res://shaders/detail.gdshaderinc"
 
 uniform vec4 tint : source_color = vec4(1.0);
@@ -90,6 +91,7 @@ void fragment() {
 	METALLIC = orm.b * metallic_k;
 	SPECULAR = 0.4;
 	if (lamps > 0.0 && glow.r > 0.0) EMISSION = glow * lamps * (1.0 - smoothstep(0.10, 0.25, orm.g)) * (0.35 + 2.5 * c.rgb);
+	vec3 flat_n = NORMAL;
 	if (surface >= 0 && surface_on > 0.0) {
 		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		vec3 colour = ALBEDO;
@@ -99,5 +101,19 @@ void fragment() {
 		ROUGHNESS = rough;
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	}
-	if (has_normal) NORMAL_MAP = texture(normal_tex, UV).rgb;
+	if (has_normal) {
+		// what NORMAL_MAP does, written out: the wet road needs the normal
+		vec2 t = texture(normal_tex, UV).rg * 2.0 - 1.0;
+		NORMAL = normalize(TANGENT * t.x + BINORMAL * t.y + NORMAL * sqrt(max(0.0, 1.0 - dot(t, t))));
+	}
+#ifdef SCISSOR
+	ALBEDO *= 1.0 - 0.28 * wet;
+#else
+	if (wet > 0.0) {
+		vec3 al = ALBEDO, n = NORMAL;
+		float ro = ROUGHNESS, sp = SPECULAR;
+		make_wet(place.xz, dot(flat_n, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz), flat_n, 1.0, al, ro, n, sp);
+		ALBEDO = al; ROUGHNESS = ro; NORMAL = n; SPECULAR = sp;
+	}
+#endif
 }

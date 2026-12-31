@@ -54,13 +54,22 @@ var _sky_seen := -1
 var _sky: ImageTexture
 
 
+## Only with Vulkan: with Direct3D 12 it was never tried, and a fault there can stop the graphics card. `--rays=1` tries it.
 static func possible() -> bool:
+	if RenderingServer.get_current_rendering_driver_name() != "vulkan" and Game.option("rays") == "":
+		return false
 	var rd := RenderingServer.get_rendering_device()
 	return rd != null and rd.has_feature(RenderingDevice.SUPPORTS_RAY_QUERY)
 
 
 func _level_came(tile: Node3D, _n: MeshInstance3D) -> void:
 	_tiles.erase(tile.get_meta("job").key)
+
+
+static func why_not() -> String:
+	if RenderingServer.get_current_rendering_driver_name() != "vulkan":
+		return "Il ray tracing c'è solo con Vulkan: restano i riflessi e le ombre normali."
+	return "Questa scheda grafica non può usare il ray tracing."
 
 
 func _ready() -> void:

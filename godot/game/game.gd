@@ -32,6 +32,7 @@ var _speeds := []                        # of the car while it is held
 var _safe := {}                          # the last good place: tile, local position, yaw
 var _safe_in := 0.0
 var _jump := 0                           # counts the jumps
+var _mirror: LakeMirror
 var _moving := true                      # during a jump
 
 signal ready_to_drive
@@ -55,6 +56,7 @@ func _ready() -> void:
 	destruction = Destruction.new(world, car, solids)
 	add_child(destruction)
 	add_child(DrawAhead.new(DrawAhead.rubble.bind(destruction.rubble)))
+	add_child(DrawAhead.new(DrawAhead.smoke))
 	if option("cold") == "":                # tests: without it, the programs are built while driving
 		add_child(DrawAhead.new(DrawAhead.world))
 	add_child(BlackBox.new(self))
@@ -85,6 +87,13 @@ func _ready() -> void:
 	add_child(hud)
 	menu = GameMenu.new()
 	add_child(menu)
+	add_child(Film.new(self))
+	_on_lake()
+	Graphics.changed.connect(func(key: String) -> void:
+		if key == "lake":
+			_on_lake())
+	add_child(TyreSmoke.new(car))
+	add_child(CarShade.new(car))
 	menu.jump.connect(func(place: Dictionary) -> void:
 		trial.stop()
 		jump_to(place, true))
@@ -169,6 +178,15 @@ func _ready() -> void:
 		get_tree().quit()
 
 
+func _on_lake() -> void:
+	if Graphics.get_option("lake") == 1 and _mirror == null:
+		_mirror = LakeMirror.new(world, daylight)
+		add_child(_mirror)
+	elif Graphics.get_option("lake") == 0 and _mirror:
+		_mirror.queue_free()
+		_mirror = null
+
+
 func _on_graphics(key: String) -> void:
 	match key:
 		"view":
@@ -183,7 +201,7 @@ func _on_graphics(key: String) -> void:
 			var reflections := Graphics.get_option("reflections") == Graphics.RAYS
 			if (ao or reflections) and not RayTracing.possible():
 				if Graphics.get_option(key) == (Graphics.AO_RAYS if key == "ao" else Graphics.RAYS):
-					hud.message("Questa scheda grafica non può usare il ray tracing.")
+					hud.message(RayTracing.why_not())
 				return
 			if (ao or reflections) and ray_tracing == null:
 				ray_tracing = RayTracing.new()
