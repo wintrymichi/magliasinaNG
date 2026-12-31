@@ -104,7 +104,7 @@ static func _voice(p: Node, volume: float) -> void:
 		if p.playing:
 			p.stop()
 		return
-	p.volume_db = linear_to_db(volume)
+	Sound.loud(p, linear_to_db(volume))
 	if not p.playing:
 		p.play(randf() * 5.0)
 

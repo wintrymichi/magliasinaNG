@@ -39,6 +39,7 @@ var _growing: Array[Dictionary] = []    # jobs whose nodes are partly in the sce
 var _leaving: Array[Node3D] = []        # big tiles that are not wanted any more
 var _lock := Mutex.new()
 var _running := 0
+var _works: Array[int] = []              # worker tasks that may still run
 var _run := 0                            # counts the jumps
 var budget_ms := ADD_BUDGET_MS
 var gentle := false                      ## load_now takes no more of a frame than driving: a video plays
@@ -325,6 +326,29 @@ func _start(j: Dictionary) -> void:
 	_reading.append(j)
 
 
+## Quitting: what is still being made is finished and freed first. Nodes that are in no scene when the engine has gone
+## broke the exported game's memory (0xc0000374).
+func _exit_tree() -> void:
+	if _tiles_task >= 0:
+		Pool.wait(_tiles_task)
+		_tiles_task = -1
+	for t: int in _works:
+		Pool.wait(t)
+	_works.clear()
+	for j: Dictionary in _reading:
+		for f: String in j.files:
+			ResourceLoader.load_threaded_get(f)
+	for j: Dictionary in _ready_list + _growing:
+		for c: Node in j.get("kids", []):
+			c.free()
+		if j.get("node") and j.node.get_parent() == null:
+			j.node.free()
+	for l: Array in [_reading, _ready_list, _growing]:
+		l.clear()
+	_jobs.clear()
+	_running = 0
+
+
 func _start_jobs() -> void:
 	var most := MAX_JOBS if budget_ms <= ADD_BUDGET_MS else 24
 	while (_running < most or not _near_queue.is_empty()) and not (_near_queue.is_empty() and _queue.is_empty() and
@@ -334,6 +358,10 @@ func _start_jobs() -> void:
 			continue
 		var far: bool = _queue.is_empty() or not index.far.queue.is_empty() and index.far.queue[0].prio < _queue[0].prio
 		_start(index.far.next() if far else _queue.pop_front())
+	for t: int in _works.duplicate():
+		if WorkerThreadPool.is_task_completed(t):
+			Pool.wait(t)
+			_works.erase(t)
 	for j: Dictionary in _reading.duplicate():
 		if Array(j.files).any(func(f: String) -> bool:
 				return ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS):
@@ -345,7 +373,7 @@ func _start_jobs() -> void:
 				_zone_shader(j.zone, j.files, j.res)
 			j.shader = _shaders[j.zone]
 		j.erase("files")
-		WorkerThreadPool.add_task(_work.bind(j))
+		_works.append(WorkerThreadPool.add_task(_work.bind(j)))
 
 
 func _add_ready(limit_ms: float) -> void:

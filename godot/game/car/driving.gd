@@ -1,5 +1,5 @@
 extends Node
-## How the car is driven: gearbox, clutch, aids, drift mode (autoload Driving), kept in user://driving.cfg.
+## How the car is driven, and in how much traffic: gearbox, clutch, aids, drift mode (autoload Driving), kept in user://driving.cfg.
 ## The same shape as Settings and Graphics, so that the menu makes its page from OPTIONS. The game puts it on the car.
 
 signal changed(key: String)
@@ -26,6 +26,8 @@ const OPTIONS := {
 			"Completi: un urto forte rovina anche sterzo, gomme e motore. Rimettere l'auto in strada la ripara."],
 	"breaking": ["Distruzione", ["No", "Sì"], 1,
 			"Muri delle case, guardrail, alberi, pali e cartelli si rompono se l'urto è abbastanza forte."],
+	"traffic": ["Traffico", ["No", "Poco", "Normale", "Tanto", "Ora di punta"], 2,
+			"Cambia con l'ora del giorno. Ora di punta: sempre come alle 17:30, con la coda alla dogana di Ponte Tresa. Nelle gare la strada è chiusa."],
 }
 
 var _cfg := ConfigFile.new()

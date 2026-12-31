@@ -17,6 +17,7 @@ var destruction: Destruction
 var car_sound: CarSound
 var damage: CarDamage
 var world_sound: WorldSound
+var traffic: Traffic
 var trial: TimeTrial                     # the hill climbs
 var ray_tracing: RayTracing              # only while it is switched on and the card can do it
 var hud: Hud
@@ -88,6 +89,9 @@ func _ready() -> void:
 	menu.race_chosen.connect(trial.start)
 	menu.race_left.connect(trial.stop)
 	menu.cars.show_car(car.spec, car.spec.paint)
+	traffic = Traffic.new(self)
+	traffic.on = get_tree().current_scene == self or option("traffic") != ""     # a test drives on an empty road, unless it asks
+	add_child(traffic)
 	loading = LoadingScreen.new()
 	add_child(loading)
 	loading.begin("", null)
@@ -212,7 +216,8 @@ func jump_to(place: Dictionary, screen := false) -> void:
 			return
 	# close by (a reset) what is loaded stays, and so does the origin
 	var at := WorldOrigin.to_scene(place.tile, place.p)
-	if world.loaded.is_empty() or at.distance_to(world.focus) > 800.0 or not world.ready_at(at):
+	var anew := world.loaded.is_empty() or at.distance_to(world.focus) > 800.0 or not world.ready_at(at)
+	if anew:
 		world.clear()
 		WorldOrigin.reset(place.tile)
 		at = place.p
@@ -222,6 +227,7 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	car.freeze = true
 	car.set_physics_process(true)
 	_speeds = []
+	traffic.restart(at, anew)
 	await world.load_now()
 	var under := is_instance_valid(intro) and not intro.over
 	if under:
@@ -237,7 +243,6 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	if hit:
 		at = hit.position
 		up = _ground_up(at, place.yaw)
-		at += up * 0.05
 	car.place(at, place.yaw, up)
 	_now = car.global_transform
 	_before = _now
@@ -350,6 +355,9 @@ func _process(dt: float) -> void:
 	body.pose(car)
 	damage.update(dt)
 	hud.visible = not menu.visible
+	var quiet := _moving or menu.visible or loading.visible
+	if quiet != Settings._calm:
+		Settings.calm(quiet)
 	_lamp.light_energy = daylight.night * 0.6
 	_lamp.visible = menu.shows_car() and daylight.night > 0.0
 	if menu.at_start or menu.shows_car():

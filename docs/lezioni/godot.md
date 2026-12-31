@@ -297,6 +297,27 @@
 - `race_test` needs an empty `--times` folder: with the times of an earlier run it says "FAIL the time is kept".
 - A big oak stops a car at 70 km/h, as it should: that case is tested with `--holds=1`. Rails near Mezzovico, not Magliaso.
 
+## Traffic (31.12.2026)
+- Data: the level's own `ai/roads.json` is enough. `gatedRoad` must be ignored (the zones gate everything near their borders, so Ponte
+  Tresa was cut out). Lanes round traffic islands are 2.7 m wide: a minimum of 3 m cut Magliaso from Agno.
+- The first file was 37.5 MB; whole centimetres, bytes, fewer points and no tiny dead ends made it 10.4 MB.
+- Cars must know their way several junctions ahead: a way chosen only at the junction let them run into each other on chains of tiny
+  links. The choice is a hash of car and link, so it is the same whenever it is asked.
+- Gridlock at the Caslano roundabout: splitter islands had been taken for roundabouts (now: one-way loops by shape), and a full ring never
+  empties: a car enters only below 62 % and only with room behind the exit. Side roads need somebody who lets them in.
+- A thing the player hits must be a body of the physics one or two ticks before the contact: a kinematic body has no mass to give way,
+  the car stops as at a wall. `TrafficBodies.touch` looks two ticks ahead.
+- The thread and the main thread take turns, no locks: the main thread writes into the simulation only between two steps. What is on the
+  screen is one step (0.1 s) old, and the bodies use the same old places.
+- Models: the first skin was wound the wrong way, and the picture showed the inside of the far side. Look at a picture before
+  anything else is built on a model.
+- `_drive` went through a lane's list while cars that change lane left it: "Out of bounds get index", and the rest of the step was
+  lost. It showed only in `jump_test`, because the output of the other runs had been cut to their last lines. Always look for SCRIPT ERROR.
+- The clock check of `race_test --race=103` ("the clock and the steps agree") fails by 3 to 5 s also without the traffic (game branch at
+  91d6fa44, measured on the cloud): not from here, not looked into.
+- `--fixed-fps` in a test runs faster than the clock, so `stats.late` counts steps there that are in time in the game.
+- Pictures with the map take 1 to 4 minutes with the software renderer: nothing else beside it, `RenderingServer.render_loop_enabled = false`
+  until the picture. Two at the same time passed the time limit and gave nothing.
 ## The game stops for ever while loading (31.12.2026)
 - `jump_test` froze in 5 of 5 runs after the new trees, and on the PC 6 of 9 starts did, with three copies at once. The tests of the
   merge had passed: jump_test had run just before it, not after. Run it after every merge that touches loading.
@@ -337,3 +358,17 @@
   reproduced on purpose (20 runs of a stress script, with and without stops), and not seen in 24 exported starts at 60 fps. "The caller
   thread can't call propagate_notification" just before it comes from Godot's own crash handler and is not the cause.
 - For a crash without symbols: subtract the load address, `objdump -d` round it, and compare with the stacks of a healthy run in gdb.
+
+## Hitches of 0.1 s in Magliaso (31.12.2026)
+- On the PC: 5 frames of 44 to 130 ms, 152 to 219 m into race 001, always there. Shaders and uploads were suspected. The same frames
+  were long in the cloud with `--headless --max-fps 200` and no graphics card, so it was the main thread's own work.
+- `Mesh.create_convex_shape()` for the collision of stones: up to 170 ms for one mesh, at the moment the car came near. Now a worker
+  takes the outermost points in 48 directions out of the mesh's file as soon as the tile is there (`NearSolids._outermost`).
+- How to find such a thing in ten minutes: a copy of the game in which a script renames every `_process` and `_physics_process` and
+  wraps it with a clock, then the same for the functions of the one that is slow. Drive in real time, not with `--fixed-fps`.
+
+## Frames that are too short (31.12.2026)
+- One crash on the PC between two places, without a frame limit. While loading, a frame lasts a fraction of a millisecond, and Godot
+  frees what its audio thread may still read two frames later (see above). Menu and loading now run at 120 fps at most
+  (`Settings.calm`), and volumes are set only when they change audibly (`Sound.loud`). A likely cause, not a proven one.
+- A car placed 5 cm above the ground hangs there as long as the menu holds it. At 0 cm it stands as it does after settling.
