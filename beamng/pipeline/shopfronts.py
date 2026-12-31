@@ -192,7 +192,7 @@ BRANDS = {
     "hilti": (r"hilti", "HILTY", "", (210, 5, 30), (255, 255, 255), (255, 255, 255), "sans", None),
     "salt": (r"^salt$", "sald.", "", (15, 15, 15), (255, 255, 255), (255, 255, 255), "sans", None),
     "qualipet": (r"qualipet", "Qualipat", "", (0, 140, 70), (255, 255, 255), (255, 210, 0), "sans", "paw"),
-    "mcoptik": (r"mcoptik", "McOptic", "", (90, 30, 120), (255, 255, 255), (255, 255, 255), "sans", "glasses"),
+    "mcoptik": (r"mcoptik", "Occhio di Lince", "", (90, 30, 120), (255, 255, 255), (255, 255, 255), "sans", "glasses"),
     "brico": (r"brico", "BRICKO", "", (240, 120, 0), (255, 255, 255), (255, 255, 255), "sans", None),
     "pangas": (r"pangas", "PenGas", "Gas & More", (0, 90, 170), (255, 255, 255), (255, 255, 255), "sans", None),
     "emilfrey": (r"emil[y]? frey", "Emil Fray", "Autocentro", (0, 50, 120), (255, 255, 255), (220, 220, 220), "sans", "car"),
