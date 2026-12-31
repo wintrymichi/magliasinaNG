@@ -40,3 +40,4 @@
 2026-12-30T17:45:01Z ti_1_0 from the start: ground beside walls (problemi_noti 43-46), michi's ok 30.12 17:08Z
 2026-12-30T17:49:05Z ti_1_0 again with the log of the stages on the release (run 52775725683 lost its runner)
 2026-12-31T05:38:44Z the four Malcantone zones from open data only, into ticino-zones-v40
+2026-12-31T09:45:22Z ti_0_m1 ti_0_0 from the start: guard rails of the road Magliaso - Pura
