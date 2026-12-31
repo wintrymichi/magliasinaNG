@@ -32,6 +32,7 @@ ZONE_ONLY = {
     "entrance_signs": "the green signs before the motorway entrances; the Malcantone has no motorway",
     "house_looks": "the generated houses outside the Malcantone; those of the Malcantone keep their look (michi, 2026-12-30)",
     "street_ground": "the paint and the yards of the Ticino map; the look of the Malcantone Nightly is approved as it is",
+    "piazze": "the squares of OpenStreetMap in the zones; those of the Malcantone keep their look (michi asked for the Ticino map, 2026-12-31)",
     "stone_kerbs": "the pavements of the Ticino map; the look of the Malcantone Nightly is approved as it is",
     "shared_edits": "the changes of shared/edits name a zone and a tile of the Ticino level; the Malcantone level has no tiles",
     "zone_names": "materials and textures made per zone get a name of their own, the region merges them by name",

@@ -462,6 +462,10 @@ class Bettydo(Ambra):
     """81: before the front the deep concrete canopy on round pillars, planted, with the bus stop under it."""
     N = 81
 
+    def __init__(self):
+        super().__init__()
+        self.roof.BY_PIECES = True                               # the front over the low wing in the middle was open, the sky seen through it
+
     def draw(self, m, d, A):
         super().draw(m, d, A)
         s = max((t for t in gk.sides(self.P) if t.n @ np.array((-1.0, 0.07)) > 0.95), key=lambda t: t.L)
