@@ -375,3 +375,4 @@ michi: "u see how wrong this looks?", then "migliora dappertutto proceduralmente
   43,800 m2 in Lugano (of 410,000), 15,200 m2 in ti_0_0. fault_count of Lugano before and after: senseless paint 402 and 11, rough low walls 5,046 and 154, grey kerb faces 1.17 million and 0.
 - The step stopped on ti_0_0 with "Ring edge missing" (one needle in a wall top): `low_kerbs.union` tries other grids. Lugano had none: try a second zone.
 - The disk of the container was full after five copies of Lugano: `unzip` went on with truncated files. Look at `df` before a copy, delete own old ones first.
+- The strips between a pavement and a wall rose by 1 m in Biasca (5652, 40582), where two pavements at different heights share a gap: `fill` leaves out what is steeper than 0.4.

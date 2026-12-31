@@ -64,3 +64,16 @@ def test_the_gap_to_the_wall_is_closed():
     assert not len(lk.fill(walk, far, np.zeros((0, 3, 3))))
     # a yard already lies there
     assert lk.flat_area(lk.fill(walk, wall, slab(-1, 2, 21, 2.5, 0.1))).sum() < 0.1 if len(lk.fill(walk, wall, slab(-1, 2, 21, 2.5, 0.1))) else True
+
+
+def test_a_gap_between_two_heights_is_no_ramp():
+    def quad(x0, x1, y0, y1, z):
+        a, b, c, d = [x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]
+        return [[a, b, c], [a, c, d]]
+    wall = np.array(quad(0, 10, 2.5, 3.0, 2.0), float)
+    none = np.zeros((0, 3, 3))
+    level = np.array(quad(0, 5, 0, 2, 1.0) + quad(5, 10, 0, 2, 1.0), float)
+    step = np.array(quad(0, 5, 0, 2, 1.0) + quad(5, 10, 0, 2, 2.0), float)
+    slope = lambda t: max((np.hypot(*np.cross(q[1] - q[0], q[2] - q[0])[:2]) / abs(np.cross(q[1] - q[0], q[2] - q[0])[2]) for q in t), default=0)
+    assert lk.flat_area(lk.fill(level, wall, none)).sum() > 4.5
+    assert slope(lk.fill(step, wall, none)) <= lk.STEEP
