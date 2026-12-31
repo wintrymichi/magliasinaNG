@@ -41,6 +41,7 @@ import cdae
 import house_parts
 import optimize_level
 import pura_cantonale as pc
+import steep_roofs
 import tilepool
 from config import LEVEL_NAME, PROJECT, ZONE
 from house_photos import MEANS, UV_M
@@ -995,6 +996,62 @@ def dress_work(job):
     return cdae.encode_raw(d)
 
 
+def gables_work(job):
+    """The steep gables that trees made in a shape of houses (steep_roofs.py)."""
+    f, pos = job[0], np.asarray(job[1], float)
+    d = cdae.read(f)
+    on = [i for i, m in enumerate(d["materials"]) if "roof" in plain(m["name"])]
+    out = []
+    for m in cdae.finest_meshes(d):
+        V, _, _, _, T, M = corners(m)
+        V = V.astype(float) + pos
+        out += [g for g in steep_roofs.find(V, T, np.isin(M, on)) if steep_roofs.wanted(V, T, g)]
+    return [(g.c, g.n, g.h, g.e, g.r, g.foot) for g in out]
+
+
+def press_work(job):
+    """A shape with the steep gables of its place pressed down; None if it has none of their triangles."""
+    f, pos, gables, whole = job[0], np.asarray(job[1], float), job[2], job[3]
+    d, changed = cdae.read(f), False
+    for m in d["meshes"]:
+        if m["type"] != 0:
+            continue
+        V, N, UV, C, T, M = corners(m)
+        if not len(T):
+            continue
+        lo, hi = V.min(0) + pos, V.max(0) + pos
+        P, n, stay = V.astype(float) + pos, N.astype(float), np.ones(len(T), bool)
+        opening = np.array([plain(x["name"]).startswith("bld_openings") for x in d["materials"]] + [False], bool)
+        for g in gables:
+            if (g.c + 60 < lo[:2]).any() or (g.c - 60 > hi[:2]).any():
+                continue
+            P, n, s = steep_roofs.press(P, n, T, M, g, opening[M], whole)
+            stay &= s
+        if stay.all() and np.array_equal(P, V.astype(float) + pos):
+            continue
+        changed = True
+        T, M = (T[stay], M[stay]) if stay.any() else (np.zeros_like(T[:1]), M[:1])      # (an empty mesh is not a mesh)
+        m["verts"] = (len(P), 12, (P - pos).astype("<f4").tobytes())
+        m["norms"] = (len(n), 12, n.astype("<f4").tobytes())
+        put_back(m, T, M, C, UV)
+    return cdae.encode_raw(d) if changed else None
+
+
+def low_roofs(g, level, pick, n):
+    """Presses down the steep gables that trees gave to small buildings; their number."""
+    every = _rows(f"{g}/items.level.json")
+    gables = [steep_roofs.Gable(*a) for part in tilepool.pmap(gables_work, pick(every, BLD), n, label="house_looks, steep roofs") for a in part]
+    core = left_alone()
+    gables = [x for x in gables if not core.intersects(x.foot)]
+    if gables:
+        jobs = [(f, p, gables, False) for f, p in pick(every, r"\.cdae$")]
+        jobs += [(f, p, gables, True) for k in ("case_auto", "details", "extras", "relief") for f, p in pick(_rows(f"{g}/{k}/items.level.json"), r"\.cdae$")]
+        for (f, *_), data in zip(jobs, tilepool.pmap(press_work, jobs, n, label="house_looks, steep roofs")):
+            if data is not None:
+                _put(f, data)
+    return gables
+
+
 # ------------------------------------------------------------------ pictures and materials
 def atlas_maps(A):
     """(colour, roughness, normal) of case_auto's window atlas: the same cells, the panes deeper, the wood with its grain."""
@@ -1150,6 +1207,14 @@ def solar_panels(level):
     return lambda p, r: tree is not None and tree.query(p[:2])[0] < r + 0.8
 
 
+def left_alone():
+    """The area of the places made by hand and of the Malcantone."""
+    parts = [ca.skip_regions()]
+    if ZONE:
+        parts.append(area.malcantone())
+    return shapely.union_all([p for p in parts if p is not None])
+
+
 class Context:
     def __init__(self, root, level, shapes):
         A = pc.textures({"houses": []})[1]
@@ -1163,11 +1228,7 @@ class Context:
         lo, hi = np.min(u, 0), np.max(u, 0)
         self.kit = house_parts.Kit([box_of(self.uv[f"window{i}"]) for i in range(4)], (*(lo + (hi - lo) * (0.12, 0.2)), *(lo + (hi - lo) * (0.4, 0.8))),
                                    ATLAS, LIT, A.S)
-        parts = [ca.skip_regions()]
-        if ZONE:
-            parts.append(area.malcantone())
-        core = shapely.union_all([p for p in parts if p is not None])
-        self.region = core
+        self.region = core = left_alone()
         shapely.prepare(core)
         self.some_left = not core.is_empty
 
@@ -1192,13 +1253,14 @@ def house_looks_step(root, report=None, only=None):
                              if o.get("class") == "TSStatic" and re.search(rx, o.get("shapeName", ""))
                              and (only is None or only(*o["position"][:2]))]
     every = _rows(f"{g}/items.level.json")
+    n = tilepool.level_workers(bng.LevelFiles(root))
+    low = low_roofs(g, level, pick, n)
     jobs = pick(every, BLD)
     dressed = pick(_rows(f"{g}/case_auto/items.level.json"), r"\.cdae$")
     boxes = [j for k in ("extras", "relief") for j in pick(_rows(f"{g}/{k}/items.level.json"), r"\.cdae$")]
     CTX = Context(root, level, pick(every, BLD))
     print("house_looks: %d openings, %d windows in garage doors, %d balconies, %.0f s" % (len(CTX.op.P), len(CTX.op.boxes[0]), len(CTX.op.bal), time.time() - t0), flush=True)
-    n = tilepool.level_workers(bng.LevelFiles(root))
-    rep, tiles = {}, {}
+    rep, tiles = {"steep_roofs": len(low)}, {}
     for (f, _), (data, new, r) in zip(jobs, tilepool.pmap(shape_work, jobs, n, label="house_looks, shapes")):
         _put(f, data)
         for k, v in r.items():
