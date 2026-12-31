@@ -99,7 +99,7 @@ static func renew(mat: ShaderMaterial, material: String) -> void:
 	mat.set_shader_parameter("roughness_k", 1.0)
 	mat.set_shader_parameter("has_normal", true)
 	mat.set_shader_parameter("has_orm", true)
-	mat.set_shader_parameter("uv_scale", Vector2.ONE * 4.0 / 3.0)       # there a repeat is 4 m, here 3 m
+	mat.set_shader_parameter("uv_scale", Vector2.ONE * 4.0 / 6.0)       # there a repeat is 4 m, here 6 m
 
 
 ## On the main thread, before the first zone is loaded.
