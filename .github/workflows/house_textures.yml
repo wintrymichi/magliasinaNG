@@ -1,0 +1,41 @@
+name: Free house textures
+# CC0 textures of Poly Haven and ambientCG for the houses (beamng/pipeline/house_photos.py): the cloud container cannot reach the
+# two sites. Started by a change of beamng/dati/house_textures.json; the files go to the DRAFT release free-house-textures.
+on:
+  push:
+    branches: [claude/project-thread-an6rpr]
+    paths: [beamng/dati/house_textures.json]
+concurrency:
+  group: house-textures
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            shared
+            beamng/dati/house_textures.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - run: pip install --quiet pillow
+      - run: cp beamng/dati/house_textures.json shared/assets/fetch.json && python shared/assets/fetch.py out
+      - name: To the draft release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag=free-house-textures
+          drafts=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name==\"$tag\") | .draft")
+          if [ -z "$drafts" ]; then
+            gh release create "$tag" --draft --title "House textures (CC0)" --notes "Files of Poly Haven and ambientCG, CC0 1.0. Working storage, not for players."
+          elif [ "$drafts" != "true" ]; then
+            echo "::error::$tag exists and is not one draft"; exit 1
+          fi
+          gh release upload "$tag" out/* --clobber
