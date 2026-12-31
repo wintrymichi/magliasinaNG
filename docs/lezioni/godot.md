@@ -352,3 +352,9 @@
 - `timeout` on Godot's console exe under Git Bash does end the game too, but a second Godot of somebody else on the same graphics card
   spoils a measurement: look at `tasklist` before believing a slow stretch.
 - A card that shows a flat picture must stand behind the tree in the sun's shadow map: at the same place its own shadow cuts it in two.
+- Two of about 40 headless test runs in the cloud ended with signal 11 some 7 s after the start, at one address. The disassembly says:
+  Godot's audio thread copies the bus list of a playing sound (six names) without a lock, while the main thread replaces it at each
+  change of volume and frees it two frames later. Headless frames last under 1 ms, so an audio thread that is paused there loses. Not
+  reproduced on purpose (20 runs of a stress script, with and without stops), and not seen in 24 exported starts at 60 fps. "The caller
+  thread can't call propagate_notification" just before it comes from Godot's own crash handler and is not the cause.
+- For a crash without symbols: subtract the load address, `objdump -d` round it, and compare with the stacks of a healthy run in gdb.

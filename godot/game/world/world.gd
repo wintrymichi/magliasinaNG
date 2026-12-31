@@ -40,6 +40,7 @@ var budget_ms := ADD_BUDGET_MS
 var gentle := false                      ## load_now takes no more of a frame than driving: a video plays
 var _near_all := 0                       # pieces load_now waits for
 var _near_m := 0.0
+var _longest := 0                        # ms, of the frames of load_now
 var _shaders := {}                      # zone -> {parameter: value} of its terrain
 var _kept: Array[Shader] = []
 var _far_materials := {}                # kind -> material
@@ -440,12 +441,17 @@ func load_now(dist := 500.0) -> void:
 	budget_ms = 100.0
 	_near_m = dist
 	_near_all = _count_near()
-	var there := loaded.size()
-	var since := Time.get_ticks_msec()
+	var there := loaded.size() + index.far.nodes.size()
+	var began := Time.get_ticks_msec()
+	var since := began
+	var last := began
+	_longest = 0
 	while not index.zones.is_empty() and (_near(_near_queue, dist) or _near(_queue, dist) or _near(index.far.queue, dist) or _near(_jobs.values(), dist)):
 		await get_tree().process_frame
-		if loaded.size() != there:
-			there = loaded.size()
+		_longest = maxi(_longest, Time.get_ticks_msec() - last)
+		last = Time.get_ticks_msec()
+		if loaded.size() + index.far.nodes.size() != there:
+			there = loaded.size() + index.far.nodes.size()
 			since = Time.get_ticks_msec()
 		elif Time.get_ticks_msec() - since > STUCK_MS:
 			since = Time.get_ticks_msec()
@@ -461,9 +467,11 @@ func _tell_stuck() -> void:
 		for f: String in j.files:
 			if ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				files[f] = true
-	push_warning("nothing loaded for %d s: %d there, %d running, %d reading, %d ready, %d growing, far %s; files %s" % [
-			STUCK_MS / 1000, loaded.size(), _running, _reading.size(), _ready_list.size(), _growing.size(),
-			index.far.thinking(), files.keys().slice(0, 30)])
+	# a long longest frame: the main thread or the graphics driver was busy, nothing is stuck
+	push_warning("nothing loaded for %d s: %d there and %d far, waiting %d + %d + %d, %d running, %d reading, %d ready, %d growing, far %s, longest frame %d ms; jobs %s; files %s" % [
+			STUCK_MS / 1000, loaded.size(), index.far.nodes.size(), _near_queue.size(), _queue.size(), index.far.queue.size(),
+			_running, _reading.size(), _ready_list.size(), _growing.size(), index.far.thinking(), _longest,
+			_jobs.keys().slice(0, 12), files.keys().slice(0, 30)])
 
 
 func _count_near() -> int:
