@@ -221,7 +221,7 @@ func _meets(h: MeshCut.Holder, b: AABB) -> bool:
 func _prepare() -> void:
 	for h: MeshCut.Holder in _tasks.keys():
 		if WorkerThreadPool.is_task_completed(_tasks[h]):
-			WorkerThreadPool.wait_for_task_completion(_tasks[h])
+			Pool.wait(_tasks[h])
 			_tasks.erase(h)
 			_urgent.erase(h)
 			_again(h)
@@ -259,7 +259,7 @@ func _prepare() -> void:
 
 func _exit_tree() -> void:
 	for h: MeshCut.Holder in _tasks:
-		WorkerThreadPool.wait_for_task_completion(_tasks[h])
+		Pool.wait(_tasks[h])
 
 
 ## Cuts the holes that a mesh that came back does not have yet.
@@ -595,7 +595,7 @@ func _now_ready(h: MeshCut.Holder) -> bool:
 		_urgent[h] = true
 		return false
 	if _tasks.has(h):
-		WorkerThreadPool.wait_for_task_completion(_tasks[h])
+		Pool.wait(_tasks[h])
 		_tasks.erase(h)
 	else:
 		h.read()

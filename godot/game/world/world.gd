@@ -217,7 +217,7 @@ func _missing(want: Dictionary) -> Array[Dictionary]:
 
 func _update_tiles(wait := false) -> void:
 	if _tiles_task >= 0 and (wait or WorkerThreadPool.is_task_completed(_tiles_task)):
-		WorkerThreadPool.wait_for_task_completion(_tiles_task)
+		Pool.wait(_tiles_task)
 		_tiles_task = -1
 		_want_now = _tiles_made
 		_refresh_tiles()
@@ -487,7 +487,7 @@ static func _near(jobs: Array, dist: float) -> bool:
 func clear() -> void:
 	_run += 1
 	if _tiles_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_tiles_task)
+		Pool.wait(_tiles_task)
 		_tiles_task = -1
 	_tiles_for = Vector2i(1 << 30, 0)
 	_want_now = {}
