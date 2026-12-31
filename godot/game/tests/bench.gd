@@ -179,6 +179,7 @@ func _put(g: Game, cam: Camera3D, at: float) -> void:
 	if "--turn" in OS.get_cmdline_user_args():             # once round on the way: all that stands at this place
 		cam.rotate_y(TAU * at / maxf((road.size() - 60) * 0.5, 1.0))
 	g.world.focus = p
+	g.world.velocity = (q - p).normalized() * float(Game.option("speed", "16"))      # as in a drive: standing, it loads more at once
 
 
 func _point(at: float) -> Vector3:

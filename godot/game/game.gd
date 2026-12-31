@@ -309,7 +309,7 @@ func _physics_process(dt: float) -> void:
 	_now = car.global_transform
 	if _moving:
 		return
-	WorldOrigin.follow(_now.origin)
+	WorldOrigin.follow(_now.origin, car.linear_velocity.length_squared() < 0.1)
 	# no ground there yet: wait for it instead of falling through
 	_hold(not world.ready_at(car.global_position) or menu.visible)
 	if car.freeze:

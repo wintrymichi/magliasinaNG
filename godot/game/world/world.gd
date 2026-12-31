@@ -13,6 +13,9 @@ const STUCK_MS := 15000
 ## Things that get their mesh in one frame of a drive. For each the engine looks for a free place for the shader's own numbers of
 ## the node, from the first place on: 0.04 ms with the 25,000 nodes of Lugano, and a tile can bring hundreds at once.
 const MESHES_A_FRAME := 30
+## While the car stands (after a jump, at the lights) more is read at once and shown in a frame: all of Lugano in 20 s, not 34.
+const MESHES_STANDING := 90
+const JOBS_STANDING := 8
 const SLICE := 24                       # nodes added or freed at once: a tile can have 2,000 (verge grass)
 ## Distance (m, from the point to the tile) up to which the terrain is drawn with a vertex every 1, 2, 4... samples.
 const LOD_M: Array[float] = [90.0, 300.0, 800.0, 2000.0, 4500.0]
@@ -293,7 +296,9 @@ func _process(_dt: float) -> void:
 	if index.far.update(WorldOrigin.tile_at(focus), loaded):
 		_refresh_tiles()
 	_start_jobs()
-	_meshes_left = MESHES_A_FRAME if gentle or budget_ms <= ADD_BUDGET_MS else 1 << 30
+	_meshes_left = 1 << 30
+	if gentle or budget_ms <= ADD_BUDGET_MS:
+		_meshes_left = MESHES_STANDING if not gentle and _stands() else MESHES_A_FRAME
 	_add_ready(minf(budget_ms, ADD_BUDGET_MS) if gentle else budget_ms)
 
 
@@ -350,8 +355,12 @@ func _exit_tree() -> void:
 	_running = 0
 
 
+func _stands() -> bool:
+	return velocity.length_squared() < 1.0
+
+
 func _start_jobs() -> void:
-	var most := MAX_JOBS if budget_ms <= ADD_BUDGET_MS else 24
+	var most := (JOBS_STANDING if _stands() else MAX_JOBS) if budget_ms <= ADD_BUDGET_MS else 24
 	while (_running < most or not _near_queue.is_empty()) and not (_near_queue.is_empty() and _queue.is_empty() and
 			index.far.queue.is_empty()):
 		if not _near_queue.is_empty():
@@ -387,8 +396,14 @@ func _add_ready(limit_ms: float) -> void:
 		# the collision comes before the rest of a big tile
 		if not _ready_list.is_empty() and (_growing.is_empty() or _ready_list[0].kind in ["cell", "ground"]):
 			j = _ready_list.pop_front()
+		elif _meshes_left <= 0:
+			# no more small things in this frame: the time left is for the ground and the far view
+			for i in _ready_list.size():
+				if _ready_list[i].kind != "objects":
+					j = _ready_list.pop_at(i)
+					break
 		_lock.unlock()
-		if j.is_empty() and not _growing.is_empty():
+		if j.is_empty() and not _growing.is_empty() and _meshes_left > 0:
 			j = _growing.pop_front()
 		if j.is_empty():
 			break
@@ -405,7 +420,9 @@ func _add_ready(limit_ms: float) -> void:
 		if j.has("kids"):
 			if _grow(j, t0 + int(limit_ms * 1000.0)):
 				_growing.push_front(j)
-				break
+				if _meshes_left > 0:
+					break
+				continue
 		_running -= 1
 		_jobs.erase(j.key)
 		if j.node == null:
@@ -455,9 +472,10 @@ func _grow(j: Dictionary, until: int) -> bool:
 		add_child(n)
 	n.position = _place(j)
 	var kids: Array[Node] = j.kids
-	while not kids.is_empty() and Time.get_ticks_usec() < until and _meshes_left > 0:
+	var solid: bool = j.kind == "cell" or j.kind == "ground"
+	while not kids.is_empty() and Time.get_ticks_usec() < until and (solid or _meshes_left > 0):
 		# Jolt makes a body's shape when the body enters the scene, about a millisecond for each of ours
-		for i in 1 if j.kind == "cell" or j.kind == "ground" else mini(mini(SLICE, kids.size()), _meshes_left):
+		for i in 1 if solid else mini(mini(SLICE, kids.size()), _meshes_left):
 			var c := kids[-1]
 			if c.has_meta("mesh"):
 				c.mesh = c.get_meta("mesh")

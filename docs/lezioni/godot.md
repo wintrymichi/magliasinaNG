@@ -436,3 +436,12 @@
 - One frame of 78 ms at the finish of a race, probably the result page.
 - Near trees are missing in the very first picture at Paradiso.
 - Slow frames (10 to 29 ms, drawing part of the main thread) within 10 m after a tile border in Lugano. Solved: see "A node whose shader has `instance uniform`s" above.
+
+## Loading after a jump, and the single long step (after build eight)
+- Giving things their mesh 30 a frame made the ground and the far view wait too: when the allowance of a frame was used up, `_add_ready`
+  stopped for everything. Now the rest of the frame goes to what is not "objects", and collision never waits for it.
+- What really made the loading after a jump slow was reading: 4 pieces at once. While the car stands it is 8: Lugano lakeside, headless in the
+  cloud, all there after 20 s instead of 34 (build seven 32), the longest frame the same. More time per frame (6 ms for 3) gained nothing.
+- The step of 51 to 53 ms at Magliaso with nothing added was the floating origin: every 576 m all 30,000 nodes got a new place in one
+  frame (25 to 40 ms headless). It now moves at 1,800 m, or from 576 m on when the car stands.
+- `bench.gd` gives the world the speed of the drive; without it the bench would measure the loading of a standing car.
