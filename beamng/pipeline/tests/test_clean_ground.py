@@ -149,4 +149,16 @@ def test_a_value_is_worse_only_when_it_grew_clearly():
     a = {"paved": 1000, "gap": 1000, "spikes": 0}
     assert gc.worse(a, {"paved": 1080, "gap": 1020, "spikes": 9}) == []
     assert gc.worse(a, {"paved": 1200, "gap": 900, "spikes": 40}) == ["paved", "spikes"]
+    assert gc.reject(a, {"paved": 0, "gap": 1200, "spikes": 0}) == ["gap"] and gc.reject(a, {"paved": 0, "gap": 1101, "spikes": 0}) == ["gap"]
+    assert gc.reject({"paved": 5000, "gap": 300}, {"paved": 0, "gap": 380}) == []
     assert gc.surface("roads/surfaces", "mp_asphalt_1") == "paved" and gc.surface("roads/sidewalks", "mp_asphalt_1") == "walk"
+
+
+def test_the_cap_of_a_tube_goes_under_the_paving_over_it():
+    F = np.full((40, 40), -np.inf)
+    F[:, :20] = 100.0                       # paving up to x = 7.5
+    V = np.array([[2, 2, 100.3], [6, 2, 100.4], [2, 6, 100.2], [12, 2, 100.5]], float)
+    z = cg.under_floor(V, np.array([[0, 1, 2], [1, 3, 2]]), F, 0.0, 0.0)
+    assert (z[:3] < 100).all() and z[3] >= 100.5 - cg.CAP_BESIDE
+    far = cg.under_floor(V + [0, 0, 5.0], np.array([[0, 1, 2], [1, 3, 2]]), F, 0.0, 0.0)
+    assert (far == V[:, 2] + 5).all()       # a hill over a gallery

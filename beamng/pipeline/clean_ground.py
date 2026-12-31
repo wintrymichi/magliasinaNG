@@ -28,6 +28,7 @@ import level_shapes as ls
 import tilepool
 
 CAP = "steep_bank"     # the material of that cap
+CAP_UNDER, CAP_OVER, CAP_BESIDE = 0.06, 1.5, 0.5    # m it lies under a floor; higher over one is a hill; a corner beside the floor goes down at most
 STEP = 0.375           # m between the points looked at (a quarter of a square)
 SUB = 4
 BLOCK, MARGIN = 192, 40     # squares: what a block writes, and what it sees round it
@@ -51,6 +52,7 @@ HEAP_DEEP, HEAP_ROOF = 1.0, 30.0    # m of earth on a roof and m2 of roof under 
 BANK = 0.6             # the ground beside a road falls no steeper to where the heap was
 ON_GROUND = 0.5        # m a plant's foot may be off the ground and still stand on it
 PASSES = 6
+TURNS = 3
 UP_NZ = 0.6
 AREA = 0.3             # m2 of a face of a hand-made place or a house, at least, to be a floor or a roof
 ROADS = ("roads/surfaces", "roads/sidewalks", "roads/islands", "roads/roundabouts")
@@ -306,7 +308,7 @@ def block(S, job):
         for mat, T in S["L"].tris(s):
             lo, hi = T[:, :, :2].min(1), T[:, :, :2].max(1)
             T = T[(lo < box[2:]).all(1) & (hi > box[:2]).all(1)]
-            if len(T) and (k != "rail" or "ballast" in mat):
+            if len(T) and (k != "rail" or "ballast" in mat or "deck" in mat):
                 parts[k].append(T)
     if not any(parts.values()):
         return None
@@ -333,7 +335,7 @@ def block(S, job):
     cnt = {"floor_points": 0, "roof_points": 0, "blades": 0, "spikes": 0}
     F0 = None
     heap = np.zeros((m + 1, m + 1), bool)
-    for turn in range(2):
+    for turn in range(TURNS):
         g = ground(H, cs)
         F = seen_floor(np.r_[cell, roofc], np.r_[z, roofz], g, n)          # what is the highest under the ground
         onroof = np.full(n * n, -np.inf)
@@ -420,18 +422,63 @@ def caps_of(L):
     return [(s, b) for s, b in out if b is not None and any(CAP in m for m, _ in L.tris(s))]
 
 
-def caps_down(zi, L, ter, H0, H1, caps):
-    """{file: bytes} of the tubes whose cap lay on ground that is lower now."""
+def top_floor(near, L, box):
+    """(height of the highest road, track or hand-made floor at the points of a fine grid over the box, its x0, y0, cells)"""
+    x0, y0 = box[0] - 1.0, box[1] - 1.0
+    n = int(np.ceil((max(box[2] - x0, box[3] - y0) + 1.0) / STEP))
+    F = np.full(n * n, -np.inf)
+    for s, k in near((x0, y0, x0 + n * STEP, y0 + n * STEP)):
+        if k not in ("road", "rail", "place"):
+            continue
+        for _, T in L.tris(s):
+            q = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+            T = T[q[:, 2] > UP_NZ * np.linalg.norm(q, axis=1)]
+            if len(T):
+                c, z = raster(T, x0, y0, n)
+                np.maximum.at(F, c, z)
+    return F.reshape(n, n), x0, y0
+
+
+def under_floor(V, I, F, x0, y0):
+    """The heights of the points V of a cap (triangles I) laid so that nothing of it stands through the floor F over it."""
+    z = V[:, 2].copy()
+    B = np.array([(a, b, 6 - a - b) for a in range(7) for b in range(7 - a)]) / 6.0
+    P = np.einsum("kj,tjd->tkd", B, V[I][:, :, :2])
+    c = np.clip(np.floor((P - [x0, y0]) / STEP).astype(int), 0, F.shape[0] - 1)
+    f = F[c[..., 1], c[..., 0]] - CAP_UNDER
+    own = np.zeros(len(V), bool)                      # a corner under the floor itself goes all the way, one beside it a little
+    own[I[(f > -np.inf)[:, np.flatnonzero(B.max(1) == 1)][:, np.argsort(np.argmax(B[B.max(1) == 1], 1))]]] = True
+    least = np.where(own, -np.inf, z - CAP_BESIDE)
+    for _ in range(PASSES):
+        e = z[I] @ B.T - f
+        e[~((e > 1e-3) & (e < CAP_OVER))] = 0
+        if not e.any():
+            break
+        w = B[None] * (z[I] > least[I])[:, None]
+        t = e / np.maximum((w ** 2).sum(2), 1e-6)
+        d = np.zeros(len(V))
+        np.maximum.at(d, I, (t[..., None] * w).max(1))
+        z = np.maximum(z - d, least)
+    return z
+
+
+def caps_down(zi, L, ter, H0, H1, caps, near):
+    """{file: bytes} of the tubes whose cap lay on ground that is lower now, or stands through a floor."""
     out = {}
-    for s, _ in caps:
-        V = np.unique(np.concatenate([T for m, T in L.tris(s) if CAP in m]).reshape(-1, 3), axis=0)
+    for s, b in caps:
+        T = np.concatenate([T for m, T in L.tris(s) if CAP in m])
+        V, I = np.unique(T.reshape(-1, 3), axis=0, return_inverse=True)
+        I = I.reshape(-1, 3)
         tree = cKDTree(V)
+        at = [(V[:, 1] - ter.y0) / ter.sq, (V[:, 0] - ter.x0) / ter.sq]
+        g0, g1 = (ndi.map_coordinates(H, at, order=1, mode="nearest") for H in (H0, H1))
+        new = V + np.where(np.abs(g0 - V[:, 2]) < 1.0, g1 - g0, 0.0)[:, None] * [0, 0, 1.0]
+        new = under_floor(new, I, *top_floor(near, L, (*V[:, :2].min(0), *V[:, :2].max(0))))
 
         def change(W, finest, N, U):
-            on = tree.query(W, distance_upper_bound=0.01)[0] < 0.01
-            at = [(W[:, 1] - ter.y0) / ter.sq, (W[:, 0] - ter.x0) / ter.sq]
-            g0, g1 = (ndi.map_coordinates(H, at, order=1, mode="nearest") for H in (H0, H1))
-            return np.where(on & (np.abs(g0 - W[:, 2]) < 1.0), g1 - g0, 0.0)
+            d, j = tree.query(W, distance_upper_bound=0.01)
+            on = d < 0.01
+            return np.where(on, new[np.where(on, j, 0)] - W[:, 2], 0.0)
         data = ls.moved(zi, s, change)
         if data is not None:
             out[s.file] = data
@@ -494,8 +541,8 @@ def clean_ground_step(root, report=None, level=None, box=None):
         jobs = [(r, c) for r, c in jobs if box[0] - w < ter.x0 + c * ter.sq < box[2] and box[1] - w < ter.y0 + r * ter.sq < box[3]]
     q = ter.q.copy()
     rep = {"vertices": 0, "drop_m_p50_p90_max": [0, 0, 0], "floor_points": 0, "roof_points": 0, "blades": 0, "spikes": 0, "heaps": 0, "forest_items": 0}
-    heaps, caps = [], caps_of(L)
-    for res in tilepool.imap(block, jobs, {"ter": ter, "L": L, "near": Near(L), "caps": caps}):
+    heaps, caps, near = [], caps_of(L), Near(L)
+    for res in tilepool.imap(block, jobs, {"ter": ter, "L": L, "near": near, "caps": caps}):
         if res is None:
             continue
         r, c, new, cnt = res
@@ -525,7 +572,7 @@ def clean_ground_step(root, report=None, level=None, box=None):
         rep["drop_m_p50_p90_max"] = [round(float(v), 2) for v in (*np.percentile(d, (50, 90)), d.max())]
         H0, H1 = (ter.z0 + a.astype(np.float64) * (ter.maxh / 65535) for a in (ter.q, q))
         out, rep["forest_items"] = forest_changes(zi, lv, ter, H0, H1)
-        out.update(caps_down(zi, L, ter, H0, H1, caps))
+        out.update(caps_down(zi, L, ter, H0, H1, caps, near))
         out[ter.name] = ter.file(q)
         ls.write_files(zi, out)
     if report:

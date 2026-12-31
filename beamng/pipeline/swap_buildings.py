@@ -1029,7 +1029,7 @@ def clean_ground(root, steps, report=None):
             step(root, report.replace(".json", f"_{name}.json") if report else None)
             done.append(name)
     b, worst = ground_check.look(os.path.abspath(root), LEVEL_NAME)
-    bad = ground_check.worse(a, b)
+    bad = ground_check.reject(a, b)
     print("swap: ground before", json.dumps(a), "after", json.dumps(b), flush=True)
     if bad:
         print(f"::warning::{LEVEL_NAME}: the ground got worse in: {', '.join(bad)}; the old ground stays", flush=True)

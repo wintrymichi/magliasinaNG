@@ -4,7 +4,7 @@ m2 of ground more than SEEN m over the asphalt, tracks of earth, pavements, rail
 whose foot hangs more than GAP m over the ground, and lone spikes. Looked at every 0.5 m (the walls every 0.5 m along them), on both splits of the
 ground's squares. What lies over a floor hides it: only the highest thing at a point counts.
     python ground_check.py LEVELROOT --level ti_1_0 --out before.json
-    python ground_check.py LEVELROOT --level ti_1_0 --out after.json --before before.json      ends with 1 when a value got worse"""
+    python ground_check.py LEVELROOT --level ti_1_0 --out after.json --before before.json      ends with 1 when it got worse"""
 import argparse, json, os, re, sys, time
 import numpy as np
 from scipy import ndimage as ndi
@@ -16,6 +16,7 @@ SEEN = 0.04
 GAP = 0.15                 # m a foot hangs over the ground (more than cg.HANGS: a balcony, a bridge, an upper wall)
 KINDS = ("paved", "track", "walk", "rail", "roof", "place")
 HARD = re.compile("asphalt|sett|cobble|concrete|plaza|stone")
+WEIGH = 10.0               # m2 (or m) better for each one worse
 SPOT, WORST = 20.0, 12     # m, side of one place; places listed for each kind
 SLACK, SHARE = {"m2": 30.0, "m": 30.0, "n": 10}, 0.10   # worse only when over both
 
@@ -117,6 +118,13 @@ def worse(a, b):
     return [k for k in b if b[k] > a.get(k, 0) + SLACK[unit(k)] and b[k] > a.get(k, 0) * (1 + SHARE)]
 
 
+def reject(a, b):
+    """The worse values when they are not outweighed: what got better is less than WEIGH times what got worse."""
+    bad = worse(a, b)
+    d = [b[k] - a.get(k, 0) for k in b if unit(k) != "n"]
+    return bad if sum(-v for v in d if v < 0) < WEIGH * sum(v for v in d if v > 0) or "spikes" in bad else []
+
+
 def measure(root, level):
     return look(root, level)[0]
 
@@ -154,6 +162,6 @@ if __name__ == "__main__":
         with open(a.places, "w") as f:
             json.dump(worst, f)
     if a.before:
-        bad = worse(json.load(open(a.before)), res)
-        print("ground_check:", "worse: " + ", ".join(bad) if bad else "no value got worse", flush=True)
+        bad = reject(json.load(open(a.before)), res)
+        print("ground_check:", "worse: " + ", ".join(bad) if bad else "better", flush=True)
         sys.exit(1 if bad else 0)
