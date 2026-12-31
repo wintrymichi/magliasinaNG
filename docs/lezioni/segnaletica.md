@@ -295,6 +295,11 @@ Known gaps: bicycle signs, words outside of the list, some chevrons and very wor
 - Names that are not chains count too: beers on parasols and hanging signs, tool makers on a fascia, a film maker on a photo shop. "Birra Moretta" on
   the parasols of the lakeside in Lugano was read as the real beer in a picture of the game. One letter changed is not an invented name.
 
+## Blank backs of billboards (2026-12-31)
+
+- A board faces the road its Mapillary point was snapped to. Between two roads (Lugano, 6253, 2098: 4 m above the lower one) the drivers of the
+  other road saw a blank sheet: 80 of 332 boards of ti_1_0. Both sides carry a poster there now, in new levels and, by `poster_names`, in finished ones.
+- Reading boards back from their shapes must join the two sides again, or a board counts twice (`Spot.back`).
 ## Lines the survey read that nobody paints (marking_sense, 2026-12-31)
 
 michi's pictures of Lugano: a lane line that runs on past the stop line, a turn arrow half under a lane line, short dashes scattered before a traffic light.
@@ -302,3 +307,8 @@ michi's pictures of Lugano: a lane line that runs on past the stop line, a turn 
   side one stays, a dash without another in its row goes. Counted over all surveyed zones, before and after: past a stop line 169 and 0, on an arrow
   100 and 0, arrows that cannot be 5 and 0, side by side 2,355 and 0, lone dashes 1,226 and 2. `python marking_sense.py` counts them.
 - The large arrow that points at the viewer at Piazza Indipendenza is right: it belongs to the oncoming lane.
+
+## One picture, several places (hand_signs, 2026-12-31)
+
+- `hand_signs` gave the atlas of via_zurigo a new name and only looked in that folder: via_zurigo_sud and via_zurigo_mezzo use the same picture and lost
+  it. Found by `level_check` on the finished Lugano. A picture that changes its name takes along the materials of the whole level.

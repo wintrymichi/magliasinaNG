@@ -3,7 +3,6 @@ window there showed the same three dummies). Drawn at twice the size and made sm
 import math
 
 import case_kit as kit
-import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 S = 2                       # drawn this much larger

@@ -159,3 +159,54 @@ def test_the_step_on_a_level_without_boards(level, monkeypatch, tmp_path):
     before = snapshot(level)
     assert K.cartelloni_step(level)["bad"] == 0
     assert snapshot(level) == before
+
+
+def posters(root):
+    """{(x, y, z of the corner, rounded, which side it faces): (u, v)} of every poster corner of the level."""
+    zi, out = bng.LevelFiles(root), {}
+    for s in level_shapes.LevelShapes(zi, LV).shapes:
+        for mat, V, T, U in K._poster_parts(zi.read(s.file), s.file) if s.group == "props/cartelloni" else ():
+            if mat == "mp_cart_poster":
+                W = s.world(V)
+                for t in T:
+                    n = np.cross(W[t[1]] - W[t[0]], W[t[2]] - W[t[0]])[:2]
+                    for i in t:
+                        out[(*np.round(W[i], 2), int(np.sign(n @ F)))] = tuple(np.round(U[i], 4))
+    return out
+
+
+def test_a_board_between_two_roads_has_posters_on_both_sides(level, monkeypatch):
+    """The step for finished levels adds to the compiled shape what a new board has from the start, the lettering the right way round."""
+    monkeypatch.setattr(K, "road_behind", lambda *a: False)
+    with_boards(level, [(0.0, 7.5)], True)
+    one = posters(level)
+    monkeypatch.setattr(K, "road_behind", lambda c, f, z, ax, tree: f @ F > 0)
+    zi = bng.LevelFiles(level)
+    assert K.poster_backs(level, zi, LV, write=False) == 1 and posters(level) == one
+    assert K.poster_backs(level, zi, LV) == 1
+    both = posters(level)
+    assert len(one) == 4 and len(both) == 8 and all(both[k] == v for k, v in one.items())
+    assert K.poster_backs(level, bng.LevelFiles(level), LV) == 0
+    S = K.tiles_of([(np.array([0.0, 7.5]), T, F, 1, [(0.25, 1 - 976 / 4096, 0.5, 1 - 488 / 4096)])],
+                   K.ca.pc.Ground(level, LV), None, (None, None))
+    new = next(iter(S.values()))
+    want = {}
+    for V, U, N in zip(*(new.parts["mp_cart_poster"][i] for i in (0, 2, 1))):
+        for v, u in zip(V + new.o, U):
+            want[(*np.round(v, 2), int(np.sign(N[0][:2] @ F)))] = tuple(np.round(u, 4))
+    assert set(want) == set(both) and all(np.allclose(want[k], both[k], atol=2e-3) for k in want)
+    zi = bng.LevelFiles(level)
+    spots, _ = K.spots_there(zi, level_shapes.LevelShapes(zi, LV))
+    assert len(spots) == 1 and spots[0].back and spots[0][2] @ F > 0.99
+
+
+def test_which_boards_have_a_road_behind():
+    from scipy.spatial import cKDTree
+    x = np.arange(-30.0, 31.0)
+
+    def road(y, z):
+        return np.c_[x, np.full(len(x), y), np.full(len(x), z), np.full(len(x), 3.0), np.ones(len(x)), np.zeros(len(x)), np.zeros(len(x))]
+    front, c, f = road(-6.0, 0.0), np.zeros(2), np.array([0.0, -1.0])
+    for ax, want in ((front, False), (np.r_[front, road(8.0, -4.0)], True), (np.r_[front, road(40.0, 0.0)], False),
+                     (np.r_[front, road(8.0, -20.0)], False)):
+        assert K.road_behind(c, f, 0.0, ax, cKDTree(ax[:, :2])) is want

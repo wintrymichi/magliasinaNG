@@ -13,11 +13,12 @@ import sys
 
 STATE = None              # what the step loaded, for the workers (inherited by the fork)
 _FN = None
+MAIN_PID = None           # a process that does the work of the main one and may start workers, but not they (fault_count.py)
 
 
 def workers(default=1):
     import multiprocessing
-    if not hasattr(os, "fork") or multiprocessing.parent_process() is not None:     # a worker starts no workers
+    if not hasattr(os, "fork") or (multiprocessing.parent_process() is not None and os.getpid() != MAIN_PID):     # a worker starts no workers
         return 1
     n = os.environ.get("TILE_WORKERS")
     try:

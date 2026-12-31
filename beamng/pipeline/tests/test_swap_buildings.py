@@ -245,3 +245,10 @@ def test_all_lines_are_whole():
         s = r["steps"].split()
         assert ("house_looks" in s) == (r["name"] != "malcantone"), r["name"]
         assert r["name"] == "malcantone" or s[-3:] == ["street_ground", "piazze", "stone_kerbs"] and "sign_names" in s, r["name"]
+
+
+def test_a_step_apart_writes_its_files_and_its_failure_stops_the_swap(tmp_path):
+    sb.apart(lambda f: f.write_text("done"), tmp_path / "a")
+    assert (tmp_path / "a").read_text() == "done"
+    with pytest.raises(sb.SwapError):
+        sb.apart(lambda: 1 / 0)
