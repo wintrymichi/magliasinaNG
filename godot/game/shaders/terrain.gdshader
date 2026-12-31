@@ -15,6 +15,7 @@ uniform vec4 layer_tint[32] : source_color;
 uniform float layer_repeat[32];                                  // repeats of the texture in a tile
 uniform float layer_rough[32];
 uniform int layer_kind[32];                                      // the kind of detail.gdshaderinc, -1: none
+uniform float layer_verge[32];                                   // share of earth and grit on it (Surfaces.VERGES)
 uniform float step_here = 1.0;                                   // samples between two vertices of this level
 uniform sampler2D drops : filter_nearest, repeat_disable;        // how far down the vertices of steps 2, 4... go
 uniform vec4 step_corners = vec4(1.0);                           // the coarsest tile at the corner SW, SE, NW, NE
@@ -54,13 +55,18 @@ void vertex() {
 	rel = place - MAIN_CAM_INV_VIEW_MATRIX[3].xz;
 }
 
-vec4 layer_colour(int l, vec2 uv, vec2 dx, vec2 dy) {
+vec4 layer_colour(int l, vec2 uv, vec2 dx, vec2 dy, float bare) {
 	float r = layer_repeat[l];
+	if (bare > 0.0 && layer_verge[l] > 0.0) {
+		vec3 g = textureGrad(albedo, vec3(uv * r, float(l)), dx * r, dy * r).rgb * layer_tint[l].rgb;
+		return vec4(mix(g, verge_colour(0.45 + 1.6 * cloud_at(uv * 384.0, 2.0, dx * 384.0, dy * 384.0), 1.0), bare), layer_rough[l]);
+	}
 	return vec4(textureGrad(albedo, vec3(uv * r, float(l)), dx * r, dy * r).rgb * layer_tint[l].rgb, layer_rough[l]);
 }
 
-vec4 layer_relief(int l, vec2 at, vec2 dx, vec2 dy) {
+vec4 layer_relief(int l, vec2 at, vec2 dx, vec2 dy, float bare) {
 	int k = layer_kind[l];
+	if (bare > 0.5 && layer_verge[l] > 0.0) k = 5;             // gravel
 	return k < 0 ? vec4(0.0, 0.0, 0.0, 1.0) : surface_read(k, at, dx, dy);
 }
 
@@ -95,18 +101,23 @@ void fragment() {
 	float patches;
 	vec2 at = uv * 384.0, mx = dx * 384.0, my = dy * 384.0;     // metres in the tile
 	float near = relief_left(length(VERTEX));
+	float bare = 0.0;
+	if (surface_on > 0.0) {
+		float v = max(max(layer_verge[l00], layer_verge[l10]), max(layer_verge[l01], layer_verge[l11]));
+		if (v > 0.0) bare = verge_at(v, at, mx, my) * surface_on;
+	}
 	if (l00 == l10 && l00 == l01 && l00 == l11) {
-		c = layer_colour(l00, uv, dx, dy);
+		c = layer_colour(l00, uv, dx, dy, bare);
 		weather = layer_weather(l00);
 		patches = layer_patch(l00);
-		if (near > 0.0) d = layer_relief(l00, at, mx, my);
+		if (near > 0.0) d = layer_relief(l00, at, mx, my, bare);
 	} else {
 		weather = mix(mix(layer_weather(l00), layer_weather(l10), f.x), mix(layer_weather(l01), layer_weather(l11), f.x), f.y);
 		patches = mix(mix(layer_patch(l00), layer_patch(l10), f.x), mix(layer_patch(l01), layer_patch(l11), f.x), f.y);
-		if (near > 0.0) d = mix(mix(layer_relief(l00, at, mx, my), layer_relief(l10, at, mx, my), f.x),
-				mix(layer_relief(l01, at, mx, my), layer_relief(l11, at, mx, my), f.x), f.y);
-		c = mix(mix(layer_colour(l00, uv, dx, dy), layer_colour(l10, uv, dx, dy), f.x),
-				mix(layer_colour(l01, uv, dx, dy), layer_colour(l11, uv, dx, dy), f.x), f.y);
+		if (near > 0.0) d = mix(mix(layer_relief(l00, at, mx, my, bare), layer_relief(l10, at, mx, my, bare), f.x),
+				mix(layer_relief(l01, at, mx, my, bare), layer_relief(l11, at, mx, my, bare), f.x), f.y);
+		c = mix(mix(layer_colour(l00, uv, dx, dy, bare), layer_colour(l10, uv, dx, dy, bare), f.x),
+				mix(layer_colour(l01, uv, dx, dy, bare), layer_colour(l11, uv, dx, dy, bare), f.x), f.y);
 	}
 	if (surface_on > 0.0) {
 		c.rgb *= mix(1.0, d.w, near);

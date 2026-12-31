@@ -125,7 +125,7 @@ A mesh has one surface for each way of drawing (opaque, cut out, see-through, pa
 `shaders/world_<alpha>_many[_2s].gdshader`.
 
 - `materials/table.res`: an `ImageTexture` with a row of 5 RGBA pixels for each material. Meta `names`: the material of each row; meta `numbers`: the
-  same numbers, 20 a row: linear tint and alpha; roughness, metallic, cutoff, -; places of albedo, normal, orm, kind of surface (-1, the game fills it
+  same numbers, 20 a row: linear tint and alpha; roughness, metallic, cutoff, earth on the slopes (0, from the game); places of albedo, normal, orm, kind of surface (-1, the game fills it
   in); uv scale x, y, uses vertex colours, -; linear glow, -.
 - A place: -1 no picture, `n` layer n of the 1024 array, `1000 + n` of the 2048 array, 2000 the picture in the surface's own material.
 - `CUSTOM0` of a vertex (RGBA8): low and high byte of its row.
