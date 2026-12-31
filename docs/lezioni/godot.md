@@ -714,3 +714,5 @@
 - Ray tracing with packs of many materials (found by the textures thread, 31.12.2026): `ray_tracing.gd` typed the picture arrays `Texture2DArray`; arrays from a pack are `CompressedTexture2DArray`,
   whose common base is `TextureLayered`, and none of them has `get_mipmap_count()`: ask `RenderingDevice.texture_get_format()`. 45 array pictures copied in central Lugano (BUILDER 15) without a
   script error; the traced picture itself has not been looked at.
+- 31.12.2026: the licence check of the repository had not been run on the game branch for a day: 112 files without a line in `godot/CREDITS.md`, all of known origin
+  (some lines named a folder, and the check wants a pattern such as `folder/*`). `godot/game/tools/build_windows.sh` runs it before each build and stops.
