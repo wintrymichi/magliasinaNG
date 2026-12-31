@@ -209,7 +209,7 @@ func _fill(want: Array, which: int, talls: int) -> void:
 				for l in 3:
 					if d >= ends[l] - MARGIN and d < ends[l + 1] + MARGIN:
 						# where few blades grow, the second level's mesh has them all
-						var thin := l == 0 and list[a + 2] > 0.0
+						var thin: bool = l == 0 and (list[a + 2] > 0.0 or kind == 2 and TALLS[talls] <= THIN)
 						bufs[1 if thin else l].append_array([1.0, 0.0, 0.0, x, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, -y, x, y, turn, 3.0 if thin else float(l)])
 			for l in 3:
 				if bufs[l].is_empty():
