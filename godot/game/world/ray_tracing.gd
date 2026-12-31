@@ -420,15 +420,15 @@ func _picture_at(mat: ShaderMaterial, place: int) -> int:
 	if place >= 2000:
 		var own: Variant = mat.get_shader_parameter("albedo_tex")
 		return _picture(own) if own is Texture2D else 65535
-	var from: Texture2DArray = mat.get_shader_parameter("albedo_small" if place < 1000 else "albedo_big")
+	var from: TextureLayered = mat.get_shader_parameter("albedo_small" if place < 1000 else "albedo_big")
 	var key := [from, place]
 	if not _picture_of.has(key):
 		var layer := 65535
 		if _used.p < PICTURES:
 			layer = _used.p
 			_used.p += 1
-			var one := _rd.texture_create_shared_from_slice(RDTextureView.new(), RenderingServer.texture_get_rd_texture(from.get_rid(), true),
-					place % 1000, 0, from.get_mipmap_count() if from.has_mipmaps() else 1)
+			var all := RenderingServer.texture_get_rd_texture(from.get_rid(), true)
+			var one := _rd.texture_create_shared_from_slice(RDTextureView.new(), all, place % 1000, 0, _rd.texture_get_format(all).mipmaps)
 			_copy_picture(one, layer, from.get_width())
 			_rd.free_rid(one)
 		_picture_of[key] = layer

@@ -706,3 +706,7 @@
   mostly not scripts. `--slow=<ms>` now splits every long picture into physics scripts, physics server, scripts, sync, draw and rest.
 - The released engine can be tried in the cloud: export the Linux preset with `run/main_scene` set to a test and `tests/*` not excluded. `--main-pack` and `--script` are refused by export templates.
   There build 22's code died at leap 27 with `--metres=1300`; 680 m is too near for the fine levels to leave at every quality.
+
+- Ray tracing with packs of many materials (found by the textures thread, 31.12.2026): `ray_tracing.gd` typed the picture arrays `Texture2DArray`; arrays from a pack are `CompressedTexture2DArray`,
+  whose common base is `TextureLayered`, and none of them has `get_mipmap_count()`: ask `RenderingDevice.texture_get_format()`. 45 array pictures copied in central Lugano (BUILDER 15) without a
+  script error; the traced picture itself has not been looked at.
