@@ -1,0 +1,156 @@
+# Reads the paint of the roads (lines, arrows, bars, teeth) of the zones and of the Malcantone in the 10 cm aerial photo of the last two
+# flights, beamng/pipeline/lines_survey.py, and commits beamng/dati/strisce_orto/<level>.json.gz to the branch that asked: the cloud
+# session cannot reach swisstopo. Only reads the releases, never writes there.
+# Started by beamng/verifica/strisce/orto_zone.txt: one level a line (ti_1_0, malcantone), or "all". The files of the other levels stay.
+#   Ticino zone  the zip region_plan.zone_assets takes: the newer of the full build and `ticino-zones-swap`
+#   malcantone   the latest stable release, as swap_buildings.yml
+name: strisce orto
+
+on:
+  push:
+    branches:
+      - claude/project-thread-ha1xn7
+    paths:
+      - beamng/verifica/strisce/orto_zone.txt
+
+permissions:
+  contents: write          # the zones are assets of drafts, which only a token that may write can see
+
+concurrency:
+  group: strisce-orto-${{ github.ref_name }}
+
+jobs:
+  zones:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      zones: ${{ steps.z.outputs.zones }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng
+      - id: z
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'P'
+          import json
+          Z = [ln.split()[0] for ln in open("beamng/verifica/strisce/orto_zone.txt") if ln.strip() and ln[0] != "#"]
+          if "all" in Z:
+              Z = ["malcantone"] + json.load(open("beamng/ticino/zones/ticino_plan.json"))["zones"]
+          print("zones=" + json.dumps(list(dict.fromkeys(Z))))
+          P
+
+  leggi:
+    needs: zones
+    if: needs.zones.outputs.zones != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        zone: ${{ fromJson(needs.zones.outputs.zones) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      MAGLIASO_ROOT: ${{ github.workspace }}/../bm
+      MAGLIASO_DATASET: ${{ github.workspace }}
+      MAGLIASO_BEAMNG_USER: ${{ github.workspace }}/../bm/beamng_user
+      MAGLIASO_BEAMNG_GAME: /nonexistent
+      MAGLIASO_NO_PHOTO_TEXTURES: "1"
+      MAGLIASO_ZONE: ${{ matrix.zone != 'malcantone' && format('{0}/beamng/ticino/zones/ti/{1}.json', github.workspace, matrix.zone) || '' }}
+      PYTHONUNBUFFERED: "1"
+      N: ${{ matrix.zone }}
+    steps:
+      - name: Disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+      - uses: actions/checkout@v4
+        timeout-minutes: 10
+        with:
+          sparse-checkout: beamng
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: beamng/pipeline/requirements.txt
+      - run: |
+          pip install --progress-bar off -q -r beamng/pipeline/requirements.txt
+          mkdir -p "$MAGLIASO_ROOT"/{work,data} "$MAGLIASO_BEAMNG_USER" "$RUNNER_TEMP/zip"
+
+      - name: The level
+        run: |
+          bash beamng/ticino/gh_wait.sh 60
+          assets() {        # "id name" of the zips of $N in the release $1, drafts too
+            local id
+            id=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$1\") | .id" | sed -n 1p)
+            [ -n "$id" ] || return 0
+            for p in 1 2 3 4; do gh api "repos/$GH_REPO/releases/$id/assets?per_page=100&page=$p" --jq '.[] | "\(.id) \(.name)"'; done | grep -E " $RE\$" || true
+          }
+          L="$RUNNER_TEMP/assets.txt"
+          if [ "$N" = malcantone ]; then
+            RE='magliaso_pura_v[0-9.]+(_skin)?\.zip'
+            FROM=$(gh api "repos/$GH_REPO/releases/latest" -q .tag_name)
+            assets "$FROM" > "$L"
+          else
+            RE="${N}(_part[0-9]+)?\.zip"
+            for FROM in $(grep -v '^\s*#' beamng/ticino/zones_release.txt | awk 'NF {print $1}'); do
+              assets "$FROM" > "$L"
+              [ ! -s "$L" ] || break
+            done
+            assets ticino-zones-swap > "$L.swap"
+            first() { awk -v n="$N.zip" '$2 == n {print $1}' "$1"; }
+            a=$(first "$L"); b=$(first "$L.swap")
+            if [ "${b:-0}" -gt "${a:-0}" ]; then mv "$L.swap" "$L"; FROM=ticino-zones-swap; fi
+          fi
+          test -s "$L"
+          echo "$N: from $FROM" | tee -a "$GITHUB_STEP_SUMMARY"
+          while read -r aid name; do
+            curl -sSfL --retry 5 --retry-all-errors -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
+              "https://api.github.com/repos/$GH_REPO/releases/assets/$aid" -o "$RUNNER_TEMP/zip/$name"
+            unzip -q -o "$RUNNER_TEMP/zip/$name" -d "$MAGLIASO_BEAMNG_USER"
+            rm "$RUNNER_TEMP/zip/$name"
+          done < "$L"
+          du -sh "$MAGLIASO_BEAMNG_USER"/levels/*; df -h "$RUNNER_TEMP" | tail -1
+
+      - name: The paint
+        working-directory: beamng/pipeline
+        run: |
+          set -o pipefail
+          export TMPDIR="$RUNNER_TEMP"
+          python lines_survey.py "$MAGLIASO_BEAMNG_USER" "$N" "$RUNNER_TEMP/orto_$N.json.gz" 2>&1 | tee "$RUNNER_TEMP/log.txt"
+          tail -4 "$RUNNER_TEMP/log.txt" | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orto_${{ matrix.zone }}
+          path: ${{ runner.temp }}/orto_*.json.gz
+          retention-days: 7
+
+  commit:
+    needs: leggi
+    if: ${{ !cancelled() && needs.leggi.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/new
+          pattern: orto_*
+          merge-multiple: true
+      - run: |
+          D=beamng/dati/strisce_orto
+          mkdir -p $D
+          for f in "$RUNNER_TEMP"/new/orto_*.json.gz; do
+            gzip -t "$f"
+            b=$(basename "$f"); cp "$f" "$D/${b#orto_}"
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add $D
+          git diff --cached --quiet && exit 0
+          n=$(git diff --cached --name-only | wc -l)
+          git commit -m "Road paint of $n levels read in the aerial photo [skip ci]"
+          for i in 1 2 3; do git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep 5; done
+          exit 1

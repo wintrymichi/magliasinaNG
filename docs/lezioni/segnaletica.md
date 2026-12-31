@@ -170,3 +170,95 @@ before the entrance, a pointer at it and signs where a ramp forks, on free groun
 - No place found is written in the log (`motorway entrance {... "missing": [...]}`). Known: In Tirada (Bellinzona Sud, the road lies
   between walls), Via alla Sguancia (13 m of road), Melide from the south (28 m),
   the pointers at the roundabout of Airolo (its board says both directions).
+
+## Lines, arrows, stop lines, teeth and hatching as the aerial photo has them (lines_orto, 2026-12-30)
+michi: "non vedi come fanno schifo... prendile da swisstopo". The old paint came from rules on the measured edge of the asphalt: at
+the junction of Paradiso arrows and stop lines stood in invented places, on the A2 a lane was missing. Now `lines_survey.py` (workflow
+`strisce_orto.yml`, stamp `beamng/verifica/strisce/orto_zone.txt`) reads the 10 cm SWISSIMAGE and writes `dati/strisce_orto/<level>.json.gz`;
+the finish step `lines_orto` lays it and keeps the old paint only where the photo sees no asphalt. Parts: `lines_photo` (traces of thin
+bright lines), `lines_chain` (chains, smooth curves, dash patterns, double lines), `lines_symbols` (arrows, bars, teeth, hatching).
+
+Two flights (`fuse`):
+- The latest photo of the A2 at Lugano shows ROAD WORKS with orange lines. Orange is never laid: there, and under cars and in shade, the
+  flight before is read. Dry grass at the edge and red cars looked like works too: orange counts only with grey asphalt round it.
+- Taking the older flight wherever the new one is hidden mixed two layouts at junctions. The paint round the spot must agree first (loosely:
+  repainted dashes move along the line), and the two photos are aligned to each other (up to 0.4 m).
+
+Lines:
+- Points of a trace compared with their curve by index instead of by length along it: every long line was thrown away.
+- One pattern forced on a whole line made mixed solid/dashed lines wrong. Continuous runs first, then patterns per stretch; a dash seen whole
+  keeps its real ends, the pattern only fills hidden ones.
+- In shade the colour of the pixels is noise, asphalt failed the test for grey: average the colour over 0.7 m where it is dark.
+- A kerb close by hides a line from a filter with one distance to its sides: two distances (3.1 and 4.6 px) and a case for double lines.
+- Kerbs: different ground on the two sides. Guard rails: a dark metre behind, or too close to the edge of the AI road. Not complete.
+
+Symbols:
+- A plain dash scores 0.87 against the template of an arrow: an arrow must beat the plain line and show paint at its barbs.
+- A give-way tooth is nearly equilateral, its own direction flips by 120 degrees: take it from the row. Railway sleepers look like teeth.
+- Turning axes run along stop lines at junctions: the nearest axis alone gives the wrong direction.
+- Seams of the photo and noise in the shade look like worn bars: the asphalt on both sides must be the same.
+
+Laying:
+- "Hidden, so keep the old paint" left the invented layout behind every parked car. A hidden patch under 25 m follows the new lines round it.
+- The longest side of a strip triangle 0.5 x 0.15 m is its diagonal, 17 degrees off the line: a test of direction at cosine 0.96 failed.
+- Letters (ZONA 30) are told from bars by outline length over reach; by width the words were wiped.
+- Trials: scripts that cache the triangles take 6 s, the step on a level about 110 s.
+
+- Dashes of a steep road (over 0.4 m of climb between two) were dropped as if they lay on another level. Compare the metres asked with the
+  metres laid in the report of the step.
+- Black shade counted as open asphalt: the old paint went and nothing came. Below a brightness of 40 the photo sees nothing.
+
+More on the reading (second swarm, 2026-12-30):
+- Edge lines beside grass and walls were mostly missed (444 of 1,107 m in a box of Magliaso): they are followed along each side of the road.
+- Wide white paint (island tips, chevrons) looked like a van and was covered with the older photo: white at one place in both flights is paint.
+- White areas ("nose"): a filter tuned on ten places was half wrong over a whole area. Look at every find on one sheet.
+- Words (`lines_words`): fit letter by letter, each with its own width; a whole word as one picture does not match. Only round arrows (15 m),
+  all roads would take hours. ZONA 30 stays with the old paint.
+- `splu` stops with "Factor is exactly singular" on a line with too few seen points: 17 of 48 zones died of it. A run on two boxes does not
+  show such a fault: guard every solver.
+- ti_1_9 has road faces only outside of its core: the box came out negative and numpy stopped. Such a zone ends without a file.
+- White areas half under an island were laid as shards beside the kerb: a nose needs 85 % of its points on free road.
+- A script of a trial called area.py shadows the module `area` of the pipeline when it lies in the same folder as the script that runs.
+
+Third reading (2026-12-30), after a look at 139 places of the second one with the photo beside them (`orto_ritaglio.yml`):
+- North of Biasca, in the upper Maggia valley and on the San Bernardino the "10 cm" files hold a photo of 25 cm (`lines_photo.is_soft`: no fine
+  detail). Lines look 0.44 m wide instead of 0.25 and every rule on the width threw them away: 0.9 km of lines in ti_1_6, yet 183
+  teeth. The step would then have taken the old lines away and laid none. BLUR is taken off the widths. The trial boxes were all in the south:
+  try one box of every kind of photo before reading everything, and look at the kilometres per zone.
+- `fair` pulled its unseen points towards (0, 0) of the map (the small weight was in the matrix, not on the right side): lane dashes at
+  (6500, 39800) strayed by 4 m, near Magliaso by nothing one could see. Numbers of a solver are taken relative to their middle.
+- `rims` went over all roads of the level for each of 108 blocks: 4 h 40 of the 5 h 35 of the Malcantone (the limit was 5 h 40). It gets the box
+  of the block. numpy with four threads in each of four processes is slower than with one.
+- `sane`: a sign gantry over a motorway is no stop line (the lines run on under it), a stop line does not lie along the road, an arrow does not
+  stand between two lines 2 m apart.
+- `painted` sorted (from, to, None or pattern): two equal pieces stop it (ti_1_4, one zone of 88). Sort by the numbers only.
+- The third reading had 2,400 km of paint but 3 of 4 arrows of the north were false: in the 25 cm photo a dash of 6 m correlates with a blurred
+  arrow by .87 (.90 at most) and passed the .86 made for the sharp photo; every such arrow also took its dash out of the lane line. In
+  that photo an arrow needs .90 and .06 more than the best plain dash of any width (`SURE`, `_as_dash`). The true ones lost by that were
+  motorway arrows, 8 m long with a broad head: shape `long`. After a change that lets more through, count every kind per zone against the
+  reading before and look at a sample of the kind that grew (arrows 34 -> 410 in ti_1_4), not only at the lines one wanted.
+- A helper was called `_bar`, a name the file had 500 lines below: the later one wins without a word. `grep "def name"` first.
+- Hatched areas: a long one (29 bars at Agno, 4207, 5012) was thrown away whole, because the bars had to stand at one distance on one straight
+  line; on a bend they close up and turn. Areas of 9 bars and more are read in pieces of about 6 (`_hatched`). What was left of them came
+  from `filled` as "noses", a bar here and there: odd single bars in the result mean that a reader of whole areas gave up. Bars 0.85 m
+  wide have a pass of their own (`broad`). `lines_orto.even_hatch` lays the bars missing between two of an even row (cars, wear).
+- `is_soft` was asked for every window of 100 m: 13 % of the windows of Lugano, sharp ones, looked coarse and lost true arrows under the
+  stricter rule. The kind of photo is a matter of square kilometres: `lines_survey.kinds` lets the windows round a place vote.
+- The fifth reading, with that vote, lost 28 km of true lines on the A2 between Chiasso and the Ceneri: motorway lines measure 0.30-0.37 m,
+  over the limit of 0.36 m with much less allowed for a slightly uneven contrast, and only the windows wrongly taken for coarse (0.19 m
+  off) had kept them. A fix that removes a wrong correction shows the fault it hid: compare the lengths per zone and look at a sample of
+  what was LOST with the photo (`orto_ritaglio.yml`), not only at what is there. `is_line` now takes clear, long, straight ones up to 0.42 m.
+  The sixth reading still lacked lines hundreds of metres long: 0.35 m wide with only 70-80 % free road beside them (verge, hard shoulder).
+  For lines over 60 m that share now has to be 60 %, not 90 %. A trial box must be 300 m or more: in one of 100 m the chains are cut and
+  other lines come and go. Broad dashes came out as two broken lines side by side: `_export` lays one (nobody paints two).
+- Some beams of sign gantries, their shadows and bridge joints were still read as lines right across the motorway (about 30 in four zones).
+  `lines_orto.across` leaves them out when it lays: they cross a longer line and go on at both sides.
+  In 4 of them checked on the photo 3 were a joint or a lamp post, one was true: the white and blue bar at the gate of a 30 zone, now left out too.
+- ti_1_2 hung twice on GitHub in the seventh reading (65 min in the sixth), cause not found (a killed pool process would look like this).
+  `strisce_orto_raccogli.yml` commits the levels a run has finished; ti_1_2 keeps its sixth reading.
+- Known: on the bridge at 7665, -14145 the dashes are read in a trial box but not in the reading of the whole zone.
+- Known: the parapet of a motorway bridge can be read as an edge line beyond the hard shoulder (`rims`; 8133, -14121).
+- Words: the five worst were false (CHUR in a shadow, PURA on a zebra, NORD on a verge, MANNO on chevrons, BODIO for D'ORO). Not in deep shade,
+  not on the coarse photo, not beside yellow bars.
+
+Known gaps: bicycle signs, words outside of the list, some chevrons and very worn bars, the kerb-side end of guide lines at junctions.
