@@ -12,10 +12,10 @@ const LAT := 46.0
 const LON := 8.9
 const PATTERN := 24000.0                 ## the clouds' pattern repeats: the same number as in sky.gdshader
 const SUN_POWER := 11.0                  ## irradiance above the air: the sun at noon is then about 2.6 as a light
-const EYE_OPEN := 1.25                    ## the most and the least that auto exposure makes of the light
+const EYE_OPEN := 1.45                    ## the most and the least that auto exposure makes of the light
 const EYE_CLOSED := 0.8
 const FILL := 0.24                       ## of the sun's light on level ground that lit things give back to the shadows
-const DAY_EXPOSURE := 0.60               ## asphalt of 0.12 in the sun is a middle grey, 115 to 135 of 255
+const DAY_EXPOSURE := 0.57               ## asphalt of 0.12 in the sun is a middle grey, 125 to 140 of 255
 const WIND := Vector2(6.5, 2.5)
 
 var hour := 16.5:                        ## local summer time, 0-24
@@ -266,13 +266,13 @@ func _apply_hour() -> void:
 	sky_mat.set_shader_parameter("clear", fill)
 	env.ambient_light_color = Color(given.r, given.g, given.b).linear_to_srgb()
 	env.tonemap_agx_contrast = lerpf(1.25, 1.18, fill)
-	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE, 0.80, closed), 1.5, smoothstep(0.25, -0.05, s.y)), 1.9, night)
+	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE, 0.80, closed), 1.9, smoothstep(0.25, -0.05, s.y)), 1.9, night)
 	env.fog_density = 0.000045 * haze
 	if _attributes:
 		# how bright a street is on average at this hour (measured), and how far the eye may go from it
 		var usual := lerpf(lerpf(0.09, 0.55, smoothstep(0.0, 0.35, s.y)), 0.015, night) * lerpf(1.0, 0.87, smoothstep(0.6, 0.86, cover))
 		_attributes.auto_exposure_scale = usual
-		_attributes.auto_exposure_min_sensitivity = usual / EYE_OPEN / 0.00125
+		_attributes.auto_exposure_min_sensitivity = usual / lerpf(EYE_OPEN, 1.25, fill) / 0.00125
 		_attributes.auto_exposure_max_sensitivity = usual / EYE_CLOSED / 0.00125
 	changed_at = Time.get_ticks_msec()
 	var up_light := Vector3(0.20, 0.30, 0.48) * smoothstep(-0.12, 0.5, s.y) + Vector3(0.012, 0.018, 0.034) * (0.3 + night)

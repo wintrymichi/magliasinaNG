@@ -646,6 +646,26 @@
 - With anti-aliasing "Nessuno" or "FXAA" the motion blur prints "CAN_COPY_TO_BIT" at every frame and does nothing (`blur_effect.gd`, the resolved picture of a scene without MSAA cannot be
   copied to). Seen in the pictures of the jet, not from it, not repaired here.
 
+## Daylight after free photos of Lugano (31.12.2026)
+
+- michi's screenshots of build eleven: road 163 to 171 of 255, shadows with four times more blue than red and only 1/16 of the sun's
+  light. Causes: asphalt twice too light (material), exposure for that asphalt, and shadows lit by nothing but the blue sky. In a
+  street about half of what lights a shadow comes from sunlit ground and walls: `FILL` in `daylight.gd` gives it, for nothing.
+- Measured in about 240 free photos (Mapillary, CC BY-SA; the draft releases `foto-*` already hold them, no new workflow needed;
+  only the numbers are used): asphalt in the sun 137 to 176, in the shade 49 to 64, sun : shade 5 to 9, shadow blue : red 0.8 to 1.4
+  (linear), sky brighter than the asphalt. Now, for grey cards: 0.12 in the sun 138, in the shade 44, 0.5 in the sun 209.
+- The numbers are agreed: the carriageway's own tone (0.085) is set in `surfaces.gd` only, the light here only. No second correction.
+- With less exposure the sky became too dark and clouds grey. By day under an open sky the shader counts the light scattered many
+  times fully (`clear`), and lit clouds are 2.9 times brighter than before. Under a closed sky and at night `clear` is 0.
+- Ice clouds: one painted layer. First try looked like contour lines (bent by a noise with fine detail), second like zigzags (bent by a
+  coarse mip level, whose straight pieces show). Bend with sines of whole periods. The pattern must close at `PATTERN`: whole factors only.
+- `tests/sky.tscn` shows the sky alone in 15 s; the same change judged in a town takes 5 minutes.
+- `look.gd` at a heavy place ran out of time: after the loading screen the 3D view is drawn again, 3 s a frame without a card, 100 frames of
+  waiting. `RenderingServer.render_loop_enabled = false` while things only load. The packs of `godot-ticino-14` also need
+  `<zone>_textures.zip` made into `textures_0.pck` by `tools/pack_textures.gd`, or materials miss their pictures.
+- A merge of another thread's branch by its name brought work marked "do not merge": merge the commit that was named, not the branch.
+
+
 ## Many small pieces: the count in the middle of Lugano (31.12.2026, evening)
 - Tile (36, 16), Ultra: 16,270 draws, 8,560 for the picture and 7,710 for the shadows; Direct3D 12 gives every buffer 64 KB steps, so 1.2 GB of meshes took 6.7 GB. Steps, each counted:
   things beyond their end leave the card (5.6 to 3.7 GB at the lakeside, on the PC 9,967 to 8,100 MB and 55 to 69 fps at the slow place); many materials in one surface
