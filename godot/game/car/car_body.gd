@@ -34,7 +34,7 @@ func _init() -> void:
 	for n: String in CarMaterials.TABLE:
 		_mats[n] = _made(n)
 	_mats.paint.albedo_color = PAINT
-	_mats.paint.roughness = 0.14                  # smooth: the clear coat's own reflection is not in the traced ones
+	_mats.paint.roughness = 0.07                  # smooth: the clear coat's own reflection is not in the traced ones
 	_mats.paint.metallic_specular = 0.75
 	_mats.paint2.metallic_specular = 0.75
 	brake_lights = _mats.lamp_rear
@@ -114,6 +114,14 @@ func _build(f: String) -> void:
 	if _steering:
 		_steering_rest = _steering.basis
 	var wheel: MeshInstance3D = model.get_node("wheel")
+	var rubber := ShaderMaterial.new()
+	rubber.shader = load("res://shaders/car_tyre.gdshader")
+	rubber.set_shader_parameter("radius", wheel.mesh.get_aabb().size.y / 2.0)
+	rubber.set_shader_parameter("rim", {"sportiva": 0.236, "rally": 0.214}.get(f, 0.228))
+	rubber.set_shader_parameter("blocks", f == "rally")
+	for i in wheel.mesh.get_surface_count():
+		if wheel.get_surface_override_material(i) == _mats.tyre:
+			wheel.set_surface_override_material(i, rubber)
 	var caliper: MeshInstance3D = model.get_node("caliper")
 	for i in 4:
 		var steer := wheels[i]

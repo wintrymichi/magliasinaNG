@@ -195,7 +195,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   fresh zone. After the hand-made steps, so their houses are gone from the shells; outlines not yet in `luoghi_ticino.json` go under `leave`.
 - **Weight** (eight views in the city, buildings only, 70 degrees, 2.3 km): triangles 0.90-1.64 M before, 0.61-0.90 M after; draw calls 206-283 before,
   274-375 after. All pieces of all houses: 9.5 M near triangles in, 13.3 M (all levels) out. Not measured in the game yet.
-- **Colours**: 5 to 11 tones per kind chosen by eye from the photos, never `facade_colors.json`. Small houses in the city keep their hue, chroma at most 0.42.
+- **Colours**: 5 to 11 tones per kind chosen by eye from the photos, never the measured tones. Small houses in the city keep their hue, chroma at most 0.42.
 
 Errors on the way:
 - Windows missing on whole sides: the neighbour test read the roof heights, and eaves reach 2.5 m out here. Roofs count only over the plans of the houses.
@@ -240,6 +240,13 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
   not quite meet give the convex hull as plan) was true for 16 of 596 houses, coarser grids close them now, but it was not this fault: print the heights in front
   of the wall before writing the fix.
 - Again a render while the step was still running (whole streets without walls). `grep "BUILD DONE"` first.
+
+## Tones from the open photos (street_survey, 2026-12-30)
+
+- A colour read off a photo is the wall times the light. street_survey.py divides by the asphalt of the same photo (a
+  neutral grey of known brightness) and keeps the commonest colour of the plaster, not the mean (windows, shade). The
+  pose must be fitted to the scene first: with the services' own poses, metres off, the colours had to be thrown away
+  (mly_facades.py, 2026-12-21).
 
 ## The generated houses closer to real ones (house_looks.py, 2026-12-31, trial on ti_1_5: Biasca, Iragna, Pollegio)
 

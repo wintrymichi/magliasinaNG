@@ -11,7 +11,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   (a mesh search returned no items until the build env was sourced).
   Fixed 2026-12-21: no personal fallbacks any more. Paths come from the environment or `beamng/pipeline/.env`
   (template `.env.example`, gitignored); `MAGLIASO_ROOT` is required, the others default to the workflow layout
-  (DATASET = repo, BEAMNG_USER = ROOT/beamng_user, BEAMNG_GAME empty = use REFERENCE_ZIP). A relative or
+  (DATASET = repo, BEAMNG_USER = ROOT/beamng_user, BEAMNG_GAME empty = built without the game). A relative or
   foreign path (`D:\...` on Linux) or a missing parent folder raises `config.ConfigError` at import.
   `python config.py` lists each path, its source and whether it exists.
 - `build_level.py --help` used to start a FULL build (any `--x` that is not `--finish`/`--reuse-roads` was
@@ -258,3 +258,22 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   .dds then (PIL opens BC4, BC5 and BC7).
 - Not seen in the game yet: the gain at the first drive must be measured with `temp/levels/magliaso_pura` moved aside.
 - Running the whole pytest in one process beside other heavy jobs ran into my 500 s limit; `-n 4` (pytest-xdist) takes 160 s.
+
+## The whole Malcantone level from scratch again (malcantone_build.yml, 2026-12-31)
+
+- v3_build_test.yml (last run in October) and nightly_build.yml (12 December) no longer build today's level: no meshoptimizer and
+  libigl, no fonts, everything in one job of 6 h at most, and the cadastre from geodienste.ch, which refuses the runners.
+  Since then the level was only patched. malcantone_build.yml uses the jobs of the zone builds with the zone name
+  `magliaso_pura`: several jobs, the cadastre from the draft catasto-ticino, a failed step can go on with
+  "[malcantone finish <run id>]" for 2 days. It starts with a line in beamng/verifica/malcantone_stamp.txt.
+- An empty environment variable is not an unset one: MAGLIASO_OSM_PINNED='' for the zones would have switched off the
+  `setdefault` of build_level.py. Variables for one case only go to $GITHUB_ENV in a step.
+- First stop of malcantone_build, after 2 h: `muralto` (Locarno) ran in the Malcantone level and found no ground. area.here answers
+  yes to every place when no zone is set, and only some steps by hand look further. zone_steps.skip now leaves a place out
+  that is more than NEAR m from the Malcantone. Since December nobody had run the whole chain on this level, so nobody saw it.
+
+## No build reads an old release any more (2026-12-31)
+
+- Every build downloaded the 104 MB zip of release v1.1 "for the neutral textures". Reading the code showed that only one file of it was
+  still used, the material definitions of the game's trees (36 kB). It is `beamng/dati/forest_materials.json` now, and MAGLIASO_REFERENCE_ZIP
+  is gone. Look at what is really read from an old zip before planning a replacement for it.

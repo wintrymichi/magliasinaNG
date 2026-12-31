@@ -14,7 +14,7 @@ from scipy.sparse.csgraph import connected_components
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tdm                                                                       # noqa: E402
 
-WALLS = ("bld_plaster", "bld_plaster_fine", "bld_plaster_trowel", "bld_plaster_old", "bld_stone", "bld_stone_dry", "bld_ashlar", "bld_plinth", "mp_auto_plaster")
+WALLS = ("bld_plaster", "bld_plaster_fine", "bld_plaster_trowel", "bld_plaster_old", "bld_stone", "bld_stone_dry", "bld_ashlar", "bld_brick", "bld_panel", "bld_plinth", "mp_auto_plaster")
 OUT = 0.4               # m in front of the wall where the ground is asked
 NEAR = 0.3              # m along the wall: the corner at the foot is not always right below the one at the top
 

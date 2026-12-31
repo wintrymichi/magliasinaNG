@@ -135,3 +135,6 @@ A mesh has one surface for each way of drawing (opaque, cut out, see-through, pa
   material by itself (`free_*`, `tc_*`, `ter_*`, water), which is as it was.
 - `res://common/arrays/<id>_<set>.ctexarray`: the arrays all zones share, in the texture packs. Which picture is which layer is in
   `godot/game/tools/layers.json` (`export/layer_list.py`); `<id>` is its hash, so packs of two lists can lie side by side.
+- Meta `flat` = true on the node of a road piece in a tile scene: none of it is more than 0.5 m over the ground, so its shadow is not worth a draw. Rare: in central Lugano
+  every tile of `roads/surfaces` has roads that stand 2 to 12 m over the ground somewhere (a tenth of the vertices is over 0.5 m).
+- The pavements of zones made before the map's step `stone_kerbs` get their asphalt (`godot/game/textures/walk_*.png`) here, as `Surfaces.renew` gives it to older packs.

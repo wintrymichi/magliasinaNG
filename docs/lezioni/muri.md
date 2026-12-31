@@ -59,3 +59,34 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   wall_tops.straight_top (in walls.roadside_runs for a build, step wall_tops on a released level; at most 0.43 m from the old
   line). When the height of a wall changes, its texture must go on with the height (level_shapes.texture_goes_on), or the
   stones are stretched.
+
+## Materials and roadside walls without measured files (2026-12-30)
+
+- roadside_walls.py finds the walls the survey does not have from the 0.5 m terrain model alone: 60 degrees, 1.2 m, 8 m
+  long. The model smears a wall over about 1 m, so a lower threshold takes steep banks for walls. On ti_0_m1: 2 runs, 66 m.
+- The material of a survey wall: the open photos within 1.5 m (dati/street_walls.json), else concrete beside a house
+  since 1960 within 25 m, else stone.
+
+## Supporting walls under the edge of a road (under_paving, 2026-12-31)
+
+- With the old wall data gone, every wall within 1.25 m of the paving stood 15 cm over it: on the Magliaso - Pura the supporting
+  walls under the guard rail lay over the asphalt and hid the white edge line at 125 of 480 stations (one each 2 m). The survey
+  draws these walls inside the road polygon. Now a wall that reaches 0.25 m into the paving, with no ground more than 0.4 m
+  higher beside it, keeps its top 2 cm under it: 3 stations left. Only in the corridor of the Cantonale (roadheight).
+- Seen only in a render of the finished level. When data is replaced by a rule, compare cross-sections (asphalt, wall top, paint)
+  of the old and the new level along the road, not only counts.
+
+## Tops of walls that go up and down (step `calm_lines`, 2026-12-31)
+
+- A wall of the survey took the highest ground within 1.2 m of it. Under a house the survey ground is one flat patch, at the station of Lugano 6 m
+  above the street: the wall rose in a wave up the front of the house (5856, 1744). A height for a wall comes from the ground it holds, never from
+  under a house.
+- `calm_lines.py` repairs it on the finished level: a morphological opening over 7 m takes bumps off the top, then the top may only climb as fast as
+  the foot of the wall does. The top only goes down, never under the paving or the house foot it holds.
+- The opening also cut the high end of walls that climb with their road: where the outline folds back at the end of a wall it leaves the top alone.
+- The foot of a wall on a steep slope has steps of its own. Without smoothing the foot (median 2 m, mean 3 m) the top copies them as saw teeth.
+- Walls less than about 0.45 m over the road beside them are kerbs: `stone_kerbs` has them, after this step.
+- Lowering the ground behind a lowered wall must stop at the wall: some tops of the survey are a plate over a whole terrace, and the first version sank
+  the terrace at 6186, 1396 by 7 m because of it. Only the top within 2 m of the outline counts, and only ground the wall really held.
+- The ground of a real terrace (level at 2.5 and 4.5 m beside the wall, no house over it) keeps the top up; the flat patch under a house does not. What
+  looks like a dug-out terrace in the heights is often such a house: at 9027, 1326 its flat roof lies at the height of the patch. Ask the shapes first.

@@ -22,8 +22,8 @@ const MEADOW := [["GardenGrassVerge", 0.17, 0.95], ["GardenGrass", 0.12, 1.0], [
 const WOOD := [["ForestFloorVerge", 0.42, 1.0], ["ForestFloor2Verge", 0.42, 1.0], ["ForestRock", 0.30, 0.35], ["ForestFloor", 0.46, 1.0],
 		["BankWood", 0.42, 0.8]]
 ## Where nobody mows: above the meadow's plants, away from the houses
-const TALL := [["GardenGrass", 0.0, 0.0], ["GrassVerge", 0.82, 1.0], ["Grass", 0.92, 1.0], ["ForestFloorVerge", 0.6, 0.4], ["ForestFloor2Verge", 0.6, 0.4],
-		["BankWood", 0.0, 0.0], ["Bank", 0.7, 0.6]]
+const TALL := [["GardenGrass", 0.0, 0.0], ["GrassVerge", 1.0, 1.0], ["Grass", 1.0, 1.0], ["ForestFloorVerge", 0.6, 0.4], ["ForestFloor2Verge", 0.6, 0.4],
+		["BankWood", 0.0, 0.0], ["Bank", 0.85, 0.7]]
 const KINDS := ["meadow", "wood", "tall"]
 const TALLS := [0.0, 0.45, 1.0]        ## share of the tall blades (Graphics "tall")
 const LAWN := Vector2(10.0, 24.0)      ## m from a house's wall: mown so far, and all wild from there
@@ -34,6 +34,7 @@ var tall := 0
 var _meshes := []                      # [kind][level]
 var _nodes := {}                       # [cell, kind, level] -> MultiMeshInstance3D
 var _cells := {}                       # cell -> what _make_cell gives; only the worker touches it while it runs
+var _kept := {}                          # worker: [cell, kind, level] -> [its buffer, MultiMesh]
 var _walls := {}                       # cell -> points of its houses' walls, m from the cell's corner; the worker's too
 var _plants := {}                      # zone -> [plants of the layers for each kind]
 var _task := -1
@@ -115,6 +116,7 @@ func _process(_dt: float) -> void:
 			_nodes[key].queue_free()
 		_nodes.clear()
 		_cells.clear()
+		_kept.clear()
 		_more = false
 		return
 	# the cells within reach whose ground is there, with all that the worker needs of the scene
@@ -209,10 +211,15 @@ func _fill(want: Array, which: int, talls: int) -> void:
 				for l in 3:
 					if d >= ends[l] - MARGIN and d < ends[l + 1] + MARGIN:
 						# where few blades grow, the second level's mesh has them all
-						var thin := l == 0 and list[a + 2] > 0.0
+						var thin: bool = l == 0 and (list[a + 2] > 0.0 or kind == 2 and TALLS[talls] <= THIN)
 						bufs[1 if thin else l].append_array([1.0, 0.0, 0.0, x, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, -y, x, y, turn, 3.0 if thin else float(l)])
 			for l in 3:
 				if bufs[l].is_empty():
+					continue
+				# most cells are as they were: only what changed goes to the graphics card
+				var was: Array = _kept.get([w.cell, kind, l], [])
+				if was and was[1].mesh == _meshes[kind][l] and was[0] == bufs[l]:
+					lists[[w.cell, kind, l]] = [was[1], m]
 					continue
 				var mm := MultiMesh.new()
 				mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -222,6 +229,7 @@ func _fill(want: Array, which: int, talls: int) -> void:
 				mm.instance_count = bufs[l].size() / 16
 				mm.buffer = bufs[l]
 				lists[[w.cell, kind, l]] = [mm, m]
+				_kept[[w.cell, kind, l]] = [bufs[l], mm]
 		one.which = which * 10 + talls
 	for k: Vector2i in _cells.keys():
 		if not used.has(k):
@@ -229,6 +237,9 @@ func _fill(want: Array, which: int, talls: int) -> void:
 	for k: Vector2i in _walls.keys():
 		if not range(9).any(func(i: int) -> bool: return used.has(k + Vector2i(i % 3 - 1, i / 3 - 1))):
 			_walls.erase(k)
+	for k: Array in _kept.keys():
+		if not lists.has(k):
+			_kept.erase(k)
 	_made = {"lists": lists, "missing": missing}
 
 
@@ -412,6 +423,8 @@ func _apply() -> void:
 			n.position = WorldOrigin.to_scene(_tile_of(key[0]))
 			add_child(n)
 			_nodes[key] = n
+		if n.multimesh == lists[key][0] and n.material_override == lists[key][1]:
+			continue
 		n.multimesh = lists[key][0]
 		n.material_override = lists[key][1]
 		n.custom_aabb = lists[key][0].custom_aabb

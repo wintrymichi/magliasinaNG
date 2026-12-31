@@ -4,7 +4,7 @@ class_name Surfaces
 ## by its name when its zone's ground is loaded.
 
 enum { ASPHALT, CONCRETE, PLASTER, GRASS, LITTER, GRAVEL, ROCK, SOIL, PAINT, EDGE, WALK,
-		WALL, RUBBLE, PIODE, COPPI, TEGOLE, OPENING, PLINTH }                  # from WALL on: shaders/house.gdshaderinc
+		WALL, RUBBLE, PIODE, COPPI, TEGOLE, OPENING, PLINTH, CELLS, BRICK, PANEL }                  # from WALL on: shaders/house.gdshaderinc
 
 ## Whole names, or the beginning of one with a * at the end; the first that fits counts. Only things that stand still: the relief
 ## lies on the map, a thing that moves would swim through it. The hand-made houses (mp_<name>_...) keep their own look, and
@@ -28,6 +28,9 @@ const KINDS := {
 	TEGOLE: ["bld_roof_tegole", "bld_roof_tegole_f"],
 	OPENING: ["bld_openings", "bld_openings_lit"],
 	PLINTH: ["bld_plinth"],
+	BRICK: ["bld_brick"],
+	PANEL: ["bld_panel"],
+	CELLS: ["bld_house_atlas", "bld_house_lit", "mp_auto_atlas", "mp_auto_lit"],
 }
 
 ## The tone of what cars drive on, as a factor (linear) on its picture, whose mean is 0.24. The picture is of old, pale asphalt, and
@@ -47,6 +50,14 @@ const TONES := {
 
 ## Layers of the ground along the roads, on which nothing grows: how much of them is earth and grit.
 const VERGES := {"ter_gardengrassverge": 0.20, "ter_grassverge": 0.62, "ter_forestfloorverge": 0.62, "ter_forestfloor2verge": 0.62}
+
+
+## Plasters whose house the map knows: recent, kept, old. Of the others the colour decides.
+const AGES := {"bld_plaster_fine": 2, "bld_plaster_trowel": 3, "bld_plaster_old": 4}
+
+## Windows with somebody at home: they shine when the street lamps are on (build_pack.gd does it for bld_openings_lit).
+const LIT := ["bld_house_lit", "mp_auto_lit"]
+const LAMP := Color(1.0, 0.507, 0.147)                              # linear
 
 
 ## A picture drawn by the zone itself has a hash at the end of its material's name (mp_x__1a2b3c4d).
@@ -81,15 +92,20 @@ static func fill(table: ImageTexture) -> void:
 	var nums: PackedFloat32Array = table.get_meta("numbers")
 	for i in names.size():
 		nums[i * 20 + 11] = kind_of(names[i])
-		if kind_of(names[i]) >= WALL:                     # the game's own pictures, not the pack's
+		if kind_of(names[i]) >= WALL and kind_of(names[i]) != CELLS:                     # the game's own pictures, not the pack's
 			for k in [8, 9, 10]:
 				nums[i * 20 + k] = -1.0
 		var plain := _plain(names[i])
+		if plain in LIT:
+			for k in 3:
+				nums[i * 20 + 16 + k] = LAMP[k]
 		if TONES.has(plain):
 			var t: Vector3 = TONES[plain]
 			nums[i * 20] = t.x
 			nums[i * 20 + 1] = t.y
 			nums[i * 20 + 2] = t.z
+		if AGES.has(plain):
+			nums[i * 20 + 7] = AGES[plain]
 		if plain == "mp_road_asphalt":
 			nums[i * 20 + 7] = 1.0                        # slope_earth
 	table.update(Image.create_from_data(5, names.size(), false, Image.FORMAT_RGBAF, nums.to_byte_array()))
@@ -102,9 +118,13 @@ static func renew(mat: ShaderMaterial, material: String) -> void:
 	if TONES.has(material):
 		var t: Vector3 = TONES[material]
 		mat.set_shader_parameter("tint", Color(t.x, t.y, t.z).linear_to_srgb())
+	if AGES.has(material):
+		mat.set_shader_parameter("made", AGES[material])
+	if material in LIT:
+		mat.set_shader_parameter("glow", LAMP.linear_to_srgb())
 	if material == "mp_road_asphalt":
 		mat.set_shader_parameter("slope_earth", true)
-	if kind_of(material) >= WALL:                         # the game's own pictures; the pack's need no room on the card then
+	if kind_of(material) >= WALL and kind_of(material) != CELLS:                         # the game's own pictures; the pack's need no room on the card then
 		for k: String in ["albedo", "normal", "orm"]:
 			mat.set_shader_parameter(k + "_tex", null)
 		mat.set_shader_parameter("has_normal", false)
@@ -117,7 +137,7 @@ static func renew(mat: ShaderMaterial, material: String) -> void:
 	mat.set_shader_parameter("roughness_k", 1.0)
 	mat.set_shader_parameter("has_normal", true)
 	mat.set_shader_parameter("has_orm", true)
-	mat.set_shader_parameter("uv_scale", Vector2.ONE * 4.0 / 3.0)       # there a repeat is 4 m, here 3 m
+	mat.set_shader_parameter("uv_scale", Vector2.ONE * 4.0 / 6.0)       # there a repeat is 4 m, here 6 m
 
 
 ## On the main thread, before the first zone is loaded.
@@ -133,7 +153,7 @@ static func apply() -> void:
 	RenderingServer.global_shader_parameter_set("surface_on", float(Graphics.get_option("relief")))
 
 
-const HOUSES := ["house_colour.jpg", "house_relief.jpg", "openings_colour.png", "openings_relief.png"]
+const HOUSES := ["house_colour.jpg", "house_relief.jpg", "openings_colour.png", "openings_relief.png", "cells_colour.png", "cells_relief.png"]
 
 static var _kept: Array = []
 

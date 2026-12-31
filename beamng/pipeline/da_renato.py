@@ -277,20 +277,25 @@ def gravel_roof(m=1024, seed=21):
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
 
 
-def textures():
-    """{file: PIL image} and the atlas cells."""
-    rng = np.random.default_rng(66)
-    A = Atlas()
-    # the sign face (3.8 x 0.85 m)
+def sign_face(beer=True):
+    """The sign face (3.8 x 0.85 m); beer: the brewery's mark at both ends (hand_signs.py draws it without)."""
     sw, sh = 1792, 400
     im = Image.new("RGBA", (sw, sh), (246, 246, 242, 255))
     d = ImageDraw.Draw(im)
     d.rectangle([0, 0, sw - 1, sh - 1], outline=(208, 208, 204), width=6)
     _ctext(d, (0, 30, sw, 230), _lambda("DA RENATA"), _font(INTER_B, 205), (62, 60, 58), spacing=12)
     _ctext(d, (0, 250, sw, 350), _lambda("RISTORANTE - PIZZERIA - BAR"), _font(INTER_L, 92), (62, 60, 58), spacing=4)
-    _feld(d, 130, 330, 1.6)
-    _feld(d, sw - 130, 330, 1.6)
-    A.put("sign", im)
+    if beer:
+        _feld(d, 130, 330, 1.6)
+        _feld(d, sw - 130, 330, 1.6)
+    return im
+
+
+def textures():
+    """{file: PIL image} and the atlas cells."""
+    rng = np.random.default_rng(66)
+    A = Atlas()
+    A.put("sign", sign_face())
     # the take-away poster on a pillar (0.62 x 0.95 m)
     im = Image.new("RGBA", (310, 476), (238, 206, 194, 255))
     d = ImageDraw.Draw(im)

@@ -15,6 +15,7 @@ layout(set = 0, binding = 3, std140) uniform Frame {
 	mat4 clip_then;          // clip space of the last frame from the view space of now
 	vec4 car_half;           // half the size of the car; w: shutter time / frame time
 	vec4 more;               // longest way, in parts of the picture's height
+	vec4 wheels[4];          // middle in the car's box, radius
 } f;
 
 float away(vec2 uv, float d) {
@@ -23,7 +24,14 @@ float away(vec2 uv, float d) {
 }
 
 bool own_car(vec3 at) {
-	return all(lessThan(abs((f.car_from_view * vec4(at, 1.0)).xyz), f.car_half.xyz));
+	vec3 p = (f.car_from_view * vec4(at, 1.0)).xyz;
+	if (all(lessThan(abs(p), f.car_half.xyz))) return true;
+	// the box ends at the sills: below are only the wheels, and the road or the grass between them is blurred
+	for (int i = 0; i < 4; i++) {
+		vec3 d = p - f.wheels[i].xyz;
+		if (abs(d.x) < 0.17 && length(d.yz) < f.wheels[i].w) return true;
+	}
+	return false;
 }
 
 void main() {

@@ -10,4 +10,4 @@ tools=ticino-all-cdae
 level=copy
 # another text for the release than publish_notes.md
 notes=publish_notes_test.md
-stamp=2026-12-31 06:36 road lines, Lugano, Via Zurigo
+stamp=2026-12-31 16:25 new houses and clean ground

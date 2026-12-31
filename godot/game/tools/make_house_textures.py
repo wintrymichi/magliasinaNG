@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """The pictures of the houses that the game lays over what the packs bring (shaders/house.gdshaderinc):
 
-    python make_house_textures.py OPENINGS_DIR        # the folder beamng/blender/openings.py has written
+    python make_house_textures.py OPENINGS_DIR CELLS_DIR        # the folders openings.py and house_cells.py (beamng/blender) have written
 
 textures/house_colour.jpg, house_relief.jpg   one 2048 layer under the other, in the order of LAYERS: colour with the mean the vertex
                                               colours reckon with; normal x, y (OpenGL) and roughness. From the CC0 photos in
                                               beamng/dati/case_foto (names and authors: godot/CREDITS.md).
 textures/openings_colour.png, openings_relief.png   the atlas of windows, shutters and doors: colour and cut-out; normal x, y, roughness,
-                                              depth. From Blender.
+                                              depth. From Blender. cells_*: the same for the upper strip of bld_house_atlas.
 Needs numpy and pillow."""
 import os, sys
 import numpy as np
@@ -29,10 +29,11 @@ def main():
         rel.append(np.dstack([np.asarray(nm)[..., :2], np.asarray(r)]))
     Image.fromarray(np.concatenate(col)).save(os.path.join(OUT, "house_colour.jpg"), quality=92, subsampling=0)
     Image.fromarray(np.concatenate(rel)).save(os.path.join(OUT, "house_relief.jpg"), quality=92, subsampling=0)
-    src = sys.argv[1]
-    Image.open(os.path.join(src, "openings_b.png")).save(os.path.join(OUT, "openings_colour.png"), optimize=True)
-    n, s = (np.asarray(Image.open(os.path.join(src, f"openings_{k}.png")).convert("RGB")) for k in "ns")
-    Image.fromarray(np.dstack([n[..., :2], s[..., 1], s[..., 2]])).save(os.path.join(OUT, "openings_relief.png"), optimize=True)
+    for src, name in zip(sys.argv[1:], ("openings", "cells")):
+        im = Image.open(os.path.join(src, name + "_b.png"))
+        im.save(os.path.join(OUT, name + "_colour.png"), optimize=True)
+        n, s = (np.asarray(Image.open(os.path.join(src, f"{name}_{k}.png")).convert("RGB")) for k in "ns")
+        Image.fromarray(np.dstack([n[..., :2], s[..., 1], s[..., 2]])).save(os.path.join(OUT, name + "_relief.png"), optimize=True)
 
 
 if __name__ == "__main__":

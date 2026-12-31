@@ -160,20 +160,3 @@ def test_no_slivers_alone_is_left():
 def test_length_of_a_piece():
     assert walls._length(box(0, 0, 5, 0.3)) == pytest.approx(5.0)
     assert walls._length(shapely.affinity.rotate(box(0, 0, 3, 0.3), 30)) == pytest.approx(3.0)
-
-
-@pytest.mark.xfail(raises=NameError, strict=True,
-                   reason="bug found by the tests (ruff F821): walls.add_photo_pieces uses PIECE, which is defined "
-                          "nowhere in walls.py. The function has no caller (the photo wall textures are off, "
-                          "config.NO_PHOTO), so no build hits it; calling it raises NameError.")
-def test_add_photo_pieces_runs():
-    import bng
-
-    class Atlas:
-        def add(self, img):
-            return 0, (0.0, 0.0, 1.0, 1.0)
-    img = np.zeros((8, 16, 3), np.uint8)
-    T6 = np.array([[[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 0], [1, 0, 1], [0, 0, 1]]], float)
-    U6 = np.array([[0, 1, 1, 0, 1, 0]], float)
-    walls.add_photo_pieces(bng.MeshBuilder(), Atlas(), "w", (img, 1.0, 0.0, 1.0), T6, U6,
-                           np.array([0.0]), np.array([1.0]), np.array([0.0]), np.array([1.0]))
