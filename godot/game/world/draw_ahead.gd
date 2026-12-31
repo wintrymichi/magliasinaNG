@@ -107,6 +107,8 @@ const WORLD := [
 	["world_opaque_2s", NTU | UV2, false, false], ["world_opaque_2s", NTCU | UV2, false, false],
 	["world_blend", NTU | UV2, false, false], ["world_blend", NTCU | UV2, false, false],
 	["tree_wood", TREE, true, true], ["tree_leaves", TREE, true, true], ["tree_far", NTU, true, true],
+	["tree_wood", TREE, true, false], ["tree_leaves", TREE, true, false],
+	["grass", (TREE | Mesh.ARRAY_FORMAT_CUSTOM1) & ~Mesh.ARRAY_FORMAT_TEX_UV, true, false],
 ]
 
 
@@ -156,6 +158,9 @@ static func _triangle(format: int) -> ArrayMesh:
 		c.resize(12)
 		a[Mesh.ARRAY_CUSTOM0] = c
 		flags = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	if format & Mesh.ARRAY_FORMAT_CUSTOM1:
+		a[Mesh.ARRAY_CUSTOM1] = a[Mesh.ARRAY_CUSTOM0]
+		flags |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, flags)
 	return m
