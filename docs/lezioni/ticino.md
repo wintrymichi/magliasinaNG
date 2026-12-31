@@ -4001,6 +4001,13 @@ about 3 min (before `citta`). Photos: docs/via_zurigo_foto.md.
   (8 GB): run its `check` with `stations` filtered to the roads of the place, 40 s, before and after, and compare.
 - The swap prints "level changed" and goes on with `citta` for two minutes: wait for the end of the process. (Two of them and a drive_check together: out of memory.)
 - `Floors` reads both `.dae` (build, stand-ins of a swap) and `.cdae` (a finished level); without a surface within 1 m the table's height holds.
+- Remains of the old houses beside the new ones (found 2026-12-31, only after the first swap): the cut takes a triangle when its centre lies in the outline
+  (+1.1 m), so annexes, awnings, balcony glass and eaves that reach further stay behind torn or in the air. level_check and drive_check do not see
+  them. How to find them: compare the buildings of the zone before and after, join triangles that share a corner, and list (a) the pieces that
+  lost only some of their triangles, (b) the pieces near a new house that hang more than 1.2 m over the ground. Then `RESTS` in `via_zurigo_case.py`
+  (polygons that go with the house beside them) and the same outlines in `luoghi_ticino.json`.
+- Wrong turn: a `RESTS` polygon round eaves that touch a garage that stays cut the garage's walls off too (floating area rose from 26 to 118 m2).
+  Keep the polygon to the strip along the new house and run the comparison again.
 
 ## A deck over the lower road beside it (`carriageways.py`, `bridges.py`, `network_mesh.py`, 2026-12-29; measures and renders, not seen in the game)
 
