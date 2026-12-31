@@ -340,3 +340,15 @@ road. Runs on a finished level (swap_buildings, last), about 4 minutes a zone (2
 - A "ground" file and a band file with the same name overwrote each other: the ground pictures are called t_sterrata_base_*.
 - `TILE_WORKERS` is 1 unless set: without it the step takes three times as long.
 - mp_ballast (railway) uses t_road_gravel: the old pictures go only when no material names them.
+
+## Broken slabs and fins (step `calm_lines`, 2026-12-31)
+
+- "Slabs lying askew on the grass" (Lugano, 5865, 1642) were mostly no slabs but stains: when the steep faces of a yard were taken out, the wear layer
+  (`mp_wear_*`) over them stayed and hung over the meadow. Around the station alone that was about 13,000 m2. Wear with no surface within 0.25 m under it
+  goes. Look at the materials of a strange patch first: two hours went into the edges of the yard before that was done.
+- The yard under them had been cut out as squares of the 2 m grid, which left a staircase for an edge. The corners of such an edge move onto one smooth
+  line, no more than 1.6 m along and 0.8 m up or down. Pieces of a yard steeper than 0.5, and lone ones under 16 m2 on a slope, go as well.
+- The concrete fin at 6256, 2103 is a pavement between two roads that took the height of the upper one for a few metres. A pavement corner keeps the
+  height of the road right beside it; what stands over that goes down. The first version tilted good corners at 5843, 1645: corners at the height of
+  the road beside them are held.
+- `calm_lines.py LEVELROOT --level NAME --count` counts what is left; `fault_count.py` calls the same function.

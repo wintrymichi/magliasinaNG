@@ -7,7 +7,7 @@ michi's three pictures of Lugano (2026-12-31), and what lay behind them:
   wall passes the house, its top went up onto that patch;
 - a concrete fin 3 m high beside a road (6256,2103): a pavement between two roads of different height had taken the upper one's for a few metres;
 - slabs lying askew on a meadow (5865,1642): a yard whose steep faces had been taken out square by square, so that its edge went in steps of 2 m and
-  stood over the ground.
+  stood over the ground; and the stains of its asphalt (mp_wear_*) had stayed on the bank with nothing under them.
 """
 import argparse, json, os, re, time
 import numpy as np
@@ -468,6 +468,147 @@ def yard_shape_job(S, job):
     return s.file, ls.moved(S["L"].zi, s, change)
 
 
+# ---------------------------------------------------------------- scraps of yards on banks
+BANKED = 0.5           # m per m: a yard is not so steep; a bank it was laid over is
+HOLE = 6.0             # m2: a steep patch in the middle of a yard stays, or the yard gets a hole
+SCRAP = 16.0           # m2: a piece of a yard that touches no other paving ...
+TILTED = 0.2           # ... and slopes this much is what was left over on a bank
+
+
+def pieces(F, n):
+    """The number of the connected piece of each face of F (n corners)."""
+    from scipy.sparse.csgraph import connected_components
+    A = coo_matrix((np.ones(2 * len(F)), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), shape=(n, n))
+    return np.unique(connected_components(A, directed=False)[1][F[:, 0]], return_inverse=True)[1].ravel()
+
+
+def scraps_of(L, s):
+    """(faces of the yards of s that go, corners in x, y that no face uses any more)"""
+    import stone_kerbs as sk
+    if not any(m.startswith("mp_hard_") for m in L.materials(s)):
+        return None
+    tri = [(m.startswith("mp_hard_"), up_faces(T)) for m, T in L.tris(s)]
+    T = np.concatenate([t for _, t in tri])
+    mine = np.repeat([m for m, _ in tri], [len(t) for _, t in tri])
+    if not mine.any():
+        return None
+    lab, P = sk.weld(T.reshape(-1, 3), WELD)
+    F = lab.reshape(-1, 3)
+    q = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    area, rise = np.linalg.norm(q, axis=1) / 2, np.hypot(q[:, 0], q[:, 1]) / np.maximum(q[:, 2], 1e-9)
+    gone = np.zeros(len(F), bool)
+    steep = np.flatnonzero(mine & (rise > BANKED))
+    if len(steep):
+        k = pieces(F[steep], len(P))
+        m2 = np.bincount(k, area[steep])
+        E, _ = sk.rim(F[mine], len(P))
+        on = np.zeros(len(P), bool)
+        on[E.ravel()] = True                                     # at the edge of the yard: no hole
+        edge = np.bincount(k, on[F[steep]].any(1)) > 0
+        gone[steep[(edge | (m2 > HOLE))[k]]] = True
+    keep = np.flatnonzero(mine & ~gone)
+    if len(keep):
+        k = pieces(F[keep], len(P))
+        n = k.max() + 1
+        m2 = np.bincount(k, area[keep], n)
+        tilt = np.bincount(k, (area * rise)[keep], n) / np.maximum(m2, 1e-9)
+        can = (m2 < SCRAP) & (tilt > TILTED)
+        if can.any():
+            E, ef = sk.rim(F[keep], len(P))
+            c = can[k[ef]]
+            E, ef = E[c], ef[c]
+            d = P[E[:, 1], :2] - P[E[:, 0], :2]
+            mid = (P[E[:, 0]] + P[E[:, 1]]) / 2
+            nrm = np.c_[d[:, 1], -d[:, 0]] / np.maximum(np.linalg.norm(d, axis=1), 1e-9)[:, None]
+            b = L.bounds(s)
+            C = cover_near(L, b[0][:2] - 1, b[1][:2] + 1)
+            at = np.c_[mid[:, :2] + nrm * OUTSIDE, mid[:, 2]]
+            f, _, _ = ls.on_faces(at, C, -0.6, 0.6)
+            if gone.any():                                       # what goes too is no neighbour
+                near = ls.on_faces(at, T[gone], -0.6, 0.6)[0] >= 0
+                other = ls.on_faces(at, C[~same_faces(C, T[gone])], -0.6, 0.6)[0] >= 0 if near.any() else f >= 0
+                f = np.where(near & ~other, -1, f)
+            can[np.unique(k[ef[f >= 0]])] = False
+            gone[keep[can[k]]] = True
+    if not gone.any():
+        return None
+    left = np.zeros(len(P), bool)
+    left[F[~gone].ravel()] = True
+    c = np.zeros(len(P), bool)
+    c[F[gone].ravel()] = True
+    return T[gone], P[c & ~left]
+
+
+def lone_wear_job(S, s):
+    """The file of a shape of paint without the stains and wear that have no paving under them (it was taken out, they stayed on the bank), m2 of
+    them, and their places."""
+    L = S["L"]
+    b = L.bounds(s)
+    lo, hi = b[0] - 1, b[1] + 1
+    U = [np.zeros((0, 3, 3))]
+    for o in L.shapes:
+        c = L.bounds(o)
+        if o.group != s.group and c is not None and (c[0] < hi).all() and (c[1] > lo).all():
+            T = np.concatenate([up_faces(t) for _, t in L.tris(o)] or U)
+            U.append(T[(T[:, :, :2].min(1) < hi[:2]).all(1) & (T[:, :, :2].max(1) > lo[:2]).all(1)])
+    U = np.concatenate(U)
+    at, m2 = [np.zeros((0, 2))], [0.0]
+
+    def change(W, T, M, finest, N, _):
+        k = np.flatnonzero(np.char.startswith(M.astype(str), "mp_wear_"))
+        gone = np.zeros(len(T), bool)
+        if len(k):
+            q = W[T[k]]
+            # none of three places inside a face has anything under it
+            lies = [ls.on_faces(np.einsum("kij,i->kj", q, w), U, -0.25, 0.25)[0] >= 0 for w in ((.6, .2, .2), (.2, .6, .2), (.2, .2, .6))]
+            gone[k] = ~np.any(lies, 0)
+            if finest and gone.any():
+                q = W[T[gone]]
+                at.append(q.mean(1)[:, :2])
+                m2.append(np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1).sum() / 2)
+        return (np.zeros(len(W)), None, ~gone, None) if gone.any() else None
+    data = ls.mended(L.zi, s, change)
+    return s.file, data, sum(m2), np.concatenate(at)
+
+
+def same_faces(A, B):
+    """Which faces of A are also in B."""
+    p = ls.places(np.concatenate([A.mean(1), B.mean(1)]))
+    return np.isin(p[:len(A)], p[len(A):])
+
+
+def scrap_job(S, s):
+    return scraps_of(S["L"], s)
+
+
+def scrap_shape_job(S, job):
+    """The file of a shape without the scraps: its own faces, the skirts under them, the paint and wear on them."""
+    s, wear = job
+    b = S["L"].bounds(s)
+    D, X = S["faces"], S["corners"]
+    D = D[(D[:, :, :2].min(1) < b[1][:2]).all(1) & (D[:, :, :2].max(1) > b[0][:2]).all(1)]
+    X = X[((X[:, :2] > b[0][:2] - 1) & (X[:, :2] < b[1][:2] + 1)).all(1)]
+    if not len(D):
+        return s.file, None
+    tree = cKDTree(X[:, :2]) if len(X) else None
+
+    def change(W, T, M, finest, N, U):
+        q = W[T]
+        n = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
+        flat = np.abs(n[:, 2]) > 0.3 * np.linalg.norm(n, axis=1)
+        mine = np.ones(len(T), bool) if wear or s.file.endswith(("_col.cdae", "_col.dae")) else np.char.startswith(M.astype(str), "mp_hard_")
+        gone = np.zeros(len(T), bool)
+        k = np.flatnonzero(flat & mine)
+        gone[k] = ls.on_faces(q[k].mean(1), D, *((-0.02, WEAR) if wear else (-0.03, 0.03)))[0] >= 0
+        if not wear and tree is not None:                        # the skirts
+            k = np.flatnonzero(~flat)
+            d, j = tree.query(q[k].reshape(-1, 3)[:, :2], distance_upper_bound=0.02)
+            z = q[k].reshape(-1, 3)[:, 2] - np.where(np.isfinite(d), X[np.where(np.isfinite(d), j, 0), 2], 0)
+            gone[k] = (np.isfinite(d) & (z < 0.03) & (z > -12)).reshape(-1, 3).all(1)
+        return (np.zeros(len(W)), None, ~gone, None) if gone.any() else None
+    return s.file, ls.mended(S["L"].zi, s, change)
+
+
 # ---------------------------------------------------------------- fins in the pavements
 FIN = 0.6              # m per m: a pavement is not so steep, unless it is a flight of steps
 FIN_RINGS = 7          # how far from the steep faces the heights may change (rings of corners)
@@ -913,6 +1054,21 @@ def calm_lines_step(root, report=None, level=None, box=None):
         ls.write_files(zi, done)
         rep["files"] = len(done)
     said("pavements")
+    Y = [s for s in L.shapes if s.group == "roads/surfaces" and plain_place(s) and only(s)]
+    D = [d for d in tilepool.imap(scrap_job, Y, {"L": L}) if d is not None]
+    if D:
+        F, X = (np.concatenate(v) for v in zip(*D))
+        q = np.cross(F[:, 1] - F[:, 0], F[:, 2] - F[:, 0])
+        rep.update(scraps=cluster(F.mean(1)[:, :2]), scrap_m2=round(float(np.linalg.norm(q, axis=1).sum() / 2)))
+        jobs = [(c, False) for s in Y for c in with_twin(s)] + [(s, True) for s in L.shapes if s.group == "roads/markings" and plain_place(s) and only(s)]
+        done = {n: d for n, d in tilepool.imap(scrap_shape_job, jobs, {"L": L, "faces": F, "corners": X}) if d is not None}
+        ls.write_files(zi, done)
+        rep["files"] = rep.get("files", 0) + len(done)
+    r = list(tilepool.imap(lone_wear_job, [s for s in L.shapes if s.group == "roads/markings" and plain_place(s) and only(s)], {"L": L}))
+    ls.write_files(zi, {n: d for n, d, _, _ in r if d is not None})
+    rep["files"] = rep.get("files", 0) + sum(d is not None for _, d, _, _ in r)
+    rep.update(lone_wear=cluster(np.concatenate([p for *_, p in r] or [np.zeros((0, 2))])), lone_wear_m2=round(sum(m for _, _, m, _ in r)))
+    said("scraps")
     Y, y = measure_yards(L, only)
     rep.update(yard_steps=sum(len(q.jagged) for q in y), yard_places=cluster(np.concatenate([q.jagged[:, :2] for q in y] or [np.zeros((0, 2))])))
     jobs = [(c, i, False) for i, (s, q) in enumerate(zip(Y, y)) if len(q.faces) for c in with_twin(s)]
@@ -971,8 +1127,10 @@ def faults(root, level=None):
     """What the step would still find in a finished level (fault_count.py)."""
     zi, lv, L, ter = level_of(root, level)
     near, S, w = measure_walls(L)
-    P, _, m2, _, at = pavement_fins(L)
-    return {"wall_waves": sum(waves(q)[0] for q in w), "pavement_fins": cluster(at)}
+    at = pavement_fins(L)[-1]
+    marks = [s for s in L.shapes if s.group == "roads/markings" and plain_place(s)]
+    lone = sum(m for _, _, m, _ in tilepool.imap(lone_wear_job, marks, {"L": L}))
+    return {"wall_waves": sum(waves(q)[0] for q in w), "pavement_fins": cluster(at), "lone_wear_m2": round(lone)}
 
 
 if __name__ == "__main__":

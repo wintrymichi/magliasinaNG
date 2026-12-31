@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 
 import calm_lines as cl
+import cdae as cl_cdae
 
 
 def ring(n=60, thick=0.4):
@@ -102,3 +103,58 @@ def test_ground_that_comes_up_stays_under_the_paving_beside_it():
     cl.at_edges(H, a, b, (cell, np.full(len(cell), 10.06)), lo, hi, 1.5)
     g = cl.cg.ground(H, cl.cg.corners((u[k] + 0.5) / cl.cg.SUB, (v[k] + 0.5) / cl.cg.SUB))
     assert g.max() < 10.06
+
+
+class Level:
+    """A level of shapes made here: {(group, file): [(material, faces)]}."""
+
+    def __init__(self, parts):
+        self.data = {f: (g, t) for (g, f), t in parts.items()}
+        self.shapes = [cl.ls.Shape(f, None, None, None, g, f, None) for f, (g, _) in self.data.items()]
+        self.zi = self
+
+    def tris(self, s):
+        return self.data[s.file][1]
+
+    def materials(self, s):
+        return [m for m, _ in self.tris(s)]
+
+    def bounds(self, s):
+        P = np.concatenate([t.reshape(-1, 3) for _, t in self.tris(s)])
+        return P.min(0), P.max(0)
+
+    def read(self, f):
+        t = self.tris(next(s for s in self.shapes if s.file == f))
+        P = np.concatenate([q for _, q in t]).reshape(-1, 3)
+        return cl_cdae.encode(P, np.arange(len(P)).reshape(-1, 3), uvs=P[:, :2], material=[m for m, _ in t],
+                              tri_materials=np.repeat(np.arange(len(t)), [len(q) for _, q in t]))
+
+
+def sheet(x0, x1, y0, y1, z=lambda x: 0 * x, step=2.0):
+    x, y = (np.arange(a, b, step) for a, b in ((x0, x1), (y0, y1)))
+    X, Y = (a.ravel() for a in np.meshgrid(x, y))
+    c = [np.c_[X + a, Y + b, z(X + a)] for a, b in ((0, 0), (step, 0), (step, step), (0, step))]
+    return np.concatenate([np.stack([c[0], c[1], c[2]], 1), np.stack([c[0], c[2], c[3]], 1)])
+
+
+def test_stains_without_asphalt_go_and_the_others_stay():
+    L = Level({("roads/surfaces", "a.cdae"): [("mp_hard_asphalt", sheet(0, 10, 0, 10))],
+               ("roads/markings", "b.cdae"): [("mp_wear_variation", sheet(0, 20, 0, 10, lambda x: 0 * x + 0.02)),
+                                              ("mp_line_white", sheet(12, 16, 0, 2, lambda x: 0 * x + 0.02))]})
+    _, data, m2, at = cl.lone_wear_job({"L": L}, L.shapes[1])
+    assert m2 == pytest.approx(100) and at[:, 0].min() > 10
+    d = cl_cdae.decode(data)
+    n = [int(c) // 3 for m in cl_cdae.finest_meshes(d) for _, c, _ in cl_cdae.mesh_arrays(m)["primitives"]]
+    assert sorted(n) == [4, 50]                                  # paint is not wear
+    assert cl.lone_wear_job({"L": L}, cl.ls.Shape("a.cdae", None, None, None, "roads/markings", "a", None))[1] is None
+
+
+def test_scraps_of_a_yard_on_a_bank_go():
+    steep = sheet(10, 14, 0, 10, lambda x: (x - 10) * 0.8)       # joined to the yard at its edge
+    scrap = sheet(30, 32, 0, 4, lambda x: (x - 30) * 0.3)
+    ramp = sheet(50, 70, 0, 4, lambda x: (x - 50) * 0.25)
+    slab = sheet(80, 82, 0, 2)
+    L = Level({("roads/surfaces", "a.cdae"): [("mp_hard_asphalt", np.concatenate([sheet(0, 10, 0, 10), steep, scrap, ramp, slab]))]})
+    gone, _ = cl.scraps_of(L, L.shapes[0])
+    x = gone.mean(1)[:, 0]
+    assert ((x > 10) & (x < 14)).sum() == len(steep) and ((x > 30) & (x < 32)).sum() == len(scrap) and len(x) == len(steep) + len(scrap)
