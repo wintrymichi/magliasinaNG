@@ -15,12 +15,12 @@ extends MultiMeshInstance3D
 ## m: its tile is drawn so far, 0: no end. The instances go softly before (shaders/fade.gdshaderinc).
 var last := 0.0
 
-## The player's choices (Graphics "grass" and "detail"), the same numbers as in the shader's global parameters.
 ## Kept for the collision only: something else is drawn in its place (TreeLibrary.plant).
 var silent := false
 ## What build(true) made; it is drawn from when the node enters the scene (TicinoWorld.MESHES_A_FRAME).
 var made: MultiMesh
 const SOFT := 0.1                      ## part of the distance, before and behind a change of level, in which both are drawn
+## The same numbers as in the shader's global parameters; the second is the player's choice (Graphics "detail").
 static var grass := 1.0
 static var detail := 1.0
 
@@ -71,6 +71,12 @@ static func _own(mesh: Mesh) -> bool:
 		if a == null or not "/world_" in a.shader.resource_path:
 			return false
 	return true
+
+
+## May the fine levels of this mesh be away (Levels)? WorldSound listens for all water. Here and not in Levels: the pack builder
+## runs without autoloads and cannot use a script that names them.
+static func may_leave(path: String) -> bool:
+	return not ".water" in path
 
 
 ## A thing that is drawn up to `m` metres from the car. A number of the node and not a copy of its material: making copies on

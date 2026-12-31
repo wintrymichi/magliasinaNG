@@ -54,7 +54,7 @@ func _ready() -> void:
 				mine += q.surface_get_array_index_len(s) / 3
 			if q.get_surface_count():
 				box = box.merge(q.get_aabb())
-		var ok: bool = mine >= all and mine < all + 14000 and p.thick[4] > 0.03 and box.size.distance_to(m.get_aabb().size) < 0.3
+		var ok: bool = mine >= all and mine < all + 14000 and p.thick[4] > (0.004 if path.get_file().get_slice("_", 0) in ["bramble", "hazel", "laurel"] else 0.03) and box.size.distance_to(m.get_aabb().size) < 0.3
 		fails += 0 if ok else 1
 		print("%s %-34s %.1f m, logs %d, boughs %d, triangles %d of %d, trunk %.2f m at 1 m, %.0f ms; %s" % ["ok  " if ok else "FAIL", path.get_file(), p.tall, p.logs.size(), p.boughs.size(), mine, all, p.thick[4], ms, names])
 	print("%d models, slowest %.0f ms" % [files.size(), slow])

@@ -56,6 +56,7 @@ var _shaders := {}                      # zone -> {parameter: value} of its terr
 var _kept: Array[Shader] = []
 var _far_materials := {}                # kind -> material
 var trees: TreeField
+var grass: GrassField
 var levels := Levels.new()
 var _last_focus := Vector3.INF
 var _last_cell := Vector2i(1 << 30, 0)
@@ -83,6 +84,11 @@ func _ready() -> void:
 		_kept.append(m.shader)
 	trees = TreeField.new(self)
 	add_child(trees)
+	_kept.append(preload("res://shaders/grass.gdshader"))
+	_kept[-1].get_rid()
+	_kept[-1].get_shader_uniform_list()
+	grass = GrassField.new(self)
+	add_child(grass)
 	index.far.real_of = _real
 	index.far.zone_of = func(t: Vector2i) -> String: return index.tiles.get(t, "")
 	for kind: String in index.far.near:
@@ -93,13 +99,18 @@ func _ready() -> void:
 	WorldOrigin.shifted.connect(_on_shifted)
 
 
-## The player's choices: how far the verge grass goes, and by what the distances of the detail levels are multiplied.
-func set_detail(grass: float, detail: float) -> void:
-	if grass == InstanceChunk.grass and detail == InstanceChunk.detail:
+## The player's choices: grass and undergrowth (GrassField.CHOICES, TreeField.THICK).
+func set_plants(grass_choice: int, woods_choice: int) -> void:
+	grass.set_choice(grass_choice)
+	trees.set_thick(woods_choice)
+	_last_focus = Vector3.INF               # the ground's data may be needed farther out
+
+
+## The player's choice: by what the distances of the detail levels are multiplied.
+func set_detail(detail: float) -> void:
+	if detail == InstanceChunk.detail:
 		return
-	InstanceChunk.grass = grass
 	InstanceChunk.detail = detail
-	RenderingServer.global_shader_parameter_set("grass", grass)
 	RenderingServer.global_shader_parameter_set("detail", detail)
 	for k: String in loaded:
 		if loaded[k].get_meta("job").kind == "objects":
@@ -148,6 +159,8 @@ func _want_near() -> Dictionary:
 			var dist := _tile_dist(t)
 			if dist < 60.0 and index.tiles.has(t):
 				_add_job(out, "ground", t, index.tiles[t], 0, dist - 1000.0)
+			if dist < _plants_m() and index.tiles.has(t):
+				_add_job(out, "plants", t, index.tiles[t], 0, dist)
 	# collision cells: 3 x 3 round the car and the same a little ahead
 	for p: Vector3 in [focus, focus + velocity * 1.5]:
 		var c := _cell_at(p)
@@ -157,6 +170,12 @@ func _want_near() -> Dictionary:
 				if index.cells.has(k):
 					_add_job(out, "cell", k, index.cells[k], 0, -500.0 + 10.0 * (absi(dx) + absi(dy)))
 	return out
+
+
+## m from the focus to the tiles whose layers and heights the grass and the undergrowth need. The camera is behind the car.
+func _plants_m() -> float:
+	var m := maxf(grass.reach(), trees.under_reach())
+	return m + 50.0 if m > 0.0 else 0.0
 
 
 ## Terrain and objects wanted round tile `here`. On a worker thread.
@@ -267,8 +286,10 @@ func _drop(key: String) -> void:
 	var n: Node3D = loaded[key]
 	var j: Dictionary = n.get_meta("job")
 	loaded.erase(key)
-	if n.has_meta("trees"):
+	if n.has_meta("trees") or j.kind == "plants":
 		trees.changed()
+	if j.kind == "plants":
+		grass.changed()
 	n.hide()
 	if n.get_child_count() > SLICE:
 		_leaving.append(n)
@@ -284,6 +305,8 @@ func _keep(j: Dictionary) -> bool:
 		return maxi(absi(j.at.x - c.x), absi(j.at.y - c.y)) <= 2
 	if j.kind == "ground":
 		return _tile_dist(j.at) < 150.0
+	if j.kind == "plants":
+		return _tile_dist(j.at) < _plants_m() + 60.0
 	if index.far.holds(j):
 		return true
 	var d: Vector2i = j.at - WorldOrigin.tile_at(focus)
@@ -327,10 +350,13 @@ func _files(j: Dictionary) -> PackedStringArray:
 						out.append(m)
 				out.append_array(Surfaces.files(index.path(j.zone, "").trim_suffix("/")))
 			return out
-		"ground":
+		"ground", "plants":
 			return [index.path(j.zone, "terrain/%d_%d.res" % [j.at.x, j.at.y])]
 		"objects":
-			return [index.path(j.zone, "tiles/%d_%d_r%d.scn" % [j.at.x, j.at.y, j.r])]
+			var out := PackedStringArray([index.path(j.zone, "tiles/%d_%d_r%d.scn" % [j.at.x, j.at.y, j.r])])
+			if j.r == TREES_R:                   # where the trees are: more of them stand on the ground of the woods
+				out.append(index.path(j.zone, "terrain/%d_%d.res" % [j.at.x, j.at.y]))
+			return out
 		"far":
 			return [index.path(j.zone, "mesh/far.%s.%d.%d_%d_0.res" % [j.far, j.level, j.cell.x, j.cell.y])]
 	return []
@@ -340,6 +366,8 @@ func _start(j: Dictionary) -> void:
 	_jobs[j.key] = j
 	j.run = _run
 	_running += 1
+	if j.kind == "objects" and j.r == TREES_R:
+		j.woods = trees.woods_of(j.zone)
 	j.files = _files(j)
 	for f: String in j.files:
 		ResourceLoader.load_threaded_request(f)
@@ -466,9 +494,11 @@ func _add_ready(limit_ms: float) -> void:
 			if not n.is_inside_tree():
 				add_child(n)
 			loaded[j.key] = n
-			if n.has_meta("trees"):
+			if n.has_meta("trees") or j.kind == "plants":
 				trees.changed()
-			if j.kind == "cell" or j.kind == "ground":
+			if j.kind == "plants" or j.kind == "terrain" and _tile_dist(j.at) < 200.0:
+				grass.changed()
+			if j.kind in ["cell", "ground", "plants"]:
 				_near_loaded[j.key] = true
 			if j.kind == "terrain" or j.kind == "objects":
 				index.far.real_changed(j.kind, j.at, j.key, loaded)
@@ -590,6 +620,7 @@ func clear() -> void:
 	loaded.clear()
 	if trees != null:
 		trees.changed()
+		grass.changed()
 	_steps.clear()
 	index.far.forget()
 	_last_focus = Vector3.INF
@@ -609,12 +640,21 @@ func _work(j: Dictionary) -> void:
 				node = Node3D.new()
 				TerrainMesh.add_colliders(node, d)
 				node.set_meta("terrain", d)
+		"plants":
+			node = Node3D.new()
+			if j.res[0]:
+				node.set_meta("terrain", j.res[0])
 		"objects":
 			var ps: PackedScene = j.res[0]
 			if ps:
 				node = ps.instantiate()
 				if j.r == TREES_R:
-					TreeLibrary.plant(node, j.at)
+					TreeLibrary.plant(node, j.at, j.res[1], j.woods)
+				elif j.r == 1:                   # the packages' verge grass: the game grows its own (GrassField)
+					for c in node.get_children():
+						if c.is_in_group("g_cover"):
+							node.remove_child(c)
+							c.free()
 				for c in node.get_children():
 					if c is GeometryInstance3D:
 						InstanceChunk.set_last(c, 384.0 * j.r)
