@@ -18,6 +18,8 @@ const LAYER_PX := 1024
 const LIGHTS_RADIUS := 6        # tiles: the lamps of a tile go into its scene of this radius
 const MAX_BYTES := 1_500_000_000        # of a pack: GitHub takes files up to 2 GiB
 const TEXTURES := 1            # raise when textures are made in another way
+## Groups drawn without shadows: grass, and the small parts of the houses (frames, dirt, rafters), as in BeamNG.
+const NO_SHADOW := ["cover", "buildings/house_looks"]
 const BUILDER := 13            # raise when the output of this script changes: everything is made again
 
 var GAME_FILE := RegEx.create_from_string("(?i)(^|\\s|/)(assets/(materials|meshes)|vehicles|gameengine|levels/(?!ticino/))")
@@ -573,6 +575,8 @@ func _tile_scene(file: String, objects: Array, instances: Array, lights: Array) 
 			var mi := MeshInstance3D.new()
 			mi.mesh = load("%s/mesh/%s_%d.res" % [dst, o.mesh, i])
 			mi.transform = Transform3D(b, _v3(o.p))
+			if o.group in NO_SHADOW:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_level(mi, ends, i)
 			if i == 0:
 				mi.set_meta("id", o.id)
@@ -645,7 +649,7 @@ func _instances(root: Node3D, g: Dictionary) -> void:
 			node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 			node.visibility_range_begin = maxf(0.0, begin - half)
 			node.visibility_range_end = ends[l] + half if ends[l] > 0.0 else 0.0
-			if cover:
+			if g.group in NO_SHADOW:
 				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.set_meta("level", l)
 			if l == 0:
