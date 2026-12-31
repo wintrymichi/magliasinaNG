@@ -170,9 +170,9 @@ func _box(size: Vector3, at: Vector3) -> CollisionShape3D:
 	return cs
 
 
-## Puts the car down at rest.
-func place(at: Vector3, yaw: float) -> void:
-	var t := Transform3D(Basis(Vector3.UP, yaw), at)
+## Puts the car down at rest. `up`: of the ground there, so that a held car does not float on a slope.
+func place(at: Vector3, yaw: float, up := Vector3.UP) -> void:
+	var t := Transform3D(Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, yaw), at)
 	global_transform = t
 	PhysicsServer3D.body_set_state(get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, t)
 	linear_velocity = Vector3.ZERO

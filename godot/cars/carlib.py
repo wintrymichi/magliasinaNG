@@ -656,8 +656,8 @@ def tube(mat, path, r, n=10, mesh=None, closed=False, caps=True):
     return m
 
 
-def slab(mat, c, half, r=0.004, R=None, mesh=None, seg=1):
-    """A box with bevelled edges whose shading makes them look round (44 triangles)."""
+def slab(mat, c, half, r=0.004, R=None, mesh=None, seg=1, front=True):
+    """A box with bevelled edges whose shading makes them look round (44 triangles); without `front` its +z side is open."""
     half = np.asarray(half, float)
     r = min(r, half.min() * 0.9)
     P, N, idx = [], [], {}
@@ -677,6 +677,8 @@ def slab(mat, c, half, r=0.004, R=None, mesh=None, seg=1):
     for ax in range(3):
         u, v = (ax + 1) % 3, (ax + 2) % 3
         for s in (-1, 1):
+            if ax == 2 and s == 1 and not front:
+                continue
             q = []
             for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
                 k = [0, 0, 0]
