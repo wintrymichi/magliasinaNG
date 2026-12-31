@@ -473,3 +473,11 @@
   frame over 40 ms was busy with: scripts, physics, drawing, new pipelines, memory of the card.
 - With the origin 1.2 km away the dashboard moves 0.15 mm a frame, seen as up to 0.7 pixel. In the view from the seat the origin now moves
   at 830 m, so that no number passes 1,024 m, where the steps of a float double.
+
+## The log was empty after a stop (31.12.2026)
+
+- Godot's release build writes godot.log late: after the game was closed by force the file held nothing. `application/run/flush_stdout_on_print=true`
+  writes every line at once, and `world/black_box.gd` notes settings, place, speed and card memory, and says from its own thread when the pictures stand still.
+- Godot's own validation (`--gpu-validation`, apt package `vulkan-validationlayers`) reported nothing in a small run at Magliaso (loading, driving, a crash)
+  and on the first 2 km of the A2 with the software renderer. The run at Magliaso ended after the crash stage: night, window change and jump are not checked.
+- `--loaders=<n>` limits the pieces read and sent to the card side by side (0: as before). It is only for comparing on the PC: with 1 or 2, loading takes far longer.

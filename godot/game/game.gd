@@ -55,6 +55,7 @@ func _ready() -> void:
 	destruction = Destruction.new(world, car, solids)
 	add_child(destruction)
 	add_child(DrawAhead.new(DrawAhead.rubble.bind(destruction.rubble)))
+	add_child(BlackBox.new(self))
 	if option("slow") != "":
 		add_child(SlowFrames.new(world, float(option("slow"))))
 	destruction.on = Driving.get_option("breaking") == 1

@@ -45,6 +45,7 @@ var _works: Array[int] = []              # worker tasks that may still run
 var _run := 0                            # counts the jumps
 var budget_ms := ADD_BUDGET_MS
 var took: Array[int] = [0, 0, 0, 0]     ## us of the last frame: tiles, far view, starting jobs, adding (SlowFrames)
+var _loaders := int(Game.option("loaders", "0"))      # tests: at most so many pieces read and sent to the card side by side
 var _meshes_left := MESHES_A_FRAME
 var gentle := false                      ## load_now takes no more of a frame than driving: a video plays
 var _near_all := 0                       # pieces load_now waits for
@@ -369,6 +370,8 @@ func _stands() -> bool:
 
 func _start_jobs() -> void:
 	var most := (JOBS_STANDING if _stands() else MAX_JOBS) if budget_ms <= ADD_BUDGET_MS else 24
+	if _loaders > 0:
+		most = mini(most, _loaders)
 	while (_running < most or not _near_queue.is_empty()) and not (_near_queue.is_empty() and _queue.is_empty() and
 			index.far.queue.is_empty()):
 		if not _near_queue.is_empty():
