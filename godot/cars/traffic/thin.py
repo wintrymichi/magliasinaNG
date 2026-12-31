@@ -165,3 +165,43 @@ def thin(P, T, N, L, want, weight=None, bend=.12, flip=.35):
     T, L = np.array([T[k] for k in keep]), np.array([L[k] for k in keep])
     u, inv = np.unique(T, return_inverse=True)
     return P[u], inv.reshape(-1, 3), N[u], L
+
+
+def turn_edges(P, T, N, L, normal, passes=4):
+    """Turns edges inside one label where the other diagonal follows the true surface's shading better. normal(points) -> true normals."""
+    T = np.array(T)
+
+    def bad(i, j):
+        m = N[i] + N[j]
+        m /= np.maximum(np.linalg.norm(m, axis=1), 1e-9)[:, None]
+        d = P[j] - P[i]
+        # the shading half way, and how far the edge leaves the surface, seen as an angle
+        return np.linalg.norm(m - normal((P[i] + P[j]) / 2), axis=1) + .5 * np.abs(((N[i] - N[j]) * d).sum(1)) / np.maximum(np.linalg.norm(d, axis=1), 1e-9)
+    for _ in range(passes):
+        side = {}
+        for k, t in enumerate(T.tolist()):
+            for q in range(3):
+                side[(t[q], t[(q + 1) % 3])] = (k, t[(q + 2) % 3])
+        E = [(i, j, k, o, *side[(j, i)]) for (i, j), (k, o) in side.items() if i < j and (j, i) in side]
+        E = np.array([e for e in E if L[e[2]] == L[e[4]] and (e[3], e[5]) not in side and (e[5], e[3]) not in side and e[3] != e[5]])
+        i, j, k, o, l, p = E.T
+        gain = bad(i, j) - bad(o, p)
+        # both new triangles must face outwards and not be slivers
+        ok = gain > .004
+        for a, b, d in ((i, p, o), (p, j, o)):
+            g = np.cross(P[b] - P[a], P[d] - P[a])
+            s = np.linalg.norm(g, axis=1)
+            n = N[a] + N[b] + N[d]
+            long = np.max([((P[b] - P[a]) ** 2).sum(1), ((P[d] - P[a]) ** 2).sum(1), ((P[b] - P[d]) ** 2).sum(1)], axis=0)
+            ok &= ((g * n).sum(1) > .8 * s * np.linalg.norm(n, axis=1)) & (s > .06 * long)
+        used = np.zeros(len(T), bool)
+        done = 0
+        for e in np.argsort(-gain):
+            if ok[e] and not used[k[e]] and not used[l[e]]:
+                T[k[e]] = (i[e], p[e], o[e])
+                T[l[e]] = (p[e], j[e], o[e])
+                used[k[e]] = used[l[e]] = True
+                done += 1
+        if not done:
+            break
+    return T

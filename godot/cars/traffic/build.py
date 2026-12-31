@@ -38,12 +38,13 @@ def material(name):
     return m
 
 
-def one(kind, h=.022, out=HERE):
+def one(kind, out=HERE):
     import bpy
     import carlib as c
+    import light
     import preview
     v = importlib.import_module(kind).make()
-    parts = (v.build if hasattr(v, "build") else lambda h: importlib.import_module("light").build(v, h))(h)
+    parts = light.build(v)
     preview.clear()
     made = [c.to_object(n, m, material, at=at) for n, (m, at) in parts.items()]
     count = [sum(len(o.data.polygons) for o in made if o.name.endswith("_%d" % i)) for i in range(3)]
