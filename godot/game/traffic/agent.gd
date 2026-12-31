@@ -7,6 +7,7 @@ enum { INSIDE, OUT, IN }               ## where it goes: anywhere, to a customs 
 var id := 0
 var kind := 0                           ## number in TrafficKinds.ALL
 var paint := 0.0
+var plate := -1                         ## its number; a million and more: an Italian one
 var long := 4.3
 var link := 0
 var s := 0.0
@@ -29,6 +30,10 @@ var shift := Vector3.ZERO               ## the rest of a change of lane, fades
 var lift := 0.0                         ## what a ray found the road higher than the file says
 var body := false                       ## not driven: the player, or a car that was hit and is a body of the physics now
 var held_up := 0.0                      ## s it has been standing behind the player or a wreck
+var kept := 0.0                         ## s it has been standing because somebody is in its way (_guard)
+var free_till := -1.0                   ## and until when it does not look at that, so that nobody waits for ever
+var soon: Array = []                    ## its places in the next moments, made when `soon_at` is not this step
+var soon_at := -1.0
 var around := 0.0                       ## metres it still has to go to be past what stands in its lane
 var aside := 0.0                        ## how far to the left it drives for that (m)
 var veer := 0.0                         ## change of that for each metre
@@ -42,3 +47,11 @@ var d0 := Vector3.FORWARD
 var p1 := Vector3.ZERO
 var d1 := Vector3.FORWARD
 var born := true
+
+
+## What the shader gets: lamps (1 brake, 2 left, 4 right) and the plate. Many who cross the border come from Italy.
+func signs(lamps: int) -> float:
+	if plate < 0:
+		var h := absi(hash(id * 7 + 1))
+		plate = h % 1000000 + (1000000 if (h / 1000000) % 100 < (60 if goal != INSIDE else 12) else 0)
+	return lamps + plate * 8.0

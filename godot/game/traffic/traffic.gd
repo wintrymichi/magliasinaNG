@@ -106,6 +106,7 @@ func restart(at: Vector3, anew: bool) -> void:
 		if amount() == 0:
 			return
 		TrafficModels.load_all()
+		add_child(DrawAhead.new(DrawAhead.traffic))
 		_thread.start(_run)
 	bodies.clear(at, INF if anew else 14.0)
 	if anew:
@@ -233,7 +234,7 @@ func _buffer(cars: Array, halo: bool) -> PackedFloat32Array:
 			b[i + 15] = kind.tail
 		else:
 			b[i + 12] = c.paint
-			b[i + 13] = (1 if c.lamp > 0.5 else 0) + (2 if c.turn < 0 else 0) + (4 if c.turn > 0 else 0)
+			b[i + 13] = c.signs((1 if c.lamp > 0.5 else 0) + (2 if c.turn < 0 else 0) + (4 if c.turn > 0 else 0))
 			b[i + 14] = c.roll
 			b[i + 15] = c.v * STEP / kind.hub
 		b[i + 16] = p.x - c.p0.x

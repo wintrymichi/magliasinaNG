@@ -311,7 +311,7 @@
 - Gridlock at the Caslano roundabout: splitter islands had been taken for roundabouts (now: one-way loops by shape), and a full ring never
   empties: a car enters only below 62 % and only with room behind the exit. Side roads need somebody who lets them in.
 - A thing the player hits must be a body of the physics one or two ticks before the contact: a kinematic body has no mass to give way,
-  the car stops as at a wall. `TrafficBodies.touch` looks two ticks ahead.
+  the car stops as at a wall. `TrafficSim.touch` looks two ticks ahead.
 - The thread and the main thread take turns, no locks: the main thread writes into the simulation only between two steps. What is on the
   screen is one step (0.1 s) old, and the bodies use the same old places.
 - Models: the first skin was wound the wrong way, and the picture showed the inside of the far side. Look at a picture before
@@ -323,6 +323,24 @@
 - `--fixed-fps` in a test runs faster than the clock, so `stats.late` counts steps there that are in time in the game.
 - Pictures with the map take 1 to 4 minutes with the software renderer: nothing else beside it, `RenderingServer.render_loop_enabled = false`
   until the picture. Two at the same time passed the time limit and gave nothing.
+- Cars drove into each other at junctions (124 pairs in 150 s at Lugano). Causes: two ways that leave the same lane do not count as a
+  conflict, so nobody looked at the tail of a car that turned off; a short lane between two junctions let a car stop inside the one behind
+  it; ways of neighbouring junctions that cross are not in the file at all. `TrafficSim._guard` now looks at the real places of the next
+  1.4 s within 700 m of the player. Who has waited 5 to 10 s goes on, or two cars wait for each other for ever.
+  Left: 0 to 46 pairs in 500 s at the greatest amount, most in Lugano. `traffic_sim_test.gd` counts them and says why.
+- "Normal" and "rush hour" looked alike in the afternoon, for both were near the limit of cars. The limit, share and queues are now set for each amount
+  (`LIMITS` .. `DENSE` in `traffic_sim.gd`): 85 against 448 cars at Magliaso at 16:30.
+- `tests/traffic_test.gd --hit=1` picks a car that stands, in dense traffic each time another scene: one failed check of the soft hit
+  in five runs is the scene (a third car pushed), not the code. Run it again with another `--seconds`.
+- Cars that pull out to pass the player's standing car were held by `_guard`, which saw that car in their way: it leaves out what they pass.
+  On the busiest roads few get a gap to pass, before as now.
+- `--script` tests compile without autoloads, and a class that names one fails even through another class.
+- Before writing a remedy for something the game thread was told of, fetch its branch: the preparing of the first vehicle was written
+  twice the same night (`DrawAhead` stayed).
+- Vehicles from Blender: triangles in a .glb run the other way round than in Godot's arrays (`make_traffic.py` turns them). The number of the plate goes
+  in the same number as the lamps (times 8), a float holds 24 bits. The glass is a second surface with its own shader, both with
+  `traffic_move.gdshaderinc`, or the glass stays behind when the car moves.
+
 ## The game stops for ever while loading (31.12.2026)
 - `jump_test` froze in 5 of 5 runs after the new trees, and on the PC 6 of 9 starts did, with three copies at once. The tests of the
   merge had passed: jump_test had run just before it, not after. Run it after every merge that touches loading.
@@ -377,3 +395,13 @@
   frees what its audio thread may still read two frames later (see above). Menu and loading now run at 120 fps at most
   (`Settings.calm`), and volumes are set only when they change audibly (`Sound.loud`). A likely cause, not a proven one.
 - A car placed 5 cm above the ground hangs there as long as the menu holds it. At 0 cm it stands as it does after settling.
+
+## The first of a thing holds the picture (31.12.2026)
+- With traffic one picture of 0.3 to 0.4 s came at a hit on the PC. The hit itself costs under 1 ms; letting a vehicle go and denting it
+  need no new program of the card. What does: the first vehicle, the first dust and pieces of a house, the car's first splinters.
+- `DrawAhead` draws them tiny in the first pictures of the world. `tests/draw_ahead_test.tscn` with empty caches, software renderer:
+  first vehicle 4,825 to 20 ms, first pieces and dust 4,689 to 42 ms. A new kind of thing that appears only in play belongs in it.
+- Particles do not take the scale of their node: the dust drawn ahead hung before the road as two brown panes in the first pictures after the
+  loading page. Behind the camera they are not drawn at all (the next first dust: 1,373 ms), so they are now 300 m off, under the ground (39 ms).
+- My first version drew the dust 3 m before the camera, and particles ignore the scale of their node: two brown panes for 20 pictures.
+  All tests passed; the traffic thread saw it in a picture. After a change to the first pictures, look at the first pictures.

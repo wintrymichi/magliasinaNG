@@ -163,7 +163,7 @@ func _physics_process(dt: float) -> void:
 			var reach: float = m[2] + k.long / 2.0 + 2.5
 			if absf(o.y) > 2.0 or o.x * o.x + o.z * o.z > reach * reach:
 				continue
-			if touch(o + rel * dt * 2.0, m[1], m[2] + 0.03, m[3] + 0.03, -at.basis.z, k.long / 2.0, k.wide / 2.0):
+			if TrafficSim.touch(o + rel * dt * 2.0, m[1], m[2] + 0.03, m[3] + 0.03, -at.basis.z, k.long / 2.0, k.wide / 2.0):
 				_let_loose(q, b, v)
 				break
 	for a: TrafficAgent in _near.keys():
@@ -177,15 +177,16 @@ func _physics_process(dt: float) -> void:
 	traffic.stats.tick_ms = lerpf(traffic.stats.tick_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.02)
 
 
-## Do two rectangles on the ground overlap? `o`: middle of the first from the middle of the second; directions, half lengths and widths.
-static func touch(o: Vector3, da: Vector3, la: float, wa: float, db: Vector3, lb: float, wb: float) -> bool:
-	var p := Vector2(o.x, o.z)
-	var a := Vector2(da.x, da.z).normalized()
-	var b := Vector2(db.x, db.z).normalized()
-	var c := absf(a.dot(b))
-	var s := absf(a.cross(b))
-	return absf(p.dot(a)) < la + lb * c + wb * s and absf(p.cross(a)) < wa + lb * s + wb * c \
-			and absf(p.dot(b)) < lb + la * c + wa * s and absf(p.cross(b)) < wb + la * s + wa * c
+## One car drawn by itself, with the shader of all.
+static func one_of(mesh: Mesh, paint: float, signs: float, roll: float) -> MultiMesh:
+	var m := MultiMesh.new()
+	m.transform_format = MultiMesh.TRANSFORM_3D
+	m.use_colors = true
+	m.use_custom_data = true
+	m.mesh = mesh
+	m.instance_count = 1
+	m.buffer = PackedFloat32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, paint, signs, roll, 0, 0, 0, 0, 0])
+	return m
 
 
 ## From now on the physics moves it.
@@ -199,15 +200,8 @@ func _let_loose(q: Array, b: RigidBody3D, v: Vector3) -> void:
 	w.body = b
 	w.now = b.global_transform
 	w.before = w.now
-	var m := MultiMesh.new()
-	m.transform_format = MultiMesh.TRANSFORM_3D
-	m.use_colors = true
-	m.use_custom_data = true
-	m.mesh = TrafficModels.meshes[a.kind][0]
-	m.instance_count = 1
-	m.buffer = PackedFloat32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, a.paint, 7, a.roll, 0, 0, 0, 0, 0])
 	w.skin = MultiMeshInstance3D.new()
-	w.skin.multimesh = m
+	w.skin.multimesh = one_of(TrafficModels.meshes[a.kind][0], a.paint, a.signs(7), a.roll)
 	add_child(w.skin)
 	w.skin.global_transform = w.now
 	wrecks.append(w)

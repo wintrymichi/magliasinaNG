@@ -6,9 +6,14 @@ Each body is one skin: cross sections along the car, whose points always mean th
 so a face knows by its place in the grid whether it is paint or glass. Lamps, grille, plates and door gaps are thin patches laid on it. Three
 levels of detail come from the same curves. Axes as in Godot: x right, y up, -z forward; the origin is on the ground, in the middle.
 
-File: "TMDL", number of kinds, then for each kind three levels: vertices, indices, then position (3 float), normal (3 float), part and
-spare (2 float: hub height and hub z of a wheel's points go in uv2), uv2 (2 float), indices (int32).
+A kind that has a <kind>.glb beside this file (made in Blender by build.py) comes from there instead; its nodes are body_0..2 and
+wheel_<fl..>_0..2, and a material's name says the part.
+
+File: "TMD2", number of kinds, then for each kind three levels: number of surfaces (the second is see-through glass), and for each
+vertices, indices, then position (3 float), normal (3 float), part and spare (2 float), uv2 (2 float), indices (int32). uv2 of a wheel:
+height and z of its hub; of a plate: -1 - u, v (+ 2 behind), all others 0.
 """
+import json
 import os
 import struct
 import sys
@@ -16,6 +21,9 @@ import sys
 import numpy as np
 
 PAINT, GLASS, BLACK, HEAD, TAIL, LEFT, RIGHT, TYRE, RIM, METAL, UNDER, PLATE, BOX, GAP = range(14)
+SEEN_THROUGH, INTERIOR, SEAT, DRIVER = 17, 18, 19, 20              # 14 to 16 are the lamps of a traffic light
+NAMES = {"paint": PAINT, "glass": GLASS, "black": BLACK, "head": HEAD, "tail": TAIL, "blink_left": LEFT, "blink_right": RIGHT, "tyre": TYRE, "rim": RIM,
+         "metal": METAL, "under": UNDER, "plate": PLATE, "box": BOX, "gap": GAP, "interior": INTERIOR, "seat": SEAT, "driver": DRIVER}
 
 
 def curve(*pts):
@@ -660,17 +668,63 @@ KINDS = [("city", lambda q: make_car(city(), q)), ("hatch", lambda q: make_car(h
          ("saloon", lambda q: make_car(saloon(), q)), ("suv", lambda q: make_car(suv(), q)), ("van", lambda q: make_car(van(), q, van_back)), ("lorry", lorry), ("bus", bus)]
 
 
+def from_blender(path):
+    """The surfaces of each level: [[(points, indices), ...], ...]."""
+    with open(path, "rb") as f:
+        raw = f.read()
+    n = struct.unpack("<I", raw[12:16])[0]
+    g = json.loads(raw[20:20 + n])
+    data = raw[28 + n:]
+
+    def read(i):
+        a = g["accessors"][i]
+        v = g["bufferViews"][a["bufferView"]]
+        wide = {"SCALAR": 1, "VEC2": 2, "VEC3": 3}[a["type"]]
+        kind = {5126: "<f4", 5123: "<u2", 5125: "<u4", 5121: "u1"}[a["componentType"]]
+        assert "byteStride" not in v or v["byteStride"] == wide * np.dtype(kind).itemsize
+        return np.frombuffer(data, kind, a["count"] * wide, v.get("byteOffset", 0) + a.get("byteOffset", 0)).reshape(-1, wide)
+
+    out = []
+    for level in range(3):
+        solid, glass = ([], []), ([], [])
+        for node in g["nodes"]:
+            if not node["name"].endswith("_%d" % level):
+                continue
+            assert not node.get("rotation") and not node.get("scale"), node["name"] + " is turned or scaled"
+            at = np.array(node.get("translation", (0, 0, 0)))
+            for p in g["meshes"][node["mesh"]]["primitives"]:
+                part = NAMES[g["materials"][p["material"]]["name"]]
+                V = read(p["attributes"]["POSITION"]) + at
+                P = np.zeros((len(V), 10), "<f4")
+                P[:, :3], P[:, 3:6], P[:, 6] = V, read(p["attributes"]["NORMAL"]), part
+                if node["name"].startswith("wheel"):
+                    P[:, 8:10] = at[1:]
+                elif part == PLATE:
+                    uv = read(p["attributes"]["TEXCOORD_0"])
+                    P[:, 8], P[:, 9] = -1 - uv[:, 0], uv[:, 1] + 2 * (V[:, 2] > 0)
+                to = glass if part == GLASS and level == 0 else solid
+                if to is glass:
+                    P[:, 6] = SEEN_THROUGH
+                to[1].append(read(p["indices"]).reshape(-1, 3)[:, ::-1].astype("<i4") + sum(len(q) for q in to[0]))   # Godot: clockwise from outside
+                to[0].append(P)
+        out.append([(np.concatenate(q[0]), np.concatenate(q[1]).ravel()) for q in (solid, glass) if q[0]])
+    return out
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, "..", "..", "game", "traffic", "models.bin")
-    b = bytearray(struct.pack("<4si", b"TMDL", len(KINDS)))
+    b = bytearray(struct.pack("<4si", b"TMD2", len(KINDS)))
     for name, make in KINDS:
-        say = []
-        for level in range(3):
-            V, I = make(level).done()
-            b += struct.pack("<ii", len(V), len(I)) + V[:, :3].tobytes() + V[:, 3:6].tobytes() + V[:, 6:8].tobytes() + V[:, 8:10].tobytes() + I.tobytes()
-            say.append(len(I) // 3)
-        print(name, say, "triangles; box", V[:, :3].min(0).round(2), V[:, :3].max(0).round(2))
+        say, box = [], []
+        glb = os.path.join(here, name + ".glb")
+        for surfaces in from_blender(glb) if os.path.exists(glb) else [[make(level).done()] for level in range(3)]:
+            b += struct.pack("<i", len(surfaces))
+            for V, I in surfaces:
+                b += struct.pack("<ii", len(V), len(I)) + V[:, :3].tobytes() + V[:, 3:6].tobytes() + V[:, 6:8].tobytes() + V[:, 8:10].tobytes() + I.tobytes()
+                box += [V[:, :3].min(0), V[:, :3].max(0)]
+            say.append(sum(len(I) for V, I in surfaces) // 3)
+        print(name, say, "triangles; box", np.min(box, 0).round(2), np.max(box, 0).round(2))
     with open(out, "wb") as f:
         f.write(b)
     print(out, round(len(b) / 1e6, 2), "MB")
