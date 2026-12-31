@@ -40,6 +40,7 @@ import bng
 import building_register
 import case_auto as ca
 import cdae
+import close_walls
 import house_parts
 import optimize_level
 import pura_cantonale as pc
@@ -63,6 +64,7 @@ GRIME, ATLAS, LIT = "bld_house_grime", "bld_house_atlas", "bld_house_lit"
 TRIM = "trim"       # frames and sills until they are written: near level only, on the atlas (framed)
 FAR = "mp_far_blur"
 BLD = r"/buildings/bld_[^/]*(?<!_col)\.cdae$"
+WALLED = r"/buildings/(citta/)?bld_[^/]*(?<!_col)\.cdae$"           # with the town blocks of citta.py
 # the strongest saturation (max - min) / max a plaster keeps, by hue in degrees
 CHROMA = ((0, 0.23), (15, 0.33), (28, 0.42), (45, 0.42), (58, 0.35), (75, 0.22), (120, 0.16), (200, 0.15), (250, 0.14), (320, 0.15), (360, 0.22))
 RAFTER_STEP, RAFTER_W, RAFTER_H = 0.85, 0.09, 0.13        # m
@@ -1084,6 +1086,14 @@ def press_work(job):
     return cdae.encode_raw(d) if changed else None
 
 
+def close_work(job):
+    """A shape of walls with the slits between them closed (close_walls.py): (new bytes or None, how many)."""
+    f, pos = job
+    d = cdae.read(f)
+    k = close_walls.close(d, np.asarray(pos, float), corners, plain)
+    return (cdae.encode_raw(d) if k else None), k
+
+
 def low_roofs(g, level, pick, n):
     """Presses down the steep gables that trees gave to small buildings; their number."""
     every = _rows(f"{g}/items.level.json")
@@ -1323,13 +1333,18 @@ def house_looks_step(root, report=None, only=None):
                              and (only is None or only(*o["position"][:2]))]
     every = _rows(f"{g}/items.level.json")
     n = tilepool.level_workers(bng.LevelFiles(root))
-    low = low_roofs(g, level, pick, n)
+    low, slits = low_roofs(g, level, pick, n), 0
+    jobs = pick(every, WALLED)
+    for (f, _), (data, k) in zip(jobs, tilepool.pmap(close_work, jobs, n, label="house_looks, slits")):
+        if k:
+            _put(f, data)
+        slits += k
     jobs = pick(every, BLD)
     dressed = pick(_rows(f"{g}/case_auto/items.level.json"), r"\.cdae$")
     boxes = [j for k in ("extras", "relief") for j in pick(_rows(f"{g}/{k}/items.level.json"), r"\.cdae$")]
     CTX = Context(root, level, pick(every, BLD))
     print("house_looks: %d openings, %d windows in garage doors, %d balconies, %.0f s" % (len(CTX.op.P), len(CTX.op.boxes[0]), len(CTX.op.bal), time.time() - t0), flush=True)
-    rep, tiles, blinds = {"steep_roofs": len(low)}, {}, []
+    rep, tiles, blinds = {"steep_roofs": len(low), "slits": slits}, {}, []
     for (f, _), (data, new, r) in zip(jobs, tilepool.pmap(shape_work, jobs, n, label="house_looks, shapes")):
         _put(f, data)
         blinds += r.pop("blind")
