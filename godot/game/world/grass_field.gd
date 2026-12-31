@@ -22,8 +22,8 @@ const MEADOW := [["GardenGrassVerge", 0.17, 0.95], ["GardenGrass", 0.12, 1.0], [
 const WOOD := [["ForestFloorVerge", 0.42, 1.0], ["ForestFloor2Verge", 0.42, 1.0], ["ForestRock", 0.30, 0.35], ["ForestFloor", 0.46, 1.0],
 		["BankWood", 0.42, 0.8]]
 ## Where nobody mows: above the meadow's plants, away from the houses
-const TALL := [["GardenGrass", 0.0, 0.0], ["GrassVerge", 0.82, 1.0], ["Grass", 0.92, 1.0], ["ForestFloorVerge", 0.6, 0.4], ["ForestFloor2Verge", 0.6, 0.4],
-		["BankWood", 0.0, 0.0], ["Bank", 0.7, 0.6]]
+const TALL := [["GardenGrass", 0.0, 0.0], ["GrassVerge", 1.0, 1.0], ["Grass", 1.0, 1.0], ["ForestFloorVerge", 0.6, 0.4], ["ForestFloor2Verge", 0.6, 0.4],
+		["BankWood", 0.0, 0.0], ["Bank", 0.85, 0.7]]
 const KINDS := ["meadow", "wood", "tall"]
 const TALLS := [0.0, 0.45, 1.0]        ## share of the tall blades (Graphics "tall")
 const LAWN := Vector2(10.0, 24.0)      ## m from a house's wall: mown so far, and all wild from there
