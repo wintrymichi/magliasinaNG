@@ -18,6 +18,7 @@ var _cam := Camera3D.new()
 var _env := Environment.new()
 var _in := 0.0
 var _level := NAN
+var _first := 20                         # pictures at the start, also without a lake: the card prepares its programs
 var _boxes: Array[AABB] = []             # of the lakes near by, in the scene
 
 
@@ -96,17 +97,22 @@ func _process(dt: float) -> void:
 			if absf(b.end.y - _level) < 0.5 and planes.all(func(p: Plane) -> bool: return not p.is_point_over(b.get_support(-p.normal))):
 				seen = true
 				break
-	render_target_update_mode = UPDATE_ALWAYS if seen else UPDATE_DISABLED
+	var level := _level
+	if _first > 0:
+		_first -= 1
+		if not seen:
+			level = eye.global_position.y - 60.0
+	render_target_update_mode = UPDATE_ALWAYS if seen or _first > 0 else UPDATE_DISABLED
 	RenderingServer.global_shader_parameter_set("lake_mirror", Vector4(_level, 1.0, 0, 0) if seen else Vector4.ZERO)
-	if not seen:
+	if not seen and _first == 0:
 		return
-	drawn += 1
+	drawn += 1 if seen else 0
 	var want := Vector2i(Vector2(main.get_visible_rect().size) * main.get_screen_transform().get_scale() * 0.5).max(Vector2i(16, 16))
 	if want != size:
 		size = want
 	var t := eye.get_camera_transform()
 	var m := Basis.from_scale(Vector3(1, -1, 1))
-	_cam.global_transform = Transform3D(m * t.basis * m, Vector3(t.origin.x, 2.0 * _level - t.origin.y, t.origin.z))
+	_cam.global_transform = Transform3D(m * t.basis * m, Vector3(t.origin.x, 2.0 * level - t.origin.y, t.origin.z))
 	_cam.fov = eye.fov
 	_cam.near = eye.near
 	_cam.far = eye.far

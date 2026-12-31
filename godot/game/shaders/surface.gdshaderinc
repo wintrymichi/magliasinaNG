@@ -15,7 +15,7 @@ void make_wet(vec2 place, float up, vec3 flat_n, float hard, inout vec3 albedo, 
 	float pool = hard * smoothstep(0.985, 0.998, up) * smoothstep(0.57, 0.64, spots) * step(0.75, wet);
 	float porous = smoothstep(0.3, 0.7, rough);
 	float damp = k * mix(0.75 + 0.5 * spots, 1.0, wet);
-	albedo *= mix(1.0, mix(0.80, 0.36, porous), clamp(damp, 0.0, 1.0));
+	albedo *= mix(1.0, mix(0.80, mix(0.68, 0.36, hard), porous), clamp(damp, 0.0, 1.0));
 	rough = mix(rough, mix(min(rough, 0.62), min(rough, 0.24), hard), clamp(damp, 0.0, 1.0));
 	rough = mix(rough, 0.05, pool);
 	n = normalize(mix(n, flat_n, max(pool, 0.6 * k * hard)));

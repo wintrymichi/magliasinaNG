@@ -106,7 +106,9 @@ void fragment() {
 		vec2 t = texture(normal_tex, UV).rg * 2.0 - 1.0;
 		NORMAL = normalize(TANGENT * t.x + BINORMAL * t.y + NORMAL * sqrt(max(0.0, 1.0 - dot(t, t))));
 	}
-#ifndef SCISSOR
+#ifdef SCISSOR
+	ALBEDO *= 1.0 - 0.28 * wet;
+#else
 	if (wet > 0.0) {
 		vec3 al = ALBEDO, n = NORMAL;
 		float ro = ROUGHNESS, sp = SPECULAR;

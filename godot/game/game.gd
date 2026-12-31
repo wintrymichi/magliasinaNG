@@ -56,6 +56,7 @@ func _ready() -> void:
 	destruction = Destruction.new(world, car, solids)
 	add_child(destruction)
 	add_child(DrawAhead.new(DrawAhead.rubble.bind(destruction.rubble)))
+	add_child(DrawAhead.new(DrawAhead.smoke))
 	if option("cold") == "":                # tests: without it, the programs are built while driving
 		add_child(DrawAhead.new(DrawAhead.world))
 	add_child(BlackBox.new(self))

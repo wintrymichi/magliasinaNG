@@ -556,3 +556,18 @@
 - `--script` runs of `build_pack.gd` print "Compilation failed" for itself and then work all the same. Read to the end of the log before calling it broken.
 - In the cloud without `mesa-vulkan-drivers` Godot falls back to OpenGL without failing: black houses and no sky. Look for "Forward+" in the first lines.
 - Three `jump_test` at once with Vulkan in software need more than 15 GB with Magliaso and Airolo: one was killed for lack of memory. Two fit.
+
+## Camera, smoke, wet road, mirror (31.12.2026)
+- Auto exposure with the engine's default limits (0 to 8 times) made the whole picture white: after `disable_3d` its first measure is of nothing. The limits must be
+  near the usual brightness of the hour (`Daylight.EYE_OPEN`, `EYE_CLOSED`); the usual brightness was measured with a linear tonemapper, from 0.8 by day to 0.015 at night.
+- A compositor effect or camera attributes of the WorldEnvironment also act on every other viewport of the same world. The lake's camera has an empty `Compositor` and attributes of its own;
+  otherwise the motion blur takes the lake's camera for the last place of the main one.
+- A mirrored camera has a mirrored basis, which turns all faces inside out. Mirrored and then turned over (`m * basis * m`, m = scale (1, -1, 1)) it is a proper one, and the picture stands on its head.
+  From under the water the ground shows its back and is not drawn, so no clipping plane was needed; the water itself has to go to a layer of its own.
+- The lakes are the meshes named `gen.water`; the first try took them for the rivers, and the mirror never came on. `draws` in the line of `look.gd` tells: with the mirror it nearly doubles.
+- `MAIN_CAM_INV_VIEW_MATRIX` exists only in vertex(). `--import` prints shader errors: run it after every change of an include.
+- Noise on a small puff of smoke vanished: the picture had less than one feature per puff. Choose the size by what is seen, not by metres.
+- Tried and taken out: bounced light from a small picture of the ground from above, smeared and read by walls. Against the same view without it the mean change was 1 to 3 of 255 levels, since the sky
+  shader already gives the ground's mean light from below; and it drew some 1,700 things once more every 14 m. SSIL stays.
+- Ray tracing asks for Vulkan now. The game starts with Direct3D 12, where ray queries were never tried: the menu says so and nothing is created. `--rays=1` lets it try.
+- A wait loop with `jobs -r | grep` in a pipeline sees no jobs (a subshell) and ended at once, and the shell took the game with it.

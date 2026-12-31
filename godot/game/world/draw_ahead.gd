@@ -68,6 +68,21 @@ static func traffic() -> Array:
 	return out
 
 
+## A puff of tyre smoke.
+static func smoke() -> Array:
+	var q := GPUParticles3D.new()
+	q.amount = 2
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.process_material = ShaderMaterial.new()
+	q.process_material.shader = load("res://shaders/smoke_move.gdshader")
+	var quad := QuadMesh.new()
+	quad.material = ShaderMaterial.new()
+	quad.material.shader = load("res://shaders/smoke.gdshader")
+	q.draw_pass_1 = quad
+	q.visibility_aabb = AABB(Vector3(-9, -9, -9), Vector3(18, 18, 18))
+	return [q]
+
+
 ## A lump of wall, a brick, dust and flakes.
 static func rubble(r: Rubble) -> Array:
 	var out := []
