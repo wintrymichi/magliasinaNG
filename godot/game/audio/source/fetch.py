@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 HOSTS = ("commons.wikimedia.org", "upload.wikimedia.org", "bigsoundbank.com")
 ALLOWED = re.compile(r"^(cc0|cc-zero|cc-by-[0-9.]+|pd|public domain)\b(?!.*\b(nc|nd|sa)\b)", re.I)
 AGENT = {"User-Agent": "free-sound-fetch/1.0"}
-LIMIT = 60 * 2 ** 20
+LIMIT = 90 * 2 ** 20
 
 
 def allowed(url):
