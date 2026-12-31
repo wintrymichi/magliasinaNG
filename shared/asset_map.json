@@ -771,6 +771,7 @@
   "/levels/ticino/art/shapes/roads/t_island_233*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/islands.py"},
   "/levels/ticino/art/shapes/roads/t_island_bollard*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/islands.py"},
   "/levels/ticino/art/shapes/roads/t_kerb_stone*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/kerb_textures.py"},
+  "/levels/ticino/art/shapes/roads/t_yard*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/kerb_textures.py"},
   "/levels/ticino/art/shapes/roads/t_walk*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/kerb_textures.py"},
   "/levels/ticino/art/shapes/roads/t_joint*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/surface_textures.py"},
   "/levels/ticino/art/shapes/roads/t_patch*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/surface_textures.py"},

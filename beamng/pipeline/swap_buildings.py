@@ -27,7 +27,7 @@ new shapes stay ordinary objects of the scene.
 
     python swap_buildings.py LEVELROOT --steps lugano_centro [--redo lugano_riforma ...] [--report x.json]
 
---steps: finish steps of build_level.FINISH, run in its order (zebra_photo and lines_orto, the paint of the roads, after them; dirt_roads, house_looks, low_tubes, clean_ground, piazze and stone_kerbs, last). --redo: groups (art/shapes/<group> + props/<group>) a step made
+--steps: finish steps of build_level.FINISH, run in its order (zebra_photo and lines_orto, the paint of the roads, after them; dirt_roads, house_looks, low_tubes, clean_ground, street_ground, piazze and stone_kerbs, last). --redo: groups (art/shapes/<group> + props/<group>) a step made
 before: they are taken out first, so that the step makes them again. LEVELROOT holds levels/; it is changed in place.
 """
 import argparse, glob, importlib, json, os, re, shutil, sys, tempfile, time
@@ -1047,6 +1047,21 @@ def clean_ground(root, steps, report=None):
         put(os.path.abspath(report), json.dumps({"steps": done, "before": a, "after": b, "worse": bad, "places": worst}, indent=1).encode("utf-8"))
 
 
+def street_ground(root, report=None):
+    """The step street_ground on the finished level; a second run changes nothing."""
+    import finish_guard as fg
+    import street_ground as sg
+    import zone_names
+    if not ZONE:
+        raise SwapError("street_ground: Ticino zones only")
+    lv = os.path.join(root, "levels", LEVEL_NAME)
+    reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
+    sg.street_ground_step(root, report)
+    zone_names.zone_names_step(root)
+    fg.mark(reg, "street_ground", "done", note="swapped in on the finished level (swap_buildings.py)")
+    fg.save(lv, reg)
+
+
 def piazze(root, report=None):
     """The step piazze on the finished level: after every step that moves the ground or puts something down. It runs once on a level."""
     import finish_guard as fg
@@ -1088,7 +1103,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         hand = [n for n in a.steps if n not in ("zebra_photo", "lines_orto", "citta", "under_decks", "mouth_ramps", "lugano_corsie", "acqua", "one_tree", "trees_off_houses",
-                                                "entrance_signs", "dirt_roads", "house_looks", "low_tubes", "clean_ground", "piazze", "stone_kerbs", "shared_edits",
+                                                "entrance_signs", "dirt_roads", "house_looks", "low_tubes", "clean_ground", "street_ground", "piazze", "stone_kerbs", "shared_edits",
                                                 "textures_dds")]      # these after the others, in this order
         if hand:
             swap(a.root, hand, a.redo, a.report)
@@ -1120,6 +1135,8 @@ def main(argv=None):
             house_looks(a.root, a.report.replace(".json", "_house_looks.json") if a.report else None)
         if {"low_tubes", "clean_ground"} & set(a.steps):     # after every step that moves the ground
             clean_ground(a.root, a.steps, a.report.replace(".json", "_ground.json") if a.report else None)
+        if "street_ground" in a.steps:                       # after every step that lays paint or wear, or looks for yards
+            street_ground(a.root, a.report.replace(".json", "_street_ground.json") if a.report else None)
         if "piazze" in a.steps:                              # on the final ground, off everything that stands there
             piazze(a.root, a.report.replace(".json", "_piazze.json") if a.report else None)
         if "stone_kerbs" in a.steps:                         # after every step that moves a pavement or looks at its materials
