@@ -202,6 +202,10 @@ func bend(from: StandardMaterial3D, painted: bool, both := false) -> ShaderMater
 		if set_to[k] != null:
 			m.set_shader_parameter(k, set_to[k])
 	m.render_priority = from.render_priority
+	if from.resource_name == "paint":
+		m.set_shader_parameter("flake", 1.0)
+	if from.resource_name == "gap":
+		m.set_shader_parameter("thin", 0.0045)
 	_mats.append(m)
 	follow(from, m)
 	return m
