@@ -129,3 +129,9 @@ vertices more than 1 m over all round them 444 -> 104. 274 s on that zone with 3
 - `wall_teeth.forest_changes` takes the place of the ground from the configuration (`MAGLIASO_ZONE`): run with `--level` of another zone it moved 4 plants
   of 1.7 million and said nothing. `clean_ground.forest_changes` takes it from the level. A step that runs before the slice (`ticino_all.yml`) must read
   everything from the level.
+- `low_tubes` first pressed every tube with the floor of the last one of the zone (a function made in a loop that read the loop's variables later): the
+  station, last of Lugano, looked right and hid it, the funicular by the cathedral kept its vault. Look at more than one of the things a step changes.
+- A cap of `tunnels.py` over the holes beside a tube (`mp_steep_bank`) is ground: when the terrain goes down it must go down too, or flakes stay over the paving.
+- A roof dug out of a heap of earth (a building site when the ground was measured) lay in a trench: `level_mounds` takes the heap round it away too.
+- `ground_check.py` measures a finished zone (ground over asphalt, rails, roofs; feet of walls in the air; spikes): run it before and after, `--before`
+  ends with 1 when a value got worse.

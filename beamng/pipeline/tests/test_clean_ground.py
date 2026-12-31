@@ -99,3 +99,46 @@ def test_plants_go_down_with_the_ground_of_their_own_level():
     assert n == 1 and list(out) == ["levels/z/forest/g.forest4.json"]
     rows = out["levels/z/forest/g.forest4.json"].decode().splitlines()
     assert '99.0]' in rows[0] and '104.0]' in rows[1] and '100.0]' in rows[2]
+
+
+def test_a_heap_round_a_buried_roof_goes_a_slope_and_a_road_stay():
+    n = 161
+    y, x = np.mgrid[0:n, 0:n] * 1.5
+    slope = 100 + 0.1 * x
+    H = slope + 6 * np.exp(-((x - 120) ** 2 + (y - 120) ** 2) / 12 ** 2)
+    B, R = np.zeros((n, n), bool), np.zeros((n, n), bool)
+    B[77:84, 77:84] = True
+    R[:, 90:93] = True
+    top = H.copy()
+    foot = np.full((n, n), np.inf)
+    foot[80, 80] = 114.0
+    assert cg.level_mounds(H, B, R, foot, 1.5) == 1
+    assert H[80, 80] == 114.0 and np.abs(H[80, 74] - slope[80, 74]) < 0.5
+    assert np.allclose(H[R], top[R]) and np.allclose(H[:40], top[:40]) and (H <= top + 1e-9).all()
+
+
+def test_every_tube_is_pressed_by_its_own_floor():
+    F = np.array([[0.0, 0.0, 100.0], [10.0, 0.0, 100.0]])
+    a, b = lt.Press(F, np.array([0.5, 0.5])), lt.Press(F + [0, 0, 50.0], np.array([1.0, 1.0]))
+    P = np.array([[5.0, 0.0, 106.3], [5.0, 0.0, 100.2]])
+    assert np.allclose(a(P), [-3.0, 0.0]) and np.allclose(b(P), 0)
+
+
+def test_the_ground_comes_back_to_a_walls_foot_but_not_over_a_floor():
+    H0, H = flat(), flat(98.0)
+    x = 12 * 1.5 + 0.9
+    q = [(x, 1.0, 99.5), (x, 34.0, 99.5), (x, 34.0, 104.5), (x, 1.0, 104.5)]
+    W = cg.feet(np.array([(q[0], q[2], q[1]), (q[0], q[3], q[2])]))
+    F0 = np.full(H.shape, np.nan)
+    F0[:8] = 98.5
+    assert cg.feet_back(H, H0, W, F0, 0.0, 0.0, 1.5) > 0
+    g = cg.ground(H, cg.corners(np.full(2, (x - 0.12) / 1.5), np.array([4.5, 16.5])))
+    assert abs(g[0] - 98.5) < 0.05 and abs(g[1] - 99.5) < 0.05
+    assert (H <= H0).all() and (H[:, :11] == 98).all()
+
+
+def test_the_edge_of_a_rock_face_is_no_spike():
+    H = flat()
+    H[:, 12:] = 160.0
+    H[6, 11] = 130.0
+    assert cg.spikes(H, np.full(H.shape, np.nan)) == 0
