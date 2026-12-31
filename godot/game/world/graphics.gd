@@ -22,6 +22,7 @@ const OPTIONS := {
 	"detail": ["Dettaglio di case e alberi", ["Basso", "Medio", "Alto"], 1],
 	"grass": ["Erba", ["No", "Vicina", "Lontana"], 2],
 	"textures": ["Nitidezza delle superfici", ["Bassa", "Media", "Alta", "Massima"], 2],
+	"relief": ["Rilievo e usura delle superfici", ["No", "Sì"], 1],
 	"clouds": ["Nuvole", ["Basse", "Medie", "Alte", "Ultra"], 2],
 	"lights": ["Luci notturne", ["Poche", "Medie", "Tante", "Massime"], 2],
 	"glow": ["Bagliore delle luci", ["No", "Sì"], 1],
@@ -33,7 +34,7 @@ const OPTIONS := {
 ## What Bassa, Media, Alta and Ultra mean. Ray tracing is never part of them: it is the player's own choice.
 const PRESETS := {
 	"scale": [3, 4, 4, 4], "aa": [1, 3, 4, 4], "shadows": [0, 1, 2, 3], "ao": [0, 1, 1, 2], "reflections": [0, 0, 1, 1],
-	"bounce": [0, 0, 1, 1], "view": [0, 1, 2, 2], "detail": [0, 1, 1, 2], "grass": [1, 2, 2, 2], "textures": [0, 1, 2, 3],
+	"bounce": [0, 0, 1, 1], "view": [0, 1, 2, 2], "detail": [0, 1, 1, 2], "grass": [1, 2, 2, 2], "textures": [0, 1, 2, 3], "relief": [0, 1, 1, 1],
 	"clouds": [0, 1, 2, 3], "lights": [0, 1, 2, 3], "glow": [0, 1, 1, 1], "mist": [0, 0, 0, 1],
 }
 

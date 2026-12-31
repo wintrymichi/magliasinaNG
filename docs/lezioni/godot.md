@@ -544,3 +544,13 @@
   `tests/levels_test.tscn` found it. In that test the loading needs real time: with `--fixed-fps` the frames go faster than the disk.
 - Whoever looks at the meshes of a tile's nodes must expect none (`c.mesh == null`): the sound of the water stopped there with an error.
 - Two full games with pictures at Lugano need more than the container's memory: one after the other, with `root.disable_3d` while they load.
+
+## Surface textures from Rust (31.12.2026)
+- The ground had only a colour, no normal and no roughness. A new texture for each material would have meant 87 zones again; two shared pictures laid by the
+  place on the map (`shaders/detail.gdshaderinc`) need no new pack. The place repeats every 384 m, so every size must go into 384.
+- Fine relief alone could hardly be seen: 3 mm on a pixel are gone after some metres. What changes the picture from the driver's seat are patches of half a metre
+  to three metres and the streaks on walls. Compare whole views, not only the texture.
+- Rock drawn as cells with dark clefts looked like paving; tilted broken faces of three sizes look like rock.
+- `--script` runs of `build_pack.gd` print "Compilation failed" for itself and then work all the same. Read to the end of the log before calling it broken.
+- In the cloud without `mesa-vulkan-drivers` Godot falls back to OpenGL without failing: black houses and no sky. Look for "Forward+" in the first lines.
+- Three `jump_test` at once with Vulkan in software need more than 15 GB with Magliaso and Airolo: one was killed for lack of memory. Two fit.
