@@ -361,6 +361,12 @@
 - `traffic_test` said "0 cars" on the PC: it had been started without `--traffic=1`, and a game inside a test has no traffic unless asked
   (`Game._ready`). The same happens in the cloud. The test now switches the traffic on itself, and stands at the customs when no place is given. A
   test must not need an option to test its own subject. `start_test` now starts the game as a player does and counts the cars.
+- A picture of the owner's seemed to show a car on the wrong side (Lugano, tile 25_16, 31.12.2026, build eleven). Looking backwards, the
+  player stood in the mouth of a side road. Measured in the picture (the known width of the player's car gives metres at each height below
+  the horizon), the white car was 5.9 m from the player's axis, the lane northwards is 5.3 m from it by the data, the centre line 7 m: it was
+  in its lane. Check with the lanes of `ticino.net` before changing the rules.
+- Passing a standing car always went 2.7 m to the left, over the middle, even when that car stood half beside the road. Now only as far as it takes, not at all when
+  it stands left of the lane's middle, not back in while still beside it, and back behind it when it drives off. `traffic_sim_test.gd --face=1`.
 - Before writing a remedy for something the game thread was told of, fetch its branch: the preparing of the first vehicle was written
   twice the same night (`DrawAhead` stayed).
 - Vehicles from Blender: triangles in a .glb run the other way round than in Godot's arrays (`make_traffic.py` turns them). The number of the plate goes

@@ -401,6 +401,7 @@ func _put_body(l: int, p: Vector3, vel: Vector3, long: float, player: bool) -> v
 	var best := 210.0 * 210.0
 	var s := -1.0
 	var dir := Vector3.ZERO
+	var at := Vector2.ZERO
 	var pt := net.pt
 	for i in range(a, b):
 		var k := i * 3
@@ -417,6 +418,7 @@ func _put_body(l: int, p: Vector3, vel: Vector3, long: float, player: bool) -> v
 		var d := ex * ex + ez * ez
 		if d < best and absf(p.y - pt[k + 1] * 0.01) < 4.0:
 			best = d
+			at = Vector2(x + dx * u, z + dz * u)
 			s = net.pt_s[i] + (net.pt_s[i + 1] - net.pt_s[i]) * u
 			dir = Vector3(dx, 0, dz) / sqrt(m)
 	if s < 0.0:
@@ -428,6 +430,7 @@ func _put_body(l: int, p: Vector3, vel: Vector3, long: float, player: bool) -> v
 	g.long = long
 	g.s = s + long / 2.0
 	g.v = vel.dot(dir)
+	g.beside = Vector3(px - at.x, 0, pz - at.y).dot(dir.cross(Vector3.UP)) * 0.01
 	g.next = -1
 	bodies.append(g)
 	_insert(g)
@@ -803,7 +806,9 @@ func _drive(l: int, row: Array) -> void:
 			# room to pull out and pass
 			if gap < 10.0 and c.v < 0.5:
 				c.held_up += DT
-				if c.held_up > 3.0 and int(c.held_up / DT) % 5 == 0 and _free_beside(l, c, gap):
+				if c.held_up > 3.0 and int(c.held_up / DT) % 5 == 0 and ahead.beside > -0.6 and _free_beside(l, c, gap):
+					# only as far as it takes: who stands half beside the road is passed without crossing its middle
+					c.wide_of = clampf(0.85 + TrafficKinds.ALL[c.kind].wide * 0.5 + 0.6 - ahead.beside, 0.4, 2.9)
 					c.around = gap + ahead.long + c.long + 2.0
 					c.held_up = 0.0
 			gap = maxf(gap - 4.0, 0.4)
@@ -811,6 +816,13 @@ func _drive(l: int, row: Array) -> void:
 			c.held_up = 0.0
 		if c.around > 0.0:
 			want = minf(want, 4.5)
+			for g: TrafficAgent in row:
+				if not g.body:
+					continue
+				if g.s - g.long > c.s and g.v > 1.0:
+					c.around = 0.0               # it drives on by itself: back behind it
+				elif g.s - g.long <= c.s and g.s + 1.0 > c.s - c.long:
+					c.around = maxf(c.around, g.s + 1.0 - c.s + c.long)       # still beside it: not back in yet
 		c.a = _follow(c, want, gap, ahead_v)
 		if line < 1e5:
 			c.a = minf(c.a, _follow(c, want, line + GAP - 0.8, 0.0))
@@ -1034,7 +1046,7 @@ func _move(l: int) -> void:
 		if c.around > 0.0 or c.aside > 0.0:
 			c.around = maxf(c.around - ds, 0.0)
 			var was := c.aside
-			c.aside = move_toward(c.aside, 2.7 if c.around > 0.0 else 0.0, ds * 0.5)
+			c.aside = move_toward(c.aside, c.wide_of if c.around > 0.0 else 0.0, ds * 0.5)
 			c.veer = lerpf(c.veer, (c.aside - was) / maxf(ds, 0.01), 0.3)
 		if c.shift != Vector3.ZERO:
 			c.shift = c.shift.move_toward(Vector3.ZERO, maxf(0.14, c.v * 0.008))
