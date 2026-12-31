@@ -182,6 +182,7 @@ func _run(s: Dictionary, what: String) -> void:
 		g.damage.set_mode(CarDamage.OFF)
 	g.destruction.on = Game.option("breaking") != "0"
 	g.car.linear_velocity = dir * kmh / 3.6
+	g.car._last_v = g.car.linear_velocity          # setting off is no blow
 	for w in g.car.wheels:
 		w.spin = kmh / 3.6 / w.radius
 	g.destruction.stats.worst_ms = 0.0
