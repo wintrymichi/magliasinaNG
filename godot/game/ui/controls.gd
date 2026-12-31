@@ -31,7 +31,22 @@ const ACTIONS := {
 	"reset": ["Rimetti in strada", ["k:R", "b:4"]],
 	"race": ["Cronoscalata: parti / ricomincia", ["k:Enter", "b:12"]],
 	"menu": ["Menu", ["k:Escape", "b:6"]],
+	"jet_throttle_up": ["Caccia: più motore", ["k:W", "a:5+"]],
+	"jet_throttle_down": ["Caccia: meno motore", ["k:S", "a:4+"]],
+	"jet_burner": ["Caccia: postbruciatore", ["k:Shift", "b:0"]],
+	"jet_left": ["Caccia: inclina a sinistra", ["k:A", "k:Left", "a:0-"]],
+	"jet_right": ["Caccia: inclina a destra", ["k:D", "k:Right", "a:0+"]],
+	"jet_nose_up": ["Caccia: muso su", ["k:Down", "a:1+"]],
+	"jet_nose_down": ["Caccia: muso giù", ["k:Up", "a:1-"]],
+	"jet_rudder_left": ["Caccia: timone a sinistra", ["k:Q", "b:9"]],
+	"jet_rudder_right": ["Caccia: timone a destra", ["k:E", "b:10"]],
+	"jet_brake": ["Caccia: freno", ["k:Space", "b:1"]],
+	"jet_gear": ["Caccia: carrello", ["k:G", "b:11"]],
+	"jet_smoke": ["Caccia: fumo", ["k:F", "b:2"]],
+	"jet_assist": ["Caccia: aiuto al volo sì / no", ["k:T", "b:12"]],
 }
+## These work in the car and in the jet; the others only in one of the two, so a key can have a meaning in each.
+const BOTH := ["camera", "next_car", "look_back", "reset", "menu"]
 const DEADZONE := 0.08
 
 signal changed
@@ -77,7 +92,7 @@ func rebind(action: String, event: InputEvent) -> String:
 		return ""
 	var lost := ""
 	for a: String in ACTIONS:
-		if a != action and code in codes(a):
+		if a != action and code in codes(a) and (a in BOTH or action in BOTH or a.begins_with("jet_") == action.begins_with("jet_")):
 			lost = ACTIONS[a][0]
 			_set_events(a, codes(a).filter(func(c: String) -> bool: return c != code))
 	var pad := not code.begins_with("k:")

@@ -102,7 +102,7 @@ func step(world: TicinoWorld, most: int) -> int:
 	var t0 := Time.get_ticks_usec()
 	var standing := world._stands() or world.budget_ms > TicinoWorld.ADD_BUDGET_MS
 	var limit := READING_STANDING if standing else READING
-	var ahead := IN_M + world.velocity.length() * AHEAD_S
+	var ahead := IN_M + world.velocity.length() * (AHEAD_S if not world.flight else 1.2)
 	var left := A_FRAME * (8 if standing else 1)
 	while left > 0 and Time.get_ticks_usec() - t0 < (4000 if world.budget_ms > TicinoWorld.ADD_BUDGET_MS else 400):
 		if _tiles.is_empty():

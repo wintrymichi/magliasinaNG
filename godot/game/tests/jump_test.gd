@@ -1,5 +1,5 @@
 extends Node
-## Jumps between the spawns many times, to catch a loading that never ends. Needs a renderer (xvfb-run is enough).
+## Jumps between the spawns many times, to catch a loading that never ends. Needs a renderer (xvfb-run is enough). --jet=1: in the fighter.
 
 
 func _ready() -> void:
@@ -9,6 +9,8 @@ func _ready() -> void:
 	add_child(g)
 	g.daylight.env.background_mode = Environment.BG_COLOR      # the software renderer needs seconds for the sky
 	await g.ready_to_drive
+	if Game.option("jet") != "":              # with the fighter: the places are in the air
+		await g.use_car(CarSpec.jet(), Color.WHITE)
 	var worst := 0
 	var n := int(Game.option("jumps", "20"))
 	for i in n:

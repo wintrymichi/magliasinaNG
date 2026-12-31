@@ -83,6 +83,41 @@ static func smoke() -> Array:
 	return [q]
 
 
+## What the jet shows later: its flame, a band of smoke, the fire of a crash and its pieces.
+static func jet(j: Jet) -> Array:
+	var out := []
+	for k in 2:
+		var f := MeshInstance3D.new()
+		f.mesh = (j.body.get_node("flame_%d" % k) as MeshInstance3D).mesh
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.append(f)
+	var band := ImmediateMesh.new()
+	band.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for p: Vector3 in [Vector3.ZERO, Vector3.RIGHT, Vector3.UP, Vector3(1, 1, 0)]:
+		band.surface_set_color(Color.WHITE)
+		band.surface_set_uv(Vector2(p.x, p.y))
+		band.surface_set_normal(Vector3.UP)
+		band.surface_add_vertex(p)
+	band.surface_end()
+	var b := MeshInstance3D.new()
+	b.mesh = band
+	b.material_override = j._smoke.material_override
+	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.append(b)
+	var fire := j.blast._fire.duplicate() as GPUParticles3D
+	fire.amount = 2
+	fire.one_shot = false
+	fire.emitting = true
+	out.append(fire)
+	var bits := j.blast._bits.duplicate() as CPUParticles3D
+	bits.amount = 2
+	bits.local_coords = true                # else it asks for its place before it has one
+	bits.one_shot = false
+	bits.emitting = true
+	out.append(bits)
+	return out
+
+
 ## A lump of wall, a brick, dust and flakes.
 static func rubble(r: Rubble) -> Array:
 	var out := []

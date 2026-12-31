@@ -8,6 +8,9 @@ const FRAME_BYTES := 64 * 3 + 32
 var shutter := 0.008                     ## seconds
 var longest := 0.03                      ## parts of the picture's height
 var frame_s := 0.016
+const LEAP := 12.0                       ## m in one frame: the camera was put somewhere else, no blur
+var leap := LEAP
+var half := HALF
 var car := Transform3D.IDENTITY          ## middle of the drawn car
 var _rd: RenderingDevice
 var _shader: RID
@@ -63,7 +66,7 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	var proj := sd.get_cam_projection()
 	var cam := sd.get_cam_transform()
 	var then: Variant = _then
-	var jumped := cam.origin.distance_to(_eye) > 12.0
+	var jumped := cam.origin.distance_to(_eye) > leap
 	_then = proj * Projection(cam.affine_inverse())
 	_eye = cam.origin
 	if then == null or jumped or frame_s <= 0.0:
@@ -71,7 +74,7 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	var f := ReflectionEffect._matrix(proj.inverse())
 	f.append_array(ReflectionEffect._matrix(Projection(car.affine_inverse() * cam)))
 	f.append_array(ReflectionEffect._matrix((then as Projection) * Projection(cam)))
-	f.append_array([HALF.x, HALF.y, HALF.z, minf(shutter / frame_s, 1.0), longest, 0.0, 0.0, 0.0])
+	f.append_array([half.x, half.y, half.z, minf(shutter / frame_s, 1.0), longest, 0.0, 0.0, 0.0])
 	var bytes := f.to_byte_array()
 	_rd.buffer_update(_frame, 0, bytes.size(), bytes)
 	var size := b.get_internal_size()

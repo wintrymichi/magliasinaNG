@@ -3,6 +3,7 @@ extends RefCounted
 ## The numbers of one car: engine, gearbox, drive, springs, brakes. Our own cars, not copies of real models.
 
 var name := ""
+var flies := false                     ## the jet (air/): of the rest only name, about, mass, com and inertia count
 var about := ""                        ## how it drives, for the menu
 var sim := "2.0 TSI EA888"             ## which engine of godot/engine_sim it sounds like; never shown
 var paint := Color(0.55, 0.045, 0.04)
@@ -53,6 +54,18 @@ func drive_name() -> String:
 
 static func all() -> Array[CarSpec]:
 	return [compact(), sport(), rally()]
+
+
+## The fighter, for the menu's page and for the game; the races and the tests want the cars, so it is not in all().
+static func jet() -> CarSpec:
+	var s := CarSpec.new()
+	s.name = "Caccia"
+	s.flies = true
+	s.about = "Parte dalla pista di Lugano-Agno. Con l'aiuto al volo si raddrizza da solo e non va in stallo; senza, fa le acrobazie."
+	s.mass = JetFlight.MASS
+	s.com = Vector3(0, 1.85, 0.62)
+	s.inertia = Vector3(90000, 100000, 15000)
+	return s
 
 
 ## The one the game starts with: a 1.5 turbo with front-wheel drive.

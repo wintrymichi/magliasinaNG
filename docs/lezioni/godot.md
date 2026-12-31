@@ -600,3 +600,22 @@
 - The green eggs in the planters are part of the packages' prop mesh. `world/pot_plants.gd` changes the mesh in place, so that all that goes by its path (solids, breaking) still works.
 - The tile of a place is not in the zone one thinks: (25, 16) is not in Lugano's pack alone, and a jump there waits for ever with the loading page. Test such a place with both zones.
 - A `--script` file must not name classes that use autoloads (`NearSolids`, `PotPlants`): it does not compile, and the running game then prints errors without end. Load them by path, and send the output to a file.
+
+## The fighter (31.12.2026)
+- It is the car's own rigid body with other shapes and another step (`Car.wings`), not a second player object: map, origin, traffic, sounds of the place and damage signals follow
+  one body, and the cars' code has one line more.
+- Fly-by-wire (the stick asks for g and a rate of roll, the angular velocity is set) was stable at the first run. A model with moments of rudders was not tried: it needs tuning at
+  every speed, and a keyboard cannot fly it.
+- Beyond the installed zones there is no ground for rays or for `height_at`: the assist let it sink to -1,334 m. `JetFlight.no_ground` keeps the last known height as the floor there.
+- Parked, it crept 33 cm a second: the idle thrust against a brake that only works with speed. No thrust while it is parked, and a much stiffer brake.
+- First landing: the flare was so long (sink a fifth of the height a second from 30 m) that it ran over the end of the runway. Now from 12 m, twice as fast: touches with 0.8 m/s, stops within the runway.
+- Loading at 900 km/h: the collision ground must be asked for in the direction of flight, 4 s ahead; 3 x 3 tiles round the jet are too late. Along the
+  straight line only, a tight turn came to a tile whose ground was not ready half a second before (42 to 93 frames of 4,300): `World.turning` asks along the bend too, then 0. The ring of houses (6) and of trees (4) must be there
+  at any height, because the far view leaves these tiles empty; only the smaller rings can go.
+- A recording can be useless though it is loud and clean to look at: the F-35B's video has nine samples of ten cut off at the top. Count the samples above 0.95 before cutting a loop from it.
+  The roar comes from two seconds each of two low passes of a Draken, evened out and laid over each other.
+- `load()` of its files while the map loads could wait for ever: they are asked for with `load_threaded_request` and waited for frame by frame (`Jet.fetch`).
+- Pictures with the software renderer: `render_loop_enabled = false` from before the first place is loaded, or changing Graphics after it, stops the loading. Only after `ready_to_drive`; and the jet must
+  be held while `load_now` runs, for it flies out of the zone in the test's fast clock. The second jump of a run can hang there: one picture in the air a run.
+- With anti-aliasing "Nessuno" or "FXAA" the motion blur prints "CAN_COPY_TO_BIT" at every frame and does nothing (`blur_effect.gd`, the resolved picture of a scene without MSAA cannot be
+  copied to). Seen in the pictures of the jet, not from it, not repaired here.
