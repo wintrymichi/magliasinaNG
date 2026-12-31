@@ -36,11 +36,18 @@ holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the p
 | the other `textures/*.png` drawn by `shared/assets/make.py` (leaves, grass blades, fern, birch bark, wire mesh, road wear) | MagliasinaNG | CC BY-NC 4.0 | our code, no picture read |
 | `meshes/*.tdm` drawn by `shared/assets/make.py` (trees, bushes, rocks, guard rails, street furniture) | MagliasinaNG | CC BY-NC 4.0 | our code; only the outer sizes of the replaced models were measured |
 | Textures of buildings, signs, walls, tracks and shops of the level (list in `shared/asset_map.json`, "textures") | MagliasinaNG | CC BY-NC 4.0 | drawn by `beamng/pipeline`, checked writer by writer |
+| `godot/game/audio/*/*.ogg` (tyres, blows, birds, bells, water) | Joseph Sardin, BigSoundBank.com, cut by `godot/game/audio/make_sounds.py` | free of rights, commercial use allowed | every recording and its page in `godot/game/audio/CREDITS.md` |
+| `godot/game/bin/engine_sim.*`: engine sound simulation firing-order, linked with godot-cpp | Meenic; Godot Engine contributors | MIT, both texts in `godot/game/audio/CREDITS.md` (they must ship with the game) | https://github.com/Meenic/firing-order, https://github.com/godotengine/godot-cpp |
+| `godot/game/ui/fonts/archivo.woff2`: Archivo | The Archivo Project Authors (Omnibus-Type) | SIL OFL 1.1, text in `godot/game/ui/fonts/OFL.txt` | https://github.com/Omnibus-Type/Archivo |
+| `godot/game/ui/brand/contours.png` | MagliasinaNG; heights © swisstopo (swissALTI3D) | CC BY-NC 4.0; heights: open geodata of the Confederation, source to be named | `godot/game/tools/make_contours.py` |
+| `godot/game/ui/brand/intro.ogv` (the video at the start) | picture: MagliasinaNG, letters in Archivo; sound: Joseph Sardin, BigSoundBank.com | picture CC BY-NC 4.0, letters SIL OFL 1.1, sound free of rights (commercial use allowed) | our own renderer; every recording in `godot/game/ui/brand/INTRO_SOURCES.md` |
+| `godot/game/ui/brand/*` (logo, icon) | MagliasinaNG | CC BY-NC 4.0 | our code, `godot/game/tools/make_logo.py` |
 | Rock of the waterfall of Foroglio and of the gorge of Lavertezzo | © swisstopo (SWISSIMAGE), changed | open geodata of the Confederation, source to be named | `beamng/dati/foroglio_cascata.jpg`, `lavertezzo_gola.jpg` |
 | Flag and arms of Neggio (in the town hall's texture) | Wikimedia Commons | public domain | `beamng/dati/neggio_bandiera.png`, `neggio_stemma.png` |
 
 The CC0 textures are cut to our sizes and brought to our colours by `shared/assets/make.py`; the asphalt and the kerb carry a drawing of ours on top.
-CC0 asks for no credit: we give it anyway. Allowed licences: CC0, CC BY, OFL (fonts), MIT, public domain.
+CC0 asks for no credit: we give it anyway. Allowed licences: CC0, CC BY, OFL (fonts), MIT, public domain. New assets must allow commercial use: no NC licence, and
+no "royalty free" library that forbids sharing the file.
 Shop signs and posters carry the map's parody names, not real brands.
 
 ## Data of the map
@@ -52,4 +59,12 @@ The map is free for non-commercial use under [CC BY-NC 4.0](https://creativecomm
 - Official survey: Ufficio del catasto e dei riordini fondiari, Canton Ticino (geodienste.ch).
 - Federal Register of Buildings and Dwellings (Federal Statistical Office).
 - © OpenStreetMap contributors, ODbL 1.0.
-- Copernicus DEM GLO-30 (© DLR e.V. / Airbus, provided under COPERNICUS by the EU and ESA).
+- Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by
+  the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not
+  incur any liability for any use of the Copernicus WorldDEM-30.
+- © ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0 (land
+  cover beyond the border, `beamng/pipeline/download_worldcover.py`).
+- Billboard positions: Mapillary map features (https://www.mapillary.com).
+- House colours, wall materials and guard rails of the Malcantone, where measured in photos: street photos by Mapillary contributors
+  (https://www.mapillary.com) and Panoramax contributors (https://panoramax.fr), CC BY-SA 4.0. Only colours, materials and positions are kept, no picture
+  is in the game.

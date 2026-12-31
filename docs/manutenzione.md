@@ -131,18 +131,18 @@ transfer quota is small next to 2.5 GB of zips per version downloaded by every p
 | screenshots/ | 67.6 MB, 216 | release notes (raw links to main), README, site gallery, in-game screenshot scripts | keep |
 | v2.8/, v3.0/, v3.0.40/, v3.1/, v3.1.1/, v3.1.2/ | 15.6 MB | README, release notes, problemi_noti | keep |
 | check_level.json, drive_test.json | 5.8 MB | build workflows, check_level.py, drive_test.py | keep |
-| REGISTRO/REVISIONE/STRADE/VERIFICA/ZONE.md, signs_v2.7.json | small | README, beamng/README, zone_report.py, signs_more.py | keep |
+| REGISTRO/STRADE/ZONE.md, signs_v2.7.json | small | README, beamng/README, zone_report.py, signs_more.py | keep |
 | monumenti/pack, edifici, street, ponti | 15.5 MB | landmarks.json, edifici_veri, street scripts, bridge_report | keep |
 | mappa/ | 15.8 MB, 51 | output of review_map.py (v2.x contact sheets) | proposed: out of main's tree (not done, michi 2026-12-21: workflows only) |
 | v2.7/ | 13.6 MB, 43 | only the v2.7 tour scripts | proposed: out of main's tree (not done, michi 2026-12-21: workflows only) |
-| canopy_v2.0.json, concordanza_percorso.png, drive_test_v2.1.json, metrics_final.json, metrics_full1.json, revisione.json, signs_v2.7.png, zone_report.json, tetti_dettaglio/, tetti_volanti/, v2.1/, v2.3/, v2.4/, preview/, traffico/, paesi_interi/, ponte_magliaso/ | 17.3 MB, 76 | nothing, or only the one-shot workflows above | proposed: out of main's tree (not done, michi 2026-12-21: workflows only) |
+| canopy_v2.0.json, drive_test_v2.1.json, signs_v2.7.png, zone_report.json, tetti_dettaglio/, tetti_volanti/, v2.1/, v2.3/, v2.4/, preview/, traffico/, paesi_interi/, ponte_magliaso/ | 17.3 MB, 76 | nothing, or only the one-shot workflows above | proposed: out of main's tree (not done, michi 2026-12-21: workflows only) |
 
 Removed parts stay in git history: the last commit that has them will be named here, so
 `git checkout <sha> -- <path>` brings any of them back.
 
 ## beamng/pipeline/*.ps1
 
-16 PowerShell scripts, 62 KB: the in-game screenshot tours of v2.7/v2.8, `run_validation.ps1` and `test_load.ps1`.
+14 PowerShell scripts, 62 KB: the in-game screenshot tours of v2.7/v2.8 and `test_load.ps1`.
 README and the tour scripts name them; they are small. Keep them where they are. They hold personal Windows paths
 (`C:\Users\...`), which is the subject of the configuration work, not of this one.
 

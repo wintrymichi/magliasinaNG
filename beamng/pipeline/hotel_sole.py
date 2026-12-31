@@ -2,7 +2,7 @@
 2026-12-18, michi: "fai tutti quelli che mi hai proposto, 1 thread per edificio").
 
 No open street photo shows the hotel: Mapillary, Panoramax and Wikimedia Commons have nothing on Via Purasca in
-front of it (site_photos.py found one Panoramax picture, 385 m away in Italy), Google Street View is out (its terms).
+front of it (site_photos.py found one Panoramax picture, 385 m away in Italy).
 So everything here is measured on the SWISSIMAGE orthophoto 2024 (beamng/verifica/hotel_sole, foto_hotel_sole.yml)
 and on the survey buildings the level already has, which fit the photo within a few decimetres:
 

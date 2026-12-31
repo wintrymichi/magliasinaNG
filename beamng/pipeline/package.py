@@ -140,7 +140,7 @@ def main(name):
                 src = os.path.join(root, f)
                 arc = os.path.join("levels", LEVEL_NAME, os.path.relpath(src, LEVEL_DIR)).replace("\\", "/")
                 n += 1; size += os.path.getsize(src)
-                if ZONE and f.endswith(".cdae"):
+                if (ZONE or os.environ.get("MAGLIASO_STEP_BACK") == "1") and f.endswith(".cdae"):   # parts under 2 GiB
                     later.append((src, arc))
                     continue
                 # already compressed formats are stored

@@ -21,7 +21,7 @@ flowchart LR
         D[swissBUILDINGS3D<br/>3D buildings]
         E[GWR building register<br/>use, period, floors]
         F[OpenStreetMap<br/>one-ways, signs, shops, surfaces]
-        G[Street photos<br/>reference and measurements only]
+        G[Open street photos<br/>reference and measurements only]
     end
     A & B & C --> R[Network and profile<br/>network_surface.py]
     R --> M[Drivable surfaces<br/>network_mesh.py]
@@ -44,16 +44,6 @@ python package.py magliaso_pura_v3.0.40        # the mod zip (with the time tria
 
 How to run the pipeline yourself, the environment variables, the coordinate system and the role of every script are in [`beamng/README.md`](../beamng/README.md).
 
-**Where the numbers come from.** Coordinates are Swiss LV95 shifted to a local origin in the map (1 unit = 1 m), and heights are the real ones above sea level. The street photos never enter the map: from them the pipeline only takes numbers, like a façade colour, whether a guardrail is there, or what a wall is made of.
+**Where the numbers come from.** Coordinates are Swiss LV95 shifted to a local origin in the map (1 unit = 1 m), and heights are the real ones above sea level. The street photos are the open ones of Mapillary and Panoramax contributors (CC BY-SA 4.0) and never enter the map: where they show a place, the pipeline takes numbers from them, like a façade's colour, whether a guardrail is there, or what a wall is made of (`street_survey.py`). Where no open photo shows it, a rule decides: the plaster by the year of the house, a concrete wall beside a house built since 1960, a guardrail where the ground falls away beside a main road.
 
-## The panorama dataset
-
-The project started from a dataset of street-level panoramas along the Strada Cantonale from Magliaso to Pura (45.981686, 8.878474 → 46.001760, 8.860159, 3.7 km, almost all from October 2022). **The images are not in the repository**: the `panorami/` and `viste/` folders stay local. The repository keeps only the positions and angles the pipeline needs.
-
-| Folder / file | Contents |
-|---|---|
-| `panorami/` *(local only)* | 360° equirectangular panoramas, one every ~10 m; named `NNNN_<panoId>.jpg` (NNNN = order along the road) |
-| `viste/` *(local only)* | 16 perspective views per panorama (FOV 90°, 1600 × 1200): 8 directions × 2 tilts |
-| `beamng/dati/cantonale_route.json` | for each panorama: lat, lon, altitude, date, camera heading, pitch and roll, distance along the road |
-
-The views are named `NNNN_<panoId>_<direction>_p<pitch>.jpg`: the direction is relative to the direction of travel (`fwd`, `fwd_r`, `right`, `back_r`, `back`, `back_l`, `left`, `fwd_l`, in 45° steps), `p00` is the horizon and `p25` looks 25° upwards (façades, roofs, slopes).
+The Strada Cantonale from Magliaso to Pura, where the project began, is measured like the rest of the map: its axis from OpenStreetMap (`cantonale_axis.py`), its edges and width from the cadastral survey (`road_profile.py`), the walls the survey does not have from the 0.5 m terrain model (`roadside_walls.py`).

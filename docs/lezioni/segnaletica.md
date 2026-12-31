@@ -171,6 +171,12 @@ before the entrance, a pointer at it and signs where a ramp forks, on free groun
   between walls), Via alla Sguancia (13 m of road), Melide from the south (28 m),
   the pointers at the roundabout of Airolo (its board says both directions).
 
+## The Cantonale like every other road (2026-12-30)
+
+- Lamps, poles, plates, furniture and paint of Magliaso - Pura were placed one by one from measured files, and six steps
+  left that road out of their rule. Now no step has an exception for it (lamps, poles, signs_net, markings_rules,
+  props_osm). When data of one road go, look for the steps that skip the road because the data were there.
+
 ## Lines, arrows, stop lines, teeth and hatching as the aerial photo has them (lines_orto, 2026-12-30)
 michi: "non vedi come fanno schifo... prendile da swisstopo". The old paint came from rules on the measured edge of the asphalt: at
 the junction of Paradiso arrows and stop lines stood in invented places, on the A2 a lane was missing. Now `lines_survey.py` (workflow

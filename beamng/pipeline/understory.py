@@ -39,7 +39,8 @@ def main():
     dtm = Grid.load(os.path.join(WORK, "dtm05.npz"))
     dsm = Grid.load(os.path.join(WORK, "dsm05.npz"))
     lc = np.load(os.path.join(WORK, "landcover05.npz"))["a"]
-    rp = np.load(os.path.join(WORK, "road_profile.npz"))
+    import road_profile
+    rp = road_profile.load()
     chm = (dsm.a - dtm.a).astype(np.float32)
     excl = trees_mod.masks(dtm)
     bad = excl | np.isin(lc, [CODE["specchio_acqua"], CODE["bacino_idrico"], CODE["strada_sentiero"],
@@ -127,8 +128,7 @@ if __name__ == "__main__":
 # Undergrowth in the woods and a darker forest floor (v2.8), in the built level.
 #
 # Up to v2.7 the ground of the woods (terrain layers ForestFloor and ForestFloor2, the cadastral forest)
-# was bare, in the colour measured in the panoramas on the forest edges along the cantonal road
-# (terrain_colors.py: 102, 98, 67, sunlit leaf litter beside the road): between the trunks, and from afar
+# was bare, in a light brown (terrain_colors.py): between the trunks, and from afar
 # between the crowns, the woods showed light brown ground.
 #
 # Here:
@@ -152,7 +152,7 @@ if __name__ == "__main__":
 # A finishing step of build_level.py (FINISH), on the built level; alone: python build_level.py --finish understory
 # --------------------------------------------------------------------------------------------------
 
-FLOOR = (62, 66, 42)        # sRGB base colour of the forest floor layers (v2.7: the measured 102, 98, 67)
+FLOOR = (62, 66, 42)        # sRGB base colour of the forest floor layers (terrain_colors.py: a lighter brown)
 TWIN = {m: m + "Verge" for m in groundcover.FOREST_LAYERS}
 LIGHT = groundcover.FOREST_LIGHT
 EDGE_M = 10.0               # v3.1: forest floor this near the edge of the wood (a meadow, road, yard, wall) is in its light

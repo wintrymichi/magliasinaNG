@@ -22,7 +22,7 @@ danger outside the villages, up to 50 m inside):
   has it on its right.
 Only on the Swiss side; a sign is left out where the level already has the same signal within DEDUP m for
 the same direction (the plates of the level: signs_net.level_plates; up to v2.8 the list of the v2.7 build,
-beamng/verifica/signs_v2.7.json, which missed the panorama plates and the signs of the current build), and
+beamng/verifica/signs_v2.7.json, which missed the signs of the current build), and
 where another one of these stands within 25 m for the same direction.
 
     plan() -> [signs_net.Sign]
@@ -408,7 +408,7 @@ BACK = 12.0               # m, by this much (once), so that one plate does not h
 def existing_poles(z):
     """[(x, y)] of the poles already in the level: those signs_net.existing_props knows, the poles of
     the v2.7 signs (props_signs.dae, mp_ch_pole), and what the v2.8 patches before this one put up (v2_8_posts)."""
-    P, _, _ = ps.existing_props(z)
+    P, _ = ps.existing_props(z)
     f = f"{LEVEL}/art/shapes/props/props_signs.dae"
     if f in z.namelist():
         V, N, T, C, parts = ps.read_dae(z.read(f))
