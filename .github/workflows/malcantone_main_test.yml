@@ -1,0 +1,65 @@
+# Trial build of the whole Malcantone level with the code of main and the open data of the Cantonale (PR #226), which main
+# has never built. The zips and the logs go to the DRAFT release malcantone-main-test. Nothing is published.
+# It runs when beamng/verifica/main_test_stamp.txt changes on the branch below. "[main test <run id> <artifact>]" in the
+# commit message: only the finishing steps, from that artifact (main-test-stages, main-test-2 ...; kept 2 days).
+name: malcantone main test
+
+on:
+  push:
+    branches: [claude/project-thread-sv1kxz]
+    paths: [beamng/verifica/main_test_stamp.txt]
+
+concurrency:
+  group: malcantone-main-test
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  setup:
+    runs-on: ubuntu-24.04
+    outputs:
+      run: ${{ steps.z.outputs.run }}
+      artifact: ${{ steps.z.outputs.artifact }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - id: z
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          F=$(printf '%s' "$MSG" | grep -oE '\[main test [0-9]+ main-test-[a-z0-9]+\]' | tr -d '[]' | head -1 || true)
+          echo "run=$(echo "$F" | cut -d' ' -f3)" >> "$GITHUB_OUTPUT"
+          echo "artifact=$(echo "$F" | cut -d' ' -f4)" >> "$GITHUB_OUTPUT"
+          T=malcantone-main-test
+          if [ -z "$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$T\") | .id")" ]; then
+            gh release create "$T" --draft --target "$GITHUB_SHA" --title "Malcantone, trial build of main (draft, not a release)" \
+              --notes "Trial build of the code of main with the open data. Untested, not a release."
+          fi
+  part1:
+    needs: setup
+    uses: ./.github/workflows/malcantone_main_part.yml
+    with: {part: "1", from_run: "${{ needs.setup.outputs.run }}", from_artifact: "${{ needs.setup.outputs.artifact }}"}
+  part2:
+    needs: part1
+    if: needs.part1.outputs.left == 'yes'
+    uses: ./.github/workflows/malcantone_main_part.yml
+    with: {part: "2"}
+  part3:
+    needs: part2
+    if: needs.part2.outputs.left == 'yes'
+    uses: ./.github/workflows/malcantone_main_part.yml
+    with: {part: "3"}
+  part4:
+    needs: part3
+    if: needs.part3.outputs.left == 'yes'
+    uses: ./.github/workflows/malcantone_main_part.yml
+    with: {part: "4"}
+  part5:
+    needs: part4
+    if: needs.part4.outputs.left == 'yes'
+    uses: ./.github/workflows/malcantone_main_part.yml
+    with: {part: "5"}
