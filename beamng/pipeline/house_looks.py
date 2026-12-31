@@ -30,7 +30,7 @@ A finish step for the Ticino zones, after compile_shapes and citta: it reads and
 too (zone_patch.yml). Not idempotent: it refuses a level that has its group.
     python build_level.py --finish house_looks
 """
-import hashlib, json, math, os, re, shutil, struct, time
+import hashlib, json, math, os, pickle, re, shutil, struct, time, zlib
 import numpy as np
 import shapely
 from PIL import Image
@@ -359,6 +359,20 @@ class Quads:
         for k, v in other.b.items():
             self.b.setdefault(k, []).extend(v)
         self.later += other.later
+
+    def packed(self):
+        """What a worker sends back: the parts of a zone lie packed until their tile is written (as they are, those of Lugano take 4 GB and no
+        machine of 16 has room for the workers beside them, 2026-12-31)."""
+        return zlib.compress(pickle.dumps((self.q, self.b), 5), 1), self.later
+
+    @classmethod
+    def unpacked(cls, packs):
+        out = cls()
+        for data, _ in packs:
+            x = cls()
+            x.q, x.b = pickle.loads(zlib.decompress(data))
+            out.merge(x)
+        return out
 
     def materials(self):
         return {m for m in self.q} | {m for _, m in self.b}
@@ -1081,7 +1095,7 @@ def shape_work(job):
         if off.any() and not off.all():
             T, M = T[~off], M[~off]
         put_back(m, T, M, C, UV)
-    return cdae.encode_raw(d), tiles, rep
+    return cdae.encode_raw(d), {k: q.packed() for k, q in tiles.items()}, rep
 
 
 def cement(C, v):
@@ -1361,11 +1375,11 @@ def deep_openings(X, shapes, n):
 
 
 def new_windows(tiles, shapes, deep, n):
-    """Draws the windows of blank_fronts and house_face.gaps, those that have room back in the wall. -> (every opening that gets a hole, how many of
-    these)"""
-    new = [(q, w) for _, q in sorted(tiles.items()) for w in q.later]
+    """Which of the windows of blank_fronts and house_face.gaps have room back in the wall. tiles: {tile: [Quads.packed()]}. -> (every opening that
+    gets a hole, {tile: [has room]}, how many have)"""
+    new = [(t, w) for t, packs in sorted(tiles.items()) for _, later in packs for w in later]
     if not new:
-        return deep, 0
+        return deep, {}, 0
     H = deep_windows.Holes(np.array([c + [0, 0, h / 2] + m * 0.03 for _, (c, m, w, h, *_) in new]), np.array([w[1] for _, w in new]),
                            np.array([w[2:4] for _, w in new], float))
     cover, bad = np.zeros(len(new)), np.zeros(len(new), bool)
@@ -1374,10 +1388,36 @@ def new_windows(tiles, shapes, deep, n):
             cover[i] += v
         bad[b] = True
     ok = (cover > deep_windows.COVER) & ~bad
-    for (q, (c, m, w, h, style, k, mark)), room in zip(new, ok):
+    room = {}
+    for (t, _), x in zip(new, ok):
+        room.setdefault(t, []).append(bool(x))
+    return deep_windows.Holes(np.concatenate([deep.P, H.P[ok]]), np.concatenate([deep.N, H.N[ok]]), np.concatenate([deep.S, H.S[ok]])), room, int(ok.sum())
+
+
+def tile_work(job):
+    """A tile of the group: its shape and how many triangles it has, None if there is nothing in it."""
+    (tx, ty), packs, room = job
+    q = Quads.unpacked(packs)
+    for (c, m, w, h, style, k, mark), deep in zip((x for _, later in packs for x in later), room):
         q.mark = mark
-        draw_window(q, c, m, w, h, style, k, deep_windows.DEPTH if room else 0.0)
-    return deep_windows.Holes(np.concatenate([deep.P, H.P[ok]]), np.concatenate([deep.N, H.N[ok]]), np.concatenate([deep.S, H.S[ok]])), int(ok.sum())
+        draw_window(q, c, m, w, h, style, k, deep_windows.DEPTH if deep else 0.0)
+    if not q.q and not q.b:
+        return None
+    near = framed(q)
+    mats = sorted(near.materials())
+    origin = np.array([(tx + 0.5) * TILE, (ty + 0.5) * TILE, 0.0])
+    a = near.arrays(origin, mats)
+    if a is None:
+        return None
+    r = 0.5 * float(np.linalg.norm(np.ptp(a["positions"], axis=0))) * optimize_level.PIX_K
+    lods = [(max(4, round(r / DRAW_SMALL)), a)]
+    mid = near.arrays(origin, mats, only=lambda m: m in (ATLAS, LIT), levels=(1,))
+    if mid is not None:
+        lods.append((max(3, round(r / DRAW)), mid))
+    far = q.arrays(origin, mats, only=lambda m: m in (ATLAS, LIT), levels=(2,))
+    if far is not None:
+        lods.append((max(2, round(r / DRAW_FAR)), far))
+    return cdae.encode_details(lods, mats, "looks_a"), len(a["tris"])
 
 
 def garage_windows(jobs):
@@ -1540,12 +1580,12 @@ def house_looks_step(root, report=None, only=None):
         for k, v in r.items():
             rep[k] = rep.get(k, 0) + v
         for k, q in new.items():
-            tiles.setdefault(k, Quads()).merge(q)
+            tiles.setdefault(k, []).append(q)
     rep["redrawn"] = len(drawn)
     if drawn:
         CTX.old_boxes = CTX.old.boxes(sorted(drawn))
         CTX.old_tree = cKDTree(CTX.old_boxes[0])
-    deep, rep["new_set_back"] = new_windows(tiles, jobs, deep, n)
+    deep, room, rep["new_set_back"] = new_windows(tiles, jobs, deep, n)
     rep["plinths"], rep["hole_triangles"] = 0, 0
     for (f, _), (data, k, more) in zip(jobs, tilepool.pmap(walls_work, [(f, p, deep) for f, p in jobs], n, label="house_looks, walls")):
         if data is not None:
@@ -1566,29 +1606,16 @@ def house_looks_step(root, report=None, only=None):
     objs, ntri = [], 0
     folder = os.path.join(level, *D.split("/"))
     os.makedirs(folder, exist_ok=True)
-    for (tx, ty), q in sorted(tiles.items()):
-        if not q.q and not q.b:
+    jobs2 = [(t, packs, room.get(t, ())) for t, packs in sorted(tiles.items())]
+    for ((tx, ty), *_), made_of in zip(jobs2, tilepool.pmap(tile_work, jobs2, n, label="house_looks, tiles")):
+        if made_of is None:
             continue
-        near = framed(q)
-        mats = sorted(near.materials())
-        origin = np.array([(tx + 0.5) * TILE, (ty + 0.5) * TILE, 0.0])
-        a = near.arrays(origin, mats)
-        if a is None:
-            continue
-        r = 0.5 * float(np.linalg.norm(np.ptp(a["positions"], axis=0))) * optimize_level.PIX_K
-        lods = [(max(4, round(r / DRAW_SMALL)), a)]
-        mid = near.arrays(origin, mats, only=lambda m: m in (ATLAS, LIT), levels=(1,))
-        if mid is not None:
-            lods.append((max(3, round(r / DRAW)), mid))
-        far = q.arrays(origin, mats, only=lambda m: m in (ATLAS, LIT), levels=(2,))
-        if far is not None:
-            lods.append((max(2, round(r / DRAW_FAR)), far))
         name = f"looks_{tx:+03d}_{ty:+03d}"
-        _put(os.path.join(folder, name + ".cdae"), cdae.encode_details(lods, mats, "looks_a"))
-        o = bng.tsstatic(f"/levels/{LEVEL_NAME}/{D}/{name}.cdae", origin, collision=False)
+        _put(os.path.join(folder, name + ".cdae"), made_of[0])
+        o = bng.tsstatic(f"/levels/{LEVEL_NAME}/{D}/{name}.cdae", np.array([(tx + 0.5) * TILE, (ty + 0.5) * TILE, 0.0]), collision=False)
         o["__parent"] = GROUP
         objs.append(o)
-        ntri += len(a["tris"])
+        ntri += made_of[1]
     pictures(folder)
     _put(os.path.join(folder, "version.json"), json.dumps({"house_looks": VERSION}).encode())
     bng.write_materials(os.path.join(folder, GROUP + ".materials.json"), materials())

@@ -6,6 +6,7 @@ step then draws windows, blinds, shutters and doors as for every other house, an
 import re
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 import bld_textures
 import case_auto as ca
@@ -82,6 +83,16 @@ def find(job):
     return out
 
 
+def _on_one(x, G, tree):
+    """Whether the opening x lies on one of the garage doors G."""
+    for j in tree.query_ball_point(x[0], 6.0) if G else ():
+        g = G[j]
+        d = g[0] - x[0]
+        if g[1] @ x[1] > 0.95 and abs(d @ g[1]) < 0.3 and abs(d @ np.array([-g[1][1], g[1][0], 0])) < (g[2][0] + x[2][0]) / 2 - 0.1 and abs(d[2]) < (g[2][1] + x[2][1]) / 2 - 0.1:
+            return True
+    return False
+
+
 class Set:
     """The openings found, added to house_looks.Openings: op.own (number in op -> number here, else -1)."""
 
@@ -90,8 +101,8 @@ class Set:
         F = [x for x in F if not region_has(x[0])]
         # no window where a garage door is drawn too
         G = [x for x in F if x[3] == "garage"]
-        F = [x for x in F if x[3] == "garage" or not any(abs(g[0][0] - x[0][0]) < 3 and g[1] @ x[1] > 0.95 and abs((g[0] - x[0]) @ g[1]) < 0.3 and
-             abs((g[0] - x[0]) @ np.array([-g[1][1], g[1][0], 0])) < (g[2][0] + x[2][0]) / 2 - 0.1 and abs(g[0][2] - x[0][2]) < (g[2][1] + x[2][1]) / 2 - 0.1 for g in G)]
+        tree = cKDTree(np.array([g[0] for g in G])) if G else None
+        F = [x for x in F if x[3] == "garage" or not _on_one(x, G, tree)]
         self.F = F
         self.used = np.zeros(len(F), bool)
         n = len(op.P)
