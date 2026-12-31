@@ -403,3 +403,5 @@
   first vehicle 4,825 to 20 ms, first pieces and dust 4,689 to 42 ms. A new kind of thing that appears only in play belongs in it.
 - Particles do not take the scale of their node: the dust drawn ahead hung before the road as two brown panes in the first pictures after the
   loading page. Behind the camera they are not drawn at all (the next first dust: 1,373 ms), so they are now 300 m off, under the ground (39 ms).
+- My first version drew the dust 3 m before the camera, and particles ignore the scale of their node: two brown panes for 20 pictures.
+  All tests passed; the traffic thread saw it in a picture. After a change to the first pictures, look at the first pictures.
