@@ -185,3 +185,19 @@ def test_a_zone_of_a_draft_brings_its_own_materials(tmp_path):
     out = tmp_path / "out" / "levels" / "ticino"
     assert json.loads((out / "art/roads/main.materials.json").read_text())["a"]["colorMap"] == "/levels/ticino/art/a.png"
     assert (out / "art/a.png").exists() and not (out / "art/terrains").exists()
+
+
+def test_a_forest_shape_of_our_own_goes_out_without_its_collision(tmp_path, monkeypatch):
+    """A thing of the squares (piazze.py) is a .dae with a collision node: three levels to draw, nothing else; the map clears it."""
+    for v in ("ROOT", "BEAMNG_USER", "DATASET"):                # the pipeline's config wants folders
+        monkeypatch.setenv("MAGLIASO_" + v, str(tmp_path))
+    import piazze
+    import shapes
+    p = str(tmp_path / "prop_piazza_bench_wood.dae")
+    piazze.write_thing(p, piazze.kit(), "bench_wood")
+    lods, off = shapes.convert(export_zone.read_shape(p), lambda m: (m, True))
+    assert len(lods) == 3 and not np.any(off) and [bool(x["end_m"]) for x in lods] == [True] * 3
+    n = [sum(len(s["index"]) for s in x["surfaces"]) // 3 for x in lods]
+    assert n[0] > n[1] > n[2] > 0 and export_zone.material_names(p) == ["mp_piazza_kit"]
+    gate = materials.Gate(export_zone.ASSET_MAP)
+    assert gate.get("shapes", "prop_piazza_bench_wood")["own"]
