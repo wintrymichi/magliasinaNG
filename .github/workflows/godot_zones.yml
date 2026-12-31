@@ -122,6 +122,12 @@ jobs:
           elif [ "$ZONE" != far ]; then
             python godot/export/fetch_zone.py "$ZONE" w/zone --tag "$FROM" --base w/base
           fi
+          # the ground round the zone from the drafts named with @, where one touches it
+          drafts=$(sed -n 's/^\(ti_[m0-9_]*\) *@ *\([^ #]*\).*/\1=\2/p' godot/export/zones.txt | tr '\n' ' ')
+          if [ "$ZONE" != far ] && [ -n "$drafts" ]; then
+            pip install --quiet fast_simplification==0.2.0 shapely==2.1.2
+            python godot/export/draft_zone.py "$ZONE" w/near --border-of "$drafts" --base w/base
+          fi
           python shared/assets/fetch.py --release w/cc0
           python shared/assets/make.py w/free --cc0 w/cc0 | tail -1
           df -h /
@@ -129,10 +135,11 @@ jobs:
         run: |
           set -euo pipefail
           src="--src w/base"; if [ "$ZONE" != far ]; then src="$src --src w/zone"; fi; src=${SRC:-$src}
+          if [ -d w/near/ground ]; then src="--src w/near/ground $src"; fi
           python godot/export/export_zone.py $src --assets w/free --zone "$ZONE" --out "w/pkg/$ZONE" --map-version "${MAP:-$FROM}" --commit "$GITHUB_SHA"
           python shared/assets/check.py "w/pkg/$ZONE"
           if [ "$ZONE" != far ]; then python godot/export/check_package.py "w/pkg/$ZONE" $src; fi
-          rm -rf w/base w/zone w/own w/free w/cc0
+          rm -rf w/base w/zone w/own w/near w/free w/cc0
       - name: Pack
         run: |
           set -euo pipefail

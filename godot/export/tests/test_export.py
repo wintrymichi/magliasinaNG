@@ -201,3 +201,9 @@ def test_a_forest_shape_of_our_own_goes_out_without_its_collision(tmp_path, monk
     assert n[0] > n[1] > n[2] > 0 and export_zone.material_names(p) == ["mp_piazza_kit"]
     gate = materials.Gate(export_zone.ASSET_MAP)
     assert gate.get("shapes", "prop_piazza_bench_wood")["own"]
+
+
+def test_the_border_takes_the_ground_of_the_drafts_that_touch_the_zone():
+    m = 1280 * 1.5
+    stream = {"origin": [0, 0], "block": 1280, "square": 1.5, "zoneCores": {"a": [0, 0, 4 * m, 4 * m], "b": [4 * m, 0, 8 * m, 4 * m], "c": [8 * m, 0, 12 * m, 4 * m]}}
+    assert draft_zone.touching(stream, "a", ["a", "b", "c"]) == ["b"]

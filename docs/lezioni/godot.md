@@ -534,6 +534,9 @@
 - `buried.py` counts road under road too. Where it still shows something after `clean_ground`, look before calling it ground.
 - 2026-12-31: the first run with pack version 14 would have made wrong packs: `build_pack.gd` used a class that needs autoloads, and a `--script` run has none
   ("Identifier not found: Driving"). The exporter's tests had not covered a start in a clean clone. `godot_zones.yml` now stops at a script error of the builder.
+- A zone made again alone leaves steps at its neighbours: a tile takes its last row of heights from the next tile, so the packs south and west of it hold the old
+  ground (ti_0_m1, up to 2.2 m at 12 samples of the joint with ti_0_m2). The joint check says "has another one round itself". Export the neighbours in the
+  same run; those named without `@` take the border from the drafts named with it (`draft_zone.py --border-of`).
 - Zones that lie finished on another draft (the four without street photo data) go in with `<zone> @ <draft>` in `zones.txt`; `godot_trial.yml`, which did
   something like it for the tests, is gone.
 

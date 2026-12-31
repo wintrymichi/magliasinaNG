@@ -5,8 +5,15 @@
 <folder>/zone   its slice, made with MagliasinaNG's own region_slice.py
 <folder>/over   its materials and pictures at the paths of the level: they go before the base in the list of sources, which has those
                 of the last ticino_all (region_base.py merges them there)
+
+    python draft_zone.py ti_1_1 <folder> --border-of "ti_1_0=ticino-zones-v41 ti_0_0=ticino-zones-v40" --base <base>
+
+<folder>/ground the ground of those of the named zones that touch ti_1_1. A tile shares its last row with the next one's first: a neighbour
+                exported with the old ground leaves a step there (up to 2 m at the south of ti_0_m1, 2026-12-31)
+
 What the base alone holds stays that of the last ticino_all: the far view, the water, the spawn points."""
 import argparse
+import glob
 import json
 import os
 import re
@@ -50,38 +57,65 @@ def overlay(level, zone, out):
     return tuple(n)
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("zone")
-    ap.add_argument("folder")
-    ap.add_argument("--tag", required=True)
-    ap.add_argument("--workers", default="4")
-    a = ap.parse_args()
-    have = zipremote.assets(a.tag)
-    names = zips(have, a.zone)
-    if f"{a.zone}.zip" not in names:
-        raise SystemExit(f"{a.tag} has no zip of {a.zone}")
-    src = os.path.join(a.folder, "src")
+def touching(stream, zone, others):
+    """Which of the zones share a border block with the zone."""
+    return [z for z in others if z != zone and z in fetch_zone.border_blocks(stream, zone)[0]]
+
+
+def make_slice(zone, folder, tag, workers):
+    """Downloads the zone's zips and cuts them: <folder>/src the level, <folder>/zone the slice."""
+    have = zipremote.assets(tag)
+    names = zips(have, zone)
+    if f"{zone}.zip" not in names:
+        raise SystemExit(f"{tag} has no zip of {zone}")
+    src = os.path.join(folder, "src")
     os.makedirs(src, exist_ok=True)
     for n in names:
-        p = os.path.join(a.folder, n)
+        p = os.path.join(folder, n)
         fetch_zone.download(have[n], p)
-        fetch_zone.unpack(p, src, lambda m: m.startswith(f"levels/{a.zone}/"))
+        fetch_zone.unpack(p, src, lambda m: m.startswith(f"levels/{zone}/"))
         print(n, have[n], flush=True)
-    level = os.path.join(src, "levels", a.zone)
+    level = os.path.join(src, "levels", zone)
     with open(os.path.join(level, "finish_steps.json"), encoding="utf-8") as f:
         done = f.read()
     missing = [s for s in ("house_looks", "low_tubes", "clean_ground") if f'"{s}"' not in done]
     if missing:
-        raise SystemExit(f"{a.zone} of {a.tag} lacks the steps {missing}")
+        raise SystemExit(f"{zone} of {tag} lacks the steps {missing}")
     # the same two commands as in ticino_all.yml
-    env = dict(os.environ, MAGLIASO_ROOT=os.path.abspath(a.folder))
-    subprocess.run([sys.executable, os.path.join(REPO, "beamng", "pipeline", "tunnel_passages.py"), src, "--level", a.zone], check=True, env=env)
-    subprocess.run([sys.executable, "region_slice.py", "--zone", a.zone, "--src", os.path.abspath(src),
-                    "--out", os.path.abspath(os.path.join(a.folder, "zone")), "--workers", a.workers],
+    env = dict(os.environ, MAGLIASO_ROOT=os.path.abspath(folder))
+    subprocess.run([sys.executable, os.path.join(REPO, "beamng", "pipeline", "tunnel_passages.py"), src, "--level", zone], check=True, env=env)
+    subprocess.run([sys.executable, "region_slice.py", "--zone", zone, "--src", os.path.abspath(src),
+                    "--out", os.path.abspath(os.path.join(folder, "zone")), "--workers", workers],
                    check=True, cwd=os.path.join(REPO, "beamng", "ticino"), env=env)
+    return level
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("zone")
+    ap.add_argument("folder")
+    ap.add_argument("--tag")
+    ap.add_argument("--border-of", help="zone=release of finished zones whose ground the border takes")
+    ap.add_argument("--base", help="the unpacked base, for --border-of")
+    ap.add_argument("--workers", default="4")
+    a = ap.parse_args()
+    if a.border_of:
+        tags = dict(x.split("=") for x in a.border_of.split())
+        with open(os.path.join(a.base, fetch_zone.LEVEL, "stream.json"), encoding="utf-8") as f:
+            near = touching(json.load(f), a.zone, tags)
+        ground = os.path.join(a.folder, "ground", fetch_zone.LEVEL, "blocks", "terrain")
+        os.makedirs(ground, exist_ok=True)
+        for z in near:
+            d = os.path.join(a.folder, "of_" + z)
+            make_slice(z, d, tags[z], a.workers)
+            for p in glob.glob(os.path.join(d, "zone", fetch_zone.LEVEL, "blocks", "terrain", "*.bin")):
+                shutil.copy(p, ground)
+            shutil.rmtree(d)
+        print("ground of the border from", *(near or ["no draft"]))
+        return
+    level = make_slice(a.zone, a.folder, a.tag, a.workers)
     print("materials and pictures: %d, %d" % overlay(level, a.zone, os.path.join(a.folder, "over")))
-    shutil.rmtree(src)
+    shutil.rmtree(os.path.join(a.folder, "src"))
 
 
 if __name__ == "__main__":
