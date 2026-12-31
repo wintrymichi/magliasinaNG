@@ -25,6 +25,8 @@ The job `game` puts the Windows game there as `TicinoDrive.zip` with `LEGGIMI.tx
 are not on the release yet. Old packs do not open in the game of another
 `BUILDER` (`build_pack.gd`): the run stops then, unless the line `new builder` allows it to remove everything on the draft first.
 The line `to: godot-ticino-<name>` writes to another draft.
+A line `ti_m1_0 @ ticino-zones-v40` takes that one zone from the finished zone zip of another draft instead of the slices (`draft_zone.py`): it cuts the slice itself
+and lets the zone's own materials and pictures go before those of the base. Far view, water and spawn points stay those of `from:`.
 The line `from: <release>` in `zones.txt` takes another source than `ticino-nightly`: `from: ticino-completo` is the draft `ticino_all.yml` writes to.
 
 The zones are the same ones BeamNG plays. New houses come in with the step `house_looks` of `swap_buildings.yml` (`beamng/swap/all_lines.txt`), the ground repairs
