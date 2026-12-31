@@ -532,3 +532,17 @@
 - A folder with only one zone whose spawn points are all placeholders (`_mid`, `_pura`, `_magliaso`: ti_1_7) never starts: `zone_index.gd` hides those names, and
   the game waits for ever. For a test picture add a zone with a named spawn, or take the filter out for the run.
 - `buried.py` counts road under road too. Where it still shows something after `clean_ground`, look before calling it ground.
+
+## Crash with Vulkan, memory with Direct3D 12 (31.12.2026, afternoon)
+
+- Building the pipelines behind the loading page was not the cure: Vulkan lost the card again with it (build 12, Magliaso, just after the 50 m mark, card at 4.2 GB).
+  The cause is still open. Direct3D 12 has not failed in any run, so it is the default on Windows; Vulkan is in the menu.
+- Measured with Direct3D 12 at Lugano: 16.4 GB on a card of 12, 187 of 2,724 frames over 25 ms. The 64 KB steps of the buffers were right. With `world/levels.gd`
+  10.7 GB, 1 of 3,290 frames over 25 ms, and a jump from Lugano to Magliaso takes 4.0 s instead of 8.3.
+- Joining meshes that share tile, distance and material would have saved a fifth only: count before rebuilding packs.
+- A coarser level that stands in for all finer ones may have the span (0, 0), which `InstanceChunk.apply` took for "has no levels": houses were missing at Lugano.
+  `tests/levels_test.tscn` found it. In that test the loading needs real time: with `--fixed-fps` the frames go faster than the disk.
+- Whoever looks at the meshes of a tile's nodes must expect none (`c.mesh == null`): the sound of the water stopped there with an error.
+- Two full games with pictures at Lugano need more than the container's memory: one after the other, with `root.disable_3d` while they load.
+- `tools/build_pack.gd` runs with `--script`, without autoloads: it must not use a class that names one, also not through another class (`Levels` did, by way of `Game`). In a folder
+  with old import data the error was printed and the zone still built, so the log was not read to its head: test such a command in a clean clone, and read the first lines of the log.
