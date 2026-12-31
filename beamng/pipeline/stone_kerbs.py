@@ -251,6 +251,7 @@ def collapse(P, F, kind, E, foot_of):
 WALLED = ("buildings", "buildings/case_auto", "walls")      # groups whose upright faces end a pavement
 AT_WALL = 0.3                     # m from the edge to such a face
 TURN = 15.0                       # degrees: the joints of the pavement's picture lie square to its kerb, to so much
+PATCH = 20.0                      # m2 that lie one way at least
 
 
 def walled(P, E, L):
@@ -305,17 +306,46 @@ def turns(P, F, E, stone):
     r = np.repeat(np.arange(len(a)), n)
     f = (np.arange(len(r)) - np.repeat(np.cumsum(n) - n, n) + 0.5) / n[r]
     z = np.exp(4j * np.arctan2(*(b - a)[r].T[::-1]))              # square to the kerb or along it is one
-    d, i = cKDTree(a[r] + f[:, None] * (b - a)[r]).query(P[F].mean(1)[:, :2], k=min(12, len(r)))
+    d, i = cKDTree(a[r] + f[:, None] * (b - a)[r]).query(P[F].mean(1)[:, :2], k=min(40, len(r)))
     d, i = d.reshape(len(F), -1), i.reshape(len(F), -1)
     t = np.angle((z[i] / (1 + d)).sum(1)) / 4
     # along the kerb and not across: the nearest piece decides
     t0 = np.arctan2(*(b - a)[r[i[:, 0]]].T[::-1])
     t += np.round((t0 - t) / (np.pi / 2)) * (np.pi / 2)
-    return np.round(t / np.radians(TURN)) * np.radians(TURN) % np.pi
+    k = np.round(t / np.radians(TURN)).astype(int) % int(round(180 / TURN))
+    # a patch smaller than PATCH goes with the neighbour it shares the longest border with
+    e = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1)
+    f = np.tile(np.arange(len(F)), 3)
+    o = np.lexsort((e[:, 1], e[:, 0]))
+    e, f = e[o], f[o]
+    two = np.flatnonzero((e[1:] == e[:-1]).all(1))
+    x, y, ln = f[two], f[two + 1], np.linalg.norm((P[e[two, 0]] - P[e[two, 1]])[:, :2], axis=1)
+    A = area2(P, F) / 2
+    for _ in range(12):
+        same = k[x] == k[y]
+        n, lab = connected_components(coo_matrix((np.ones(int(same.sum()), bool), (x[same], y[same])), shape=(len(F),) * 2), directed=False)
+        small = np.bincount(lab, A, n) < PATCH
+        a, b = np.r_[lab[x[~same]], lab[y[~same]]], np.r_[lab[y[~same]], lab[x[~same]]]
+        w = np.tile(ln[~same], 2)
+        size = np.bincount(lab, A, n)
+        go = small[a] & ((size[b] > size[a]) | (size[b] == size[a]) & (b > a))             # never two that change places
+        if not go.any():
+            break
+        pair, i = np.unique(a[go] * n + b[go], return_inverse=True)
+        w = np.bincount(i, w[go])
+        o = np.lexsort((w, pair // n))
+        last = np.r_[pair[o][1:] // n != pair[o][:-1] // n, True]
+        kind = np.zeros(n, int)
+        kind[lab] = k
+        to = kind.copy()
+        to[pair[o][last] // n] = kind[pair[o][last] % n]
+        k = to[lab]
+    return k * np.radians(TURN)
 
 
-def inset(P, F, E, width):
-    """Where every vertex goes so that a band along the edges E is free, as wide as `width` says for each: (n, 2) displacement."""
+def inset(P, F, E, width, plain=None):
+    """Where every vertex goes so that a band along the edges E is free, as wide as `width` says for each: (n, 2) displacement. plain: the edges without
+    stones; where the band along a wall ends among them it keeps its width up to its last corner and runs out on the next edge."""
     n = len(P)
     D = np.zeros((n, 2))
     stone = width > 0
@@ -337,7 +367,10 @@ def inset(P, F, E, width):
     x = np.stack([wi * b[:, 1] - wj * a[:, 1], a[:, 0] * wj - b[:, 0] * wi], 1) / np.where(np.abs(det) > 0.25, det, 1)[:, None]
     m = a + b
     m /= np.maximum((m * m).sum(1), 0.3)[:, None] / 2
-    along = np.minimum(wi, wj)[:, None] * m                         # nearly straight: both or none
+    w = np.minimum(wi, wj)                                          # nearly straight: both or none
+    if plain is not None:
+        w = np.where(plain[i] & plain[j], np.maximum(wi, wj), w)
+    along = w[:, None] * m
     x = np.where((np.abs(det) > 0.25)[:, None], x, along)
     size = np.linalg.norm(x, axis=1)
     x *= np.minimum(1, 2.2 * np.maximum(wi, wj) / np.maximum(size, 1e-9))[:, None]
@@ -445,7 +478,7 @@ def build(tops, kerbs, road, L=None):
     if L is not None:
         wall[~stone] = walled(P, E[~stone], L)
     width = np.where(stone, WIDTH, np.where(wall, kt.GUTTER_M, 0.0))
-    D = inset(P, F, E, width)
+    D = inset(P, F, E, width, ~stone)
     # the height of the pavement where a vertex goes: on its old faces
     Q = P.copy()
     mv = np.flatnonzero(np.linalg.norm(D, axis=1) > 1e-6)
