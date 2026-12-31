@@ -4,8 +4,17 @@ extends Node
 ##       --spawn=magliaso --record=<path.json> [--seconds=70] [--speed=16]
 ##   then the measure:      godot --path godot/game --disable-vsync res://tests/bench.tscn -- --packages=<f> --spawn=magliaso \
 ##       --road=<path.json> [--size=2560x1440] [--speed=16] [--mute=1]
+##   --where: means every 40 m; --slow: what happened in each frame over 13 ms
+##   or a film:             godot ... --write-movie <a.avi> --fixed-fps 60 --resolution 1280x720 ... --road=<path.json> --film=20 --from=100
 ##   or pictures (--still: only the world follows the drive, the camera does not) every some metres:  ... --road=<path.json> --every=0.5 --count=80 --from=100 --out=<folder> --tag=x
 ## The camera drives along the recorded road at a fixed speed whatever the frame rate, the car stands still at the start.
+
+## The last node of the frame to be processed.
+class Tail extends Node:
+	var clock: Dictionary
+	func _process(_dt: float) -> void:
+		clock.done = Time.get_ticks_usec()
+
 
 var road: Array = []           # [tile x, tile y, x, y, z] every half metre
 
@@ -53,6 +62,12 @@ func _run() -> void:
 		await _pictures(g, cam)
 		return
 	var speed := float(Game.option("speed", "16"))
+	if Game.option("film") != "":          # with --write-movie: so many seconds, 60 frames each
+		for i in int(float(Game.option("film")) * 60.0):
+			_put(g, cam, float(Game.option("from", "0")) + i / 60.0 * speed)
+			await get_tree().process_frame
+		get_tree().quit()
+		return
 	var long := (road.size() - 60) * 0.5
 	var times := PackedFloat32Array()
 	var gpu := PackedFloat32Array()
@@ -63,19 +78,47 @@ func _run() -> void:
 	var draws := 0.0
 	var tris := 0.0
 	var most := 0.0
+	var slow_ones := PackedStringArray()
+	var clock := {"done": 0, "pre": 0, "post": 0}
+	RenderingServer.frame_pre_draw.connect(func() -> void: clock.pre = Time.get_ticks_usec())
+	RenderingServer.frame_post_draw.connect(func() -> void: clock.post = Time.get_ticks_usec())
+	var tail := Tail.new()
+	tail.clock = clock
+	tail.process_priority = 1 << 20
+	add_child(tail)
+	var had := 0
+	var mem := Vector2.ZERO
+	var pipes := 0
+	var nodes := 0
+	var seen := 0.0
 	while true:
 		await get_tree().process_frame
 		var now := Time.get_ticks_usec()
 		times.append((now - last) / 1000.0)
+		var last_was := last
 		last = now
 		gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+		if "--slow" in OS.get_cmdline_user_args() and times[-1] > 13.0:
+			slow_ones.append("   parts of it: scripts %.1f, to the drawing %.1f, drawing %.1f, rest with physics %.1f ms" % [(clock.done - last_was) / 1000.0,
+					(clock.pre - clock.done) / 1000.0, (clock.post - clock.pre) / 1000.0, (now - clock.post) / 1000.0])
+			slow_ones.append("BENCH slow at %.1f m: %.1f ms, GPU %.1f, draw %.1f + setup %.1f; new buffers %.1f MB, textures %.1f MB, nodes %d, pipelines %d; added %d %s, trees %s" % [seen, times[-1], gpu[-1],
+					RenderingServer.viewport_get_measured_render_time_cpu(vp), RenderingServer.get_frame_setup_time_cpu(),
+					(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) - mem.x) / 1e6, (Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) - mem.y) / 1e6,
+					int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)) - nodes, _pipelines() - pipes, g.world.stats.added - had, g.world.stats.worst_kind, g.world.trees._task])
+		had = g.world.stats.added
+		mem = Vector2(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED), Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED))
+		pipes = _pipelines()
+		nodes = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 		draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		tris += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 		most = maxf(most, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED))
 		var at := float(Game.option("from", "0")) + (now - t0) / 1e6 * speed
 		if at > long:
 			break
+		seen = at
 		_put(g, cam, at)
+	for x in slow_ones:
+		print(x)
 	var n := times.size()
 	var sum := 0.0
 	if "--where" in OS.get_cmdline_user_args():
@@ -106,6 +149,10 @@ func _run() -> void:
 			Game.option("tag", "-"), Game.option("spawn"), Game.option("size", "2560x1440"), n, sum / 1000.0, 1000.0 * n / sum, 1000.0 * slow.size() / s, worst[-1], gs / n, gpu[int(n * 0.99)],
 			draws / n, tris / n / 1e6, most / 1e6])
 	get_tree().quit()
+
+
+static func _pipelines() -> int:
+	return int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION))
 
 
 ## The camera `at` metres along the road, 1.5 m up, looking along it.

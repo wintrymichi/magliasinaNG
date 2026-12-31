@@ -10,6 +10,9 @@ const ADD_BUDGET_MS := 3.0
 const MAX_JOBS := 4
 const TREES_R := 4                      # tiles: the object files with the trees
 const STUCK_MS := 15000
+## Nodes added in a frame while driving. Adding is quick, but the renderer takes them over in the next frame, 20 to 30 us each:
+## a new row of tiles brought 900 at once, and that frame took 42 ms.
+const NODES_A_FRAME := 120
 const SLICE := 24                       # nodes added or freed at once: a tile can have 2,000 (verge grass)
 ## Distance (m, from the point to the tile) up to which the terrain is drawn with a vertex every 1, 2, 4... samples.
 const LOD_M: Array[float] = [90.0, 300.0, 800.0, 2000.0, 4500.0]
@@ -20,6 +23,7 @@ var index := ZoneIndex.new()
 var focus := Vector3.ZERO               ## set by the game every frame
 var velocity := Vector3.ZERO
 var loaded := {}                        # String key -> Node
+var _room := 0                          # nodes that may still be added in this frame
 var _jobs := {}                         # key -> job, asked and not in the scene yet
 var _tiles_for := Vector2i(1 << 30, 0)
 var _tiles_task := -1
@@ -348,14 +352,17 @@ func _add_ready(limit_ms: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	var later: Array[Dictionary] = []
 	_free_slowly(t0 + 1000)
+	_room = NODES_A_FRAME if limit_ms <= ADD_BUDGET_MS else 1 << 30
 	while (Time.get_ticks_usec() - t0) / 1000.0 <= limit_ms:
 		var j := {}
 		_lock.lock()
 		# the collision comes before the rest of a big tile
-		if not _ready_list.is_empty() and (_growing.is_empty() or _ready_list[0].kind in ["cell", "ground"]):
+		if not _ready_list.is_empty() and (_growing.is_empty() and _room > 0 or _ready_list[0].kind in ["cell", "ground"]):
 			j = _ready_list.pop_front()
 		_lock.unlock()
 		if j.is_empty() and not _growing.is_empty():
+			if _room <= 0:
+				break
 			j = _growing.pop_front()
 		if j.is_empty():
 			break
@@ -396,6 +403,7 @@ func _add_ready(limit_ms: float) -> void:
 			if j.kind == "terrain":
 				_terrain_level(n)
 			if not n.is_inside_tree():
+				_room -= n.get_child_count() + 1
 				add_child(n)
 			loaded[j.key] = n
 			if n.has_meta("trees"):
@@ -422,9 +430,12 @@ func _grow(j: Dictionary, until: int) -> bool:
 		add_child(n)
 	n.position = _place(j)
 	var kids: Array[Node] = j.kids
-	while not kids.is_empty() and Time.get_ticks_usec() < until:
+	var solid: bool = j.kind == "cell" or j.kind == "ground"
+	while not kids.is_empty() and Time.get_ticks_usec() < until and (solid or _room > 0):
 		# Jolt makes a body's shape when the body enters the scene, about a millisecond for each of ours
-		for i in 1 if j.kind == "cell" or j.kind == "ground" else mini(SLICE, kids.size()):
+		var some := 1 if solid else mini(SLICE, kids.size())
+		_room -= some
+		for i in some:
 			n.add_child(kids.pop_back())
 	return not kids.is_empty()
 
