@@ -5,6 +5,8 @@
 #                ticino_all.yml takes a zone from there when it is newer than the full build (region_plan.zone_assets).
 #   malcantone   from the latest stable release, to the draft `malcantone-swap`. Players get it only through a release
 #                (beamng/release/publish_zips.py) after michi's OK.
+# Only the branch `ticino` writes there: a run of another branch writes to `ticino-zones-swap-prova` / `malcantone-swap-prova`,
+# which nothing reads (2026-12-31).
 # Started by a change of beamng/swap/stamp.txt with "[swap]" in the commit message, on any branch: a branch restarted from
 # another one brings old stamp commits along and must not start it.
 name: swap buildings
@@ -32,6 +34,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      PROVA: ${{ github.ref_name != 'ticino' && '-prova' || '' }}
     steps:
       - uses: actions/checkout@v4
         timeout-minutes: 10      # one hung 40 min and held the whole run (2026-12-28)
@@ -41,7 +44,8 @@ jobs:
           echo "$L"
           echo "levels=$L" >> "$GITHUB_OUTPUT"
           bash beamng/ticino/gh_wait.sh 40
-          for t in ticino-zones-swap malcantone-swap; do
+          for t in ticino-zones-swap$PROVA malcantone-swap$PROVA; do
+            bash beamng/ticino/draft_guard.sh "$t"
             gh release view "$t" >/dev/null 2>&1 || \
               gh release create "$t" --draft --target "$GITHUB_SHA" --title "$t (draft, not a release)" \
                 --notes "Finished levels with some buildings changed (swap_buildings.yml). Not a release."
@@ -73,7 +77,7 @@ jobs:
       TILE_WORKERS: "4"
       PATCH_WORKERS: "3"
       N: ${{ matrix.level.name }}
-      OUT_TAG: ${{ matrix.level.name != 'malcantone' && 'ticino-zones-swap' || 'malcantone-swap' }}
+      OUT_TAG: ${{ matrix.level.name != 'malcantone' && 'ticino-zones-swap' || 'malcantone-swap' }}${{ github.ref_name != 'ticino' && '-prova' || '' }}
     steps:
       - name: Disk space and swap
         run: |
