@@ -71,6 +71,13 @@ holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the p
 | `godot/game/trees/textures/leaf_spruce*.webp` | MagliasinaNG | CC BY-NC 4.0 | drawn by `godot/trees/make_twigs.py`, no picture read |
 | `godot/game/trees/textures/leaf_larch*.webp` | MagliasinaNG | CC BY-NC 4.0 | drawn by `godot/trees/make_twigs.py`, no picture read |
 | `godot/game/trees/textures/leaf_palm*.webp` | MagliasinaNG | CC BY-NC 4.0 | drawn by `godot/trees/make_twigs.py`, no picture read |
+| `godot/game/textures/house_colour.jpg` | Lennart Demes (ambientCG); Dimitrios Savva, Rico Cilliers, Rob Tuytel, Dario Barresi, Michael Jenkins, Amal Kumar (Poly Haven); put together by MagliasinaNG | photos CC0 1.0 | Plaster003, Plaster006 (https://ambientcg.com), concrete_wall_003, castle_wall_slates, granular_concrete, clay_roof_tiles, roof_09 (https://polyhaven.com), each with its address in the `t_casa_*` lines above; by `beamng/pipeline/house_photos.py`, then `godot/game/tools/make_house_textures.py` |
+| `godot/game/textures/house_relief.jpg` | Lennart Demes (ambientCG); Dimitrios Savva, Rico Cilliers, Rob Tuytel, Dario Barresi, Michael Jenkins, Amal Kumar (Poly Haven); put together by MagliasinaNG | photos CC0 1.0 | Plaster003, Plaster006 (https://ambientcg.com), concrete_wall_003, castle_wall_slates, granular_concrete, clay_roof_tiles, roof_09 (https://polyhaven.com), each with its address in the `t_casa_*` lines above; by `beamng/pipeline/house_photos.py`, then `godot/game/tools/make_house_textures.py` |
+| `godot/game/textures/openings_colour.png` | MagliasinaNG | CC BY-NC 4.0 | modelled and baked in Blender by `beamng/blender/openings.py`, no picture read |
+| `godot/game/textures/openings_relief.png` | MagliasinaNG | CC BY-NC 4.0 | modelled and baked in Blender by `beamng/blender/openings.py`, no picture read |
+| `godot/game/textures/cells_colour.png` | MagliasinaNG | CC BY-NC 4.0 | modelled and baked in Blender by `beamng/blender/house_cells.py`, no picture read |
+| `godot/game/textures/cells_relief.png` | MagliasinaNG | CC BY-NC 4.0 | modelled and baked in Blender by `beamng/blender/house_cells.py`, no picture read |
+| `godot/game/textures/weather.png` | MagliasinaNG | CC BY-NC 4.0 | drawn by our Rust tool `godot/texgen`, no picture read |
 
 The CC0 textures are cut to our sizes and brought to our colours by `shared/assets/make.py`; the asphalt and the kerb carry a drawing of ours on top.
 CC0 asks for no credit: we give it anyway. Allowed licences: CC0, CC BY, OFL (fonts), MIT, public domain. New assets must allow commercial use: no NC licence, and
