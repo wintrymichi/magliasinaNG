@@ -238,8 +238,7 @@ def test_new_houses_once(tmp_path, monkeypatch):
 
 def test_all_lines_are_whole():
     rows = read_list.read(open(os.path.join(HERE, "..", "..", "swap", "all_lines.txt"), encoding="utf-8").read())
-    done = {"ti_0_0", "ti_0_m1", "ti_m1_0", "ti_0_3", "ti_0_4", "ti_2_4", "ti_m1_3", "ti_m2_3"}      # their last whole level has house_looks already
     for r in rows:
         s = r["steps"].split()
-        assert ("house_looks" in s) == (r["name"] not in done | {"malcantone"}), r["name"]
+        assert ("house_looks" in s) == (r["name"] != "malcantone"), r["name"]
         assert r["name"] == "malcantone" or s[-3:] == ["street_ground", "piazze", "stone_kerbs"] and "sign_names" in s, r["name"]

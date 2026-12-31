@@ -1,25 +1,23 @@
 # The whole swap line of every level today: copy the lines you need into list.txt (a swap starts from the last FULL build, so a line is always whole).
 # Bring a line up to date here in the commit that changes it in list.txt. dirt_roads runs in all zones: its materials are shared by the whole map.
 # house_looks (Ticino only) runs in all zones too, so that the houses look alike everywhere; low_tubes and clean_ground (the ground) after it, then street_ground (paint, yards), piazze (the squares), then stone_kerbs (the pavements). poster_names, sign_names and hand_signs (the invented brands) run in every zone, before the houses.
-# ti_0_3, ti_0_4, ti_2_4, ti_m1_3, ti_m2_3: their zips in ticino-zones-v39 were lost on 2026-12-31 and come back from ticino-zones-swap, with every step up to
-# clean_ground: only what came after, too.
-# ti_0_0, ti_0_m1, ti_m1_0: their whole builds of 2026-12-31 (draft ticino-zones-v40, open data only) have every step up to clean_ground, and house_looks
-# must not run twice: the lines have only what came after. The new house fronts of 2026-12-31 come to these three with their next whole build. ti_1_0 lacks
-# house_looks, low_tubes and clean_ground, and makes the pavilions and the Indipendenza again.
-ti_0_0 steps=poster_names,sign_names,hand_signs,street_ground,piazze,stone_kerbs
+# ti_0_0, ti_0_m1, ti_m1_0 (whole builds of 2026-12-31, draft ticino-zones-v40, open data only) and ti_0_3, ti_0_4, ti_2_4, ti_m1_3, ti_m2_3 (their zips
+# in ticino-zones-v39 were lost on 2026-12-31 and come back from ticino-zones-swap) have every step up to clean_ground: only what is new or may run again.
+# house_looks takes its first version off by itself. ti_1_0 lacks house_looks, low_tubes and clean_ground, and makes the pavilions and the Indipendenza again.
+ti_0_0 steps=poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_0_1 steps=tamaro_linea,foppa,lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_0_2 steps=rivera,tamaro_linea,zebra_photo,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
-ti_0_3 steps=poster_names,sign_names,hand_signs,street_ground,piazze,stone_kerbs
-ti_0_4 steps=poster_names,sign_names,hand_signs,street_ground,piazze,stone_kerbs
+ti_0_3 steps=poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
+ti_0_4 steps=poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_0_5 steps=lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_0_6 steps=giornico,lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_0_7 steps=mouth_ramps,lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_0_8 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_0_9 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
-ti_0_m1 steps=poster_names,sign_names,hand_signs,street_ground,piazze,stone_kerbs
+ti_0_m1 steps=poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_0_m2 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_0_m3 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
-ti_1_0 steps=lugano_casino,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs redo=lugano_casino,lugano_indipendenza
+ti_1_0 steps=lugano_casino,rampe_lugano,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs redo=lugano_casino,lugano_indipendenza
 ti_1_1 steps=zebra_photo,lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_1_2 steps=aree_a2,zebra_photo,citta,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_1_3 steps=bellinzona_centro,icec,castelli_bellinzona,aree_a2,zebra_photo,citta,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
@@ -38,7 +36,7 @@ ti_2_0 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_n
 ti_2_1 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_2_2 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_2_3 steps=zebra_photo,citta,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
-ti_2_4 steps=poster_names,sign_names,hand_signs,street_ground,piazze,stone_kerbs
+ti_2_4 steps=poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_2_5 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_2_6 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_2_7 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
@@ -54,10 +52,10 @@ ti_3_6 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_n
 ti_3_7 steps=lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_3_8 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_3_9 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
-ti_m1_0 steps=poster_names,sign_names,hand_signs,street_ground,piazze,stone_kerbs
+ti_m1_0 steps=poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_m1_1 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_m1_2 steps=locarno_centro,madonna_sasso,ascona,cpt_locarno,mcd_locarno,muralto,brissago,shore,zebra_photo,citta,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
-ti_m1_3 steps=poster_names,sign_names,hand_signs,street_ground,piazze,stone_kerbs
+ti_m1_3 steps=poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_m1_4 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_m1_5 steps=sonogno,lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_m1_6 steps=mouth_ramps,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
@@ -67,7 +65,7 @@ ti_m1_9 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_
 ti_m1_m1 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_m2_1 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_m2_2 steps=mouth_ramps,lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
-ti_m2_3 steps=poster_names,sign_names,hand_signs,street_ground,piazze,stone_kerbs
+ti_m2_3 steps=poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_m2_4 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_m2_5 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_m2_6 steps=mogno,lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_names,hand_signs,house_looks,low_tubes,clean_ground,street_ground,piazze,stone_kerbs

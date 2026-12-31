@@ -98,3 +98,25 @@ def test_pictures_repeat_and_are_ours(tmp_path):
     assert np.abs(im.reshape(-1, 3).mean(0) - kt.WALK_TONE).max() < 2
     seam = np.abs(im[:, 0] - im[:, -1]).mean()
     assert seam < 1.3 * np.abs(im[:, 500] - im[:, 501]).mean() + 1
+
+
+def test_a_house_front_gets_the_strip_with_the_dirt():
+    from types import SimpleNamespace as Ns
+    top, kerbs, road = scene()
+    front = Ns(group="buildings")
+    L = Ns(shapes=[front], bounds=lambda s: (np.array([5.0, 2.0, 9]), np.array([15.0, 2.1, 20])), tris=lambda s: [("bld", upright(5, 15, 2.1, 9.0, 20.0, 5.0))])
+    M = sk.build(top, kerbs, road, L)
+    e = M["P"][M["E"]].mean(1)
+    assert (M["wall"] == ((e[:, 1] > 1.99) & (e[:, 0] > 5) & (e[:, 0] < 15))).all() or 8 < sum(
+        np.linalg.norm(np.diff(M["P"][M["E"][i]], axis=0)) for i in np.flatnonzero(M["wall"])) <= 20
+    d = sk.draw(M, np.zeros(len(top), int), True)[0].arrays(np.zeros(3))
+    assert abs(area(d, 0).sum() + area(d, 1).sum() - 40.0) < 1e-3              # nothing twice, no hole
+    v = (1 - d["uvs"][np.unique(d["tris"][d["tri_materials"] == 0]), 1]) * kt.SPAN_M
+    assert v.max() <= kt.GUTTER_AT + kt.GUTTER_M + 1e-6 and (v > kt.GUTTER_AT - 1e-6).any()
+
+
+def test_the_joints_lie_square_to_the_kerb():
+    c, s = np.cos(np.radians(30)), np.sin(np.radians(30))
+    P = np.array([[0.0, 0, 0], [10 * c, 10 * s, 0], [10 * c - 2 * s, 10 * s + 2 * c, 0], [-2 * s, 2 * c, 0]])
+    t = sk.turns(P, np.array([[0, 1, 2], [0, 2, 3]]), np.array([[0, 1], [1, 2]]), np.array([True, False]))
+    assert np.allclose(t, np.radians(30))
