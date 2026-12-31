@@ -7,6 +7,7 @@ enum { INSIDE, OUT, IN }               ## where it goes: anywhere, to a customs 
 var id := 0
 var kind := 0                           ## number in TrafficKinds.ALL
 var paint := 0.0
+var plate := -1                         ## its number; a million and more: an Italian one
 var long := 4.3
 var link := 0
 var s := 0.0
@@ -46,3 +47,11 @@ var d0 := Vector3.FORWARD
 var p1 := Vector3.ZERO
 var d1 := Vector3.FORWARD
 var born := true
+
+
+## What the shader gets: lamps (1 brake, 2 left, 4 right) and the plate. Many who cross the border come from Italy.
+func signs(lamps: int) -> float:
+	if plate < 0:
+		var h := absi(hash(id * 7 + 1))
+		plate = h % 1000000 + (1000000 if (h / 1000000) % 100 < (60 if goal != INSIDE else 12) else 0)
+	return lamps + plate * 8.0

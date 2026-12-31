@@ -8,7 +8,8 @@ static var meshes: Array = []              ## [kind][level]
 static var signal_head: ArrayMesh          ## a traffic light on its pole
 static var halo: ArrayMesh                 ## the points of light of a car at night: four squares, UV2.x says which lamp
 static var material: ShaderMaterial
-static var _arrays: Array = []             ## of the finest level, for the dents
+static var glass: ShaderMaterial           ## see-through, only near by
+static var _arrays: Array = []             ## the surfaces of the finest level, for the dents
 
 
 static func load_all() -> void:
@@ -21,40 +22,51 @@ static func load_all() -> void:
 		c.append(p[0])
 	c.resize(16)
 	material.set_shader_parameter("paints", c)
+	material.set_shader_parameter("glyphs", load("res://traffic/plates.png"))
+	glass = ShaderMaterial.new()
+	glass.shader = load("res://shaders/traffic_glass.gdshader")
 	var f := FileAccess.open(FILE, FileAccess.READ)
-	if f == null or f.get_buffer(4).get_string_from_ascii() != "TMDL":
+	if f == null or f.get_buffer(4).get_string_from_ascii() != "TMD2":
 		push_error("traffic: no models")
 		return
 	for k in f.get_32():
 		var all := []
 		for l in LEVELS:
-			var v := f.get_32()
-			var i := f.get_32()
-			var a := []
-			a.resize(Mesh.ARRAY_MAX)
-			a[Mesh.ARRAY_VERTEX] = f.get_buffer(v * 12).to_vector3_array()
-			a[Mesh.ARRAY_NORMAL] = f.get_buffer(v * 12).to_vector3_array()
-			a[Mesh.ARRAY_TEX_UV] = f.get_buffer(v * 8).to_vector2_array()
-			a[Mesh.ARRAY_TEX_UV2] = f.get_buffer(v * 8).to_vector2_array()
-			a[Mesh.ARRAY_INDEX] = f.get_buffer(i * 4).to_int32_array()
-			all.append(_mesh(a, material))
+			var parts := []
+			for q in f.get_32():
+				var v := f.get_32()
+				var i := f.get_32()
+				var a := []
+				a.resize(Mesh.ARRAY_MAX)
+				a[Mesh.ARRAY_VERTEX] = f.get_buffer(v * 12).to_vector3_array()
+				a[Mesh.ARRAY_NORMAL] = f.get_buffer(v * 12).to_vector3_array()
+				a[Mesh.ARRAY_TEX_UV] = f.get_buffer(v * 8).to_vector2_array()
+				a[Mesh.ARRAY_TEX_UV2] = f.get_buffer(v * 8).to_vector2_array()
+				a[Mesh.ARRAY_INDEX] = f.get_buffer(i * 4).to_int32_array()
+				parts.append(a)
+			all.append(_mesh(parts))
 			if l == 0:
-				_arrays.append(a)
+				_arrays.append(parts)
 		meshes.append(all)
 	_make_signal()
 	_make_halo()
 
 
-static func _mesh(a: Array, m: Material) -> ArrayMesh:
+static func _mesh(parts: Array) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	mesh.surface_set_material(0, m)
+	for a: Array in parts:
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, material if mesh.get_surface_count() == 1 else glass)
 	return mesh
 
 
 ## A model with dents: [[place, direction times depth]]. For a worker thread, it takes some ms.
 static func dented(kind: int, dents: Array) -> ArrayMesh:
-	var a: Array = _arrays[kind].duplicate()
+	return _mesh(_arrays[kind].map(func(a: Array) -> Array: return _dent(a, dents)))
+
+
+static func _dent(from: Array, dents: Array) -> Array:
+	var a := from.duplicate()
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX].duplicate()
 	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL].duplicate()
 	var part: PackedVector2Array = a[Mesh.ARRAY_TEX_UV].duplicate()
@@ -81,7 +93,7 @@ static func dented(kind: int, dents: Array) -> ArrayMesh:
 	a[Mesh.ARRAY_VERTEX] = v
 	a[Mesh.ARRAY_NORMAL] = n
 	a[Mesh.ARRAY_TEX_UV] = part
-	return _mesh(a, material)
+	return a
 
 
 static func _make_signal() -> void:

@@ -17,7 +17,6 @@ const LIGHTS := 6                          ## cars whose headlights light the ro
 const SOUNDS := 5                          ## cars that are heard
 const RUSH := 17.5
 const TILE := 384.0
-const AHEAD := 20                          ## pictures in which everything is drawn once, too small to see
 
 var game: Game
 var sim: TrafficSim
@@ -43,8 +42,6 @@ var _next_honk: Array[Vector3] = []
 var _next_base := Vector2i.ZERO
 var _next_ms := 0.0
 var _lamps := false
-var _ahead := AHEAD                        ## how many of them are still to come
-var _dent: MultiMeshInstance3D             ## a dented car, only for those
 var _lights: Array[SpotLight3D] = []
 var _voices: Array = []                    ## [player, agent or null]
 var _horns: Array[AudioStreamPlayer3D] = []
@@ -77,38 +74,6 @@ func _ready() -> void:
 	for i in 3:
 		_horns.append(_player("horn"))
 		_horn_time.append(0.0)
-	Graphics.changed.connect(func(_key: String) -> void: draw_ahead())       # other effects, other programs
-
-
-## The graphics card needs a program for each kind of mesh, and making one holds the picture, up to 0.4 s on the main PC when the first
-## car of a kind came near or was hit. So all are drawn in the first pictures of the real scene, as `CarDamage.draw_ahead` does.
-func draw_ahead() -> void:
-	if TrafficModels.meshes.is_empty():
-		return
-	var empty := PackedFloat32Array()
-	empty.resize(16 * FLOATS)
-	for key in range(-2, TrafficKinds.ALL.size() * 4):
-		if key < 0 or key % 4 < TrafficModels.LEVELS:
-			if not _nodes.has(key):
-				_show(key, empty, 0)
-	if _dent == null:
-		_dent = MultiMeshInstance3D.new()
-		_dent.multimesh = TrafficBodies.one_of(TrafficModels.dented(0, [[Vector3(0, 0.6, 1.8), Vector3(0, 0, -0.2)]]), 0.0, 0.0)
-		_dent.scale = Vector3.ONE * 0.001
-		_dent.extra_cull_margin = 1000.0
-		add_child(_dent)
-	_ahead = AHEAD
-
-
-func _drawn_ahead() -> void:
-	if _ahead <= 0 or get_viewport().disable_3d or _dent == null:
-		return
-	_ahead -= 1
-	if _ahead == 0:
-		_dent.queue_free()
-		_dent = null
-		for key: int in _nodes:
-			_nodes[key].multimesh.visible_instance_count = _nodes[key].get_meta("count")
 
 
 func _player(file: String) -> AudioStreamPlayer3D:
@@ -141,7 +106,6 @@ func restart(at: Vector3, anew: bool) -> void:
 		if amount() == 0:
 			return
 		TrafficModels.load_all()
-		draw_ahead()
 		_thread.start(_run)
 	bodies.clear(at, INF if anew else 14.0)
 	if anew:
@@ -152,17 +116,7 @@ func restart(at: Vector3, anew: bool) -> void:
 func _hide_all() -> void:
 	near = []
 	for k: Variant in _nodes:
-		_hide(_nodes[k])
-
-
-## An empty draw; while `_ahead` counts, one car without size.
-func _hide(n: MultiMeshInstance3D) -> void:
-	n.set_meta("count", 0)
-	if _ahead > 0:
-		var b := PackedFloat32Array()
-		b.resize(n.multimesh.instance_count * FLOATS)
-		n.multimesh.buffer = b
-	n.multimesh.visible_instance_count = 1 if _ahead > 0 else 0
+		_nodes[k].multimesh.visible_instance_count = 0
 
 
 func _kick() -> void:
@@ -247,7 +201,7 @@ func _draw_lists() -> void:
 
 
 static func _room(n: int) -> int:
-	return maxi(16, nearest_po2(n + 1))        # the last one is always empty: draw_ahead
+	return maxi(16, nearest_po2(n))
 
 
 func _buffer(cars: Array, halo: bool) -> PackedFloat32Array:
@@ -279,7 +233,7 @@ func _buffer(cars: Array, halo: bool) -> PackedFloat32Array:
 			b[i + 15] = kind.tail
 		else:
 			b[i + 12] = c.paint
-			b[i + 13] = (1 if c.lamp > 0.5 else 0) + (2 if c.turn < 0 else 0) + (4 if c.turn > 0 else 0)
+			b[i + 13] = c.signs((1 if c.lamp > 0.5 else 0) + (2 if c.turn < 0 else 0) + (4 if c.turn > 0 else 0))
 			b[i + 14] = c.roll
 			b[i + 15] = c.v * STEP / kind.hub
 		b[i + 16] = p.x - c.p0.x
@@ -323,7 +277,6 @@ func _signals() -> Array:
 
 # ---------------------------------------------------------------- the main thread
 func _process(dt: float) -> void:
-	_drawn_ahead()
 	if not _thread.is_started():
 		if on and amount() > 0 and not game.is_moving():
 			restart(game.car.global_position, true)
@@ -375,7 +328,7 @@ func _take_over() -> void:
 		_show(key, _made[key][0], _made[key][1])
 	for key: int in _nodes:
 		if not _made.has(key):
-			_hide(_nodes[key])
+			_nodes[key].multimesh.visible_instance_count = 0
 	RenderingServer.global_shader_parameter_set("traffic_t", t)
 	for p in _next_honk if not game.menu.visible else []:
 		_honk(p + WorldOrigin.to_scene(base))
@@ -428,8 +381,7 @@ func _show(key: int, b: PackedFloat32Array, count: int) -> void:
 	if n.multimesh.instance_count != b.size() / FLOATS:
 		n.multimesh.instance_count = b.size() / FLOATS
 	n.multimesh.buffer = b
-	n.set_meta("count", count)
-	n.multimesh.visible_instance_count = count + (1 if _ahead > 0 else 0)
+	n.multimesh.visible_instance_count = count
 	_buffers[key] = b
 
 

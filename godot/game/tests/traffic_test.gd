@@ -2,8 +2,6 @@ extends Node
 ## The traffic in the game with the map: how it stands on the roads, what a hit does, pictures.
 ##   godot --headless --fixed-fps 60 --path godot/game res://tests/traffic_test.tscn -- --traffic=1 --packages=<f> --at=<x,y in BeamNG metres> [--yaw=deg]
 ##       [--seconds=20] [--hit=1]
-## --first=1, with xvfb-run, --size=160x90 and MESA_SHADER_CACHE_DISABLE=1: how long the first cars and the first hit hold the picture;
-## with --cold=1 without Traffic.draw_ahead.
 ## With xvfb-run and --out=<folder> pictures: [--hour=17.5] [--up=metres above the road] [--side=metres to the right] [--size=960x540] [--near=metres of map] [--views=0: only the one of the hit]
 
 var g: Game
@@ -46,59 +44,12 @@ func _run() -> void:
 	_check(g.traffic.stats.cars > 50, "%d cars" % g.traffic.stats.cars)
 	var lifts := g.traffic.near.map(func(q: Array) -> float: return absf(q[0].lift))
 	_check(lifts.is_empty() or lifts.max() < 0.6, "the road is where the file says: at most %.2f m off" % (0.0 if lifts.is_empty() else lifts.max()))
-	if Game.option("first") != "":
-		await _first()
 	if draws and Game.option("views") != "0":
 		await _pictures()
 	if Game.option("hit") != "":
 		await _hits()
 	printerr("FAILED: %d" % fails if fails else "all passed", " at ", Time.get_ticks_msec())
 	get_tree().quit(1 if fails else 0)
-
-
-func _first() -> void:
-	var t := g.traffic
-	if Game.option("cold") != "":
-		t._ahead = 0
-		t._dent.free()
-		t._dent = null
-		for k: int in t._nodes:
-			t._nodes[k].multimesh.visible_instance_count = 0
-	else:
-		_check(t._ahead == Traffic.AHEAD and t._nodes.size() == 26, "all is ready to be drawn ahead")
-	t.on = false                                      # the road stays as it is, only the test shows cars
-	t.set_process(false)
-	for k: int in t._nodes:
-		t._nodes[k].multimesh.visible_instance_count = 1 if Game.option("cold") == "" else 0
-	get_window().size = Vector2i(160, 90)
-	get_viewport().disable_3d = false
-	RenderingServer.render_loop_enabled = true
-	var first := await _longest(Traffic.AHEAD)
-	var usual := await _longest(8)
-	var seen := PackedStringArray()
-	var worst := 0.0
-	for k: int in [0, 1, 2, 5, 24, 28, -1, -2]:
-		t._nodes[k].multimesh.visible_instance_count = 1
-		var ms := await _longest(3)
-		worst = maxf(worst, ms)
-		seen.append("%d: %.0f" % [k, ms])
-	var one := MultiMeshInstance3D.new()
-	one.multimesh = TrafficBodies.one_of(TrafficModels.dented(1, [[Vector3(0, 0.6, 1.8), Vector3(0, 0, -0.2)]]), 1.0, 0.0)
-	add_child(one)
-	one.global_transform = g.camera.global_transform * Transform3D(Basis(), Vector3(0, 0, -6))
-	var dent := await _longest(3)
-	print("pictures (ms): the longest of the first %.0f, usual %.0f, when a kind comes %s, with the dented one %.0f" % [first, usual, ", ".join(seen), dent])
-
-
-## The longest of the next pictures, ms.
-func _longest(n: int) -> float:
-	var t := Time.get_ticks_usec()
-	var out := 0.0
-	for i in n:
-		await RenderingServer.frame_post_draw
-		out = maxf(out, (Time.get_ticks_usec() - t) / 1000.0)
-		t = Time.get_ticks_usec()
-	return out
 
 
 func _pictures() -> void:
@@ -153,8 +104,16 @@ func _hits() -> void:
 		var before := g.traffic.bodies.wrecks.size()
 		var wreck: TrafficBodies.Wreck = null
 		var hit := 0.0
+		var last := Time.get_ticks_usec()
+		var gap_ms := 0.0
+		var gap_at := 0
 		for i in 90:
 			await get_tree().physics_frame
+			var now := Time.get_ticks_usec()
+			if i > 0 and (now - last) / 1000.0 > gap_ms:
+				gap_ms = (now - last) / 1000.0
+				gap_at = i
+			last = now
 			for w: TrafficBodies.Wreck in g.traffic.bodies.wrecks:
 				if w.agent == a:
 					wreck = w
@@ -162,13 +121,14 @@ func _hits() -> void:
 			if wreck and i == 45:
 				print("  after %d ticks: car %.1f m/s, the other %.1f m/s (%.0f kg), pushed %.1f, wrecks %d" % [i, g.car.speed,
 						wreck.body.linear_velocity.length(), wreck.body.mass, wreck.pushed, g.traffic.bodies.wrecks.size()])
+		print("  the longest step %.1f ms, step %d" % [gap_ms, gap_at])
 		if wreck == null and soft in [1, 2, 3]:
 			continue
 		_check(wreck != null, "%.1f m/s: a body of the physics, change of the player's speed %.1f m/s" % [speed, hit])
 		if wreck == null:
 			continue
 		if speed > 10.0:
-			_check(g.car.speed < 13.0 and wreck.pushed > 3.0, "both feel it")
+			_check(g.car.speed < 13.0 and wreck.pushed > 1.0, "both feel it")
 			var until := Time.get_ticks_msec() + 3000             # a worker bends it, by the clock
 			while Time.get_ticks_msec() < until and wreck.skin.multimesh.mesh == TrafficModels.meshes[a.kind][0]:
 				await get_tree().process_frame

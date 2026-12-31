@@ -178,14 +178,14 @@ func _physics_process(dt: float) -> void:
 
 
 ## One car drawn by itself, with the shader of all.
-static func one_of(mesh: Mesh, paint: float, roll: float) -> MultiMesh:
+static func one_of(mesh: Mesh, paint: float, signs: float, roll: float) -> MultiMesh:
 	var m := MultiMesh.new()
 	m.transform_format = MultiMesh.TRANSFORM_3D
 	m.use_colors = true
 	m.use_custom_data = true
 	m.mesh = mesh
 	m.instance_count = 1
-	m.buffer = PackedFloat32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, paint, 7, roll, 0, 0, 0, 0, 0])
+	m.buffer = PackedFloat32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, paint, signs, roll, 0, 0, 0, 0, 0])
 	return m
 
 
@@ -201,7 +201,7 @@ func _let_loose(q: Array, b: RigidBody3D, v: Vector3) -> void:
 	w.now = b.global_transform
 	w.before = w.now
 	w.skin = MultiMeshInstance3D.new()
-	w.skin.multimesh = one_of(TrafficModels.meshes[a.kind][0], a.paint, a.roll)
+	w.skin.multimesh = one_of(TrafficModels.meshes[a.kind][0], a.paint, a.signs(7), a.roll)
 	add_child(w.skin)
 	w.skin.global_transform = w.now
 	wrecks.append(w)
