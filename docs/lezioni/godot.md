@@ -407,3 +407,9 @@
   loading page. Behind the camera they are not drawn at all (the next first dust: 1,373 ms), so they are now 300 m off, under the ground (39 ms).
 - My first version drew the dust 3 m before the camera, and particles ignore the scale of their node: two brown panes for 20 pictures.
   All tests passed; the traffic thread saw it in a picture. After a change to the first pictures, look at the first pictures.
+
+## Open after the morning build of 2026-12-31 (build seven, commit 02424624)
+- Measured on the main PC: first hit on a vehicle 18 ms, on a house 16 ms (0.3-0.4 s before). Ultra 1440p, mean / worst 1 %: customs 111/101, Lugano 77/60, Magliaso 68/49.
+- One frame of 78 ms at the finish of a race, probably the result page.
+- Near trees are missing in the very first picture at Paradiso.
+- Slow frames (10 to 29 ms, drawing part of the main thread) within 10 m after a tile border in Lugano. Cause open; a node limit and fewer shader numbers did not help.
