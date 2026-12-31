@@ -45,6 +45,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - `unzip -d a/b` makes `b` only: without `mkdir -p a` it stops with "cannot create extraction directory". The trial build of
   main lost its first run to this, and 25 minutes because nobody looked at it: look at a new workflow after its first minutes.
 
+- PR #226 brought `props.py` of `ticino` to `main` without `dati/vanilla_shape_materials.json`, which only `ticino` had: the tests passed, the
+  full build stopped after an hour. When code moves between the branches its data files move too: `tests/test_data_files.py` checks it.
+
 ## Getting results in and out
 
 - Actions artifacts and run log zips are blocked by the proxy; `get_job_logs` with return_content works, and a
