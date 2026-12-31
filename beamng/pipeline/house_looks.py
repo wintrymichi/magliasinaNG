@@ -51,7 +51,8 @@ SURFACES = {"plaster_fine": "bld_plaster_fine", "plaster_trowel": "bld_plaster_t
             "wood": "bld_wood_boards"}
 SAME = {"bld_stone": "stone", "bld_roof_piode": "piode", "bld_roof_coppi": "coppi", "bld_roof_tegole": "tegole"}
 WALLS = ("bld_plaster", "bld_stone")
-GRIME, ATLAS, LIT, TRIM = "bld_house_grime", "bld_house_atlas", "bld_house_lit", "bld_house_trim"
+GRIME, ATLAS, LIT = "bld_house_grime", "bld_house_atlas", "bld_house_lit"
+TRIM = "trim"       # frames and sills until they are written: near level only, on the atlas (framed)
 FAR = "mp_far_blur"
 BLD = r"/buildings/bld_[^/]*(?<!_col)\.cdae$"
 # the strongest saturation (max - min) / max a plaster keeps, by hue in degrees
@@ -234,6 +235,16 @@ class Quads:
         T = (np.arange(k)[:, None, None] * 4 + np.array([[0, 1, 2], [0, 2, 3]])[None]).reshape(-1, 3)
         return dict(positions=np.concatenate(P), tris=T, tri_materials=np.repeat(TM, 2), uvs=np.concatenate(U),
                     uvs2=np.concatenate(H), normals=np.concatenate(N), colors=np.concatenate(C).astype(np.uint8))
+
+
+def framed(q):
+    """The same quads, the frames and sills (TRIM) on a white spot of the window atlas: a material less in every tile."""
+    out = Quads()
+    out.q = {m: list(v) for m, v in q.q.items() if m != TRIM}
+    white = np.array([(0.004, 0.004), (0.008, 0.004), (0.008, 0.008), (0.004, 0.008)])
+    if TRIM in q.q:
+        out.q.setdefault(ATLAS, []).extend((P, white, c, mark) for P, _, c, mark in q.q[TRIM])
+    return out
 
 
 def rafters(tris, tint, out):
@@ -638,6 +649,10 @@ def shape_work(job):
                 rep["boards"] += int(under.sum())
                 rep["rafters"] += rafters(t[under], tint, q)
             tiles.setdefault((int(c.x // TILE), int(c.y // TILE)), Quads()).merge(q)
+    # one smooth plaster a shape, fine or trowelled, the one most of its houses have: every material is a draw call more
+    kinds = [v[0] if isinstance(v, tuple) else v for v in house.values()]
+    much, less = ("fine", "trowel") if kinds.count("fine") > kinds.count("trowel") else ("trowel", "fine")
+    house = {h: (much,) + v[1:] if isinstance(v, tuple) and v[0] == less else much if v == less else v for h, v in house.items()}
     slabs = slab_roofs(G, near, mats, pos, wtree, lab, house) if len(W) else {}
     # the meshes: materials of the near ones by house, colours everywhere
     of_house = {}
@@ -771,7 +786,6 @@ def pictures(folder):
     col.save(os.path.join(folder, "t_casa_atlas_b.color.png"))
     half(ro).save(os.path.join(folder, "t_casa_atlas_r.data.png"))
     half(nm).save(os.path.join(folder, "t_casa_atlas_nm.normal.png"))
-    Image.new("RGB", (8, 8), (255, 255, 255)).save(os.path.join(folder, "t_casa_trim_b.color.png"))
     files, _ = ca.textures()
     files["t_pura_lit.png"].save(os.path.join(folder, "t_casa_atlas_e.color.png"))
 
@@ -789,7 +803,6 @@ def materials():
         if name == LIT:
             m["Stages"][0].update(emissiveMap=f"{L}/t_casa_atlas_e.color.png", emissiveFactor=[1, 1, 1], instanceEmissive=True)
         out.append(m)
-    out.append(bng.material(TRIM, color_map=f"{L}/t_casa_trim_b.color.png", roughness=0.6, vert_color=True))
     g = bng.material(GRIME, color_map=f"{L}/t_casa_grime_b.color.png", roughness=0.95,
                      extra={"translucent": True, "translucentZWrite": False, "translucentBlendOp": "LerpAlpha",
                             "castShadows": False})
@@ -859,11 +872,12 @@ def house_looks_step(root, report=None, only=None):
     folder = os.path.join(level, *D.split("/"))
     os.makedirs(folder, exist_ok=True)
     for (tx, ty), q in sorted(tiles.items()):
-        mats = sorted(q.q)
-        if not mats:
+        if not q.q:
             continue
+        near = framed(q)
+        mats = sorted(near.q)
         origin = np.array([(tx + 0.5) * TILE, (ty + 0.5) * TILE, 0.0])
-        a = q.arrays(origin, mats)
+        a = near.arrays(origin, mats)
         if a is None:
             continue
         r = 0.5 * float(np.linalg.norm(np.ptp(a["positions"], axis=0))) * optimize_level.PIX_K
