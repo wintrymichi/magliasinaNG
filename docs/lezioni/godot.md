@@ -612,3 +612,10 @@
 - The green eggs in the planters are part of the packages' prop mesh. `world/pot_plants.gd` changes the mesh in place, so that all that goes by its path (solids, breaking) still works.
 - The tile of a place is not in the zone one thinks: (25, 16) is not in Lugano's pack alone, and a jump there waits for ever with the loading page. Test such a place with both zones.
 - A `--script` file must not name classes that use autoloads (`NearSolids`, `PotPlants`): it does not compile, and the running game then prints errors without end. Load them by path, and send the output to a file.
+- 2026-12-31, one surface for many materials (BUILDER 15): central Lugano (49 tiles) had 19,938 draws in the finest level and 28,120 surfaces, whose buffers take 5.97 GB
+  in the 64 KB steps of Direct3D 12 for 1.23 GB of data. With texture arrays: 9,121 draws, 15,726 surfaces, 3.83 GB. A surface may have one set of pictures of its
+  own beside the arrays: that alone saves nearly all that arrays for each zone would (counted: 15,400 surfaces against 14,400), so there are only arrays common to all.
+- A headless Godot has a dummy renderer: a `Texture2DArray` saved with `ResourceSaver` is empty (185 bytes) and loads with "img.is_null()". `texture_arrays.gd` writes
+  Godot's own `.ctexarray` by hand. In the project folder a `--textures-apart` build leaves grey arrays: the pictures come only from `pack_textures.gd`.
+- `Surfaces` cannot be used in the pack builder (it names the autoload `Graphics`): the kinds of surface are filled into the table by the game.
+- `compress()` picks BC1 or BC3 by looking at the picture: layers of one array need `compress_from_channels()`.
