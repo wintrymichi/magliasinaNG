@@ -1,0 +1,5 @@
+{
+ "commons_search": ["fighter jet", "jet takeoff", "afterburner", "jet engine", "F-16", "F/A-18", "Eurofighter", "sonic boom", "jet flyby", "turbine engine"],
+ "commons_video_search": ["afterburner takeoff", "F-16 takeoff", "F-18 takeoff", "F-22 takeoff", "F-35 takeoff", "fighter jet engine test", "afterburner engine test", "T-38 takeoff", "fighter jet flyover", "F-15 takeoff", "Super Hornet launch", "jet engine test cell", "cockpit fighter flight"],
+ "bigsoundbank_search": ["jet", "avion", "reacteur", "chasse", "explosion", "turbine"]
+}
