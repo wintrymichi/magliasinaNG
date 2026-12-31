@@ -97,11 +97,12 @@ func show_car(s: CarSpec, c: Color) -> void:
 	for n: String in _cards:
 		_cards[n].set_pressed_no_signal(n == s.name)
 	_about.text = about(s)
+	(_colours.get_parent() as Control).visible = not s.flies      # the jet has its own paint only
 	for b in _colours.get_children():
 		_colours.remove_child(b)
 		b.queue_free()
 	var all := [["Di serie", s.paint]]
-	for p: Array in PAINTS if not s.flies else []:            # the jet has its own paint only
+	for p: Array in PAINTS:
 		if not (p[1] as Color).is_equal_approx(s.paint):
 			all.append(p)
 	for p: Array in all:

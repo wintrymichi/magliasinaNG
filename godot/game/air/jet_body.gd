@@ -5,6 +5,7 @@ extends Node3D
 const FILE := "res://air/models/jet.glb"
 const EYE := Vector3(0, 2.735, -2.62)          ## of the pilot
 const PODS: Array[Vector3] = [Vector3(-4.68, 1.95, 4.3), Vector3(4.68, 1.95, 4.3)]
+const HALF := Vector3(5.2, 2.6, 11.2)         ## of the space that it and its flame take, round (0, 2, 3)
 const NOZZLE := Vector3(0, 1.87, 6.55)
 const LEGS := {"gear_nose": 1.5708, "gear_right": 1.5708, "gear_left": 1.5708}
 

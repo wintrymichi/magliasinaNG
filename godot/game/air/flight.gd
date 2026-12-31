@@ -126,6 +126,7 @@ func step(car: Car, dt: float) -> void:
 
 	_wheels(car, dt)
 	if on_wheels > 0:
+		load = 1.0
 		_on_ground(car, press)
 	else:
 		_in_air(car, dt, lift, press)

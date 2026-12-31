@@ -33,6 +33,8 @@ const LOD_M: Array[float] = [90.0, 300.0, 800.0, 2000.0, 4500.0]
 var index := ZoneIndex.new()
 var focus := Vector3.ZERO               ## set by the game every frame
 var velocity := Vector3.ZERO
+## rad/s, how fast the way flown turns (the jet): the ground ahead is asked for along the bend too.
+var turning := 0.0
 var flight := false                     ## the player flies (Jet)
 var above := 0.0                        ## then: m over the ground
 var loaded := {}                        # String key -> Node
@@ -178,9 +180,12 @@ func _want_near() -> Dictionary:
 				_add_job(out, "plants", t, index.tiles[t], 0, dist)
 	if flight:
 		for s in AHEAD_S:
-			var t := WorldOrigin.tile_at(focus + velocity * s)
-			if index.tiles.has(t):
-				_add_job(out, "ground", t, index.tiles[t], 0, _tile_dist(t) - 1000.0)
+			# straight on, and along the bend (the chord of the arc)
+			var a := clampf(turning * s, -PI, PI) / 2.0
+			for p: Vector3 in [focus + velocity * s, focus + velocity.rotated(Vector3.UP, a) * s * (sin(a) / a if absf(a) > 0.01 else 1.0)]:
+				var t := WorldOrigin.tile_at(p)
+				if index.tiles.has(t):
+					_add_job(out, "ground", t, index.tiles[t], 0, _tile_dist(t) - 1000.0)
 		if above > LOW_M:
 			return out
 	# collision cells: 3 x 3 round the car and the same a little ahead

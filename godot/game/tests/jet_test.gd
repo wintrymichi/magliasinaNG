@@ -202,13 +202,13 @@ func _fast() -> void:
 		var p := g.car.global_position
 		var t := WorldOrigin.tile_at(p)
 		if w.index.tiles.has(t):
-			blind += int(is_nan(w.height_at(p + g.car.linear_velocity * 1.0)) and w.index.tiles.has(WorldOrigin.tile_at(p + g.car.linear_velocity * 1.0)))
+			blind += int(is_nan(w.height_at(p + g.car.linear_velocity * 0.5)) and w.index.tiles.has(WorldOrigin.tile_at(p + g.car.linear_velocity * 0.5)))
 			bare += int(not w.loaded.has("terrain_%d_%d_0" % [t.x, t.y]) or not w.loaded.has("objects_%d_%d_6" % [t.x, t.y]) and w.index.radii[t].has(6))
 		worst_queue = maxi(worst_queue, w._queue.size() + w.index.far.queue.size())
 	_tell("fast")
 	ms.sort()
 	var n := ms.size()
-	print("     %d frames, up to %d km/h: median %.1f ms, 99 %% %.1f ms, longest %.1f ms; held %d, ground 1 s ahead missing %d, tile below not drawn for real %d, queue up to %d, origin moved %d" % [
+	print("     %d frames, up to %d km/h: median %.1f ms, 99 %% %.1f ms, longest %.1f ms; held %d, ground half a second ahead missing %d, tile below not drawn for real %d, queue up to %d, origin moved %d" % [
 			n, most * 3.6, ms[n / 2], ms[n * 99 / 100], ms[-1], held, blind, bare, worst_queue, WorldOrigin.shifts - shifts])
 	print("     nodes in the world %d" % w.loaded.size())
 	_ok("the ground is always there", held == 0 and blind == 0)

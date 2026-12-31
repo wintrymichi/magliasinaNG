@@ -22,6 +22,7 @@ godot --headless --path godot/game --export-release Windows <folder>/TicinoDrive
 It opens on the menu, over the car at the last place; with `--spawn` it goes straight to driving. Esc: menu with the places,
 the controls (each can be changed; kept in `user://controls.cfg`), picture, volumes and credits. F3: diagnostics. F11: full screen.
 Enter (cross down on a gamepad) starts the hill climb whose start one stands at, or starts it again. V changes the car, T turns ABS, traction and stability control off, F is the drift mode, G the kind of gearbox (automatic, sequential, H lever), E and Q shift,
+in the fighter W and S are the engine, arrows or A and D the stick, Shift the afterburner, G the gear, F smoke, T the assist.
 X is the clutch, 1 to 6, 9 (reverse) and 0 (neutral) are the lever, H is the horn. `--mute=1` and `--rumble=0`: no sound and no vibration (tests on a
 player's PC).
 
@@ -79,6 +80,10 @@ player's PC).
 | `ui/loading_screen.gd` | At the start and when a place is chosen, never while driving. The 3D picture is off meanwhile |
 | `ui/credits.gd` | The credits page. Godot's licence and the font's must stay in it: Godot's own boot picture is off |
 | `tools/make_logo.py`, `tools/make_contours.py` | Draw `ui/brand/` (sign, icon; height lines behind the loading screen) |
+| `air/jet.gd` | The fighter: takes the car's place (`Car.wings`), hands, views, start at Lugano-Agno, crash and restart in the air, end of the map |
+| `air/flight.gd` | How it flies: the stick asks for a pull or a bank, never for a rudder angle, so it cannot spin; the assist comes back to level flight, pulls up before the ground and flares by itself. Wheels on three rays |
+| `air/jet_body.gd`, `air/models/`, `air/jet_materials.gd` | The model, made by [`../jet`](../jet/README.md), and what moves on it |
+| `air/jet_hud.gd`, `air/jet_sound.gd`, `air/jet_trail.gd`, `air/jet_blast.gd`, `shaders/jet_*` | Numbers and pilot's lines, sounds, smoke and vapour, the fire of a crash |
 | `race/races.json` | The hill climbs and rally stages, the very ones of BeamNG: made by `python -m shared.races` out of the missions in `beamng/`, never by hand |
 | `race/time_trial.gd` | One race: lights, clock (it counts physics steps), gates, splits, back to the last checkpoint for 5 s, the starts one drives past |
 | `race/race_book.gd` | Which races can be driven with the zones installed, medals, the five best runs of each (`user://races/times.json`) |
@@ -92,6 +97,9 @@ player's PC).
 
 ```
 godot --headless --fixed-fps 120 --path godot/game --script res://tests/flat_test.gd -- --car=0      # a car (0, 1, 2) on a plane
+godot --headless --fixed-fps 120 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno   # the fighter (needs ti_0_0); --only=start, turn, crash, land, car
+godot --headless --max-fps 100 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno --only=fast   # does the map keep up at 900 km/h
+xvfb-run godot --fixed-fps 30 --path godot/game res://tests/jet_look.tscn -- --packages=<f> --spawn=agno --list="runway;air,350,140"   # pictures of it
 godot --headless --fixed-fps 120 --path godot/game --script res://tests/drift_test.gd -- --part=gears  # gearbox, clutch, aids; --part=drift: the drift mode
 xvfb-run godot --fixed-fps 60 --path godot/game res://tests/driving_test.tscn -- --packages=<f>          # the keys of all that in the game
 godot --headless --fixed-fps 120 --path godot/game res://tests/damage_test.tscn                        # blows, no map; with xvfb-run --out=<folder> --stub=1: pictures

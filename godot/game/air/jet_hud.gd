@@ -44,7 +44,9 @@ func _draw_all() -> void:
 	var s := _view.size.y / 1080.0
 	if jet.game.camera.mode > 0 and not (Input.is_action_pressed("look_back") and not jet.game.testing):
 		_ladder(s)
-	_numbers(s)
+		_pilots_numbers(s)
+	else:
+		_numbers(s)
 	_warnings(s)
 
 
@@ -76,6 +78,12 @@ func _numbers(s: float) -> void:
 	var x := r.position.x + r.size.x * f.throttle
 	_view.draw_line(Vector2(x, r.position.y - 5 * s), Vector2(x, r.end.y + 5 * s), Color.WHITE, 3 * s)
 	_text(Vector2(mid, low + 24 * s), "POSTBRUCIATORE" if f.heat > 0.1 else "Motore %d %%" % roundi(f.engine * 100), 18 * s, Color(1.0, 0.68, 0.3) if f.heat > 0.1 else c)
+	_text(Vector2(mid, low + 48 * s), "   ".join(_states()), 15 * s, Color(c, 0.75))
+	_compass(s, mid, low - 40 * s, Color.WHITE)
+
+
+func _states() -> PackedStringArray:
+	var f := jet.flight
 	var bits := PackedStringArray()
 	if f.gear > 0.0:
 		bits.append("CARRELLO" if f.gear >= 1.0 else "CARRELLO...")
@@ -84,11 +92,29 @@ func _numbers(s: float) -> void:
 	if jet.smoke:
 		bits.append("FUMO")
 	bits.append("ASSISTITO" if f.assist else "LIBERO")
-	_text(Vector2(mid, low + 48 * s), "   ".join(bits), 15 * s, Color(c, 0.75))
-	_compass(s, mid, low - 40 * s)
+	return bits
 
 
-func _compass(s: float, mid: float, y: float) -> void:
+## In the pilot's lines, so that nothing covers the screens of the cockpit.
+func _pilots_numbers(s: float) -> void:
+	var f := jet.flight
+	var mid := _view.size.x / 2.0
+	var y := _view.size.y * 0.47
+	for k: Array in [[mid - 290 * s, "%d" % roundi(f.speed * 3.6), "km/h"], [mid + 290 * s, "%d" % roundi(_t.origin.y), "m"]]:
+		_view.draw_rect(Rect2(k[0] - 62 * s, y - 27 * s, 124 * s, 36 * s), Color(GREEN, 0.8), false, 2 * s)
+		_text(Vector2(k[0], y), k[1], 28 * s, GREEN)
+		_text(Vector2(k[0], y - 34 * s), k[2], 15 * s, GREEN)
+	_text(Vector2(mid - 290 * s, y + 32 * s), "POSTBRUCIATORE" if f.heat > 0.1 else "Motore %d %%" % roundi(f.engine * 100), 17 * s, GREEN)
+	_text(Vector2(mid - 290 * s, y + 56 * s), "%.1f g" % f.load, 17 * s, GREEN)
+	_text(Vector2(mid + 290 * s, y + 32 * s), "%d m dal suolo" % maxi(roundi(jet.above), 0), 17 * s, GREEN)
+	var i := 0
+	for b in _states():
+		_text(Vector2(mid + 290 * s, y + (56 + 22 * i) * s), b, 15 * s, GREEN)
+		i += 1
+	_compass(s, mid, _view.size.y * 0.13, GREEN)
+
+
+func _compass(s: float, mid: float, y: float, c: Color) -> void:
 	var head := rad_to_deg(-_t.basis.get_euler().y)
 	const NAMES := {0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SO", 270: "O", 315: "NO"}
 	for d in range(0, 360, 15):
@@ -98,9 +124,9 @@ func _compass(s: float, mid: float, y: float) -> void:
 		var x := mid + off * 2.7 * s
 		var a := 1.0 - pow(absf(off) / 48.0, 2.0)
 		if NAMES.has(d):
-			_text(Vector2(x, y), NAMES[d], 17 * s, Color(1, 1, 1, a))
+			_text(Vector2(x, y), NAMES[d], 17 * s, Color(c, a))
 		else:
-			_view.draw_line(Vector2(x, y - 10 * s), Vector2(x, y - 3 * s), Color(1, 1, 1, 0.7 * a), 2 * s)
+			_view.draw_line(Vector2(x, y - 10 * s), Vector2(x, y - 3 * s), Color(c, 0.7 * a), 2 * s)
 	# the way home
 	var home := WorldOrigin.to_scene(Jet.RUNWAY.tile, Jet.RUNWAY.p) - _t.origin
 	home.y = 0.0
@@ -108,7 +134,7 @@ func _compass(s: float, mid: float, y: float) -> void:
 		var off := wrapf(rad_to_deg(atan2(home.x, -home.z)) - head, -180.0, 180.0)
 		var x := mid + clampf(off, -48.0, 48.0) * 2.7 * s
 		_text(Vector2(x, y - 24 * s), ("< " if off < -48.0 else "") + "Agno %d km" % roundi(home.length() / 1000.0) + (" >" if off > 48.0 else ""), 16 * s, Color(1.0, 0.8, 0.35))
-	_view.draw_line(Vector2(mid, y + 4 * s), Vector2(mid, y + 11 * s), Color.WHITE, 3 * s)
+	_view.draw_line(Vector2(mid, y + 4 * s), Vector2(mid, y + 11 * s), c, 3 * s)
 
 
 ## Where a direction of the world is on the screen, INF behind the camera.

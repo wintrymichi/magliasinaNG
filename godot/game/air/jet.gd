@@ -87,6 +87,7 @@ func fetch() -> void:
 		_vapour.append(t)
 	_smoke = JetTrail.new(Color(0.95, 0.95, 0.96, 0.85), 14.0, Vector2(0.8, 9.0))
 	add_child(_smoke)
+	add_child(DrawAhead.new(DrawAhead.jet.bind(self)))
 	ready_to_show = true
 
 

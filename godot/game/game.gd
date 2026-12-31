@@ -97,6 +97,7 @@ func _ready() -> void:
 		if key == "lake":
 			_on_lake())
 	add_child(TyreSmoke.new(car))
+	add_child(CarShade.new(car))
 	jet = Jet.new(self)
 	add_child(jet)
 	menu.jump.connect(func(place: Dictionary) -> void:
@@ -263,7 +264,7 @@ func jump_to(place: Dictionary, screen := false) -> void:
 		WorldOrigin.reset(place.tile)
 		at = place.p
 	world.focus = at
-	world.velocity = Vector3.ZERO
+	world.velocity = Basis(Vector3.UP, place.yaw) * Vector3(0, 0, -place.air) if flies else Vector3.ZERO
 	_moving = true
 	car.freeze = true
 	car.set_physics_process(true)
@@ -431,6 +432,13 @@ func _process(dt: float) -> void:
 				get_world_3d().direct_space_state, car.get_rid())
 	if not _moving:
 		world.focus = _now.origin
+	if world.flight and dt > 0.0:
+		var was := Vector2(world.velocity.x, -world.velocity.z)
+		var v := Vector2(car.linear_velocity.x, -car.linear_velocity.z)
+		if was.length() > 30.0 and v.length() > 30.0:
+			world.turning = lerpf(world.turning, was.angle_to(v) / dt, 1.0 - exp(-dt * 8.0))
+	else:
+		world.turning = 0.0
 	world.velocity = car.linear_velocity
 	hud.update(car, world)
 	Sound.hush(_moving or menu.visible)
