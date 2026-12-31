@@ -18,7 +18,7 @@ uniform sampler2DArray normal_big : hint_normal, filter_linear_mipmap_anisotropi
 uniform sampler2DArray orm_small : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray orm_big : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 varying flat vec4 tint;
-varying flat vec4 numbers;             // roughness, metallic, cutoff, slope_earth
+varying flat vec4 numbers;             // roughness, metallic, cutoff, slope_earth (1) or the age of plaster (2 to 4)
 varying flat vec4 pictures;            // albedo, normal, orm: -1 none, a layer, 1000 + a big layer, 2000 the surface's own; kind of surface
 varying flat vec3 glow;
 #define roughness_k numbers.x
@@ -28,6 +28,7 @@ varying flat vec3 glow;
 #define has_orm (pictures.z > -0.5)
 #define surface int(round(pictures.w))
 #define slope_earth (int(round(numbers.w)) == 1)
+#define made (int(round(numbers.w)))
 #define PICTURE(at, small, big, own) (at < 999.5 ? textureGrad(small, vec3(UV, at), ddx, ddy) : at < 1999.5 ? textureGrad(big, vec3(UV, at - 1000.0), ddx, ddy) : textureGrad(own, UV, ddx, ddy))
 #else
 uniform vec4 tint : source_color = vec4(1.0);
@@ -51,6 +52,7 @@ global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disab
 uniform vec3 glow : source_color = vec3(0.0);
 uniform vec2 uv_scale = vec2(1.0);
 uniform int surface = -1;              // the kind of detail.gdshaderinc, set by world/surfaces.gd; -1: none
+uniform int made = 0;                  // of plaster: 2 to 4, how old the house is (Surfaces.AGES)
 uniform bool slope_earth = false;      // steep parts are the side of a road and show earth
 #endif
 
@@ -120,10 +122,14 @@ void fragment() {
 		if (g < change.y || g >= change.x || change.z > 0.0 && g < tile_fade(rel, change.z)) discard;
 	}
 	bool house = surface >= WALL && surface <= PLINTH;
+#ifndef BLEND
 #ifdef SCISSOR
 	bool opening = surface == OPENING;
-	vec2 atlas_dx = dFdx(UV), atlas_dy = dFdy(UV), atlas_uv = UV;
+#else
+	bool opening = surface == CELLS && fract(UV.y) < 442.0 / 4096.0;
+#endif
 	vec4 relief = vec4(0.5, 0.5, 0.85, 0.25);
+	vec3 tt = TANGENT, bb = BINORMAL;
 #endif
 #ifdef MANY
 	vec2 ddx = dFdx(UV), ddy = dFdy(UV);
@@ -132,13 +138,31 @@ void fragment() {
 #else
 	vec4 c = texture(albedo_tex, UV) * tint * vcol;
 #endif
-#ifdef SCISSOR
+#ifndef BLEND
 	if (opening) {
-		vec3 tt = normalize(TANGENT), bb = normalize(BINORMAL), eye = normalize(VERTEX);
-		float cut = texture(openings_colour, UV).a;
-		atlas_uv = opening_uv(UV, vec3(dot(eye, tt), dot(eye, bb), dot(eye, NORMAL)), length(VERTEX), atlas_dx, atlas_dy);
-		c *= vec4(textureGrad(openings_colour, atlas_uv, atlas_dx, atlas_dy).rgb, cut);
-		relief = textureGrad(openings_relief, atlas_uv, atlas_dx, atlas_dy);
+#ifndef SCISSOR
+		// these meshes may come without tangents
+		vec3 px = dFdx(VERTEX), py = dFdy(VERTEX);
+		vec2 ux = dFdx(UV), uy = dFdy(UV);
+		float turn = ux.x * uy.y - ux.y * uy.x < 0.0 ? -1.0 : 1.0;
+		tt = (px * uy.y - py * ux.y) * turn;
+		bb = (px * uy.x - py * ux.x) * turn;
+#endif
+		tt = normalize(tt + vec3(1e-9));
+		bb = normalize(bb + vec3(1e-9));
+		vec3 eye = normalize(VERTEX);
+		vec3 look = vec3(dot(eye, tt), dot(eye, bb), dot(eye, NORMAL));
+#ifdef SCISSOR
+		vec2 dx = dFdx(UV), dy = dFdy(UV);
+		vec2 at = opening_uv(openings_relief, ATLAS_M, 0.27, UV, look, length(VERTEX), dx, dy);          // from a little behind the wall
+		c *= vec4(textureGrad(openings_colour, at, dx, dy).rgb, texture(openings_colour, UV).a);
+		relief = textureGrad(openings_relief, at, dx, dy);
+#else
+		vec2 fit = vec2(1.0, 1.0 / CELLS_V), dx = dFdx(UV) * fit, dy = dFdy(UV) * fit;
+		vec2 at = opening_uv(cells_relief, CELLS_M, 0.40, fract(UV) * fit, look, length(VERTEX), dx, dy);          // from the casement
+		c = tint * vcol * vec4(textureGrad(cells_colour, at, dx, dy).rgb, 1.0);
+		relief = textureGrad(cells_relief, at, dx, dy);
+#endif
 	}
 #endif
 	ALBEDO = c.rgb;
@@ -160,7 +184,7 @@ void fragment() {
 #else
 	vec3 orm = has_orm ? texture(orm_tex, UV).rgb : vec3(1.0);
 #endif
-#ifdef SCISSOR
+#ifndef BLEND
 	if (opening) orm = vec3(1.0, relief.b, 0.0);
 #endif
 	AO = orm.r * texture(rt_ao, SCREEN_UV).r;
@@ -169,16 +193,17 @@ void fragment() {
 	SPECULAR = 0.4;
 	if (lamps > 0.0 && glow.r > 0.0) EMISSION = glow * lamps * (1.0 - smoothstep(0.10, 0.25, orm.g)) * (0.35 + 2.5 * c.rgb);
 	vec3 flat_n = NORMAL;
-#ifdef SCISSOR
+#ifndef BLEND
 	if (opening) {
 		float pane = 1.0 - smoothstep(0.08, 0.12, relief.b);
 		vec2 t = (relief.rg * 2.0 - 1.0) * 0.45;        // the corners' shade is in the colour; more, and slats and sills turn blue with the sky
 		t.y = min(t.y, 0.10);
 		// old panes are not quite flat: the sky in them bends
 		t = mix(t, 0.012 * vec2(cloud_at(place.xz + place.yy, 1.5, vec2(0.002), vec2(0.002)), cloud_at(place.yx, 1.5, vec2(0.002), vec2(0.002))), pane);
-		NORMAL = normalize(TANGENT * t.x + BINORMAL * t.y + NORMAL * sqrt(max(0.0, 1.0 - dot(t, t))));
+		NORMAL = normalize(tt * t.x + bb * t.y + NORMAL * sqrt(max(0.0, 1.0 - dot(t, t))));
 		SPECULAR = mix(0.4, 1.0, pane);
-		ROUGHNESS = mix(ROUGHNESS, 0.04, pane);
+		ROUGHNESS = mix(relief.b, 0.04, pane);
+		METALLIC = 0.0;
 		ALBEDO *= 1.0 - 0.35 * pane;                        // by day a room is darker than the street
 	}
 #endif
@@ -188,7 +213,7 @@ void fragment() {
 		vec3 colour = ALBEDO;
 		float rough = 0.9;
 		if (surface == WALL || surface == PLINTH) {
-			wall_add(surface == PLINTH, place, vcol.rgb, marks.x, marks.y, length(VERTEX), n, colour, rough);
+			wall_add(surface == PLINTH, made, place, vcol.rgb, marks.x, marks.y, length(VERTEX), n, colour, rough);
 		} else {
 			house_add(surface, UV, vcol.rgb, place, (INV_VIEW_MATRIX * vec4(TANGENT, 0.0)).xyz, (INV_VIEW_MATRIX * vec4(BINORMAL, 0.0)).xyz,
 					length(VERTEX), n, colour, rough);
@@ -227,7 +252,11 @@ void fragment() {
 		ROUGHNESS = rough;
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	}
+#ifdef BLEND
 	if (has_normal) {
+#else
+	if (has_normal && !opening) {
+#endif
 		// what NORMAL_MAP does, written out: the wet road needs the normal
 #ifdef MANY
 		vec2 t = PICTURE(pictures.y, normal_small, normal_big, normal_tex).rg * 2.0 - 1.0;
