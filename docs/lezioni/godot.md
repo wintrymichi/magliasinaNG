@@ -566,3 +566,8 @@
 - Grass must be wide enough to be seen: blades of 6 to 9 mm and lawns of 7 cm vanished in the picture, 10 to 18 mm and 12 cm are right.
 - Plants that take their colour from the ground are brown on dead leaves: there the shader uses a green of its own.
 - Tests on a user's PC run on a Windows desktop of their own (`CreateDesktop`): nothing is seen, neither mouse nor focus is touched, and the frame times are the same.
+
+## A white glow from a blade too small to be seen (31.12.2026)
+- With the grass, one spot of 2 x 2 black pixels with a big white glow stood on a house wall at Magliaso (cloud, MSAA 4x; not without MSAA, not without grass).
+  Blades that have shrunk to almost nothing were still drawn. Limits on colour and normal in the fragment part did not cure it; hiding blades under
+  1.2 cm in the vertex part did. Whether a real card shows it is not known. Look for pure black pixels in test pictures by a script: the eye takes the glow for a lamp.
