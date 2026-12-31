@@ -105,6 +105,8 @@ void vertex() {
 		vec3 g = textureLod(albedo, vec3(uv * layer_repeat[l], float(l)), 4.0).rgb * layer_tint[l].rgb;
 		float grey = dot(g, vec3(0.3, 0.6, 0.1));
 		vec3 green = mix(g, grey * vec3(0.80, 1.18, 0.42), 0.45);
+		// on dead leaves the plants are green all the same
+		green = mix(vec3(0.075, 0.125, 0.028), green, smoothstep(0.92, 1.15, g.g / max(g.r, 0.001)));
 		green *= mix(vec3(0.82, 0.92, 0.80), vec3(1.22, 1.08, 0.82), fract(CUSTOM0.w * 7.3)) * mix(0.88, 1.12, wild);
 		float gone = smoothstep(spans.w * 0.45, spans.w * 0.9, d);
 		tone = mix(mix(green * mix(0.55, 1.38, CUSTOM1.w), g, gone), COLOR.rgb, COLOR.a * (1.0 - gone));

@@ -9,7 +9,7 @@ const MARGIN := 16.0                   ## m that the lists reach over a level's 
 
 const UNDER_TO := 95.0                 ## m to the end of the undergrowth, times the detail
 ## The player's choices (Graphics "woods"): share of the places in a wood that have a bush
-const THICK := [0.0, 0.6, 1.0]
+const THICK := [0.0, 0.7, 1.0]
 
 var world: TicinoWorld
 var thick := 0.0

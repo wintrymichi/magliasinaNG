@@ -16,7 +16,7 @@ const CELLS_AT_ONCE := 4               ## new masks before what is there is show
 ## The player's choices (Graphics "grass"): share of the blades, m where the levels change, m where it ends
 const CHOICES := [[0.0, 0.0, 0.0, 0.0], [0.5, 8.0, 18.0, 32.0], [0.7, 11.0, 28.0, 50.0], [1.0, 14.0, 38.0, 75.0], [1.0, 20.0, 52.0, 105.0]]
 ## What grows on a layer, by the beginning of its name: height in metres, share of the blades. The first that fits.
-const MEADOW := [["GardenGrassVerge", 0.13, 0.9], ["GardenGrass", 0.075, 1.0], ["GrassVerge", 0.34, 0.95], ["Grass", 0.30, 1.0], ["Moss", 0.09, 0.8],
+const MEADOW := [["GardenGrassVerge", 0.17, 0.95], ["GardenGrass", 0.12, 1.0], ["GrassVerge", 0.42, 0.95], ["Grass", 0.42, 1.0], ["Moss", 0.12, 0.8],
 		["ForestFloorVerge", 0.26, 0.5], ["ForestFloor2Verge", 0.26, 0.5], ["BankWood", 0.24, 0.3], ["Bank", 0.26, 0.55]]
 const WOOD := [["ForestFloorVerge", 0.42, 1.0], ["ForestFloor2Verge", 0.42, 1.0], ["ForestRock", 0.30, 0.35], ["ForestFloor", 0.46, 1.0],
 		["BankWood", 0.42, 0.8]]

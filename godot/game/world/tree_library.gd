@@ -157,7 +157,7 @@ static func _more_trees(chunk: InstanceChunk, tile: Vector2i, ground: TerrainTil
 
 ## The undergrowth of one square (CELL) of a tile: rows like those of the trees. `thick`: share of the places that have a bush.
 static func undergrowth(at: Vector2i, tile: Vector2i, ground: TerrainTileData, woods: PackedByteArray, thick: float) -> PackedFloat32Array:
-	const SPOTS := 14
+	const SPOTS := 17
 	var out := PackedFloat32Array()
 	var lay := ground.layers.get_data()
 	var side := CELL / SPOTS
@@ -187,7 +187,7 @@ static func undergrowth(at: Vector2i, tile: Vector2i, ground: TerrainTileData, w
 				species = "spruce" if pick < 0.40 + 0.6 * smoothstep(1000.0, 1500.0, h) else "hazel"
 			var list: Array = by_species[species]
 			var v: int = list[int(one * 1000.0) % list.size()]
-			var tall: float = {"bramble": 0.9, "hazel": 2.6, "laurel": 1.7, "spruce": 2.4}[species] * (0.6 + 0.7 * one)
+			var tall: float = {"bramble": 1.15, "hazel": 3.1, "laurel": 2.1, "spruce": 2.8}[species] * (0.6 + 0.7 * one)
 			var b := Basis(Vector3.UP, two * TAU * 7.0).scaled(Vector3.ONE * tall / float(all[v].height))
 			out.append_array([b.x.x, b.y.x, b.z.x, x, b.x.y, b.y.y, b.z.y, h - 0.05, b.x.z, b.y.z, b.z.z, z, two, v])
 	return out

@@ -101,8 +101,8 @@ FLOWERS = [([0.80, 0.78, 0.70], 0.013), ([0.78, 0.55, 0.03], 0.011), ([0.30, 0.1
 
 def meadow(level, seed=3):
     rng = np.random.default_rng(seed)
-    o, n = Out(), 1750
-    foot = spread(rng, n, 260, 0.055)
+    o, n = Out(), 3600
+    foot = spread(rng, n, 420, 0.065)
     rank = rng.permutation((np.arange(n) + 0.5) / n) * 0.94
     for k in range(n):
         r = np.random.default_rng(seed * 100003 + k)          # the same blade in every level
@@ -112,20 +112,20 @@ def meadow(level, seed=3):
         if rank[k] > KEPT[level]:
             continue
         kind = r.random()
-        if kind < 0.035:                                      # a flower on its stalk
+        if kind < 0.018:                                      # a flower on its stalk
             c, size = FLOWERS[int(r.integers(len(FLOWERS)))]
             blade(o, r, foot[k], rank[k], s, tall, 0.004, 0.10, way, 1)
             disc(o, foot[k], rank[k], s, np.array([np.cos(way) * 0.10 * tall, tall * 0.97, np.sin(way) * 0.10 * tall]), size * 1.5, np.array(c),
                  5 if level == 0 else 3)
-        elif kind < 0.085:                                    # a stalk with seeds
+        elif kind < 0.05:                                    # a stalk with seeds
             blade(o, r, foot[k], rank[k], s, 1.18 * tall, 0.004, 0.22, way, 2 if level == 0 else 1)
             top = np.array([np.cos(way) * 0.14 * tall, 0.98 * tall, np.sin(way) * 0.14 * tall])
             blade(o, r, foot[k], rank[k], s, 0.22 * tall, 0.013, 0.5, way, 2 if level == 0 else 1, top, np.array([0.34, 0.27, 0.13]), 0.8)
-        elif kind < 0.20:                                     # broad low leaves: clover, plantain
+        elif kind < 0.13:                                     # broad low leaves: clover, plantain
             for j in range(3):
                 blade(o, r, foot[k], rank[k], s, 0.32 * tall, 0.024, 0.9, way + 2.1 * j, 2 if level == 0 else 1)
         else:
-            blade(o, r, foot[k], rank[k], s, tall, r.uniform(0.0055, 0.0095), lean, way, [3, 2, 1][level])
+            blade(o, r, foot[k], rank[k], s, tall, r.uniform(0.010, 0.018), lean, way, [2, 2, 1][level])
     return o
 
 
@@ -162,7 +162,7 @@ def fern(o, r, foot, rank, s, level):
 def wood(level, seed=8):
     """The floor of a wood: ferns, saplings' leaves, thin grass."""
     rng = np.random.default_rng(seed)
-    o, n = Out(), 330
+    o, n = Out(), 480
     foot = spread(rng, n, 60, 0.16)
     rank = rng.permutation((np.arange(n) + 0.5) / n) * 0.94
     for k in range(n):
@@ -176,7 +176,7 @@ def wood(level, seed=8):
             for j in range(4):
                 blade(o, r, foot[k] + r.normal(0, 0.05, 2), rank[k], s, r.uniform(0.18, 0.40), 0.045, 0.8, way + 1.6 * j, 2 if level == 0 else 1)
         else:
-            blade(o, r, foot[k], rank[k], s, r.uniform(0.3, 0.75), 0.007, r.uniform(0.4, 0.9), way, [3, 2, 1][level])
+            blade(o, r, foot[k], rank[k], s, r.uniform(0.3, 0.75), 0.013, r.uniform(0.4, 0.9), way, [3, 2, 1][level])
     return o
 
 
