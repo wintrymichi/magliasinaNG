@@ -32,7 +32,7 @@ from stazioni_kit import ASPHALT, STONE_M, WHITE
 GROUP = "rampe_lugano"
 WALK = "mp_sidewalk"                                     # the level's own pavement
 KERB = 0.12                                              # m of a pavement over the edge of the road
-CONCRETE = (STONE_M, (138, 137, 134), 2.0)
+DRIVE = (ASPHALT, WHITE, 4.0)                            # the floors of the ramps and of the storey (until 2026-12-31 one flat grey, an empty box from the square)
 PAINT = (226, 224, 214)
 
 # the middle of the road at the LAC, x, y, z (its AI line, zone build of 2026-12-26)
@@ -124,7 +124,7 @@ class Rampe:
             C.append(Cell(shapely.Polygon([P(self.R0, a), P(self.R1, a), P(self.R1, b), P(self.R0, b)]), spiral, None, self.square,
                           head=(np.array([cx, cy + (self.R0 + self.R1) / 2]),)))
         for c in C:
-            c.floor = CONCRETE
+            c.floor = DRIVE
             if not c.open:                               # the feet of the walls on the square hang into the storey
                 c.clear = self.CLEAR
         self.cells = C
@@ -208,6 +208,42 @@ def textures():
     return files, A
 
 
+def asphalt_floors(root, p):
+    """The grey floors of a level that has the car park already, in asphalt; the painted lines lie 12 mm over them. Gives back how many faces."""
+    import bng
+    from level_shapes import LevelShapes, New, mended, write_files
+    zi = bng.LevelFiles(root)
+    L = LevelShapes(zi, f"levels/{LEVEL_NAME}")
+    n, out = 0, {}
+
+    def change(W, T, mats, finest, N, U):
+        nonlocal n
+        q = W[T]
+        m = q.mean(1)
+        up = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
+        up = up[:, 2] > 0.8 * np.maximum(np.linalg.norm(up, axis=1), 1e-9)
+        own, like = np.zeros(len(T), bool), np.flatnonzero(mats == ASPHALT)
+        for c in p.cells:
+            i = np.flatnonzero(up & (mats == plain_stone) & ~own)
+            i = i[shapely.contains_xy(c.poly.buffer(0.01), m[i, 0], m[i, 1])]
+            own[i] = np.abs(q[i][:, :, 2] - c.z(q[i][:, :, 0], q[i][:, :, 1])).max(1) < 0.006
+        if not own.any() or not len(like):
+            return None
+        P, k = q[own].reshape(-1, 3), int(own.sum())
+        n += k if finest else 0
+        new = New(np.full(3 * k, T[like[0], 0]), P, N[T[own]].reshape(-1, 3), P[:, :2] / DRIVE[2], np.arange(3 * k).reshape(-1, 3), np.full(k, like[0]), 3)
+        return np.zeros(len(W)), None, ~own, new
+    plain_stone = f"mp_{GROUP}_stone"
+    for s in L.shapes:
+        if f"/{GROUP}/" in s.file and s.file.endswith(".cdae"):
+            data = mended(zi, s, change)
+            if data is not None:
+                out[s.file] = data
+    if out:
+        write_files(zi, out)
+    return n
+
+
 def rampe_step(root, report=None):
     import area
     p = Rampe()
@@ -215,7 +251,8 @@ def rampe_step(root, report=None):
         print("rampe_lugano: not in this level, nothing done", flush=True)
         return 0
     if os.path.isdir(os.path.join(root, "levels", LEVEL_NAME, "art", "shapes", GROUP)):
-        print("rampe_lugano: the level has it already, nothing done", flush=True)
+        n = asphalt_floors(root, p)
+        print("rampe_lugano: the level has it already,", f"{n} faces of its floors in asphalt" if n else "nothing done", flush=True)
         return 0
     pa.put_down(root, p, GROUP, Drawing, textures, report)
     return 0

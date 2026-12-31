@@ -264,3 +264,11 @@ Third reading (2026-12-30), after a look at 139 places of the second one with th
 Known gaps: bicycle signs, words outside of the list, some chevrons and very worn bars, the kerb-side end of guide lines at junctions.
 - Four zones of the north (ti_m1_6, ti_m2_5, ti_m3_2, ti_m3_8) had no yellow line before `lines_orto`, so no material `mp_road_paint_yellow` either: level_check
   stopped their swap (2026-12-31). The step now writes the material beside the white one. A step that lays a material must see to it that the level has it.
+
+## Lines the survey read that nobody paints (marking_sense, 2026-12-31)
+
+michi's pictures of Lugano: a lane line that runs on past the stop line, a turn arrow half under a lane line, short dashes scattered before a traffic light.
+- `marking_sense.tidy` cleans the reading of the photo before `lines_orto` lays it: lines end at the stop line, lines keep off the arrows, of two lines side by
+  side one stays, a dash without another in its row goes. Counted over all surveyed zones, before and after: past a stop line 169 and 0, on an arrow
+  100 and 0, arrows that cannot be 5 and 0, side by side 2,355 and 0, lone dashes 1,226 and 2. `python marking_sense.py` counts them.
+- The large arrow that points at the viewer at Piazza Indipendenza is right: it belongs to the oncoming lane.

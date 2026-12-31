@@ -340,3 +340,36 @@ road. Runs on a finished level (swap_buildings, last), about 4 minutes a zone (2
 - A "ground" file and a band file with the same name overwrote each other: the ground pictures are called t_sterrata_base_*.
 - `TILE_WORKERS` is 1 unless set: without it the step takes three times as long.
 - mp_ballast (railway) uses t_road_gravel: the old pictures go only when no material names them.
+
+## Lugano in michi's five pictures: low walls, wear, tones (low_kerbs, stone_kerbs, street_ground, 2026-12-31)
+
+michi: "u see how wrong this looks?", then "migliora dappertutto proceduralmente". Pictures from the Godot game, places in ti_1_0.
+- **The kerb of the island at Piazza Indipendenza was a wall of the survey**: rough blocks with a saw-tooth top. A wall top of which at least
+  35 % of the outline has paving beside it and that stands less than 0.45 m over it is a kerb. `low_kerbs.find` finds them (5,534 in Lugano, 252 km of
+  outline), `stone_kerbs` takes them out of the walls and builds them in granite: 1.02 million triangles become 0.35 million.
+- The top of such a wall saws up and down by 5 to 20 cm. A running median flips from one side of the saw to the other; a plane fitted
+  without its outliers (`even`) gives the clean edge.
+- The gaps up to 0.9 m between a pavement and the wall behind it are closed (`fill`, 857 m2 in Lugano).
+  I first took the ground coming through the pavement for the cause of the grass there. Measured: 2 m2 of 410,000. Measure before naming a cause.
+- **The wear was the heaviest thing of the roads**: 11 of the 13 million marking triangles of ti_1_0 are road_wear and yard_wear. Now drawn from 240 m on.
+- Tones, linear: road 0.20, pavement 0.24, wall tops alike, all white in the sun. Now pavement 0.21, yards 0.165, granite 0.30; the carriageway is
+  darkened in the game (surfaces.gd, about 0.085). Two threads were about to darken the same road: agree on one place for a tone.
+- Slow: `own_street` went through the faces of all pavements once for every AI road (over 6 min in Lugano, now seconds, all roads in one call);
+  `faces_of` built its search tree again for every wall mesh. `find` over all of Lugano at once was killed at 13.7 GB while the slicer ran: by squares of 256 m it takes 3 GB.
+- **The car park under Piazza Castello** looked like an empty grey box from the square: its floor was one flat colour. It is asphalt now;
+  `rampe_lugano` changes it on a level that already has the car park.
+
+### The pavement in front of houses (michi's pin at Magliaso, "it's horrible", 2026-12-31)
+
+- One grey surface with wide soft smears, no structure, no edge at the house. The smears came from the clouds and patches that the game's shader lays
+  over all asphalt (detail.gdshaderinc; pavements have weak ones of their own now), and our first picture of the pavement had soft clouds as
+  well. The new one (`kerb_textures.walk`, 6 m a repeat) has grain, joints, sealed trenches, cracks and no clouds.
+- The joints lie square to the kerb: `turns` turns the picture by the nearest kerb in steps of 15 degrees. Where two steps meet the picture jumps, which on asphalt
+  looks like one joint more.
+- `walled`: an edge of the pavement with a house front or a wall within 0.3 m gets a strip 0.28 m wide with the dirt of the corner, on the
+  same picture as the kerb stones, so no draw call more. 39 km in Lugano. The pavement gives way for it (`inset`): nothing lies on top of something else.
+- Humps: beside a wall the survey's ground is partly the wall's. At (6274, 2041) the pavement went 0.3 m up and down over a width of 2 m. `pavements.humps`
+  keeps a pavement to the height of its own kerb with 3 % of fall, except beside a yard or path, on walkways of bridges and on streets of their own.
+  43,800 m2 in Lugano (of 410,000), 15,200 m2 in ti_0_0.
+- The step stopped on ti_0_0 with "Ring edge missing" (one needle in a wall top): `low_kerbs.union` tries other grids. Lugano had none: try a second zone.
+- The disk of the container was full after five copies of Lugano: `unzip` went on with truncated files. Look at `df` before a copy, delete own old ones first.

@@ -10,6 +10,7 @@ michi's picture of 2026-12-31 (ti_0_0, 2497,1554):
   asphalt laid in lanes with sealed seams (kerb_textures.yard), along the longest side of each yard. Shapes made by hand keep YARD."""
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -21,6 +22,7 @@ from scipy.spatial import cKDTree
 
 import bng
 import kerb_textures as kt
+import optimize_level
 from config import LEVEL_NAME
 from level_shapes import COLLISION, FaceIndex, LevelShapes, on_faces, pairs, plain, write_files
 
@@ -32,6 +34,8 @@ CLEAR = 0.003                    # m
 MOST = 0.045                     # m
 YARD, OWN = "mp_hard_asphalt", "mp_yard_asphalt"
 ROADS = "roads/surfaces"
+WEAR_SHAPE = re.compile(r"/(road|yard)_wear_[^/]*$")
+WEAR_M = 240.0                   # m from the middle of its shape. A sliced tile reaches 270 m; the games draw everything about twice as far as planned
 
 
 def lift_of(P, T, wear):
@@ -182,6 +186,31 @@ def yards(zi, L, out):
     return {"yards": len(way), "yards_m2": round(m2), "files": len(shapes)}
 
 
+def nearer(zi, L, out):
+    """The wear of roads and yards ends WEAR_M m away (planned, optimize_level.PIX_K; it was 450-600): 11 of the 13 million triangles that lie on
+    the streets of Lugano are wear, and from there on nobody tells it from the asphalt."""
+    import cdae
+    n = 0
+    for s in L.shapes:
+        if s.group != MARKS or not WEAR_SHAPE.search(s.file) or not s.file.endswith(".cdae"):
+            continue
+        d = cdae.decode(out.get(s.file) or zi.read(s.file))
+        k, size, data = d["details"]
+        det = np.frombuffer(data, "<f4").reshape(-1, 13).copy()
+        px = float(d["radius"]) * optimize_level.PIX_K / WEAR_M
+        low = det[:, 3] > 0
+        if not low.any() or det[low, 3].min() >= px:
+            continue
+        det[low, 3] = np.maximum(det[low, 3], px)
+        raw = np.frombuffer(data, "<i4").reshape(-1, 13).copy()
+        raw[:, 3] = det[:, 3].view("<i4")
+        d["details"] = (k, size, raw.tobytes())
+        d["smallestVisibleSize"] = float(det[low, 3].min())
+        out[s.file] = cdae.encode_raw(d)
+        n += 1
+    return n
+
+
 def street_ground_step(root, report=None):
     t0 = time.time()
     zi = bng.LevelFiles(root)
@@ -191,6 +220,7 @@ def street_ground_step(root, report=None):
         print("street_ground: the level has it already, nothing done", flush=True)      # paint at MOST would go up again
         return 0
     rep = {"paint": paint_up(zi, L, out), "yards": yards(zi, L, out)}
+    rep["wear_nearer"] = nearer(zi, L, out)
     if out:
         write_files(zi, out)
     rep["seconds"] = round(time.time() - t0)

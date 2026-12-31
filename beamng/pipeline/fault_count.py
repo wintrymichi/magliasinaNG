@@ -15,7 +15,7 @@ import json
 import sys
 import time
 
-COUNTERS = []           # module names, in the order of build_level.FINISH
+COUNTERS = ["marking_sense", "stone_kerbs"]           # module names, in the order of build_level.FINISH
 
 
 def count(root, modules=None):
