@@ -751,6 +751,7 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	for f in Surfaces.files(index.path(zone, "").trim_suffix("/")):
 		var mat: ShaderMaterial = res[files.find(f)]
 		mat.set_shader_parameter("surface", Surfaces.kind_of(f.get_file().get_basename()))
+		Surfaces.renew(mat, f.get_file().get_basename())
 		others.append(mat)
 	_told[zone] = others
 	var arr := Texture2DArray.new()

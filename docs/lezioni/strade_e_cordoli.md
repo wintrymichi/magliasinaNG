@@ -161,6 +161,25 @@ nothing changed for good) and the loading by the mod's modScript are still to be
 
 ## Pavements and kerbs (sidewalks)
 
+- Stone kerbs (`stone_kerbs.py`, 2026-12-31): michi found the pavements ugly. They wore the asphalt of the road (`mp_sidewalk`) and their
+  kerb was a flat grey band 12 cm high with a sharp edge, so from the car they could not be told from the road. The step puts a granite
+  stone along every edge at a road (top 15 cm, rounded edge, face with joints every metre that run on round the bends) and an asphalt of
+  its own, finer and darker, on the rest. Both pictures are ours (`kerb_textures.py`). It lays nothing on the road: the pavement
+  gives up the width, so area and height stay.
+- Cost, measured: Biasca (ti_1_5) 219,505 triangles before, 203,162 after near, 165,606 from 90 m on; Lugano (ti_1_0) 1,981,291
+  before, 1,990,133 and 1,634,183. The stones are paid for by the vertices left out on straight edges.
+- A narrow pavement cannot give 16 cm on both sides: vertices are squeezed only as far as no face flips (278 m in Biasca are narrower).
+- Rounding the ends of a run of stones opened a small gap to the lowered kerb: the end stones are square now.
+- First picture of the asphalt: grain too coarse and too much contrast, and as light as the road (mean 121 still was not enough, 104 is). Judge it in the game from the driver's
+  eye, not as a flat picture.
+- The game's relief of CONCRETE (air holes, cracks) looked wrong on the kerb close up: `mp_kerb_stone` has no kind in `surfaces.gd`.
+- A pack made from the new slice and the OLD base showed the stones and the pavement plain white: the slices hold no materials, the base
+  (`region_base.py`) gathers them and their pictures from the zones. After this step the base of `ticino_all.yml` must be made again too
+  (never `[no base]` alone) before BeamNG or the Godot export reads the zones.
+- Driven in the Godot game at one lowered kerb in Biasca (15 and 40 km/h, 20 and 50 degrees): the car climbs as before, the
+  jolt a little smaller (14 instead of 16 m/s2 at the worst).
+- Known and not touched by the step: pavements lying below their road or more than 0.3 m above it. In ti_1_5 (level coordinates)
+  6943,41045 (up to 0.86 m under), 8040,45040, 5800,40760, 6920,41600, 4560,41400, 7840,37360; about 100 m under and 110-220 m over.
 - v3.6 (2026-12-24, screenshot 5): a pavement between two roads at different heights was right on the side of its own road and
   climbed or fell 2-4 m to the other one (30-70 degrees, 4,900 m2 on the whole map). The first fix (every vertex to its nearest
   road) only moved the teeth: vertices at one place belong to two pieces, and between two roads the nearest one changes from
