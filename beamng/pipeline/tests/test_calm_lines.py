@@ -257,3 +257,8 @@ def test_two_walls_that_touch_get_one_top():
     front, back = straight(0, 3, 0), straight(0.4, 3.8, 0)
     (n, _, _), _ = two(front, back, {})
     assert n == 1 and not front.sunk.any() and not back.sunk.any() and np.allclose(back.new, 3) and np.allclose(front.new, 3)
+
+
+def test_a_wall_under_the_ground_is_not_the_one_that_stays():
+    (n, _, _), (front, back) = two(straight(0.2, 0, -1), straight(1.0, 0.9, -1), {}, lambda x, y: 0 * x + 0.3)
+    assert n == 0 and not front.sunk.any() and not back.sunk.any()

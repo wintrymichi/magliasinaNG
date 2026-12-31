@@ -291,6 +291,7 @@ ALONG = 0.8            # m along the wall: corners beside each other
 SIDES = 0.9            # m along the middle line that count for one place of a wall
 LEFT = 5.0             # m of a wall, or this share of it, may have no other one beside it, and it still goes
 SHARE = 0.15
+TURNS = 2
 TOUCH = 0.12           # m: walls that touch have no faces between them: neither goes, they get one top
 MORE = 0.3             # m the upper of two walls has to hold over the lower one, to stay
 RUN = 1.5, 1.0         # m: shorter breaks in a double (twice this) are closed, shorter doubles left alone
@@ -346,6 +347,7 @@ def double_job(S, i):
     own = np.concatenate([np.full(len(w[j].xy), j) for j in J])
     part = np.concatenate([w[j].part for j in J])
     z, foot, xy = (np.concatenate([getattr(w[j], k) for j in J]) for k in ("new", "foot", "xy"))
+    gone = np.concatenate([S["gone"][j] for j in J])
     me = np.flatnonzero(own == i)
     n = len(me)
     none = np.zeros((0, 7))
@@ -358,7 +360,7 @@ def double_job(S, i):
     gap = side - half[a] - half[q]
     same = (own[a] == own[q]) & (part[a] == part[q])
     ok = (np.abs(np.einsum("ij,ij->i", v, u[a])) < ALONG) & (np.abs(np.einsum("ij,ij->i", u[q], u[a])) > 0.85) & (gap < CLEAR) & \
-        ~same
+        ~same & ~gone[a] & ~gone[q]
     # a wall far under or over the other is not beside it
     ok &= (z[a] > foot[q] - 0.5) & (z[q] > foot[a] - 0.5)
     p, a, q, side, gap = p[ok], a[ok], q[ok], side[ok], gap[ok]
@@ -449,11 +451,23 @@ def lengths(q):
     return out
 
 
+def buried(q, ter):
+    """The corners of walls that are under the ground, as an earlier turn leaves them: no such wall is one of two side by side, and above all it is
+    not the one that stays."""
+    out, along = np.zeros(len(q.xy), bool), lengths(q) + 1e-6
+    under = q.top < ter.at(q.xy[:, 0], q.xy[:, 1]) + 0.05
+    for r in np.unique(q.part):
+        k = q.part == r
+        out[k] = np.average(under[k], weights=along[k]) > 0.85 or np.average((q.top - q.foot)[k], weights=along[k]) < 0.25
+    return out
+
+
 def doubles(L, near, w):
     """Where walls run side by side with no way and no terrace between them one is left. Changes w; the number of outlines that go, m of them, places."""
     if not w:
         return 0, 0.0, np.zeros((0, 2))
-    S = {"L": L, "near": near, "w": w, "m": [middles(q) for q in w], "b": [(q.xy.min(0), q.xy.max(0)) for q in w]}
+    S = {"L": L, "near": near, "w": w, "m": [middles(q) for q in w], "b": [(q.xy.min(0), q.xy.max(0)) for q in w],
+         "gone": [buried(q, near.ter) for q in w]}
     along = np.concatenate([lengths(q) for q in w])
     what_, stays_, level_, touch_, at_ = chosen(w, list(tilepool.imap(double_job, list(range(len(w))), S)), along)
     count, m, at = 0, 0.0, [np.zeros((0, 2))]
@@ -491,6 +505,8 @@ def doubles(L, near, w):
             q.level[k[on]] = np.minimum(level[j], q.new[k[on]])
             if np.average(touch[k], weights=along + 1e-6) > 0.2:  # the outer side touches nothing
                 new[k[on]] = q.level[k[on]]
+                if (q.top - new)[k].max() < SEEN:                # one top already
+                    continue
             else:
                 q.sunk[k[on]] = True
                 new[k[on]] = np.minimum(q.foot[k[on]], q.level[k[on]]) - 0.3
@@ -852,6 +868,7 @@ def scrap_shape_job(S, job):
 
 # ---------------------------------------------------------------- fins in the pavements
 FIN = 0.6              # m per m: a pavement is not so steep, unless it is a flight of steps
+FIN_SEEN = 0.2         # m: a steep face that rises less is no fin to look at: it is not counted
 FIN_RINGS = 7          # how far from the steep faces the heights may change (rings of corners)
 
 
@@ -884,7 +901,7 @@ def beside_road(L, P):
 
 def pavement_fins(L):
     """The corners of the pavements that leave their neighbours' height by a jump (the height of another road): (P (n, 3), new height, m2 of
-    fin faces before, after, the middles of those faces). They get the height between the good ones round them."""
+    fin faces before, after, the middles of those of them that are FIN_SEEN high). They get the height between the good ones round them."""
     import stone_kerbs as sk
     T = [t for s in L.shapes if s.group == "roads/sidewalks" for m, t in L.tris(s) if "kerb" not in m]
     none = np.zeros((0, 3)), np.zeros(0), 0.0, 0.0, np.zeros((0, 2))
@@ -902,6 +919,7 @@ def pavement_fins(L):
         return none
     n = len(P)
     mid = P[F[steep]].mean(1)
+    seen = mid[np.ptp(P[F[steep]][:, :, 2], axis=1) > FIN_SEEN, :2]
     near = np.flatnonzero(np.isfinite(cKDTree(mid[:, :2]).query(P[:, :2], distance_upper_bound=12)[0]))
     held = np.zeros(n, bool)
     held[near] = beside_road(L, P[near])
@@ -909,7 +927,7 @@ def pavement_fins(L):
     free[F[steep]] = True
     free &= ~held
     if not free.any():
-        return none
+        return *none[:4], seen
     i, j = np.r_[F[:, 0], F[:, 1], F[:, 2]], np.r_[F[:, 1], F[:, 2], F[:, 0]]
     i, j = np.r_[i, j], np.r_[j, i]
     A = coo_matrix((1 / np.maximum(np.linalg.norm(P[i, :2] - P[j, :2], axis=1), 0.1), (i, j)), shape=(n, n)).tocsr()
@@ -932,7 +950,7 @@ def pavement_fins(L):
         near[F[bad]] = 1
         free |= ((A @ near) > 0) & ~held
     ch = np.abs(Q[:, 2] - P[:, 2]) > 0.02
-    return P[ch], Q[ch, 2], float(a0[steep].sum()), float(a1[bad].sum()), P[F[steep]].mean(1)[:, :2]
+    return P[ch], Q[ch, 2], float(a0[steep].sum()), float(a1[bad].sum()), seen
 
 
 def fin_job(S, s):
@@ -1282,6 +1300,69 @@ def ground_of(L, ter, near, S, w, edges, box=None):
     return q, np.concatenate(P)
 
 
+def twins(L):
+    """The function that gives a shape and, when it has one, the shape for collisions beside it."""
+    twin = {s.file: s for s in L.others}
+
+    def with_twin(s):
+        c = twin.get(re.sub(r"(\.c?dae)$", r"_col\1", s.file))
+        return [s] if c is None else [s, c]
+    return with_twin
+
+
+def calm_pavements(zi, L, only=None):
+    """The fins of the pavements go; also stone_kerbs calls it, after pavements_step has put pavements down to their road."""
+    only = only or (lambda s: L.bounds(s) is not None)
+    P, new, before, after, at = pavement_fins(L)
+    rep = {"pavement_fins": cluster(at), "fin_m2": round(before, 1), "fin_m2_after": round(after, 1), "files": 0}
+    if len(P):
+        lo, hi = P[:, :2].min(0) - 1, P[:, :2].max(0) + 1
+        with_twin = twins(L)
+        jobs = [c for s in L.shapes if s.group in ("roads/sidewalks", "roads/surfaces") and plain_place(s) and only(s) and
+                (L.bounds(s)[0][:2] < hi).all() and (L.bounds(s)[1][:2] > lo).all() for c in with_twin(s)]
+        done = {n: d for n, d in tilepool.imap(fin_job, jobs, {"L": L, "P": P, "new": new, "tree": cKDTree(P[:, :2])}) if d is not None}
+        ls.write_files(zi, done)
+        rep["files"] = len(done)
+    return rep
+
+
+def calm_walls(zi, lv, L, ter, only, edges, box, said):
+    """One turn over the walls and the ground at them: measured, changed, written."""
+    with_twin = twins(L)
+    out = {}
+    near, S, w = measure_walls(L, ter, only)
+    n = [waves(q) for q in w]
+    rep = {"walls": sum(len(np.unique(q.ring)) for q in w), "wall_waves": sum(a for a, _ in n),
+           "wall_places": cluster(np.concatenate([q.xy[q.top - q.new > SEEN] for q in w] or [np.zeros((0, 2))]))}
+    n, m, at = doubles(L, near, w)
+    rep.update(double_walls=n, double_m=round(m), double_places=cluster(at))
+    said("walls")
+    q, P = ground_of(L, ter, near, S, w, edges, box)
+    rep["fronts_climbed"] = cluster(P)
+    jobs = [(c, i, False) for i, (s, v) in enumerate(zip(S, w)) if (v.top - v.new).max() > 0.01 for c in with_twin(s)]
+    if jobs:
+        alls = Wall(*(np.concatenate([getattr(v, k) for v in w]) for k in ("xy", "top", "foot", "new", "ring")), None)
+        alls.level = np.concatenate([v.level for v in w])
+        jobs += [(s, len(w), True) for s in L.shapes + L.others if s.group in ON_WALLS and plain_place(s) and only(s)]
+        w = w + [alls]
+    for name, data in tilepool.imap(shape_job, jobs, {"L": L, "w": w}):
+        if data is not None:
+            out[name] = data
+    ch = q != ter.q
+    rep["vertices"] = int(ch.sum())
+    if ch.any():
+        d = (ter.q[ch].astype(float) - q[ch]) * ter.maxh / 65535
+        rep["drop_m_min_p50_p90_max"] = [round(float(v), 2) for v in (d.min(), *np.percentile(d, (50, 90)), d.max())]
+        H0, H1 = (ter.z0 + a.astype(np.float64) * (ter.maxh / 65535) for a in (ter.q, q))
+        f, rep["forest_items"] = cg.forest_changes(zi, lv, ter, H0, H1)
+        out.update(f)
+        out[ter.name] = ter.file(q)
+    ls.write_files(zi, out)
+    rep["files"] = len(out)
+    said("ground")
+    return rep
+
+
 def calm_lines_step(root, report=None, level=None, box=None):
     """box (x0, y0, x1, y1): only the shapes and the ground there, for a trial."""
     t0 = time.time()
@@ -1293,22 +1374,10 @@ def calm_lines_step(root, report=None, level=None, box=None):
     def only(s):
         b = L.bounds(s)
         return b is not None and (box is None or (b[0][0] < box[2] and b[1][0] > box[0] and b[0][1] < box[3] and b[1][1] > box[1]))
-    out, rep = {}, {}
-    twin = {s.file: s for s in L.others}
-
-    def with_twin(s):
-        c = twin.get(re.sub(r"(\.c?dae)$", r"_col\1", s.file))
-        return [s] if c is None else [s, c]
+    rep = {}
+    with_twin = twins(L)
     # the pavements first: a file of the step is read again by the next part, so each part writes its own
-    P, new, before, after, at = pavement_fins(L)
-    rep.update(pavement_fins=cluster(at), fin_m2=round(before, 1), fin_m2_after=round(after, 1))
-    if len(P):
-        lo, hi = P[:, :2].min(0) - 1, P[:, :2].max(0) + 1
-        jobs = [c for s in L.shapes if s.group in ("roads/sidewalks", "roads/surfaces") and plain_place(s) and only(s) and
-                (L.bounds(s)[0][:2] < hi).all() and (L.bounds(s)[1][:2] > lo).all() for c in with_twin(s)]
-        done = {n: d for n, d in tilepool.imap(fin_job, jobs, {"L": L, "P": P, "new": new, "tree": cKDTree(P[:, :2])}) if d is not None}
-        ls.write_files(zi, done)
-        rep["files"] = len(done)
+    rep.update(calm_pavements(zi, L, only))
     said("pavements")
     Y = [s for s in L.shapes if s.group == "roads/surfaces" and plain_place(s) and only(s)]
     D = [d for d in tilepool.imap(scrap_job, Y, {"L": L}) if d is not None]
@@ -1344,37 +1413,15 @@ def calm_lines_step(root, report=None, level=None, box=None):
         rep["files"] = rep.get("files", 0) + len(done)
         jobs, seen = later, set()
     said("yards")
-    near, S, w = measure_walls(L, ter, only)
-    n = [waves(q) for q in w]
-    rep.update(walls=sum(len(np.unique(q.ring)) for q in w), wall_waves=sum(a for a, _ in n),
-               wall_places=cluster(np.concatenate([q.xy[q.top - q.new > SEEN] for q in w] or [np.zeros((0, 2))])))
-    n, m, at = doubles(L, near, w)
-    rep.update(double_walls=n, double_m=round(m), double_places=cluster(at))
-    said("walls")
-    edges = list(tilepool.imap(pavement_job, [s for s in L.shapes if s.group == "roads/sidewalks" and plain_place(s) and only(s)], {"L": L}))
-    q, P = ground_of(L, ter, near, S, w, [(k.a, k.b) for k in y] + edges, box)
-    rep["fronts_climbed"] = cluster(P)
-    said("ground")
-    jobs = [(c, i, False) for i, (s, v) in enumerate(zip(S, w)) if (v.top - v.new).max() > 0.01 for c in with_twin(s)]
-    if jobs:
-        alls = Wall(*(np.concatenate([getattr(v, k) for v in w]) for k in ("xy", "top", "foot", "new", "ring")), None)
-        alls.level = np.concatenate([v.level for v in w])
-        jobs += [(s, len(w), True) for s in L.shapes + L.others if s.group in ON_WALLS and plain_place(s) and only(s)]
-        w = w + [alls]
-    for name, data in tilepool.imap(shape_job, jobs, {"L": L, "w": w}):
-        if data is not None:
-            out[name] = data
-    ch = q != ter.q
-    rep["vertices"] = int(ch.sum())
-    if ch.any():
-        d = (ter.q[ch].astype(float) - q[ch]) * ter.maxh / 65535
-        rep["drop_m_min_p50_p90_max"] = [round(float(v), 2) for v in (d.min(), *np.percentile(d, (50, 90)), d.max())]
-        H0, H1 = (ter.z0 + a.astype(np.float64) * (ter.maxh / 65535) for a in (ter.q, q))
-        f, rep["forest_items"] = cg.forest_changes(zi, lv, ter, H0, H1)
-        out.update(f)
-        out[ter.name] = ter.file(q)
-    ls.write_files(zi, out)
-    rep["files"] = rep.get("files", 0) + len(out)
+    edges = [(k.a, k.b) for k in y] + list(tilepool.imap(pavement_job, [s for s in L.shapes if s.group == "roads/sidewalks" and plain_place(s) and only(s)], {"L": L}))
+    for turn in range(TURNS):                        # where one of three walls went, the next two are neighbours now
+        if turn:
+            zi, lv, L, ter = level_of(root, level)
+        got = calm_walls(zi, lv, L, ter, only, edges, box, said)
+        rep["files"] = rep.get("files", 0) + got.pop("files")
+        rep["walls" if not turn else "walls_again"] = got
+        if not got["double_walls"]:
+            break
     if report:
         with open(report, "w") as f:
             json.dump(rep, f, indent=1)

@@ -102,5 +102,10 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - What did not work: deciding corner by corner (torn ends and slivers, 6570, 2869); cutting a wall where the other one ends (gaps, 4530, 4915, and a torn
   end, 7892, 2306); making the foot of a wall deeper for a stub before it (smeared texture, 8366, 2083). Now one choice holds for a pair of walls, and a
   wall goes as a whole or not at all (at most 15 % of it, or 5 m, without a wall beside it).
+- One turn is not enough where three walls stand side by side: the wall that stayed for the first pair is itself one of the next pair, and a wall whose
+  neighbour went has a new calm line. `calm_lines` goes over the walls twice (`TURNS`). Biasca: 83 walls go in the first turn, 8 more in the second, and
+  the walls in waves are 790 before, 237 after the first.
+- The first trial of the second turn took the last wall too (Biasca 5702, 40442): a wall laid under the ground by the first turn still counted as "the one
+  that stays". `buried` leaves such walls out, on both sides of a pair. Better numbers alone (double walls 83, 17, 10) did not show it, a view did.
 - Walls that touch have no stone faces between them: with one of them gone the other is open to look through (4542, 1115). They both stay and get one top.
 - One wall can have two outlines (a ring): compare the connected pieces of the tops, not the outlines, or a wall is its own double.
