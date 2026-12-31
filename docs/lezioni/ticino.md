@@ -469,7 +469,7 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
   really did wrong was doubling the last segment of every crossing road (122 doubled segments, two parallel edges for
   the traffic). Roads are now cut exactly on the edge and the two cut ends welded into one point; every cut end left
   unwelded (58) lies on the region's outer border. Check a merge with graph_report AND a count of doubled segments.
-- Do not drop strada_cantonale from every zone: in ti_0_m1 and ti_0_0 the Street View route lies wholly in the zone's
+- Do not drop strada_cantonale from every zone: in ti_0_m1 and ti_0_0 the surveyed route lies wholly in the zone's
   terrain and is the ONLY AI road of the Magliaso-Pura cantonale (swissTLM3D lines along it covered 0-13 %: the route
   replaced them, ai_roads main_zone). region_net.stale_cantonale drops it only from a zone where it reaches beyond the
   zone's terrain (the zones built before the fix of ai_roads.build).
