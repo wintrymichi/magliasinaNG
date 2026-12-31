@@ -290,3 +290,23 @@
 - One start in Lugano opens pack files 24,302 times at 21,523 places. On a hard disk that is minutes of seeking, so
   `world/read_ahead.gd` reads the near packs in one go, with low priority, while there is RAM. It waits until the first
   thing is loaded: before that it does not know where the car is and read the wrong zone.
+
+### Trees and soft changes (31.12.2026)
+- **Instance uniforms have a hidden limit**: 4,096 nodes at the default `rendering/limits/global_shader_variables/buffer_size`. Beyond it
+  Godot prints "Too many instances using shader instance variables" and the node keeps the default value. With all the zones the far
+  view has more cells, and those over the limit drew the coarse ground through the asphalt. Five test zones do not show it.
+- **A change over between two versions of a thing needs no timer**: on the last ring of tiles both the real tile and the far cell
+  are in the scene, and both shaders take the same pattern of pixels (`shaders/fade.gdshaderinc`), one its complement. The distance is
+  the greater one of east and north, because tiles are loaded in a square. The far cell may leave out pixels only while the real tile
+  is there (`both`), or a late tile would be a hole.
+- **Never copy materials on the loading threads.** Copies made there with `get_shader_uniform_list()` stopped the loading for ever
+  in 8 of 10 runs of `jump_test` with 20 jumps, and never without them (4 of 4). An `instance uniform` does the same job and needs
+  no copy. Run `jump_test` several times at once after any change to what the workers do; one good run proves nothing.
+- The engine's `VISIBILITY_RANGE_FADE_SELF` draws solid things among the see-through ones: two levels of a vineyard then changed their
+  order from frame to frame. The change over is in `world.gdshaderinc`.
+- To find what jumps: `bench.tscn --still` keeps the camera and moves the world's focus along the road; any change is a jump.
+- The trees are lists refilled on a worker every 7 m, one per model, level and quarter round the camera. Lists for each tile gave
+  far more draws and could not be culled well.
+- `timeout` on Godot's console exe under Git Bash does end the game too, but a second Godot of somebody else on the same graphics card
+  spoils a measurement: look at `tasklist` before believing a slow stretch.
+- A card that shows a flat picture must stand behind the tree in the sun's shadow map: at the same place its own shadow cuts it in two.

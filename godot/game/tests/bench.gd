@@ -4,7 +4,7 @@ extends Node
 ##       --spawn=magliaso --record=<path.json> [--seconds=70] [--speed=16]
 ##   then the measure:      godot --path godot/game --disable-vsync res://tests/bench.tscn -- --packages=<f> --spawn=magliaso \
 ##       --road=<path.json> [--size=2560x1440] [--speed=16] [--mute=1]
-##   or pictures every some metres:  ... --road=<path.json> --every=0.5 --count=80 --from=100 --out=<folder> --tag=x
+##   or pictures (--still: only the world follows the drive, the camera does not) every some metres:  ... --road=<path.json> --every=0.5 --count=80 --from=100 --out=<folder> --tag=x
 ## The camera drives along the recorded road at a fixed speed whatever the frame rate, the car stands still at the start.
 
 var road: Array = []           # [tile x, tile y, x, y, z] every half metre
@@ -132,7 +132,10 @@ func _scene(r: Array) -> Vector3:
 func _pictures(g: Game, cam: Camera3D) -> void:
 	var from := float(Game.option("from", "0"))
 	for i in int(Game.option("count", "10")):
-		_put(g, cam, from + i * float(Game.option("every")))
+		if i == 0 or not "--still" in OS.get_cmdline_user_args():
+			_put(g, cam, from + i * float(Game.option("every")))
+		else:                            # the world follows the drive, the camera does not: every change in the picture is a jump
+			g.world.focus = _point(from + i * float(Game.option("every")))
 		if float(Game.option("every")) > 5.0:
 			await g.world.load_now(1e9)
 		for f in 3:

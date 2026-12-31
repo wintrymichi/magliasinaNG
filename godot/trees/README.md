@@ -1,0 +1,36 @@
+# The trees of Ticino
+
+27 models of 8 species, made by scripts; no model of anyone else is used. The leaves and barks are CC0 photographs (`../CREDITS.md`).
+
+| Step | Script | Result |
+|---|---|---|
+| 1 | `blender --background --python make_twigs.py -- <textures> <twigs>` | leafy branches modelled from single leaves, rendered from above: colour, normals, transparency |
+| 2 | `python make_trees.py -- <trees> [variant ...]` | `<name>.tree`: bark tubes, coarse tubes and leafy cards (JSON header, then plain arrays: position, normal, tangent, uv, colour, anchor and rank, index) |
+| 3 | `python make_bark.py <textures> <twigs> godot/game` | bark and leaf pictures of the game |
+| 4 | `godot --path godot/game res://tools/build_trees.tscn -- --from=<trees> --pictures=<raw>` | `trees/mesh/<name>_<level>.res`, `trees/library.json`, and pictures of every tree from 8 sides and 3 heights |
+| 5 | `python make_far.py <raw> godot/game` | the flat pictures for far away |
+
+After a change of `make_trees.py` run 2, 4, 5 and `godot --headless --import`. `<textures>` holds the unpacked downloads named in `../CREDITS.md`.
+
+**Levels of detail.** Every leafy card has a rank. With the distance the shader shrinks the cards of high rank into their twig and makes the
+others bigger, a few at a time, so no step is seen; a coarser mesh holds only the ranks that are still drawn where it begins (42 m,
+75 m). From 112 to 140 m the flat picture takes over. For another engine: take the cards with rank below 0.67, 0.37 and 0.25 and make
+them `rank ** -0.4` times bigger.
+
+## Which model stands for which tree of the map
+
+Where a tree stands and how tall it is comes from the map; `TreeLibrary.species_for()` chooses the species, always the same for the same spot. In
+woods 70 % of the neighbours within 70 m are of one kind, and the slender variants `_f` and `_g` are used.
+
+| Tree of the map | Below 750 to 950 m | Higher up |
+|---|---|---|
+| `tree_oak_*` | chestnut 50 %, oak 35 %, robinia 15 % | beech 60 %, birch 20 %, chestnut 20 % |
+| `tree_beech_*` | chestnut 45 %, robinia 15 %, beech 40 % | beech 88 %, birch 12 % |
+| `tree_aspen_*` | robinia 35 %, birch 65 % | birch |
+| `tree_douglasfir_*` | spruce, few larches | larch up to 80 % at 1,800 m, else spruce |
+| `holm_oak` | oak | oak |
+| palms | palm (Trachycarpus) | palm |
+| any small broadleaf outside the woods, below 340 m | 7 % palms | |
+| any broadleaf above 1,500 m | | larch and birch |
+
+Bushes, hedges and cypresses are still the packages' own.
