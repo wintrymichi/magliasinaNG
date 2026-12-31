@@ -48,6 +48,7 @@ func _init(w: TicinoWorld, c: Car, s: NearSolids) -> void:
 
 
 func _ready() -> void:
+	world.levels.came.connect(_came)
 	process_physics_priority = -5            # before the car's step, and before sounds and vibration look at its blows
 	rubble = Rubble.new(car)
 	add_child(rubble)
@@ -171,15 +172,9 @@ func _see(n: Node3D, tile: Vector2i) -> void:
 	var list: Array[MeshCut.Holder] = []
 	for c in n.get_children():
 		if c is MeshInstance3D:
-			if c.visibility_range_begin > 0.0 or c.mesh is not ArrayMesh or not c.basis.is_equal_approx(Basis.IDENTITY):
-				continue
-			var props: bool = c.is_in_group("g_props")
-			if not (props or c.is_in_group("g_buildings") or c.is_in_group("g_walls") or c.is_in_group("g_house_looks")):
-				continue
-			var h := MeshCut.Holder.new()
-			h.node = c
-			h.split = props
-			list.append(h)
+			var h := _holder(c)
+			if h:
+				list.append(h)
 		elif c is StaticBody3D and c.has_meta("ground"):
 			var h := MeshCut.Holder.new()
 			h.node = c.get_child(0)
@@ -189,6 +184,32 @@ func _see(n: Node3D, tile: Vector2i) -> void:
 	n.set_meta("break_tile", tile)
 	# holes made before the tile was let go
 	for h in list:
+		_again(h)
+
+
+## Something that can break, null for anything else.
+func _holder(c: MeshInstance3D) -> MeshCut.Holder:
+	if c.mesh is not ArrayMesh or not c.basis.is_equal_approx(Basis.IDENTITY):
+		return null
+	if c.visibility_range_begin > 0.0 or c.mesh.resource_path != "" and not c.mesh.resource_path.ends_with("_0.res"):
+		return null                          # a coarser level, also when it stands in for the finest (Levels)
+	var props: bool = c.is_in_group("g_props")
+	if not (props or c.is_in_group("g_buildings") or c.is_in_group("g_walls") or c.is_in_group("g_house_looks")):
+		return null
+	var h := MeshCut.Holder.new()
+	h.node = c
+	h.split = props
+	return h
+
+
+## The finest level of something came after its tile (Levels).
+func _came(tile: Node3D, c: MeshInstance3D) -> void:
+	if not _holders.has(tile) or _holders[tile].any(func(h: MeshCut.Holder) -> bool: return is_same(h.node, c)):
+		return
+	var h := _holder(c)
+	if h:
+		_holders[tile].append(h)
+		_rest = false
 		_again(h)
 
 

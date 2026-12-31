@@ -214,7 +214,7 @@ func _look_water(ear: Vector3) -> void:
 			continue
 		if not tile.has_meta("water"):
 			tile.set_meta("water", tile.get_children().filter(func(c: Node) -> bool:
-				return c is MeshInstance3D and c.visibility_range_begin == 0.0 and ".water" in c.mesh.resource_path))
+				return c is MeshInstance3D and c.mesh and c.visibility_range_begin == 0.0 and ".water" in c.mesh.resource_path))
 		for c: Variant in tile.get_meta("water"):
 			if not is_instance_valid(c):
 				continue

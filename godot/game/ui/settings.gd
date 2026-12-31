@@ -9,10 +9,16 @@ const OPTIONS := {
 	"vsync": ["Sincronia verticale", ["No", "Sì"], 1],
 	"fps": ["Limite di fotogrammi", ["Nessuno", "30", "60", "120", "144"], 0],
 	"intro": ["Video all'avvio", ["No", "Sì"], 1],
+	"driver": ["Grafica con (dal prossimo avvio)", ["Automatico", "Vulkan", "Direct3D 12"], 0],
 }
+## The way to the graphics card, chosen by Godot before any script runs: it reads this file first (project_settings_override).
+const DRIVER_FILE := "user://driver.cfg"
+const DRIVERS := ["", "vulkan", "d3d12"]
 const FPS := [0, 30, 60, 120, 144]
 const CALM_FPS := 120
+const SETTLE := 60                       # pictures after a change of the window, before the vertical sync goes off
 var _calm := true
+var _changes := 0
 
 var last_place := ""
 var _cfg := ConfigFile.new()
@@ -72,12 +78,50 @@ func remember_car(car_name: String, paint: Color) -> void:
 func _apply(key: String) -> void:
 	var v := get_option(key)
 	match key:
-		"window":
-			get_window().mode = Window.MODE_FULLSCREEN if v == 1 else Window.MODE_WINDOWED
-		"vsync":
-			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if v == 1 else DisplayServer.VSYNC_DISABLED)
+		"window", "vsync":
+			_show_window()
 		"fps":
 			calm(_calm)
+		"driver":
+			_write_driver(DRIVERS[v])
+
+
+## Full screen and vertical sync together. Changing to full screen while pictures are sent off without vertical sync can stop NVIDIA's
+## driver for ever, some seconds later (docs/lezioni/godot.md): so the change is made with the sync on, and it goes off afterwards.
+## "No" is mailbox on such a card: neither a limit nor torn pictures. For tests: --present=immediate (as Godot's "disabled") or --present=hasty
+## (that, and at once).
+func _show_window() -> void:
+	_changes += 1
+	var mine := _changes
+	var w := get_window()
+	var mode := Window.MODE_FULLSCREEN if get_option("window") == 1 else Window.MODE_WINDOWED
+	var how := Game.option("present")
+	var nvidia := "NVIDIA" in RenderingServer.get_video_adapter_vendor()      # others may not have mailbox, and would stay with the sync on
+	var off := DisplayServer.VSYNC_DISABLED if how in ["immediate", "hasty"] or not nvidia and how != "mailbox" else DisplayServer.VSYNC_MAILBOX
+	if w.mode != mode and how != "hasty":
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+		for i in 3 if Engine.get_process_frames() > 0 else 0:       # the game starts with the sync on
+			await get_tree().process_frame
+		if mine != _changes:
+			return
+		w.mode = mode
+		for i in SETTLE:
+			await get_tree().process_frame
+		if mine != _changes:
+			return
+	w.mode = mode
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if get_option("vsync") == 1 else off)
+
+
+## "" removes the file: the game's own choice for Windows, whatever it is in that version.
+func _write_driver(driver: String) -> void:
+	if driver == "":
+		if FileAccess.file_exists(DRIVER_FILE):
+			DirAccess.remove_absolute(DRIVER_FILE)
+		return
+	var f := ConfigFile.new()
+	f.set_value("rendering", "rendering_device/driver.windows", driver)
+	f.save(DRIVER_FILE)
 
 
 ## In the menu and while loading, where next to nothing is drawn, frames of a fraction of a millisecond do no good: the audio

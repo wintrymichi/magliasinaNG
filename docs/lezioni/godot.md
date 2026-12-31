@@ -460,3 +460,44 @@
 - `destruction_test --what=rail --spawn=spawn_mezzovico` at 60 km/h is on the edge: the beam bends in 8 pieces and holds, or parts, from one run to
   the next, also with the code of build eight. A "FAILED" there with "rails bent 8" is no fault of the game.
 - `git checkout <old> -- <folder>` to compare with old code throws away what is not committed there: commit first.
+
+## Full screen without vertical sync can stop the driver (after build nine)
+- On the main PC 11 of 80 starts stopped for good at the start of the drive when a probe had switched to full screen in the running game with the sync
+  off, 0 of 40 as a player gets it (full screen from the settings, sync on). OBS's layer made no difference. Two people report the like in
+  NVIDIA's forum (topics 69163, 2019, and 354574): waits for a fence that never end around a change of the window on Windows, almost at once
+  with IMMEDIATE, next to never with FIFO. Godot's "disabled" is IMMEDIATE. Likely the same thing, not proved.
+- `Settings._show_window()` therefore changes the window with the sync on, waits 60 pictures, and then takes mailbox for "No" on NVIDIA
+  cards. `--present=immediate` and `--present=hasty` (as before) are there to compare. Tests must go through `Settings.set_option()`:
+  setting `get_window().mode` and the sync themselves brings the old way back.
+- One frame of 150 ms after the fourth jump on the PC cannot be repeated headless. `--slow=40` (`world/slow_frames.gd`) names in the log what every
+  frame over 40 ms was busy with: scripts, physics, drawing, new pipelines, memory of the card.
+- With the origin 1.2 km away the dashboard moves 0.15 mm a frame, seen as up to 0.7 pixel. In the view from the seat the origin now moves
+  at 830 m, so that no number passes 1,024 m, where the steps of a float double.
+
+## The log was empty after a stop (31.12.2026)
+
+- Godot's release build writes godot.log late: after the game was closed by force the file held nothing. `application/run/flush_stdout_on_print=true`
+  writes every line at once, and `world/black_box.gd` notes settings, place, speed and card memory, and says from its own thread when the pictures stand still.
+- Godot's own validation (`--gpu-validation`, apt package `vulkan-validationlayers`) reported nothing in a small run at Magliaso (loading, driving, a crash)
+  and on 7 km of the A2 with the software renderer. The run at Magliaso ended after the crash stage: night, window change and jump are not checked.
+- `--loaders=<n>` limits the pieces read and sent to the card side by side (0: as before). It is only for comparing on the PC: with 1 or 2, loading takes far longer.
+- The same with synchronization validation (`VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT`), 2 km: one kind of message, once a
+  frame, SYNC-HAZARD-WRITE-AFTER-WRITE between two vkCmdCopyBuffer of the same frame. Switching the game's parts off one by one: it goes away with the
+  HUD's CanvasLayer. So it is 2D drawing, in every frame from the start, and not the loading; two copies out of order can spoil a picture, but are no
+  explanation for a card that waits idle. A bare Godot scene without 2D has none. The software renderer has no NVIDIA driver and other timing: this clears the calls, not a race.
+
+## Direct3D 12 instead of Vulkan (31.12.2026)
+
+- First series on the PC (build nine, full screen switched on after the start, V-Sync off): no stop in 40 starts. Vulkan stopped 11 times in 80, but that was build eight.
+- `--rendering-driver d3d12` goes before the `--`. The exported Windows game made in the cloud has the driver; the Linux editor has not, so it cannot be tried here.
+- Godot's shader baker (`shader_baker/enabled` in the export preset) in the Linux editor holds only the Vulkan part: with `driver.windows="d3d12"` the export
+  passes without a word and bakes nothing. Shaders for d3d12 have to be baked by the Windows editor running with d3d12.
+- First measures: the first start takes 25 s instead of about 11, and there are more long frames while driving. Cause not yet known: `--slow=25` names them.
+- Second series: Vulkan with build nine lost the card 7 times in 47 (also with the RivaTuner and OBS layers off), always after the 50 m mark of the same road and
+  with nothing being loaded. Direct3D 12: 0 in 40.
+- On that road Godot built about 30 pipelines between 37 and 58 m: the first tree of the near kind, and things that came into view for the first time. ShaderWarmup and the
+  loading of a mesh do not cover them: Godot builds the special variant of a program when a thing of that kind is first drawn in the real picture. `DrawAhead.world()` now draws a
+  sample of each kind behind the loading page (`--cold=1` leaves it out): 0 pipelines in the first 70 m. That they caused the loss of the card is likely, not proven.
+- Count pipelines with `Performance.PIPELINE_COMPILATIONS_*`, also `_SPECIALIZATION`: the slow frames log had left that one out.
+- Direct3D 12 aligns every buffer to 64 KB, and Godot makes one per vertex, attribute and index part of each surface: at Lugano 168,000 buffers, 2.4 GB of data that would
+  take 11.3 GB (calculated from the meshes, the PC must confirm). Many small meshes are dear there, on Vulkan they are not.

@@ -28,7 +28,7 @@ static var detail := 1.0
 ## Sets the distances of anything of a tile that has detail levels. `n` keeps the packaged ones as meta.
 static func apply(n: GeometryInstance3D) -> void:
 	var own: Vector2 = n.get_meta("span", Vector2(n.visibility_range_begin, n.visibility_range_end))
-	if own == Vector2.ZERO:
+	if own == Vector2.ZERO and not n.has_meta("span"):      # with "span": the last level, standing in for all the finer ones
 		return
 	n.set_meta("span", own)
 	var k := detail
@@ -44,7 +44,9 @@ static func apply(n: GeometryInstance3D) -> void:
 		# Whole meshes: the shader needs the point from which the engine measures. Not the engine's own fade: it draws solid
 		# things among the see-through ones, whose order then jumps from frame to frame.
 		if own_shaders(n):
-			var m := (n as MeshInstance3D).mesh.get_aabb().get_center()
+			if not n.has_meta("mid"):
+				n.set_meta("mid", (n as MeshInstance3D).mesh.get_aabb().get_center())
+			var m: Vector3 = n.get_meta("mid")
 			n.set_instance_shader_parameter("whole", Vector4(m.x, m.y, m.z, 1.0))
 			n.set_instance_shader_parameter("whole_span", own)
 	var soft := SOFT if (c and c.lod.z <= 0.0) or (c == null and own_shaders(n)) else 0.0          # the same in world.gdshaderinc
@@ -55,10 +57,17 @@ static func apply(n: GeometryInstance3D) -> void:
 ## True if every surface has one of the world's shaders, which can change over softly.
 static func own_shaders(n: GeometryInstance3D) -> bool:
 	var mi := n as MeshInstance3D
+	if mi and mi.has_meta("soft"):
+		return mi.get_meta("soft")               # its mesh may be away (Levels)
 	if mi == null or mi.mesh == null:
 		return false
-	for i in mi.mesh.get_surface_count():
-		var a := mi.mesh.surface_get_material(i) as ShaderMaterial
+	mi.set_meta("soft", _own(mi.mesh))
+	return mi.get_meta("soft")
+
+
+static func _own(mesh: Mesh) -> bool:
+	for i in mesh.get_surface_count():
+		var a := mesh.surface_get_material(i) as ShaderMaterial
 		if a == null or not "/world_" in a.shader.resource_path:
 			return false
 	return true

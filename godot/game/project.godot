@@ -12,7 +12,9 @@ config_version=5
 
 config/name="Ticino Drive"
 config/version="0.1.0"
+config/project_settings_override="user://driver.cfg"
 run/main_scene="res://scenes/main.tscn"
+run/flush_stdout_on_print=true
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://ui/brand/icon.png"
 config/windows_native_icon="res://ui/brand/icon.ico"
@@ -97,6 +99,9 @@ wave_clock={
 }
 
 [rendering]
+
+; Vulkan lost the card on an RTX 4070 (docs/lezioni/godot.md); the menu can change it
+rendering_device/driver.windows="d3d12"
 
 ; every cell of the far view has shader numbers of its own; with all the zones there are more than the 4,096 of the default
 ; size, and those over it drew the coarse ground through the asphalt. Things of the tiles have some too: 34,000 nodes at most, room for 65,536

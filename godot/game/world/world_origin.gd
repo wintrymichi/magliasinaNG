@@ -13,6 +13,7 @@ const TILE_M := 384.0
 ## every node of the scene (30,000) gets a new place in the same frame: so seldom while driving, but always before 2,048 m,
 ## up to where a position is exact to 0.12 mm, and earlier when the car stands, where nobody sees the long frame.
 const SHIFT_M := 1800.0
+const SHIFT_INSIDE_M := 830.0            # seen from the seat, half a millimetre is a pixel: below 1,024 m it is half of that
 const SHIFT_STANDING_M := 576.0          # more than half a tile plus a margin, so as not to go back and forth along an edge
 
 var tile := Vector2i.ZERO
@@ -40,8 +41,8 @@ func reset(t: Vector2i) -> void:
 
 
 ## Call once per physics step, before anything uses positions, with the car's position. True if the origin moved.
-func follow(p: Vector3, stands := false) -> bool:
-	var far := SHIFT_STANDING_M if stands else SHIFT_M
+func follow(p: Vector3, stands := false, inside := false) -> bool:
+	var far := SHIFT_STANDING_M if stands else (SHIFT_INSIDE_M if inside else SHIFT_M)
 	if pinned or absf(p.x - TILE_M / 2) < far and absf(p.z + TILE_M / 2) < far:
 		return false
 	var t := tile_at(p)
