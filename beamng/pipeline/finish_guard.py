@@ -216,6 +216,7 @@ STEPS = {
     "case_auto": step(False, after=["luoghi", "lugano", "lugano_riva", "ascona", "lugano_tre", "ospedale_civico", "pensilina", "piazza_dante", "via_nassa", "licei_lugano", "lugano_casino", "gottardo", "ambri", "giornico", "mogno", "foroglio", "brissago", "gurin", "corippo", "sonogno", "generoso", "foppa", "airolo", "biasca", "faido", "rivera", "bellinzona_centro", "chiasso", "locarno_centro", "morcote", "gandria", "mendrisio_centro", "madonna_sasso", "stazioni_ticino", "cadenazzo", "melide", "aeroporto", "lugano_sud", "mcd_locarno", "muralto", "via_zurigo", "cpt_locarno", "mendrisio", "liceo_mendrisio", "icec", "trevano", "cinestar", "aree_a2", "serfontana", "riva", "manno"]),
     "catene": step(False),
     "cartelloni": step(True),
+    "poster_names": step(True),
     "benzinai_auto": step(False),
     "vanilla_plants": step(False),
     "vanilla_palms": step(False),

@@ -270,3 +270,11 @@ Third reading (2026-12-30), after a look at 139 places of the second one with th
 Known gaps: bicycle signs, words outside of the list, some chevrons and very worn bars, the kerb-side end of guide lines at junctions.
 - Four zones of the north (ti_m1_6, ti_m2_5, ti_m3_2, ti_m3_8) had no yellow line before `lines_orto`, so no material `mp_road_paint_yellow` either: level_check
   stopped their swap (2026-12-31). The step now writes the material beside the white one. A step that lays a material must see to it that the level has it.
+
+## Invented brands on the billboards (step poster_names, 2026-12-31)
+
+- The parodies of the chains (LIDAL, RAIFFBEISEN ...) keep the colours and a mark like the real one: in a driving view they read as the real
+  brand. New names must share neither name, colours nor mark; the test compares them with the real names.
+- Posters keep their number and order (29): the boards of finished levels point to the cells of the picture.
+- In a finished zone the picture and its material carry a hash (zone_names.py), and the region takes a name once for all zones. A picture changed
+  under its old name would show the old one, or the new one, by chance: the step gives picture, material and shapes a new name.

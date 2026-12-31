@@ -12,8 +12,7 @@ out of a side road. Where the first place is not free it slides along or away fr
 What: the Swiss roadside "F12" board (268.5 x 128 cm poster, the common format of the APG|SGA type boards seen on
 the photos of the Malcantone, and the LA SELVAGGINA board of pura_cantonale): a grey aluminium frame 6 cm proud, two
 grey posts, the poster from 1.0 m over the ground, a plain grey back. Two boards side by side where Mapillary saw a
-group (points within PAIR m). The posters are parody ads of the chains of shopfronts.BRANDS (the same names as the
-hand-made shops: MIGRUS, DINNER, Coup, LIDAL ...) with generic Italian slogans: no made-up local business.
+group (points within PAIR m). The posters are ads of invented brands (ADS) with generic Italian slogans.
 
 Pieces go in MissionGroup/props/cartelloni (one shape per 512 m tile). On a level that has the boards already (a
 released one too, with .cdae shapes and streamed tiles) the step reads them from their shapes, leaves those that stand
@@ -21,7 +20,7 @@ well, moves the others to the nearest free place or takes them away: a second ru
     python cartelloni.py <level root> [report.json]
     python cartelloni.py --check <level root> [report.json]     the boards that stand badly, and why; writes nothing
 """
-import json, math, os, re, sys, tempfile, time, uuid
+import io, json, math, os, re, sys, tempfile, time, uuid
 import numpy as np
 import shapely
 from scipy.spatial import cKDTree
@@ -76,38 +75,96 @@ FRAME_COL = (150, 152, 154)
 POST_COL = (120, 122, 124)
 BACK_COL = (110, 112, 114)
 
-# (brand, real name for shopfronts' regex, slogans): the poster says the parody name and one slogan
+# (key, name, field, letters, accent, logo, slogans): invented brands. No name, colours or mark near those of a real chain (the
+# parodies of up to v3.8 kept all three); the order and number of the posters stay, the boards of a finished level point to their cells
 ADS = [
-    ("migros", "Migros", ["Prezzi bassi ogni giorno", "Frutta e verdura della regione", "Natale a buon prezzo"]),
-    ("coop", "Coop", ["Per me e per te", "Offerte della settimana", "-30% sulla carne"]),
-    ("denner", "Denner", ["Il discount svizzero", "Vino a prezzi bassi", "Questa settimana -40%"]),
-    ("lidl", "Lidl", ["Più qualità, meno prezzo", "Nuovo ogni giovedì"]),
-    ("aldi", "Aldi", ["Sempre conveniente", "Prodotti svizzeri, prezzi ALDA"]),
-    ("volg", "Volg", ["Fresco e vicino", "Il negozio del paese"]),
-    ("manor", "Manor", ["Saldi fino al -50%", "Moda per tutta la famiglia"]),
-    ("jumbo", "Jumbo", ["Fai da te e giardino", "Tutto per la casa"]),
-    ("mediamarkt", "MediaMarkt", ["Tecnologia ai prezzi più bassi", "Super offerte TV"]),
-    ("raiffeisen", "Raiffeisen", ["La banca della regione", "Il tuo mutuo casa"]),
-    ("postfinance", "PostFinance", ["Il conto per tutti", "Paga con l'app"]),
-    ("salt", "Salt", ["Internet illimitato", "5G in tutto il Ticino"]),
-    ("decathlon", "Decathlon", ["Sport per tutti", "Pronti per la neve"]),
+    ("spesalago", "Spesalago", (22, 98, 112), (255, 255, 255), (250, 208, 120), "waves",
+     ["Prezzi chiari ogni giorno", "Frutta e verdura della regione", "Natale a buon prezzo"]),
+    ("valmerlo", "Valmerlo", (92, 58, 120), (255, 255, 255), (244, 190, 215), "bird",
+     ["La spesa sotto casa", "Le offerte della settimana", "-30% sulla polenta"]),
+    ("botteghin", "Botteghìn", (120, 72, 40), (255, 244, 222), (238, 178, 92), "barrel",
+     ["Il vino del territorio", "Bottiglie a prezzi piccoli", "Questa settimana -40%"]),
+    ("cestamatta", "Cestamatta", (236, 232, 214), (60, 82, 46), (150, 176, 84), "basket",
+     ["Tanto dentro, poco fuori", "Novità ogni martedì"]),
+    ("mezzaluna", "La Mezzaluna", (38, 62, 58), (240, 226, 180), (208, 170, 92), "moon",
+     ["Conviene anche di sera", "Prodotti nostrani, prezzi gentili"]),
+    ("tredicicase", "Tredici Case", (214, 226, 232), (46, 74, 98), (196, 112, 82), "house",
+     ["Fresco e vicino", "Il negozio del paese"]),
+    ("sciarpetta", "Sciarpetta", (64, 34, 58), (250, 226, 232), (226, 140, 160), "stripes",
+     ["Saldi fino al -50%", "Moda per tutta la famiglia"]),
+    ("martelmatto", "Martelmatto", (56, 62, 70), (255, 255, 255), (126, 206, 190), "hammer",
+     ["Fai da te e giardino", "Tutto per la casa"]),
+    ("spinotto", "Lo Spinotto", (28, 36, 74), (214, 240, 160), (150, 220, 90), "plug",
+     ["Tecnologia senza misteri", "Super offerte TV"]),
+    ("marmottina", "Banca Marmottina", (84, 104, 74), (255, 255, 255), (228, 214, 160), "mountain",
+     ["La banca che non dorme (quasi)", "Il tuo mutuo casa"]),
+    ("contolino", "Contolino", (226, 214, 238), (76, 48, 116), (150, 112, 196), "coins",
+     ["Il conto per tutti", "Paga con l'app"]),
+    ("marmottel", "Marmottel", (16, 84, 92), (255, 255, 255), (250, 150, 110), "signal",
+     ["Internet fino in cima", "5G in tutto il Ticino"]),
+    ("passolungo", "Passolungo", (196, 92, 58), (255, 250, 240), (60, 44, 40), "mountain",
+     ["Sport per tutti", "Pronti per la neve"]),
 ]
+NO_PRICE = {"marmottina", "contolino", "marmottel"}
 
 
-NO_PRICE = {"raiffeisen", "postfinance", "salt"}
-# no IKEA, Toyota or McDonald's: their logos drawn by shopfronts.icon still read as the real marks on a big poster
+class Ad:
+    def __init__(self, key, title, field, letters, accent, logo):
+        self.brand, self.title, self.colours, self.logo = key, title, (field, letters, accent), logo
 
 
 def posters():
     """[(PIL image CELL, brand)] of every poster."""
     out = []
-    for i, (brand, real, slogans) in enumerate(ADS):
-        p = sf.Place(f"poster_{brand}", 0.0, 0.0, "supermarket", {"name": real, "brand": real})
-        if p.brand is None:
-            continue
-        for j, s in enumerate(slogans):
-            out.append((poster(p, s, i * 7 + j), brand))
+    for i, (key, title, field, letters, accent, logo, slogans) in enumerate(ADS):
+        p = Ad(key, title, field, letters, accent, logo)
+        out += [(poster(p, s, i * 7 + j), key) for j, s in enumerate(slogans)]
     return out[:32]
+
+
+def mark(sk, name, box, c, bg):
+    """The small mark beside the name: plain shapes, one for each kind of shop."""
+    x0, y0, x1, y1 = box
+    s = x1 - x0
+    U = lambda u, v: (x0 + u * s, y0 + v * (y1 - y0))
+    E = lambda u, v, r, col: sk.ellipse(*U(u - r, v - r), *U(u + r, v + r), fill=col)
+    if name == "waves":
+        for v in (0.25, 0.5, 0.75):
+            for u in (0.17, 0.5, 0.83):
+                sk.arc((*U(u - 0.17, v - 0.14), *U(u + 0.17, v + 0.14)), 180 if u != 0.5 else 0, 360 if u != 0.5 else 180, c, s * 0.08)
+    elif name == "bird":
+        E(0.45, 0.55, 0.3, c); E(0.72, 0.3, 0.17, c); E(0.76, 0.27, 0.035, bg)
+        sk.poly([U(0.86, 0.24), U(1.0, 0.32), U(0.86, 0.38)], c); sk.poly([U(0.25, 0.45), U(0.0, 0.85), U(0.35, 0.8)], c)
+    elif name == "barrel":
+        E(0.5, 0.5, 0.42, c); E(0.5, 0.5, 0.33, bg); E(0.5, 0.5, 0.1, c)
+    elif name == "basket":
+        sk.arc((*U(0.2, 0.05), *U(0.8, 0.85)), 180, 360, c, s * 0.08)
+        sk.poly([U(0.05, 0.45), U(0.95, 0.45), U(0.8, 0.95), U(0.2, 0.95)], c)
+    elif name == "moon":
+        E(0.5, 0.5, 0.45, c); E(0.68, 0.4, 0.36, bg)
+    elif name == "house":
+        for u, h in ((0.0, 0.45), (0.35, 0.2), (0.7, 0.55)):
+            sk.poly([U(u, 0.95), U(u, h), U(u + 0.15, h - 0.15), U(u + 0.3, h), U(u + 0.3, 0.95)], c)
+    elif name == "stripes":
+        for q in range(4):
+            sk.poly([U(0.05 + q * 0.24, 0.05), U(0.19 + q * 0.24, 0.05), U(0.19 + q * 0.24, 0.95), U(0.05 + q * 0.24, 0.8)], c)
+    elif name == "hammer":
+        sk.poly([U(0.42, 0.3), U(0.58, 0.3), U(0.58, 0.98), U(0.42, 0.98)], c)
+        sk.poly([U(0.1, 0.08), U(0.8, 0.08), U(0.95, 0.24), U(0.8, 0.36), U(0.1, 0.36)], c)
+    elif name == "plug":
+        for u in (0.3, 0.58):
+            sk.poly([U(u, 0.02), U(u + 0.12, 0.02), U(u + 0.12, 0.35), U(u, 0.35)], c)
+        sk.poly([U(0.15, 0.35), U(0.85, 0.35), U(0.7, 0.72), U(0.3, 0.72)], c); sk.poly([U(0.45, 0.7), U(0.55, 0.7), U(0.55, 1), U(0.45, 1)], c)
+    elif name == "mountain":
+        sk.poly([U(0.0, 0.9), U(0.38, 0.15), U(0.62, 0.58), U(0.74, 0.4), U(1.0, 0.9)], c)
+    elif name == "coins":
+        for v in (0.72, 0.5, 0.28):
+            sk.ellipse(*U(0.1, v - 0.14), *U(0.9, v + 0.14), fill=c, outline=bg, width=s * 0.04)
+    elif name == "signal":
+        for q in range(4):
+            sk.poly([U(0.04 + q * 0.25, 0.95), U(0.04 + q * 0.25, 0.75 - q * 0.2), U(0.2 + q * 0.25, 0.75 - q * 0.2), U(0.2 + q * 0.25, 0.95)], c)
+    else:
+        raise ValueError(name)
 
 
 def poster(p, slogan, k):
@@ -115,10 +172,8 @@ def poster(p, slogan, k):
     from PIL import Image
     W, H = CELL
     bg, fg, ac = (tuple(c) for c in p.colours)
-    # the poster's field: the brand's accent if the sign is white, else the sign's own background
-    field = ac if bg == (255, 255, 255) else bg
-    lum = 0.299 * field[0] + 0.587 * field[1] + 0.114 * field[2]
-    txt = (255, 255, 255) if lum < 150 else (25, 25, 25)
+    field = bg
+    txt = fg
     sk = sf.Sketch(W, H, field)
     rng = np.random.default_rng(k)
     style = k % 3
@@ -136,9 +191,9 @@ def poster(p, slogan, k):
         cx, cy, r = W * 0.82, H * 0.62, H * 0.27
         pts = [(cx + (r if q % 2 == 0 else r * 0.78) * math.cos(q * math.pi / 12),
                 cy + (r if q % 2 == 0 else r * 0.78) * math.sin(q * math.pi / 12)) for q in range(24)]
-        sk.poly(pts, (255, 214, 0) if field[2] > 120 or field[0] < 150 else (255, 255, 255))
+        sk.poly(pts, ac)
         sk.text("%d%%" % int(rng.choice([20, 25, 30, 40, 50])), (cx - r * 0.7, cy - r * 0.45, cx + r * 0.7,
-                cy + r * 0.45), "sans", (200, 20, 30))
+                cy + r * 0.45), "sans", (30, 30, 34) if sum(ac) > 380 else (255, 255, 255))
     x1 = W * (0.66 if style == 2 else 0.9)
     words = slogan.split()
     if len(slogan) > 18 and len(words) > 1:     # two lines, split near the middle
@@ -152,10 +207,9 @@ def poster(p, slogan, k):
     for ln in lines:      # the same letter size on both lines: a shorter line gets a shorter box
         sk.text(ln, (44, y, 44 + (x1 - 44) * len(ln) / longest, y + hl), "sans", txt, align="l")
         y += hl * 1.15
-    img = sk.done().convert("RGB")
-    sign = sf.sign_image(p, 520, 150).convert("RGB")
-    img.paste(sign, (36, 30))
-    return img
+    mark(sk, p.logo, (44, 44, 154, 154), ac, field)
+    sk.text(p.title, (184, 44, 184 + min(46 * len(p.title), 640), 154), "sans", fg, align="l")
+    return sk.done().convert("RGB")
 
 
 class Atlas(catene.Atlas):
@@ -728,6 +782,48 @@ def cartelloni_step(root, report=None):
     new_files[gi] = lines(objs)
     ls.write_files(zi, new_files)
     return _done(rep, report, t0)
+
+
+def poster_names_step(root, report=None):
+    """The posters of a finished level drawn again with the names of today; no board moves. In a zone the picture and its
+    material carry the hash of their content (zone_names.py: the region takes a name once for all zones), so both get a new one,
+    in the shapes too. Idempotent."""
+    import hashlib
+    import zone_names
+    zi = bng.LevelFiles(root)
+    base = f"levels/{LEVEL_NAME}/{D}/"
+    have = sorted(n for n in zi.NameToInfo if n.startswith(base + "t_cart_posters"))
+    if not have:
+        print("poster_names: no billboard here", flush=True)
+        return 0
+    if len(have) != 1 or not have[0].endswith(".png"):
+        raise ValueError(f"poster_names: the posters are {have}: run it before textures_dds, on a level with one picture")
+    A = Atlas()
+    for img, _ in posters():
+        A.add(img)
+    buf = io.BytesIO()
+    A.image().save(buf, "PNG")
+    data = buf.getvalue()
+    if zi.read(have[0]) == data:
+        print("poster_names: nothing to do", flush=True)
+        return 0
+    if "__" not in os.path.basename(have[0]):
+        ls.write_files(zi, {have[0]: data})
+    else:
+        mf = base + f"{GROUP}.materials.json"
+        text = zi.read(mf).decode("utf-8")
+        h = hashlib.sha1(data).hexdigest()[:8]
+        pic = f"{base}t_cart_posters__{h}.png"
+        names = {m: f"mp_cart_poster__{h}" for m in json.loads(text) if m.startswith("mp_cart_poster__")}
+        text = text.replace(os.path.basename(have[0]), os.path.basename(pic))
+        for a, b in names.items():
+            text = text.replace(a, b)
+        for n in zi.NameToInfo:
+            if n.startswith(base) and n.endswith((".cdae", ".dae")):
+                zone_names.rename_shape((zi.path(n), names))
+        ls.write_files(zi, {pic: data, mf: text.encode("utf-8"), have[0]: None})
+    print("poster_names: %d posters drawn again" % len(A.cells), flush=True)
+    return len(A.cells)
 
 
 def materials(rel):

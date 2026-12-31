@@ -1151,6 +1151,7 @@ FINISH = [
     ("case_auto", "case_auto", "case_auto_step", {"report": True}),   # v3.5: every other house dressed like the hand-made ones (pieces, tones from their palette)
     ("catene", "catene", "catene_step", {"report": True}),   # v3.5: the other chain stores: fascia, name and pylon as the hand-made ones
     ("cartelloni", "cartelloni", "cartelloni_step", {"report": True}),   # v3.5: roadside F12 boards where Mapillary saw ads
+    ("poster_names", "cartelloni", "poster_names_step", {"report": True}),   # 2026-12-31: the posters with invented brands, for finished zones too
     ("benzinai_auto", "benzinai_auto", "benzinai_auto_step", {"report": True}),   # v3.5: the petrol stations no hand step built, from the hand-made kit
     ("vanilla_plants", "vanilla_plants", "vanilla_plants_step", {"report": True}),   # v3.4.1: BeamNG's own hedges, bushes, trees and ferns in place of the drawn ones
     ("vanilla_palms", "palms", "vanilla_palms_step", {"report": True}),   # v3.3.1: Italy's fan palms, not the drawn ones
