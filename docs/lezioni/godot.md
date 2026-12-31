@@ -659,6 +659,11 @@
   times fully (`clear`), and lit clouds are 2.9 times brighter than before. Under a closed sky and at night `clear` is 0.
 - Ice clouds: one painted layer. First try looked like contour lines (bent by a noise with fine detail), second like zigzags (bent by a
   coarse mip level, whose straight pieces show). Bend with sines of whole periods. The pattern must close at `PATTERN`: whole factors only.
+- The first ice clouds in the game looked like short brush strokes with dotted patches. Now the threads are a noise pulled sixteen
+  times longer than wide when it is made (not in the shader, where the skewed look-up showed as dots), over wide regions, no flakes.
+- A white glare at the horizon: the brighter clouds were multiplied after the haze in front of them was mixed in. Light the cloud
+  first, then mix the haze.
+- `sky.gd` first saved its weather among the player's settings, and the next picture of a place came without clouds: `set_option(.., false)`.
 - `tests/sky.tscn` shows the sky alone in 15 s; the same change judged in a town takes 5 minutes.
 - `look.gd` at a heavy place ran out of time: after the loading screen the 3D view is drawn again, 3 s a frame without a card, 100 frames of
   waiting. `RenderingServer.render_loop_enabled = false` while things only load. The packs of `godot-ticino-14` also need
