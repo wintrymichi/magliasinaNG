@@ -294,3 +294,9 @@ Known gaps: bicycle signs, words outside of the list, some chevrons and very wor
 - Letters drawn light for a dark fascia vanish on a white one: letters and fascia change together.
 - Names that are not chains count too: beers on parasols and hanging signs, tool makers on a fascia, a film maker on a photo shop. "Birra Moretta" on
   the parasols of the lakeside in Lugano was read as the real beer in a picture of the game. One letter changed is not an invented name.
+
+## Blank backs of billboards (2026-12-31)
+
+- A board faces the road its Mapillary point was snapped to. Between two roads (Lugano, 6253, 2098: 4 m above the lower one) the drivers of the
+  other road saw a blank sheet: 80 of 332 boards of ti_1_0. Both sides carry a poster there now, in new levels and, by `poster_names`, in finished ones.
+- Reading boards back from their shapes must join the two sides again, or a board counts twice (`Spot.back`).
