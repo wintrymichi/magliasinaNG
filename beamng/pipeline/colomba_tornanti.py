@@ -691,12 +691,14 @@ class Tornante1:
     def build(self, A, g):
         m, d = self.m, self.d
         rng = np.random.default_rng(7)
-        P = np.array(_rail(Strada.ROOT, 618.0, -950.0, 650.0, -918.0))
+        P = np.array(_rail(Strada.ROOT, 618.0, -950.0, 650.0, -918.0), float).reshape(-1, 3)
         # order along the arc: by the angle round the hairpin's centre, from the west end (lamp post) clockwise
         P = P[np.hypot(P[:, 0] - self.C[0], P[:, 1] - self.C[1]) > 11.0]      # the outer rail, not the inner one
         ang = np.arctan2(P[:, 1] - self.C[1], P[:, 0] - self.C[0])
         P = P[np.argsort(-ang)]                     # from the west end (the lamp) round the north to the east
-        seg = np.r_[0, np.cumsum(np.hypot(*np.diff(P[:, :2], axis=0).T))]
+        seg = np.r_[0, np.cumsum(np.hypot(*np.diff(P[:, :2], axis=0).T))] if len(P) else np.zeros(1)
+        if seg[-1] < 20.0:
+            print("colomba: the outer rail of the first hairpin is %.0f m long, banners without a rail are left out" % seg[-1], flush=True)
         for cell, sc, w, h in self.BANNERS:
             if sc + w / 2 > seg[-1]:
                 continue

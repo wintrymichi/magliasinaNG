@@ -1,11 +1,9 @@
 """Road markings of the whole network laid by the Swiss rules, from the road geometry (v3.0).
 
 Up to v2.8 the paint of the network was the orthophoto's trace (network_markings.py), cleaned
-(markings_clean.py, v2.7) and laid as standard pieces along the road (markings_std.py, v2.8); the
-cantonal road Magliaso - Pura kept the paint of the v1.1 release (carryover.py), traced in the same
-photo. In the v3 test the traces showed through: white blobs at junctions, on a splitter island and
+(markings_clean.py, v2.7) and laid as standard pieces along the road (markings_std.py, v2.8). In the v3 test the traces showed through: white blobs at junctions, on a splitter island and
 along edges, wavy broken centre dashes, crossings with zig-zag bars, fragments on the mountain roads
-(the user's screenshots 03, 11, 13, 20, 21, 44). Both had the defects, so both are replaced.
+(the user's screenshots 03, 11, 13, 20, 21, 44), so they are replaced.
 
 Now no traced shape is laid. Every marking is drawn from the AI roads of the level (axis, width, lanes,
 one-way) and its road meshes, by the Swiss rules of dati/swiss_markings.json (SSV Art. 72-79 and the
@@ -32,16 +30,12 @@ public cantonal directives for the VSS norms; summary with the sources: verifica
 6. pedestrian crossings at the marked crossings of OSM: yellow bars square to the road across the whole
    carriageway (interrupted at an island), the lines stopping before them;
 7. arrows only where OSM turn:lanes say so; painted splitter islands of roundabouts hatched where the
-   mesh shows no physical island; 'ZONA 30' at the gates of the 30 zones;
-8. the cantonal road Magliaso - Pura: the same rules, with its layout of 2022 measured in the photos
-   (dati/cantonale_paint_2022.json, from the v1.1 paint): centre and edge lines only where it had them,
-   nothing on the stretches without paint, its red bands laid again smooth along the road.
+   mesh shows no physical island; 'ZONA 30' at the gates of the 30 zones.
 The orthophoto trace (dati/network_markings.json.gz) only confirms whether a minor road has a centre or
 edge line. One mesh per TILE m tile without collision in MissionGroup/roads/markings (the names of the
-v2.7 step, so a new run replaces them), the cantonal road's markings.dae goes. Re-runnable on a built level.
+v2.7 step, so a new run replaces them). Re-runnable on a built level.
 
 A finishing step of build_level.py (FINISH), on the built level; alone: python build_level.py --finish markings
-    python markings_rules.py --layout-2022 <root>   dati/cantonale_paint_2022.json from the v1.1 paint of a level
     python markings_rules.py <root> --bbox x0 y0 x1 y1 [--plot out.png] [--write]   a test on part of the map
 """
 import gzip, json, math, os, re, shutil, sys, tempfile, time, zipfile
@@ -61,11 +55,10 @@ from road_mesh import TriSurface
 
 DATI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati")
 RULES_FILE = os.path.join(DATI, "swiss_markings.json")
-LAYOUT_2022 = os.path.join(DATI, "cantonale_paint_2022.json")
 TRACE = os.path.join(DATI, "network_markings.json.gz")
 LV = f"levels/{LEVEL_NAME}"
-CANTONAL = "strada_cantonale"          # the AI road of the panorama route (ai_roads.py)
-OLD_SHAPE = re.compile(r"art/shapes/roads/markings\.dae$")    # the cantonal road's v1.1 paint (carryover.py)
+CANTONAL = "strada_cantonale"          # the AI road Magliaso - Pura (ai_roads.py)
+OLD_SHAPE = re.compile(r"art/shapes/roads/markings\.dae$")     # a single mesh for the Strada Cantonale (up to v2.8)
 
 STEP = 0.5             # m between the stations of a road axis
 SIGMA = 0.20           # m, RMS distance of the smoothing spline from the nodes of the AI road
@@ -991,9 +984,8 @@ def stop_text(a, s_near, t_mid, width, paint):
 
 # ---------------------------------------------------------------------- 5. longitudinal lines
 def trace_index(cx_roads):
-    """KD-trees of the traced paint: the orthophoto lines of the network (white) and the 2022 paint of the
-    cantonal road (white points), and the visible length per swissTLM3D segment."""
-    out = {"net": None, "seg_visible": {}, "c22": None, "c22_unmarked": None, "c22_red": []}
+    """KD-trees of the traced paint: the orthophoto lines of the network (white), and the visible length per swissTLM3D segment."""
+    out = {"net": None, "seg_visible": {}}
     if os.path.exists(TRACE):
         d = json.load(gzip.open(TRACE, "rt"))
         P = []
@@ -1010,13 +1002,6 @@ def trace_index(cx_roads):
             out["net"] = cKDTree(np.concatenate(P))
         out["seg_visible"] = {int(k): v.get("visible_m", 0.0) / max(v.get("visible_m", 0.0) + v.get("hidden_m", 0.0), 1e-6)
                               for k, v in d.get("segments", {}).items()}
-    if os.path.exists(LAYOUT_2022):
-        L = json.load(open(LAYOUT_2022))
-        out["c22"] = cKDTree(np.asarray(L["white"], np.float64))
-        un = [np.asarray(p, np.float64) for p in L.get("unmarked", []) if len(p) >= 2]
-        out["c22_unmarked"] = cKDTree(np.concatenate(un)) if un else None
-        out["c22_red"] = [shapely.Polygon(rg) for rg in L.get("red_bands", []) if len(rg) >= 4]
-        out["c22_route"] = cKDTree(np.asarray(L["route"], np.float64))
     return out
 
 
@@ -1028,10 +1013,6 @@ def covered(tree, P, gap=6.0):
     hit = np.isfinite(tree.query(P, distance_upper_bound=CONFIRM_R)[0])
     k = int(gap / STEP)
     return binary_dilation(hit, np.ones(2 * k + 1, bool)) if hit.any() else hit
-
-
-def is_cantonal(r, tr):
-    return r.name == CANTONAL and tr.get("c22") is not None
 
 
 def sight_blocked(r):
@@ -1070,16 +1051,11 @@ def centre_line(r, tr, stats):
     n = len(r.X)
     W = r.W
     vil = r.village
-    cant = is_cantonal(r, tr)
     two_way = not r.oneway and not r.ring
     base = r.paved & ~r.osm_unpaved & ~r.zone & ~r.lm_no & (r.lanes != 1) & ~r.block
     wmin = np.where(vil, R["centre_w_in"], R["centre_w_out"])
     P = r.at(r.s, r.c)
-    if cant:
-        real = covered(tr["c22"], P)
-        ok = base & real & (W >= 5.0) & ~r.unmarked
-        why = "cantonal_2022"
-    elif r.main:
+    if r.main:
         ok = base & (W >= wmin)
         why = "main"
     else:
@@ -1182,7 +1158,6 @@ def edge_lines(r, tr, centre, stats):
     out = {}
     W = r.W
     vil = r.village
-    cant = is_cantonal(r, tr)
     wmin = np.where(centre, R["edge_w_centre"], R["edge_w"])
     base = r.paved & ~r.osm_unpaved & ~r.zone & ~r.block & (W >= wmin)
     for side in (1, -1):
@@ -1190,8 +1165,6 @@ def edge_lines(r, tr, centre, stats):
         P = r.at(r.s, e - side * R["edge_off"])
         if r.ring:
             ok = (r.paved & ~r.block) if side == r.island_side else np.zeros(len(r.X), bool)
-        elif cant:
-            ok = base & covered(tr["c22"], P) & ~r.unmarked & ~r.red_side.get(side, np.zeros(len(r.X), bool))
         elif r.main:
             ok = base & ~vil
         else:
@@ -1303,7 +1276,7 @@ def crossings(roads, cx, tr, paint, stats):
             stats["crossings_off_road"] = stats.get("crossings_off_road", 0) + 1
             continue
         _, r, i = best
-        if r.ring or not r.paved[i] or r.osm_unpaved[i] or (is_cantonal(r, tr) and r.unmarked[i]):
+        if r.ring or not r.paved[i] or r.osm_unpaved[i]:
             stats["crossings_skipped"] = stats.get("crossings_skipped", 0) + 1
             continue
         s = float(r.s[i] + (p - r.X[i]) @ r.T[i])
@@ -1541,103 +1514,6 @@ def add_shapely(g, zh, colour, kind, paint):
     paint.polys.append((g, zh, colour, kind))
 
 
-# ---------------------------------------------------------------------- 8. the cantonal road of 2022
-def cantonal(roads, tr, paint, stats):
-    """The cantonal road: stations without paint in 2022, the sides with red bands, the red bands laid again
-    smooth along the road."""
-    for r in roads:
-        r.unmarked = np.zeros(len(r.X), bool)
-        r.red_side = {}
-        if not is_cantonal(r, tr):
-            continue
-        if tr["c22_unmarked"] is not None:
-            r.unmarked = np.isfinite(tr["c22_unmarked"].query(r.X, distance_upper_bound=3.0)[0])
-            r.unmarked = clean_mask(r.unmarked, STEP, 5.0, 10.0)
-        for band in tr["c22_red"]:
-            lay_red_band(r, band, paint, stats)
-
-
-def lay_red_band(r, band, paint, stats):
-    """A red band (a polygon of 2022) laid again from its inner and outer offsets along the road, smoothed."""
-    x0, y0, x1, y1 = band.bounds
-    m = (r.X[:, 0] > x0 - 2) & (r.X[:, 0] < x1 + 2) & (r.X[:, 1] > y0 - 2) & (r.X[:, 1] < y1 + 2)
-    ii = np.flatnonzero(m)
-    if len(ii) < 4:
-        return
-    t_in, t_out, ss = [], [], []
-    for i in ii:
-        seg = shapely.LineString([r.X[i] - r.N[i] * 12, r.X[i] + r.N[i] * 12])
-        g = band.intersection(seg)
-        if g.is_empty:
-            continue
-        Q = shapely.get_coordinates(g)
-        t = (Q - r.X[i]) @ r.N[i]
-        if t.max() - t.min() < 0.15:
-            continue
-        ss.append(r.s[i]); t_in.append(t.min()); t_out.append(t.max())
-    if len(ss) < 6:
-        return
-    ss, a, b = np.array(ss), np.array(t_in), np.array(t_out)
-    side = 1 if np.median(a + b) > 0 else -1
-    lo, hi = (a, b)
-    if len(ss) >= 9:
-        lo = savgol_filter(median_filter(lo, 7, mode="nearest"), 9, 2, mode="interp")
-        hi = savgol_filter(median_filter(hi, 7, mode="nearest"), 9, 2, mode="interp")
-    s = np.arange(ss[0], ss[-1], STEP)
-    if len(s) < 2:
-        return
-    lo, hi = np.interp(s, ss, lo), np.interp(s, ss, hi)
-    I, O = r.at(s, lo), r.at(s, hi)
-    zh = r.interp(r.z, s) - 0.1
-    ring = np.vstack([I, O[::-1]])
-    paint.polys.append((shapely.Polygon(ring).buffer(0), float(np.median(zh)), "red", "red_band"))
-    i0, i1 = r.idx(s[0]), r.idx(s[-1])
-    mask = r.red_side.setdefault(side, np.zeros(len(r.X), bool))
-    mask[max(i0 - 2, 0):i1 + 3] = True
-    stats["red_band_m"] = stats.get("red_band_m", 0.0) + float(s[-1] - s[0])
-
-
-def layout_2022(root, out=LAYOUT_2022):
-    """dati/cantonale_paint_2022.json from the v1.1 paint of the cantonal road in a level (art/shapes/roads/
-    markings.dae, carryover.py) and work/markings_state.json (or dati/): the white paint as points, the red bands
-    as polygons, the stretches without paint in 2022 as lines, the route as points."""
-    import patch_release as pr
-    zi = bng.LevelFiles(root)
-    name = f"{LV}/art/shapes/roads/markings.dae"
-    V, Nn, T, C, parts = pr.read_dae(zi.path(name))
-    white, red = [], []
-    for mat, idx in parts:
-        t = V[idx[:, 0].reshape(-1, 3)][:, :, :2]
-        if mat == "mp_road_paint":
-            white.append(t.mean(1))
-        elif mat == "mp_road_paint_red":
-            red.append(t)
-    W = np.concatenate(white)
-    keep = np.unique(np.floor(W / 0.5).astype(np.int64), axis=0, return_index=True)[1]
-    W = W[np.sort(keep)]
-    bands = []
-    if red:
-        g = shapely.union_all(shapely.polygons(np.concatenate([np.concatenate(red), np.concatenate(red)[:, :1]], 1))).buffer(0.05).buffer(-0.05)
-        for p in getattr(g, "geoms", [g]):
-            if isinstance(p, shapely.Polygon) and p.area > 1.0:
-                bands.append(np.asarray(p.simplify(0.05).exterior.coords).round(3).tolist())
-    st = json.load(open(os.path.join(DATI, "markings_state.json")))
-    rp = np.load(os.path.join(DATI, "road_profile.npz"))
-    s, C2 = rp["s"], rp["center"]
-    unmarked = []
-    for a, b in st.get("unmarked", []):
-        m = (s >= a) & (s <= b)
-        unmarked.append(C2[m][::2].round(2).tolist())
-    route = C2[::4].round(2).tolist()
-    json.dump({"_about": "The paint of the cantonal road Magliaso - Pura as v1.1 built it from the photos (state of "
-                         "October 2022, markings_decals.py / markings_state.py), kept for markings_rules.py: 'white' points "
-                         "of white paint every 0.5 m (where the centre and edge lines were), 'red_bands' the red edge bands "
-                         "(polygons), 'unmarked' the stretches the panoramas showed without paint, 'route' the road's axis.",
-               "white": W.round(2).tolist(), "red_bands": bands, "unmarked": unmarked, "route": route},
-              open(out, "w"), separators=(",", ":"))
-    print("written", out, len(W), "white points,", len(bands), "red bands,", len(unmarked), "unmarked stretches")
-
-
 # ---------------------------------------------------------------------- the meshes
 CARR = None             # TriSurface of the carriageways (set by run)
 
@@ -1818,7 +1694,6 @@ def paint_level(zi, bbox=None, stats=None):
     print("context (%.0f s)" % (time.time() - t0), flush=True)
     tr = trace_index(roads)
     paint = Paint()
-    cantonal(roads, tr, paint, stats)
     for r in roads:
         if r.ring:
             ctr = np.mean(np.concatenate([q.X for q in roads if q.ring and np.hypot(*(q.X.mean(0) - r.X.mean(0))) < 60]), 0)
@@ -2177,9 +2052,6 @@ def plot(paint, roads, bbox, path):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    if a and a[0] == "--layout-2022":
-        layout_2022(a[1])
-        sys.exit(0)
     root = a[0]
     if "--bbox" in a:
         k = a.index("--bbox")

@@ -29,7 +29,6 @@ OUT_DIR = os.path.join(HERE, "..", "verifica", "v2.8", "wall_fill")
 SITES = os.path.join(OUT_DIR, "sites.json")
 VIEWS = os.path.join(BEAMNG_USER, "magliaso_unpaved_views.json")
 LV = f"levels/{LEVEL_NAME}"
-GUARDRAILS = os.path.join(HERE, "..", "dati", "guardrails_final.json")
 # name: (spawn point the place is around, radius m)
 PLACES = {"ponte_tresa": ("spawn_ponte_tresa", 500.0), "agno_lake": ("spawn_agno", 900.0),
           "cantonale_pura": ("spawn_mid", 1400.0)}
@@ -61,7 +60,8 @@ def sites(zp):
     cen, area = fill_triangles(zi)
     _, al = pu.top_faces(zi, pu.read_items(zi, f"{LV}/main/MissionGroup/roads/surfaces/items.level.json"))
     road = al.mean(1)
-    rails = np.concatenate([np.asarray(g["pts"])[:, :3] for g in json.load(open(GUARDRAILS))])
+    import guardrail_mesh
+    rails = guardrail_mesh.module_points(zp)
     from scipy.spatial import cKDTree
     rtree, gtree = cKDTree(road[:, :2]), cKDTree(rails[:, :2])
     ALLS = road_mesh.TriSurface(al)

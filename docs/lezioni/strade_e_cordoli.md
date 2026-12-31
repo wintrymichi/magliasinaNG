@@ -269,3 +269,26 @@ nothing changed for good) and the loading by the mod's modScript are still to be
 - Not taken from the same commit: tyre_edges (wheel_ramps does it) and road_buildings (buildings out of the lanes, not reviewed).
 - `magliaso_gomme` as released in v3.6.1 (the wrapper, loaded by its own modScript from a mod zip) tried in the game on 2026-12-24: 0 flat of 16,
   lowest pressure 196 kPa (204 at rest), 896 rubber beams on the ETK 800, no Lua error. Not tried: other cars, traffic, BeamMP, spike strips.
+
+
+## The Cantonale Magliaso - Pura from open data (cantonale_axis, road_profile, guard rails; 2026-12-30)
+
+- The carriageway of the survey ends askew at the edge of a zone: the profile read a sliver 0.45 m wide there and held it
+  for 1.3 km beyond (ti_0_m1). A run narrower than road_profile.LEAST is no carriageway; test a new profile on a zone,
+  not only on the Malcantone.
+- The guard rails once measured one by one are gone. guardrail_mesh.py puts them on the motorways and ramps, beside the
+  main roads where the ground falls ROAD_FALL m within 6 m, and as the open photos show the edge (street_survey.py). On
+  ti_0_m1 the rule alone gives 7 runs, 275 m, in its part of the Malcantone: few on purpose, a wrong rail is worse.
+- guardrail_mesh reads the roads as Collada: on a released level (cooked .cdae) markings_net.road_tops finds nothing and
+  says so with an empty array, not an error. To try it there, take the faces with level_shapes.LevelShapes.
+
+- The rails by rule missed the whole road Magliaso - Pura: ROAD_CLASSES starts at "6m Strasse" and swissTLM3D has this
+  main road as "4m Strasse". It showed only when colomba_tornanti stopped two zones after 1.5 to 3 h ("too many indices
+  for array"): its banners hang on the rail of the first hairpin and the list was empty. Now a 4 m road that runs along
+  cantonale_axis counts as a main road (on_cantonale; about 670 m of rail more in ti_0_m1), the hairpin's outer rail,
+  seen in michi's own photo, is in dati/rails_a_mano.json (goes before what the street photos say), and the step leaves
+  the banners out with a line in the log where there is no rail. Lesson: after a change of rule, compare the new rails
+  with the rails of the last level road by road, and look for the hand-made steps that hang something on them, before
+  the build.
+- The rails are laid in the stages (build_level.py), not in a finishing step: after a change here "[zone finish]" is
+  no use, the zone needs its build from the start.

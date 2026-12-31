@@ -22,20 +22,21 @@ from rasterio import features
 from rasterio.transform import Affine
 from config import WORK
 from geo import Grid
+import cantonale_axis
+import road_profile
 import surface_fit
 
 CLASSES = ("strada_sentiero", "altro_rivestimento_duro", "marciapiede", "spartitraffico")
-CORRIDOR = 40.0                  # m around the panorama route: paved polygons that are meshed
+CORRIDOR = 40.0                  # m around the Strada Cantonale (cantonale_axis.py): paved polygons that are meshed
 NEAR, FAR = 2.0, 4.0             # height_fn: paved surface within NEAR m, DTM beyond FAR m
 _cache = {}
 
 
 def paved_polygons():
-    """Cadastral paved surfaces within CORRIDOR m of the panorama route (the road meshes):
+    """Cadastral paved surfaces within CORRIDOR m of the Strada Cantonale (the road meshes):
     [(geometry clipped to the corridor, class, properties)]."""
     av = pickle.load(open(os.path.join(WORK, "av_local.pkl"), "rb"))
-    poses = json.load(open(os.path.join(WORK, "poses.json")))
-    corridor = shapely.LineString([p["pos"][:2] for p in poses if p["main_run"]]).buffer(CORRIDOR)
+    corridor = shapely.LineString(cantonale_axis.axis()).buffer(CORRIDOR)
     out = []
     for cls in CLASSES:
         for g, props in av["LCSF"].get(cls, []):
@@ -62,7 +63,7 @@ def build():
     owner = features.rasterize([(g, i) for i, (g, _, _) in enumerate(polys)], out_shape=(r1 - r0, c1 - c0),
                                transform=tr, fill=-1, dtype=np.int32)
     D = dtm.a[r0:r1, c0:c1].astype(np.float64)
-    rp = np.load(os.path.join(WORK, "road_profile.npz"))
+    rp = road_profile.load()
     main = surface_fit.carriageway_mask(owner.shape, x_min, y_max, res, rp["C"], rp["N"], rp["tL"], rp["tR"])
     S, info = surface_fit.fit(owner, D, x_min, y_max, res, main=main & (owner >= 0))
     S.save(os.path.join(WORK, "road_surface.npz"))

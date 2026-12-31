@@ -8,8 +8,8 @@ import sys
 
 PIPELINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KEYS = ("MAGLIASO_ROOT", "MAGLIASO_DATASET", "MAGLIASO_BEAMNG_USER", "MAGLIASO_BEAMNG_GAME",
-        "MAGLIASO_REFERENCE_ZIP", "MAGLIASO_LEVEL_DIR", "MAGLIASO_ENV_FILE")
-SHOW = "import config as c; print(c.ROOT, c.DATASET, c.BEAMNG_USER, repr(c.BEAMNG_GAME), c.REFERENCE_ZIP, c.LEVEL_DIR, sep='\\n')"
+        "MAGLIASO_LEVEL_DIR", "MAGLIASO_ENV_FILE")
+SHOW = "import config as c; print(c.ROOT, c.DATASET, c.BEAMNG_USER, repr(c.BEAMNG_GAME), c.LEVEL_DIR, sep='\\n')"
 
 
 def _run(env_vars, env_file=os.devnull):
@@ -32,7 +32,6 @@ def test_defaults_follow_the_workflow_layout(tmp_path):
     out = r.stdout.splitlines()
     repo = os.path.dirname(os.path.dirname(PIPELINE))
     assert out == [root, repo, os.path.join(root, "beamng_user"), "''",
-                   os.path.join(root, "dist", "magliaso_pura_v1.1.zip"),
                    os.path.join(root, "beamng_user", "levels", "magliaso_pura")]
     assert os.path.isdir(os.path.join(root, "work")) and os.path.isdir(os.path.join(root, "data"))
 
@@ -42,11 +41,11 @@ def test_workflow_environment_is_used_as_is(tmp_path):
     ws.mkdir()
     bm = f"{ws}/../bm"   # as in the workflows: ${{ github.workspace }}/../bm
     env = {"MAGLIASO_ROOT": bm, "MAGLIASO_DATASET": str(ws), "MAGLIASO_BEAMNG_USER": f"{bm}/beamng_user",
-           "MAGLIASO_BEAMNG_GAME": "/nonexistent", "MAGLIASO_REFERENCE_ZIP": f"{bm}/dist/magliaso_pura_v1.1.zip"}
+           "MAGLIASO_BEAMNG_GAME": "/nonexistent"}
     r = _run(env)
     assert r.returncode == 0, r.stderr
     assert r.stdout.splitlines() == [bm, str(ws), f"{bm}/beamng_user", "'/nonexistent'",
-                                     f"{bm}/dist/magliaso_pura_v1.1.zip", f"{bm}/beamng_user/levels/magliaso_pura"]
+                                     f"{bm}/beamng_user/levels/magliaso_pura"]
 
 
 def test_env_file_fills_only_what_the_environment_lacks(tmp_path):

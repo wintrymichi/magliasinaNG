@@ -216,7 +216,8 @@ def build(scene, hfn, net=None):
     av = pickle.load(open(os.path.join(WORK, "av_local.pkl"), "rb"))
     road = shapely.union_all([g for g, _ in av["LCSF"].get("strada_sentiero", [])]).buffer(0.05)
     shapely.prepare(road)
-    rp = np.load(os.path.join(WORK, "road_profile.npz"))
+    import road_profile
+    rp = road_profile.load()
     g = "MissionGroup/AIRoads"
     # main route
     C = rp["center"]

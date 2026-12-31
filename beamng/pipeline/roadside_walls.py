@@ -1,159 +1,99 @@
-"""Retaining walls along the Strada Cantonale that the cadastral survey does not contain.
+"""Retaining walls beside the Strada Cantonale Magliaso - Pura that the cadastral survey does not have, from the 0.5 m
+terrain model alone.
 
-Geometry (DTM): at every road-profile station and side, the swissALTI3D profile beyond
-the carriageway edge is scanned for a steep rise (> 55 deg over >= 0.6 m); the face
-position is where the rise starts, the crest where the slope falls below 30 deg.
-Photos: points on that face (0.4 m .. min(crest, 3 m) above road level) are projected
-into the dataset views (horizon + 25 deg up) of the panoramas 3-20 m away; a station
-is a wall when >= 35 % of its visible samples are labelled 'Wall' (rock cuttings are
-'Terrain'/'Mountain', banks 'Vegetation'). Runs shorter than 3 m are dropped, gaps
-< 3 m bridged. Stations already covered by a cadastral wall are skipped.
-Output: work/roadside_walls.json [{side, pts: [[x, y, z_base, z_top], ...]}]
+From the edge of the carriageway (road_profile.py) the terrain is read outwards every D_STEP m. A step that begins
+within START m of the edge, rises at STEEP degrees or more and is at least MIN_H m high is the face of a wall: soil
+does not stand that steep, and the terrain model smears a vertical face over one or two of its cells, so a wall of
+2 m still shows 60 degrees. A run of such stations (gaps up to GAP_S m closed) at least MIN_RUN m long becomes a wall;
+nothing where the survey has one already (0.6 m around it) nor beside an open edge (a junction, a yard).
+work/roadside_walls.json: [{side, s0, s1, pts [[x, y, z foot, z crest], ...]}], read by walls.py (roadside_runs smooths
+and joins the runs), fences.py and wall_tops.py; written on demand (load()).
 """
 import json, os, pickle
 import numpy as np
 import shapely
-from PIL import Image
-from scipy.ndimage import binary_closing, label, median_filter
-from config import WORK, DATASET, ROUTE_JSON
+from scipy.ndimage import binary_closing, gaussian_filter1d, label, median_filter
+from config import WORK
 from geo import Grid
-import camera
+import road_profile
 
-WALL, MOUNT, TERR, VEG = 6, 25, 29, 30
-LEVELS = [0.4, 0.9, 1.5, 2.2, 3.0, 4.0, 5.0, 6.0]
-D_STEP = 0.25
+D_STEP = 0.25            # m between the samples across
+REACH = 4.0              # m from the edge
+START = 2.0              # m from the edge: the face begins within it
+STEEP, FOLLOW = 60.0, 45.0       # degrees: where a face begins, and as long as it goes on
+MIN_H, MAX_H = 1.2, 8.0  # m
+GAP_S = 3.0              # m along the road
+MIN_RUN = 8.0            # m
+FILE = "roadside_walls.json"
+
+
+def step_of(z):
+    """(offset index, foot over the edge, height) of the steep step in one profile z (from the edge outwards), or None."""
+    slope = np.gradient(z, D_STEP)
+    steep = slope > np.tan(np.radians(STEEP))
+    if not steep[:int(START / D_STEP) + 1].any():
+        return None
+    a = b = int(np.argmax(steep))
+    while b + 1 < len(z) and slope[b + 1] > np.tan(np.radians(FOLLOW)):
+        b += 1
+    a = max(a - 1, 0)                                # the gradient sees the step one sample early
+    h = z[b] - z[a]
+    return (a, z[a] - z[0], min(h, MAX_H)) if h >= MIN_H else None
+
+
+def runs_beside(rp, height, taken=None):
+    """The walls beside the profile rp (road_profile) on the terrain `height`(x, y); taken: ground of known walls."""
+    s, C, N = rp["s"], rp["C"], rp["N"]
+    off = np.arange(0.0, REACH + 1e-6, D_STEP)
+    out = []
+    for side, edge, opened in ((1, rp["tL"], rp["openL"]), (-1, rp["tR"], rp["openR"])):
+        xy = C[:, None, :] + N[:, None, :] * (edge[:, None] + side * off[None])[..., None]
+        z = np.asarray(height(xy[..., 0].ravel(), xy[..., 1].ravel()), float).reshape(xy.shape[:2])
+        hit = np.zeros(len(s), bool)
+        face, foot, high = (np.full(len(s), np.nan) for _ in range(3))
+        for i in np.flatnonzero(~np.asarray(opened, bool) & np.isfinite(z).all(1)):
+            st = step_of(z[i])
+            if st is None:
+                continue
+            p = xy[i, st[0]]
+            if taken is not None and shapely.contains_xy(taken, p[0], p[1]):
+                continue
+            hit[i], face[i], foot[i], high[i] = True, off[st[0]], z[i, 0] + st[1], st[2]
+        lab, n = label(binary_closing(hit, structure=np.ones(int(GAP_S / road_profile.STEP) | 1)) | hit)
+        for q in range(1, n + 1):
+            ii = np.flatnonzero(lab == q)
+            ok = hit[ii]
+            if s[ii[-1]] - s[ii[0]] < MIN_RUN or ok.sum() < 3:
+                continue
+            f, b, h = (np.interp(s[ii], s[ii][ok], v[ii][ok]) for v in (face, foot, high))
+            f = median_filter(f, 7, mode="nearest")
+            h = gaussian_filter1d(median_filter(h, 17, mode="nearest"), 3, mode="nearest")     # the crest follows the wall
+            P = C[ii] + N[ii] * (edge[ii] + side * f)[:, None]
+            out.append({"side": side, "s0": float(s[ii[0]]), "s1": float(s[ii[-1]]),
+                        "pts": np.column_stack([P, b, b + h]).round(3).tolist()})
+    return out
 
 
 def main():
-    rp = np.load(os.path.join(WORK, "road_profile.npz"))
-    s, C, N, tL, tR = rp["s"], rp["C"], rp["N"], rp["tL"], rp["tR"]
-    openL, openR = rp["openL"], rp["openR"]
-    dtm = Grid.load(os.path.join(WORK, "dtm05.npz"))
-    poses = json.load(open(os.path.join(WORK, "poses.json")))
-    D = json.load(open(ROUTE_JSON))
     av = pickle.load(open(os.path.join(WORK, "av_local.pkl"), "rb"))
-    av_walls = shapely.union_all([g.buffer(0.6) for g, _ in av["SOSF"].get("muro", [])] +
-                                 [g.buffer(0.6) for g, _ in av["SOLI"].get("muro", [])])
-    dd = np.arange(0, 4.01, D_STEP)
-    cand = []                                   # (side_idx, station, face_offset, z_edge, crest_h)
-    for k, (edge, sg, opn) in enumerate(((tL, 1, openL), (tR, -1, openR))):
-        xy = C[:, None, :] + N[:, None, :] * (edge[:, None] + sg * dd[None, :])[..., None]
-        z = dtm.sample(xy[..., 0].ravel(), xy[..., 1].ravel()).reshape(xy.shape[:2])
-        ze = z[:, 0]
-        rise = z - ze[:, None]
-        slope = np.gradient(z, D_STEP, axis=1)
-        for i in range(len(s)):
-            if opn[i]:
-                continue
-            steep = slope[i] > np.tan(np.radians(55))
-            if not steep[:9].any():                      # the rise must start within 2 m of the edge
-                continue
-            j0 = int(np.argmax(steep))
-            j1 = j0
-            while j1 + 1 < len(dd) and slope[i, j1 + 1] > np.tan(np.radians(45)):
-                j1 += 1
-            h = rise[i, j1] - rise[i, j0]
-            if h < 0.6:
-                continue
-            face_xy = C[i] + N[i] * (edge[i] + sg * dd[j0])
-            if av_walls.contains(shapely.Point(face_xy)):
-                continue
-            cand.append((k, i, dd[j0], ze[i] + rise[i, j0], min(h, 8.0)))
-    print("DTM step candidates", len(cand))
-    votes = {}
-    by_station = {}
-    for c in cand:
-        by_station.setdefault((c[0], c[1]), c)
-    keys = list(by_station)
-    pts, meta = [], []
-    for (k, i) in keys:
-        _, _, dface, zb, h = by_station[(k, i)]
-        sg = 1 if k == 0 else -1
-        edge = tL[i] if k == 0 else tR[i]
-        xy = C[i] + N[i] * (edge + sg * (dface + 0.15))
-        for li, hh in enumerate(LEVELS):
-            if hh > h + 0.3:
-                break
-            pts.append([xy[0], xy[1], zb + hh]); meta.append((k, i, li))
-    pts = np.array(pts)
-    meta = np.array(meta, dtype=int)
-    hit = np.zeros(len(pts)); vis = np.zeros(len(pts))
-    cache = {}
-    for p in poses:
-        rec = D[p["index"]]
-        d = np.hypot(pts[:, 0] - p["pos"][0], pts[:, 1] - p["pos"][1])
-        near = np.where((d > 3) & (d < 20))[0]
-        if len(near) == 0:
-            continue
-        seen = np.zeros(len(near), bool)
-        for pitch in (0, 25):
-            for dn, rel in camera.VIEW_REL.items():
-                c, r, ok = camera.world_to_view(pts[near], p["pos"], p["R"], rec, rel, pitch)
-                inb = ok & (c >= 6) & (c < 1594) & (r >= 6) & (r < 1194) & ~seen
-                if not inb.any():
-                    continue
-                f = os.path.join(WORK, "seg", f"{rec['index']:04d}_{rec['id']}_{dn}_p{pitch:02d}.png")
-                if f not in cache:
-                    if len(cache) > 48:
-                        cache.clear()
-                    cache[f] = np.asarray(Image.open(f)) if os.path.exists(f) else None
-                sgm = cache[f]
-                if sgm is None:
-                    continue
-                ci, ri = c[inb].astype(int), r[inb].astype(int)
-                w = np.zeros(len(ci), bool)
-                for du in (-5, 0, 5):
-                    for dv in (-5, 0, 5):
-                        w |= sgm[ri + dv, ci + du] == WALL
-                idx = near[inb]
-                hit[idx] += w; vis[idx] += 1
-                seen[np.where(inb)[0]] = True
-    sup = {}
-    lev = {}
-    for (k, i, li), hv, vv in zip(map(tuple, meta), hit, vis):
-        if li <= 1:                                        # presence decided on the lower part
-            a = sup.setdefault((k, i), [0, 0])
-            a[0] += hv; a[1] += vv
-        if vv >= 2 and hv / vv >= 0.3:
-            lev[(k, i)] = max(lev.get((k, i), 0.0), LEVELS[li])
-    walls = []
-    for k in (0, 1):
-        flag = np.zeros(len(s), bool)
-        for (kk, i), (hv, vv) in sup.items():
-            if kk == k and vv >= 3 and hv / vv >= 0.35:
-                flag[i] = True
-        flag = binary_closing(flag, structure=np.ones(7))
-        lab, n = label(flag)
-        sg = 1 if k == 0 else -1
-        edge = tL if k == 0 else tR
-        for q in range(1, n + 1):
-            ii = np.where(lab == q)[0]
-            if s[ii[-1]] - s[ii[0]] < 3.0:
-                continue
-            face = np.array([by_station.get((k, i), (0, 0, 0.0, np.nan, np.nan))[2] for i in ii])
-            zb = np.array([by_station.get((k, i), (0, 0, 0, np.nan, np.nan))[3] for i in ii])
-            h = np.array([by_station.get((k, i), (0, 0, 0, np.nan, np.nan))[4] for i in ii])
-            ok = ~np.isnan(zb)
-            if ok.sum() < 3:
-                continue
-            face = np.interp(s[ii], s[ii][ok], face[ok]); zb = np.interp(s[ii], s[ii][ok], zb[ok])
-            h = np.interp(s[ii], s[ii][ok], h[ok])
-            ptop = np.array([lev.get((k, i), np.nan) for i in ii])
-            if (~np.isnan(ptop)).sum() >= 2:
-                ptop = np.interp(s[ii], s[ii][~np.isnan(ptop)], ptop[~np.isnan(ptop)])
-                h = np.minimum(h, ptop + 0.35)             # photo: highest level still seen as wall
-            face = median_filter(face, 7, mode="nearest")
-            h = median_filter(h, 9, mode="nearest")
-            h = median_filter(h, 17, mode="nearest")                    # 8 m: crest follows the wall, not noise
-            from scipy.ndimage import gaussian_filter1d as _g
-            h = _g(h, 3, mode="nearest")
-            xy = C[ii] + N[ii] * (edge[ii] + sg * face)[:, None]
-            walls.append({"side": sg, "s0": float(s[ii[0]]), "s1": float(s[ii[-1]]),
-                          "pts": np.column_stack([xy, zb, zb + h]).round(3).tolist(),
-                          "support": float(np.mean([sup[(k, i)][0] / max(sup[(k, i)][1], 1) for i in ii if (k, i) in sup]))})
-    json.dump(walls, open(os.path.join(WORK, "roadside_walls.json"), "w"))
-    print("roadside walls", len(walls), "length %.0f m" % sum(w["s1"] - w["s0"] for w in walls),
-          "| mean height %.2f m" % np.mean([np.mean(np.array(w["pts"])[:, 3] - np.array(w["pts"])[:, 2]) for w in walls]))
+    known = shapely.union_all([g.buffer(0.6) for k in ("SOSF", "SOLI") for g, _ in av[k].get("muro", [])])
+    shapely.prepare(known)
+    runs = runs_beside(road_profile.load(), Grid.load(os.path.join(WORK, "dtm05.npz")).sample, known)
+    tmp = os.path.join(WORK, f"roadside_walls_{os.getpid()}.json")
+    with open(tmp, "w") as f:
+        json.dump(runs, f)
+    os.replace(tmp, os.path.join(WORK, FILE))
+    print("walls beside the Strada Cantonale in the terrain model: %d, %.0f m"
+          % (len(runs), sum(r["s1"] - r["s0"] for r in runs)), flush=True)
+
+
+def load():
+    """The runs of work/roadside_walls.json, measured now when the file is not there."""
+    f = os.path.join(WORK, FILE)
+    if not os.path.exists(f):
+        main()
+    with open(f) as h:
+        return json.load(h)
 
 
 if __name__ == "__main__":

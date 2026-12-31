@@ -11,7 +11,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   (a mesh search returned no items until the build env was sourced).
   Fixed 2026-12-21: no personal fallbacks any more. Paths come from the environment or `beamng/pipeline/.env`
   (template `.env.example`, gitignored); `MAGLIASO_ROOT` is required, the others default to the workflow layout
-  (DATASET = repo, BEAMNG_USER = ROOT/beamng_user, BEAMNG_GAME empty = use REFERENCE_ZIP). A relative or
+  (DATASET = repo, BEAMNG_USER = ROOT/beamng_user, BEAMNG_GAME empty = built without the game). A relative or
   foreign path (`D:\...` on Linux) or a missing parent folder raises `config.ConfigError` at import.
   `python config.py` lists each path, its source and whether it exists.
 - `build_level.py --help` used to start a FULL build (any `--x` that is not `--finish`/`--reuse-roads` was
@@ -224,3 +224,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   (here the DDS and the game's own trees).
 - **After a release the `malcantone` line of `beamng/swap/all_lines.txt` (branch `ticino`) must lose the steps that are now in the stable zip**: the swap starts from the latest
   stable release, and most steps may not run twice.
+
+## No build reads an old release any more (2026-12-31)
+
+- Every build downloaded the 104 MB zip of release v1.1 "for the neutral textures". Reading the code showed that only one file of it was
+  still used, the material definitions of the game's trees (36 kB). It is `beamng/dati/forest_materials.json` now, and MAGLIASO_REFERENCE_ZIP
+  is gone. Look at what is really read from an old zip before planning a replacement for it.

@@ -5,31 +5,29 @@ buffered to 0.30 m. Walls already modelled by swissBUILDINGS3D ('Mauer gross')
 are skipped. For every footprint vertex (densified to <= 0.5 m):
   base z = lowest DTM ground within 1.2 m (minus 0.4 m foundation below ground)
   top  z = max(highest DTM ground within 1.2 m      -> retaining wall crest,
-               LiDAR crest: 90th pct of non-vegetation points on the wall,
-               without unclassified returns within 0.6 m of a guardrail)
+               LiDAR crest: 90th pct of non-vegetation points on the wall)
 Walls lower than 0.25 m above the lower ground are given 0.25 m (they exist in the
-survey). Next to the road the top is capped at the road surface + 0.15 m where the panoramas
-show no wall above the road (wall_caps.py: the LiDAR crest caught guardrails and shrubs).
+survey).
 Within 1 m of a paved surface (roadheight.py) a wall reaches from 0.4 m below it to at least
 0.15 m above it: the idealised road can be higher (a bridge) or lower (a smeared ramp removed)
-than the DTM the wall was measured on. v2.0: no wall stands more than FREE_OVER m above the way of a car
+than the DTM the wall was measured on. A supporting wall the survey draws into the paving, with no higher ground beside
+it, keeps its top under the paving (under_paving): the road runs over it. v2.0: no wall stands more than FREE_OVER m above the way of a car
 (drive_free: the surveyed roads of the network and a band around every line; the survey and the
 swissTLM3D lines do not always agree, and a wall drawn across a street would close it).
-v2.4: the walls the panoramas see as flat paving, with level ground around (markings_state.py
-removed_walls: taken away when the street was rebuilt) are left out.
 Output meshes: prism sides + triangulated top, per 128 m chunk.
 Also returns the footprints for the terrain: carve_terrain lowers the terrain vertices whose
 triangles touch a wall on its low side to the foot of the wall; on the high side the terrain keeps the
 ground (a 1.5 m terrain grid cannot hold a step inside a 0.3 m wall: it rises across the wall within
 one terrain step).
 """
-import os, pickle
+import pickle
 import numpy as np
 import shapely
 from shapely.geometry import Polygon, MultiPolygon
 from scipy.ndimage import minimum_filter, maximum_filter, map_coordinates
 from scipy.spatial import cKDTree
-from config import WORK, NO_PHOTO
+import area
+from config import WORK
 from geo import Grid
 import bng
 import argparse, collections, json, os, re, struct, sys, tempfile, time, zipfile
@@ -38,49 +36,52 @@ import optimize_level
 from config import LEVEL_NAME, TER_X0, TER_Y0, TER_SQUARE
 from terrain import VERGE
 import network
+import road_profile
 
 CHUNK = 128.0
 R_SEARCH = 1.2
 # m of wall per repeat of the texture of each material (bld_textures.py, v2.2: original textures)
 WALL_TILE = {"mp_wall_stone": 3.0, "mp_wall_stone_top": 4.0, "mp_wall_concrete": 4.0, "mp_wall_concrete_top": 4.0,
              "mp_wall_plaster": 5.0}
-WALL_MATERIALS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati", "wall_materials.json")
+DATI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati")
+WALL_MATERIALS = os.path.join(DATI, "street_walls.json")
+CONCRETE_YEAR = 1960     # a wall by a house of this year or newer is concrete, an older one stone ...
+NEAR_HOUSE = 25.0        # m ... the nearest dated house within this
 _wall_mat = {}
 
 
 def wall_material(x, y, default):
-    """(material, vertex colour or None) of the cadastral wall piece whose middle is at (x, y): what the
-    panoramas showed (sv_walls.py -> dati/wall_materials.json, [[x, y, "stone" | "concrete" | "plaster", n,
-    contrast, saturation, luminance, rgb], ...], matched within 1.5 m: the survey is downloaded at every
-    build), otherwise the default."""
+    """(material, vertex colour or None) of the cadastral wall piece whose middle is at (x, y). What the open street
+    photos showed (street_survey.py -> dati/street_walls.json, [[x, y, "stone" | "concrete" | "plaster", photos, rgb],
+    ...], within 1.5 m: the survey is downloaded at every build); else, in the Malcantone, a rule: concrete beside a house
+    built since CONCRETE_YEAR (the Federal Register), the default beside an older one or none; elsewhere the default."""
     if "tree" not in _wall_mat:
         rows = []
         if os.path.exists(WALL_MATERIALS):
-            import json as _json
-            rows = _json.load(open(WALL_MATERIALS)).get("walls", [])
+            with open(WALL_MATERIALS, encoding="utf-8") as f:
+                rows = json.load(f).get("walls", [])
         _wall_mat["tree"] = cKDTree(np.array([[r[0], r[1]] for r in rows])) if rows else None
         _wall_mat["rows"] = rows
-    if _wall_mat["tree"] is None:
-        return default, None
-    d, j = _wall_mat["tree"].query([x, y])
-    if d > 1.5:
-        return default, None
-    r = _wall_mat["rows"][j]
-    if r[2] == "plaster":
-        return "mp_wall_plaster", np.clip(np.asarray(r[7] if len(r) > 7 else (0.85, 0.82, 0.75), float) / 0.9, 0, 1)
-    return {"stone": "mp_wall_stone", "concrete": "mp_wall_concrete"}.get(r[2], default), None
-
-
-def removed():
-    """Points of the survey walls the panoramas see as flat paving (markings_state.removed_walls, v2.4):
-    {"remove": [points], "flush": [points]}: left out, or kept with their top at the paving."""
-    import json
-    f = os.path.join(WORK, "markings_state.json")
-    rw = json.load(open(f)).get("removed_walls", []) if os.path.exists(f) else []
-    out = {"remove": [], "flush": []}
-    for w in rw:
-        out[w.get("action", "remove")].append(shapely.Point(w["x"], w["y"]))
-    return out
+        import facades
+        import gzip
+        with gzip.open(os.path.join(DATI, "gwr_area.json.gz")) as f:
+            houses = [(b["x"], b["y"], facades.year_of(b)) for b in json.load(f)["buildings"]]
+        houses = np.array([h for h in houses if h[2]], np.float64).reshape(-1, 3)
+        _wall_mat["houses"] = (cKDTree(houses[:, :2]), houses[:, 2]) if len(houses) else None
+        _wall_mat["area"] = area.malcantone()
+        shapely.prepare(_wall_mat["area"])
+    if _wall_mat["tree"] is not None:
+        d, j = _wall_mat["tree"].query([x, y])
+        if d <= 1.5:
+            r = _wall_mat["rows"][j]
+            if r[2] == "plaster":
+                return "mp_wall_plaster", np.clip(np.asarray(r[4], float) / 0.9, 0, 1)
+            return {"stone": "mp_wall_stone", "concrete": "mp_wall_concrete"}.get(r[2], default), None
+    if _wall_mat["houses"] is not None and shapely.contains_xy(_wall_mat["area"], x, y):
+        d, j = _wall_mat["houses"][0].query([x, y])
+        if d <= NEAR_HOUSE and _wall_mat["houses"][1][j] >= CONCRETE_YEAR:
+            return "mp_wall_concrete", None
+    return default, None
 
 
 MIN_PIECE_AREA = 0.25     # m^2, smaller pieces left over by that are dropped
@@ -94,7 +95,7 @@ PAIR_SHARE = 0.5          # of the shorter one's length running along the other
 
 def wall_footprints(av, skip_polys, taken=None):
     """[(footprint, kind, properties)]: the surface walls of the survey, then the line walls (0.30 m), each
-    without the ground a footprint before it covers (and `taken`: the roadside walls of the panoramas); a wall
+    without the ground a footprint before it covers (and `taken`: the walls of roadside_walls.py); a wall
     mostly inside one that swissBUILDINGS3D models (skip_polys) is left out. The survey has some walls twice (a
     line on a surface, two surfaces overlapping) and the game had two walls, one in the other: up to v2.8 the
     line was kept whole beside the surface, and a wall half along a roadside wall whole beside it."""
@@ -233,29 +234,17 @@ def _context():
     k = int(round(2 * R_SEARCH / dtm.res)) | 1
     lf = os.path.join(WORK, "lidar_near.npz")
     # LiDAR crests along the route (lidar_extract.py); a build without the point clouds (v2.0 in the
-    # cloud) takes the wall tops from the DTM and the photo caps only
+    # cloud) takes the wall tops from the DTM only
     lid = np.load(lf) if os.path.exists(lf) else {"x": np.zeros(0), "y": np.zeros(0), "z": np.zeros(0),
                                                     "cls": np.zeros(0, int)}
     nonveg = np.isin(lid["cls"], [1, 2, 6])
-    # unclassified returns on a guardrail are not the wall crest (a retaining wall under a
-    # guardrail would otherwise get a 0.8 m parapet that does not exist)
-    import json
-    gr_file = os.path.join(WORK, "guardrails_final.json")
-    if os.path.exists(gr_file):
-        gr = shapely.union_all([shapely.LineString(np.array(r["pts"])[:, :2]).buffer(0.6)
-                                for r in json.load(open(gr_file)) if len(r["pts"]) > 1])
-        shapely.prepare(gr)
-        cand = np.where(nonveg & (lid["cls"] == 1))[0]
-        nonveg[cand[shapely.contains_xy(gr, lid["x"][cand], lid["y"][cand])]] = False
     LP = np.column_stack([lid["x"][nonveg], lid["y"][nonveg]])
-    import json
-    rw_file = os.path.join(WORK, "roadside_walls.json")
-    rw = roadside_runs() if os.path.exists(rw_file) else []
+    rw = roadside_runs()
     rw_zone = shapely.union_all([shapely.LineString(np.array(r["pts"])[:, :2]).buffer(1.5) for r in rw
                                  if len(r["pts"]) > 1]) if rw else None
-    caps_f = os.path.join(WORK, "wall_caps.json")
-    caps = json.load(open(caps_f)) if os.path.exists(caps_f) else {}
     import roadheight
+    paving = shapely.union_all([g for g, _, _ in roadheight.paved_polygons()]).buffer(-FLUSH_IN)
+    shapely.prepare(paving)
     near = None
     nf = os.path.join(WORK, "network.npz")
     if os.path.exists(nf):                         # v2.0: only the walls seen from a road or path
@@ -265,8 +254,8 @@ def _context():
         near = {kind: (cKDTree(np.column_stack([d["x"][m], d["y"][m]])), 0.5 * d["width"][m])
                 for kind, m in (("road", ~path), ("path", path)) if m.any()}
     return dict(av=av, mauer=mauer, dtm=dtm, k=k, LP=LP, LZ=lid["z"][nonveg],
-                tree=cKDTree(LP) if len(LP) else None, rw_zone=rw_zone, caps=caps, surface=roadheight.load(),
-                near=near)
+                tree=cKDTree(LP) if len(LP) else None, rw_zone=rw_zone, surface=roadheight.load(),
+                near=near, paving=paving)
 
 
 NEAR = {"road": 60.0, "path": 25.0}     # m, cadastral walls farther from every road and path are left out (v2.0)
@@ -288,7 +277,7 @@ def drive_free(net, corridor=None):
     on their edge) and a band around every line outside the bridges (the way the AI and a car take;
     the strips of the lines without a survey polygon have the nominal width of swissTLM3D, often wider
     than the lane between its walls). Not inside `corridor` (the Strada Cantonale Magliaso - Pura, whose
-    walls were checked on the panoramas)."""
+    walls are on the survey)."""
     def stations(ks):
         ks = [k for k in ks if not net.segs[k]["bridge"]]
         if not ks:
@@ -341,28 +330,6 @@ def above_way(w, ctx):
     return shapely.union_all(cut) if cut else None
 
 
-CAP_R = 0.75     # m: a wall vertex takes the photo caps (wall_caps.json) measured at least this near
-
-
-def caps_at(ctx, P, r):
-    """The photo cap of each wall vertex P: the highest of the caps measured within r of it (r: the thickness of
-    the wall), inf where none.
-    wall_caps.py measured the caps on the outlines of its day, every 0.5 m; the outlines have since been
-    segmented every 1 m (STEP_FINE) and redrawn (paired_lines, the decks, the drive-free cuts). Up to v3.0.40 a
-    vertex took a cap only where its coordinates matched a key to the cm, about one vertex in two to six along a
-    capped wall, and the top went up and down from one vertex to the next: a saw of 2-3 m teeth on the retaining
-    wall of the Magliaso-Pura hairpin (645, -1005; michi's video, 2026-10-22), 1-2 m V notches elsewhere.
-    The highest, not the lowest: there the survey drew the wall as two or more lines 0.2-0.5 m apart and the
-    panoramas measured each: the line on the edge of the road as a kerb (no wall in front of it), the lines
-    behind it 2.5 m high (the wall, with the bank 4 m higher behind it). Where one face only is measured (a wall
-    under the edge of a road, its valley face unseen) its cap holds for both faces, as before."""
-    if "caps_tree" not in ctx:
-        K = np.array([[float(a) for a in k.split(",")] for k in ctx["caps"]]).reshape(-1, 2)
-        ctx["caps_tree"] = (cKDTree(K), np.array(list(ctx["caps"].values()), np.float64))
-    tree, Z = ctx["caps_tree"]
-    return np.array([Z[ii].max() if ii else np.inf for ii in tree.query_ball_point(P, r=r)])
-
-
 CUT_MIN_LEN = 1.5  # m: the pieces of a wall cut by a drivable way (above_way) shorter than this are left out
 
 
@@ -399,6 +366,20 @@ def ring_smooth(rings, z, r=TOP_ALONG):
     return out
 
 
+FLUSH_IN = 0.25          # m a wall reaches into the paving of the survey: the paving runs over it ...
+FLUSH_RISE = 0.4         # m ... unless the ground beside it is this much over the paving
+
+
+def under_paving(ctx, V, zhi, zr, thick):
+    """Which vertices V (n, 2) of a wall belong to a supporting wall under the edge of a street: the survey draws the wall
+    into the paved area (ctx["paving"], within `thick` of the vertex: both faces of the wall) and the highest ground beside
+    (zhi) is not over the paving (zr). The road runs over its top."""
+    P = ctx.get("paving")
+    if P is None or P.is_empty:
+        return np.zeros(len(V), bool)
+    return shapely.dwithin(P, shapely.points(V), thick) & (zhi - zr < FLUSH_RISE)
+
+
 def wall_geometry(ctx=None):
     """Yield every cadastral wall polygon with its per-vertex base/top heights (see module doc)."""
     ctx = ctx or _context()
@@ -415,14 +396,10 @@ def wall_geometry(ctx=None):
 
     def samp(g, x, y):
         return g.sample(x, y)
-    import json as _json
-    road = shapely.LineString(np.load(os.path.join(WORK, "road_profile.npz"))["center"])
+    road = shapely.LineString(road_profile.load()["center"])
     # the walls beyond the 0.5 m DTM (outside the area) have no ground to be measured on
     gx0, gy0, gx1, gy1 = dtm.bounds()
     on_dtm = shapely.box(gx0, gy0, gx1, gy1).buffer(-(R_SEARCH + 1.0), join_style="mitre")
-    seen = removed()
-    gone_tree = shapely.STRtree(seen["remove"]) if seen["remove"] else None
-    flush_tree = shapely.STRtree(seen["flush"]) if seen["flush"] else None
     decks = ctx.get("decks")
     for wi, (g, kind, props) in enumerate(wall_footprints(ctx["av"], ctx["mauer"], ctx["rw_zone"])):
         if not on_dtm.contains(g):
@@ -436,9 +413,6 @@ def wall_geometry(ctx=None):
             if not g:
                 continue
             g = g[0] if len(g) == 1 else MultiPolygon(g)
-        if gone_tree is not None and len(gone_tree.query(g, predicate="dwithin", distance=0.05)):
-            continue                                      # no longer there (markings_state.removed_walls)
-        flush = flush_tree is not None and len(flush_tree.query(g, predicate="dwithin", distance=0.05)) > 0
         if ctx.get("near") is not None:
             c = g.representative_point()
             dist = {}
@@ -483,31 +457,24 @@ def wall_geometry(ctx=None):
             ztop = np.array([np.median(ztop[ii]) for ii in nb1])
             ztop = np.maximum(ztop, zlo + 0.25)
             ztop = np.minimum(ztop, zlo + 12.0)
-            # no parapet where the panoramas see none above the road (wall_caps.py)
-            if ctx.get("caps"):
-                # one top across the thickness: the caps measured on either face hold for both (caps_at)
-                ztop = np.minimum(ztop, caps_at(ctx, allv, max(CAP_R, thick)))
             zbot = zlo - 0.4
+            flush, zp = np.zeros(len(allv), bool), np.zeros(len(allv))
             # next to a paved surface the wall meets the (idealised) road surface
             S = ctx.get("surface")
-            zr_all = None
             if S is not None:
                 near = S.distance(allv[:, 0], allv[:, 1]) < 1.25
                 if near.any():
                     zr = S.height(allv[near, 0], allv[near, 1])
                     zbot[near] = np.minimum(zbot[near], zr - 0.4)
                     ztop[near] = np.maximum(ztop[near], zr + 0.15)
-                    zr_all = np.where(near, 0.0, np.nan)
-                    zr_all[near] = zr
-            # v2.4: the panoramas see the paving over it (a retaining wall under the edge of a street):
-            # the top flush with the paving (the road surface, else the ground), not above it
+                    flush[near] = under_paving(ctx, allv[near], zhi[near], zr, thick)
+                    zp[near] = zr
+                    ztop[flush] = zp[flush] - 0.02
             # v3.1 review: one continuous top along the outline (ring_smooth): each rule above holds per vertex
-            # (caps or none within reach, within 1.25 m of the road or not, paving or ground under a flush top)
+            # (within 1.25 m of the road or not)
             # and neighbours 1 m apart fell on either side of it: teeth and notches of 0.3-1.5 m along the walls
             ztop = ring_smooth(rings, ztop)
-            if flush:
-                zp = np.where(np.isfinite(zr_all), zr_all, zhi) if zr_all is not None else zhi
-                ztop = np.minimum(ztop, ring_smooth(rings, zp) - 0.02)
+            ztop[flush] = np.minimum(ztop[flush], zp[flush] - 0.02)
             ztop = np.maximum(ztop, zbot + 0.05)
             return dict(key=key, poly=poly, rings=rings, allv=allv, zlo=zlo, ztop=ztop,
                         zbot=zbot, zhi=zhi, samp=samp, dmax=dmax)
@@ -529,49 +496,14 @@ def wall_geometry(ctx=None):
                     yield measure(part, f"w{wi}_{pj}_{pq}")
 
 
-def add_photo_pieces(mb, atlas, prefix, tex, T6, U6, u_lo, u_hi, z_lo, z_hi):
-    """Map ribbon quads (T6: (n, 6, 3) vertices, U6: (n, 6) arc length) onto the photo
-    texture tex = (img, L, v0, vlen) of the whole ribbon. The image is cut into pieces of
-    <= PIECE px along the ribbon, each cropped to the heights its quads use, so long walls keep
-    the projected resolution instead of being shrunk to one 4096 px atlas page."""
-    img, L, v0, vlen = tex
-    Hh, Ww = img.shape[:2]
-    du, dv = L / Ww, vlen / Hh
-    v1 = v0 + vlen
-    piece = (0.5 * (u_lo + u_hi) / (PIECE * du)).astype(int)
-    for q in np.unique(piece):
-        sel = np.where(piece == q)[0]
-        c0 = int(np.clip(np.floor(u_lo[sel].min() / du), 0, Ww - 1))
-        c1 = int(np.clip(np.ceil(u_hi[sel].max() / du), c0 + 1, Ww))
-        r0 = int(np.clip(np.floor((v1 - (z_hi[sel].max() + 0.05)) / dv), 0, Hh - 1))
-        r1 = int(np.clip(np.ceil((v1 - (z_lo[sel].min() - 0.05)) / dv), r0 + 1, Hh))
-        page, (ax, ay, aw, ah) = atlas.add(np.ascontiguousarray(img[r0:r1, c0:c1]))
-        T = T6[sel].reshape(-1, 3); UQ = U6[sel].ravel()
-        UU = ax + (UQ - c0 * du) / ((c1 - c0) * du) * aw
-        VV = ay + ((v1 - r0 * dv) - T[:, 2]) / ((r1 - r0) * dv) * ah
-        mb.add(f"{prefix}_{page}", T, uvs=np.column_stack([UU, 1.0 - VV]), normals=bng.flat_normals_soup(T))
-
-
-def exterior_ribbon(w):
-    """Closed exterior ring (n+1, 2) and its base/top heights for texturing."""
-    n = len(w["rings"][0])
-    ring = np.vstack([w["rings"][0], w["rings"][0][:1]])
-    zb = np.r_[w["zbot"][:n], w["zbot"][:1]]
-    zt = np.r_[w["ztop"][:n], w["ztop"][:1]]
-    return ring, zb, zt
-
-
 DECK_CLEAR = 0.45         # m around a bridge deck: no survey wall (its parapets stand on the deck's edge)
 
 
 def build(level_dir, level_name, scene, material="mp_wall_stone", free=None, decks=None):
     """free: polygons no wall may stand in (drive_free); decks: the footprints of the bridge decks (bridges.py)."""
-    import cv2
-    import texturing
     builders = {}
     carve, feet = [], []
-    nwall = ntex = 0
-    atlas = texturing.Atlas(4096)
+    nwall = 0
     ctx = _context()
     if free:
         ctx["free"], ctx["free_tree"] = free, shapely.STRtree([f[0] for f in free])
@@ -585,16 +517,9 @@ def build(level_dir, level_name, scene, material="mp_wall_stone", free=None, dec
         cx, cy = poly.centroid.x, poly.centroid.y
         ck = (int(np.floor(cx / CHUNK)), int(np.floor(cy / CHUNK)))
         mb = builders.setdefault(ck, bng.MeshBuilder())
-        tex = None
         wmat, wcol = wall_material(poly.representative_point().x, poly.representative_point().y, material)
-        tf = os.path.join(WORK, "wall_tex", f"{w['key']}.npz")
-        if os.path.exists(tf) and not NO_PHOTO:
-            d = np.load(tf)
-            if "img" in d:
-                tex = (d["img"], float(d["L"]), float(d["v0"]), float(d["vlen"]))
-                ntex += 1
         off = 0
-        for ri, ring in enumerate(rings):
+        for ring in rings:
             n = len(ring)
             zb, zt = zbot[off:off + n], ztop[off:off + n]
             off += n
@@ -609,12 +534,8 @@ def build(level_dir, level_name, scene, material="mp_wall_stone", free=None, dec
             u0 = np.concatenate([[0], np.cumsum(seg)[:-1]])
             u1 = u0 + seg
             U = np.stack([u0, u0, u1, u0, u1, u1], 1).ravel()
-            if tex is not None and ri == 0:
-                add_photo_pieces(mb, atlas, "mp_wall_photo", tex, tris.reshape(n, 6, 3), U.reshape(n, 6), u0, u1,
-                                 np.minimum(zb[a], zb[b]), np.maximum(zt[a], zt[b]))
-            else:
-                mb.add(wmat, tris, uvs=np.column_stack([U, tris[:, 2]]) / WALL_TILE.get(wmat, 1.6),
-                       normals=bng.flat_normals_soup(tris), colors=None if wcol is None else np.r_[wcol, 1.0])
+            mb.add(wmat, tris, uvs=np.column_stack([U, tris[:, 2]]) / WALL_TILE.get(wmat, 1.6),
+                   normals=bng.flat_normals_soup(tris), colors=None if wcol is None else np.r_[wcol, 1.0])
         tri = shapely.constrained_delaunay_triangles(poly)
         top = []
         for t in tri.geoms:
@@ -639,16 +560,7 @@ def build(level_dir, level_name, scene, material="mp_wall_stone", free=None, dec
         ntri += mb.triangle_count()
         scene.add("MissionGroup/walls", bng.tsstatic(f"/levels/{level_name}/{rel}", origin, collision=True,
                                                      decal=False))
-    if ntex:
-        mats = []
-        for i, page in enumerate(atlas.pages):
-            rel = f"art/shapes/walls/wall_photo_{i}.jpg"
-            cv2.imwrite(os.path.join(level_dir, rel), cv2.cvtColor(page, cv2.COLOR_RGB2BGR),
-                        [cv2.IMWRITE_JPEG_QUALITY, 90])
-            mats.append(bng.material(f"mp_wall_photo_{i}", f"/levels/{level_name}/{rel}", roughness=0.9,
-                                     ground_type="ROCK"))
-        bng.write_materials(os.path.join(level_dir, "art", "shapes", "walls", "photo_av.materials.json"), mats)
-    print("walls", nwall, "photo-textured", ntex, "chunks", len(builders), "triangles", ntri)
+    print("walls", nwall, "chunks", len(builders), "triangles", ntri)
     return (np.concatenate(carve) if carve else np.zeros((0, 4))), feet
 
 
@@ -826,7 +738,8 @@ def roadside_runs(runs=None):
     from scipy.ndimage import median_filter, gaussian_filter1d
     import wall_tops
     if runs is None:
-        runs = json.load(open(os.path.join(WORK, "roadside_walls.json")))
+        import roadside_walls
+        runs = roadside_walls.load()
     runs = sorted((r for r in runs if len(r["pts"]) > 1), key=lambda r: (r["side"], r["s0"]))
     joined = []
     for r in runs:
@@ -872,26 +785,16 @@ def roadside_shut(face, back, zb, zt, s, away, T, thick):
     return shut[:, :3], shut[:, [3, 2]]
 
 
-def build_roadside(level_dir, level_name, scene, material="mp_wall_stone", thick=1.75, photo=True):
+def build_roadside(level_dir, level_name, scene, material="mp_wall_stone", thick=1.75):
     """Retaining walls detected along the route (roadside_walls.json): vertical face from
     0.3 m below road level to the measured top, capped (1.75 m, more than a terrain step) over the
-    terrain step.
-    The face is textured from the panoramas (texturing.texture_ribbon)."""
-    import json
-    import cv2
+    terrain step."""
     runs = roadside_runs()
     import roadheight
     S = roadheight.load()
     CH = 128.0
     builders = {}
     samples = []
-    atlas = cache = dsm = poses = None
-    if photo:
-        import texturing
-        atlas = texturing.Atlas(4096)
-        cache = texturing.PanoCache()
-        dsm = Grid.load(os.path.join(WORK, "dsm05.npz"))
-        poses = json.load(open(os.path.join(WORK, "poses.json")))
     for r in runs:
         P = np.array(r["pts"])
         if len(P) < 2:
@@ -920,15 +823,7 @@ def build_roadside(level_dir, level_name, scene, material="mp_wall_stone", thick
             tri = t3[:, ::-1].reshape(-1, 3)
             uu = uu.reshape(-1, 3)[:, ::-1].ravel()
         mat, uv = material, np.column_stack([uu, tri[:, 2]]) / WALL_TILE.get(material, 1.6)
-        img = None
-        if photo:
-            img, (L, v0, vlen) = texturing.texture_ribbon(face, zb, zt, -side, poses, cache, dsm)
-        if img is not None:
-            ns = len(face) - 1
-            add_photo_pieces(mb, atlas, "mp_rwall_photo", (img, L, v0, vlen), tri.reshape(ns, 6, 3),
-                             uu.reshape(ns, 6), s[:-1], s[1:], np.minimum(zb[:-1], zb[1:]), np.maximum(zt[:-1], zt[1:]))
-        else:
-            mb.add(mat, tri, uvs=uv, normals=bng.flat_normals_soup(tri))
+        mb.add(mat, tri, uvs=uv, normals=bng.flat_normals_soup(tri))
         cap = np.stack([F_t[:-1], K_t[:-1], K_t[1:], F_t[:-1], K_t[1:], F_t[1:]], 1).reshape(-1, 3)
         t3 = cap.reshape(-1, 3, 3)
         if np.mean(np.cross(t3[:, 1] - t3[:, 0], t3[:, 2] - t3[:, 0])[:, 2]) < 0:
@@ -942,20 +837,12 @@ def build_roadside(level_dir, level_name, scene, material="mp_wall_stone", thick
         for k in range(len(P)):
             samples.append([face[k, 0], face[k, 1], away[k, 0], away[k, 1], zb[k] + 0.3, zt[k], T[k, 0], T[k, 1],
                             -np.inf if k else -END_SPILL, np.inf if k < len(P) - 1 else END_SPILL])
-    if photo:
-        mats = []
-        for i, page in enumerate(atlas.pages):
-            rel = f"art/shapes/walls/rwall_photo_{i}.jpg"
-            cv2.imwrite(os.path.join(level_dir, rel), cv2.cvtColor(page, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 92])
-            mats.append(bng.material(f"mp_rwall_photo_{i}", f"/levels/{level_name}/{rel}", roughness=0.9,
-                                     ground_type="ROCK"))
-        bng.write_materials(os.path.join(level_dir, "art", "shapes", "walls", "photo.materials.json"), mats)
     for (tx, ty), mb in sorted(builders.items()):
         rel = f"art/shapes/walls/rwalls_{tx:+03d}_{ty:+03d}.dae"
         origin = np.array([(tx + 0.5) * CH, (ty + 0.5) * CH, 0.0])
         mb.write_dae(os.path.join(level_dir, rel), name="rwall", origin=origin, orient=True)
         scene.add("MissionGroup/walls", bng.tsstatic(f"/levels/{level_name}/{rel}", origin, collision=True, decal=False))
-    print("roadside walls", len(runs), "chunks", len(builders), "atlas pages", len(atlas.pages) if atlas else 0)
+    print("roadside walls", len(runs), "chunks", len(builders))
     return np.array(samples)
 
 

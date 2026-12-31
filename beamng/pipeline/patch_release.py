@@ -2,7 +2,7 @@
 
 The level build (build_level.py) needs the DTM, the cadastral survey and the photos, which are not
 in the repository. This script repairs a built level with what the level itself contains, and
-with the light results in ../dati (road_profile.npz, trees/understory/photo shrubs):
+with the light results in ../dati (trees, understory) and road_profile.py:
 - paved polygons: the road meshes (triangles of one polygon share vertices; pieces of a polygon
   cut by the 128 m chunks are joined again), their heights are the v1.0 surface (the DTM);
 - surfaces: surface_fit.fit, as roadheight.py does on the DTM (stiffer on the carriageway of
@@ -30,6 +30,7 @@ from rasterio.transform import Affine
 import bng
 import clearance
 import road_mesh
+import road_profile
 import surface_fit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -234,7 +235,7 @@ def main(src, dst):
     owner[np.isnan(D)] = -1
     print("paved polygons %d (%d pieces), cells %d" % (max(p["poly"] for p in pieces) + 1, len(pieces), (owner >= 0).sum()))
     # 2. the idealised surfaces
-    rp = np.load(os.path.join(DATI, "road_profile.npz"))
+    rp = road_profile.load()
     main_cw = surface_fit.carriageway_mask(shape, x_min, y_max, RES, rp["C"], rp["N"], rp["tL"], rp["tR"])
     S, info = surface_fit.fit(owner, D, x_min, y_max, RES, main=main_cw & (owner >= 0))
     LR0, LD0 = surface_fit.link_same(owner, owner >= 0)
