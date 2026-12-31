@@ -2,7 +2,7 @@
 #   <zone or malcantone> steps=<finish step>[,<step>...] [redo=<group>[,<group>...]]
 # steps: hand-made steps of build_level.FINISH with a box in zone_steps.PLACES; the code comes from the pushed branch.
 # entrance_signs (the motorway entrances) needs no box; it runs last and may stand alone.
-# shared_edits (the changes of shared/edits) needs no box either.
+# shared_edits (the changes of shared/edits) and house_looks (the generated houses, Ticino zones only) need no box either.
 # redo:  groups (art/shapes/<group>) the level already has from an earlier build and the steps make again.
 # The level is always the one of the last FULL build (never an earlier swap): name every step that build does not have yet.
 ti_0_0 steps=aeroporto,manno,shore,zebra_photo,under_decks,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads

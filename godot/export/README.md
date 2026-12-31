@@ -25,8 +25,10 @@ The job `game` puts the Windows game there as `TicinoDrive.zip` with `LEGGIMI.tx
 are not on the release yet. Old packs do not open in the game of another
 `BUILDER` (`build_pack.gd`): the run stops then, unless the line `new builder` allows it to remove everything on the draft first.
 The line `to: godot-ticino-<name>` writes to another draft.
-The line `from: <release>` in `zones.txt` takes another source than `ticino-nightly`. `.github/workflows/godot_rebuild.yml` makes one: it runs finish
-steps on the finished zones of the pipeline, slices them and makes the base again, on the drafts `ticino-godot-zones` and `ticino-godot` (`rebuild.txt`).
+The line `from: <release>` in `zones.txt` takes another source than `ticino-nightly`: `from: ticino-completo` is the draft `ticino_all.yml` writes to.
+
+The zones are the same ones BeamNG plays. New houses come in with the step `house_looks` of `swap_buildings.yml` (`beamng/swap/all_lines.txt`), the ground repairs
+(`low_tubes`, `clean_ground`) with the slices of `ticino_all.yml`; after those two workflows the export runs again.
 
 - `--src` may be given several times: the base (`ticino_base_1.zip`) and one or more zones. A file is taken from the first that has it, so a
   package may cross the border of two zones (Magliaso needs `ti_0_0` and `ti_0_m1`).

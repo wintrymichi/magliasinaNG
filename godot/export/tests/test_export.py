@@ -171,13 +171,3 @@ def test_tiles_share_their_corners_at_the_end_of_the_map(missing):
             assert (h[4] == H[(x, y + 1)][0]).all()
     if (0, 0) in H and (1, 1) in H:
         assert H[(0, 0)][4, 4] == H[(1, 1)][0, 0]
-
-
-def test_the_list_of_the_rebuild():
-    import rebuild_list
-    every = ["ti_0_0", "ti_1_0"]
-    got = rebuild_list.read("# x\nsteps: house_looks low_tubes\nti_1_0  # Lugano\n", every)
-    assert got == {"zones": '["ti_1_0"]', "steps": "house_looks low_tubes", "base": "no"}
-    assert rebuild_list.read("all", every) == {"zones": json.dumps(every), "steps": "", "base": "yes"}
-    with pytest.raises(SystemExit):
-        rebuild_list.read("ti_9_9", every)

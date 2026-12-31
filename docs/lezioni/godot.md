@@ -246,3 +246,8 @@
   exports is only a guess, a lock among the loading threads is not excluded.
 - If it comes back: look at `rchar` in /proc/<pid>/io. If it grows it is the disk; if it stands, take the stacks with
   `gdb -p <pid> -batch -ex "thread apply all bt 14"` before stopping it.
+- A slice cut lost the second uv of the shapes (`cdae_cut.py`): the house marks of `house_looks` were gone at every tile border. Found by comparing the
+  packages, not by a check: a cut has to give back every column it got.
+- 2026-12-31: a workflow of its own for the rebuilt zones (`godot_rebuild.yml`, second drafts of zones and slices) was written and taken out again the same
+  night: michi wants no double versions. The houses go through `swap_buildings.yml`, the ground through `ticino_all.yml`, the export reads what those leave.
+- The asset numbers of `ticino-zones-swap` change with every swap: a list noted before a run gives 404 after it. Ask `region_plan.py --assets ZONE` right before a download.
