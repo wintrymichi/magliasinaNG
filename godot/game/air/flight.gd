@@ -20,6 +20,7 @@ const ROLL := 3.4                      ## rad/s
 const CEILING := 6000.0                ## m, where the engine has little air left
 const SLOW := 74.0                     ## m/s: with the assist the engine never lets it be slower in the air
 const G := 9.81
+const MOST_KMH := 900                  ## for the menu
 ## Wheels: hub at rest above the ground's plane of the model, springs in N/m, dampers in Ns/m.
 const HUBS := [Vector3(0, 0.29, -3.62), Vector3(1.56, 0.37, 1.32), Vector3(-1.56, 0.37, 1.32)]
 const RADII := [0.29, 0.37, 0.37]
@@ -38,6 +39,7 @@ var gear_down := true
 var assist := true
 
 var height := 0.0                      ## m over the ground, INF when it is not known
+var no_ground := false                 ## beyond the map: nothing there that a ray could find
 var ahead := INF                       ## s until the ground if it goes on like this
 var engine := 0.12                     ## what the engine gives, it follows the throttle slowly
 var heat := 0.0                        ## of the afterburner, 0...1
@@ -111,6 +113,9 @@ func step(car: Car, dt: float) -> void:
 	if assist and on_wheels == 0 and height > 8.0:
 		share = maxf(share, clampf((SLOW - speed) * 0.12, 0.0, 1.0))
 	var push := (DRY * share + (BURNER - DRY) * heat) * lerpf(0.6, 1.0, thin) * clampf((CEILING - car.global_position.y) / 700.0, 0.12, 1.0)
+	var parked := on_wheels > 0 and speed < 2.0 and throttle < 0.05 and engine < 0.2
+	if parked:
+		push = 0.0
 	car.apply_central_force(-b.z * push)
 	var cl := clampf(alpha * LIFT, -1.1, MOST_ALPHA * LIFT) * smoothstep(1.2, 0.5, absf(alpha)) + 0.3 * flaps
 	stall = on_wheels == 0 and alpha > 0.35
@@ -147,9 +152,9 @@ func _in_air(car: Car, dt: float, lift: float, press: float) -> void:
 	var hold := cos(climb) * clampf(up, -1.0, 1.0)         # the pull that keeps the path straight
 	var n := 0.0
 	var p := 0.0
-	saves = assist and ahead < 3.0 and height > 3.0 and not gear_down
+	saves = assist and ahead < 3.6 and height > 3.0 and not gear_down
 	if assist:
-		var lean := stick.x * lerpf(0.6, 1.2, clampf((speed - 70.0) / 80.0, 0.0, 1.0))
+		var lean := stick.x * lerpf(0.6, 1.3, clampf((speed - 70.0) / 45.0, 0.0, 1.0))
 		if saves:
 			lean *= 0.3
 		p = clampf(angle_difference(bank, lean) * 2.6, -ROLL * 0.7, ROLL * 0.7)
@@ -159,7 +164,7 @@ func _in_air(car: Car, dt: float, lift: float, press: float) -> void:
 			# at +-60 degrees it goes on straight
 			path *= clampf((1.05 - climb * signf(stick.y)) * 2.0, 0.0, 1.0)
 		else:
-			path = clampf((_own_climb(car) - climb) * 1.6, -0.2, 0.3)
+			path = clampf((_own_climb(car) - climb) * 1.6, -0.15, 0.3)
 		if saves:
 			path = maxf(path, 0.7)
 		n = cos(climb) / maxf(cos(clampf(bank, -1.3, 1.3)), 0.3) if up > 0.0 else -0.3
@@ -188,8 +193,8 @@ func _own_climb(car: Car) -> float:
 		return 0.0
 	if throttle > 0.55 or burner:
 		return 0.09                                         # after the take-off it goes on climbing
-	if height < 30.0:
-		return -maxf(0.7, height * 0.22) / maxf(speed, 40.0)       # the last metres: always softer
+	if height < 12.0:
+		return -maxf(0.9, height * 0.42) / maxf(speed, 40.0)       # the last metres: always softer
 	return -0.065
 
 
@@ -261,7 +266,7 @@ func _wheels(car: Car, dt: float) -> void:
 			stop = 0.55 * f
 		elif speed < 2.0 and engine < 0.2 and throttle < 0.05:
 			stop = 0.4 * f                                   # parked
-		var fa := -clampf(va * 9000.0, -stop - 0.018 * f, stop + 0.018 * f)
+		var fa := -clampf(va * (9000.0 if stop == 0.0 else 200000.0), -stop - 0.018 * f, stop + 0.018 * f)
 		var fs := -clampf(vs * 26000.0, -grip, grip)
 		car.apply_force(hit.normal * f + forth * fa + side * fs, at)
 
@@ -275,10 +280,12 @@ func _look(car: Car, v: Vector3) -> void:
 	ahead = INF
 	if on_wheels == 0 and speed > 30.0:
 		_ray.from = car.global_position + car.global_basis * car.center_of_mass
-		_ray.to = _ray.from + v * 3.4
+		_ray.to = _ray.from + v * 4.2
 		_ray.collision_mask = Car.GROUND
 		_ray.exclude = [car.get_rid()]
 		var hit := car.get_world_3d().direct_space_state.intersect_ray(_ray)
+		if no_ground and v.y < -1.0:
+			ahead = maxf(height - 120.0, 0.0) / -v.y
 		if hit:
 			ahead = _ray.from.distance_to(hit.position) / speed
 	pull_up = ahead < 3.0 and not (gear_down and v.y > -9.0 and speed < 110.0)

@@ -16,6 +16,14 @@ const MESHES_A_FRAME := 30
 ## While the car stands (after a jump, at the lights) more is read at once and shown in a frame: all of Lugano in 20 s, not 34.
 const MESHES_STANDING := 90
 const JOBS_STANDING := 16
+const JOBS_FLYING := 8
+## Flying: from this height over the ground on the car's collision, grass and undergrowth are not needed; how far ahead (s) the
+## ground is loaded all the same, for the jet looks for it; and from this speed on nobody sees the small things.
+const LOW_M := 160.0
+const PLANTS_LOW_M := 40.0
+const AHEAD_S: Array[float] = [0.8, 1.6, 2.4, 3.2, 4.0]
+const FAST := 120.0
+const TILE_UP_M := 384.0
 const SLICE := 24                       # nodes added or freed at once: a tile can have 2,000 (verge grass)
 ## Distance (m, from the point to the tile) up to which the terrain is drawn with a vertex every 1, 2, 4... samples.
 const LOD_M: Array[float] = [90.0, 300.0, 800.0, 2000.0, 4500.0]
@@ -25,14 +33,19 @@ const LOD_M: Array[float] = [90.0, 300.0, 800.0, 2000.0, 4500.0]
 var index := ZoneIndex.new()
 var focus := Vector3.ZERO               ## set by the game every frame
 var velocity := Vector3.ZERO
+var flight := false                     ## the player flies (Jet)
+var above := 0.0                        ## then: m over the ground
 var loaded := {}                        # String key -> Node
 var _jobs := {}                         # key -> job, asked and not in the scene yet
 var _tiles_for := Vector2i(1 << 30, 0)
+var _least := 0                         # rings of small things that are left out now (flying)
+var _least_for := 0
 var _tiles_task := -1
 var _tiles_made := {}
 var _near_loaded := {}                  # keys of the collision that is loaded
 var _near_queue: Array[Dictionary] = [] # as _queue, for the collision: first of all
 var _steps := {}                        # tile -> its terrain's detail level
+var _far_rings: Array = []
 var _want_now := {}                     # the terrain and objects wanted
 var _queue: Array[Dictionary] = []      # wanted and not started, nearest first
 var _reading: Array[Dictionary] = []    # their files are being read
@@ -90,6 +103,7 @@ func _ready() -> void:
 	grass = GrassField.new(self)
 	add_child(grass)
 	index.far.real_of = _real
+	_far_rings = index.far.near.keys().filter(func(k: String) -> bool: return k != "ground").map(func(k: String) -> int: return index.far.near[k])
 	index.far.zone_of = func(t: Vector2i) -> String: return index.tiles.get(t, "")
 	for kind: String in index.far.near:
 		_far_materials[kind] = ShaderMaterial.new()
@@ -153,14 +167,22 @@ func _place(job: Dictionary) -> Vector3:
 func _want_near() -> Dictionary:
 	var here := WorldOrigin.tile_at(focus)
 	var out := {}
+	var plants := _plants_m() if not flight or above < PLANTS_LOW_M and velocity.length_squared() < 60.0 * 60.0 else 0.0
 	for dy in [-1, 0, 1]:
 		for dx in [-1, 0, 1]:
 			var t: Vector2i = here + Vector2i(dx, dy)
 			var dist := _tile_dist(t)
 			if dist < 60.0 and index.tiles.has(t):
 				_add_job(out, "ground", t, index.tiles[t], 0, dist - 1000.0)
-			if dist < _plants_m() and index.tiles.has(t):
+			if dist < plants and index.tiles.has(t):
 				_add_job(out, "plants", t, index.tiles[t], 0, dist)
+	if flight:
+		for s in AHEAD_S:
+			var t := WorldOrigin.tile_at(focus + velocity * s)
+			if index.tiles.has(t):
+				_add_job(out, "ground", t, index.tiles[t], 0, _tile_dist(t) - 1000.0)
+		if above > LOW_M:
+			return out
 	# collision cells: 3 x 3 round the car and the same a little ahead
 	for p: Vector3 in [focus, focus + velocity * 1.5]:
 		var c := _cell_at(p)
@@ -179,7 +201,7 @@ func _plants_m() -> float:
 
 
 ## Terrain and objects wanted round tile `here`. On a worker thread.
-func _want_tiles(here: Vector2i) -> Dictionary:
+func _want_tiles(here: Vector2i, least := 0) -> Dictionary:
 	var out := {}
 	for dy in range(-terrain_radius, terrain_radius + 1):
 		for dx in range(-terrain_radius, terrain_radius + 1):
@@ -190,7 +212,8 @@ func _want_tiles(here: Vector2i) -> Dictionary:
 			var ring := maxi(absi(dx), absi(dy))
 			_add_job(out, "terrain", t, zone, 0, 0.0)
 			for r: int in index.radii[t]:
-				if ring <= mini(r, object_radius):
+				# what the far view has too must be there, or there would be a hole
+				if ring <= mini(r, object_radius) and (r >= least or r in _far_rings):
 					_add_job(out, "objects", t, zone, r, 0.0)
 	return out
 
@@ -257,11 +280,25 @@ func _update_tiles(wait := false) -> void:
 		_want_now = _tiles_made
 		_refresh_tiles()
 	var here := WorldOrigin.tile_at(focus)
-	if _tiles_task < 0 and here != _tiles_for:
+	_least = _small_rings()
+	if _tiles_task < 0 and (here != _tiles_for or _least != _least_for):
 		_tiles_for = here
-		_tiles_task = WorkerThreadPool.add_task(func() -> void: _tiles_made = _want_tiles(here))
+		_least_for = _least
+		var least := _least
+		_tiles_task = WorkerThreadPool.add_task(func() -> void: _tiles_made = _want_tiles(here, least))
 		if wait:
 			_update_tiles(true)
+
+
+## Objects of smaller rings than this are left out: from high up, or flying fast, nobody sees them. It changes with some slack.
+func _small_rings() -> int:
+	if not flight:
+		return 0
+	var up := floori(above / TILE_UP_M)
+	if up < _least and above > _least * TILE_UP_M - 60.0:
+		up = _least
+	var v := velocity.length()
+	return maxi(up, 3 if v > FAST or _least == 3 and v > FAST - 15.0 else 0)
 
 
 func _refresh_tiles() -> void:
@@ -304,12 +341,14 @@ func _keep(j: Dictionary) -> bool:
 		var c := _cell_at(focus)
 		return maxi(absi(j.at.x - c.x), absi(j.at.y - c.y)) <= 2
 	if j.kind == "ground":
-		return _tile_dist(j.at) < 150.0
+		return _tile_dist(j.at) < (1000.0 if flight else 150.0)
 	if j.kind == "plants":
-		return _tile_dist(j.at) < _plants_m() + 60.0
+		return _tile_dist(j.at) < _plants_m() + 60.0 and (not flight or above < PLANTS_LOW_M + 20.0)
 	if index.far.holds(j):
 		return true
 	var d: Vector2i = j.at - WorldOrigin.tile_at(focus)
+	if j.kind == "objects" and j.r < _least and not j.r in _far_rings:
+		return false
 	var r: int = terrain_radius if j.kind == "terrain" else mini(j.r, object_radius)
 	return maxi(absi(d.x), absi(d.y)) <= r + 1
 
@@ -318,7 +357,7 @@ func _keep(j: Dictionary) -> bool:
 func _process(_dt: float) -> void:
 	if index.zones.is_empty():
 		return
-	if focus.distance_squared_to(_last_focus) > 16.0 * 16.0 or _cell_at(focus) != _last_cell:
+	if focus.distance_squared_to(_last_focus) > (64.0 * 64.0 if flight and above > LOW_M else 16.0 * 16.0) or _cell_at(focus) != _last_cell:
 		_last_focus = focus
 		_last_cell = _cell_at(focus)
 		_refresh()
@@ -403,7 +442,7 @@ func _stands() -> bool:
 
 
 func _start_jobs() -> void:
-	var most := (JOBS_STANDING if _stands() else MAX_JOBS) if budget_ms <= ADD_BUDGET_MS else 24
+	var most := (JOBS_STANDING if _stands() else JOBS_FLYING if flight else MAX_JOBS) if budget_ms <= ADD_BUDGET_MS else 24
 	if _loaders > 0:
 		most = mini(most, _loaders)
 	while (_running < most or not _near_queue.is_empty()) and not (_near_queue.is_empty() and _queue.is_empty() and
@@ -842,6 +881,16 @@ func ground_name(body: Object, point: Vector3) -> String:
 func ready_at(p: Vector3) -> bool:
 	var t := WorldOrigin.tile_at(p)
 	return not index.tiles.has(t) or loaded.has("ground_%d_%d_0" % [t.x, t.y])
+
+
+## The terrain's height at `p` (scene), NAN while it is not loaded. Bridges and roofs are not in it.
+func height_at(p: Vector3) -> float:
+	var t := WorldOrigin.tile_at(p)
+	var n: Node = loaded.get("ground_%d_%d_0" % [t.x, t.y])
+	if n == null or not n.has_meta("terrain"):
+		return NAN
+	var l := p - WorldOrigin.to_scene(t)
+	return (n.get_meta("terrain") as TerrainTileData).height_at(l.x, -l.z)
 
 
 ## The lowest ground of the tile at `p`; far below the map while it is not loaded.
