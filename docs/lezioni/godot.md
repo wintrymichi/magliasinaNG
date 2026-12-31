@@ -653,7 +653,7 @@
   street about half of what lights a shadow comes from sunlit ground and walls: `FILL` in `daylight.gd` gives it, for nothing.
 - Measured in about 240 free photos (Mapillary, CC BY-SA; the draft releases `foto-*` already hold them, no new workflow needed;
   only the numbers are used): asphalt in the sun 137 to 176, in the shade 49 to 64, sun : shade 5 to 9, shadow blue : red 0.8 to 1.4
-  (linear), sky brighter than the asphalt. Now, for grey cards: 0.12 in the sun 138, in the shade 44, 0.5 in the sun 209.
+  (linear), sky brighter than the asphalt. Now, for grey cards: 0.12 in the sun 142, in the shade 50, 0.5 in the sun 212.
 - The numbers are agreed: the carriageway's own tone (0.085) is set in `surfaces.gd` only, the light here only. No second correction.
 - With less exposure the sky became too dark and clouds grey. By day under an open sky the shader counts the light scattered many
   times fully (`clear`), and lit clouds are 2.9 times brighter than before. Under a closed sky and at night `clear` is 0.

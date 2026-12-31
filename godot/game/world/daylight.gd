@@ -15,7 +15,7 @@ const SUN_POWER := 11.0                  ## irradiance above the air: the sun at
 const EYE_OPEN := 1.45                    ## the most and the least that auto exposure makes of the light
 const EYE_CLOSED := 0.8
 const FILL := 0.24                       ## of the sun's light on level ground that lit things give back to the shadows
-const DAY_EXPOSURE := 0.57               ## asphalt of 0.12 in the sun is a middle grey, 125 to 140 of 255
+const DAY_EXPOSURE := 0.64               ## asphalt of 0.12 in the sun is a middle grey, 130 to 145 of 255
 const WIND := Vector2(6.5, 2.5)
 
 var hour := 16.5:                        ## local summer time, 0-24
