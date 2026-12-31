@@ -63,6 +63,7 @@ WALLS = ("bld_plaster", "bld_stone")
 GRIME, ATLAS, LIT = "bld_house_grime", "bld_house_atlas", "bld_house_lit"
 TRIM = "trim"       # frames and sills until they are written: near level only, on the atlas (framed)
 FAR = "mp_far_blur"
+FAR_TOP, FAR_FOOT = 0.88, 0.62      # the walls of the far level, which has no shadows, frames or plinths: their mean light, darker at the foot (as farbld.py)
 BLD = r"/buildings/bld_[^/]*(?<!_col)\.cdae$"
 WALLED = r"/buildings/(citta/)?bld_[^/]*(?<!_col)\.cdae$"           # with the town blocks of citta.py
 # the strongest saturation (max - min) / max a plaster keeps, by hue in degrees
@@ -999,6 +1000,15 @@ def shape_work(job):
             if X.some_left and pl.any():
                 pl[np.flatnonzero(pl)[X.left_at(P[pl])]] = False
             C[pl, :3] = np.round(calm(C[pl, :3] / 255.0) * 255).astype(np.uint8)
+            if FAR in mats:
+                t = T[M0 == mats.index(FAR)]
+                t = t[np.abs(N[t[:, 0], 2]) < 0.35]
+                w = np.zeros(len(V), bool)
+                w[t] = True
+                w &= pl
+                foot = w.copy()
+                foot[t[V[t, 2] > V[t, 2].min(1, keepdims=True) + 0.3]] = False
+                C[w, :3] = np.round(C[w, :3] * np.where(foot[w], FAR_FOOT, FAR_TOP)[:, None]).astype(np.uint8)
             j = np.concatenate([np.zeros(0, int)] + [a[a[:, 0] == k, 1] for a in plates])
             cement(C, np.unique(T0[j[np.isin(M0[j], [i for i, x in enumerate(mats) if x == "bld_plaster"])]]))
         off = X.op.leaves(P, T) & np.array([i >= 0 and mats[i].startswith("bld_openings") for i in M0], bool)
