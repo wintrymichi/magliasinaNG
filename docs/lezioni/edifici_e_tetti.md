@@ -270,3 +270,29 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
   surfaces and lit windows are right. The first version drew 11-15 % more pieces by day in the same views: every new material of a
   shape is a draw call more in every pass. Now a shape has one smooth plaster besides the old one, frames lie on the atlas.
 - Not checked yet: the look in BeamNG, and the FPS.
+
+### The parts modelled in Blender (house_parts.py, 2026-12-31)
+
+- `beamng/blender/house_parts.py` models the kit without a window (`pip install bpy`, Python 3.13; download.blender.org is blocked in
+  the cloud, PyPI is not) and writes `dati/case_pezzi/parts.npz` in ten seconds; `--sheet x.png` draws every part. `import bpy` must
+  come before `import bmesh`. The build reads the .npz only.
+- The parts are drawn with the window atlas (new cells for granite, plaster, boards, slabs, tiles, cloth), so they cost no draw call.
+  Their triangles do cost: see the numbers below. The most repeated parts (corner stones, mouldings) must be the plainest.
+- **Never compare planes by n . p in level coordinates.** 40 km from the origin the last bits of a normal move `n . p` by metres:
+  one roof slope fell apart into single triangles and 320 lived-in houses had 75 slopes. Measure from a point of the house.
+- **A roof is not of the wall triangle nearest to its middle**: big slopes went to the sheds and chimneys beside. `roofs_of`
+  gives a piece of roof to the largest plan under it.
+- The build gives a chimney to few houses (52 stacks for 750 pieces of house in Biasca): `more_stacks` adds them. On a hipped roof the
+  first place tried is often outside the slope: several places are tried.
+- Half of the garage doors had a window with shutters and flower box drawn over them (791 on ti_1_5): facades.py put both on
+  the same bay. The step takes the window away in case_auto, extras and relief; in `bld_openings` the module of a window is as wide
+  as its shutters (2.3 m), so only the height tells it from a garage. facades.py itself still draws both.
+- A string course through windows of another height leaves scraps of moulding: only walls where 80 % of it is free get one.
+- Balconies of case_auto overlap each other: brackets and awnings keep a distance from those already there.
+- Pink balcony slabs on green houses: slabs of the survey are bodies of their own in the building shapes and got a tone of their own;
+  the ones of case_auto lie beside them. Both are cement grey now (`cement`).
+- Cost on ti_1_5: 1.21 million triangles in buildings/house_looks (0.42 before the parts), 166 MB of .cdae (46 MB zipped before the
+  parts were made plainer), 55 s for the step. Lugano (ti_1_0) took 250 s and 5.2 million triangles with the first, heavier parts.
+- With MAGLIASO_ZONE set in the shell two tests that expect the Malcantone fail (test_finish_guard, test_mendrisio_fixes): run pytest without it.
+- One index into a flat box (`box[0]` for `box[:2]`) painted plaster on every dormer window: look at each kind of part from close by
+  (a camera per kind, set from the placed parts) before looking at a street.
