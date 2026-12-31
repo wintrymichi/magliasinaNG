@@ -67,6 +67,8 @@ static func set_last(n: GeometryInstance3D, m: float) -> void:
 		if b == null:
 			b = ShaderMaterial.new()
 			b.shader = a.shader
+			b.render_priority = a.render_priority      # the order of the see-through road wear
+			b.next_pass = a.next_pass
 			for u: Dictionary in a.shader.get_shader_uniform_list():
 				var v: Variant = a.get_shader_parameter(u.name)
 				if v != null:

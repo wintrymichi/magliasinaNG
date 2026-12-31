@@ -43,6 +43,12 @@ func _run() -> void:
 	await g.world.load_now(1e9)
 	for i in 90:
 		await get_tree().process_frame
+	if "--no-sun-shadow" in OS.get_cmdline_user_args():
+		for l: DirectionalLight3D in g.find_children("*", "DirectionalLight3D", true, false):
+			l.shadow_enabled = false
+	if Game.option("jitter") != "":
+		await _jitter(g, cam)
+		return
 	if Game.option("every") != "":
 		await _pictures(g, cam)
 		return
@@ -66,12 +72,24 @@ func _run() -> void:
 		draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		tris += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 		most = maxf(most, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED))
-		var at := (now - t0) / 1e6 * speed
+		var at := float(Game.option("from", "0")) + (now - t0) / 1e6 * speed
 		if at > long:
 			break
 		_put(g, cam, at)
 	var n := times.size()
 	var sum := 0.0
+	if "--where" in OS.get_cmdline_user_args():
+		var by := {}
+		var way := 0.0
+		for i in n:
+			way += times[i] / 1000.0 * speed
+			var e: Array = by.get_or_add(int(way / 40.0) * 40, [0, 0.0, 0.0, 0.0])
+			e[0] += 1
+			e[1] += times[i]
+			e[2] += gpu[i]
+			e[3] = maxf(e[3], times[i])
+		for k in by:
+			print("BENCH at %d m: %.1f ms, GPU %.1f ms, longest %.1f ms" % [k, by[k][1] / by[k][0], by[k][2] / by[k][0], by[k][3]])
 	for t in times:
 		sum += t
 	var worst := times.duplicate()
@@ -122,6 +140,34 @@ func _pictures(g: Game, cam: Camera3D) -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s_%03d.png" % [Game.option("out"), Game.option("tag", "road"), i])
 	print("pictures done")
+	get_tree().quit()
+
+
+## Flicker: at every spot (--every, --count) 12 frames, each --jitter metres further on, grey, one after the other in one raw file.
+## A pixel that goes up and straight back flickers: tests/flicker.py counts them and draws where.
+func _jitter(g: Game, cam: Camera3D) -> void:
+	for i in int(Game.option("count", "8")):
+		var at := float(Game.option("from", "0")) + i * float(Game.option("every", "80"))
+		_put(g, cam, at)
+		await g.world.load_now(1e9)
+		var p := cam.position
+		var ahead := -cam.basis.z
+		for k in 20:
+			await RenderingServer.frame_post_draw
+		var f := FileAccess.open("%s/%s_%02d.raw" % [Game.option("out"), Game.option("tag", "jitter"), i], FileAccess.WRITE)
+		for k in 12:
+			if k == 6 and "--ranges" in OS.get_cmdline_user_args():      # the road wear without its detail distances: what jumps there?
+				for n: GeometryInstance3D in g.world.find_children("*", "MeshInstance3D", true, false):
+					if n.mesh and n.mesh.get_surface_count() and "world_blend" in str(n.mesh.surface_get_material(0).get("shader").resource_path if n.mesh.surface_get_material(0) is ShaderMaterial else ""):
+						n.visibility_range_begin = 0.0
+						n.visibility_range_end = 0.0
+			cam.position = p + ahead * k * float(Game.option("jitter"))
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			var img := get_viewport().get_texture().get_image()
+			img.convert(Image.FORMAT_L8)
+			f.store_buffer(img.get_data())
+	print("jitter done")
 	get_tree().quit()
 
 
