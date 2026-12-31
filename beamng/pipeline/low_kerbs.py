@@ -30,6 +30,7 @@ DEEP = 0.3             # m the face goes under the lowest ground beside it, at l
 BAND = kt.TOP_M + kt.EDGE_M / 2
 LEAST = 0.05           # m2
 GAP = 0.9              # m
+STEEP = 0.4            # slope: a strip in such a gap is no steeper
 AWAY = 400.0           # m to the middle of the shape that takes it
 
 
@@ -296,5 +297,10 @@ def fill(walks, walls, other, terrain=None, tile=64.0):
                     continue
                 if terrain is not None and np.median(terrain.at(xy[:, 0], xy[:, 1]) - z) > 0.35:
                     continue
-                out.append(np.c_[xy, z].reshape(-1, 3, 3))
+                t = np.c_[xy, z].reshape(-1, 3, 3)
+                m = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+                # between two pavements at different heights it would be a ramp (Biasca, 5652, 40582: 1 m up over the gap)
+                t = t[np.hypot(m[:, 0], m[:, 1]) <= STEEP * np.abs(m[:, 2])]
+                if len(t):
+                    out.append(t)
     return np.concatenate(out) if out else none

@@ -413,3 +413,4 @@ michi: "u see how wrong this looks?", then "migliora dappertutto proceduralmente
   pavement down to its road by up to 2.1 m, and next to one that stayed up a new fin stood (77 m2). Now `stone_kerbs` calls `calm_lines.calm_pavements`
   right after it (77 to 33 m2). A repair of heights belongs after the last step that moves them.
 - The counter took every steep face from 50 cm2 on, also needles 5 cm high that the stones leave. It counts faces that rise 20 cm or more (`FIN_SEEN`).
+- The strips between a pavement and a wall rose by 1 m in Biasca (5652, 40582), where two pavements at different heights share a gap: `fill` leaves out what is steeper than 0.4.
