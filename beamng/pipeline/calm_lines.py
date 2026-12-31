@@ -216,9 +216,8 @@ class Wall:
     def __init__(self, xy, top, foot, new, ring, tops, part=None):
         self.xy, self.top, self.foot, self.new, self.ring, self.tops = xy, top, foot, new, ring, tops
         self.part = ring if part is None else part               # the wall each corner belongs to: one wall can have two outlines
-        # after doubles(): sunk: goes under the ground; deep: its foot then; level: what the ground, fences and rails go by; reach: how far
-        self.sunk, self.deep, self.level = np.zeros(len(xy), bool), foot, new
-        self.reach = np.full(len(xy), REACH)
+        # after doubles(): sunk: goes under the ground; level: what the ground, fences and rails go by
+        self.sunk, self.level = np.zeros(len(xy), bool), new
 
 
 def wall_of(L, near, s):
@@ -287,9 +286,10 @@ def wall_job(S, s):
 
 # ---------------------------------------------------------------- several walls side by side
 CLEAR = 1.7            # m of ground between two walls: less, and they are one wall drawn twice; more is a terrace
-STUB = 1.2             # m: a wall this near before one that holds a road or a path goes, and that one gets its foot
 THICK = 1.6            # m a wall is thick at most
-ALONG = 1.2            # m along the wall: corners beside each other
+ALONG = 0.8            # m along the wall: corners beside each other
+SIDES = 0.9            # m along the middle line that count for one place of a wall
+LEFT = 5.0             # m: a shorter leftover of a wall goes too, a shorter double stays
 MORE = 0.3             # m the upper of two walls has to hold over the lower one, to stay
 RUN = 1.5, 1.0         # m: shorter breaks in a double (twice this) are closed, shorter doubles left alone
 END = 1.0              # m per m: how the end of a wall that is taken away goes into the ground
@@ -334,9 +334,16 @@ def runs(on, s, L):
     return slide(slide(x, a, b, np.min), a, b, np.max) > 0.5
 
 
+def near_pieces(P):
+    """The number of the piece of each point of P, pieces more than 2 m apart."""
+    from scipy.sparse.csgraph import connected_components
+    e = cKDTree(P).query_pairs(2.0, output_type="ndarray")
+    A = coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(P),) * 2)
+    return connected_components(A, directed=False)[1]
+
+
 def double_job(S, i):
-    """For the corners of the walls of one shape: does the wall go because another one runs beside it (0 no, 1 the ground behind it comes down to the
-    other one, 2 it stands before one that stays), the top the ground goes by, how far, and how deep the foot of the one that stays goes."""
+    """For the corners of the walls of one shape: does the wall go because another one runs beside it, and the top the ground goes by."""
     L, near, w = S["L"], S["near"], S["w"]
     lo, hi = w[i].xy.min(0) - 4, w[i].xy.max(0) + 4
     J = [j for j, (a, b) in enumerate(S["b"]) if (a < hi).all() and (b > lo).all()]
@@ -347,7 +354,7 @@ def double_job(S, i):
     z, foot, xy = (np.concatenate([getattr(w[j], k) for j in J]) for k in ("new", "foot", "xy"))
     me = np.flatnonzero(own == i)
     n = len(me)
-    what, level, reach, deep = np.zeros(n, np.int8), w[i].new.copy(), np.full(n, REACH), w[i].foot.copy()
+    what, level = np.zeros(n, bool), w[i].new.copy()
     hit = cKDTree(C).query_ball_point(C[me], CLEAR + THICK)
     p, q = np.repeat(np.arange(n), [len(h) for h in hit]), np.concatenate([np.asarray(h, np.int64) for h in hit])
     a = me[p]
@@ -356,12 +363,12 @@ def double_job(S, i):
     gap = side - half[a] - half[q]
     same = (own[a] == own[q]) & (part[a] == part[q])
     ok = (np.abs(np.einsum("ij,ij->i", v, u[a])) < ALONG) & (np.abs(np.einsum("ij,ij->i", u[q], u[a])) > 0.85) & (gap < CLEAR) & \
-        (~same | (gap > 0.15) & (side > 0.4))
+        ~same
     # a wall far under or over the other is not beside it
     ok &= (z[a] > foot[q] - 0.5) & (z[q] > foot[a] - 0.5)
     p, a, q, side, gap = p[ok], a[ok], q[ok], side[ok], gap[ok]
     if not len(p):
-        return what, level, reach, deep
+        return what, level
     # one partner for each corner and other wall: the nearest along
     o = np.lexsort((np.linalg.norm(C[q] - C[a], axis=1), part[q], own[q], p))
     p, a, q, side, gap = p[o], a[o], q[o], side[o], gap[o]
@@ -380,7 +387,7 @@ def double_job(S, i):
     k = ~(way & (gap > 0.5))
     p, a, q, side, gap = p[k], a[k], q[k], side[k], gap[k]
     if not len(p):
-        return what, level, reach, deep
+        return what, level
     # what each of the walls holds, and does it stand at a road
     need = np.unique(np.r_[a, q])
     P = np.c_[xy[need], z[need]]
@@ -396,18 +403,12 @@ def double_job(S, i):
     # nearly as high: the one at the road stays
     turn = (dz < 0.5) & front[hi_] & ~front[lo_] & ~by_road
     goes_up = ~by_road & ~by_ground & ~turn
-    goes_lo = turn | by_road & (gap < STUB)
-    mine = np.where(up, goes_up, goes_lo)
-    for k in np.flatnonzero(mine & (up | turn)):                 # the ground behind comes down to the wall that stays
-        if what[p[k]] != 1 or z[q[k]] < level[p[k]]:
+    mine = np.where(up, goes_up, turn)
+    for k in np.flatnonzero(mine):                               # the ground behind comes down to the wall that stays
+        if not what[p[k]] or z[q[k]] < level[p[k]]:
             level[p[k]] = min(z[q[k]], z[a[k]])
-        what[p[k]] = 1
-    for k in np.flatnonzero(mine & ~up & ~turn):                 # it stands before the wall that stays: the ground goes on from its foot
-        if not what[p[k]]:
-            what[p[k]], level[p[k]], reach[p[k]] = 2, foot[a[k]] + 0.1, max(gap[k], 0.3)
-    for k in np.flatnonzero(up & goes_lo & ~turn):
-        deep[p[k]] = min(deep[p[k]], foot[q[k]])
-    return what, level, reach, deep
+        what[p[k]] = True
+    return what, level
 
 
 def doubles(L, near, w):
@@ -417,31 +418,50 @@ def doubles(L, near, w):
     S = {"L": L, "near": near, "w": w, "m": [middles(q) for q in w], "b": [(q.xy.min(0), q.xy.max(0)) for q in w]}
     done = list(tilepool.imap(double_job, list(range(len(w))), S))
     count, m, at = 0, 0.0, [np.zeros((0, 2))]
-    for q, (what, level, reach, deep) in zip(w, done):
-        q.deep, q.level, q.reach = np.minimum(deep, q.foot), q.new.copy(), q.reach.copy()
+    for q, (what, level), (C, _, _) in zip(w, done, S["m"]):
+        q.level = q.new.copy()
         new = q.new.copy()
-        for r in np.unique(q.ring):
-            k = np.flatnonzero(q.ring == r)
-            d = np.linalg.norm(np.roll(q.xy[k], -1, 0) - q.xy[k], axis=1)
-            s, n = np.r_[0, np.cumsum(d)[:-1]], d.sum()
-            on = what[k] > 0
-            if not on.any() or n < 1:
-                continue
-            on = runs(on, s, n)
-            if d[on].sum() > 0.75 * n and d[~on].sum() < 8:      # no leftover piece
-                on[:] = True
+        for r in np.unique(q.part[what]):
+            k = np.flatnonzero(q.part == r)
+            near_ = cKDTree(C[k]).query_ball_point(C[k], SIDES)  # both sides of the wall and what is next to it
+            along = np.zeros(len(k))
+            rings = []
+            for g in np.unique(q.ring[k]):
+                j = np.flatnonzero(q.ring[k] == g)
+                d = np.linalg.norm(np.roll(q.xy[k[j]], -1, 0) - q.xy[k[j]], axis=1)
+                along[j] = (d + np.roll(d, 1)) / 2
+                rings.append((j, d))
+
+            def even(on, share):
+                x = np.array([np.average(on[h], weights=along[h] + 1e-6) for h in near_]) >= share
+                for j, d in rings:
+                    if d.sum() > 1:
+                        x[j] = runs(x[j], np.r_[0, np.cumsum(d)[:-1]], d.sum())
+                return x
+            on = even(even(what[k], 0.5), 0.5)
             if not on.any():
                 continue
-            src = k[what[k] > 0]                                 # closed breaks: as the nearest one that goes
+            # no short leftovers, and no short piece out of the middle
+            for keep, least in ((False, LEFT), (True, LEFT)):
+                j = np.flatnonzero(on == keep)
+                if len(j):
+                    lab = near_pieces(C[k[j]])
+                    ln = np.bincount(lab, along[j]) / 2          # both sides
+                    on[j[(ln < least)[lab]]] = not keep
+            if not on.any():
+                continue
+            src = k[what[k]]                                     # closed breaks: as the nearest one that goes
             j = src[cKDTree(q.xy[src]).query(q.xy[k[on]])[1]]
             q.sunk[k[on]] = True
-            q.level[k[on]], q.reach[k[on]] = np.minimum(level[j], q.new[k[on]]), reach[j]
+            q.level[k[on]] = np.minimum(level[j], q.new[k[on]])
             new[k[on]] = np.minimum(q.foot[k[on]], q.level[k[on]]) - 0.3
-            y = envelope(new[k], np.maximum(d, 0.01) * END)
             rest = k[~on]
-            new[rest] = np.maximum(y[~on], np.minimum(q.foot[rest] - 0.3, new[rest]))
-            q.level[rest] = np.minimum(q.level[rest], np.maximum(new[rest], q.foot[rest]))
-            count, m = count + 1, m + d[on].sum()
+            if len(rest):                                        # the end of what stays goes down into the ground, on both sides alike
+                t, j = cKDTree(C[k[on]]).query(C[rest])
+                y = new[k[on]][j] + np.maximum(t - 0.3, 0) * END
+                new[rest] = np.minimum(new[rest], y)
+                q.level[rest] = np.minimum(q.level[rest], np.maximum(new[rest], np.minimum(q.foot[rest], q.level[rest])))
+            count, m = count + 1, m + along[on].sum() / 2
             at.append(q.xy[k[on]])
         q.new = new
     return count, m, np.concatenate(at)
@@ -1080,7 +1100,6 @@ def ground_job(S, job):
             d, i = t.query(np.c_[cx[e], cy[e]], k=6, distance_upper_bound=REACH)
             for a in range(6):
                 f = np.isfinite(d[:, a])
-                f[f] = d[f, a] <= S["reach"][k][i[f, a]]
                 j, at = i[f, a], e[f]
                 w = new[j] - UNDER + np.maximum(d[f, a] - 0.3, 0) * BANK
                 same = g[at] < top[j] + 0.4 + d[f, a] * BANK         # the ground the wall held, not a terrace over it
@@ -1121,7 +1140,7 @@ def cluster(P, r=8.0):
 
 def lower_of(w):
     """change() for level_shapes.moved: what belongs to the walls w goes down with their tops, in proportion between foot and top."""
-    k = np.flatnonzero((w.top - w.new > 0.01) | (w.foot - w.deep > 0.05))
+    k = np.flatnonzero(w.top - w.new > 0.01)
     tree = cKDTree(w.xy)
     ch = cKDTree(w.xy[k])
 
@@ -1144,7 +1163,7 @@ def lower_of(w):
         if on:
             out[i] = np.where(ok, (w.level - w.top)[j], 0)
             return out
-        out[i] = np.where(ok, (w.new - w.top)[j] * t + (w.deep - w.foot)[j] * (1 - t), 0)
+        out[i] = np.where(ok, (w.new - w.top)[j] * t, 0)
         flat = ok & w.sunk[j]
         out[i[flat]] = np.minimum(w.new[j[flat]] - W[i[flat], 2], 0)
         return out
@@ -1212,7 +1231,6 @@ def ground_of(L, ter, near, S, w, edges, box=None):
           "xy": np.concatenate([q.xy[i] for q, i in zip(w, k)] or [np.zeros((0, 2))]),
           "top": np.concatenate([q.top[i] for q, i in zip(w, k)] or [np.zeros(0)]),
           "new": np.concatenate([q.level[i] for q, i in zip(w, k)] or [np.zeros(0)]),
-          "reach": np.concatenate([q.reach[i] for q, i in zip(w, k)] or [np.zeros(0)]),
           "tops": np.concatenate([q.tops for q in w] or [np.zeros((0, 3, 3))]),
           "a": np.concatenate([a for a, _ in edges] or [np.zeros((0, 3))]), "b": np.concatenate([b for _, b in edges] or [np.zeros((0, 3))])}
     jobs = [(r, c) for r in range(0, ter.n, BLOCK) for c in range(0, ter.n, BLOCK)]
@@ -1304,7 +1322,7 @@ def calm_lines_step(root, report=None, level=None, box=None):
     q, P = ground_of(L, ter, near, S, w, [(k.a, k.b) for k in y] + edges, box)
     rep["fronts_climbed"] = cluster(P)
     said("ground")
-    jobs = [(c, i, False) for i, (s, v) in enumerate(zip(S, w)) if (v.top - v.new).max() > 0.01 or (v.foot - v.deep).max() > 0.05 for c in with_twin(s)]
+    jobs = [(c, i, False) for i, (s, v) in enumerate(zip(S, w)) if (v.top - v.new).max() > 0.01 for c in with_twin(s)]
     if jobs:
         alls = Wall(*(np.concatenate([getattr(v, k) for v in w]) for k in ("xy", "top", "foot", "new", "ring")), None)
         alls.level = np.concatenate([v.level for v in w])

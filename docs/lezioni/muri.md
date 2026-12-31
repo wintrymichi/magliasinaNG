@@ -74,3 +74,16 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   the terrace at 6186, 1396 by 7 m because of it. Only the top within 2 m of the outline counts, and only ground the wall really held.
 - The ground of a real terrace (level at 2.5 and 4.5 m beside the wall, no house over it) keeps the top up; the flat patch under a house does not. What
   looks like a dug-out terrace in the heights is often such a house: at 9027, 1326 its flat roof lies at the height of the patch. Ask the shapes first.
+
+## Several walls side by side (`calm_lines.doubles`, 2026-12-31)
+
+- michi circled two or three walls about 1 m apart below the red house at the station of Lugano (5858, 1735), each with a coping of its own. The survey
+  has the wall at the road and a second one at the house, partly drawn twice. One 600 m square there had 9 km of walls facing another within 2.5 m; half
+  of the length had a path or a stair between them.
+- Rule: less than 1.7 m of ground between two walls, no way between them, and the upper one holds neither paving nor level ground over the lower one:
+  the one at the road stays and the other goes. A double before a wall that holds a road stays as it is.
+- A wall that goes is pressed flat under the ground instead of being cut out, so no open end is left. The ground behind follows the wall that stays.
+- The first version decided corner by corner: the two sides of a wall ended at different places, which left torn ends and slivers (6570, 2869), and a
+  wall whose foot was made deeper for a stub before it got a smeared texture (8366, 2083). Now a place counts with both sides together, leftovers and
+  doubles under 5 m do not exist, and no foot goes deeper.
+- One wall can have two outlines (a ring): compare the connected pieces of the tops, not the outlines, or a wall is its own double.
