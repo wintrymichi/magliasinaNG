@@ -55,8 +55,9 @@ SOFT = {"fine_gravel", "gravel", "grass", "ground", "dirt", "compacted", "earth"
 THROUGH = {"motorway": 12, "trunk": 9, "primary": 8, "secondary": 7.5, "tertiary": 7, "unclassified": 5.5, "residential": 5.5, "motorway_link": 6, "primary_link": 6,
            "secondary_link": 6, "tertiary_link": 6}                  # m wide: carriageways that keep their asphalt
 FOOD = {"cafe", "restaurant", "bar", "pub", "ice_cream"}
-# props/rampe_lugano: the slab over the car park of Piazza Castello, bare, is a floor and no square made by hand
-FLOORS = ("roads/surfaces", "roads/sidewalks", "roads/islands", "roads/roundabouts", "props/rampe_lugano")
+FLOORS = ("roads/surfaces", "roads/sidewalks", "roads/islands", "roads/roundabouts")
+RAMPS = "props/rampe_lugano"                                   # the slab over the car park of Piazza Castello, bare: its wide flat part is a floor; its lanes stay free
+LIDS = ("walls", RAMPS)
 YARDS = ("walls", "roads/sidewalks", "roads/islands")          # wide flat tops of these beside a road are squares too: yards()
 YARD_WIDE, YARD_MIN, YARD_ROAD, YARD_STEP = 6.0, 200.0, 7.0, 0.8     # m wide at least, m2, m from the road's edge, m over the road
 YARD_FRONT = 0.4                                               # of its edge along roads: not the courts behind the houses
@@ -396,10 +397,15 @@ class Place:
         top = heights(r.P, np.concatenate(floor), g, -0.6, 1.2) if floor else np.full(len(g), np.nan)
         self.top = np.fmax(top, g).reshape(r.h, r.w)
         # the wide flat top of a wall is a floor too: the lid of an underground car park (Piazza del Sole)
-        if "walls" in near:
-            h = heights(r.P, np.concatenate([T for _, T in near["walls"]]), self.top.ravel(), -0.1, 0.4).reshape(r.h, r.w)
-            n = int(3.0 / CELL) | 1
-            lid = ndimage.binary_opening(ndimage.binary_closing(np.isfinite(h), np.ones((3, 3))), np.ones((n, n))) & np.isfinite(h)
+        lids = [T for k in LIDS for m, T in near.get(k, ()) if "asphalt" not in m]
+        wide = lambda h: ndimage.binary_opening(ndimage.binary_closing(np.isfinite(h), np.ones((3, 3))), np.ones((int(3.0 / CELL) | 1,) * 2)) & np.isfinite(h)
+        if RAMPS in near:                                       # the ground was cut down for the storey under it: the slab lies metres over the terrain
+            h = heights(r.P, np.concatenate(lids), g, 1.0, 8.0).reshape(r.h, r.w)
+            lid = wide(h) & ndimage.maximum_filter(np.isfinite(heights(r.P, np.concatenate([T for _, T in near[RAMPS]]), g, -8.0, 8.0)).reshape(r.h, r.w), 5)
+            self.top[lid] = h[lid]
+        if lids:
+            h = heights(r.P, np.concatenate(lids), self.top.ravel(), -0.1, 0.4).reshape(r.h, r.w)
+            lid = wide(h)
             self.top[lid] = np.maximum(self.top, np.nan_to_num(h, nan=-1e9))[lid]
         area = r.inside(poly)
         mine = [T for k, v in near.items() if not COMMON.match(k) for _, T in v]
@@ -411,7 +417,7 @@ class Place:
         # what stands there between ankle and head
         self.over = np.zeros((r.h, r.w), bool)
         for k, v in near.items():
-            if k in FLOORS[:4] or k in ("roads/markings", "level_objects/backdrop"):
+            if k in FLOORS or k in ("roads/markings", "level_objects/backdrop"):
                 continue
             X = samples(np.concatenate([T for _, T in v]))
             X = X[(X[:, 0] > b[0] - 2) & (X[:, 0] < b[2] + 2) & (X[:, 1] > b[1] - 2) & (X[:, 1] < b[3] + 2)]
@@ -439,10 +445,17 @@ class Place:
             q = shapely.union_all(q[shapely.intersects(q, poly)].tolist() or [Polygon()]).buffer(1.6).buffer(-0.7)
             cut.append(q)
             self.painted = q
-        hole = no_ground(lev.ter, r.P).reshape(r.h, r.w) & ~np.isfinite(top.reshape(r.h, r.w))      # a ramp that goes down through the ground: no floor over it
+        low = np.zeros((r.h, r.w), bool)
+        if RAMPS in near:                                       # its lanes and wells, below the slab round them
+            low = ndimage.binary_opening(ndimage.grey_closing(self.top, size=(19, 19)) - self.top > 0.45, np.ones((3, 3)))
+        hole = low | no_ground(lev.ter, r.P).reshape(r.h, r.w) & ~np.isfinite(top.reshape(r.h, r.w)) & (self.top - g.reshape(r.h, r.w) < 1.0)      # a ramp that goes down through the ground: no floor over it
         if (hole & area).any():
             i, j = np.nonzero(hole)
             cut.append(shapely.union_all(shapely.box(r.x0 + (j - .5) * CELL, r.y0 + (i - .5) * CELL, r.x0 + (j + .5) * CELL, r.y0 + (i + .5) * CELL)).buffer(0.6))
+        drive = [T for m, T in near.get(RAMPS, ()) if "asphalt" in m]                         # the lanes down into the car park, with their walls
+        if drive:
+            q = shapely.polygons(np.concatenate(drive)[:, :, :2])
+            cut.append(shapely.union_all(q[shapely.area(q) > 1e-6]).buffer(0.45, join_style="mitre"))
         lanes = [lev.ai[i] for i in lev.ai_tree.query(zone, predicate="intersects")]
         self.lanes = shapely.union_all([a.buffer(max(w, 3.2) / 2 + 0.6) for a, w, d in lanes if d > 0.05] or [Polygon()])
         free = poly.difference(shapely.union_all(cut).buffer(0))

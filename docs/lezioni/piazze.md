@@ -26,7 +26,8 @@ What it does and which files: the head of `beamng/pipeline/piazze.py` and docs/f
 - A trial package showed every house as a blind, flat block: the folder of overrides held the zone's `*.materials.json` (naming `.png` files) in front of the
   base's (`.dds`), without the pictures. A fault of the trial, not of the zones. An override folder gets only the files of its own step.
 - **Piazza Castello in Lugano stayed a bare brown slab** (michi's screenshot, 31.12.2026): the step took the slab over its car park (`props/rampe_lugano`)
-  for a paving made by hand (30 % of the square) and left it. The slab is a floor now (`FLOORS`). Before calling a place "made by hand", look at what the
+  for a paving made by hand (30 % of the square) and left it. The slab is a floor now (`RAMPS`), its
+  lanes stay free: the first try laid the paving down the ramp and shut the car park, and made waves where the ground is cut down for the storey below. Before calling a place "made by hand", look at what the
   hand-made shape is. Where the terrain is cut open for a ramp (layer 255) and no floor lies, nothing is paved (`no_ground`).
 - **Islands and forecourts without a square in OpenStreetMap** (`yards()`): flat tops of walls, pavements and islands at least 6 m wide, 200 m2, at the
   height of a road that runs along 40 % of their edge. Without the last rule Lugano has 377 of them, most of them courts behind houses. They get no fountain
