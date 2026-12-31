@@ -33,7 +33,9 @@ def main():
         im = Image.open(os.path.join(src, name + "_b.png"))
         im.save(os.path.join(OUT, name + "_colour.png"), optimize=True)
         n, s = (np.asarray(Image.open(os.path.join(src, f"{name}_{k}.png")).convert("RGB")) for k in "ns")
-        Image.fromarray(np.dstack([n[..., :2], s[..., 1], s[..., 2]])).save(os.path.join(OUT, name + "_relief.png"), optimize=True)
+        # the shader stops at the casement (GLASS): what lies deeper would only jump at every bar, and the card's compression makes specks of that
+        deep = np.minimum(s[..., 2], 102)
+        Image.fromarray(np.dstack([n[..., :2], s[..., 1], deep])).save(os.path.join(OUT, name + "_relief.png"), optimize=True)
 
 
 if __name__ == "__main__":

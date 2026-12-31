@@ -613,8 +613,10 @@ Where things are: `shaders/house.gdshaderinc` (plaster of three ages, slabs, bri
 - `surface_add` has pictures for the kinds below WALL only; a later kind reads past the end of its arrays and puts bumps on glass.
 - The uv of openings carry whole numbers: samplers need `repeat_enable`, or the windows vanish.
 - Panes looked smashed from 10 m (in the pictures shown to michi of Caslano): one search through the depth for bars and curtain ended between the two.
-  Leaving out what lies behind a bar tore the curtain instead, because the picture does not hold it. Now bar or pane is decided at the depth of the glass
-  and the curtain stays there. Look at a window at an angle and enlarged, not only at the street.
+  Leaving out what lies behind a bar tore the curtain instead, because the picture does not hold it; choosing bar or pane for each pixel gave the bars teeth
+  at 10 m. Now bars, pane and curtain lie in one plane and the filter of the picture keeps the edges smooth. Specks that stay in place when the camera moves
+  came from the card's compression (BC7, blocks of 4 x 4): four channels that all jump at one edge. The depth behind the pane, no longer used, is cut off.
+  Look at a window at an angle and enlarged, not only at the street.
 - Mended pieces as boxes of up to 4 m looked like a wall painted over: half a metre to one and a half, with a ragged edge. Fallen plaster higher up came
   out so small that only its dark rim showed, like black leaves: it stays below 2 m.
 - `look.tscn`: cam= counts from the tile where the origin stands, not from the one in --place. A car placed at x = -348 of tile (35, 16) moves it to
