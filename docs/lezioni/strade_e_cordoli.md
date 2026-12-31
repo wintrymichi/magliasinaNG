@@ -320,3 +320,14 @@ road. Runs on a finished level (swap_buildings, last), about 4 minutes a zone (2
   ti_0_m1 the rule alone gives 7 runs, 275 m, in its part of the Malcantone: few on purpose, a wrong rail is worse.
 - guardrail_mesh reads the roads as Collada: on a released level (cooked .cdae) markings_net.road_tops finds nothing and
   says so with an empty array, not an error. To try it there, take the faces with level_shapes.LevelShapes.
+
+- The rails by rule missed the whole road Magliaso - Pura: ROAD_CLASSES starts at "6m Strasse" and swissTLM3D has this
+  main road as "4m Strasse". It showed only when colomba_tornanti stopped two zones after 1.5 to 3 h ("too many indices
+  for array"): its banners hang on the rail of the first hairpin and the list was empty. Now a 4 m road that runs along
+  cantonale_axis counts as a main road (on_cantonale; about 670 m of rail more in ti_0_m1), the hairpin's outer rail,
+  seen in michi's own photo, is in dati/rails_a_mano.json (goes before what the street photos say), and the step leaves
+  the banners out with a line in the log where there is no rail. Lesson: after a change of rule, compare the new rails
+  with the rails of the last level road by road, and look for the hand-made steps that hang something on them, before
+  the build.
+- The rails are laid in the stages (build_level.py), not in a finishing step: after a change here "[zone finish]" is
+  no use, the zone needs its build from the start.

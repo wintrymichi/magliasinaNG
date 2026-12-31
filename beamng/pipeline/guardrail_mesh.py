@@ -382,6 +382,18 @@ PHOTO_NEAR = 3.0         # m: what the open street photos show of a road's edge 
 STREET_RAILS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati", "street_rails.json")
 
 
+HAND_RAILS = os.path.join(os.path.dirname(STREET_RAILS), "rails_a_mano.json")       # and what michi's own photos show
+
+
+def on_cantonale(P, reach=6.0):
+    """Whether the points P (n, 2) of a road run along the main road from Magliaso up to Pura (swissTLM3D has it as a
+    4 m road, like the lanes beside it)."""
+    import cantonale_axis
+    import shapely
+    d = shapely.distance(shapely.LineString(cantonale_axis.axis()), shapely.points(np.asarray(P, float)))
+    return bool(np.mean(d < reach) > 0.8)
+
+
 def _bridged(on, H, n):
     """The mask on (rows, probes) with the gaps of at most n probes closed where the asphalt goes on beyond at the same height."""
     on = on.copy()
@@ -444,10 +456,16 @@ def fall_mask(fall, step, join=ROAD_JOIN, run=ROAD_RUN):
 def photo_verdicts():
     """(tree, rail there or not) of the points of road edges the open street photos show (street_survey.py), or None."""
     from scipy.spatial import cKDTree
-    if not os.path.exists(STREET_RAILS):
-        return None
-    with open(STREET_RAILS, encoding="utf-8") as f:
-        rows = np.array(json.load(f)["edges"], np.float64).reshape(-1, 3)
+    rows = []
+    for name in (HAND_RAILS, STREET_RAILS):
+        if os.path.exists(name):
+            with open(name, encoding="utf-8") as f:
+                new = np.array(json.load(f)["edges"], np.float64).reshape(-1, 3)
+            if rows and len(new):                    # what was seen by hand goes before the reading of the photos
+                new = new[cKDTree(rows[0][:, :2]).query(new[:, :2])[0] > PHOTO_NEAR]
+            if len(new):
+                rows.append(new)
+    rows = np.concatenate(rows) if rows else rows
     return (cKDTree(rows[:, :2]), rows[:, 2] > 0.5) if len(rows) else None
 
 
@@ -460,7 +478,7 @@ def motorway_rails(level_dir, ground, built=None):
     floated beside and over the asphalt. Now the edge is the end of the asphalt of the line's own road as built, at its
     own height; where there is none, no rail. None on a bridge (its deck has parapets), nor where another road comes
     within its half width + MOTORWAY_CLEAR (the ramps leave and join there) or the asphalt goes on.
-    The main roads of the Malcantone (ROAD_CLASSES) get theirs in the same way where the ground falls ROAD_FALL m
+    The main roads of the Malcantone (ROAD_CLASSES, and the one up to Pura: on_cantonale) get theirs in the same way where the ground falls ROAD_FALL m
     (fall_mask) and where the open street photos show one, none where they show none (photo_verdicts), beside a house,
     along a pavement or across a drive or a path (open_crossings).
     built: (x, y) -> height of the terrain as built (`ground` is the survey's: it does not know the cut of an underpass)."""
@@ -487,6 +505,8 @@ def motorway_rails(level_dir, ground, built=None):
     shapely.prepare(malcantone)
     streets = {s["id"] for s in segs if s["kind"] == "road" and s["n"] >= 3 and not s["bridge"] and s["class"] in ROAD_CLASSES
                and shapely.contains_xy(malcantone, xy[s["first"]:s["first"] + s["n"], 0], xy[s["first"]:s["first"] + s["n"], 1]).any()}
+    streets |= {s["id"] for s in segs if s["kind"] == "road" and s["n"] >= 3 and not s["bridge"]
+                and s["class"] == "4m Strasse" and on_cantonale(xy[s["first"]:s["first"] + s["n"]])}
     mine += [s for s in segs if s["id"] in streets]
     if not mine:
         return []
