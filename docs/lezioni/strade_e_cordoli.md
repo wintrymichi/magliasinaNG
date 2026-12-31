@@ -365,9 +365,11 @@ michi: "u see how wrong this looks?", then "migliora dappertutto proceduralmente
   over all asphalt (detail.gdshaderinc; pavements have weak ones of their own now), and our first picture of the pavement had soft clouds as
   well. The new one (`kerb_textures.walk`, 6 m a repeat) has grain, joints, sealed trenches, cracks and no clouds.
 - The joints lie square to the kerb: `turns` turns the picture by the nearest kerb in steps of 15 degrees. Where two steps meet the picture jumps, which on asphalt
-  looks like one joint more.
+  looks like one joint more. Not on a wide pavement: at the orange house the repairs were cut into rags. Patches under 20 m2 go with their neighbour now.
 - `walled`: an edge of the pavement with a house front or a wall within 0.3 m gets a strip 0.28 m wide with the dirt of the corner, on the
-  same picture as the kerb stones, so no draw call more. 39 km in Lugano. The pavement gives way for it (`inset`): nothing lies on top of something else.
+  same picture as the kerb stones, so no draw call more. 39 km in Lugano. Where such an edge met a plain one in a
+  straight line the band had to run out before the corner, and a front of one long edge got none at all: it runs out on the next edge now. The first pictures of Lugano did
+  not show it, a view straight at a house front did. The pavement gives way for it (`inset`): nothing lies on top of something else.
 - Humps: beside a wall the survey's ground is partly the wall's. At (6274, 2041) the pavement went 0.3 m up and down over a width of 2 m. `pavements.humps`
   keeps a pavement to the height of its own kerb with 3 % of fall, except beside a yard or path, on walkways of bridges and on streets of their own.
   43,800 m2 in Lugano (of 410,000), 15,200 m2 in ti_0_0. fault_count of Lugano before and after: senseless paint 402 and 11, rough low walls 5,046 and 154, grey kerb faces 1.17 million and 0.
