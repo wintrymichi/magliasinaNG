@@ -227,7 +227,7 @@ void fragment() {
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	}
 #endif
-	if (surface >= 0 && !house && !opening && surface_on > 0.0) {
+	if (surface >= 0 && surface < WALL && surface_on > 0.0) {
 		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		vec3 colour = ALBEDO;
 		float rough = ROUGHNESS;
