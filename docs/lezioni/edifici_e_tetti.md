@@ -346,6 +346,21 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
   `.cdae` of the same name could be taken for their compiled copy.
 - **Pale cubes on the hills.** The far level has no shadows, frames or plinths, so its walls were lighter than the near ones: 0.88 of the colour, 0.62 at
   the foot, in house_looks and in `beamng/ticino/farbld.py` (the base: shows only after ticino_all ran). The effect is modest.
+- **Fronts with depth (michi on the picture of Magliaso, 2026-12-31: the houses "so simple and horrible").** `deep_windows.py` cuts a hole for every
+  opening of case_auto into the near level of the wall and moves the picture 15 cm in; the inner sides of the frame and the sill, already
+  there, are drawn out to it as the reveal. About 11 triangles an opening, no material more. Mistakes on the way: the wall lies 3 to 4 cm
+  behind the picture, not 1 (only 22 of 1,723 openings were found at first); a dark plate 2 cm behind the picture flickered through doors,
+  now 6 cm; the picture must stay before the wall in the coarser levels, which have no holes.
+- **Plinths (`plinths.py`)** stand 4.5 cm out, meet at corners and go 15 cm into the ground. The painted band ran on behind the doors: once the
+  doors went back it showed, with its dirt, across them, so bands and dirt now stop at an opening (`Holes.runs`). They weighed too much in
+  Lugano (352,000 pieces of 2 m): pieces are joined where the ground is even within 4 cm.
+- **house_looks again on a level that has its first version.** `version.json` in its folder says which one; a level without the file has version 1. The
+  step gives the surfaces their old names back, removes its group and runs. Colours calmed by version 1 are not calmed again; the
+  Malcantone, which version 1 left alone, gets everything. Tried on ti_0_4 of ticino-zones-swap.
+- The counter of the slits then found 23,233 in ti_1_0: the edges of the door holes with the dark plates behind them. It leaves the plates out now
+  (872). A piece of plinth without width stopped the step in the whole zone, not in the small box it was tried on: run a whole zone before a
+  hand-over. Cost in ti_1_0: 613,000 triangles for 59,864 openings, plinths 0.63 to 0.91 million, house_looks 5.9 million; 330 s on 4 cores.
+- The generated houses inside the Malcantone are made new too since that evening (`left_alone` is only the places made by hand).
 - With MAGLIASO_ZONE set in the shell two tests that expect the Malcantone fail (test_finish_guard, test_mendrisio_fixes): run pytest without it.
 - One index into a flat box (`box[0]` for `box[:2]`) painted plaster on every dormer window: look at each kind of part from close by
   (a camera per kind, set from the placed parts) before looking at a street.

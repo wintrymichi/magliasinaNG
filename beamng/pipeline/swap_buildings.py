@@ -966,14 +966,15 @@ def brands(root, steps, report=None):
 
 
 def house_looks(root, report=None):
-    """The step house_looks on the finished level: after every step that makes or cuts houses. It runs once on a level."""
+    """The step house_looks on the finished level: after every step that makes or cuts houses. It runs once on a level
+    (a level with version 1 of it gets the new one)."""
     import finish_guard as fg
     import house_looks as hl
     import zone_names
     if not ZONE:
         raise SwapError("house_looks: Ticino zones only")
     lv = os.path.join(root, "levels", LEVEL_NAME)
-    if os.path.isdir(os.path.join(lv, *hl.D.split("/"))):
+    if hl.made(lv) >= hl.VERSION:                            # (the first version of the step can be made again)
         raise SwapError("house_looks: this level has the new houses already (start from the level of the last full build)")
     reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
     hl.house_looks_step(root, report)

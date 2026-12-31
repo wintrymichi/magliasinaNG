@@ -57,7 +57,10 @@ def test_every_picture_is_in_the_repository():
 
 
 def test_a_level_that_has_it_is_left_alone(tmp_path):
-    os.makedirs(os.path.join(tmp_path, "levels", hl.LEVEL_NAME, *hl.D.split("/")))
+    folder = os.path.join(tmp_path, "levels", hl.LEVEL_NAME, *hl.D.split("/"))
+    os.makedirs(folder)
+    with open(os.path.join(folder, "version.json"), "w") as f:
+        f.write('{"house_looks": %d}' % hl.VERSION)
     assert hl.house_looks_step(str(tmp_path)) == 0
 
 

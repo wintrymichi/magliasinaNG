@@ -18,8 +18,9 @@ eaves with nothing under them; no dirt anywhere; whole fronts without an opening
 - the window atlas of case_auto with a roughness and a normal map: the panes reflect, frames and shutters do not.
 
 What it leaves alone: the houses made by hand (case_auto.skip_regions: luoghi_ticino.json, edifici_veri.json, stations; they are
-in groups of their own anyway), everything inside the Malcantone level (area.malcantone()), and the houses of citta.py (their own
-group, walls and tones). Walls, roofs, collision shapes and the numbers of triangles of the building shapes stay as they are.
+in groups of their own anyway) and the houses of citta.py (their own group, walls and tones; only their slits are closed). Roofs and
+collision shapes stay as they are. The walls of the near level get holes for the openings that go back into them (deep_windows.py), thick
+plinths (plinths.py) and strips over their slits (close_walls.py); a level with the first version of the step can be made again (undo).
 
 New pieces: MissionGroup/buildings/house_looks, a shape per TILE m, drawn up to DRAW_FAR m in three levels, no collision nor shadow. The second uv of
 every vertex is the mark of its house: the house's plan centre in metres from the shape's origin (east, north), the same
@@ -29,7 +30,7 @@ A finish step for the Ticino zones, after compile_shapes and citta: it reads and
 too (zone_patch.yml). Not idempotent: it refuses a level that has its group.
     python build_level.py --finish house_looks
 """
-import hashlib, json, math, os, re, struct, time
+import hashlib, json, math, os, re, shutil, struct, time
 import numpy as np
 import shapely
 from PIL import Image
@@ -41,8 +42,10 @@ import building_register
 import case_auto as ca
 import cdae
 import close_walls
+import deep_windows
 import house_parts
 import optimize_level
+import plinths
 import pura_cantonale as pc
 import relief_tiles
 import steep_roofs
@@ -61,7 +64,10 @@ SURFACES = {"plaster_fine": "bld_plaster_fine", "plaster_trowel": "bld_plaster_t
             "wood": "bld_wood_boards"}
 SAME = {"bld_stone": "stone", "bld_roof_piode": "piode", "bld_roof_coppi": "coppi", "bld_roof_tegole": "tegole"}
 WALLS = ("bld_plaster", "bld_stone")
+VERSION = 2             # 2: fronts by use, slits, steep roofs, openings set back, plinths, the Malcantone too
 GRIME, ATLAS, LIT = "bld_house_grime", "bld_house_atlas", "bld_house_lit"
+OLD_NAMES = {**{v: "bld_plaster" for k, v in SURFACES.items() if k.startswith(("plaster", "wood"))}, **{SURFACES[v]: k for k, v in SAME.items()},
+             ATLAS: "mp_auto_atlas", LIT: "mp_auto_lit"}
 TRIM = "trim"       # frames and sills until they are written: near level only, on the atlas (framed)
 FAR = "mp_far_blur"
 FAR_TOP, FAR_FOOT = 0.88, 0.62      # the walls of the far level, which has no shadows, frames or plinths: their mean light, darker at the foot (as farbld.py)
@@ -487,9 +493,9 @@ def grime_picture(size=1024):
     return Image.fromarray(np.dstack([np.clip(col, 0, 255), A * 255]).round().astype(np.uint8), "RGBA")
 
 
-def dirt(tris, nrm, foot, sills, out):
+def dirt(tris, nrm, foot, sills, out, holes):
     """The strips of one house. tris: its walls (k, 3, 3), nrm their outward normals; foot: the plinth's triangles; sills: (middle
-    of the lower edge, outward direction, width) of its windows."""
+    of the lower edge, outward direction, width) of its windows; holes: its openings that go back into the wall (deep_windows.Holes)."""
     if not len(tris):
         return
     zlow = tris[:, :, 2].min()
@@ -508,8 +514,10 @@ def dirt(tris, nrm, foot, sills, out):
             p, q = q, p
         h = np.array([0, 0, EAVE_DIRT])
         u = p[:2] @ np.array([1.0, 1.0]) / 4 % 1
-        out.add(GRIME, (p - h + o, q - h + o, q + o, p + o), [(u, EAVE_V[0] + 0.004), (u + ln / 4, EAVE_V[0] + 0.004),
-                                                              (u + ln / 4, EAVE_V[1] - 0.004), (u, EAVE_V[1] - 0.004)])
+        for t0, t1 in holes.runs(p, q, -EAVE_DIRT, 0):
+            a, b, ua, ub = p + (q - p) * t0, p + (q - p) * t1, u + ln / 4 * t0, u + ln / 4 * t1
+            out.add(GRIME, (a - h + o, b - h + o, b + o, a + o), [(ua, EAVE_V[0] + 0.004), (ub, EAVE_V[0] + 0.004),
+                                                                  (ub, EAVE_V[1] - 0.004), (ua, EAVE_V[1] - 0.004)])
     for t in foot:                                             # the band of plinth: its upper edges
         n = np.cross(t[1] - t[0], t[2] - t[0])
         ln = np.linalg.norm(n)
@@ -527,8 +535,13 @@ def dirt(tris, nrm, foot, sills, out):
         d = np.array([0, 0, 0.30])                             # over the band too
         h = np.array([0, 0, FOOT_DIRT - 0.30])
         u = (p[:2] @ np.array([n[1], -n[0]])) / 4 % 1 * -1
-        out.add(GRIME, (p - d + o, q - d + o, q + h + o, p + h + o), [(u, FOOT_V[0] + 0.004), (u + L / 4, FOOT_V[0] + 0.004),
-                                                                     (u + L / 4, FOOT_V[1] - 0.004), (u, FOOT_V[1] - 0.004)])
+        v0, v1 = FOOT_V[0] + 0.004, FOOT_V[1] - 0.004
+        vm = v0 + (v1 - v0) * 0.30 / FOOT_DIRT
+        s = n * plinths.OUT                                    # the band stands out by the end of the step
+        for low, high, out_by, va, vb in ((-d, 0 * d, o + s, v0, vm), (0 * d, h, o, vm, v1)):
+            for t0, t1 in holes.runs(p, q, low[2], high[2]):
+                a, b, ua, ub = p + (q - p) * t0 + out_by, p + (q - p) * t1 + out_by, u + L / 4 * t0, u + L / 4 * t1
+                out.add(GRIME, (a + low, b + low, b + high, a + high), [(ua, va), (ub, va), (ub, vb), (ua, vb)])
     for c, n, w in sills:
         k = _u(f"{c[0]:.1f}:{c[1]:.1f}:{c[2]:.1f}", "sill")
         if k > 0.7:
@@ -536,6 +549,8 @@ def dirt(tris, nrm, foot, sills, out):
         i = int(k / 0.7 * SILLS)
         e = np.array([-n[1], n[0], 0.0]) * (w / 2 + 0.10)
         z = np.array([0, 0, SILL_DIRT])
+        if holes.runs(c - e, c + e, -SILL_DIRT, -0.05) != [(0.0, 1.0)]:       # a door right below
+            continue
         c = c + n * OUT
         out.add(GRIME, (c - e - z, c + e - z, c + e, c - e), [((i + 0.01) / SILLS, 0.004), ((i + 0.99) / SILLS, 0.004),
                                                              ((i + 0.99) / SILLS, 0.496), ((i + 0.01) / SILLS, 0.496)])
@@ -926,7 +941,7 @@ def shape_work(job):
             rep[kind] += 1
             sills = [(X.op.P[j] - [0, 0, X.op.S[j, 1] / 2 + 0.07], X.op.N[j], X.op.S[j, 0]) for j in wide]
             sills += [(p - [0, 0, s[1] / 2 + 0.07], m, s[0]) for p, m, s, k in new if k.startswith("window")]
-            dirt(t[wall], n[wall], plinth[pl_of == h], sills, q)
+            dirt(t[wall], n[wall], plinth[pl_of == h], sills, q, deep_windows.Holes(*(v[i[X.op.deep[i]]] for v in (X.op.P, X.op.N, X.op.S))))
             if wall.any() and not holy and front is None:
                 rep["windows"] += blank_fronts(t[wall], n[wall], hull, others, i, q, key)
             under = (n[:, 2] < -0.25) & (np.abs(n[:, 2]) < 0.995) & (ln > 1e-6)
@@ -1000,7 +1015,9 @@ def shape_work(job):
             pl &= ~wood
             if X.some_left and pl.any():
                 pl[np.flatnonzero(pl)[X.left_at(P[pl])]] = False
-            C[pl, :3] = np.round(calm(C[pl, :3] / 255.0) * 255).astype(np.uint8)
+            fresh = pl.copy()
+            fresh[np.flatnonzero(pl)[X.coloured(P[pl])]] = False
+            C[fresh, :3] = np.round(calm(C[fresh, :3] / 255.0) * 255).astype(np.uint8)
             if FAR in mats:
                 t = T[M0 == mats.index(FAR)]
                 t = t[np.abs(N[t[:, 0], 2]) < 0.35]
@@ -1011,7 +1028,8 @@ def shape_work(job):
                 foot[t[V[t, 2] > V[t, 2].min(1, keepdims=True) + 0.3]] = False
                 C[w, :3] = np.round(C[w, :3] * np.where(foot[w], FAR_FOOT, FAR_TOP)[:, None]).astype(np.uint8)
             j = np.concatenate([np.zeros(0, int)] + [a[a[:, 0] == k, 1] for a in plates])
-            cement(C, np.unique(T0[j[np.isin(M0[j], [i for i, x in enumerate(mats) if x == "bld_plaster"])]]))
+            v = np.unique(T0[j[np.isin(M0[j], [i for i, x in enumerate(mats) if x == "bld_plaster"])]])
+            cement(C, v[~X.coloured(P[v])])
         off = X.op.leaves(P, T) & np.array([i >= 0 and mats[i].startswith("bld_openings") for i in M0], bool)
         if off.any() and not off.all():
             T, M = T[~off], M[~off]
@@ -1039,6 +1057,7 @@ def dress_work(job):
                 v = np.unique(T[M == i])
                 if X.some_left:
                     v = v[~X.left_at(V[v] + pos)]
+                v = v[~X.coloured(V[v].astype(float) + pos)]
                 C[v, :3] = np.round(calm(C[v, :3] / 255.0) * 255).astype(np.uint8)
                 v = v[X.op.slabs(V[v].astype(float) + pos)]                # balconies of cement, not of a tone their house does not have
                 cement(C, v)
@@ -1098,11 +1117,12 @@ def press_work(job):
 
 
 def close_work(job):
-    """A shape of walls with the slits between them closed (close_walls.py): (new bytes or None, how many)."""
+    """A shape of walls with the slits between them closed (close_walls.py): (new bytes or None, how many, pieces of plinth saved)."""
     f, pos = job
     d = cdae.read(f)
     k = close_walls.close(d, np.asarray(pos, float), corners, plain)
-    return (cdae.encode_raw(d) if k else None), k
+    a, b = plinths.fewer(d, corners, put_back, plain)
+    return (cdae.encode_raw(d) if k or a > b else None), k, a - b
 
 
 def low_roofs(g, level, pick, n):
@@ -1222,6 +1242,70 @@ def materials():
 CTX = None
 
 
+def walls_work(job):
+    """A finished shape of houses: its plinths made thick, the holes for the openings that go back: (new bytes or None, plinths, triangles of holes)."""
+    X, f, pos, H = CTX, job[0], np.asarray(job[1], float), job[2]
+    d = cdae.read(f)
+    b = np.asarray(d["bounds"], float)
+    H = H.around(b[:3] + pos - 1, b[3:] + pos + 1)
+    k = plinths.thicken(d, pos, corners, put_back, plain, X.ground, X.left_at if X.some_left else lambda P: np.zeros(len(P), bool), H)
+    more = deep_windows.cut(d, pos, H, corners, put_back)
+    if k or more:
+        cdae.split_oversize(d)
+    return (cdae.encode_raw(d) if k or more else None), k, more
+
+
+def made(level):
+    """0: a level without this step, 1: with the first version of it (up to 31.12.2026; it can be made again), VERSION: with this one."""
+    folder = os.path.join(level, *D.split("/"))
+    if not os.path.isdir(folder):
+        return 0
+    try:
+        with open(os.path.join(folder, "version.json"), encoding="utf-8") as f:
+            return json.load(f)["house_looks"]
+    except FileNotFoundError:
+        return 1
+
+
+def undo_work(f):
+    """A shape of version 1 with the names its materials had before the step; None if it has none of them."""
+    d, hit = cdae.read(f), False
+    for m in d["materials"]:
+        old = OLD_NAMES.get(plain(m["name"]))
+        if old:
+            m["name"], hit = old, True
+    return cdae.encode_raw(d) if hit else None
+
+
+def undo(level, g, n):
+    """Takes version 1 off a level: its group and the names of its surfaces. What stays done: the calmer colours and the grey of the balcony
+    slabs (Context.done), roofs of stone slabs, windows that stood in garage doors. All of it is what the step would do again."""
+    files = sorted({_file(level, o["shapeName"]) for k in ("", "case_auto", "extras", "relief") for o in _rows(os.path.join(g, k, "items.level.json"))
+                    if o.get("shapeName", "").endswith(".cdae") and (k or re.search(BLD, o["shapeName"]))})
+    for f, data in zip(files, tilepool.pmap(undo_work, files, n, label="house_looks, version 1 off")):
+        if data is not None:
+            _put(f, data)
+    shutil.rmtree(os.path.join(level, *D.split("/")))
+    shutil.rmtree(os.path.join(g, GROUP), ignore_errors=True)
+
+
+def deep_openings(X, shapes, n):
+    """The openings of case_auto that can go back into their wall (deep_windows.Holes); X.op.deep: which of X.op."""
+    op = X.op
+    k = np.flatnonzero([str(v).startswith(deep_windows.KINDS) for v in op.K])
+    k = k[~shapely.contains_xy(X.region, op.P[k, 0], op.P[k, 1])] if len(k) else k
+    H = deep_windows.Holes(op.P[k], op.N[k], op.S[k])
+    cover, bad = np.zeros(len(k)), np.zeros(len(k), bool)
+    for c, b in tilepool.pmap(deep_windows.test_work, [(f, np.asarray(p, float), H, corners) for f, p in shapes], n, label="house_looks, recesses"):
+        for i, v in c.items():
+            cover[i] += v
+        bad[b] = True
+    k = k[(cover > deep_windows.COVER) & ~bad]
+    op.deep = np.zeros(len(op.P), bool)
+    op.deep[k] = True
+    return deep_windows.Holes(op.P[k], op.N[k], op.S[k])
+
+
 def garage_windows(jobs):
     """(middles, directions, sizes) of the windows over a garage door, and of the garage doors, among the openings case_auto did not dress (bld_openings)."""
     P, N, S = [], [], []
@@ -1276,11 +1360,9 @@ def solar_panels(level):
 
 
 def left_alone():
-    """The area of the places made by hand and of the Malcantone."""
-    parts = [ca.skip_regions()]
-    if ZONE:
-        parts.append(area.malcantone())
-    return shapely.union_all([p for p in parts if p is not None])
+    """The area of the places made by hand. (The generated houses of the Malcantone too are made new since michi's word on the picture of
+    Magliaso, 2026-12-31: "also all the houses textures".)"""
+    return ca.skip_regions() or shapely.Polygon()
 
 
 def roads(level):
@@ -1295,7 +1377,12 @@ def roads(level):
 
 
 class Context:
-    def __init__(self, root, level, shapes):
+    def __init__(self, root, level, shapes, again=False):
+        # version 1 calmed the colours already, all but those of the Malcantone, which it left alone
+        self.done = shapely.box(-1e6, -1e6, 1e6, 1e6) if again else shapely.Polygon()
+        if again and ZONE:
+            self.done = self.done.difference(area.malcantone())
+        shapely.prepare(self.done)
         A = pc.textures({"houses": []})[1]
         self.uv = {k: A.uv(k) for k in A.cells}
         self.op = Openings(level, A.cells)
@@ -1325,6 +1412,10 @@ class Context:
     def leave(self, hull):
         return self.some_left and self.region.intersects(hull)
 
+    def coloured(self, P):
+        """Which points have the colours of this step from an earlier version of it."""
+        return shapely.contains_xy(self.done, P[:, 0], P[:, 1])
+
     def left_at(self, P):
         """Which points are inside what stays as it is."""
         return shapely.contains_xy(self.region, P[:, 0], P[:, 1])
@@ -1335,27 +1426,32 @@ def house_looks_step(root, report=None, only=None):
     global CTX
     t0 = time.time()
     level = os.path.join(root, "levels", LEVEL_NAME)
-    if os.path.isdir(os.path.join(level, *D.split("/"))):
+    before = made(level)
+    if before >= VERSION:
         print("house_looks: the level has it already, nothing done", flush=True)
         return 0
     g = os.path.join(level, "main/MissionGroup/buildings")
+    if before:
+        undo(level, g, tilepool.level_workers(bng.LevelFiles(root)))
     pick = lambda rows, rx: [(_file(level, o["shapeName"]), o["position"]) for o in rows
                              if o.get("class") == "TSStatic" and re.search(rx, o.get("shapeName", ""))
                              and (only is None or only(*o["position"][:2]))]
     every = _rows(f"{g}/items.level.json")
     n = tilepool.level_workers(bng.LevelFiles(root))
-    low, slits = low_roofs(g, level, pick, n), 0
+    low, slits, joined = low_roofs(g, level, pick, n), 0, 0
     jobs = pick(every, WALLED)
-    for (f, _), (data, k) in zip(jobs, tilepool.pmap(close_work, jobs, n, label="house_looks, slits")):
-        if k:
+    for (f, _), (data, k, b) in zip(jobs, tilepool.pmap(close_work, jobs, n, label="house_looks, slits")):
+        if data is not None:
             _put(f, data)
         slits += k
+        joined += b
     jobs = pick(every, BLD)
     dressed = pick(_rows(f"{g}/case_auto/items.level.json"), r"\.cdae$")
     boxes = [j for k in ("extras", "relief") for j in pick(_rows(f"{g}/{k}/items.level.json"), r"\.cdae$")]
-    CTX = Context(root, level, pick(every, BLD))
+    CTX = Context(root, level, pick(every, BLD), bool(before))
     print("house_looks: %d openings, %d windows in garage doors, %d balconies, %.0f s" % (len(CTX.op.P), len(CTX.op.boxes[0]), len(CTX.op.bal), time.time() - t0), flush=True)
-    rep, tiles, blinds = {"steep_roofs": len(low), "slits": slits}, {}, []
+    deep = deep_openings(CTX, jobs, n)
+    rep, tiles, blinds = {"steep_roofs": len(low), "slits": slits, "plinths_joined": joined, "set_back": len(deep.P)}, {}, []
     for (f, _), (data, new, r) in zip(jobs, tilepool.pmap(shape_work, jobs, n, label="house_looks, shapes")):
         _put(f, data)
         blinds += r.pop("blind")
@@ -1363,6 +1459,15 @@ def house_looks_step(root, report=None, only=None):
             rep[k] = rep.get(k, 0) + v
         for k, q in new.items():
             tiles.setdefault(k, Quads()).merge(q)
+    rep["plinths"], rep["hole_triangles"] = 0, 0
+    for (f, _), (data, k, more) in zip(jobs, tilepool.pmap(walls_work, [(f, p, deep) for f, p in jobs], n, label="house_looks, walls")):
+        if data is not None:
+            _put(f, data)
+        rep["plinths"] += k
+        rep["hole_triangles"] += more
+    for (f, _), data in zip(dressed, tilepool.pmap(deep_windows.push_work, [(f, p, deep, corners) for f, p in dressed], n, label="house_looks, set back")):
+        if data is not None:
+            _put(f, data)
     dressed += boxes
     for (f, _), data in zip(dressed, tilepool.pmap(dress_work, dressed, n, label="house_looks, case_auto")):
         _put(f, data)
@@ -1398,6 +1503,7 @@ def house_looks_step(root, report=None, only=None):
         objs.append(o)
         ntri += len(a["tris"])
     pictures(folder)
+    _put(os.path.join(folder, "version.json"), json.dumps({"house_looks": VERSION}).encode())
     bng.write_materials(os.path.join(folder, GROUP + ".materials.json"), materials())
     items = os.path.join(g, "items.level.json")
     rows = [o for o in _rows(items) if o.get("name") != GROUP]

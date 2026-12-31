@@ -17,6 +17,7 @@ import building_register
 import case_auto as ca
 import cdae
 import close_walls
+import deep_windows
 import house_looks as hl
 import house_parts
 import pura_cantonale as pc
@@ -70,7 +71,10 @@ def shape_work(job):
     holy = np.array([n.startswith("bld_landmark") for n in names])
     P, N, M = [], [], []
     for m in cdae.finest_meshes(d):
-        V, Nm, _, _, T, mat = hl.corners(m)
+        V, Nm, _, C, T, mat = hl.corners(m)
+        if C is not None:                                           # the dark plates behind the openings are no walls (deep_windows)
+            wall = ~(C[T][..., :3] == deep_windows.GLASS).all((1, 2))
+            T, mat = T[wall], mat[wall]
         P.append(V[T].astype(float) + pos), N.append(Nm[T[:, 0]].astype(float)), M.append(mat)
     if not P or not sum(map(len, P)):
         return [], []
