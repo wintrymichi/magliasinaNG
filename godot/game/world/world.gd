@@ -10,6 +10,9 @@ const ADD_BUDGET_MS := 3.0
 const MAX_JOBS := 4
 const TREES_R := 4                      # tiles: the object files with the trees
 const STUCK_MS := 15000
+## Things that get their mesh in one frame of a drive. For each the engine looks for a free place for the shader's own numbers of
+## the node, from the first place on: 0.04 ms with the 25,000 nodes of Lugano, and a tile can bring hundreds at once.
+const MESHES_A_FRAME := 30
 const SLICE := 24                       # nodes added or freed at once: a tile can have 2,000 (verge grass)
 ## Distance (m, from the point to the tile) up to which the terrain is drawn with a vertex every 1, 2, 4... samples.
 const LOD_M: Array[float] = [90.0, 300.0, 800.0, 2000.0, 4500.0]
@@ -38,6 +41,7 @@ var _running := 0
 var _works: Array[int] = []              # worker tasks that may still run
 var _run := 0                            # counts the jumps
 var budget_ms := ADD_BUDGET_MS
+var _meshes_left := MESHES_A_FRAME
 var gentle := false                      ## load_now takes no more of a frame than driving: a video plays
 var _near_all := 0                       # pieces load_now waits for
 var _near_m := 0.0
@@ -289,6 +293,7 @@ func _process(_dt: float) -> void:
 	if index.far.update(WorldOrigin.tile_at(focus), loaded):
 		_refresh_tiles()
 	_start_jobs()
+	_meshes_left = MESHES_A_FRAME if gentle or budget_ms <= ADD_BUDGET_MS else 1 << 30
 	_add_ready(minf(budget_ms, ADD_BUDGET_MS) if gentle else budget_ms)
 
 
@@ -450,9 +455,16 @@ func _grow(j: Dictionary, until: int) -> bool:
 		add_child(n)
 	n.position = _place(j)
 	var kids: Array[Node] = j.kids
-	while not kids.is_empty() and Time.get_ticks_usec() < until:
+	while not kids.is_empty() and Time.get_ticks_usec() < until and _meshes_left > 0:
 		# Jolt makes a body's shape when the body enters the scene, about a millisecond for each of ours
-		for i in 1 if j.kind == "cell" or j.kind == "ground" else mini(SLICE, kids.size()):
+		for i in 1 if j.kind == "cell" or j.kind == "ground" else mini(mini(SLICE, kids.size()), _meshes_left):
+			var c := kids[-1]
+			if c.has_meta("mesh"):
+				c.mesh = c.get_meta("mesh")
+				c.remove_meta("mesh")
+				_meshes_left -= 1
+			elif c is InstanceChunk and c.made:
+				_meshes_left -= 1
 			n.add_child(kids.pop_back())
 	return not kids.is_empty()
 
@@ -569,6 +581,9 @@ func _work(j: Dictionary) -> void:
 						c.build()
 					if c is GeometryInstance3D:
 						InstanceChunk.apply(c)
+					if c is MeshInstance3D:      # it gets its mesh in _grow
+						c.set_meta("mesh", c.mesh)
+						c.mesh = null
 		"far":
 			if j.res[0]:
 				node = MeshInstance3D.new()
@@ -581,7 +596,7 @@ func _work(j: Dictionary) -> void:
 	j.erase("res")
 	j.node = node
 	var near: bool = j.kind == "cell" or j.kind == "ground"
-	if node and (node.get_child_count() > SLICE or near):
+	if node and (node.get_child_count() > SLICE or near or j.kind == "objects"):
 		j.kids = node.get_children()
 		for c: Node in j.kids:
 			c.owner = null
