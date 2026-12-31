@@ -63,11 +63,12 @@ Altitude = `z0 + h / 65535 * max_height`. The layer belongs to the square to the
 ```
 
 `"solid": true` on an object: it is not in the `col/` cells and collides with its own finest mesh (houses added by an
-edit). `"lights"` (street lamps: p, q, range, angle, color, lumens) is written and not read yet.
+edit). `"lights"` (street lamps: p, q, range, angle, color, lumens): the pack builder keeps p, color and range for the night.
 `q` and `s` may be left out (identity). `radius` is BeamNG's, in tiles. `instances` is for whatever repeats (trees, rails,
 lamps): one `MultiMesh` each. `id` is the stable identifier defined by `shared/`.
 
-The group `cover` (verge grass, radius 1, no `ids`) is drawn only to about 60 m and without shadows.
+The group `cover` (verge grass, radius 1, no `ids`) is drawn only to about 60 m and without shadows. `buildings/house_looks` (small parts
+of the houses) has no shadows either.
 
 ## mesh/<mesh id>.tdm
 
@@ -96,7 +97,8 @@ V = 0 at the top of the image. The game does not flip anything.
 
 `color` is sRGB and multiplies the texture. `alpha` is `opaque`, `scissor` or `blend`. Normal maps are OpenGL (green up).
 `world_m` is the size in metres of one repeat when the texture is laid from above in the ground plane (terrain layers).
-`decal_order` above 0 is for paint lying on another surface: higher draws over lower. `licence` and `source` are
+`decal_order` above 0 is for paint lying on another surface: higher draws over lower. Two
+see-through materials that can lie over each other must not have the same number, or their order changes while driving. `licence` and `source` are
 required: the pack builder refuses a material without them, or one that comes from the game's folders. The complete check
 is `shared/assets/check.py`, which reads `origins.json`.
 
@@ -104,3 +106,15 @@ is `shared/assets/check.py`, which reads `origins.json`.
 
 Copied as they are (`beamng/ticino/collision.py`: `TCC1`, `TCC2`): centimetres from the 64 m cell's corner, BeamNG axes,
 clockwise. The ground type indexes `ground_types`.
+
+## The far view: `far` in manifest.json
+
+```json
+"far": {"ground": {"0": ["12_8"], "2": ["3_2"], "5": ["0_0"]}, "trees": {"0": [], "2": []}, "houses": {"0": [], "2": []}}
+```
+
+What is drawn beyond the real tiles. A cell `i_j` of level k covers `2^k x 2^k` tiles from tile `(i, j) * 2^k`; its mesh is
+`mesh/far.<kind>.<k>.<i>_<j>.tdm` (one detail level, vertex colours, no collision), relative to the south-west corner at
+height 0 of its first tile. A level is split into the next finer one that exists while it is near (`world/far_view.gd`).
+Level 0 gives way to the real terrain within 10 tiles, to the real woods within 4 and the real houses within 6. A cell
+may be in several packages (the first one mounted is used) or all in one package without `tiles`.

@@ -532,9 +532,15 @@ class Level:
                 continue
             lo, hi = np.array(v[0]), np.array(v[1])
             size[os.path.basename(k)[:-4]] = (hi[2] - max(lo[2], -0.5), 0.25 * ((hi[0] - lo[0]) + (hi[1] - lo[1])))
+        md = os.path.join(self.lv, "art", "forest", "managedItemData.json")
+        shapes = json.load(open(md, encoding="utf-8")) if os.path.exists(md) else {}
         rows = []
         for f in glob.glob(os.path.join(self.lv, "forest", "*.forest4.json")):
             name = os.path.basename(f)[:-len(".forest4.json")]
+            own = shapes.get(name, {}).get("shapeFile", "")
+            if name.startswith("prop_") and self.local_shape(own):    # a model of the level's own (piazze): as it is
+                self.statics += [("forest", own, np.array(o["pos"], float), _frame(o)) for o in self._read(f)]
+                continue
             if name.startswith("prop_"):                     # v3.2: the game's street objects (forest_props)
                 m = name[len("prop_"):].lower()
                 for o in self._read(f):

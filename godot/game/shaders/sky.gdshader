@@ -1,0 +1,206 @@
+shader_type sky;
+render_mode use_half_res_pass, use_quarter_res_pass;
+// Sky of our own, no pictures: scattering of the sunlight in the air (quarter size), clouds marched through a layer
+// (half size), sun, moon and stars (full size). The clouds move by the global uniform sky_clouds and not by TIME or
+// POSITION: those two make the engine draw the reflections of the sky again every frame. graphics.gd sets everything.
+
+global uniform vec4 sky_clouds;              // xz: place in the clouds' pattern (wrapped), y: camera's altitude, w: frame
+
+uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);  // towards the sun
+uniform vec3 moon_dir = vec3(0.0, -1.0, 0.0);
+uniform float sun_power = 10.0;              // irradiance above the air
+uniform float haze = 1.0;                    // amount of aerosol, 1 = a clear day
+uniform float night = 0.0;                   // 0 day, 1 night
+uniform vec3 cloud_light : source_color = vec3(1.0);     // sun or moon at the clouds
+uniform float cloud_light_power = 1.0;
+uniform vec3 cloud_light_dir = vec3(0.0, 1.0, 0.0);
+uniform float coverage : hint_range(0.0, 1.0) = 0.35;
+uniform int cloud_steps = 24;
+uniform int air_steps = 12;
+uniform sampler3D cloud_shape : filter_linear, repeat_enable;     // R: billows
+uniform sampler3D cloud_detail : filter_linear, repeat_enable;    // R: small billows
+uniform sampler2D cloud_map : filter_linear, repeat_enable;       // R: where the clouds are
+
+const float R = 6371000.0;
+const float BASE = 2500.0;                   // of the clouds, m above the sea
+const float TOP = 4300.0;
+const float PATTERN = 24000.0;               // the clouds repeat every so many metres: graphics.gd wraps by it
+const vec3 RAY = vec3(5.8e-6, 13.5e-6, 33.1e-6);
+const float MIE = 4.0e-6;
+
+/// Distance along a ray that leaves altitude h0 with slope dy until altitude h0 + dh, on a round earth.
+float reach(float dh, float dy) {
+	float k = (1.0 - dy * dy) / R;
+	return 2.0 * dh / (dy + sqrt(max(dy * dy + 2.0 * dh * k, 0.0)));
+}
+
+/// Air between a point and the sun over the air above the point (Schueler's fit of the Chapman function).
+float chapman(float X, float h, float c) {
+	float s = sqrt(X + h);
+	if (c >= 0.0) return s / (s * c + 1.0) * exp(-h);
+	float x0 = sqrt(1.0 - c * c) * (X + h);
+	return 2.0 * sqrt(x0) * exp(min(X - x0, 40.0)) - s / (1.0 - s * c) * exp(-h);
+}
+
+vec3 to_sun(float h, float c) {
+	float r = min(chapman(R / 8000.0, h / 8000.0, c), 1e4) * 8000.0;
+	float m = min(chapman(R / 1500.0, h / 1500.0, c), 1e4) * 1500.0;
+	return exp(-(RAY + vec3(0.65e-6, 1.9e-6, 0.09e-6)) * r - MIE * haze * 1.1 * m);
+}
+
+vec3 air(vec3 d) {
+	float h0 = max(sky_clouds.y, 0.0);
+	float dy = d.y;
+	// down to the ground (or the far haze) or up to where there is no more air
+	float len = dy < -0.02 ? h0 / -dy + 300.0 : min(reach(50000.0, max(dy, 0.0)), 450000.0);
+	if (dy < 0.0 && dy >= -0.02) len = mix(len, h0 / 0.02 + 300.0, -dy / 0.02);
+	float mu = dot(d, sun_dir);
+	float pr = 0.0596831 * (1.0 + mu * mu);
+	const float G = 0.78;
+	float pm = 0.1193662 * (1.0 - G * G) * (1.0 + mu * mu) / ((2.0 + G * G) * pow(1.0 + G * G - 2.0 * G * mu, 1.5));
+	vec3 depth = vec3(0.0), sum = vec3(0.0);
+	float along = dot(normalize(d.xz + vec2(1e-6)), sun_dir.xz) * length(d.xz);
+	float t0 = 0.0;
+	for (int i = 1; i <= air_steps; i++) {
+		float f = float(i) / float(air_steps);
+		float t1 = len * f * f;
+		float dt = t1 - t0, t = 0.5 * (t0 + t1);
+		t0 = t1;
+		float h = max(h0 + t * dy + t * t * (1.0 - dy * dy) / (2.0 * R), 0.0);
+		float dr = exp(-h / 8000.0) * dt, dm = exp(-h / 1500.0) * dt * haze;
+		vec3 step_depth = RAY * dr + MIE * 1.1 * dm;
+		vec3 T = exp(-(depth + step_depth * 0.5));
+		depth += step_depth;
+		float c = clamp(sun_dir.y + t * along / R, -1.0, 1.0);
+		vec3 s = to_sun(h, c);
+		sum += T * s * (RAY * dr * pr + MIE * dm * pm);
+		// light scattered more than once, about the same from all sides
+		sum += T * sqrt(s) * smoothstep(-0.16, 0.1, c) * (RAY * dr + MIE * dm) * 0.045;
+	}
+	vec3 col = sum * sun_power;
+	if (dy < 0.0) {
+		// the ground beyond the map, seen through the air: it also gives the light that comes from below
+		float up = max(sun_dir.y, 0.0);
+		vec3 lit = vec3(0.13, 0.135, 0.10) * (to_sun(500.0, sun_dir.y) * up * sun_power * 0.3183 + sun_power * 0.03 * smoothstep(-0.1, 0.3, sun_dir.y));
+		col += lit * exp(-depth) * smoothstep(0.0, 0.05, -dy);
+	}
+	col += vec3(0.010, 0.014, 0.026) * night * (1.0 - 0.45 * clamp(dy, 0.0, 1.0));
+	// the blue hour: light of the high air, long after sunset
+	float dusk = smoothstep(0.09, -0.05, sun_dir.y) * smoothstep(-0.26, -0.10, sun_dir.y);
+	col += vec3(0.034, 0.060, 0.118) * dusk * (0.55 + 0.45 * smoothstep(-0.3, 0.3, dy));
+	return col;
+}
+
+float hg(float mu, float g) {
+	return 0.0795775 * (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * mu, 1.5);
+}
+
+float density(vec3 p, bool fine) {
+	float hgt = (p.y - BASE) / (TOP - BASE);
+	if (hgt <= 0.0 || hgt >= 1.0) return 0.0;
+	float place = textureLod(cloud_map, p.xz / PATTERN, 0.0).r;
+	float c = smoothstep(1.0 - coverage - 0.10, 1.0 - coverage + 0.25, place);
+	if (c <= 0.01) return 0.0;
+	// flat below, tall where the map says there is much
+	float tall = mix(0.18, 1.0, c * c);
+	float prof = smoothstep(0.0, 0.05, hgt) * (1.0 - smoothstep(tall * 0.3, tall, hgt));
+	float s = textureLod(cloud_shape, p / 4800.0, 0.0).r;
+	float d = s - (1.0 - sqrt(c) * prof) * 0.80;
+	if (fine && d > 0.0) {
+		float small = textureLod(cloud_detail, p / 1200.0, 0.0).r * 0.65 + textureLod(cloud_detail, p.zxy / 375.0, 0.0).r * 0.35;
+		d -= (1.0 - small) * 0.42 * (1.0 - d);
+	}
+	return clamp(d * 3.0, 0.0, 1.0);
+}
+
+/// rgb: light, a: how much of the sky behind is left
+vec4 clouds(vec3 d, float dither, int steps, vec3 behind, vec3 around) {
+	if (d.y < 0.004 || coverage <= 0.0) return vec4(0.0, 0.0, 0.0, 1.0);
+	float h0 = min(sky_clouds.y, BASE - 50.0);
+	float t0 = reach(BASE - h0, d.y), t1 = reach(TOP - h0, d.y);
+	float far = 1.0 - smoothstep(22000.0, 60000.0, t0);
+	if (far <= 0.0) return vec4(0.0, 0.0, 0.0, 1.0);
+	t1 = min(t1, t0 + 12000.0);
+	// long steps in clear air, short ones inside a cloud
+	float big = (t1 - t0) / float(steps), small = big * 0.25;
+	vec3 start = vec3(sky_clouds.x, h0, sky_clouds.z);
+	float mu = dot(d, cloud_light_dir);
+	float phase = mix(hg(mu, 0.75), hg(mu, -0.2), 0.55) + 0.05;
+	float T = 1.0, sun = 0.0, amb = 0.0, t = t0 + dither * small;
+	int empty = 99;
+	for (int i = 0; i < steps * 3 && t < t1; i++) {
+		vec3 p = start + d * t;
+		p.y = h0 + t * d.y + t * t * (1.0 - d.y * d.y) / (2.0 * R);
+		bool in_cloud = empty < 6;
+		float k = density(p, in_cloud);
+		if (!in_cloud) {
+			if (k > 0.0) { empty = 0; t -= big - small; } else t += big;
+			continue;
+		}
+		t += small;
+		if (k <= 0.0) { empty++; continue; }
+		empty = 0;
+		float shade = 0.0, l = 60.0, before = 0.0;
+		for (int j = 0; j < 4; j++) {
+			shade += density(p + cloud_light_dir * (l + before) * 0.5, j < 2) * (l - before);
+			before = l;
+			l *= 2.3;
+		}
+		float a = 1.0 - exp(-k * 0.02 * small);
+		// deep inside the light has gone round many corners: the second and third terms
+		float lit = exp(-shade * 0.02) + 0.30 * exp(-shade * 0.005) + 0.12 * exp(-shade * 0.0012);
+		sun += T * a * lit * phase * 2.9 * (1.0 - 0.5 * exp(-k * 7.0));
+		amb += T * a * mix(0.55, 1.0, clamp((p.y - BASE) / 700.0, 0.0, 1.0));
+		T *= 1.0 - a;
+		if (T < 0.02) { T = 0.0; break; }
+	}
+	vec3 c = cloud_light * cloud_light_power * sun + around * amb;
+	// the haze between here and the cloud
+	return vec4(mix(behind * (1.0 - T), c, exp(-t0 / 26000.0)) * far, mix(1.0, T, far));
+}
+
+float hash(vec3 p) {
+	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+	p += dot(p, p.yxz + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+
+void sky() {
+	if (AT_QUARTER_RES_PASS) {
+		COLOR = air(EYEDIR);
+		ALPHA = 1.0;
+	} else if (AT_HALF_RES_PASS) {
+		vec3 up = air(normalize(vec3(EYEDIR.x * 0.4, max(EYEDIR.y, 0.0) + 0.6, EYEDIR.z * 0.4)));
+		vec3 near = air(EYEDIR);
+		float closed = smoothstep(0.56, 0.86, coverage);
+		// inside a cloud the light of the sky is mixed until it is nearly white
+		vec3 around = mix(mix(near, up, 0.6), vec3(dot(near + up, vec3(0.11, 0.30, 0.09))), mix(0.55, 0.85, closed)) * mix(1.15, 2.1, closed);
+		float dither = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+		vec4 c = clouds(EYEDIR, AT_CUBEMAP_PASS ? 0.5 : dither, AT_CUBEMAP_PASS ? 8 : cloud_steps, near, around);
+		COLOR = c.rgb;
+		ALPHA = c.a;
+	} else {
+		vec3 col = QUARTER_RES_COLOR.rgb;
+		if (!AT_CUBEMAP_PASS && EYEDIR.y > -0.03) {
+			float mu = dot(EYEDIR, sun_dir);
+			// 0.53 degrees wide, darker at the edge
+			float disc = smoothstep(0.9999890, 0.9999915, mu);
+			col += disc * to_sun(sky_clouds.y, sun_dir.y) * sun_power * 60.0;
+			float mm = dot(EYEDIR, moon_dir);
+			float moon = smoothstep(0.999965, 0.999970, mm);
+			col += moon * vec3(0.9, 0.93, 1.0) * mix(0.12, 1.6, night) * smoothstep(-0.02, 0.05, EYEDIR.y);
+			if (night > 0.01) {
+				vec3 g = EYEDIR * 190.0;
+				vec3 cell = floor(g);
+				float r = hash(cell);
+				if (r > 0.985) {
+					vec3 at = cell + 0.3 + 0.4 * vec3(hash(cell + 7.0), hash(cell + 13.0), hash(cell + 29.0));
+					float s = smoothstep(0.17, 0.02, length(cross(at, EYEDIR)) );
+					vec3 tone = mix(vec3(1.0, 0.8, 0.62), vec3(0.72, 0.84, 1.0), hash(cell + 3.0));
+					col += tone * s * pow((r - 0.985) / 0.015, 4.0) * 0.9 * night * (1.0 - moon) * smoothstep(0.02, 0.3, EYEDIR.y);
+				}
+			}
+		}
+		COLOR = col * HALF_RES_COLOR.a + HALF_RES_COLOR.rgb;
+	}
+}

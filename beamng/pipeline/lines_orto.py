@@ -765,9 +765,27 @@ def lines_orto_step(root, report=None, data=None):
     out = {f: None for f in mine + gone if f not in files}
     out.update(files)
     out[rows_name] = ("\n".join(json.dumps(o, separators=(",", ":")) for o in keep + new) + "\n").encode("utf-8")
+    if names.get(YELLOW) == YELLOW and len(Y):
+        out.update(yellow_material(zi, L.lv))
     write_files(zi, out)
     rep["new_shapes"] = len(files)
     return _done(rep, report, t0)
+
+
+def yellow_material(zi, lv):
+    """{file: bytes} with the yellow paint beside the white, where a level that had no yellow line has no material for it."""
+    white = None
+    for n in sorted(n for n in zi.NameToInfo if n.startswith(lv + "/") and n.endswith("materials.json")):
+        d = json.loads(zi.read(n))
+        if YELLOW in d:
+            return {}
+        if WHITE in d:
+            white = white or (n, d)
+    if not white:
+        raise ValueError(f"no material {WHITE} in {lv}")
+    n, d = white
+    new = bng.material(YELLOW, base_color=[0.88, 0.72, 0.12, 1], roughness=0.65)      # (as markings_net.paint_materials)
+    return {n: json.dumps({**d, YELLOW: new}, indent=1).encode("utf-8")}
 
 
 def fitting(name, data):

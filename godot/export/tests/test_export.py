@@ -10,10 +10,12 @@ import pytest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "..")]
 import axes  # noqa: E402
+import draft_zone  # noqa: E402
 import export_zone  # noqa: E402
 import materials  # noqa: E402
 import tdm  # noqa: E402
 import testcube  # noqa: E402
+import zone_list  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -138,3 +140,70 @@ def test_pictures_for_godot():
     assert a[0, 0, 2] >= 254                    # a flat normal map without its blue channel
     b = np.asarray(materials.orm(Image.new("L", (2, 2), 90), None))
     assert b[0, 0].tolist() == [255, 90, 255]
+
+
+def test_the_list_of_zones_and_a_joint_that_does_not_fit():
+    def zone(t, border):
+        return {"tiles": {t: {"terrain": "ground" + t}}, "col": {"c_" + t: "x"}, "meshes": {"house": "same"}, "border": border}
+
+    mans = {"ti_0_0": zone("0_0", {"1_0": "ground1_0", "0_1": "nobody"}), "ti_1_0": zone("1_0", {"0_0": "ground0_0"})}
+    assert zone_list.check(mans) == ([], 2)
+    made = zone_list.listing(mans, {"ti_0_0.pck": 5, "ti_0_0.part1.pck": 2, "ti_0_0_textures.zip": 9, "ti_1_0.pck": 1, "textures_0.pck": 4})
+    assert made["zones"]["ti_0_0"] == {"tiles": [0, 0, 0, 0], "bytes": 7, "files": {"ti_0_0.part1.pck": 2, "ti_0_0.pck": 5}}
+    assert made["bytes"] == 12
+    mans["ti_1_0"]["border"]["0_0"] = "other"
+    mans["ti_1_0"]["col"]["c_0_0"] = "x"
+    mans["ti_1_0"]["meshes"]["house"] = "changed"
+    assert len(zone_list.check(mans)[0]) == 3
+
+
+@pytest.mark.parametrize("missing", [{(1, 1)}, {(1, 0)}, {(0, 1)}, {(0, 1), (1, 1)}, {(1, 0), (1, 1)}, set()])
+def test_tiles_share_their_corners_at_the_end_of_the_map(missing):
+    src = export_zone.Source.__new__(export_zone.Source)
+    src.stream = {"cell": 4, "block": 4}
+    rng = np.random.default_rng(1)
+    blocks = {(x, y): (rng.integers(0, 60000, (4, 4)), np.zeros((4, 4), "u1")) for x in (0, 1) for y in (0, 1) if (x, y) not in missing}
+    src.block = lambda x, y: blocks.get((x, y))
+    H = {k: src.terrain(*k)[0] for k in blocks}
+    for (x, y), h in H.items():
+        if (x + 1, y) in H:
+            assert (h[:, 4] == H[(x + 1, y)][:, 0]).all()
+        if (x, y + 1) in H:
+            assert (h[4] == H[(x, y + 1)][0]).all()
+    if (0, 0) in H and (1, 1) in H:
+        assert H[(0, 0)][4, 4] == H[(1, 1)][0, 0]
+
+
+def test_a_zone_of_a_draft_brings_its_own_materials(tmp_path):
+    assert draft_zone.zips(["ti_1_0.zip", "ti_1_0_part2.zip", "ti_1_0_logs_2.zip", "ti_1_0_live.txt", "ti_1_01.zip"], "ti_1_0") == ["ti_1_0.zip", "ti_1_0_part2.zip"]
+    level = tmp_path / "in"
+    for rel, text in {"art/roads/main.materials.json": '{"a": {"colorMap": "/levels/ti_1_0/art/a.png"}}', "art/a.png": "x",
+                      "art/terrains/main.materials.json": "{}", "art/shapes/a.cdae": "x"}.items():
+        (level / rel).parent.mkdir(parents=True, exist_ok=True)
+        (level / rel).write_text(text)
+    assert draft_zone.overlay(str(level), "ti_1_0", str(tmp_path / "out")) == (1, 1)
+    out = tmp_path / "out" / "levels" / "ticino"
+    assert json.loads((out / "art/roads/main.materials.json").read_text())["a"]["colorMap"] == "/levels/ticino/art/a.png"
+    assert (out / "art/a.png").exists() and not (out / "art/terrains").exists()
+
+
+def test_a_forest_shape_of_our_own_goes_out_without_its_collision(tmp_path, monkeypatch):
+    """A thing of the squares (piazze.py) is a .dae with a collision node: three levels to draw, nothing else; the map clears it."""
+    for v in ("ROOT", "BEAMNG_USER", "DATASET"):                # the pipeline's config wants folders
+        monkeypatch.setenv("MAGLIASO_" + v, str(tmp_path))
+    import piazze
+    import shapes
+    p = str(tmp_path / "prop_piazza_bench_wood.dae")
+    piazze.write_thing(p, piazze.kit(), "bench_wood")
+    lods, off = shapes.convert(export_zone.read_shape(p), lambda m: (m, True))
+    assert len(lods) == 3 and not np.any(off) and [bool(x["end_m"]) for x in lods] == [True] * 3
+    n = [sum(len(s["index"]) for s in x["surfaces"]) // 3 for x in lods]
+    assert n[0] > n[1] > n[2] > 0 and export_zone.material_names(p) == ["mp_piazza_kit"]
+    gate = materials.Gate(export_zone.ASSET_MAP)
+    assert gate.get("shapes", "prop_piazza_bench_wood")["own"]
+
+
+def test_the_border_takes_the_ground_of_the_drafts_that_touch_the_zone():
+    m = 1280 * 1.5
+    stream = {"origin": [0, 0], "block": 1280, "square": 1.5, "zoneCores": {"a": [0, 0, 4 * m, 4 * m], "b": [4 * m, 0, 8 * m, 4 * m], "c": [8 * m, 0, 12 * m, 4 * m]}}
+    assert draft_zone.touching(stream, "a", ["a", "b", "c"]) == ["b"]

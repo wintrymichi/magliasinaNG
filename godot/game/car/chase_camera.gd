@@ -5,6 +5,7 @@ extends Camera3D
 const NAMES := ["Inseguimento", "Cofano", "Interno"]
 
 var mode := 0
+var eyes: Array = CarBody.EYES.compatta    ## of the bonnet and the driver, in the car's axes
 var _yaw := 0.0
 var _pitch := 0.0
 var _back := false
@@ -22,9 +23,11 @@ func snap(car: Transform3D) -> void:
 
 
 func follow(car: Transform3D, velocity: Vector3, dt: float, look_back: bool, space: PhysicsDirectSpaceState3D, skip: RID) -> void:
+	h_offset = 0.0
+	v_offset = 0.0
 	var speed := velocity.length()
 	if mode > 0:
-		var eye := Vector3(0, 1.03, -0.75) if mode == 1 else Vector3(-0.36, 1.13, 0.16)
+		var eye: Vector3 = eyes[mode - 1]
 		global_transform = car * Transform3D(Basis(Vector3.UP, PI if look_back else 0.0), eye)
 		fov = 68.0
 		return
@@ -48,3 +51,20 @@ func follow(car: Transform3D, velocity: Vector3, dt: float, look_back: bool, spa
 	global_position = at
 	look_at(target + b * Vector3(0, 0.0, -2.0))
 	fov = 62.0 + clampf(speed * 0.22, 0.0, 14.0)
+
+
+## Slowly round the standing car, which is kept to the right of the menu's column; with `raised`, also over a page
+## at the bottom.
+func circle(car: Transform3D, turn: float, space: PhysicsDirectSpaceState3D, skip: RID, raised := false) -> void:
+	var target := car.origin + Vector3(0, 0.75, 0)
+	var dir := (Basis(Vector3.UP, car.basis.get_euler().y + turn) * Vector3(0, 0.2, -1)).normalized()
+	var at := target + dir * 6.6
+	var q := PhysicsRayQueryParameters3D.create(target, at + dir * 0.4, 1, [skip])
+	var hit := space.intersect_ray(q)
+	if hit:
+		at = target + dir * maxf(target.distance_to(hit.position) - 0.4, 2.5)
+	global_position = at
+	look_at(target + Vector3(0, 0.35, 0))
+	h_offset = -at.distance_to(target) * 0.19
+	v_offset = -at.distance_to(target) * 0.17 if raised else 0.0
+	fov = 50.0

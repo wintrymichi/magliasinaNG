@@ -1192,6 +1192,7 @@ FINISH = [
     ("cpt_locarno", "cpt_locarno", "cpt_locarno_step", {"report": True}),   # Locarno by hand: the technical school, the emergency centre, the exhibition hall, the houses round them
     ("mcd_locarno", "mcd_locarno", "mcd_locarno_step", {"report": True}),   # Locarno by hand: the restaurant beside the station, the portal, the shops
     ("muralto", "muralto", "muralto_step", {"report": True}),   # Locarno by hand: the houses round the station, Via Stazione, the station square
+    ("via_zurigo", "via_zurigo", "via_zurigo_step", {"report": True}),   # Lugano by hand: the houses along Via Zurigo and the lower Via San Gottardo, railings, boards, the gantry
     ("lugano_sud", "lugano_sud", "lugano_sud_step", {"report": True}),   # Grancia by hand: Centro Lugano Sud, the round centre, the halls and shops round them
     ("aree_a2", "aree_a2", "aree_a2_step", {"report": True}),   # the service areas of the A2 by hand: Bellinzona Sud and Nord, Coldrerio on both sides
     ("serfontana", "serfontana", "serfontana_step", {"report": True}),   # Morbio Inferiore by hand: the shopping centre, its roof and multi-storey car parks
@@ -1232,6 +1233,7 @@ FINISH = [
     ("airolo_portale", "airolo", "portale_step", {"report": True}),   # the south portal of the Gotthard road tunnel by hand, fitted to the two mouths tunnels made
     ("passaggi", "passaggi", "passaggi_step", {"report": True}),   # Ticino zones: the passages for people under the station of Lugano, their stairs and ramps
     ("rampe_lugano", "rampe_lugano", "rampe_step", {"report": True}),   # Lugano: the car park under Piazza Castello to drive through, the dead ramps at the LAC and in Paradiso closed
+    ("via_zurigo_tunnel", "via_zurigo_tunnel", "via_zurigo_tunnel_step", {"report": True}),   # Lugano by hand: the stone portals, the vault, the tiles and lamps of the tunnel at the end of Via Zurigo
     ("deck_notches", "deck_notches", "deck_notches_step", {"report": True}),   # Ticino zones: notches of the lane between a bridge deck and the road that meets it closed (Mendrisio)
     ("forest_props", "forest_props", "forest_props_step", {"report": True}),   # v3.2: street objects as forest items
     ("lod", "lod", "lod_step", {"report": True}),   # v3.2: Beamtal-like detail levels, culls, the skin's collision mesh
@@ -1272,6 +1274,11 @@ FINISH = [
     ("entrance_signs", "entrance_signs", "entrance_signs_step", {"report": True}),   # Ticino zones only: where each motorway entrance leads, on the roads before it and at the fork
     ("dirt_roads", "dirt_roads", "dirt_roads_step", {"report": True}),   # 2026-12-28: gravel and earth roads with wheel tracks, grass, leaves (on the finished level)
     ("house_looks", "house_looks", "house_looks_step", {"report": True}),   # 2026-12-31, Ticino zones only: the generated houses with photo surfaces (CC0), calmer colours, rafters, dirt, windows on blank fronts (after every step that builds or cuts houses)
+    ("low_tubes", "low_tubes", "low_tubes_step", {"report": True}),   # 2026-12-31, Ticino zones only: no mound over a shallow railway tunnel on a street or a square
+    ("clean_ground", "clean_ground", "clean_ground_step", {"report": True}),   # 2026-12-31, Ticino zones only: no ground through roads, tracks, floors and roofs, no blades before walls (after every step that moves the ground)
+    ("street_ground", "street_ground", "street_ground_step", {"report": True}),   # 2026-12-31, Ticino zones only: the paint over the wear, an asphalt of their own for the yards (before stone_kerbs)
+    ("piazze", "piazze", "piazze_step", {"report": True}),   # 2026-12-31, Ticino zones only: the empty squares with a paving, fountains, trees, benches, cafes (after clean_ground: on the final ground)
+    ("stone_kerbs", "stone_kerbs", "stone_kerbs_step", {"report": True}),   # 2026-12-31, Ticino zones only: granite kerb stones and an asphalt of their own for the pavements (after every step that moves a pavement)
     ("shared_edits", "shared_edits", "shared_edits_step", {"report": True}),   # 2026-12-30, Ticino zones only: the changes made in the Godot editor or the World Editor (shared/edits), after every step that places something
     ("zone_names", "zone_names", "zone_names_step", {"report": True}),   # Ticino zones only: what one zone drew itself named by its content
     ("textures_dds", "textures_dds", "textures_dds_step", {"report": True}),   # 2026-12-29, Malcantone only, ALWAYS the last: the level's PNG textures as DDS (no cooking in the first drive)

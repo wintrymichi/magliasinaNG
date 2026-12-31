@@ -41,3 +41,7 @@
 2026-12-29T07:05:37Z five side roads without the ledge at the bridge (mouth_ramps)
 2026-12-29T14:02:57Z Lugano: ramp of Paradiso, Piazza Indipendenza, lights of Paradiso (lugano_corsie)
 2026-12-31T00:04:19Z road lines from the aerial photo: 86 zones (ti_1_0 is being built) and the Malcantone
+2026-12-31T01:46:56Z road lines: five zones of the north, with the material of the yellow paint
+2026-12-31T03:29:23Z Lugano: Via Zurigo and its tunnel by hand, road lines from the photo
+2026-12-31T04:04:50Z Lugano: Via Zurigo again, without the remains of the old houses
+2026-12-31T11:18:16Z new houses and clean ground (house_looks, low_tubes, clean_ground): all 87 zones, draft only (michi's card 11:14Z)

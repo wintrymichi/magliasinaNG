@@ -8,25 +8,56 @@ extends Node3D
 
 const ADD_BUDGET_MS := 3.0
 const MAX_JOBS := 4
+const TREES_R := 4                      # tiles: the object files with the trees
+const STUCK_MS := 15000
+## Things that get their mesh in one frame of a drive. For each the engine looks for a free place for the shader's own numbers of
+## the node, from the first place on: 0.04 ms with the 25,000 nodes of Lugano, and a tile can bring hundreds at once.
+const MESHES_A_FRAME := 30
+## While the car stands (after a jump, at the lights) more is read at once and shown in a frame: all of Lugano in 20 s, not 34.
+const MESHES_STANDING := 90
+const JOBS_STANDING := 16
+const SLICE := 24                       # nodes added or freed at once: a tile can have 2,000 (verge grass)
 ## Distance (m, from the point to the tile) up to which the terrain is drawn with a vertex every 1, 2, 4... samples.
 const LOD_M: Array[float] = [90.0, 300.0, 800.0, 2000.0, 4500.0]
 
 @export var terrain_radius := 10        ## tiles
-@export var object_radius := 6          ## tiles: the limit over each object's own radius
+@export var object_radius := 10         ## tiles: the limit over each object's own radius
 var index := ZoneIndex.new()
 var focus := Vector3.ZERO               ## set by the game every frame
 var velocity := Vector3.ZERO
 var loaded := {}                        # String key -> Node
 var _jobs := {}                         # key -> job, asked and not in the scene yet
+var _tiles_for := Vector2i(1 << 30, 0)
+var _tiles_task := -1
+var _tiles_made := {}
+var _near_loaded := {}                  # keys of the collision that is loaded
+var _near_queue: Array[Dictionary] = [] # as _queue, for the collision: first of all
+var _steps := {}                        # tile -> its terrain's detail level
+var _want_now := {}                     # the terrain and objects wanted
 var _queue: Array[Dictionary] = []      # wanted and not started, nearest first
 var _reading: Array[Dictionary] = []    # their files are being read
 var _ready_list: Array[Dictionary] = []
+var _growing: Array[Dictionary] = []    # jobs whose nodes are partly in the scene
+var _leaving: Array[Node3D] = []        # big tiles that are not wanted any more
 var _lock := Mutex.new()
 var _running := 0
+var _works: Array[int] = []              # worker tasks that may still run
 var _run := 0                            # counts the jumps
 var budget_ms := ADD_BUDGET_MS
+var took: Array[int] = [0, 0, 0, 0]     ## us of the last frame: tiles, far view, starting jobs, adding (SlowFrames)
+var _loaders := int(Game.option("loaders", "0"))      # tests: at most so many pieces read and sent to the card side by side
+var _meshes_left := MESHES_A_FRAME
+var gentle := false                      ## load_now takes no more of a frame than driving: a video plays
+var _near_all := 0                       # pieces load_now waits for
+var _near_m := 0.0
+var _longest := 0                        # ms, of the frames of load_now
+var _told := {}                         # zone -> its materials that have a kind of surface (Surfaces)
 var _shaders := {}                      # zone -> {parameter: value} of its terrain
 var _kept: Array[Shader] = []
+var _far_materials := {}                # kind -> material
+var trees: TreeField
+var grass: GrassField
+var levels := Levels.new()
 var _last_focus := Vector3.INF
 var _last_cell := Vector2i(1 << 30, 0)
 var stats := {"added": 0, "worst_add_ms": 0.0, "worst_kind": ""}
@@ -37,15 +68,76 @@ func _ready() -> void:
 	for a in ["opaque", "scissor", "blend"]:
 		for b in ["", "_2s"]:
 			_kept.append(load("res://shaders/world_%s%s.gdshader" % [a, b]))
+	_kept.append(load("res://shaders/water.gdshader"))
+	_kept.append(preload("res://shaders/terrain.gdshader"))
+	_kept.append(preload("res://shaders/far.gdshader"))
+	# load() alone does not make the shader on the GPU side: its first user does, holding the shader's lock while it waits
+	# for the main thread. When that was a worker and a frame needed the same shader, the game stopped for ever.
+	for s: Shader in _kept:
+		s.get_rid()
+		s.get_shader_uniform_list()
+	TreeLibrary.setup()
+	Surfaces.setup()
+	for m: ShaderMaterial in TreeLibrary.shaders():
+		m.shader.get_rid()
+		m.shader.get_shader_uniform_list()
+		_kept.append(m.shader)
+	trees = TreeField.new(self)
+	add_child(trees)
+	_kept.append(preload("res://shaders/grass.gdshader"))
+	_kept[-1].get_rid()
+	_kept[-1].get_shader_uniform_list()
+	grass = GrassField.new(self)
+	add_child(grass)
+	index.far.real_of = _real
+	index.far.zone_of = func(t: Vector2i) -> String: return index.tiles.get(t, "")
+	for kind: String in index.far.near:
+		_far_materials[kind] = ShaderMaterial.new()
+		_far_materials[kind].shader = preload("res://shaders/far.gdshader")
+		_far_materials[kind].set_shader_parameter("last", 0.0 if kind == "ground" else 384.0 * index.far.near[kind])
+	RenderingServer.global_shader_parameter_set("view_m", 384.0 * terrain_radius)
 	WorldOrigin.shifted.connect(_on_shifted)
+
+
+## The player's choices: grass and undergrowth (GrassField.CHOICES, TreeField.THICK).
+func set_plants(grass_choice: int, woods_choice: int) -> void:
+	grass.set_choice(grass_choice)
+	trees.set_thick(woods_choice)
+	_last_focus = Vector3.INF               # the ground's data may be needed farther out
+
+
+## The player's choice: by what the distances of the detail levels are multiplied.
+func set_detail(detail: float) -> void:
+	if detail == InstanceChunk.detail:
+		return
+	InstanceChunk.detail = detail
+	RenderingServer.global_shader_parameter_set("detail", detail)
+	for k: String in loaded:
+		if loaded[k].get_meta("job").kind == "objects":
+			for c in loaded[k].get_children():
+				if c is GeometryInstance3D:
+					InstanceChunk.apply(c)
+
+
+## How many tiles round the car are the real ones; the far view takes the others' place. Not less than its houses' ring.
+func set_view(tiles: int) -> void:
+	if tiles == terrain_radius:
+		return
+	_update_tiles(true)
+	terrain_radius = tiles
+	object_radius = tiles
+	RenderingServer.global_shader_parameter_set("view_m", 384.0 * tiles)
+	_tiles_for = Vector2i(1 << 30, 0)
+	index.far.set_ground(tiles)
 
 
 func _on_shifted(delta: Vector3) -> void:
 	focus += delta
 	_last_focus += delta
-	for k: String in loaded:
-		var n: Node3D = loaded[k]
-		n.position = _place(n.get_meta("job"))
+	for all: Dictionary in [loaded, index.far.nodes]:
+		for k: String in all:
+			var n: Node3D = all[k]
+			n.position = _place(n.get_meta("job"))
 
 
 func _place(job: Dictionary) -> Vector3:
@@ -57,23 +149,18 @@ func _place(job: Dictionary) -> Vector3:
 
 
 # ---------------------------------------------------------------- what is wanted
-func _want() -> Dictionary:
-	var out := {}
+## The collision wanted round the focus.
+func _want_near() -> Dictionary:
 	var here := WorldOrigin.tile_at(focus)
-	for dy in range(-terrain_radius, terrain_radius + 1):
-		for dx in range(-terrain_radius, terrain_radius + 1):
-			var t := here + Vector2i(dx, dy)
-			var zone: String = index.tiles.get(t, "")
-			if zone == "":
-				continue
-			var ring := maxi(absi(dx), absi(dy))
+	var out := {}
+	for dy in [-1, 0, 1]:
+		for dx in [-1, 0, 1]:
+			var t: Vector2i = here + Vector2i(dx, dy)
 			var dist := _tile_dist(t)
-			_add_job(out, "terrain", t, zone, 0, dist)
-			if dist < 60.0:
-				_add_job(out, "ground", t, zone, 0, dist - 1000.0)
-			for r: String in index.zones[zone].tiles["%d_%d" % [t.x, t.y]].get("radii", {}):
-				if ring <= mini(int(r), object_radius):
-					_add_job(out, "objects", t, zone, int(r), dist + 100.0)
+			if dist < 60.0 and index.tiles.has(t):
+				_add_job(out, "ground", t, index.tiles[t], 0, dist - 1000.0)
+			if dist < _plants_m() and index.tiles.has(t):
+				_add_job(out, "plants", t, index.tiles[t], 0, dist)
 	# collision cells: 3 x 3 round the car and the same a little ahead
 	for p: Vector3 in [focus, focus + velocity * 1.5]:
 		var c := _cell_at(p)
@@ -83,6 +170,42 @@ func _want() -> Dictionary:
 				if index.cells.has(k):
 					_add_job(out, "cell", k, index.cells[k], 0, -500.0 + 10.0 * (absi(dx) + absi(dy)))
 	return out
+
+
+## m from the focus to the tiles whose layers and heights the grass and the undergrowth need. The camera is behind the car.
+func _plants_m() -> float:
+	var m := maxf(grass.reach(), trees.under_reach())
+	return m + 50.0 if m > 0.0 else 0.0
+
+
+## Terrain and objects wanted round tile `here`. On a worker thread.
+func _want_tiles(here: Vector2i) -> Dictionary:
+	var out := {}
+	for dy in range(-terrain_radius, terrain_radius + 1):
+		for dx in range(-terrain_radius, terrain_radius + 1):
+			var t := here + Vector2i(dx, dy)
+			var zone: String = index.tiles.get(t, "")
+			if zone == "":
+				continue
+			var ring := maxi(absi(dx), absi(dy))
+			_add_job(out, "terrain", t, zone, 0, 0.0)
+			for r: int in index.radii[t]:
+				if ring <= mini(r, object_radius):
+					_add_job(out, "objects", t, zone, r, 0.0)
+	return out
+
+
+## The node that draws tile `t` for real, "" if there is none (see FarView).
+func _real(kind: String, t: Vector2i) -> String:
+	var zone: String = index.tiles.get(t, "")
+	if zone == "":
+		return ""
+	if kind == "ground":
+		return "terrain_%d_%d_0" % [t.x, t.y]
+	var r: int = index.far.near[kind]
+	if not index.zones[zone].tiles["%d_%d" % [t.x, t.y]].get("radii", {}).has(str(r)):
+		return ""
+	return "objects_%d_%d_%d" % [t.x, t.y, r]
 
 
 func _add_job(out: Dictionary, kind: String, at: Vector2i, zone: String, r: int, prio: float) -> void:
@@ -100,20 +223,79 @@ func _tile_dist(t: Vector2i) -> float:
 	return sqrt(dx * dx + dz * dz)
 
 
+## The focus moved. Near things and the terrain's levels at once; the tiles, which are many, only when the focus is in
+## another tile, and worked out by a worker (_update_tiles).
 func _refresh() -> void:
-	var want := _want()
-	for k: String in loaded.keys():
+	var want := _want_near()
+	for k: String in _near_loaded.keys():
 		if not want.has(k) and not _keep(loaded[k].get_meta("job")):
-			loaded[k].queue_free()
-			loaded.erase(k)
-	_queue.clear()
+			_near_loaded.erase(k)
+			_drop(k)
+	_near_queue = _missing(want)
+	_terrain_levels()
+
+
+func _missing(want: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
 	for k: String in want:
 		if not loaded.has(k) and not _jobs.has(k):
-			var j: Dictionary = want[k]
+			var j: Dictionary = want[k].duplicate()          # `want` is kept for the next time
 			j.key = k
-			_queue.append(j)
-	_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.prio < b.prio)
-	_terrain_levels()
+			if j.kind == "terrain" or j.kind == "objects":
+				var m := _tile_dist(j.at)
+				# the ground that is farther away comes with the far view's ground, before the things on it
+				j.prio = m + 100.0 if j.kind == "objects" else minf(m, 400.0 + 0.01 * maxf(m - 400.0, 0.0))
+			out.append(j)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.prio < b.prio)
+	return out
+
+
+func _update_tiles(wait := false) -> void:
+	if _tiles_task >= 0 and (wait or WorkerThreadPool.is_task_completed(_tiles_task)):
+		Pool.wait(_tiles_task)
+		_tiles_task = -1
+		_want_now = _tiles_made
+		_refresh_tiles()
+	var here := WorldOrigin.tile_at(focus)
+	if _tiles_task < 0 and here != _tiles_for:
+		_tiles_for = here
+		_tiles_task = WorkerThreadPool.add_task(func() -> void: _tiles_made = _want_tiles(here))
+		if wait:
+			_update_tiles(true)
+
+
+func _refresh_tiles() -> void:
+	for k: String in loaded.keys():
+		if not _want_now.has(k) and not _near_loaded.has(k) and not _keep(loaded[k].get_meta("job")):
+			_drop(k)
+	_queue = _missing(_want_now)
+
+
+## Big tiles leave the scene as they come, a few nodes a frame.
+func _free_slowly(until: int) -> void:
+	while not _leaving.is_empty() and Time.get_ticks_usec() < until:
+		var n: Node3D = _leaving[-1]
+		for i in mini(SLICE, n.get_child_count()):
+			n.get_child(-1).free()
+		if n.get_child_count() == 0:
+			_leaving.pop_back()
+			n.queue_free()
+
+
+func _drop(key: String) -> void:
+	var n: Node3D = loaded[key]
+	var j: Dictionary = n.get_meta("job")
+	loaded.erase(key)
+	if n.has_meta("trees") or j.kind == "plants":
+		trees.changed()
+	if j.kind == "plants":
+		grass.changed()
+	n.hide()
+	if n.get_child_count() > SLICE:
+		_leaving.append(n)
+	else:
+		n.queue_free()
+	index.far.real_changed(j.kind, j.at, key, loaded)
 
 
 ## A little more than what is wanted stays, so that driving along an edge does not load and unload.
@@ -123,6 +305,10 @@ func _keep(j: Dictionary) -> bool:
 		return maxi(absi(j.at.x - c.x), absi(j.at.y - c.y)) <= 2
 	if j.kind == "ground":
 		return _tile_dist(j.at) < 150.0
+	if j.kind == "plants":
+		return _tile_dist(j.at) < _plants_m() + 60.0
+	if index.far.holds(j):
+		return true
 	var d: Vector2i = j.at - WorldOrigin.tile_at(focus)
 	var r: int = terrain_radius if j.kind == "terrain" else mini(j.r, object_radius)
 	return maxi(absi(d.x), absi(d.y)) <= r + 1
@@ -136,8 +322,20 @@ func _process(_dt: float) -> void:
 		_last_focus = focus
 		_last_cell = _cell_at(focus)
 		_refresh()
+	var t0 := Time.get_ticks_usec()
+	_update_tiles()
+	var t1 := Time.get_ticks_usec()
+	if index.far.update(WorldOrigin.tile_at(focus), loaded):
+		_refresh_tiles()
+	var t2 := Time.get_ticks_usec()
 	_start_jobs()
-	_add_ready(budget_ms)
+	var t3 := Time.get_ticks_usec()
+	_meshes_left = 1 << 30
+	if gentle or budget_ms <= ADD_BUDGET_MS:
+		_meshes_left = MESHES_STANDING if not gentle and _stands() else MESHES_A_FRAME
+	_meshes_left -= levels.step(self, _meshes_left)
+	_add_ready(minf(budget_ms, ADD_BUDGET_MS) if gentle else budget_ms)
+	took = [t1 - t0, t2 - t1, t3 - t2, Time.get_ticks_usec() - t3]
 
 
 func _files(j: Dictionary) -> PackedStringArray:
@@ -150,25 +348,75 @@ func _files(j: Dictionary) -> PackedStringArray:
 					var m := index.path(j.zone, "materials/%s.res" % str(l.material).validate_filename())
 					if not m in out:
 						out.append(m)
+				out.append_array(Surfaces.files(index.path(j.zone, "").trim_suffix("/")))
 			return out
-		"ground":
+		"ground", "plants":
 			return [index.path(j.zone, "terrain/%d_%d.res" % [j.at.x, j.at.y])]
 		"objects":
-			return [index.path(j.zone, "tiles/%d_%d_r%d.scn" % [j.at.x, j.at.y, j.r])]
+			var out := PackedStringArray([index.path(j.zone, "tiles/%d_%d_r%d.scn" % [j.at.x, j.at.y, j.r])])
+			if j.r == TREES_R:                   # where the trees are: more of them stand on the ground of the woods
+				out.append(index.path(j.zone, "terrain/%d_%d.res" % [j.at.x, j.at.y]))
+			return out
+		"far":
+			return [index.path(j.zone, "mesh/far.%s.%d.%d_%d_0.res" % [j.far, j.level, j.cell.x, j.cell.y])]
 	return []
 
 
-func _start_jobs() -> void:
-	var most := MAX_JOBS if budget_ms <= ADD_BUDGET_MS else 24
-	while _running < most and not _queue.is_empty():
-		var j: Dictionary = _queue.pop_front()
-		_jobs[j.key] = j
-		j.run = _run
-		_running += 1
-		j.files = _files(j)
+func _start(j: Dictionary) -> void:
+	_jobs[j.key] = j
+	j.run = _run
+	_running += 1
+	if j.kind == "objects" and j.r == TREES_R:
+		j.woods = trees.woods_of(j.zone)
+	j.files = _files(j)
+	for f: String in j.files:
+		ResourceLoader.load_threaded_request(f)
+	_reading.append(j)
+
+
+## Quitting: what is still being made is finished and freed first. Nodes that are in no scene when the engine has gone
+## broke the exported game's memory (0xc0000374).
+func _exit_tree() -> void:
+	if _tiles_task >= 0:
+		Pool.wait(_tiles_task)
+		_tiles_task = -1
+	for t: int in _works:
+		Pool.wait(t)
+	_works.clear()
+	for j: Dictionary in _reading:
 		for f: String in j.files:
-			ResourceLoader.load_threaded_request(f)
-		_reading.append(j)
+			ResourceLoader.load_threaded_get(f)
+	for j: Dictionary in _ready_list + _growing:
+		for c: Node in j.get("kids", []):
+			c.free()
+		if j.get("node") and j.node.get_parent() == null:
+			j.node.free()
+	for l: Array in [_reading, _ready_list, _growing]:
+		l.clear()
+	_jobs.clear()
+	_running = 0
+	levels.finish()
+
+
+func _stands() -> bool:
+	return velocity.length_squared() < 1.0
+
+
+func _start_jobs() -> void:
+	var most := (JOBS_STANDING if _stands() else MAX_JOBS) if budget_ms <= ADD_BUDGET_MS else 24
+	if _loaders > 0:
+		most = mini(most, _loaders)
+	while (_running < most or not _near_queue.is_empty()) and not (_near_queue.is_empty() and _queue.is_empty() and
+			index.far.queue.is_empty()):
+		if not _near_queue.is_empty():
+			_start(_near_queue.pop_front())
+			continue
+		var far: bool = _queue.is_empty() or not index.far.queue.is_empty() and index.far.queue[0].prio < _queue[0].prio
+		_start(index.far.next() if far else _queue.pop_front())
+	for t: int in _works.duplicate():
+		if WorkerThreadPool.is_task_completed(t):
+			Pool.wait(t)
+			_works.erase(t)
 	for j: Dictionary in _reading.duplicate():
 		if Array(j.files).any(func(f: String) -> bool:
 				return ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS):
@@ -180,22 +428,48 @@ func _start_jobs() -> void:
 				_zone_shader(j.zone, j.files, j.res)
 			j.shader = _shaders[j.zone]
 		j.erase("files")
-		WorkerThreadPool.add_task(_work.bind(j))
+		j.here = focus - _place(j)
+		_works.append(WorkerThreadPool.add_task(_work.bind(j)))
 
 
 func _add_ready(limit_ms: float) -> void:
 	var t0 := Time.get_ticks_usec()
-	while true:
+	var later: Array[Dictionary] = []
+	_free_slowly(t0 + 1000)
+	while (Time.get_ticks_usec() - t0) / 1000.0 <= limit_ms:
+		var j := {}
 		_lock.lock()
-		var j: Dictionary = _ready_list.pop_front() if not _ready_list.is_empty() else {}
+		# the collision comes before the rest of a big tile
+		if not _ready_list.is_empty() and (_growing.is_empty() or _ready_list[0].kind in ["cell", "ground"]):
+			j = _ready_list.pop_front()
+		elif _meshes_left <= 0:
+			# no more small things in this frame: the time left is for the ground and the far view
+			for i in _ready_list.size():
+				if _ready_list[i].kind != "objects":
+					j = _ready_list.pop_at(i)
+					break
 		_lock.unlock()
+		if j.is_empty() and not _growing.is_empty() and _meshes_left > 0:
+			j = _growing.pop_front()
 		if j.is_empty():
-			return
-		_running -= 1
+			break
 		if j.run != _run:
+			_running -= 1
+			for c: Node in j.get("kids", []):
+				c.free()
 			if j.node:
 				j.node.free()
 			continue
+		if j.kind == "far" and index.far.thinking():
+			later.append(j)
+			continue
+		if j.has("kids"):
+			if _grow(j, t0 + int(limit_ms * 1000.0)):
+				_growing.push_front(j)
+				if _meshes_left > 0:
+					break
+				continue
+		_running -= 1
 		_jobs.erase(j.key)
 		if j.node == null:
 			push_error("could not load " + j.key)
@@ -203,19 +477,62 @@ func _add_ready(limit_ms: float) -> void:
 		var t1 := Time.get_ticks_usec()
 		var n: Node3D = j.node
 		j.erase("node")
-		n.set_meta("job", j)
 		n.position = _place(j)
-		add_child(n)
-		loaded[j.key] = n
-		if j.kind == "terrain":
-			_terrain_levels()
+		n.set_meta("job", j)
+		j.erase("kids")
+		if j.kind == "far":
+			if not index.far.add(j, n, loaded):
+				n.free()
+				continue
+			for key: String in j.frees:
+				if loaded.has(key) and not _want_now.has(key):
+					_drop(key)
+			add_child(n)
+		else:
+			if j.kind == "terrain":
+				_terrain_level(n)
+			if not n.is_inside_tree():
+				add_child(n)
+			loaded[j.key] = n
+			if n.has_meta("trees") or j.kind == "plants":
+				trees.changed()
+			if j.kind == "plants" or j.kind == "terrain" and _tile_dist(j.at) < 200.0:
+				grass.changed()
+			if j.kind in ["cell", "ground", "plants"]:
+				_near_loaded[j.key] = true
+			if j.kind == "terrain" or j.kind == "objects":
+				index.far.real_changed(j.kind, j.at, j.key, loaded)
 		var ms := (Time.get_ticks_usec() - t1) / 1000.0
 		stats.added += 1
 		if ms > stats.worst_add_ms:
 			stats.worst_add_ms = ms
 			stats.worst_kind = j.key
-		if (Time.get_ticks_usec() - t0) / 1000.0 > limit_ms:
-			return
+	if not later.is_empty():
+		_lock.lock()
+		_ready_list = later + _ready_list
+		_lock.unlock()
+
+
+## Adds nodes of a big tile until the time `until`. True if some are left.
+func _grow(j: Dictionary, until: int) -> bool:
+	var n: Node3D = j.node
+	if not n.is_inside_tree():
+		add_child(n)
+	n.position = _place(j)
+	var kids: Array[Node] = j.kids
+	var solid: bool = j.kind == "cell" or j.kind == "ground"
+	while not kids.is_empty() and Time.get_ticks_usec() < until and (solid or _meshes_left > 0):
+		# Jolt makes a body's shape when the body enters the scene, about a millisecond for each of ours
+		for i in 1 if solid else mini(mini(SLICE, kids.size()), _meshes_left):
+			var c := kids[-1]
+			if c.has_meta("mesh"):
+				c.mesh = c.get_meta("mesh")
+				c.remove_meta("mesh")
+				_meshes_left -= 1
+			elif c is InstanceChunk and c.made:
+				_meshes_left -= 1
+			n.add_child(kids.pop_back())
+	return not kids.is_empty()
 
 
 ## Loads all that is wanted at `focus` within `dist`, over several frames: await it (a start or a jump). It must not
@@ -224,11 +541,61 @@ func load_now(dist := 500.0) -> void:
 	_last_focus = focus
 	_last_cell = _cell_at(focus)
 	_refresh()
+	_update_tiles(true)
+	if index.far.update(WorldOrigin.tile_at(focus), loaded, true):
+		_refresh_tiles()
 	budget_ms = 100.0
-	while not index.zones.is_empty() and (_near(_queue, dist) or _near(_jobs.values(), dist)):
+	_near_m = dist
+	_near_all = _count_near()
+	var there := loaded.size() + index.far.nodes.size()
+	var began := Time.get_ticks_msec()
+	var since := began
+	var last := began
+	_longest = 0
+	while not index.zones.is_empty() and (_near(_near_queue, dist) or _near(_queue, dist) or _near(index.far.queue, dist) or _near(_jobs.values(), dist)):
+		await get_tree().process_frame
+		_longest = maxi(_longest, Time.get_ticks_msec() - last)
+		last = Time.get_ticks_msec()
+		if loaded.size() + index.far.nodes.size() != there:
+			there = loaded.size() + index.far.nodes.size()
+			since = Time.get_ticks_msec()
+		elif Time.get_ticks_msec() - since > STUCK_MS:
+			since = Time.get_ticks_msec()
+			_tell_stuck()
+	# the fine levels of what stands here come after their tiles
+	levels.again()
+	since = Time.get_ticks_msec()
+	while not index.zones.is_empty() and levels.missing > 0 and Time.get_ticks_msec() - since < STUCK_MS:
 		await get_tree().process_frame
 	budget_ms = ADD_BUDGET_MS
 	stats = {"added": 0, "worst_add_ms": 0.0, "worst_kind": ""}
+
+
+## Nothing came for a long time: what the loading waits for goes to the log (user://logs), to tell a slow disk from a lock.
+func _tell_stuck() -> void:
+	var files := {}
+	for j: Dictionary in _reading:
+		for f: String in j.files:
+			if ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				files[f] = true
+	# a long longest frame: the main thread or the graphics driver was busy, nothing is stuck
+	push_warning("nothing loaded for %d s: %d there and %d far, waiting %d + %d + %d, %d running, %d reading, %d ready, %d growing, far %s, longest frame %d ms; jobs %s; files %s" % [
+			STUCK_MS / 1000, loaded.size(), index.far.nodes.size(), _near_queue.size(), _queue.size(), index.far.queue.size(),
+			_running, _reading.size(), _ready_list.size(), _growing.size(), index.far.thinking(), _longest,
+			_jobs.keys().slice(0, 12), files.keys().slice(0, 30)])
+
+
+func _count_near() -> int:
+	var n := 0
+	for jobs: Array in [_near_queue, _queue, index.far.queue, _jobs.values()]:
+		for j: Dictionary in jobs:
+			n += int(j.prio <= _near_m)
+	return n
+
+
+## How much of what load_now waits for is there, 0 to 1.
+func progress() -> float:
+	return 1.0 - float(_count_near()) / _near_all if _near_all > 0 else 0.0
 
 
 static func _near(jobs: Array, dist: float) -> bool:
@@ -238,11 +605,24 @@ static func _near(jobs: Array, dist: float) -> bool:
 ## Forgets everything; what the workers still make is thrown away when it comes.
 func clear() -> void:
 	_run += 1
+	if _tiles_task >= 0:
+		Pool.wait(_tiles_task)
+		_tiles_task = -1
+	_tiles_for = Vector2i(1 << 30, 0)
+	_want_now = {}
+	_near_loaded.clear()
+	_near_queue.clear()
 	_queue.clear()
 	_jobs.clear()
+	_near_all = 0
 	for k: String in loaded:
 		loaded[k].free()
 	loaded.clear()
+	if trees != null:
+		trees.changed()
+		grass.changed()
+	_steps.clear()
+	index.far.forget()
 	_last_focus = Vector3.INF
 
 
@@ -257,22 +637,58 @@ func _work(j: Dictionary) -> void:
 		"ground":
 			var d: TerrainTileData = j.res[0]
 			if d:
-				node = StaticBody3D.new()
-				node.add_child(TerrainMesh.collider(d))
+				node = Node3D.new()
+				TerrainMesh.add_colliders(node, d)
 				node.set_meta("terrain", d)
+		"plants":
+			node = Node3D.new()
+			if j.res[0]:
+				node.set_meta("terrain", j.res[0])
 		"objects":
 			var ps: PackedScene = j.res[0]
 			if ps:
 				node = ps.instantiate()
+				if j.r == TREES_R:
+					TreeLibrary.plant(node, j.at, j.res[1], j.woods)
+				elif j.r == 1:                   # the packages' verge grass: the game grows its own (GrassField)
+					for c in node.get_children():
+						if c.is_in_group("g_cover"):
+							node.remove_child(c)
+							c.free()
 				for c in node.get_children():
+					if c is GeometryInstance3D:
+						InstanceChunk.set_last(c, 384.0 * j.r)
 					if c is InstanceChunk:
-						c.build()
+						c.build(true)
+					if c is GeometryInstance3D:
+						InstanceChunk.apply(c)
+				node.set_meta("levels", Levels.sort_out(node.get_children(), j.here))
+				for c in node.get_children():
+					if c is MeshInstance3D and c.mesh:      # it gets its mesh in _grow
+						c.set_meta("mesh", c.mesh)
+						c.mesh = null
+		"far":
+			if j.res[0]:
+				node = MeshInstance3D.new()
+				node.mesh = j.res[0]
+				node.material_override = _far_materials[j.far]
+				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		"cell":
 			node = _cell_node(FileAccess.get_file_as_bytes(index.path(j.zone, "col/c_%d_%d.bin" % [j.at.x, j.at.y])))
 	j.erase("res")
 	j.node = node
+	var near: bool = j.kind == "cell" or j.kind == "ground"
+	if node and (node.get_child_count() > SLICE or near or j.kind == "objects"):
+		j.kids = node.get_children()
+		for c: Node in j.kids:
+			c.owner = null
+			node.remove_child(c)
 	_lock.lock()
-	_ready_list.append(j)
+	if near:
+		_ready_list.push_front(j)
+	else:
+		_ready_list.append(j)
 	_lock.unlock()
 
 
@@ -283,6 +699,7 @@ func _terrain_node(d: TerrainTileData, par: Dictionary) -> Node3D:
 		m.set_shader_parameter(k, par[k])
 	m.set_shader_parameter("heights", ImageTexture.create_from_image(
 			Image.create_from_data(257, 257, false, Image.FORMAT_RF, d.heights.to_byte_array())))
+	m.set_shader_parameter("drops", ImageTexture.create_from_image(d.drops))
 	m.set_shader_parameter("normals", ImageTexture.create_from_image(d.normals))
 	m.set_shader_parameter("layers", ImageTexture.create_from_image(d.layers))
 	var mi := MeshInstance3D.new()
@@ -296,14 +713,15 @@ func _cell_node(data: PackedByteArray) -> Node3D:
 	var root := Node3D.new()
 	var by := ColCell.read(data)
 	for g: int in by:
-		var s := ConcavePolygonShape3D.new()
-		s.set_faces(by[g])
-		var cs := CollisionShape3D.new()
-		cs.shape = s
-		var b := StaticBody3D.new()
-		b.set_meta("ground", g)
-		b.add_child(cs)
-		root.add_child(b)
+		for faces: PackedVector3Array in ColCell.pieces(by[g]):
+			var s := ConcavePolygonShape3D.new()
+			s.set_faces(faces)
+			var cs := CollisionShape3D.new()
+			cs.shape = s
+			var b := StaticBody3D.new()
+			b.set_meta("ground", g)
+			b.add_child(cs)
+			root.add_child(b)
 	return root
 
 
@@ -316,17 +734,29 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	tint.resize(32)
 	rep.resize(32)
 	rough.resize(32)
+	var kinds := PackedInt32Array()
+	kinds.resize(32)
+	kinds.fill(-1)
 	for i in mini(m.layers.size(), 32):
 		var mat: ShaderMaterial = res[files.find(
 				index.path(zone, "materials/%s.res" % str(m.layers[i].material).validate_filename()))]
 		tint[i] = mat.get_shader_parameter("tint")
+		kinds[i] = Surfaces.kind_of(str(m.layers[i].material))
 		rough[i] = mat.get_shader_parameter("roughness_k")
 		# a whole number of repeats in a tile: no seam and no global coordinate
 		rep[i] = roundf(384.0 / float(m.layers[i].get("world_m", 6.0)))
+	# the other materials of the zone are the same objects that its houses and roads use: told here once, kept as long as the zone's look
+	var others: Array = []
+	for f in Surfaces.files(index.path(zone, "").trim_suffix("/")):
+		var mat: ShaderMaterial = res[files.find(f)]
+		mat.set_shader_parameter("surface", Surfaces.kind_of(f.get_file().get_basename()))
+		Surfaces.renew(mat, f.get_file().get_basename())
+		others.append(mat)
+	_told[zone] = others
 	var arr := Texture2DArray.new()
 	arr.create_from_images((res[1] as TerrainLayers).images)
 	_shaders[zone] = {"albedo": arr, "layer_tint": tint,
-			"layer_repeat": rep, "layer_rough": rough}
+			"layer_repeat": rep, "layer_rough": rough, "layer_kind": kinds}
 
 
 func _step_for(t: Vector2i) -> int:
@@ -337,35 +767,70 @@ func _step_for(t: Vector2i) -> int:
 	return TerrainMesh.STEPS[-1]
 
 
+## The coarsest of the four tiles that meet at a corner of `t`.
+func _step_corner(t: Vector2i, x: int, y: int) -> int:
+	return maxi(maxi(_step_of(t + Vector2i(x - 1, y - 1)), _step_of(t + Vector2i(x, y - 1))),
+			maxi(_step_of(t + Vector2i(x - 1, y)), _step_of(t + Vector2i(x, y))))
+
+
+## Sets the detail levels of the tiles whose own level or a neighbour's changed.
 func _terrain_levels() -> void:
-	for k: String in loaded:
-		var n: Node3D = loaded[k]
-		if n is not MeshInstance3D or not n.has_meta("step"):
-			continue
-		var t: Vector2i = n.get_meta("job").at
-		var s := _step_for(t)
-		var edges := Vector4(_step_for(t + Vector2i.LEFT), _step_for(t + Vector2i.RIGHT),
-				_step_for(t + Vector2i(0, -1)), _step_for(t + Vector2i(0, 1)))
-		if n.get_meta("step") == s and n.get_meta("edges", Vector4.ZERO) == edges:
-			continue
-		n.set_meta("step", s)
-		n.set_meta("edges", edges)
-		(n as MeshInstance3D).mesh = TerrainMesh.grid(s)
-		var m: ShaderMaterial = n.material_override
-		m.set_shader_parameter("step_here", float(s))
-		m.set_shader_parameter("step_edges", edges)
+	var here := WorldOrigin.tile_at(focus)
+	var steps := {}
+	var changed := {}
+	for y in range(-terrain_radius - 3, terrain_radius + 4):
+		for x in range(-terrain_radius - 3, terrain_radius + 4):
+			var t := here + Vector2i(x, y)
+			steps[t] = _step_for(t)
+			if _steps.get(t, 0) != steps[t]:
+				changed[t] = true
+	_steps = steps
+	var todo := {}
+	for t: Vector2i in changed:
+		for y in [-1, 0, 1]:
+			for x in [-1, 0, 1]:
+				todo[t + Vector2i(x, y)] = true
+	for t: Vector2i in todo:
+		var n: Node3D = loaded.get("terrain_%d_%d_0" % [t.x, t.y])
+		if n:
+			_terrain_level(n)
+
+
+## The detail level of a tile as it was at the last _refresh: all tiles must agree on their edges.
+func _step_of(t: Vector2i) -> int:
+	return _steps[t] if _steps.has(t) else _step_for(t)
+
+
+func _terrain_level(n: Node3D) -> void:
+	if not n.has_meta("step"):
+		return
+	var t: Vector2i = n.get_meta("job").at
+	var s := _step_of(t)
+	var edges := Vector4(_step_of(t + Vector2i.LEFT), _step_of(t + Vector2i.RIGHT),
+			_step_of(t + Vector2i(0, -1)), _step_of(t + Vector2i(0, 1)))
+	var corners := Vector4(_step_corner(t, 0, 0), _step_corner(t, 1, 0), _step_corner(t, 0, 1), _step_corner(t, 1, 1))
+	if n.get_meta("step") == s and n.get_meta("edges") == edges and n.get_meta("corners") == corners:
+		return
+	n.set_meta("step", s)
+	n.set_meta("edges", edges)
+	n.set_meta("corners", corners)
+	(n as MeshInstance3D).mesh = TerrainMesh.grid(s)
+	var m: ShaderMaterial = n.material_override
+	m.set_shader_parameter("step_here", float(s))
+	m.set_shader_parameter("step_edges", edges)
+	m.set_shader_parameter("step_corners", corners)
 
 
 # ---------------------------------------------------------------- questions
 ## Name of the ground type a ray hit ("ASPHALT", "GRASS"...).
 func ground_name(body: Object, point: Vector3) -> String:
-	if body == null:
+	if body == null or (body is Node and not (body as Node).get_parent().has_meta("job")):
 		return "default"
 	if body.has_meta("ground"):
 		var m: Dictionary = index.zones[body.get_parent().get_meta("job").zone]
 		return m.ground_types[body.get_meta("ground")]
 	if body.has_meta("terrain"):
-		var j: Dictionary = body.get_meta("job")
+		var j: Dictionary = body.get_parent().get_meta("job")
 		var p := point - WorldOrigin.to_scene(j.at)
 		var l: int = body.get_meta("terrain").layer_at(p.x, -p.z)
 		var layers: Array = index.zones[j.zone].layers

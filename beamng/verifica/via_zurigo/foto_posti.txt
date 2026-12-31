@@ -1,0 +1,13 @@
+est|elvezia|6700|2310|65|60|
+est|est_1|6600|2325|65|60|
+curva|curva_1|6500|2385|65|60|
+curva|curva_2|6405|2385|65|60|
+discesa|discesa_1|6345|2285|65|60|
+discesa|discesa_2|6280|2175|65|60|
+gottardo|gottardo_1|6240|2080|65|60|
+gottardo|gottardo_2|6165|1980|65|60|
+stazione|stazione_1|6070|1920|65|60|
+stazione|stazione_2|5990|1840|60|60|
+tunnel|tunnel_1|5935|1810|50|50|
+tunnel|tunnel_2|5875|1785|50|50|
+commons|commons|6240|2100|120|30|"Streets in Lugano" "Besso (Lugano)" "Lugano railway station" "search:Lugano Via Zurigo" "search:Lugano Via San Gottardo" "search:Lugano tunnel Besso" "search:Lugano Via Cantonale"

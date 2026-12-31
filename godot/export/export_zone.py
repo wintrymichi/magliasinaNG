@@ -6,6 +6,9 @@ or more zones); a file is taken from the first that has it, so a package may cro
     python shared/assets/make.py <free>                 the free trees, street furniture and textures, once
     python export_zone.py --src <folder with levels/ticino> [--src ...] --assets <free> --name magliaso --tiles 21:23,9:11 --out <folder>
 
+A zone of the level is the 20 x 20 tiles of its core: --zone ti_0_0 takes its name and tiles from the level; --zone far makes
+the package of the coarse far view of the whole canton (it has no tiles). The fine far tiles are in the package of their zone.
+
 --tiles: x0:x1,y0:y1, both ends included, or 21_9,22_9 (write --tiles=-36,166 when it starts with a minus). Run again into the same
 folder it writes only what changed: a mesh whose source, material use and exporter are the same is not made again, and a
 file whose content is the same is not touched. What could not go out is in the manifest's "skipped" and "withheld"."""
@@ -33,11 +36,15 @@ from shared.grid import Grid  # noqa: E402
 from shared.level import Level  # noqa: E402
 
 FORMAT = 1
-EXPORTER = "1"              # raise when the same source gives another mesh
+EXPORTER = "2"              # raise when the same source gives another mesh
 LEVEL = "levels/ticino/"
 SINGLE_YAW = 1080           # fartrees.py: added to the yaw of a tree that stands alone
 FOREST_RADIUS = 4           # tiles (forest.lua RADIUS)
 NEAR_RADIUS = 1             # the types of forestNear, verge grass (forest.lua NEAR_RADIUS)
+# the far view: kind -> (level 0: file and list of stream.json, level 2, the coarser ones); level k covers 2^k x 2^k tiles
+FAR = {"ground": ("farlod/l0_%s", "far", None, None, "farlod/l%s_%s", "farLod"),
+       "trees": ("fartrees/t_%s", "farTrees", "fartrees/l2_%s", "farTrees2", None, None),
+       "houses": ("farbld/b_%s", "farBld", "farbld/l2_%s", "farBld2", "farbld/l%s_%s", "farBldL")}
 ENDLESS = ("buildings",)    # groups whose last level never ends by itself (view_dist.NONE)
 ASSET_MAP = os.path.join(HERE, "..", "..", "shared", "asset_map.json")
 WATER_ITEMS = LEVEL + "main/MissionGroup/level_objects/Water/items.level.json"
@@ -95,7 +102,8 @@ class Source:
 
     def terrain(self, cx, cy):
         """(heights (C + 1, C + 1), layers (C, C)) of a tile, rows from the south; the last row and column are the
-        neighbours' first ones, or repeat where there is no neighbour."""
+        neighbours' first ones, or repeat where there is no neighbour (at the end of the map). A corner without its tile takes the sample
+        south of it, then the one west: a rule all the tiles that share the corner come to."""
         C, B = self.stream["cell"], self.stream["block"]
         H = np.zeros((C + 1, C + 1), "<u2")
 
@@ -108,10 +116,12 @@ class Source:
         if own is None:
             raise SystemExit(f"no terrain for tile {cx}_{cy}")
         H[:C, :C] = own[0]
-        e, n, ne = part(C, 0, 1, C), part(0, C, C, 1), part(C, C, 1, 1)
+        e, n, ne, se = part(C, 0, 1, C), part(0, C, C, 1), part(C, C, 1, 1), part(C, -1, 1, 1)
         H[:C, C] = H[:C, C - 1] if e is None else e[0][:, 0]
         H[C, :C] = H[C - 1, :C] if n is None else n[0][0]
-        H[C, C] = H[C, C - 1] if ne is None else ne[0][0, 0]
+        if e is None and se is not None:
+            H[0, C] = se[0][0, 0]
+        H[C, C] = ne[0][0, 0] if ne is not None else H[C - 1, C] if e is not None else H[C, C - 1]
         return H, own[1]
 
 
@@ -142,20 +152,34 @@ class Writer:
                     self.changed.append("-" + name)
 
 
-def mesh_id(shape):
+def shape_id(shape):
     """A file name that says where the shape comes from: /levels/ticino/z/ti_0_0/art/shapes/roads/r_1.cdae -> ti_0_0.roads.r_1"""
     s = re.sub(r"^/levels/ticino/(z/)?", "", shape).replace("/art/shapes/", "/").rsplit(".", 1)[0]
     return re.sub(r"[^\w\-.]", "_", s.replace("/", ".").replace("+", ""))
 
 
+def read_shape(path):
+    """A decoded shape; a .dae (what the forest items have) compiled on the way."""
+    if path.endswith(".cdae"):
+        return shapes.cdae.read(path)
+    import dae2cdae
+    with open(path, "rb") as f:
+        data = re.sub(rb'<node id="(Colmesh|collision)-1".*?</node>', b"", f.read(), flags=re.S)       # for the collision: not drawn
+    return shapes.cdae.decode(dae2cdae.compile_bytes(data))
+
+
 def material_names(path):
-    return [m["name"] for m in shapes.cdae.read(path)["materials"]]
+    return [m["name"] for m in read_shape(path)["materials"]]
 
 
 def convert(job):
     """One shape to .tdm bytes in a worker: (id, bytes or None when nothing of it is drawn, offset)."""
     mid, path, use, view, endless = job
-    lods, off = shapes.convert(shapes.cdae.read(path), use.__getitem__, view, endless)
+    lods, off = shapes.convert(read_shape(path), use.__getitem__, view, endless)
+    if mid.startswith("far."):      # placed by its tile alone, and without textures
+        for s in (s for lod in lods for s in lod["surfaces"]):
+            s["pos"], s["uv"] = s["pos"] + off, None
+        off = np.zeros(3)
     return mid, tdm.encode(lods) if lods else None, [float(v) for v in off]
 
 
@@ -189,6 +213,38 @@ def water_quad(src, blocks, cx, cy):
                                              "uv": P[:, :2] / 10, "index": T}]}]
 
 
+def far_shapes(stream, tiles):
+    """{(kind, level, key): shape} of the far view: level 0 of the given tiles, or every coarser level when there are none."""
+    out, mine = {}, {"%d_%d" % t for t in tiles}
+    for kind, (f0, k0, f2, k2, fk, kk) in FAR.items():
+        if tiles:
+            out.update({(kind, 0, k): f0 % k for k in stream.get(k0, []) if k in mine})
+            continue
+        if k2:
+            out.update({(kind, 2, k): f2 % k for k in stream.get(k2, [])})
+        if kk:
+            out.update({(kind, int(lv), k): fk % (lv, k) for lv, keys in stream.get(kk, {}).items() for k in keys})
+    return {k: f"/{LEVEL}{v}.cdae" for k, v in out.items()}
+
+
+def far_error(H, step=8):
+    """Metres between the ground and its far tile (a vertex every step samples): (99 % of the samples, the worst)."""
+    g = H[::step, ::step].astype(float)
+    t = np.arange(H.shape[0]) / step
+    i = np.minimum(t.astype(int), len(g) - 2)
+    f = t - i
+    rows = g[i] * (1 - f)[:, None] + g[i + 1] * f[:, None]
+    e = np.abs(rows[:, i] * (1 - f) + rows[:, i + 1] * f - H)
+    return np.percentile(e, 99), e.max()
+
+
+def zone_tiles(stream, zone):
+    """The tiles of a zone's core."""
+    o, t = stream["origin"], stream["cell"] * stream["square"]
+    x0, y0, x1, y1 = (int(round((v - o[k % 2]) / t)) for k, v in enumerate(stream["zoneCores"][zone]))
+    return [(x, y) for x in range(x0, x1) for y in range(y0, y1)]
+
+
 def parse_tiles(s):
     """x0:x1,y0:y1 or a list of tile names, 21_9,22_9."""
     if "_" in s:
@@ -219,8 +275,8 @@ def _run(src, level, name, tiles, out, workers, asset_map, version, commit, asse
         """The mesh that stands for a shape of the game, or None."""
         if shape not in free:
             e = gate.get("shapes", shape)
-            free[shape] = e and "free." + os.path.basename(e["mesh"]).rsplit(".", 1)[0]
-            if e and free[shape] not in meshes:
+            free[shape] = e and not e.get("own") and "free." + os.path.basename(e["mesh"]).rsplit(".", 1)[0]
+            if free[shape] and free[shape] not in meshes:
                 meshes[free[shape]] = w.write(f"mesh/{free[shape]}.tdm", mats.free_mesh(e["mesh"]))
                 origins[f"mesh/{free[shape]}.tdm"] = e["mesh"]
         return free[shape]
@@ -243,7 +299,22 @@ def _run(src, level, name, tiles, out, workers, asset_map, version, commit, asse
         view[sh] = max(view.get(sh, 0), o.get("v", 0))
         if o["g"] in ENDLESS:
             endless.add(sh)
+    # forest types with a shape of the level's own (the squares' things, piazze.py): an entry with "own" in the asset map
+    own, items = {}, src.json(LEVEL + "art/forest/managedItemData.json", {})
+    for t in sorted({types[int(q[0])] for c in tiles for q in src.json(LEVEL + "tiles/t_%d_%d.trees.json" % c, [])}):
+        sh = items.get(t, {}).get("shapeFile", "") if (gate.get("shapes", t) or {}).get("own") else ""
+        if sh.startswith("/" + LEVEL) and src.find(sh):
+            own[t], paths[sh], view[sh] = sh, src.find(sh), 0
     jobs, offsets, drawn = [], {}, {}
+    far = {k: sh for k, sh in far_shapes(S, tiles).items() if src.find(sh)}
+    far_id = {sh: "far.%s.%d.%s" % k for k, sh in far.items()}
+    paths.update({sh: src.find(sh) for sh in far.values()})
+    view.update(dict.fromkeys(far.values(), 0))
+    endless.update(far.values())
+
+    def mesh_id(sh):
+        return far_id.get(sh) or shape_id(sh)
+
     with ProcessPoolExecutor(workers) as pool:
         used = dict(zip(paths, pool.map(material_names, paths.values(), chunksize=16)))
         for sh, p in paths.items():
@@ -269,10 +340,11 @@ def _run(src, level, name, tiles, out, workers, asset_map, version, commit, asse
     # --- tiles
     lakes = [json.loads(x) for x in open(src.need(WATER_ITEMS), encoding="utf-8")
              if '"WaterBlock"' in x]
-    counts = {}
+    counts, errors = {}, []
     for cx, cy in tiles:
         key, anchor = f"{cx}_{cy}", np.array([origin[0] + cx * tile_m, origin[1] + cy * tile_m, 0.0])
         H, L = src.terrain(cx, cy)
+        errors.append(far_error(H))
         ter = w.write(f"terrain/{key}.bin", H.tobytes() + L.tobytes())
         entries, lights, inst = [], [], collections.defaultdict(lambda: ([], []))
         for o, oid in zip(objs[(cx, cy)], ids.object_ids(objs[(cx, cy)], level.alias((cx, cy)))):
@@ -310,12 +382,13 @@ def _run(src, level, name, tiles, out, workers, asset_map, version, commit, asse
         rows = src.json(LEVEL + f"tiles/t_{key}.trees.json", [])
         for r, oid in zip(rows, ids.tree_ids(rows, types, level.alias((cx, cy)))):
             t = types[int(r[0])]
-            if not free_id(t):
+            mid = mesh_id(own[t]) if t in own else free_id(t)
+            if not mid or not drawn.get(mid, True):
                 skipped["forest " + t] += 1
                 continue
             yaw = r[4] - SINGLE_YAW if r[4] >= SINGLE_YAW - 360 else r[4]
             q = axes.mat_quat(axes.to_godot(axes.forest_matrix(yaw, *r[6:8])))
-            names, xf = inst[(free[t], "cover" if ids.is_cover(t) else "forest", NEAR_RADIUS if int(r[0]) in near else FOREST_RADIUS)]
+            names, xf = inst[(mid, "cover" if ids.is_cover(t) else "forest", NEAR_RADIUS if int(r[0]) in near else FOREST_RADIUS)]
             names.append(oid)
             xf.append(np.round([*axes.vec(np.array(r[1:4], float) - anchor), *q, r[5]], 4).tolist())
         tile = {"objects": entries, "lights": lights, "instances": [
@@ -331,10 +404,17 @@ def _run(src, level, name, tiles, out, workers, asset_map, version, commit, asse
                     with open(p, "rb") as f:
                         col[f"c_{i}_{j}"] = w.write(f"col/c_{i}_{j}.bin", f.read())
 
+    border = {}                         # the ground round the package, for the normals and layers along its edge
+    ring = {(x + i, y + j) for x, y in tiles for i in (-1, 0, 1) for j in (-1, 0, 1)} - set(tiles)
+    for cx, cy in sorted(ring):
+        if src.block(cx * S["cell"] // S["block"], cy * S["cell"] // S["block"]) is not None:
+            H, L = src.terrain(cx, cy)
+            border[f"{cx}_{cy}"] = w.write(f"terrain/{cx}_{cy}.bin", H.tobytes() + L.tobytes())
+
     # --- materials and manifest
     table = {k: v for k, v in mats.done.items() if v}
     layers, ter = [], {m.get("internalName"): m for m in src.materials.values() if m.get("class") == "TerrainMaterial"}
-    for lay in S["materials"]:
+    for lay in S["materials"] if tiles else ():
         g = str(ter.get(lay, {}).get("groundmodelName", "default")).upper()
         layers.append({"name": lay, "material": "ter_" + lay.lower(), "ground": g if g in S["colGroundTypes"] else "default"})
         table["ter_" + lay.lower()] = mats.given("ter_" + lay.lower()) or {"color": [round(c / 255, 4) for c in S["baseFlat"].get(lay, (110, 110, 110))] + [1], "roughness": 0.95}
@@ -344,6 +424,13 @@ def _run(src, level, name, tiles, out, workers, asset_map, version, commit, asse
     table = {k: {**blank, **v} for k, v in table.items()}
     origins.update({f"mesh/{mesh_id(sh)}.tdm": sh for sh in paths if drawn[mesh_id(sh)]}, **mats.origins)
     w.write("origins.json", dumps(origins))
+    if mats.jobs:
+        with ProcessPoolExecutor(workers) as pool:
+            list(pool.map(materials.save_picture, mats.jobs))
+    levels = {kind: {} for kind in FAR}
+    for (kind, lv, key), sh in sorted(far.items()):
+        if drawn[mesh_id(sh)]:
+            levels[kind].setdefault(str(lv), []).append(key)
     spawns = []
     for line in open(src.need(LEVEL + "main/MissionGroup/PlayerDropPoints/items.level.json"), encoding="utf-8"):
         o = json.loads(line) if line.strip() else {}
@@ -358,6 +445,8 @@ def _run(src, level, name, tiles, out, workers, asset_map, version, commit, asse
            "ground_types": plan["colGroundTypes"], "col_cell_m": S["colCell"], "tiles": hashes, "meshes": meshes, "sources": {f"{x}_{y}": hasher.tile_sources(x, y) for x, y in tiles},
            "materials": w.write("materials.json", dumps(table)), "col": col, "spawns": spawns, "counts": counts, "mesh_src": mesh_src,
            "offsets": {k: v for k, v in offsets.items() if any(v)}, "empty": sorted(k for k, d in drawn.items() if not d),
+           "border": border, "far": levels, "far_tile_m": tile_m,
+           "far_error_m": [round(float(v) * S["maxHeight"] / 65535, 2) for v in np.max(errors, 0)] if errors else None,
            "skipped": dict(skipped.most_common()), "withheld": sorted(mats.withheld), "unknown_materials": sorted(mats.missing)}
     w.sweep()
     w.write("manifest.json", dumps(man))
@@ -369,6 +458,7 @@ def main():
     ap.add_argument("--src", action="append", required=True)
     ap.add_argument("--name", help="default: the name of the package that is there")
     ap.add_argument("--tiles", help="all the tiles of the package (one left out is removed); default: those of the package that is there")
+    ap.add_argument("--zone", help="a zone of the level (its name and tiles), or far")
     ap.add_argument("--out", required=True)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--asset-map", default=ASSET_MAP)
@@ -377,13 +467,23 @@ def main():
     ap.add_argument("--commit", default="")
     a = ap.parse_args()
     p = os.path.join(a.out, "manifest.json")
+    if a.zone:
+        stream = json.load(open(next(f for f in (os.path.join(r, LEVEL, "stream.json") for r in a.src) if os.path.exists(f)), encoding="utf-8"))
+        tiles = [] if a.zone == "far" else zone_tiles(stream, a.zone)
+        report(a, *run(a.src, a.zone, tiles, a.out, a.workers, a.asset_map, a.map_version, a.commit, a.assets))
+        return
     if not (a.name and a.tiles) and not os.path.exists(p):
         ap.error("a new package needs --name and --tiles")
     old = {} if a.name and a.tiles else json.load(open(p))
     a.name = a.name or old["zone"]
-    man, changed, made = run(a.src, a.name, parse_tiles(a.tiles or ",".join(old["tiles"])), a.out, a.workers, a.asset_map, a.map_version, a.commit, a.assets)
-    print(f"{a.name}: {len(man['tiles'])} tiles, {len(man['meshes'])} meshes ({made} made), {len(man['col'])} collision cells, "
+    report(a, *run(a.src, a.name, parse_tiles(a.tiles or ",".join(old["tiles"])), a.out, a.workers, a.asset_map, a.map_version, a.commit, a.assets))
+
+
+def report(a, man, changed, made):
+    print(f"{man['zone']}: {len(man['tiles'])} tiles, {len(man['meshes'])} meshes ({made} made), {len(man['col'])} collision cells, "
           f"{len(changed)} files changed, {sum(man['skipped'].values())} things left out, {len(man['withheld'])} textures withheld")
+    for t in man["withheld"]:           # drawn as one flat colour until shared/asset_map.json has it (Via Zurigo, 2026-12-31)
+        print(f"::warning::{man['zone']}: no licence entry for {t}")
 
 
 if __name__ == "__main__":
