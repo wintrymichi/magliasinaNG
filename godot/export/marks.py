@@ -80,7 +80,7 @@ def main():
     folder = sys.argv[1]
     man = json.load(open(os.path.join(folder, "manifest.json")))
     mats = json.load(open(os.path.join(folder, "materials.json")))
-    names = {m for m in mats if m.split("__")[0] in WALLS}
+    names = {m for m in mats if m.split("__")[0] in WALLS or m.startswith(("bld_brick_", "bld_panel_"))}
     ground, at = Ground(folder, man), {}
     for f in glob.glob(os.path.join(folder, "tiles", "*.json")):
         t = tuple(map(int, os.path.basename(f)[:-5].split("_")))

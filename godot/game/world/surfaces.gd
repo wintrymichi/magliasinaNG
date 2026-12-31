@@ -28,8 +28,8 @@ const KINDS := {
 	TEGOLE: ["bld_roof_tegole", "bld_roof_tegole_f"],
 	OPENING: ["bld_openings", "bld_openings_lit"],
 	PLINTH: ["bld_plinth"],
-	BRICK: ["bld_brick"],
-	PANEL: ["bld_panel"],
+	BRICK: ["bld_brick*"],
+	PANEL: ["bld_panel*"],
 	CELLS: ["bld_house_atlas", "bld_house_lit", "mp_auto_atlas", "mp_auto_lit"],
 }
 
@@ -52,8 +52,10 @@ const TONES := {
 const VERGES := {"ter_gardengrassverge": 0.20, "ter_grassverge": 0.62, "ter_forestfloorverge": 0.62, "ter_forestfloor2verge": 0.62}
 
 
-## Plasters whose house the map knows: recent, kept, old. Of the others the colour decides.
-const AGES := {"bld_plaster_fine": 2, "bld_plaster_trowel": 3, "bld_plaster_old": 4}
+## Walls whose looks the map names: plaster recent, kept or old; kinds of slabs and bricks. Of the others the colour decides.
+const AGES := {"bld_plaster_fine": 2, "bld_plaster_trowel": 3, "bld_plaster_old": 4,
+		"bld_panel_gneiss": 1, "bld_panel_travertine": 2, "bld_panel_concrete": 3, "bld_panel_pale": 4, "bld_panel_dark": 5,
+		"bld_brick_dark": 1, "bld_brick_red": 2, "bld_brick_orange": 3, "bld_brick_yellow": 4, "bld_brick_white": 5}
 
 ## Windows with somebody at home: they shine when the street lamps are on (build_pack.gd does it for bld_openings_lit).
 const LIT := ["bld_house_lit", "mp_auto_lit"]
