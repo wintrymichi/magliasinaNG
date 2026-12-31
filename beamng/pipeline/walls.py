@@ -10,7 +10,8 @@ Walls lower than 0.25 m above the lower ground are given 0.25 m (they exist in t
 survey).
 Within 1 m of a paved surface (roadheight.py) a wall reaches from 0.4 m below it to at least
 0.15 m above it: the idealised road can be higher (a bridge) or lower (a smeared ramp removed)
-than the DTM the wall was measured on. v2.0: no wall stands more than FREE_OVER m above the way of a car
+than the DTM the wall was measured on. A supporting wall the survey draws into the paving, with no higher ground beside
+it, keeps its top under the paving (under_paving): the road runs over it. v2.0: no wall stands more than FREE_OVER m above the way of a car
 (drive_free: the surveyed roads of the network and a band around every line; the survey and the
 swissTLM3D lines do not always agree, and a wall drawn across a street would close it).
 Output meshes: prism sides + triangulated top, per 128 m chunk.
@@ -243,6 +244,8 @@ def _context():
     rw_zone = shapely.union_all([shapely.LineString(np.array(r["pts"])[:, :2]).buffer(1.5) for r in rw
                                  if len(r["pts"]) > 1]) if rw else None
     import roadheight
+    paving = shapely.union_all([g for g, _, _ in roadheight.paved_polygons()]).buffer(-FLUSH_IN)
+    shapely.prepare(paving)
     near = None
     nf = os.path.join(WORK, "network.npz")
     if os.path.exists(nf):                         # v2.0: only the walls seen from a road or path
@@ -253,7 +256,7 @@ def _context():
                 for kind, m in (("road", ~path), ("path", path)) if m.any()}
     return dict(av=av, mauer=mauer, dtm=dtm, k=k, LP=LP, LZ=lid["z"][nonveg],
                 tree=cKDTree(LP) if len(LP) else None, rw_zone=rw_zone, surface=roadheight.load(),
-                near=near)
+                near=near, paving=paving)
 
 
 NEAR = {"road": 60.0, "path": 25.0}     # m, cadastral walls farther from every road and path are left out (v2.0)
@@ -372,6 +375,20 @@ def ring_smooth(rings, z, r=TOP_ALONG):
     return out
 
 
+FLUSH_IN = 0.25          # m a wall reaches into the paving of the survey: the paving runs over it ...
+FLUSH_RISE = 0.4         # m ... unless the ground beside it is this much over the paving
+
+
+def under_paving(ctx, V, zhi, zr, thick):
+    """Which vertices V (n, 2) of a wall belong to a supporting wall under the edge of a street: the survey draws the wall
+    into the paved area (ctx["paving"], within `thick` of the vertex: both faces of the wall) and the highest ground beside
+    (zhi) is not over the paving (zr). The road runs over its top."""
+    P = ctx.get("paving")
+    if P is None or P.is_empty:
+        return np.zeros(len(V), bool)
+    return shapely.dwithin(P, shapely.points(V), thick) & (zhi - zr < FLUSH_RISE)
+
+
 def wall_geometry(ctx=None, each=None):
     """Yield every cadastral wall polygon with its per-vertex base/top heights (see module doc). each: a function of a
     wall whose result is yielded in its place; the walls, every one on its own, are then measured and handed to it in
@@ -454,6 +471,7 @@ def wall_geometry(ctx=None, each=None):
             ztop = np.maximum(ztop, zlo + 0.25)
             ztop = np.minimum(ztop, zlo + 12.0)
             zbot = zlo - 0.4
+            flush, zp = np.zeros(len(allv), bool), np.zeros(len(allv))
             # next to a paved surface the wall meets the (idealised) road surface
             S = ctx.get("surface")
             if S is not None:
@@ -462,10 +480,14 @@ def wall_geometry(ctx=None, each=None):
                     zr = S.height(allv[near, 0], allv[near, 1])
                     zbot[near] = np.minimum(zbot[near], zr - 0.4)
                     ztop[near] = np.maximum(ztop[near], zr + 0.15)
+                    flush[near] = under_paving(ctx, allv[near], zhi[near], zr, thick)
+                    zp[near] = zr
+                    ztop[flush] = zp[flush] - 0.02
             # v3.1 review: one continuous top along the outline (ring_smooth): each rule above holds per vertex
             # (within 1.25 m of the road or not)
             # and neighbours 1 m apart fell on either side of it: teeth and notches of 0.3-1.5 m along the walls
             ztop = ring_smooth(rings, ztop)
+            ztop[flush] = np.minimum(ztop[flush], zp[flush] - 0.02)
             ztop = np.maximum(ztop, zbot + 0.05)
             return dict(key=key, poly=poly, rings=rings, allv=allv, zlo=zlo, ztop=ztop,
                         zbot=zbot, zhi=zhi, samp=samp, dmax=dmax)

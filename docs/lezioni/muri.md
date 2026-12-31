@@ -66,3 +66,12 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   long. The model smears a wall over about 1 m, so a lower threshold takes steep banks for walls. On ti_0_m1: 2 runs, 66 m.
 - The material of a survey wall: the open photos within 1.5 m (dati/street_walls.json), else concrete beside a house
   since 1960 within 25 m, else stone.
+
+## Supporting walls under the edge of a road (under_paving, 2026-12-31)
+
+- With the old wall data gone, every wall within 1.25 m of the paving stood 15 cm over it: on the Magliaso - Pura the supporting
+  walls under the guard rail lay over the asphalt and hid the white edge line at 125 of 480 stations (one each 2 m). The survey
+  draws these walls inside the road polygon. Now a wall that reaches 0.25 m into the paving, with no ground more than 0.4 m
+  higher beside it, keeps its top 2 cm under it: 3 stations left. Only in the corridor of the Cantonale (roadheight).
+- Seen only in a render of the finished level. When data is replaced by a rule, compare cross-sections (asphalt, wall top, paint)
+  of the old and the new level along the road, not only counts.
