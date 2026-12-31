@@ -79,6 +79,10 @@ view_m={
 "type": "float",
 "value": 3840.0
 }
+traffic_t={
+"type": "float",
+"value": 1.0
+}
 wave_clock={
 "type": "float",
 "value": 0.0
