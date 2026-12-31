@@ -2,6 +2,7 @@ extends SceneTree
 ## The traffic without the map and without a picture: the queue before a customs post, what a step costs, cars in each other.
 ##   godot --headless --path godot/game --script res://tests/traffic_sim_test.gd -- --at=x,y --hour=17.5 --amount=3 --seconds=120 --out=<json>
 ## --block=1: the player's car stands in a lane near by; the others must get past it.
+## --face=1: the player's car on a road with a lane each way, half beside the lane, in it, over the middle: which side do the others keep?
 ## x, y: BeamNG's metres (Ponte Tresa -650,-2600; Agno 2300,700; Lugano 5000,2500).
 
 func _option(name: String, or_else: String) -> String:
@@ -26,6 +27,9 @@ func _initialize() -> void:
 	sim.hour = float(_option("hour", "17.5"))
 	sim.amount = int(_option("amount", "3"))
 	var seconds := float(_option("seconds", "90"))
+	if _option("face", "") != "":
+		quit(_face(net, sim))
+		return
 	var log := []
 	var worst := 0.0
 	var sum := 0.0
@@ -159,3 +163,42 @@ static func relation(sim: TrafficSim, a: TrafficAgent, b: TrafficAgent) -> Strin
 			if n.con[k] == q[1]:
 				out.append("con %d %.1f-%.1f" % [n.con_who[k], n.con_mine[k], n.con_theirs[k]])
 	return " ".join(out) if out else "not known"
+
+
+## Nobody may be on the left half without a reason, and nobody far over it for a car that stands half beside the lane.
+func _face(net: TrafficNet, sim: TrafficSim) -> int:
+	var bad := 0
+	sim.step()
+	_block(sim)
+	var mid: Vector3 = sim.body_places[0][0]
+	var lane := -1
+	for l: int in sim.active:
+		if net.road[l] >= 0 and net.place(l, net.length(l) / 2.0, 0, 0).distance_to(mid) < 0.1:
+			lane = l
+	var d := (net.place(lane, net.length(lane) / 2.0 + 1.0, 0, 0) - mid).normalized()
+	var right := d.cross(Vector3.UP)
+	sim.cars.clear()
+	sim.on.clear()
+	for beside: float in [3.5, 1.6, 0.0, -1.5]:
+		sim.body_places = [[mid + right * beside, Vector3.ZERO, 4.4]]
+		var most := 0.0
+		var by := {}
+		var touched := 0
+		for i in int(210.0 / TrafficSim.DT):
+			if i % int(35.0 / TrafficSim.DT) == 0:
+				for old in sim.cars.duplicate():
+					sim._remove(old)
+				sim._new(lane, net.length(lane) / 2.0 - 25.0, 1, 8.0).next = -1        # one alone, nobody comes
+			sim.step()
+			for c in sim.cars:
+				var to: Vector3 = c.p1 - (sim.body_places[0][0] - Vector3(sim.base.x * 384.0, 0, -sim.base.y * 384.0))
+				if c.link != lane or to.length() > 30.0:
+					continue
+				most = maxf(most, c.aside)
+				by[c.id] = by.get(c.id, false) or to.dot(d) > 4.0
+				touched += int(TrafficSim.touch(to, c.d1, c.long / 2.0, 0.88, d, 2.2, 0.88))
+		var past: int = by.values().count(true)
+		var ok: bool = touched == 0 and (most == 0.0 and past > 0 if beside > 3.0 else (most < 1.3 and past > 0 if beside > 1.0 else (past > 0 if beside == 0.0 else most == 0.0)))
+		bad += 0 if ok else 1
+		print("%s the player %.1f m right of the lane's middle: %d of %d passed, at most %.1f m to the left, %d touched" % ["ok  " if ok else "FAIL", beside, past, by.size(), most, touched])
+	return bad

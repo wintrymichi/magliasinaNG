@@ -262,7 +262,8 @@ def build(scene, hfn, net=None):
     av = pickle.load(open(os.path.join(WORK, "av_local.pkl"), "rb"))
     road = shapely.union_all([g for g, _ in av["LCSF"].get("strada_sentiero", [])]).buffer(0.05)
     shapely.prepare(road)
-    rp = np.load(os.path.join(WORK, "road_profile.npz"))
+    import road_profile
+    rp = road_profile.load()
     g = "MissionGroup/AIRoads"
     # main route
     C = rp["center"]
@@ -280,7 +281,7 @@ def build(scene, hfn, net=None):
     main_line = shapely.LineString(np.column_stack([cx, cy]))
     main_zone = main_line.buffer(4.0)
     if ZONE and not ((cx >= TER_X0) & (cx <= TER_X1) & (cy >= TER_Y0) & (cy <= TER_Y1)).all():
-        # the Malcantone's Street View route is no road of a zone (it stood km out of every zone's terrain and
+        # the Malcantone's Strada Cantonale is no road of a zone (it stood km out of every zone's terrain and
         # poles.roadside_step crashed on it): the network's own lines take its place
         out, main_zone = [], shapely.Polygon()
     if net is not None:                       # v2.0: the swissTLM3D network of the whole area

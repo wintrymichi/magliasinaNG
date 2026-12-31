@@ -13,6 +13,7 @@ from shapely.geometry import Point, Polygon, box
 import case_kit as kit
 import facciate as fc
 import lugano_riva as lr
+import lugano_vetrine as lv
 from facciate import DEPTH, PLASTER, RUST, STONE, arch, rect
 from lugano_riva import METAL, Row, eaves, even, floors, stone_balcony, street, wrap
 
@@ -22,13 +23,13 @@ GREY = (150, 152, 150)                                       # the stone of door
 ROW_C, ROW_T = (238, 222, 200), (216, 206, 188)
 
 
-def long_house(n, rows=2, doors="vetrina_i", shut=True, runs=(), iron=(), arched=(), sign=None, G=274.2, h=4.5, pediment=None):
+def long_house(n, rows=2, doors=None, shut=True, runs=(), iron=(), arched=(), sign=None, G=274.2, h=4.5, pediment=None):
     """One part of the long house: n axes; runs: long balconies (floor, share, share); iron: (floor, axis) with a balcony;
     pediment: (share, half width, height) of the gable over the eaves line."""
     def draw(f):
         L, ax = f.L, even(n)
         w = min(2.3, L / n - 1.2)
-        low = [(s, 1.7 if i in arched else w, 3.3 if i in arched else 3.45, "porta_i" if i in arched else doors, "arch" if i in arched else "rect") for i, s in enumerate(ax)]
+        low = [(s, 1.7 if i in arched else w, 3.3 if i in arched else 3.45, "porta_i" if i in arched else doors or lv.shop_of(L, i), "arch" if i in arched else "rect") for i, s in enumerate(ax)]
         z = street(f, h, ROW_C, low, PLASTER, None, G)
         f.band(z - 0.12, 0.28, 0.12, ROW_T, 0.0, L)
         f.band(G - 0.6, 1.0, 0.06, GREY, 0.0, L)
@@ -119,7 +120,7 @@ YEL, YST = (236, 200, 116), (164, 164, 162)
 def frieze_palace(n, shops, sign=False):
     def draw(f):
         L, G = f.L, 274.3
-        z = street(f, 4.6, YST, [(s, min(L / n - 0.8, 2.3), 3.6, "vetrina_n") for s in even(n)], RUST, YST, G) if shops else \
+        z = street(f, 4.6, YST, [(s, min(L / n - 0.8, 2.3), 3.6, lv.shop_of(L, i)) for i, s in enumerate(even(n))], RUST, YST, G) if shops else \
             street(f, 4.6, YST, [(s, 1.3, 2.2, "f_scura") for s in even(n)], RUST, YST, G)
         if sign:
             f.sign("tessla", f.x(even(n)[1]), G + 3.75, 2.6, 0.6)
@@ -153,7 +154,7 @@ BAN, BT = (240, 230, 204), (214, 204, 180)
 def banded(n, front=False):
     def draw(f):
         L, G = f.L, 274.4
-        z = street(f, 4.7, BT, [(s, min(L / n - 0.7, 2.6), 3.7, "vetrina_i") for s in even(n)], RUST, BT, G)
+        z = street(f, 4.7, BT, [(s, min(L / n - 0.7, 2.6), 3.7, lv.shop_of(L, i)) for i, s in enumerate(even(n))], RUST, BT, G)
         if front:
             for i, s in enumerate(even(n)):
                 if i % 2 == 0:
@@ -173,6 +174,17 @@ def banded(n, front=False):
         f.quoins(z + 2 * H, top - 0.1, BT, ((0, 1), (L, -1)), w=0.8)
         f.cornice(top, 1.0, 1.25, BT, dentil=0.65)
     return draw
+
+
+def cut_corner(f):
+    """Its corner cut off between two fronts, 1.7 m wide: left as it was, the yellow wall of the old house showed in it from the ground to the eaves."""
+    z = street(f, 4.7, BT, [], RUST, BT, 274.4)
+    top = f.z1 - 1.0
+    f.wall(z, top, BAN)
+    H = (top - z) / 3.85
+    for zz in np.arange(z + 0.5, z + 2 * H, 0.5):            # the bands of stone go round it
+        f.d.box(STONE, 0.0, f.L, DEPTH, DEPTH + 0.05, zz, zz + 0.4, BT, 2.0, skip=("-v",))
+    f.cornice(top, 1.0, 1.25, BT, 0.0, f.L)
 
 
 # ---------------------------------------------------------------- the low arcade
@@ -291,7 +303,7 @@ def canova(n, corner=False, G=273.55):
     """The corner palace of about 1905: rough stone below, flowered frames, balconies richer from floor to floor."""
     def draw(f):
         L = f.L
-        z = street(f, 4.6, CNT, [(s, min(L / n - 0.7, 2.2), 3.4, "vetrina_n", "segment") for s in even(n)], RUST, CNT, G)
+        z = street(f, 4.6, CNT, [(s, min(L / n - 0.7, 2.2), 3.4, lv.shop_of(L, i), "segment") for i, s in enumerate(even(n))], RUST, CNT, G)
         ax = even(n)
         odd = tuple(range(n)) if corner else tuple(i for i in range(n) if i % 3 == 1)
         k = Row(1, 1.2, 0.62, 0.15, frame=0.2, cell="f_chiara", hat="curve")
@@ -313,7 +325,7 @@ def canova(n, corner=False, G=273.55):
 def neighbour(f):
     G, S = 273.5, (222, 206, 164)
     n = 9
-    z = street(f, 4.3, (214, 196, 150), [(s, 2.2, 3.1, "vetrina_i") for s in even(n)], PLASTER, S, G)
+    z = street(f, 4.3, (214, 196, 150), [(s, 2.2, 3.1, lv.shop_of(f.L, i)) for i, s in enumerate(even(n))], PLASTER, S, G)
     k = Row(1, 1.15, 0.6, 0.18, frame=0.14, shut="persiana_i", cell="f_chiara")
     floors(f, z, f.z1 - 0.5, even(n), [k._replace(iron=(1, 4, 7)), k._replace(iron=(4,)), k], (244, 218, 142), S)
     f.cornice(f.z1 - 0.5, 0.5, 0.8, S, dentil=0.6)
@@ -340,7 +352,7 @@ FACADES = (
     B("PalazzoFregio", (6667.60, 1675.79), (6643.08, 1675.85), 271.4, 290.5, frieze_palace(7, True, True)),
     B("PalazzoFregioEst", (6668.50, 1720.22), (6667.55, 1675.80), 271.4, 290.5, frieze_palace(13, False)),
     *wrap("PalazzoFasce", [(6706.39, 1692.17), (6707.54, 1678.26), (6678.75, 1675.90), (6677.50, 1676.98), (6678.05, 1700.97)], 271.4, 292.2,
-          [banded(4), banded(9, True), None, banded(7)]),
+          [banded(4), banded(9, True), cut_corner, banded(7)]),
     *wrap("Portici", ARCADE, 271.3, 282.9, [arcade(2, 1), arcade(5, 0, True), arcade(2, 4), arcade(2, 2), arcade(6, 3)]),
     B("SanRocco", (6531.77, 1544.31), (6531.06, 1556.60), 270.3, 285.1, san_rocco, -0.2),
     B("SanRoccoSud", (6565.79, 1546.48), (6531.82, 1544.47), 270.3, 284.9, church_side),
@@ -351,12 +363,12 @@ FACADES = (
 
 # ------------------------------------------------------------------ pictures
 def pictures(A, rng):
+    own = np.random.default_rng(1231)
+    lv.put_shops(A, own)
     A.put("f_chiara", fc.window(120, 230, rng, frame=(222, 220, 212), bars=3))
     A.put("f_scura", fc.window(120, 230, rng, frame=(72, 74, 80), bars=2, sky=66))
     A.put("f_piccola", fc.window(110, 120, rng, frame=(204, 200, 188), bars=2, curtain=False))
     A.put("persiana_i", fc.louvre(60, 220, (142, 152, 162)))
-    A.put("vetrina_i", lr.boutique(230, 345, rng, (72, 80, 92)))
-    A.put("vetrina_n", lr.boutique(230, 345, rng, (40, 40, 42)))
     A.put("porta_i", fc.panel_door(170, 330, (74, 56, 42)))
     A.put("portone", fc.panel_door(170, 330, (40, 30, 24)))
     A.put("ferro", fc.ironwork())
@@ -403,8 +415,8 @@ def pictures(A, rng):
     for y in range(170):
         c = 1.0 - y / 170
         d.line([(0, y), (360, y)], fill=(int(54 + 60 * c), int(48 + 54 * c), int(42 + 44 * c)))
-    im.paste(lr.boutique(150, 230, rng, (60, 54, 48)), (18, 170))
-    im.paste(lr.boutique(150, 230, rng, (60, 54, 48)), (192, 170))
+    im.paste(lv.shop("libri", 150, 230, own, (60, 54, 48)), (18, 170))
+    im.paste(lv.shop("fiori", 150, 230, own, (60, 54, 48)), (192, 170))
     d.rectangle([0, 400, 360, 420], fill=(110, 104, 96))
     A.put("sottoportico", im)
     A.put("f_tapparella", fc.louvre(120, 210, (44, 96, 76)))

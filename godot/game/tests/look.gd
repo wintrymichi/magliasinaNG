@@ -2,7 +2,7 @@ extends Node
 ## Several pictures of one place in one run, to judge light and quality.
 ##   xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=magliaso --out=/tmp/shots \
 ##       --size=1280x720 --list="day;hour=20.8;hour=23;cam=100,280,-50,180,-5,60"
-## Each picture: name or hour=20.5 or option=index of Graphics, joined by "/" ; cam as in shots.gd, ball=x,y,z a mirror ball,
+## Each picture: name or hour=20.5 or option=index of Graphics, or a property of the daylight as env:glow_intensity=1, joined by "/" ; cam as in shots.gd, ball=x,y,z a mirror ball, cards=x,y,z grey cards in the sun and in the shade,
 ## debug=N a Viewport.DebugDraw view, debug=rt the traced occlusion alone, shift=x,y moves the origin. `car` goes back to the car's camera.
 
 
@@ -25,11 +25,19 @@ func _run() -> void:
 	g.testing = true
 	add_child(g)
 	await g.ready_to_drive
+	RenderingServer.render_loop_enabled = false      # nothing is drawn while things only load or need time
+	if Game.option("place") != "":
+		# tile x, tile y, x, y, z, yaw in degrees: the car stands there, and cam= counts from that tile
+		var at := Game.option("place").split_floats(",")
+		await g.jump_to({"name": "place", "tile": Vector2i(int(at[0]), int(at[1])), "p": Vector3(at[2], at[3], at[4]), "yaw": deg_to_rad(at[5])})
+		print("   placed at %d s" % (Time.get_ticks_msec() / 1000))
 	g.daylight.env.background_mode = Environment.BG_COLOR      # the software renderer needs seconds for the sky
 	get_viewport().disable_3d = true          # the loading screen has switched it on again
 	await g.world.load_now(float(Game.option("reach", "1500")))
+	print("   loaded at %d s" % (Time.get_ticks_msec() / 1000))
 	for i in 60:
 		await get_tree().physics_frame
+	RenderingServer.render_loop_enabled = true
 	g.hud.visible = false
 	get_viewport().disable_3d = false
 	g.daylight.env.background_mode = Environment.BG_SKY
@@ -76,6 +84,14 @@ func _run() -> void:
 				mi.mesh.material.roughness = 0.0
 				mi.position = WorldOrigin.to_scene(g._safe.tile, Vector3(b[0], b[1], b[2]))
 				add_child(mi)
+			elif part.begins_with("cards="):
+				# grey cards of 0.05, 0.12, 0.25 and 0.5 (linear), 0.5 m wide, lying at x,y,z; behind them the same in the shadow of a board
+				var c := part.substr(6).split_floats(",")
+				for row in 2:
+					for i in 4:
+						_plate(g, Vector3(c[0] + 0.6 * i, c[1], c[2] - 1.6 * row), Vector3(0.5, 0.02, 0.5), [0.05, 0.12, 0.25, 0.5][i])
+				_plate(g, Vector3(c[0] + 0.9 - 1.1 * g.daylight.sun.basis.z.x / g.daylight.sun.basis.z.y * -1.0, c[1] + 1.1,
+						c[2] - 1.6 + 1.1 * g.daylight.sun.basis.z.z / g.daylight.sun.basis.z.y), Vector3(2.6, 0.02, 0.8), 0.12)
 			elif part.begins_with("cam="):
 				var v := part.substr(4).split_floats(",")
 				cam.fov = v[5] if v.size() > 5 else 60.0
@@ -87,16 +103,16 @@ func _run() -> void:
 				if Graphics.OPTIONS.has(k):
 					Graphics.set_option(k, int(part.get_slice("=", 1)), false)
 				else:
-					g.daylight.set(k, str_to_var(part.get_slice("=", 1)))
+					g.daylight.set_indexed(k, str_to_var(part.get_slice("=", 1)))
 			else:
 				name = "%s_%s" % [Game.option("tag", "look"), part]
 		g.hud.visible = false
 		# a drawn frame takes seconds without a graphics card: what only needs time gets it without the map
 		if not at_once:
-			get_viewport().disable_3d = true
+			RenderingServer.render_loop_enabled = false
 			for f in 40:
 				await get_tree().process_frame
-			get_viewport().disable_3d = false
+			RenderingServer.render_loop_enabled = true
 		for f in 1 if at_once else int(Game.option("frames", "4")):
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
@@ -105,6 +121,19 @@ func _run() -> void:
 			print(name, "  rays: ", g.ray_tracing.stats)
 		print(name, " ", item, "  draws %d" % Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	get_tree().quit()
+
+
+func _plate(g: Game, at: Vector3, size: Vector3, grey: float) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = BoxMesh.new()
+	mi.mesh.size = size
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(grey, grey, grey).linear_to_srgb()
+	m.roughness = 1.0
+	m.metallic_specular = 0.2
+	mi.mesh.material = m
+	mi.position = WorldOrigin.to_scene(g._safe.tile, at)
+	add_child(mi)
 
 
 var _t := 0

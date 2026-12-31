@@ -95,6 +95,7 @@
   "/levels/ticino/art/shapes/aeroporto/t_aeroporto_atlas*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/aeroporto.py"},
   "/levels/ticino/art/shapes/aeroporto/t_aeroporto_lamiera*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/aeroporto.py"},
   "/levels/ticino/art/shapes/aeroporto/t_aeroporto_leaf*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/aeroporto.py"},
+  "/levels/ticino/art/shapes/aeroporto/t_aeroporto_pv*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/aeroporto.py"},
   "/levels/ticino/art/shapes/aeroporto/t_aeroporto_piega*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/aeroporto.py"},
   "/levels/ticino/art/shapes/aeroporto/t_aeroporto_white*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/aeroporto.py"},
   "/levels/ticino/art/shapes/aeroporto_pista/t_aeroporto_bianco*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/aeroporto_pista.py"},

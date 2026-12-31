@@ -70,9 +70,8 @@ def _must_exist(var, path, what="folder"):
 # on Windows BEAMNG_USER defaults to the game's user folder).
 ROOT = _path("MAGLIASO_ROOT")                                         # heavy data / cache (created if missing)
 _must_exist("MAGLIASO_ROOT", os.path.dirname(os.path.normpath(ROOT)), "parent folder of")
-DATASET = _path("MAGLIASO_DATASET", REPO)                             # local panorama images (panorami/, viste/)
+DATASET = _path("MAGLIASO_DATASET", REPO)                             # the checkout (old: the folder of local images)
 _must_exist("MAGLIASO_DATASET", DATASET)
-ROUTE_JSON = os.path.join(PROJECT, "dati", "cantonale_route.json")   # positions and angles of the 366 route panoramas
 DATA = os.path.join(ROOT, "data")
 WORK = os.path.join(ROOT, "work")
 # Ticino a blocchi (beamng/ticino/zones.py): MAGLIASO_ZONE names a zone file that moves the playable area, the terrain
@@ -90,21 +89,18 @@ LEVEL_NAME = ZONE["level"] if ZONE else "magliaso_pura"
 _USER_DEFAULT = (os.path.join(os.environ["LOCALAPPDATA"], "BeamNG", "BeamNG.drive", "current")
                  if os.name == "nt" and os.environ.get("LOCALAPPDATA") else os.path.join(ROOT, "beamng_user"))
 BEAMNG_USER = _path("MAGLIASO_BEAMNG_USER", _USER_DEFAULT)
-# BeamNG.drive install; it may be missing (the workflows set /nonexistent): then the copies of vanilla files in
-# REFERENCE_ZIP stand in for it (textures, forest materials; see vanilla.py). Empty = not installed.
+# BeamNG.drive install; it may be missing (the workflows set /nonexistent): then the material definitions of its
+# trees come from dati (vanilla.py). Empty = not installed.
 BEAMNG_GAME = os.environ.get("MAGLIASO_BEAMNG_GAME") or ""
-# the released level (zip) whose copies of vanilla files stand in for the game install when
-# BEAMNG_GAME does not exist (textures, forest materials; see vanilla.py)
-REFERENCE_ZIP = _path("MAGLIASO_REFERENCE_ZIP", os.path.join(ROOT, "dist", "magliaso_pura_v1.1.zip"))
 # MAGLIASO_LEVEL_DIR builds the level somewhere else (e.g. the public variant next to the
 # personal one installed in the game)
 LEVEL_DIR = _path("MAGLIASO_LEVEL_DIR", os.path.join(BEAMNG_USER, "levels", LEVEL_NAME))
 
-# map origin (LV95) = centre of the panorama route, rounded to the metre
+# map origin (LV95) = centre of the road Magliaso - Pura, rounded to the metre
 E0, N0 = 2710830.0, 1094360.0
 K = 1.0001374973449562          # LV95 scale factor at the origin (pyproj get_factors)
 # playable area (v2.0, Malcantone): the boundary drawn by the user (WGS84 lat, lon), widened by
-# AREA_MARGIN m and joined with the panorama route (ROUTE_MARGIN m around it) and with the
+# AREA_MARGIN m and joined with the road Magliaso - Pura (ROUTE_MARGIN m around it) and with the
 # cantonal road Magliaso - Agno - Bioggio - Manno - Gravesano (dati/cantonale_gravesano.json,
 # strade_extra.py: EXTRA_ROAD_MARGIN m around it and the strip between it and the side P1-P2 of the
 # boundary); v2.2: with a corridor of EXTRA_CORRIDOR m around the roads of dati/strade_extra_v22.json (the
@@ -155,14 +151,6 @@ def wgs_to_local(lat, lon):
 for _d in (DATA, WORK):
     os.makedirs(_d, exist_ok=True)
 _must_exist("MAGLIASO_BEAMNG_USER", os.path.dirname(os.path.normpath(BEAMNG_USER)), "parent folder of")
-
-
-# No imagery taken from the street panoramas goes into the level (facade/wall photo textures,
-# sign plates): the photos are a reference only, what they show is redrawn (bld_textures.py,
-# props_osm.py) and only numbers measured in them (facade tone, shutter colour, wall material,
-# guard rails) are used. v2.2: this is the default; MAGLIASO_NO_PHOTO_TEXTURES=0 brings back the
-# photo textures of the local v1.x builds, for private study only.
-NO_PHOTO = os.environ.get("MAGLIASO_NO_PHOTO_TEXTURES", "1") != "0"
 
 
 # GEOS's constrained Delaunay gives up on some degenerate survey polygons ("Unable to find a convex corner", a wall of
@@ -237,8 +225,7 @@ except ImportError:
 if __name__ == "__main__":
     # python config.py: the paths in use, where each one comes from and whether it exists
     for var, value in (("MAGLIASO_ROOT", ROOT), ("MAGLIASO_DATASET", DATASET), ("MAGLIASO_BEAMNG_USER", BEAMNG_USER),
-                       ("MAGLIASO_BEAMNG_GAME", BEAMNG_GAME), ("MAGLIASO_REFERENCE_ZIP", REFERENCE_ZIP),
-                       ("MAGLIASO_LEVEL_DIR", LEVEL_DIR)):
+                       ("MAGLIASO_BEAMNG_GAME", BEAMNG_GAME), ("MAGLIASO_LEVEL_DIR", LEVEL_DIR)):
         src_ = ".env" if var in FROM_ENV_FILE else "env" if os.environ.get(var) else "default"
         ok = "ok" if value and os.path.exists(value) else "missing"
         print(f"{var:24s} {ok:7s} {src_:7s} {value}")

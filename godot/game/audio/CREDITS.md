@@ -49,6 +49,18 @@ The library that joins it to Godot is linked with [godot-cpp](https://github.com
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
 
+## The fighter
+
+`jet/jet_whine.ogg`, `jet_roar.ogg` and `jet_burner.ogg` are cut by `make_sounds.py --only jet` out of two recordings of a Saab J 35 Draken by
+**Work With Sounds / Torsten Nilsson**, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (also for commercial use; the author must be named). Changed: shortened,
+evened out, laid over each other, made deeper.
+
+- [WWS SaabJ35DDrakenstartengineandtaxiing](https://commons.wikimedia.org/wiki/File:WWS_SaabJ35DDrakenstartengineandtaxiing.ogg)
+- [WWS SaabJ35DDraken8211passingtwotimes](https://commons.wikimedia.org/wiki/File:WWS_SaabJ35DDraken8211passingtwotimes.ogg)
+
+`jet_blast.ogg`: [explosion-2-s1808](https://bigsoundbank.com/explosion-2-s1808.html) and
+[explosion-far-away-s1023](https://bigsoundbank.com/explosion-far-away-s1023.html), Joseph Sardin, BigSoundBank.com.
+
 ## Everything else
 
 Cut by `make_sounds.py` out of recordings by Joseph Sardin, BigSoundBank.com, free also for commercial use; naming

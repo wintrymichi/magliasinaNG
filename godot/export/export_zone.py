@@ -45,7 +45,9 @@ NEAR_RADIUS = 1             # the types of forestNear, verge grass (forest.lua N
 FAR = {"ground": ("farlod/l0_%s", "far", None, None, "farlod/l%s_%s", "farLod"),
        "trees": ("fartrees/t_%s", "farTrees", "fartrees/l2_%s", "farTrees2", None, None),
        "houses": ("farbld/b_%s", "farBld", "farbld/l2_%s", "farBld2", "farbld/l%s_%s", "farBldL")}
-ENDLESS = ("buildings",)    # groups whose last level never ends by itself (view_dist.NONE)
+# How far the last level of a group is drawn at most; 0: it never ends by itself (view_dist.NONE). Paint and the small parts of
+# the houses are thinner than a pixel long before a tile is out of sight, and what has no end stays on the graphics card.
+LAST_M = {"buildings": 0.0, "roads/markings": 1500.0, "buildings/relief": 1500.0}
 ASSET_MAP = os.path.join(HERE, "..", "..", "shared", "asset_map.json")
 WATER_ITEMS = LEVEL + "main/MissionGroup/level_objects/Water/items.level.json"
 WATER = {"color": [0.13, 0.27, 0.30, 0.85], "roughness": 0.08, "alpha": "blend", "ground": "WATER"}
@@ -174,8 +176,8 @@ def material_names(path):
 
 def convert(job):
     """One shape to .tdm bytes in a worker: (id, bytes or None when nothing of it is drawn, offset)."""
-    mid, path, use, view, endless = job
-    lods, off = shapes.convert(read_shape(path), use.__getitem__, view, endless)
+    mid, path, use, view, last = job
+    lods, off = shapes.convert(read_shape(path), use.__getitem__, view, last)
     if mid.startswith("far."):      # placed by its tile alone, and without textures
         for s in (s for lod in lods for s in lod["surfaces"]):
             s["pos"], s["uv"] = s["pos"] + off, None
@@ -283,7 +285,7 @@ def _run(src, level, name, tiles, out, workers, asset_map, version, commit, asse
 
     # --- the shapes the tiles use, each once
     objs = {t: src.json(LEVEL + "tiles/o_%d_%d.json" % t, []) for t in tiles}
-    view, endless, paths = {}, set(), {}
+    view, last, paths = {}, {}, {}
     for o in (o for t in tiles for o in objs[t]):
         sh = o.get("shapeName", "")
         if o["class"] != "TSStatic":
@@ -297,8 +299,8 @@ def _run(src, level, name, tiles, out, workers, asset_map, version, commit, asse
             raise SystemExit(f"{sh} is in none of the source folders")
         paths[sh] = p
         view[sh] = max(view.get(sh, 0), o.get("v", 0))
-        if o["g"] in ENDLESS:
-            endless.add(sh)
+        if o["g"] in LAST_M:
+            last[sh] = LAST_M[o["g"]]
     # forest types with a shape of the level's own (the squares' things, piazze.py): an entry with "own" in the asset map
     own, items = {}, src.json(LEVEL + "art/forest/managedItemData.json", {})
     for t in sorted({types[int(q[0])] for c in tiles for q in src.json(LEVEL + "tiles/t_%d_%d.trees.json" % c, [])}):
@@ -310,7 +312,7 @@ def _run(src, level, name, tiles, out, workers, asset_map, version, commit, asse
     far_id = {sh: "far.%s.%d.%s" % k for k, sh in far.items()}
     paths.update({sh: src.find(sh) for sh in far.values()})
     view.update(dict.fromkeys(far.values(), 0))
-    endless.update(far.values())
+    last.update(dict.fromkeys(far.values(), 0.0))
 
     def mesh_id(sh):
         return far_id.get(sh) or shape_id(sh)
@@ -323,7 +325,7 @@ def _run(src, level, name, tiles, out, workers, asset_map, version, commit, asse
             if mid in mesh_src:
                 raise SystemExit(f"two shapes are called {mid}")
             with open(p, "rb") as f:
-                mesh_src[mid] = sha(f.read() + dumps([EXPORTER, sorted(use.items()), view[sh], sh in endless]))
+                mesh_src[mid] = sha(f.read() + dumps([EXPORTER, sorted(use.items()), view[sh], last.get(sh)]))
             q = os.path.join(out, "mesh", mid + ".tdm")
             if old.get("mesh_src", {}).get(mid) == mesh_src[mid] and (mid in old["empty"] or os.path.exists(q)):
                 offsets[mid], drawn[mid] = old["offsets"].get(mid, [0, 0, 0]), mid not in old["empty"]
@@ -331,7 +333,7 @@ def _run(src, level, name, tiles, out, workers, asset_map, version, commit, asse
                     w.named.add(f"mesh/{mid}.tdm")
                     meshes[mid] = old["meshes"][mid]
                 continue
-            jobs.append((mid, p, use, view[sh], sh in endless))
+            jobs.append((mid, p, use, view[sh], last.get(sh)))
         for mid, data, off in pool.map(convert, jobs, chunksize=4):
             offsets[mid], drawn[mid] = off, data is not None
             if data is not None:

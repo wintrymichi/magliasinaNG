@@ -17,7 +17,7 @@ Third-party materials remain subject to their respective licences. OpenStreetMap
 - Federal Register of Buildings and Dwellings (Federal Statistical Office).
 - © OpenStreetMap contributors, ODbL 1.0: the extracts in `beamng/dati/osm_*.json.gz` are under the ODbL.
 - Copernicus DEM GLO-30 (© DLR e.V. / Airbus, provided under COPERNICUS by the EU and ESA): distant landscape.
-- Street-level photos from Mapillary (CC BY-SA 4.0), Panoramax and KartaView contributors (under their open licences) and my own photos: visual reference, used to check hedges, fountains and roof heights; only positions and votes derived from them are kept (`beamng/dati/street_*.json`), no image is distributed.
+- Street-level photos from Mapillary (CC BY-SA 4.0), Panoramax and KartaView contributors (under their open licences) and my own photos: visual reference, used to check hedges, fountains and roof heights and to measure house colours, wall materials and guard rails; only positions, colours and votes derived from them are kept (`beamng/dati/street_*.json`), no image is distributed.
 - House surfaces of the Ticino zones (plaster, stone, slabs, tiles, boards): made from CC0 photos of ambientCG (Lennart Demes) and Poly Haven (Dimitrios Savva, Rico Cilliers, Rob Tuytel, Dario Barresi, Michael Jenkins, Amal Kumar); the list is in `godot/CREDITS.md`.
 
 ## Credits

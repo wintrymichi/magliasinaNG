@@ -9,7 +9,7 @@ steps that read the files ask here first when config.ZONE is set. Without a zone
 - hedges():   the clipped hedges along the streets and round the gardens beside them (understory.npz + street_hedges.json
               of the Malcantone): narrow strips of the surface model over the bare ground (dsm05 - dtm05), not a building,
               a wall or a paved surface of the cadastral survey, green on the orthophoto; and OpenStreetMap's hedges;
-- fences():   OpenStreetMap's fences (dati/fences.json, from the panoramas);
+- fences():   OpenStreetMap's fences (every level: fences.py);
 - radars():   OpenStreetMap's speed cameras (dati/radars.json, chosen places of the Malcantone);
 - asphalt():  the age of the asphalt from the 10 cm orthophoto along the zone's AI roads (dati/asphalt_ortho.npz);
 - vine_rows(): the direction of the vineyards' rows from the same photo (dati/vineyard_rows.json);
@@ -48,7 +48,7 @@ def photo_on():
 
 def _zone_box(margin=0.0):
     import area
-    return area.zone_box().buffer(margin, join_style="mitre")
+    return (area.zone_box() if ZONE else area.malcantone()).buffer(margin, join_style="mitre")
 
 
 def _roads():

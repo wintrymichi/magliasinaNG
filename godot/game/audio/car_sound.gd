@@ -13,6 +13,7 @@ const STUFF := {"wood": "wood", "WOOD": "wood", "metal": "metal", "METAL": "meta
 const SILENT := 0.0005
 
 var car: Car
+var away := false                        ## the player flies: the car is not there
 var ground_of := Callable()
 var _engine: CarEngine = null
 var _motor: AudioStreamPlayer            # plays what the simulated engine makes
@@ -214,6 +215,11 @@ func _on_shifted(_gear: int, _down: bool) -> void:
 
 
 func _process(dt: float) -> void:
+	if away:
+		_dead = true
+		for k: String in _loops:
+			_voice(_loops[k], 0.0)
+		return
 	if car.engine != _engine:
 		_fit()
 	_start += dt
@@ -274,6 +280,8 @@ func _play_tyres(_dt: float) -> void:
 
 ## Blows are caught at the pace of the physics, between two pictures there may be several.
 func _physics_process(dt: float) -> void:
+	if away:
+		return
 	for i in 4:
 		var w := car.wheels[i]
 		var jump := (w.load - _loads[i]) / 3300.0

@@ -428,11 +428,7 @@ func _colour_of(h: MeshCut.Holder, k: int) -> Color:
 	var a: Array = h.surfaces[s]
 	if a[Mesh.ARRAY_COLOR] != null:
 		c = a[Mesh.ARRAY_COLOR][a[Mesh.ARRAY_INDEX][(k & 0xffffff) * 3]]
-	var m := h.mats[s] as ShaderMaterial
-	if m:
-		var t: Variant = m.get_shader_parameter("tint")
-		if t is Color:
-			c *= t
+	c *= h.tint(s)
 	c.a = 1.0
 	return c if c.get_luminance() > 0.3 else c.lerp(Color(0.88, 0.84, 0.77), 0.6)
 

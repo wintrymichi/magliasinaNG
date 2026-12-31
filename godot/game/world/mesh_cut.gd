@@ -32,6 +32,8 @@ class Holder:
 	var surfaces: Array[Array] = []      # Mesh arrays; for a body only vertices and indices
 	var mats: Array[Material] = []
 	var kinds := PackedStringArray()     # name of each material
+	var rows := PackedInt32Array()       # its row in the zone's table of materials, -1: a material by itself
+	var many: Array = []                 # the surfaces of many materials of the mesh as it came (build_pack.gd, "parts")
 	var grid := {}                       # Vector2i -> Array of surface << 24 | triangle
 	var ready := false
 	var box := AABB()                    # of a body, in its own axes
@@ -53,16 +55,31 @@ class Holder:
 			return
 		var m: ArrayMesh = node.mesh
 		path = m.resource_path
+		many = m.get_meta("parts", [])
 		for s in m.get_surface_count():
 			var real := m.surface_get_material(s)
 			var over: Material = node.get_surface_override_material(s) if node is MeshInstance3D else null
-			mats.append(over if over else real)
-			kinds.append(real.resource_path.get_file().get_basename() if real else "")
+			var parts_of: PackedInt32Array = many[s] if s < many.size() else PackedInt32Array()
+			if parts_of.is_empty():
+				mats.append(over if over else real)
+				kinds.append(real.resource_path.get_file().get_basename() if real else "")
+				rows.append(-1)
+				continue
+			var names: PackedStringArray = (real as ShaderMaterial).get_shader_parameter("table").get_meta("names")
+			for i in range(0, parts_of.size(), 3):
+				mats.append(over if over else real)
+				kinds.append(names[parts_of[i]])
+				rows.append(parts_of[i])
 
 	## Any thread.
 	func index() -> void:
 		if surfaces.is_empty():
-			surfaces.assign(MeshFile.read(path))
+			var came := MeshFile.read(path)
+			for s in came.size():
+				if s < many.size() and not many[s].is_empty():
+					surfaces.append_array(MeshFile.by_material(came[s], many[s]))
+				else:
+					surfaces.append(came[s])
 		for a in surfaces:
 			if a[Mesh.ARRAY_INDEX] == null:
 				a[Mesh.ARRAY_INDEX] = PackedInt32Array(range(a[Mesh.ARRAY_VERTEX].size()))
@@ -248,8 +265,7 @@ class Holder:
 			a[Mesh.ARRAY_INDEX] = ix
 			if part.surfaces[0][Mesh.ARRAY_INDEX].is_empty():
 				continue
-			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part.surfaces[0])
-			m.surface_set_material(m.get_surface_count() - 1, mats[s])
+			_draw(m, part.surfaces[0], s)
 		return m
 
 	## Shows what is left. Main thread.
@@ -280,9 +296,27 @@ class Holder:
 		for s in surfaces.size():
 			if surfaces[s][Mesh.ARRAY_INDEX].is_empty():
 				continue
-			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surfaces[s])
-			m.surface_set_material(m.get_surface_count() - 1, mats[s])
+			_draw(m, surfaces[s], s)
 		node.mesh = m
+
+	func _draw(m: ArrayMesh, a: Array, s: int) -> void:
+		if s < rows.size() and rows[s] >= 0:
+			a = a.duplicate()
+			var row := PackedInt32Array()
+			row.resize(a[Mesh.ARRAY_VERTEX].size())
+			row.fill(rows[s])
+			a[Mesh.ARRAY_CUSTOM0] = row.to_byte_array()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, MeshFile.flags(a))
+		m.surface_set_material(m.get_surface_count() - 1, mats[s])
+
+	## The colour that surface `s` gives its picture.
+	func tint(s: int) -> Color:
+		var m := mats[s] as ShaderMaterial
+		if m and rows[s] >= 0:
+			var n: PackedFloat32Array = m.get_shader_parameter("table").get_meta("numbers")
+			return Color(n[rows[s] * 20], n[rows[s] * 20 + 1], n[rows[s] * 20 + 2]).linear_to_srgb()
+		var t: Variant = m.get_shader_parameter("tint") if m else null
+		return t if t is Color else Color.WHITE
 
 
 ## [the part inside all planes, [the parts outside]], or [] when nothing is inside. A corner is an array of values.

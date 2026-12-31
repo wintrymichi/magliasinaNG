@@ -198,6 +198,8 @@ def test_a_forest_shape_of_our_own_goes_out_without_its_collision(tmp_path, monk
     lods, off = shapes.convert(export_zone.read_shape(p), lambda m: (m, True))
     assert len(lods) == 3 and not np.any(off) and [bool(x["end_m"]) for x in lods] == [True] * 3
     n = [sum(len(s["index"]) for s in x["surfaces"]) // 3 for x in lods]
+    lods, off = shapes.convert(export_zone.read_shape(p), lambda m: (m, True), 9000, 1500.0)
+    assert lods[-1]["end_m"] == 1500 and shapes.convert(export_zone.read_shape(p), lambda m: (m, True), 9000, 0.0)[0][-1]["end_m"] == 0
     assert n[0] > n[1] > n[2] > 0 and export_zone.material_names(p) == ["mp_piazza_kit"]
     gate = materials.Gate(export_zone.ASSET_MAP)
     assert gate.get("shapes", "prop_piazza_bench_wood")["own"]
@@ -207,3 +209,13 @@ def test_the_border_takes_the_ground_of_the_drafts_that_touch_the_zone():
     m = 1280 * 1.5
     stream = {"origin": [0, 0], "block": 1280, "square": 1.5, "zoneCores": {"a": [0, 0, 4 * m, 4 * m], "b": [4 * m, 0, 8 * m, 4 * m], "c": [8 * m, 0, 12 * m, 4 * m]}}
     assert draft_zone.touching(stream, "a", ["a", "b", "c"]) == ["b"]
+
+
+def test_every_shared_picture_has_one_layer():
+    """layers.json: a place is never given twice, and only pictures that are told by their name are in it."""
+    import layer_list
+    with open(layer_list.OUT) as f:
+        sets = json.load(f)
+    assert tuple(sets) == layer_list.SETS and all(len(v) == len(set(v)) < 1000 for v in sets.values())
+    assert layer_list.stem("textures/t_wall_b__59050728_0c33661c.png") == "t_wall_b__59050728"
+    assert layer_list.stem("textures/asphalt_albedo.jpg") == "asphalt_albedo"

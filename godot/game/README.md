@@ -22,6 +22,7 @@ godot --headless --path godot/game --export-release Windows <folder>/TicinoDrive
 It opens on the menu, over the car at the last place; with `--spawn` it goes straight to driving. Esc: menu with the places,
 the controls (each can be changed; kept in `user://controls.cfg`), picture, volumes and credits. F3: diagnostics. F11: full screen.
 Enter (cross down on a gamepad) starts the hill climb whose start one stands at, or starts it again. V changes the car, T turns ABS, traction and stability control off, F is the drift mode, G the kind of gearbox (automatic, sequential, H lever), E and Q shift,
+in the fighter W and S are the engine, arrows or A and D the stick, Shift the afterburner, G the gear, F smoke, T the assist.
 X is the clutch, 1 to 6, 9 (reverse) and 0 (neutral) are the lever, H is the horn. `--mute=1` and `--rumble=0`: no sound and no vibration (tests on a
 player's PC).
 
@@ -33,7 +34,7 @@ player's PC).
 | `world/black_box.gd` | What the log holds when the game stops for good: settings and driver at the start, place, speed and card memory every 10 s, and a thread of its own that says when no new picture came for 6 s. Every line goes to the disk at once (`flush_stdout_on_print`) |
 | `world/levels.gd` | The fine detail levels of far houses, roads and walls are not on the graphics card; a coarser one stands in until they are back. `tests/levels_test.tscn` drives past and looks for gaps; `--levels=all` keeps everything |
 | `--background=1` | For tests on a PC that somebody uses: the window never takes the mouse or the keyboard |
-| `world/surfaces.gd`, `shaders/detail.gdshaderinc`, `textures/` | Fine relief, roughness, stains, streaks and moss on roads, ground and walls, over what the packs bring: two pictures for the whole map, drawn by the Rust tool in [`../texgen`](../texgen/README.md). A material gets its kind by its name when its zone's ground is loaded. `walk_*.png`: the asphalt of the pavements (from `beamng/pipeline/kerb_textures.py`), given to zones made before the step `stone_kerbs` |
+| `world/surfaces.gd`, `shaders/detail.gdshaderinc`, `textures/` | Fine relief, roughness, stains, streaks and moss on roads, ground and walls, over what the packs bring: two pictures for the whole map, drawn by the Rust tool in [`../texgen`](../texgen/README.md). A material gets its kind by its name when its zone's ground is loaded. `walk_*.png`: the asphalt of the pavements (from `beamng/pipeline/kerb_textures.py`), given to zones made before the step `stone_kerbs`. The roads: `TONES` gives the asphalt and its wear their tone (0.085 linear, dark blue-grey); the paint is chipped (`paint_add`), the edge crumbles on the band `mp_wear_edge` (`edge_add`, its u runs from the edge inward), the verge layers of the ground (`VERGES`) show earth and grit. With the option off only the tone stays |
 | `world/draw_ahead.gd` | One tiny sample of every kind of thing (shader and vertex format) in the first pictures, so that no graphics program is built while driving. `tests/kinds.gd` lists the kinds; a new one of the exporter has to be added to `WORLD` |
 | `ui/settings.gd`, option "driver" | Vulkan or Direct3D 12 from the next start: written to `user://driver.cfg`, which Godot reads before it picks the driver (`project_settings_override`). "Automatico" removes the file. If a driver chosen there does not start, delete that file |
 | `world/world_origin.gd` | Floating origin: positions are a whole tile (384 m) plus a local rest; the scene moves by whole tiles |
@@ -47,6 +48,10 @@ player's PC).
 | `world/zone_index.gd` | The packs: `<zone>.pck` with its `.part1.pck`..., `far.pck`, `textures_<n>.pck`; put them all in `zones` |
 | `shaders/world*` | Everything else: our own shaders, because loading `StandardMaterial3D` on threads can hang |
 | `world/daylight.gd`, `shaders/sky.gdshader` | Sun, moon, sky, clouds and air, all from the hour and the weather; shadows and the engine's effects as the player chose |
+| `world/film.gd` | The camera's part of the picture, each a row of the menu: motion blur (`blur_effect.gd`, `shaders/motion_blur.glsl`: a compute step from depth and the camera's way; the own car stays sharp), exposure that follows the light, focus, film colours with dark corners and grain (`shaders/film.gdshader`, under the panels) |
+| `world/tyre_smoke.gd` | Smoke of sliding tyres, dust on loose ground, spray on a wet road, from the wheels' numbers; `shaders/smoke.gdshader`, `smoke_move.gdshader` |
+| `shaders/surface.gdshaderinc` | The wet road and its puddles (menu row "Strade"), called last in the world's and the terrain's shader. Only the look: the grip does not change |
+| `world/lake_mirror.gd` | The lake as a true mirror (menu row "Lago a specchio", off at first): the scene once more from under the water at half the size, only while a lake is in the picture |
 | `world/graphics.gd` | Autoload Graphics: the player's choices for the picture (`OPTIONS`, `get_option`, `set_option`), kept in `user://graphics.cfg`. The four levels are `PRESETS`; changing a single row makes it "Personalizzata" |
 | `world/ray_tracing.gd`, `shaders/rt_world.glslinc` | Experimental, off at the start: gives houses, roads, ground and trees near the car to the card as a structure for ray queries. Needs Vulkan and a card with ray queries, of any maker |
 | `world/reflection_effect.gd`, `world/occlusion_effect.gd`, `shaders/rt_*.glsl` | What is traced: mirrors on smooth surfaces, and ambient occlusion within 6 m |
@@ -54,6 +59,7 @@ player's PC).
 | `world/night_lights.gd` | Street lamps (a fixed number of real lights near the car, bright points beyond) and headlights |
 | `shaders/water.gdshader` | Lakes and rivers: depth, mirror, waves |
 | `car/` | Ray suspension with six rays a wheel, brush tyres with a relaxation length, small bumps by ground type, engine with turbo lag, clutch, gearbox, stability control, gamepad vibration (`rumble.gd`), and `car_body.gd`, which shows the model. The numbers of the three cars are in `car_spec.gd` |
+| `world/casters.gd` | Which things throw a shadow: nothing that lies on the ground, small things only near the car. `--casters=all`: everything, as before |
 | `world/near_solids.gd` | Collision of trees, lamps, rails and rocks round the car; bins, chairs and the like can be thrown about |
 | `world/destruction.gd`, `breaking.gd`, `rails.gd`, `rubble.gd`, `mesh_cut.gd`, `mesh_file.gd` | What the car breaks, all at run time, nothing in the zone packs. Every step looks a little ahead and breaks a thing before the physics touches it, if the car's energy is enough; what that takes is taken from the car (`Destruction.strike`). Houses: a hole cut into meshes and collision, a room behind it. Trees and poles: `breaking.gd`. Guard rails: a beam that bends, holds and parts (`rails.gd`; layer `Car.RAILS`). At most 110 loose pieces move. Damage is kept for the drive, also when a tile is let go. Signal `broke(what, at, lost)`; switch: "Distruzione" in the driving options |
 | `traffic/traffic.gd` | The traffic of the AI cars. `ticino.net` holds the lanes, junctions, lights, customs and flows of all Ticino in one file (`godot/export/traffic_net.py` makes it from the level's `ai/roads.json` and `ai/signals.json`), so the zone packs know nothing of it. `traffic_sim.gd` steps up to 1,200 cars ten times a second in a thread of its own; one draw for each kind and level of detail, and `shaders/traffic.gdshader` moves them between two steps (`traffic_t`). Amount: "Traffico" in the driving options; it follows the hour, and a race has an empty road |
@@ -75,6 +81,10 @@ player's PC).
 | `ui/loading_screen.gd` | At the start and when a place is chosen, never while driving. The 3D picture is off meanwhile |
 | `ui/credits.gd` | The credits page. Godot's licence and the font's must stay in it: Godot's own boot picture is off |
 | `tools/make_logo.py`, `tools/make_contours.py` | Draw `ui/brand/` (sign, icon; height lines behind the loading screen) |
+| `air/jet.gd` | The fighter: takes the car's place (`Car.wings`), hands, views, start at Lugano-Agno, crash and restart in the air, end of the map |
+| `air/flight.gd` | How it flies: the stick asks for a pull or a bank, never for a rudder angle, so it cannot spin; the assist comes back to level flight, pulls up before the ground and flares by itself. Wheels on three rays |
+| `air/jet_body.gd`, `air/models/`, `air/jet_materials.gd` | The model, made by [`../jet`](../jet/README.md), and what moves on it |
+| `air/jet_hud.gd`, `air/jet_sound.gd`, `air/jet_trail.gd`, `air/jet_blast.gd`, `shaders/jet_*` | Numbers and pilot's lines, sounds, smoke and vapour, the fire of a crash |
 | `race/races.json` | The hill climbs and rally stages, the very ones of BeamNG: made by `python -m shared.races` out of the missions in `beamng/`, never by hand |
 | `race/time_trial.gd` | One race: lights, clock (it counts physics steps), gates, splits, back to the last checkpoint for 5 s, the starts one drives past |
 | `race/race_book.gd` | Which races can be driven with the zones installed, medals, the five best runs of each (`user://races/times.json`) |
@@ -88,6 +98,9 @@ player's PC).
 
 ```
 godot --headless --fixed-fps 120 --path godot/game --script res://tests/flat_test.gd -- --car=0      # a car (0, 1, 2) on a plane
+godot --headless --fixed-fps 120 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno   # the fighter (needs ti_0_0); --only=start, turn, crash, land, car
+godot --headless --max-fps 100 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno --only=fast   # does the map keep up at 900 km/h
+xvfb-run godot --fixed-fps 30 --path godot/game res://tests/jet_look.tscn -- --packages=<f> --spawn=agno --list="runway;air,350,140"   # pictures of it
 godot --headless --fixed-fps 120 --path godot/game --script res://tests/drift_test.gd -- --part=gears  # gearbox, clutch, aids; --part=drift: the drift mode
 xvfb-run godot --fixed-fps 60 --path godot/game res://tests/driving_test.tscn -- --packages=<f>          # the keys of all that in the game
 godot --headless --fixed-fps 120 --path godot/game res://tests/damage_test.tscn                        # blows, no map; with xvfb-run --out=<folder> --stub=1: pictures
@@ -106,6 +119,7 @@ godot --headless --path godot/game res://tests/menu_test.tscn -- --packages=<f> 
 xvfb-run godot --path godot/game res://tests/intro_test.tscn -- --packages=<f> --intro=<v.ogv> --mode=play   # the video at the start; also --mode=skip, and --mode=none --intro=0
 godot --path godot/game --disable-vsync res://tests/bench.tscn -- --packages=<f> --spawn=x --road=<j>  # speed on a recorded road, pictures, flicker (its header)
 xvfb-run godot --path godot/game res://tests/tree_gallery.tscn -- --out=<folder>                       # every tree from several distances
+xvfb-run godot --fixed-fps 30 --path godot/game res://tests/effects.tscn -- --packages=<f> --spawn=magliaso --list="slide,60,1,ASPHALT"   # pictures while driving: blur, smoke, dust, spray
 xvfb-run godot --path godot/game res://tests/graphics_test.tscn -- --packages=<f> --spawn=magliaso     # every graphics setting, picture of the page
 xvfb-run godot --path godot/game res://tests/cars_test.tscn -- --packages=<f> --out=<folder>         # car, colour, gearbox and assists in the menu
 xvfb-run godot --path godot/game res://tests/start_test.tscn -- --packages=<f> --out=<folder>        # start, menu, a place, with pictures

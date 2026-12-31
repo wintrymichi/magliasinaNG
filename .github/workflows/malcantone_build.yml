@@ -1,0 +1,43 @@
+# The complete Malcantone level built from scratch, in the jobs of the zone builds (zone_finish.yml): downloads, stages,
+# every finishing step, package. The zip and the logs go to the DRAFT release malcantone-open-data (not public).
+# It runs when beamng/verifica/malcantone_stamp.txt changes on one of the branches below. "[malcantone finish <run id>]" in the
+# commit message: only the finishing steps, from the step that failed in that run (its artifacts are kept 2 days).
+name: malcantone build
+
+on:
+  push:
+    branches: [claude/project-thread-sv1kxz]
+    paths: [beamng/verifica/malcantone_stamp.txt]
+
+concurrency:
+  group: malcantone-build-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  setup:
+    runs-on: ubuntu-24.04
+    outputs:
+      from_run: ${{ steps.z.outputs.from_run }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - id: z
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          F=$(printf '%s' "$MSG" | grep -oE '\[malcantone finish [0-9]+\]' | grep -oE '[0-9]+' | head -1 || true)
+          echo "from_run=$F" >> "$GITHUB_OUTPUT"
+          T=malcantone-open-data
+          gh release view "$T" >/dev/null 2>&1 || \
+            gh release create "$T" --draft --target "$GITHUB_SHA" --title "Malcantone level from open data (draft, not a release)" \
+              --notes "Test build of branch $GITHUB_REF_NAME. Not a release."
+
+  level:
+    needs: setup
+    uses: ./.github/workflows/zone_finish.yml
+    with: {zone: magliaso_pura, from_run: "${{ needs.setup.outputs.from_run }}"}

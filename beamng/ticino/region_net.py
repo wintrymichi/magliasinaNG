@@ -20,7 +20,7 @@ WELD_R = 1.0             # m: two cut ends of two zones this close (and facing e
 WELD_DZ = 0.5            # m: ... at about the same height (not an overpass)
 WELD_COS = -0.7          # the two ends' outward directions must be about opposite
 ONTO_R, ONTO_DZ = 1.5, 1.0   # m: an unmatched cut end is joined onto the nearest road of another zone this close
-CANTONALE = "strada_cantonale"   # the Malcantone's Street View route (ai_roads.build)
+CANTONALE = "strada_cantonale"   # the Malcantone's Magliaso - Pura (ai_roads.build)
 LINK = 0.05              # m: the graph's link distance (ai_roads.graph_report)
 
 
@@ -118,7 +118,7 @@ def cut_road(o, s):
 
 
 def stale_cantonale(objs, s, grid):
-    """True if the zone carries the Malcantone's Street View route (strada_cantonale and its pieces) beyond its
+    """True if the zone carries the Malcantone's Magliaso - Pura (strada_cantonale and its pieces) beyond its
     own terrain: built before ai_roads.build left it out of such zones. Where the route lies wholly in the zone's
     terrain the zone has no swissTLM3D line along it (the route took their place): it stays there."""
     x0, y0 = s.cfg["ter_x0"], s.cfg["ter_y0"]

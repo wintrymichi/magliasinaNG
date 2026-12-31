@@ -49,10 +49,10 @@ void fragment() {
 	vec3 n = normalize(soft);
 	vec3 t = normalize(across - n * dot(across, n));
 	NORMAL = normalize(n + (t * m.x + cross(n, t) * m.y) * 0.45);
-	AO = mix(0.45, 1.0, COLOR.r) * texture(rt_ao, SCREEN_UV).r;
-	AO_LIGHT_AFFECT = 0.1;
+	AO = mix(0.28, 1.0, COLOR.r) * texture(rt_ao, SCREEN_UV).r;
+	AO_LIGHT_AFFECT = 0.35;
 	ROUGHNESS = 0.62;
-	SPECULAR = 0.22;
+	SPECULAR = 0.10;
 	BACKLIGHT = col * vec3(0.95, 1.0, 0.45) * through * COLOR.r;
 	if (bake == 1) {
 		ALBEDO = vec3(0.0);

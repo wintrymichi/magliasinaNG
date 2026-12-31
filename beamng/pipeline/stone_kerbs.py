@@ -30,14 +30,17 @@ from scipy.spatial import cKDTree
 
 import bng
 import kerb_textures as kt
+import low_kerbs as lk
 from config import LEVEL_NAME
-from level_shapes import LevelShapes, on_faces, write_files
+from level_shapes import LevelShapes, Terrain, mended, on_faces, write_files
+from road_mesh import TriSurface
 
 GROUP = "roads/sidewalks"
 TOP, KERB = "mp_sidewalk", "mp_sidewalk_kerb"               # what sidewalks.py made
 WALK, STONE = "mp_walk_asphalt", "mp_kerb_stone"
 ROADS = ("roads/surfaces", "roads/roundabouts")
 CARRIAGE = ("mp_road_asphalt", "mp_road_asphalt_fresh", "mp_road_sett", "mp_road_cobble")
+PAVED = CARRIAGE + ("mp_hard_asphalt", "mp_yard_asphalt", "mp_hard_sett", "mp_hard_cobble", "mp_path_paved", "mp_path_sett", "mp_path_cobble", "mp_piazza")
 WIDTH = kt.TOP_M + 0.012          # m: the top of the stone with the half of the rounded edge that lies on it
 EDGE = 0.02                       # m of the rounded edge, inwards and downwards
 SQUEEZE = 0.45                    # m from the edge: the vertices of the pavement up to here move inwards
@@ -245,10 +248,107 @@ def collapse(P, F, kind, E, foot_of):
     return np.array(F_, np.int64).reshape(-1, 3)[alive], alive, gone
 
 
-def inset(P, F, E, stone):
-    """Where every vertex goes so that a band WIDTH m wide along the edges E[stone] is free: (n, 2) displacement."""
+WALLED = ("buildings", "buildings/case_auto", "walls")      # groups whose upright faces end a pavement
+AT_WALL = 0.3                     # m from the edge to such a face
+TURN = 15.0                       # degrees: the joints of the pavement's picture lie square to its kerb, to so much
+PATCH = 20.0                      # m2 that lie one way at least
+
+
+def walled(P, E, L):
+    """Which of the edges E have a house front or a wall right behind them, that stands on beside and over the pavement."""
+    hit = np.zeros(len(E), bool)
+    if not len(E):
+        return hit
+    a, b = P[E[:, 0]], P[E[:, 1]]
+    S = np.concatenate([a + f * (b - a) for f in (0.2, 0.5, 0.8)])
+    n = np.maximum(np.ceil(np.linalg.norm((b - a)[:, :2], axis=1)), 1).astype(int)
+    r = np.repeat(np.arange(len(E)), n)
+    f = (np.arange(len(r)) - np.repeat(np.cumsum(n) - n, n) + 0.5) / n[r]
+    near, lo, hi = cKDTree((a[r] + f[:, None] * (b - a)[r])[:, :2]), S.min(0), S.max(0)
+    faces = [np.zeros((0, 4, 2))]
+    for s in L.shapes:
+        if s.group not in WALLED:
+            continue
+        q = L.bounds(s)
+        if q is None or (q[0][:2] > hi[:2] + 1).any() or (q[1][:2] < lo[:2] - 1).any():
+            continue
+        for _, t in L.tris(s):
+            m = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+            t = t[(np.abs(m[:, 2]) < 0.2 * np.linalg.norm(m, axis=1)) & (np.ptp(t[:, :, 2], axis=1) > 0.4)]
+            if not len(t):
+                continue
+            d = np.stack([np.linalg.norm((t[:, i] - t[:, j])[:, :2], axis=1) for i, j in ((0, 1), (1, 2), (2, 0))], 1)
+            k, i = np.arange(len(t)), d.argmax(1)                 # its line on the map
+            p0, p1 = t[k, i, :2], t[k, (i + 1) % 3, :2]
+            far = near.query((p0 + p1) / 2, distance_upper_bound=float(d.max()) / 2 + 1.5)[0]
+            ok = far < d.max(1) / 2 + 1.5
+            faces.append(np.stack([p0[ok], p1[ok], np.c_[t[ok][:, :, 2].min(1), t[ok][:, :, 2].max(1)], np.zeros((int(ok.sum()), 2))], 1))
+    W = np.concatenate(faces)
+    if not len(W):
+        return hit
+    n = np.maximum(np.ceil(np.linalg.norm(W[:, 1] - W[:, 0], axis=1) / 0.2), 1).astype(int) + 1
+    r = np.repeat(np.arange(len(W)), n)
+    f = (np.arange(len(r)) - np.repeat(np.cumsum(n) - n, n)) / (n[r] - 1)
+    d, i = cKDTree(W[r, 0] + f[:, None] * (W[r, 1] - W[r, 0])).query(S[:, :2], k=16, distance_upper_bound=AT_WALL)
+    z = np.r_[W[r, 2], [[np.nan, np.nan]]][np.minimum(i, len(r))]
+    ok = (z[..., 0] < S[:, None, 2] + 0.45) & (z[..., 1] > S[:, None, 2] + 0.45)
+    # the triangles over one place together: the lower half and the upper half of a front
+    return ok.any(1).reshape(3, -1).sum(0) >= 2
+
+
+def turns(P, F, E, stone):
+    """Which way the pavement runs at every face: the direction of the kerb near it, in steps of TURN degrees (radians)."""
+    if not stone.any():
+        return np.zeros(len(F))
+    a, b = P[E[stone, 0], :2], P[E[stone, 1], :2]
+    ln = np.linalg.norm(b - a, axis=1)
+    n = np.maximum(np.ceil(ln), 1).astype(int)
+    r = np.repeat(np.arange(len(a)), n)
+    f = (np.arange(len(r)) - np.repeat(np.cumsum(n) - n, n) + 0.5) / n[r]
+    z = np.exp(4j * np.arctan2(*(b - a)[r].T[::-1]))              # square to the kerb or along it is one
+    d, i = cKDTree(a[r] + f[:, None] * (b - a)[r]).query(P[F].mean(1)[:, :2], k=min(40, len(r)))
+    d, i = d.reshape(len(F), -1), i.reshape(len(F), -1)
+    t = np.angle((z[i] / (1 + d)).sum(1)) / 4
+    # along the kerb and not across: the nearest piece decides
+    t0 = np.arctan2(*(b - a)[r[i[:, 0]]].T[::-1])
+    t += np.round((t0 - t) / (np.pi / 2)) * (np.pi / 2)
+    k = np.round(t / np.radians(TURN)).astype(int) % int(round(180 / TURN))
+    # a patch smaller than PATCH goes with the neighbour it shares the longest border with
+    e = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1)
+    f = np.tile(np.arange(len(F)), 3)
+    o = np.lexsort((e[:, 1], e[:, 0]))
+    e, f = e[o], f[o]
+    two = np.flatnonzero((e[1:] == e[:-1]).all(1))
+    x, y, ln = f[two], f[two + 1], np.linalg.norm((P[e[two, 0]] - P[e[two, 1]])[:, :2], axis=1)
+    A = area2(P, F) / 2
+    for _ in range(12):
+        same = k[x] == k[y]
+        n, lab = connected_components(coo_matrix((np.ones(int(same.sum()), bool), (x[same], y[same])), shape=(len(F),) * 2), directed=False)
+        small = np.bincount(lab, A, n) < PATCH
+        a, b = np.r_[lab[x[~same]], lab[y[~same]]], np.r_[lab[y[~same]], lab[x[~same]]]
+        w = np.tile(ln[~same], 2)
+        size = np.bincount(lab, A, n)
+        go = small[a] & ((size[b] > size[a]) | (size[b] == size[a]) & (b > a))             # never two that change places
+        if not go.any():
+            break
+        pair, i = np.unique(a[go] * n + b[go], return_inverse=True)
+        w = np.bincount(i, w[go])
+        o = np.lexsort((w, pair // n))
+        last = np.r_[pair[o][1:] // n != pair[o][:-1] // n, True]
+        kind = np.zeros(n, int)
+        kind[lab] = k
+        to = kind.copy()
+        to[pair[o][last] // n] = kind[pair[o][last] % n]
+        k = to[lab]
+    return k * np.radians(TURN)
+
+
+def inset(P, F, E, width, plain=None):
+    """Where every vertex goes so that a band along the edges E is free, as wide as `width` says for each: (n, 2) displacement. plain: the edges without
+    stones; where the band along a wall ends among them it keeps its width up to its last corner and runs out on the next edge."""
     n = len(P)
     D = np.zeros((n, 2))
+    stone = width > 0
     if not stone.any():
         return D
     d = P[E[:, 1], :2] - P[E[:, 0], :2]
@@ -261,16 +361,19 @@ def inset(P, F, E, stone):
     i, j = e_in[on], e_out[on]
     ok = (i >= 0) & (j >= 0)
     on, i, j = on[ok], i[ok], j[ok]
-    wi, wj = WIDTH * stone[i], WIDTH * stone[j]
+    wi, wj = width[i], width[j]
     a, b = inw[i], inw[j]
     det = cross2(a, b)
     x = np.stack([wi * b[:, 1] - wj * a[:, 1], a[:, 0] * wj - b[:, 0] * wi], 1) / np.where(np.abs(det) > 0.25, det, 1)[:, None]
     m = a + b
     m /= np.maximum((m * m).sum(1), 0.3)[:, None] / 2
-    along = np.minimum(wi, wj)[:, None] * m                         # nearly straight: both or none
+    w = np.minimum(wi, wj)                                          # nearly straight: both or none
+    if plain is not None:
+        w = np.where(plain[i] & plain[j], np.maximum(wi, wj), w)
+    along = w[:, None] * m
     x = np.where((np.abs(det) > 0.25)[:, None], x, along)
     size = np.linalg.norm(x, axis=1)
-    x *= np.minimum(1, 2.2 * WIDTH / np.maximum(size, 1e-9))[:, None]
+    x *= np.minimum(1, 2.2 * np.maximum(wi, wj) / np.maximum(size, 1e-9))[:, None]
     D[on] = x
     # inside: less the further from the edge
     free = np.ones(n, bool)
@@ -286,7 +389,7 @@ def inset(P, F, E, stone):
     v, e = v[k], r[q[k]]
     h = ((P[v, :2] - P[E[e, 0], :2]) * inw[e]).sum(1)
     k = (h > 0) & (h < SQUEEZE)
-    D[v[k]] = inw[e[k]] * (WIDTH * (1 - h[k] / SQUEEZE))[:, None]
+    D[v[k]] = inw[e[k]] * (width[e[k]] * (1 - h[k] / SQUEEZE))[:, None]
     # no face may turn over or shrink to nothing: its corners move less
     a0 = area2(P, F)
     w = np.ones(n)
@@ -344,7 +447,7 @@ def materials():
                          ground_type="ASPHALT")]
 
 
-def build(tops, kerbs, road):
+def build(tops, kerbs, road, L=None):
     """The new pavements out of the tops (k, 3, 3), the faces of their kerbs and the carriageways: a dict of what draw() needs."""
     lab, P = weld(tops.reshape(-1, 3))
     F = lab.reshape(-1, 3)
@@ -371,7 +474,11 @@ def build(tops, kerbs, road):
     out_kind[E[:, 0]] = stone
     E, face = rim(F, len(P))
     stone = np.array([kinds.get((int(a), int(b)), bool(out_kind[a] == 1)) for a, b in E], bool).reshape(-1)
-    D = inset(P, F, E, stone)
+    wall = np.zeros(len(E), bool)
+    if L is not None:
+        wall[~stone] = walled(P, E[~stone], L)
+    width = np.where(stone, WIDTH, np.where(wall, kt.GUTTER_M, 0.0))
+    D = inset(P, F, E, width, ~stone)
     # the height of the pavement where a vertex goes: on its old faces
     Q = P.copy()
     mv = np.flatnonzero(np.linalg.norm(D, axis=1) > 1e-6)
@@ -380,7 +487,7 @@ def build(tops, kerbs, road):
         f, _, over = on_faces(Q[mv], P[F], -0.15, 0.15)
         k = f >= 0
         Q[mv[k], 2] -= over[k]
-    return dict(P=P, Q=Q, F=F, src=src, E=E, face=face, stone=stone, foot=fv, edges=(before, len(E)), gone=gone)
+    return dict(P=P, Q=Q, F=F, src=src, E=E, face=face, stone=stone, wall=wall, turn=turns(P, F, E, stone), foot=fv, edges=(before, len(E)), gone=gone)
 
 
 def corners(P, E, runs):
@@ -413,11 +520,14 @@ def draw(M, of, near):
     own = of[M["src"]]
     out = {int(k): Soup() for k in np.unique(own)}
     # the pavement
-    uv = np.c_[Q[:, 0], Q[:, 1]] / kt.WALK_M
-    for k, s in out.items():
-        f = F[own == k]
-        v, t = np.unique(f, return_inverse=True)
-        s.add(1, Q[v], N[v], uv[v] - np.floor(uv[v].min(0)), t.reshape(-1, 3))
+    for w in np.unique(M["turn"]):
+        c, z = np.cos(w), np.sin(w)
+        uv = np.c_[Q[:, 1] * c - Q[:, 0] * z, Q[:, 0] * c + Q[:, 1] * z] / kt.WALK_M          # v along the kerb
+        for k, s in out.items():
+            f = F[(own == k) & (M["turn"] == w)]
+            if len(f):
+                v, t = np.unique(f, return_inverse=True)
+                s.add(1, Q[v], N[v], uv[v] - np.floor(uv[v].min(0)), t.reshape(-1, 3))
     # the edges
     has = np.isfinite(M["foot"][E]).all(1)
     e_own = own[M["face"]]
@@ -460,8 +570,14 @@ def draw(M, of, near):
         else:
             la, lb, t1, low = a, b, kt.TOP_M + kt.EDGE_M, 1.0
             tilt = lambda m, s: m
-            parts = []
-        deep = lambda h: np.minimum(t1 + h, span - 0.005)
+            # along a wall the strip with the dirt of the corner
+            qa, qb = Q[e[:, 0]], Q[e[:, 1]]
+            wa, wb = (np.minimum(np.linalg.norm((q - p)[:, :2], axis=1), kt.GUTTER_M) for q, p in ((qa, a), (qb, b)))
+            end = kt.GUTTER_AT + kt.GUTTER_M
+            strip = np.stack([a, b, qb, qa], 1), np.stack([N[e[:, 0]], N[e[:, 1]], N[e[:, 1]], N[e[:, 0]]], 1), \
+                np.stack([U(u, np.full(len(u), end)), U(u + ln, np.full(len(u), end)), U(u + ln, end - wb), U(u, end - wa)], 1)
+            parts = [(strip, (wa > 0.004) | (wb > 0.004))]
+        deep = lambda h: np.minimum(t1 + h, kt.FACE_M - 0.005)
         parts.append(((np.stack([np.c_[a[:, :2], foot[:, 0]], np.c_[b[:, :2], foot[:, 1]], lb, la], 1),
                        np.stack([nz[0], nz[1], tilt(nz[1], low), tilt(nz[0], low)], 1),
                        np.stack([U(u, deep(ha)), U(u + ln, deep(hb)), U(u + ln, np.full(len(u), t1)), U(u, np.full(len(u), t1))], 1)), face))
@@ -470,6 +586,80 @@ def draw(M, of, near):
                 m = ok & (e_own[sel] == k)
                 s.quads(0, p[m], n[m], t[m])
     return out
+
+
+def wall_tops(L):
+    return np.concatenate([np.zeros((0, 3, 3))] + [t for s in L.shapes if s.group.startswith("walls") and s.file.endswith(".cdae")
+                                                   for _, t in L.tris(s, lambda m: m.startswith("mp_wall") and m.endswith("_top"))])
+
+
+def floors(L, groups, names):
+    """The faces of these materials that look up."""
+    out = [np.zeros((0, 3, 3))]
+    for s in L.shapes:
+        if s.group in groups:
+            for _, t in L.tris(s, lambda m: m.startswith(names)):
+                n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+                out.append(t[n[:, 2] > 0.5 * np.linalg.norm(n, axis=1)])
+    return np.concatenate(out)
+
+
+def low_walls(zi, L, walks):
+    """The low walls of the survey as kerbs, the gaps between pavements and walls (low_kerbs.py): (files of the walls without them, their pieces, strips
+    of pavement, figures)."""
+    walls = [s for s in L.shapes if s.group.startswith("walls") and s.file.endswith(".cdae")]
+    none = np.zeros((0, 3, 3))
+    tops = wall_tops(L)
+    if not len(tops):
+        return {}, [], none, {}
+    paving = floors(L, ROADS, PAVED)
+    of, n, rep = lk.find(tops, np.concatenate([paving, walks]))
+    rep = {"low": n, **rep}
+    strips = lk.fill(walks, tops[of < 0], np.concatenate([paving, tops[of >= 0]]), Terrain(zi, f"levels/{LEVEL_NAME}"))
+    rep["strips_m2"] = round(float(lk.flat_area(strips).sum()))
+    if not n:
+        return {}, [], strips, rep
+    mine = tops[of >= 0]
+    lo, hi = mine.reshape(-1, 3).min(0)[:2] - 1, mine.reshape(-1, 3).max(0)[:2] + 1
+    tree = cKDTree(mine.reshape(-1, 3)[:, :2])
+    corners_, out, gone, low = [], {}, 0, lk.corners_of(tops, of)
+    for s in walls:
+        b = L.bounds(s)
+        if b is None or (b[0][:2] > hi).any() or (b[1][:2] < lo).any():
+            continue
+        if not np.isfinite(tree.query(np.array([(b[0][:2] + b[1][:2]) / 2]), distance_upper_bound=float(np.hypot(*(b[1] - b[0])[:2])) / 2 + 1)[0]).any():
+            continue
+
+        def change(W, T, mats, finest, N, U):
+            nonlocal gone
+            t = W[T]
+            drop = lk.faces_of(W, T, low)                          # a coarser level has some of the same corners
+            if finest:
+                gone += int(drop.sum())
+                corners_.append(t[drop].reshape(-1, 3))
+            return (np.zeros(len(W)), None, ~drop, None) if drop.any() else None
+        data = mended(zi, s, change)
+        if data is not None:
+            out[s.file] = data
+    c = np.concatenate([np.zeros((0, 3))] + corners_)
+    if not len(c):
+        c = mine.reshape(-1, 3) - [0, 0, 0.4]
+    pieces = [w for w in lk.kerbs(tops, of, n, (cKDTree(c[:, :2]), c[:, 2]), TriSurface(np.concatenate([paving, walks]))) if w]
+    rep["triangles"] = [gone, sum(len(p[4]) for w in pieces for p in w)]
+    return out, pieces, strips, rep
+
+
+def faults(root):
+    """For fault_count: low walls still built of rough stone, and the faces of kerbs without their granite."""
+    zi = bng.LevelFiles(root)
+    L = LevelShapes(zi, f"levels/{LEVEL_NAME}")
+    tops, n = wall_tops(L), 0
+    if len(tops):
+        of = lk.find(tops, floors(L, ROADS + (GROUP,), PAVED + (TOP, WALK)))[0]
+        # (needles that stay where two walls met are none)
+        n = int((np.bincount(of[of >= 0], lk.flat_area(tops[of >= 0])) > 0.5).sum())
+    grey = sum(len(t) for s in L.shapes if s.group == GROUP for _, t in L.tris(s, lambda m: m == KERB))
+    return {"rough_low_walls": n, "grey_kerb_faces": grey}
 
 
 def stone_kerbs_step(root, report=None):
@@ -524,8 +714,18 @@ def stone_kerbs_step(root, report=None):
             t = t[n[:, 2] > 0.5 * np.linalg.norm(n, axis=1)]
             r = np.linalg.norm(np.ptp(t[:, :, :2], axis=1), axis=1).max(initial=0) + 3
             road.append(t[np.isfinite(tree.query(t.mean(1)[:, :2], distance_upper_bound=min(r, 12.0))[0])])
-    M = build(tops, kerbs, np.concatenate(road))
+    out_walls, low, strips, low_rep = low_walls(zi, L, tops)
+    if len(strips):
+        to = cKDTree(tops.mean(1)[:, :2]).query(strips.mean(1)[:, :2])[1]
+        tops, of = np.concatenate([tops, strips]), np.concatenate([of, of[to]])
+    M = build(tops, kerbs, np.concatenate(road), L)
     fine, plain_ = draw(M, of, True), draw(M, of, False)
+    mid = np.array([tops[of == i].reshape(-1, 3).mean(0)[:2] if i in fine else [1e9, 1e9] for i in range(len(shapes))])
+    for wall in low:                                              # they go with the pavements next to them
+        c = wall[0][1][0, :2]
+        i = int(np.argmin(np.hypot(*(mid - c).T)))
+        for piece in wall:
+            fine[i].add(*piece), plain_[i].add(*piece)
     out, now, far = {}, 0, 0
     mats = [STONE, WALK]
     for i, s in enumerate(shapes):
@@ -543,12 +743,13 @@ def stone_kerbs_step(root, report=None):
     defs = json.loads(zi.read(mf))
     defs.update({m["name"]: m for m in materials()})
     out[mf] = json.dumps(defs, indent=1).encode("utf-8")
+    out.update(out_walls)
     write_files(zi, out)
     E, st = M["E"], M["stone"]
     ln = np.linalg.norm(M["P"][E[:, 1], :2] - M["P"][E[:, 0], :2], axis=1)
     w = np.linalg.norm((M["Q"] - M["P"])[E[st, 0], :2], axis=1)
     rep = {"shapes": len(shapes), "stone_m": round(float(ln[st].sum())), "plain_m": round(float(ln[~st].sum())),
-           "narrow_m": round(float(ln[st][w < 0.6 * WIDTH].sum())), "edges": M["edges"], "triangles": {"before": was, "near": now, "far": far},
+           "wall_m": round(float(ln[M["wall"]].sum())), "narrow_m": round(float(ln[st][w < 0.6 * WIDTH].sum())), "edges": M["edges"], "triangles": {"before": was, "near": now, "far": far}, "low_walls": low_rep,
            "seconds": round(time.time() - t0)}
     print("stone_kerbs:", json.dumps(rep), flush=True)
     if report:

@@ -13,11 +13,17 @@ start with; the fit finds it.
 """
 import math
 import numpy as np
-from config import wgs_to_local
-import camera as cam_mod
+from config import wgs_to_local, wgs_to_lv95
 import street_camera as sc
 
 MOUNT = 2.0
+
+
+def grid_convergence(lat, lon):
+    """Angle (deg) to add to a true bearing to get the LV95 grid bearing."""
+    e1, n1 = wgs_to_lv95(lat, lon)
+    e2, n2 = wgs_to_lv95(lat + 1e-4, lon)
+    return math.degrees(math.atan2(e2 - e1, n2 - n1))
 
 
 def camera_of(p, W, H, ground):
@@ -25,7 +31,7 @@ def camera_of(p, W, H, ground):
     x, y = wgs_to_local(p["lat"], p["lon"])
     z = float(ground(np.array([x]), np.array([y]))[0]) + MOUNT
     pos = np.array([x, y, z])
-    conv = cam_mod.grid_convergence(p["lat"], p["lon"])
+    conv = grid_convergence(p["lat"], p["lon"])
     kind = (p.get("camera") or "").lower()
     pano = bool(p.get("pano")) or kind in ("spherical", "equirectangular")
     if p["src"] == "mapillary":

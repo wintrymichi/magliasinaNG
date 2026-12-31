@@ -498,7 +498,7 @@ def caps_down(zi, L, ter, H0, H1, caps, near):
 
 
 def forest_changes(zi, lv, ter, H0, H1):
-    """{name: bytes} of the forest files whose plants stand on lowered ground, lowered with it, and their number. The place of the ground is
+    """{name: bytes} of the forest files whose plants stand on ground that went down or up, moved with it, and their number. The place of the ground is
     the level's own (wall_teeth.forest_changes takes the configuration's: in ti_1_m1 it moved 4 plants of 100,000)."""
     out, moved = {}, 0
     for name in zi.namelist():
@@ -513,7 +513,7 @@ def forest_changes(zi, lv, ter, H0, H1):
         i = np.flatnonzero((q > 0).all(1) & (q < ter.n - 1.01).all(1))
         c = corners(q[i, 0], q[i, 1])[:1]
         g0, g1 = (sum((H[r, k] * w).sum(1) for r, k, w in c) for H in (H0, H1))
-        m = (g1 < g0 - 0.02) & (np.abs(p[i, 2] - g0) < ON_GROUND)
+        m = (np.abs(g1 - g0) > 0.02) & (np.abs(p[i, 2] - g0) < ON_GROUND)
         if not m.any():
             continue
         for k, dz in zip(i[m], (g1 - g0)[m]):

@@ -12,7 +12,7 @@ global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disab
 const float TREE_FULL = 28.0;
 const float FADE_FROM = 112.0;
 const float FADE_TO = 140.0;
-const float LEAF_LIFT = 1.2;           // the photographs of single leaves are darker than a crown in the light
+const float LEAF_LIFT = 1.05;          // the photographs of single leaves are darker than a crown in the light
 
 varying float fade;
 varying float seed;
@@ -36,5 +36,5 @@ float grain(vec2 p) {
 // brighter, darker, yellower trees; the same formula for the flat picture
 vec3 tree_tint(float s) {
 	float a = fract(s * 7.13), b = fract(s * 31.7);
-	return mix(0.80, 1.18, a) * mix(vec3(0.93, 1.0, 0.95), vec3(1.14, 1.0, 0.88), b);
+	return mix(0.64, 1.16, a) * mix(vec3(0.84, 0.97, 0.94), vec3(1.18, 1.0, 0.78), b);
 }
