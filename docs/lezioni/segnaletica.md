@@ -307,3 +307,8 @@ michi's pictures of Lugano: a lane line that runs on past the stop line, a turn 
   side one stays, a dash without another in its row goes. Counted over all surveyed zones, before and after: past a stop line 169 and 0, on an arrow
   100 and 0, arrows that cannot be 5 and 0, side by side 2,355 and 0, lone dashes 1,226 and 2. `python marking_sense.py` counts them.
 - The large arrow that points at the viewer at Piazza Indipendenza is right: it belongs to the oncoming lane.
+
+## One picture, several places (hand_signs, 2026-12-31)
+
+- `hand_signs` gave the atlas of via_zurigo a new name and only looked in that folder: via_zurigo_sud and via_zurigo_mezzo use the same picture and lost
+  it. Found by `level_check` on the finished Lugano. A picture that changes its name takes along the materials of the whole level.
