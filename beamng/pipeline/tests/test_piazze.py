@@ -19,7 +19,8 @@ SQUARE = box(0, 0, 40, 30)
 
 class Ground:
     """A slope of 4 % with a sharp ridge of 12 cm, as the triangles of the terrain have them: 1.5 m squares from a corner of its own."""
-    x0, y0, sq = -300.1, -300.2, 1.5
+    x0, y0, sq, n = -300.1, -300.2, 1.5, 400
+    lay = np.zeros((400, 400), np.uint8)
 
     def at(self, x, y):
         return 200 + 0.04 * np.asarray(x) + 0.12 * np.clip(1 - np.abs(np.asarray(y) - 14.8) / 1.5, 0, 1)
@@ -32,8 +33,8 @@ class Level:
         self.ai = [(LineString([(5, -20), (5, 60)]), 3.0, 1)]
         self.ai_tree = shapely.STRtree([a[0] for a in self.ai])
 
-    def near(self, b, pad=0.5):
-        return self.extra
+    def near(self, b, pad=0.5, keep=None):
+        return {k: v for k, v in self.extra.items() if keep is None or keep(k)}
 
 
 class Osm:
@@ -157,3 +158,70 @@ def test_a_runway_or_a_wide_path_is_no_square():
     o.near = Osm().near
     assert o.like_a_square(SQUARE)
     assert not o.like_a_square(box(0, 26, 200, 30)) and not o.like_a_square(box(300, 300, 340, 330))
+
+
+def flat(x0, y0, x1, y1, z=200.2):
+    a, b, c, d = (x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)
+    return np.array([[a, b, c], [a, c, d]], float)
+
+
+class Shapes(list):
+    @property
+    def shapes(self):
+        return self
+
+    def tris(self, s):
+        return [("mp_wall_stone_top", s.T)]
+
+
+class Slab:
+    file, group = "a.cdae", "walls"
+
+    def __init__(self, *T):
+        self.T = np.concatenate(T)
+
+
+def test_a_bare_slab_between_roads_is_a_square_a_wall_and_a_court_are_not():
+    """Piazza Castello in Lugano and what is like it; not the top of a wall, a court away from the road, a terrace over it."""
+    lev = Level()
+    lev.ter.at = lambda x, y: np.full(np.shape(x), 200.0)
+    lev.ai = [(LineString([(5, -20), (5, 160)]), 6.0, 1), (LineString([(5, -20), (60, -20)]), 6.0, 1)]
+    lev.head = lambda s: (s.T.min((0, 1)), s.T.max((0, 1)))
+    island, wall, court, terrace = flat(9, -16, 35, 10), flat(9, 20, 9.4, 80), flat(40, 60, 70, 90), flat(9, 100, 35, 126, 203.0)
+    lev.ls = Shapes([Slab(island, wall), Slab(court, terrace)])
+    core = (-50, -50, 200, 200)
+    got = pz.yards(lev, core, shapely.Polygon())
+    assert len(got) == 1 and got[0][2].area == pytest.approx(676, rel=0.05) and got[0][3]["yard"]
+    lev.extra = {"buildings/citta": [("bld_roof", flat(22, -30, 60, 40, 209.0))]}          # the slab goes on under a house
+    p = pz.yards(lev, core, shapely.Polygon())[0][2]
+    assert p.bounds[2] < 22 and p.area > 280
+    assert pz.yards(lev, core, box(0, -30, 40, 20)) == []                  # a square of OpenStreetMap has it
+
+
+def test_a_yard_with_heaps_stays_as_it_is_a_square_does_not():
+    lev = Level()
+    assert not pz.uneven(square(lev, yard=True))
+    lev.ter = Ground()
+    lev.ter.at = lambda x, y: 200 + 0.8 * np.sin(np.asarray(x) / 2.5)      # the bank of a river
+    assert pz.uneven(square(lev, yard=True)) and not pz.uneven(square(lev))
+
+
+def test_no_paving_over_an_open_ramp():
+    lev = Level()
+    lev.ter = Ground()
+    lev.ter.lay = Ground.lay.copy()
+    i, j = int((10 + 300.2) / 1.5), int((25 + 300.1) / 1.5)
+    lev.ter.lay[i:i + 4, j:j + 4] = 255
+    pl = square(lev)
+    assert not pl.free.intersects(Point(27, 12)) and square().free.contains(Point(27, 12))
+
+
+def test_no_grass_on_a_paving(tmp_path):
+    f = tmp_path / "forest" / "edge_tuft_a.forest4.json"
+    c = tmp_path / "forest" / "edge_clump_r0_1.forest4.json"
+    f.parent.mkdir()
+    row = lambda x, r=(1, 0, 0, 0, 1, 0, 0, 0, 1): json.dumps({"pos": [x, 5, 200], "rotationMatrix": r, "scale": 1, "type": "t"}) + "\n"
+    f.write_text(row(5) + row(12))
+    c.write_text(row(10.8) + row(10.8, (0, 1, 0, -1, 0, 0, 0, 0, 1)))        # along x it reaches the paving, along y not
+    assert pz.weed(str(tmp_path), [box(0, 0, 10, 10)]) == 2
+    assert [json.loads(q)["pos"][0] for q in f.read_text().splitlines()] == [12] and len(c.read_text().splitlines()) == 1

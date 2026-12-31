@@ -118,6 +118,7 @@ class Level:
         self.data = {f: (g, t) for (g, f), t in parts.items()}
         self.shapes = [cl.ls.Shape(f, None, None, None, g, f, None) for f, (g, _) in self.data.items()]
         self.zi = self
+        cl._KEPT.clear()                                         # another level has files of the same names
 
     def tris(self, s):
         return self.data[s.file][1]
@@ -176,3 +177,88 @@ def test_a_terrace_beside_a_wall_is_held_but_not_the_patch_under_a_house():
     L = Level({("buildings", "h.cdae"): [("wall", house)]})
     held = cl.beside(L, cl.Near(L, Ground()), P, np.tile([0.0, 1.0], (40, 1)))[2]
     assert (held[x > 22] == 18).all() and (held[x < 18] == 10).all()
+
+
+def straight(y, z, foot, x0=0, x1=40, thick=0.4):
+    """A wall along x as wall_of gives it."""
+    x = np.arange(x0, x1 + 0.1, 1.0)
+    xy = np.r_[np.c_[x, 0 * x + y], np.c_[x[::-1], 0 * x + y + thick]]
+    n = len(xy)
+    return cl.Wall(xy, np.full(n, float(z)), np.full(n, float(foot)), np.full(n, float(z)), np.zeros(n, int), np.zeros((0, 3, 3)))
+
+
+class Flat:
+    def __init__(self, f=lambda x, y: 0 * x):
+        self.f = f
+
+    def at(self, x, y):
+        return self.f(x, y)
+
+
+def two(front, back, parts, ground=lambda x, y: 0 * x):
+    L = Level({("roads/surfaces", "far.cdae"): [("mp_road_asphalt", sheet(0, 40, -60, -58))], **parts})
+    w = [front, back]
+    return cl.doubles(L, cl.Near(L, Flat(ground)), w), w
+
+
+def test_of_two_walls_side_by_side_the_one_at_the_road_stays():
+    road = {("roads/sidewalks", "p.cdae"): [("mp_sidewalk", sheet(0, 40, -4, 0))]}
+    (n, m, _), (front, back) = two(straight(0.2, 3, 0), straight(1.6, 5, 2.5), road)
+    assert n == 1 and m > 38 and not front.sunk.any() and back.sunk.all()
+    assert back.new.max() < 2.5 and np.allclose(back.level, 3)   # out of sight; the ground behind goes by the one that stays
+    # nearly as high: still the one at the road stays, whichever is higher
+    (n, _, _), (front, back) = two(straight(0.2, 3.3, 0), straight(1.6, 3, 1), road)
+    assert n == 1 and not front.sunk.any() and back.sunk.all()
+
+
+def test_two_walls_stay_with_a_terrace_or_a_path_between_or_ground_to_hold():
+    (n, _, _), _ = two(straight(0, 3, 0), straight(2.6, 5, 2.5), {})
+    assert n == 0                                                # 2.2 m of ground: a terrace
+    path = {("roads/surfaces", "p.cdae"): [("mp_path_gravel", sheet(0, 40, 0.4, 1.6, lambda x: 0 * x + 2.5, 0.4))]}
+    (n, _, _), _ = two(straight(0, 3, 0), straight(1.6, 5, 2.5), path)
+    assert n == 0
+    (n, _, _), _ = two(straight(0, 3, 0), straight(1.6, 5, 2.5), {}, lambda x, y: np.where(y > 1.8, 5.0, 2.5))
+    assert n == 0                                                # it holds level ground at its top
+
+
+def test_a_wall_that_holds_a_road_stays():
+    road = {("roads/surfaces", "r.cdae"): [("mp_road_asphalt", sheet(0, 40, 1.6, 7.6, lambda x: 0 * x + 4.9))]}
+    (n, _, _), _ = two(straight(0, 3, 0), straight(1.1, 5, 2.5), road)
+    assert n == 0
+
+
+def test_no_short_leftover_of_a_double_stays():
+    (n, m, _), (front, back) = two(straight(0, 3, 0, 0, 36), straight(1.4, 5, 2.5), {})
+    assert n == 1 and back.sunk.all() and m == pytest.approx(40, abs=1.5)
+    (n, _, _), _ = two(straight(0, 3, 0, 18, 20), straight(1.4, 5, 2.5), {})
+    assert n == 0
+
+
+def test_a_wall_with_another_one_beside_half_of_it_stays_whole():
+    (n, _, _), (front, back) = two(straight(0, 3, 0, 0, 20), straight(1.4, 5, 2.5), {})
+    assert n == 0 and np.allclose(back.new, 5) and not back.sunk.any()
+
+
+def test_the_choice_between_two_walls_does_not_change_along_them():
+    front, back = straight(0, 3, 0), straight(1.4, 3, 0)
+    for w, f in ((front, 0.0), (back, np.pi)):                   # now the one is a little higher, now the other
+        w.top = w.new = 3 + 0.2 * np.sin(w.xy[:, 0] / 3 + f)
+    (n, _, _), _ = two(front, back, {})
+    assert n == 1 and front.sunk.all() != back.sunk.all() and front.sunk.any() != back.sunk.any()
+
+
+def test_of_three_walls_one_stays():
+    w = [straight(0, 3, 0), straight(0.9, 4, 1), straight(1.8, 5, 2)]
+    L = Level({("roads/surfaces", "far.cdae"): [("mp_road_asphalt", sheet(0, 40, -60, -58))]})
+    assert cl.doubles(L, cl.Near(L, Flat()), w)[0] == 2 and [q.sunk.all() for q in w] == [False, True, True]
+
+
+def test_two_walls_that_touch_get_one_top():
+    front, back = straight(0, 3, 0), straight(0.4, 3.8, 0)
+    (n, _, _), _ = two(front, back, {})
+    assert n == 1 and not front.sunk.any() and not back.sunk.any() and np.allclose(back.new, 3) and np.allclose(front.new, 3)
+
+
+def test_a_wall_under_the_ground_is_not_the_one_that_stays():
+    (n, _, _), (front, back) = two(straight(0.2, 0, -1), straight(1.0, 0.9, -1), {}, lambda x, y: 0 * x + 0.3)
+    assert n == 0 and not front.sunk.any() and not back.sunk.any()

@@ -213,8 +213,11 @@ class Wall:
     """The outlines of the walls of a shape: xy, top, foot, the calm top; ring: the number of the outline of each point; tops: the faces of
     the tops that go down, where they come to lie."""
 
-    def __init__(self, xy, top, foot, new, ring, tops):
+    def __init__(self, xy, top, foot, new, ring, tops, part=None):
         self.xy, self.top, self.foot, self.new, self.ring, self.tops = xy, top, foot, new, ring, tops
+        self.part = ring if part is None else part               # the wall each corner belongs to: one wall can have two outlines
+        # after doubles(): sunk: goes under the ground; level: what the ground, fences and rails go by
+        self.sunk, self.level = np.zeros(len(xy), bool), new
 
 
 def wall_of(L, near, s):
@@ -230,6 +233,8 @@ def wall_of(L, near, s):
     loops = rim_loops(F, len(P))
     if not loops:
         return None
+    part = np.zeros(len(P), np.int64)
+    part[F] = pieces(F, len(P))[:, None]
     side = np.concatenate([t.reshape(-1, 3) for m, t in tri if not m.endswith("_top")] or [np.zeros((0, 3))])
     v = np.concatenate(loops)
     ring = np.repeat(np.arange(len(loops)), [len(r) for r in loops])
@@ -272,11 +277,243 @@ def wall_of(L, near, s):
     z = P[:, 2].copy()
     z[v] = np.minimum(z[v], new)
     F = F[(z < P[:, 2] - 0.02)[F].any(1)]
-    return Wall(Q[:, :2], Q[:, 2], foot, new, ring, np.concatenate([P[F][:, :, :2], z[F][:, :, None]], 2))
+    return Wall(Q[:, :2], Q[:, 2], foot, new, ring, np.concatenate([P[F][:, :, :2], z[F][:, :, None]], 2), part[v])
 
 
 def wall_job(S, s):
     return wall_of(S["L"], S["near"], s)
+
+
+# ---------------------------------------------------------------- several walls side by side
+CLEAR = 1.7            # m of ground between two walls: less, and they are one wall drawn twice; more is a terrace
+THICK = 1.6            # m a wall is thick at most
+ALONG = 0.8            # m along the wall: corners beside each other
+SIDES = 0.9            # m along the middle line that count for one place of a wall
+LEFT = 5.0             # m of a wall, or this share of it, may have no other one beside it, and it still goes
+SHARE = 0.15
+TURNS = 2
+TOUCH = 0.12           # m: walls that touch have no faces between them: neither goes, they get one top
+MORE = 0.3             # m the upper of two walls has to hold over the lower one, to stay
+RUN = 1.5, 1.0         # m: shorter breaks in a double (twice this) are closed, shorter doubles left alone
+
+
+def middles(w):
+    """The middle line of the walls beside each corner: (places, half the thickness, direction along the wall)."""
+    n = len(w.xy)
+    nxt, prv = np.arange(n) + 1, np.arange(n) - 1
+    at = np.r_[0, np.flatnonzero(np.diff(w.ring)) + 1, n]
+    nxt[at[1:] - 1], prv[at[:-1]] = at[:-1], at[1:] - 1
+    d = w.xy[nxt] - w.xy[prv]
+    u = d / np.maximum(np.linalg.norm(d, axis=1), 1e-9)[:, None]
+    out = np.c_[u[:, 1], -u[:, 0]]
+    half = np.full(n, 0.2)
+    # the other side of the same wall: on edges, a corner may have none right across
+    c = np.clip(np.ceil(np.linalg.norm(w.xy[nxt] - w.xy, axis=1) / 0.4), 1, 60).astype(int)
+    i = np.repeat(np.arange(n), c)
+    t = ((np.arange(c.sum()) - np.repeat(np.cumsum(c) - c, c)) / c[i])[:, None]
+    X = w.xy[i] * (1 - t) + w.xy[nxt[i]] * t
+    e = w.xy[nxt] - w.xy
+    en = (np.c_[e[:, 1], -e[:, 0]] / np.maximum(np.linalg.norm(e, axis=1), 1e-9)[:, None])[i]
+    k, j = cKDTree(X).query(w.xy, k=min(24, len(X)), distance_upper_bound=THICK)
+    k, j = np.reshape(k, (n, -1)), np.reshape(j, (n, -1))
+    ok = np.isfinite(k)
+    j = np.where(ok, j, 0)
+    v = X[j] - w.xy[:, None]
+    ok &= (w.part[i[j]] == w.part[:, None]) & (np.einsum("nkj,nj->nk", en[j], out) < -0.7)
+    across = -np.einsum("nkj,nj->nk", v, out)
+    ok &= (across > 0.05) & (np.abs(np.einsum("nkj,nj->nk", v, u)) < 0.4)
+    a = np.where(ok, across, np.inf).min(1)
+    half = np.where(np.isfinite(a), a / 2, half)
+    return w.xy - out * half[:, None], half, u
+
+
+def runs(on, s, L):
+    """on along a ring without short breaks and without short pieces"""
+    x = on.astype(float)
+    a, b = window(s, L, min(RUN[0], L / 4))
+    x = slide(slide(x, a, b, np.max), a, b, np.min)
+    a, b = window(s, L, min(RUN[1], L / 4))
+    return slide(slide(x, a, b, np.min), a, b, np.max) > 0.5
+
+
+def double_job(S, i):
+    """The corners of the walls of one shape that have another wall beside them, one row for each: (corner; shape and corner of the other wall; the top
+    the ground goes by if this one goes; should this one go; may it; do they touch)."""
+    L, near, w = S["L"], S["near"], S["w"]
+    lo, hi = w[i].xy.min(0) - 4, w[i].xy.max(0) + 4
+    J = [j for j, (a, b) in enumerate(S["b"]) if (a < hi).all() and (b > lo).all()]
+    cat = [np.concatenate([S["m"][j][k] for j in J]) for k in range(3)]
+    C, half, u = cat
+    own = np.concatenate([np.full(len(w[j].xy), j) for j in J])
+    part = np.concatenate([w[j].part for j in J])
+    z, foot, xy = (np.concatenate([getattr(w[j], k) for j in J]) for k in ("new", "foot", "xy"))
+    gone = np.concatenate([S["gone"][j] for j in J])
+    me = np.flatnonzero(own == i)
+    n = len(me)
+    none = np.zeros((0, 7))
+    first = np.r_[0, np.cumsum([len(w[j].xy) for j in J])]
+    hit = cKDTree(C).query_ball_point(C[me], CLEAR + THICK)
+    p, q = np.repeat(np.arange(n), [len(h) for h in hit]), np.concatenate([np.asarray(h, np.int64) for h in hit])
+    a = me[p]
+    v = C[q] - C[a]
+    side = np.abs(v[:, 0] * u[a][:, 1] - v[:, 1] * u[a][:, 0])
+    gap = side - half[a] - half[q]
+    same = (own[a] == own[q]) & (part[a] == part[q])
+    ok = (np.abs(np.einsum("ij,ij->i", v, u[a])) < ALONG) & (np.abs(np.einsum("ij,ij->i", u[q], u[a])) > 0.85) & (gap < CLEAR) & \
+        ~same & ~gone[a] & ~gone[q]
+    # a wall far under or over the other is not beside it
+    ok &= (z[a] > foot[q] - 0.5) & (z[q] > foot[a] - 0.5)
+    p, a, q, side, gap = p[ok], a[ok], q[ok], side[ok], gap[ok]
+    if not len(p):
+        return none
+    # one partner for each corner and other wall: the nearest along
+    o = np.lexsort((np.linalg.norm(C[q] - C[a], axis=1), part[q], own[q], p))
+    p, a, q, side, gap = p[o], a[o], q[o], side[o], gap[o]
+    k = np.r_[True, (p[1:] != p[:-1]) | (own[q[1:]] != own[q[:-1]]) | (part[q[1:]] != part[q[:-1]])]
+    p, a, q, side, gap = p[k], a[k], q[k], side[k], gap[k]
+    # a path, a stair or a road between the two: they stay
+    R = [np.zeros((0, 3, 3))]
+    for s, kind in near((*lo, *hi)):
+        if kind != "house":
+            T = faces_of(L, s)
+            R.append(up_faces(T[(T[:, :, :2].min(1) < hi).all(1) & (T[:, :, :2].max(1) > lo).all(1)].astype(np.float64)))
+    R = np.concatenate(R)
+    way = np.zeros(len(p), bool)
+    for t in (0.35, 0.5, 0.65):
+        way |= ls.on_faces(np.c_[C[a] * (1 - t) + C[q] * t, np.minimum(z[a], z[q])], R, -1.0, 4.0)[0] >= 0
+    k = ~(way & (gap > 0.5))
+    p, a, q, side, gap = p[k], a[k], q[k], side[k], gap[k]
+    if not len(p):
+        return none
+    # what each of the walls holds, and does it stand at a road
+    need = np.unique(np.r_[a, q])
+    P = np.c_[xy[need], z[need]]
+    paved, _, terrace = beside(L, near, P, np.c_[u[need][:, 1], -u[need][:, 0]])
+    to = np.zeros(len(z), np.int64)
+    to[need] = np.arange(len(need))
+    paved, terrace = paved[to], terrace[to]
+    front = np.isfinite(paved) & (paved < z - MORE)
+    up = (z[a] > z[q] + 0.02) | (np.abs(z[a] - z[q]) <= 0.02) & (own[a] * 1e6 + part[a] > own[q] * 1e6 + part[q])
+    hi_, lo_ = np.where(up, a, q), np.where(up, q, a)
+    dz = z[hi_] - z[lo_]
+    by_road, by_ground = paved[hi_] > z[lo_] + MORE, terrace[hi_] > z[lo_] + MORE
+    # nearly as high: the one at the road stays
+    turn = (dz < 0.5) & front[hi_] & ~front[lo_] & ~by_road
+    holds = by_road | by_ground
+    want = np.where(up, ~holds & ~turn & (front[lo_] | ~front[hi_]), turn)
+    may = np.where(up, ~holds, dz < 0.5)
+    return np.c_[p, own[q], q - first[np.searchsorted(np.asarray(J), own[q])], np.minimum(z[q], z[a]), want, may, gap < TOUCH]
+
+
+def chosen(w, rows, along):
+    """Which corners go, and the top the ground goes by there. For two walls beside each other it is decided once for all their length, the longest
+    first; a wall that stays for one is not taken away for another."""
+    at = np.r_[0, np.cumsum([len(q.xy) for q in w])]
+    n = at[-1]
+    what, stays, level, touch = np.zeros(n, bool), np.zeros(n, bool), np.concatenate([q.new for q in w]).copy(), np.zeros(n, bool)
+    rows = [np.c_[at[i] + q[:, 0], at[q[:, 1].astype(int)] + q[:, 2], q[:, 3:]] for i, q in enumerate(rows) if len(q)]
+    if not rows:
+        return what, stays, level, touch, at
+    rows = np.concatenate(rows)
+    a, b = rows[:, 0].astype(int), rows[:, 1].astype(int)
+    m = np.max([q.part.max() for q in w]) + 1
+    part = np.concatenate([i * m + q.part for i, q in enumerate(w)]).astype(np.int64)
+    key = part[a] * (len(w) * m) + part[b]
+    o = np.argsort(key, kind="stable")
+    cut = np.flatnonzero(np.r_[True, np.diff(key[o]) != 0, True])
+    side = {}
+    for i, j in zip(cut[:-1], cut[1:]):
+        k = o[i:j]
+        g = along[a[k]] + 1e-6
+        side[part[a[k[0]]], part[b[k[0]]]] = k, g.sum(), np.average(rows[k, 3], weights=g), np.average(rows[k, 4], weights=g)
+    go = []
+    for (x, y), (k, ln, want, may) in side.items():
+        other = side.get((y, x), (None, 0, 0, 0))
+        if ln >= LEFT and may > 0.85 and want > 0.5 and (other[3] <= 0.85 or (want, x) > (other[2], y)):
+            go.append((-ln, x, y, k))
+    for _, _, _, k in sorted(go, key=lambda v: v[:3]):
+        if stays[a[k]].mean() > 0.3:
+            continue
+        k = k[~what[b[k]] & ~stays[a[k]]]
+        what[a[k]], stays[b[k]] = True, True
+        np.minimum.at(level, a[k], rows[k, 2])
+        np.logical_or.at(touch, a[k], rows[k, 5] > 0)
+    return what, stays, level, touch, at
+
+
+def lengths(q):
+    """m of outline that go with each corner"""
+    out = np.zeros(len(q.xy))
+    for r in np.unique(q.ring):
+        k = np.flatnonzero(q.ring == r)
+        d = np.linalg.norm(np.roll(q.xy[k], -1, 0) - q.xy[k], axis=1)
+        out[k] = (d + np.roll(d, 1)) / 2
+    return out
+
+
+def buried(q, ter):
+    """The corners of walls that are under the ground, as an earlier turn leaves them: no such wall is one of two side by side, and above all it is
+    not the one that stays."""
+    out, along = np.zeros(len(q.xy), bool), lengths(q) + 1e-6
+    under = q.top < ter.at(q.xy[:, 0], q.xy[:, 1]) + 0.05
+    for r in np.unique(q.part):
+        k = q.part == r
+        out[k] = np.average(under[k], weights=along[k]) > 0.85 or np.average((q.top - q.foot)[k], weights=along[k]) < 0.25
+    return out
+
+
+def doubles(L, near, w):
+    """Where walls run side by side with no way and no terrace between them one is left. Changes w; the number of outlines that go, m of them, places."""
+    if not w:
+        return 0, 0.0, np.zeros((0, 2))
+    S = {"L": L, "near": near, "w": w, "m": [middles(q) for q in w], "b": [(q.xy.min(0), q.xy.max(0)) for q in w],
+         "gone": [buried(q, near.ter) for q in w]}
+    along = np.concatenate([lengths(q) for q in w])
+    what_, stays_, level_, touch_, at_ = chosen(w, list(tilepool.imap(double_job, list(range(len(w))), S)), along)
+    count, m, at = 0, 0.0, [np.zeros((0, 2))]
+    for i, (q, (C, _, _)) in enumerate(zip(w, S["m"])):
+        what, stays, level, touch = (v[at_[i]:at_[i + 1]] for v in (what_, stays_, level_, touch_))
+        q.level = q.new.copy()
+        new = q.new.copy()
+        for r in np.unique(q.part[what]):
+            k = np.flatnonzero(q.part == r)
+            near_ = cKDTree(C[k]).query_ball_point(C[k], SIDES)  # both sides of the wall and what is next to it
+            along = np.zeros(len(k))
+            rings = []
+            for g in np.unique(q.ring[k]):
+                j = np.flatnonzero(q.ring[k] == g)
+                d = np.linalg.norm(np.roll(q.xy[k[j]], -1, 0) - q.xy[k[j]], axis=1)
+                along[j] = (d + np.roll(d, 1)) / 2
+                rings.append((j, d))
+
+            def even(on, share):
+                x = np.array([np.average(on[h], weights=along[h] + 1e-6) for h in near_]) >= share
+                for j, d in rings:
+                    if d.sum() > 1:
+                        x[j] = runs(x[j], np.r_[0, np.cumsum(d)[:-1]], d.sum())
+                return x
+            on = even(even(what[k], 0.5), 0.5)
+            if not on.any():
+                continue
+            # a wall goes as a whole or not at all: one cut short leaves a torn end
+            total, left = along.sum() / 2, along[~on].sum() / 2
+            if left > max(LEFT, SHARE * total) or left > total / 2 or along[stays[k]].sum() / 2 > SHARE * total:
+                continue
+            on[:] = True
+            src = k[what[k]]                                     # closed breaks: as the nearest one that goes
+            j = src[cKDTree(q.xy[src]).query(q.xy[k[on]])[1]]
+            q.level[k[on]] = np.minimum(level[j], q.new[k[on]])
+            if np.average(touch[k], weights=along + 1e-6) > 0.2:  # the outer side touches nothing
+                new[k[on]] = q.level[k[on]]
+                if (q.top - new)[k].max() < SEEN:                # one top already
+                    continue
+            else:
+                q.sunk[k[on]] = True
+                new[k[on]] = np.minimum(q.foot[k[on]], q.level[k[on]]) - 0.3
+            count, m = count + 1, m + along[on].sum() / 2
+            at.append(q.xy[k[on]])
+        q.new = new
+    return count, m, np.concatenate(at)
 
 
 def waves(w):
@@ -631,6 +868,7 @@ def scrap_shape_job(S, job):
 
 # ---------------------------------------------------------------- fins in the pavements
 FIN = 0.6              # m per m: a pavement is not so steep, unless it is a flight of steps
+FIN_SEEN = 0.2         # m: a steep face that rises less is no fin to look at: it is not counted
 FIN_RINGS = 7          # how far from the steep faces the heights may change (rings of corners)
 
 
@@ -663,7 +901,7 @@ def beside_road(L, P):
 
 def pavement_fins(L):
     """The corners of the pavements that leave their neighbours' height by a jump (the height of another road): (P (n, 3), new height, m2 of
-    fin faces before, after, the middles of those faces). They get the height between the good ones round them."""
+    fin faces before, after, the middles of those of them that are FIN_SEEN high). They get the height between the good ones round them."""
     import stone_kerbs as sk
     T = [t for s in L.shapes if s.group == "roads/sidewalks" for m, t in L.tris(s) if "kerb" not in m]
     none = np.zeros((0, 3)), np.zeros(0), 0.0, 0.0, np.zeros((0, 2))
@@ -681,6 +919,7 @@ def pavement_fins(L):
         return none
     n = len(P)
     mid = P[F[steep]].mean(1)
+    seen = mid[np.ptp(P[F[steep]][:, :, 2], axis=1) > FIN_SEEN, :2]
     near = np.flatnonzero(np.isfinite(cKDTree(mid[:, :2]).query(P[:, :2], distance_upper_bound=12)[0]))
     held = np.zeros(n, bool)
     held[near] = beside_road(L, P[near])
@@ -688,7 +927,7 @@ def pavement_fins(L):
     free[F[steep]] = True
     free &= ~held
     if not free.any():
-        return none
+        return *none[:4], seen
     i, j = np.r_[F[:, 0], F[:, 1], F[:, 2]], np.r_[F[:, 1], F[:, 2], F[:, 0]]
     i, j = np.r_[i, j], np.r_[j, i]
     A = coo_matrix((1 / np.maximum(np.linalg.norm(P[i, :2] - P[j, :2], axis=1), 0.1), (i, j)), shape=(n, n)).tocsr()
@@ -711,7 +950,7 @@ def pavement_fins(L):
         near[F[bad]] = 1
         free |= ((A @ near) > 0) & ~held
     ch = np.abs(Q[:, 2] - P[:, 2]) > 0.02
-    return P[ch], Q[ch, 2], float(a0[steep].sum()), float(a1[bad].sum()), P[F[steep]].mean(1)[:, :2]
+    return P[ch], Q[ch, 2], float(a0[steep].sum()), float(a1[bad].sum()), seen
 
 
 def fin_job(S, s):
@@ -972,7 +1211,12 @@ def lower_of(w):
         r = np.arange(len(i))
         j, ok = j[r, a], ok[r, a]
         t = 1.0 if on else np.clip((W[i, 2] - w.foot[j]) / np.maximum(w.top[j] - w.foot[j], 0.1), 0, 1)
+        if on:
+            out[i] = np.where(ok, (w.level - w.top)[j], 0)
+            return out
         out[i] = np.where(ok, (w.new - w.top)[j] * t, 0)
+        flat = ok & w.sunk[j]
+        out[i[flat]] = np.minimum(w.new[j[flat]] - W[i[flat], 2], 0)
         return out
     return dz
 
@@ -1033,11 +1277,11 @@ def measure_yards(L, only=None):
 
 def ground_of(L, ter, near, S, w, edges, box=None):
     """(the new heights as stored, the points of the fronts the ground climbs)"""
-    k = [q.top - q.new > 0.05 for q in w]
+    k = [q.top - q.level > 0.05 for q in w]
     st = {"ter": ter, "L": L, "near": near, "walls": Tops(L, S, w),
           "xy": np.concatenate([q.xy[i] for q, i in zip(w, k)] or [np.zeros((0, 2))]),
           "top": np.concatenate([q.top[i] for q, i in zip(w, k)] or [np.zeros(0)]),
-          "new": np.concatenate([q.new[i] for q, i in zip(w, k)] or [np.zeros(0)]),
+          "new": np.concatenate([q.level[i] for q, i in zip(w, k)] or [np.zeros(0)]),
           "tops": np.concatenate([q.tops for q in w] or [np.zeros((0, 3, 3))]),
           "a": np.concatenate([a for a, _ in edges] or [np.zeros((0, 3))]), "b": np.concatenate([b for _, b in edges] or [np.zeros((0, 3))])}
     jobs = [(r, c) for r in range(0, ter.n, BLOCK) for c in range(0, ter.n, BLOCK)]
@@ -1056,6 +1300,69 @@ def ground_of(L, ter, near, S, w, edges, box=None):
     return q, np.concatenate(P)
 
 
+def twins(L):
+    """The function that gives a shape and, when it has one, the shape for collisions beside it."""
+    twin = {s.file: s for s in L.others}
+
+    def with_twin(s):
+        c = twin.get(re.sub(r"(\.c?dae)$", r"_col\1", s.file))
+        return [s] if c is None else [s, c]
+    return with_twin
+
+
+def calm_pavements(zi, L, only=None):
+    """The fins of the pavements go; also stone_kerbs calls it, after pavements_step has put pavements down to their road."""
+    only = only or (lambda s: L.bounds(s) is not None)
+    P, new, before, after, at = pavement_fins(L)
+    rep = {"pavement_fins": cluster(at), "fin_m2": round(before, 1), "fin_m2_after": round(after, 1), "files": 0}
+    if len(P):
+        lo, hi = P[:, :2].min(0) - 1, P[:, :2].max(0) + 1
+        with_twin = twins(L)
+        jobs = [c for s in L.shapes if s.group in ("roads/sidewalks", "roads/surfaces") and plain_place(s) and only(s) and
+                (L.bounds(s)[0][:2] < hi).all() and (L.bounds(s)[1][:2] > lo).all() for c in with_twin(s)]
+        done = {n: d for n, d in tilepool.imap(fin_job, jobs, {"L": L, "P": P, "new": new, "tree": cKDTree(P[:, :2])}) if d is not None}
+        ls.write_files(zi, done)
+        rep["files"] = len(done)
+    return rep
+
+
+def calm_walls(zi, lv, L, ter, only, edges, box, said):
+    """One turn over the walls and the ground at them: measured, changed, written."""
+    with_twin = twins(L)
+    out = {}
+    near, S, w = measure_walls(L, ter, only)
+    n = [waves(q) for q in w]
+    rep = {"walls": sum(len(np.unique(q.ring)) for q in w), "wall_waves": sum(a for a, _ in n),
+           "wall_places": cluster(np.concatenate([q.xy[q.top - q.new > SEEN] for q in w] or [np.zeros((0, 2))]))}
+    n, m, at = doubles(L, near, w)
+    rep.update(double_walls=n, double_m=round(m), double_places=cluster(at))
+    said("walls")
+    q, P = ground_of(L, ter, near, S, w, edges, box)
+    rep["fronts_climbed"] = cluster(P)
+    jobs = [(c, i, False) for i, (s, v) in enumerate(zip(S, w)) if (v.top - v.new).max() > 0.01 for c in with_twin(s)]
+    if jobs:
+        alls = Wall(*(np.concatenate([getattr(v, k) for v in w]) for k in ("xy", "top", "foot", "new", "ring")), None)
+        alls.level = np.concatenate([v.level for v in w])
+        jobs += [(s, len(w), True) for s in L.shapes + L.others if s.group in ON_WALLS and plain_place(s) and only(s)]
+        w = w + [alls]
+    for name, data in tilepool.imap(shape_job, jobs, {"L": L, "w": w}):
+        if data is not None:
+            out[name] = data
+    ch = q != ter.q
+    rep["vertices"] = int(ch.sum())
+    if ch.any():
+        d = (ter.q[ch].astype(float) - q[ch]) * ter.maxh / 65535
+        rep["drop_m_min_p50_p90_max"] = [round(float(v), 2) for v in (d.min(), *np.percentile(d, (50, 90)), d.max())]
+        H0, H1 = (ter.z0 + a.astype(np.float64) * (ter.maxh / 65535) for a in (ter.q, q))
+        f, rep["forest_items"] = cg.forest_changes(zi, lv, ter, H0, H1)
+        out.update(f)
+        out[ter.name] = ter.file(q)
+    ls.write_files(zi, out)
+    rep["files"] = len(out)
+    said("ground")
+    return rep
+
+
 def calm_lines_step(root, report=None, level=None, box=None):
     """box (x0, y0, x1, y1): only the shapes and the ground there, for a trial."""
     t0 = time.time()
@@ -1067,22 +1374,10 @@ def calm_lines_step(root, report=None, level=None, box=None):
     def only(s):
         b = L.bounds(s)
         return b is not None and (box is None or (b[0][0] < box[2] and b[1][0] > box[0] and b[0][1] < box[3] and b[1][1] > box[1]))
-    out, rep = {}, {}
-    twin = {s.file: s for s in L.others}
-
-    def with_twin(s):
-        c = twin.get(re.sub(r"(\.c?dae)$", r"_col\1", s.file))
-        return [s] if c is None else [s, c]
+    rep = {}
+    with_twin = twins(L)
     # the pavements first: a file of the step is read again by the next part, so each part writes its own
-    P, new, before, after, at = pavement_fins(L)
-    rep.update(pavement_fins=cluster(at), fin_m2=round(before, 1), fin_m2_after=round(after, 1))
-    if len(P):
-        lo, hi = P[:, :2].min(0) - 1, P[:, :2].max(0) + 1
-        jobs = [c for s in L.shapes if s.group in ("roads/sidewalks", "roads/surfaces") and plain_place(s) and only(s) and
-                (L.bounds(s)[0][:2] < hi).all() and (L.bounds(s)[1][:2] > lo).all() for c in with_twin(s)]
-        done = {n: d for n, d in tilepool.imap(fin_job, jobs, {"L": L, "P": P, "new": new, "tree": cKDTree(P[:, :2])}) if d is not None}
-        ls.write_files(zi, done)
-        rep["files"] = len(done)
+    rep.update(calm_pavements(zi, L, only))
     said("pavements")
     Y = [s for s in L.shapes if s.group == "roads/surfaces" and plain_place(s) and only(s)]
     D = [d for d in tilepool.imap(scrap_job, Y, {"L": L}) if d is not None]
@@ -1118,34 +1413,15 @@ def calm_lines_step(root, report=None, level=None, box=None):
         rep["files"] = rep.get("files", 0) + len(done)
         jobs, seen = later, set()
     said("yards")
-    near, S, w = measure_walls(L, ter, only)
-    n = [waves(q) for q in w]
-    rep.update(walls=sum(len(np.unique(q.ring)) for q in w), wall_waves=sum(a for a, _ in n),
-               wall_places=cluster(np.concatenate([q.xy[q.top - q.new > SEEN] for q in w] or [np.zeros((0, 2))])))
-    said("walls")
-    edges = list(tilepool.imap(pavement_job, [s for s in L.shapes if s.group == "roads/sidewalks" and plain_place(s) and only(s)], {"L": L}))
-    q, P = ground_of(L, ter, near, S, w, [(k.a, k.b) for k in y] + edges, box)
-    rep["fronts_climbed"] = cluster(P)
-    said("ground")
-    jobs = [(c, i, False) for i, (s, v) in enumerate(zip(S, w)) if (v.top - v.new).max() > 0.01 for c in with_twin(s)]
-    if jobs:
-        alls = Wall(*(np.concatenate([getattr(v, k) for v in w]) for k in ("xy", "top", "foot", "new", "ring")), None)
-        jobs += [(s, len(w), True) for s in L.shapes + L.others if s.group in ON_WALLS and plain_place(s) and only(s)]
-        w = w + [alls]
-    for name, data in tilepool.imap(shape_job, jobs, {"L": L, "w": w}):
-        if data is not None:
-            out[name] = data
-    ch = q != ter.q
-    rep["vertices"] = int(ch.sum())
-    if ch.any():
-        d = (ter.q[ch].astype(float) - q[ch]) * ter.maxh / 65535
-        rep["drop_m_min_p50_p90_max"] = [round(float(v), 2) for v in (d.min(), *np.percentile(d, (50, 90)), d.max())]
-        H0, H1 = (ter.z0 + a.astype(np.float64) * (ter.maxh / 65535) for a in (ter.q, q))
-        f, rep["forest_items"] = cg.forest_changes(zi, lv, ter, H0, H1)
-        out.update(f)
-        out[ter.name] = ter.file(q)
-    ls.write_files(zi, out)
-    rep["files"] = rep.get("files", 0) + len(out)
+    edges = [(k.a, k.b) for k in y] + list(tilepool.imap(pavement_job, [s for s in L.shapes if s.group == "roads/sidewalks" and plain_place(s) and only(s)], {"L": L}))
+    for turn in range(TURNS):                        # where one of three walls went, the next two are neighbours now
+        if turn:
+            zi, lv, L, ter = level_of(root, level)
+        got = calm_walls(zi, lv, L, ter, only, edges, box, said)
+        rep["files"] = rep.get("files", 0) + got.pop("files")
+        rep["walls" if not turn else "walls_again"] = got
+        if not got["double_walls"]:
+            break
     if report:
         with open(report, "w") as f:
             json.dump(rep, f, indent=1)
@@ -1157,10 +1433,12 @@ def faults(root, level=None):
     """What the step would still find in a finished level (fault_count.py)."""
     zi, lv, L, ter = level_of(root, level)
     near, S, w = measure_walls(L, ter)
+    waved = sum(waves(q)[0] for q in w)
+    double = doubles(L, near, w)[0]
     at = pavement_fins(L)[-1]
     marks = [s for s in L.shapes if s.group == "roads/markings" and plain_place(s)]
     lone = sum(m for _, _, m, _ in tilepool.imap(lone_wear_job, marks, {"L": L, "near": near}))
-    return {"wall_waves": sum(waves(q)[0] for q in w), "pavement_fins": cluster(at), "lone_wear_m2": round(lone)}
+    return {"wall_waves": waved, "double_walls": double, "pavement_fins": cluster(at), "lone_wear_m2": round(lone)}
 
 
 if __name__ == "__main__":
