@@ -1,0 +1,38 @@
+# Freely licensed photos (Wikimedia Commons) of the squares and fountains of Ticino, to look at while the squares are furnished (piazze.py):
+# a zip on the DRAFT release "foto-piazze", never in git, never a texture. Started by beamng/verifica/piazze/foto_stamp.txt.
+name: piazze foto (free photos of squares)
+
+on:
+  push:
+    branches: [claude/project-thread-oza5tc]
+    paths:
+      - beamng/verifica/piazze/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  FOTO_SIDE: "900"
+
+jobs:
+  photos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - working-directory: beamng/pipeline
+        run: |
+          mkdir -p "$RUNNER_TEMP/bm"
+          export MAGLIASO_ROOT="$RUNNER_TEMP/bm"
+          timeout 1000 python foto_libere.py "$RUNNER_TEMP/piazze" 11547 22627 150 0 "Squares in Ticino+" "Fountains in Ticino+" "Squares in Bellinzona" "Squares in Lugano" "Squares in Locarno"
+          gh release view foto-piazze >/dev/null 2>&1 || gh release create foto-piazze --draft --target "$GITHUB_SHA" \
+            --title "foto-piazze (modelling only, not public)" --notes "Free photos: licence and author in the index file."
+          cd "$RUNNER_TEMP" && zip -qr0 foto_piazze.zip piazze && ls -la foto_piazze.zip && gh release upload foto-piazze foto_piazze.zip --clobber
