@@ -716,3 +716,16 @@
   script error; the traced picture itself has not been looked at.
 - 31.12.2026: the licence check of the repository had not been run on the game branch for a day: 112 files without a line in `godot/CREDITS.md`, all of known origin
   (some lines named a folder, and the check wants a pattern such as `folder/*`). `godot/game/tools/build_windows.sh` runs it before each build and stops.
+
+### Breaking a wall without a long picture (31.12.2026)
+
+- The PC's longest pictures in Lugano came from a test drive that went in a straight line **through houses**. On a lane (`fast_test --carry=1 --box=33,14,37,18 --kmh=90`) no wall
+  breaks and almost no picture is long. Before measuring speed look at "walls broken" in the lines of `--slow=<ms>`; the word `each` there names every script and part that took time.
+- Cutting a mesh copied the whole mesh for every triangle: a packed array that two variables hold is copied at the next write. Take it out (`a[i] = null`), write, put it back, **and let go of the
+  local variable** before calling something that writes to it again (the first repair forgot that).
+- `MeshCut` now asks the box of each of the six prisms and the planes before it takes a triangle apart, cuts a mesh in pieces of 2 ms (after each triangle the arrays are whole), and a body keeps
+  three corners per triangle, so its shape takes the list as it is. The room behind the hole looks its house's triangles up once and is built in a later frame.
+  Counted in the cloud: the rest of a blow 6 to 10 ms a frame before, 2 to 3 ms now. The physics step of the blow is still 8 to 9 ms there, half of it Jolt building the new bodies.
+- Shader of many materials: nested `?:` with `textureGrad` became real branches with `texture()` (the picture's number is flat, so the derivatives are right), and shadows of solid things no
+  longer read the table. Same three groups of houses drawn by both: mean difference 0.1 to 0.2 of 255, only the mip level of single pixels. The gain on the card is not measured yet.
+- A whole Lugano view takes the software renderer more than 7 minutes. To compare a shader load one or two packs and draw single meshes with a lamp: 15 s. Load only the zone that is looked at, or memory runs out.

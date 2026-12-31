@@ -3,6 +3,7 @@ extends Node
 ## --fixed-fps, so that the disk and the workers have the time they have in the game. Under the car and a second ahead there must be road.
 ##   godot --headless --max-fps 60 --path godot/game res://tests/fast_test.tscn -- --packages=<f> --spawn=... [--car=1] [--kmh=400]
 ##       [--carry=1] [--metres=6000] [--least=26]
+## --box=33,14,37,18: only lanes in these tiles, for a drive through central Lugano (with --least=8 --kmh=90 --slow=25).
 ## --least: m/s that a lane must allow to be on the way; less than a motorway's gives a longer way, for --carry=1.
 ## --carry=1 pulls the car along the lane; without it the car drives, as fast as the bends let it.
 
@@ -10,6 +11,7 @@ var g: Game
 var net := TrafficNet.new()
 var path := PackedVector3Array()         # metres from the corner of tile 0_0
 var at := 0
+var _box := Rect2i()                     # tiles that the way must stay in
 
 
 func _ready() -> void:
@@ -18,6 +20,9 @@ func _ready() -> void:
 	add_child(g)
 	await g.ready_to_drive
 	net.load_file()
+	if Game.option("box") != "":
+		var b := Array(Game.option("box").split(",")).map(func(v: String) -> int: return int(v))
+		_box = Rect2i(b[0], b[1], b[2] - b[0] + 1, b[3] - b[1] + 1)
 	_find_path()
 	var metres := minf(float(Game.option("metres", "6000")), _length() - 200.0)
 	print("motorway of %.1f km from tile %s to %s" % [_length() / 1000.0, _tile(path[0]), _tile(path[-1])])
@@ -171,6 +176,7 @@ func _find_path() -> void:
 
 func _there(l: int) -> bool:
 	for i: int in [net.first_pt[l], net.first_pt[l + 1] - 1]:
-		if not g.world.index.radii.has(_tile(Vector3(net.pt[i * 3], 0, net.pt[i * 3 + 2]) * 0.01)):
+		var t := _tile(Vector3(net.pt[i * 3], 0, net.pt[i * 3 + 2]) * 0.01)
+		if not g.world.index.radii.has(t) or _box and not _box.has_point(t):
 			return false
 	return true

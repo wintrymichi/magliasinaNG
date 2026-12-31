@@ -30,7 +30,7 @@ player's PC).
 
 | File | What it does |
 |---|---|
-| `world/slow_frames.gd` | Only with `--slow=<ms>`: the log names every longer frame and where its time went (scripts, physics, drawing, waiting), and the means every 5 s |
+| `world/slow_frames.gd` | Only with `--slow=<ms>`: the log names every longer frame and where its time went (scripts, physics, drawing, waiting), and the means every 5 s; `each` names the scripts and parts, `walls broken` how many so far |
 | `world/black_box.gd` | What the log holds when the game stops for good: settings and driver at the start, place, speed and card memory every 10 s, and a thread of its own that says when no new picture came for 6 s. Every line goes to the disk at once (`flush_stdout_on_print`) |
 | `world/levels.gd` | The fine detail levels of far houses, roads and walls are not on the graphics card; a coarser one stands in until they are back. `tests/levels_test.tscn` drives past and looks for gaps; `--levels=all` keeps everything |
 | `--background=1` | For tests on a PC that somebody uses: the window never takes the mouse or the keyboard |
@@ -115,6 +115,8 @@ xvfb-run godot --path godot/game res://tests/jump_test.tscn -- --packages=<f>   
 godot --headless --max-fps 60 --path godot/game res://tests/grass_leap_test.tscn -- --packages=<f> --spawn=magliaso_paese --metres=1300   # away and back again, no script error
 godot --headless --max-fps 100 --path godot/game --script res://tests/frame_cost.gd -- --packages=<f> --spawn=lugano_lungolago   # which script takes how long while driving
 godot --headless --max-fps 60 --path godot/game res://tests/fast_test.tscn -- --packages=<f> --carry=1 --least=16   # the map in time at 400 km/h
+#   in central Lugano at town speed: --least=8 --kmh=90 --metres=1400 --box=33,14,37,18 --slow=14
+xvfb-run -a godot --path godot/game res://tests/shaders_test.tscn   # draws every shader once: no SHADER ERROR in the log
 godot --headless --fixed-fps 60 --path godot/game res://tests/far_test.tscn -- --packages=<f>        # no holes in the far view
 xvfb-run godot --path godot/game res://tests/flicker.tscn -- --packages=<f> --step=0.002                # pixels that flicker; --order
 godot --headless --path godot/game res://tests/holes_test.tscn -- --packages=<f>                     # collision of tiles with holes

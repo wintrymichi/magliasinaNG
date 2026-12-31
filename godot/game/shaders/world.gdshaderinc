@@ -27,7 +27,8 @@ varying flat vec3 glow;
 #define has_orm (pictures.z > -0.5)
 #define surface int(round(pictures.w))
 #define slope_earth (numbers.w > 0.5)
-#define PICTURE(at, small, big, own) (at < 999.5 ? textureGrad(small, vec3(UV, at), ddx, ddy) : at < 1999.5 ? textureGrad(big, vec3(UV, at - 1000.0), ddx, ddy) : textureGrad(own, UV, ddx, ddy))
+// `at` is flat, the same for the four pixels of a quad, so the card's own derivatives are right in the branches too. Real branches and not ?:, or a card may read all three
+#define PICK(to, at, small, big, own) if (at < 999.5) { to = texture(small, vec3(UV, at)); } else if (at < 1999.5) { to = texture(big, vec3(UV, at - 1000.0)); } else { to = texture(own, UV); }
 #else
 uniform vec4 tint : source_color = vec4(1.0);
 #endif
@@ -70,14 +71,21 @@ varying vec3 place;
 
 void vertex() {
 #ifdef MANY
-	int row = int(round(CUSTOM0.x * 255.0)) + 256 * int(round(CUSTOM0.y * 255.0));
-	tint = texelFetch(table, ivec2(0, row), 0);
-	numbers = texelFetch(table, ivec2(1, row), 0);
-	pictures = texelFetch(table, ivec2(2, row), 0);
-	vec4 more = texelFetch(table, ivec2(3, row), 0);
-	glow = texelFetch(table, ivec2(4, row), 0).rgb;
-	vec2 uv_scale = more.xy;
-	bool vertex_colour = more.z > 0.5;
+	vec2 uv_scale = vec2(1.0);
+	bool vertex_colour = false;
+#ifndef SCISSOR
+	if (!IN_SHADOW_PASS)                   // a solid thing's shadow asks nothing of its material
+#endif
+	{
+		int row = int(round(CUSTOM0.x * 255.0)) + 256 * int(round(CUSTOM0.y * 255.0));
+		tint = texelFetch(table, ivec2(0, row), 0);
+		numbers = texelFetch(table, ivec2(1, row), 0);
+		pictures = texelFetch(table, ivec2(2, row), 0);
+		vec4 more = texelFetch(table, ivec2(3, row), 0);
+		glow = texelFetch(table, ivec2(4, row), 0).rgb;
+		uv_scale = more.xy;
+		vertex_colour = more.z > 0.5;
+	}
 #endif
 	UV *= uv_scale;
 	// repeated things: this one may be too near or too far for this detail level (InstanceChunk.lod)
@@ -114,9 +122,10 @@ void fragment() {
 		if (g < change.y || g >= change.x || change.z > 0.0 && (change.z > 1000.0 ? fade_far(fade_patch(place.xz), FRAGCOORD.xy) : g) < tile_fade(rel, change.z)) discard;
 	}
 #ifdef MANY
-	vec2 ddx = dFdx(UV), ddy = dFdy(UV);
 	vec4 c = tint * vcol;
-	if (pictures.x > -0.5) c *= PICTURE(pictures.x, albedo_small, albedo_big, albedo_tex);
+	vec4 p = vec4(1.0);
+	if (pictures.x > -0.5) { PICK(p, pictures.x, albedo_small, albedo_big, albedo_tex) }
+	c *= p;
 #else
 	vec4 c = texture(albedo_tex, UV) * tint * vcol;
 #endif
@@ -135,7 +144,9 @@ void fragment() {
 	ALPHA = c.a;
 #endif
 #ifdef MANY
-	vec3 orm = has_orm ? PICTURE(pictures.z, orm_small, orm_big, orm_tex).rgb : vec3(1.0);
+	p = vec4(1.0);
+	if (has_orm) { PICK(p, pictures.z, orm_small, orm_big, orm_tex) }
+	vec3 orm = p.rgb;
 #else
 	vec3 orm = has_orm ? texture(orm_tex, UV).rgb : vec3(1.0);
 #endif
@@ -176,7 +187,8 @@ void fragment() {
 	if (has_normal) {
 		// what NORMAL_MAP does, written out: the wet road needs the normal
 #ifdef MANY
-		vec2 t = PICTURE(pictures.y, normal_small, normal_big, normal_tex).rg * 2.0 - 1.0;
+		PICK(p, pictures.y, normal_small, normal_big, normal_tex)
+		vec2 t = p.rg * 2.0 - 1.0;
 #else
 		vec2 t = texture(normal_tex, UV).rg * 2.0 - 1.0;
 #endif

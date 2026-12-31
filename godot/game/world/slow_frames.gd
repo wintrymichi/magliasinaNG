@@ -5,6 +5,7 @@ extends Node
 ##   steps    scripts of the physics steps         physics  the physics server (Jolt), with the shapes of new bodies
 ##   scripts  every _process                       sync     what waited for the drawing: messages, changes given to the renderer
 ##   draw     culling and recording                rest     waiting for the card, the screen or the frame limit, and input
+## and `each`: the scripts that took 1 ms or more in that picture, all physics steps together, and what they noted themselves.
 ## Godot's own TIME_PROCESS and TIME_PHYSICS_PROCESS are the worst of the last second, and the first has the drawing in it.
 
 enum { STEPS, PHYSICS, SCRIPTS, SYNC, DRAW, REST }
@@ -22,11 +23,79 @@ var _long := 0
 var _worst := 0
 var _began := 0
 var _had := {}
+var _marks := {}                         # [node, in the physics steps?] -> its Mark
+var _mark_us := 0
+var _look := 0
+static var each := {}                    # what -> us in this picture
+static var on := false
+
+
+## Called right after one node's script. The nodes get priorities 2, 4, 6... in the order they had, their marks 3, 5, 7...: nothing is
+## called in another order, and a node that is switched off and on stays its own master.
+class Mark extends Node:
+	var of: SlowFrames
+	var what := ""
+
+	func _process(_dt: float) -> void:
+		of._mark(what)
+
+	func _physics_process(_dt: float) -> void:
+		of._mark(what)
+
+
+## A part of a script that wants its own name in the list.
+static func note(what: String, since: int) -> void:
+	if on:
+		each[what] = each.get(what, 0) + Time.get_ticks_usec() - since
+
+
+func _mark(what: String) -> void:
+	var t := Time.get_ticks_usec()
+	each[what] = each.get(what, 0) + t - _mark_us
+	_mark_us = t
+
+
+func _rank() -> void:
+	for k: Array in _marks.keys():
+		if not is_instance_valid(k[0]):
+			_marks[k].queue_free()
+			_marks.erase(k)
+	for steps: bool in [false, true]:
+		var list := []
+		var fresh := false
+		for n in get_tree().root.find_children("*", "Node", true, false):
+			if n.get_script() == null or n is Mark or n == self or not n.has_method("_physics_process" if steps else "_process"):
+				continue
+			var was: int = n.get_meta("rank_s" if steps else "rank", n.process_physics_priority if steps else n.process_priority)
+			n.set_meta("rank_s" if steps else "rank", was)
+			list.append([was, list.size(), n])
+			fresh = fresh or not _marks.has([n, steps])
+		if not fresh:
+			continue
+		list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or a[0] == b[0] and a[1] < b[1])
+		for i in list.size():
+			var n: Node = list[i][2]
+			var m: Mark = _marks.get([n, steps])
+			if m == null:
+				m = Mark.new()
+				m.of = self
+				m.what = ("step " if steps else "") + (n.get_script() as Script).resource_path.get_file().get_basename()
+				add_child(m)
+				m.set_process(not steps)
+				m.set_physics_process(steps)
+				_marks[[n, steps]] = m
+			if steps:
+				n.process_physics_priority = i * 2
+				m.process_physics_priority = i * 2 + 1
+			else:
+				n.process_priority = i * 2
+				m.process_priority = i * 2 + 1
 
 
 func _init(w: TicinoWorld, ms: float) -> void:
 	world = w
 	limit = ms
+	on = true
 	process_priority = 1 << 20               # after every other node
 	process_physics_priority = 1 << 20
 	process_mode = PROCESS_MODE_ALWAYS
@@ -37,8 +106,11 @@ func _ready() -> void:
 	_began = _last
 	get_tree().physics_frame.connect(func() -> void:
 		_part(PHYSICS if _steps > 0 else REST)
-		_steps += 1)
-	get_tree().process_frame.connect(func() -> void: _part(PHYSICS if _steps > 0 else REST))
+		_steps += 1
+		_mark_us = _last)
+	get_tree().process_frame.connect(func() -> void:
+		_part(PHYSICS if _steps > 0 else REST)
+		_mark_us = _last)
 	RenderingServer.frame_pre_draw.connect(func() -> void: _part(SYNC))
 	RenderingServer.frame_post_draw.connect(func() -> void: _part(DRAW))
 	_had = _count()
@@ -70,10 +142,10 @@ func _process(_dt: float) -> void:
 		for k: String in has:
 			if has[k] != _had[k]:
 				more.append("%s %+d" % [k, has[k] - _had[k]])
-		print("slow: %.1f s, frame of %.0f ms: %s; world %s us (tiles, far, jobs, adding), adding at worst %.1f %s; %s; draws %d, far %d, tiles %d, at %s, origin %s" % [
+		print("slow: %.1f s, frame of %.0f ms: %s; world %s us (tiles, far, jobs, adding), adding at worst %.1f %s; %s; draws %d, far %d, tiles %d, at %s, origin %s; each %s" % [
 				_last / 1e6, all / 1000.0, _told(_now, 1), world.took, world.stats.worst_add_ms, world.stats.worst_kind, ", ".join(more),
 				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), world.index.far.nodes.size(),
-				world.loaded.size(), WorldOrigin.tile_at(world.focus), WorldOrigin.tile])
+				world.loaded.size(), WorldOrigin.tile_at(world.focus), WorldOrigin.tile, _each()])
 	if _last - _began > TELL_US:
 		print("slow: %.1f s, mean of %.1f fps: %s; longest %.0f ms, %d over %.0f ms, at %s" % [_last / 1e6, _pictures * 1e6 / (_last - _began),
 				_told(_sum, _pictures), _worst / 1000.0, _long, limit, WorldOrigin.tile_at(world.focus)])
@@ -83,9 +155,20 @@ func _process(_dt: float) -> void:
 		_worst = 0
 		_began = _last
 	_had = has
+	each.clear()
+	_look -= 1
+	if _look < 0:
+		_look = 120
+		_rank()
 	_now.fill(0)
 	_steps = 0
 	_last = Time.get_ticks_usec()
+
+
+func _each() -> String:
+	var ks := each.keys().filter(func(k: String) -> bool: return each[k] >= 1000)
+	ks.sort_custom(func(a: String, b: String) -> bool: return each[a] > each[b])
+	return ", ".join(ks.slice(0, 9).map(func(k: String) -> String: return "%s %.1f" % [k, each[k] / 1000.0]))
 
 
 func _told(t: PackedInt64Array, by: int) -> String:
@@ -95,8 +178,9 @@ func _told(t: PackedInt64Array, by: int) -> String:
 	return ", ".join(out)
 
 
-static func _count() -> Dictionary:
+func _count() -> Dictionary:
 	return {
+		"walls broken": int(world.get_parent().destruction.stats.walls) if "destruction" in world.get_parent() and world.get_parent().destruction else 0,
 		"steps": Engine.get_physics_frames(), "origin moves": WorldOrigin.shifts, "nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 		"pipelines drawn": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW),
 		"pipelines surface": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE),

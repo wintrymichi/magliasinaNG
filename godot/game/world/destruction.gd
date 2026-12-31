@@ -13,6 +13,7 @@ signal broke(what: String, at: Vector3, lost: float)   ## lost: m/s the car lost
 const J_M2 := {"wall": 13000.0, "stone": 21000.0, "inner": 3500.0}   ## to break a square metre
 const NEAR_M := 45.0
 const WATCH_S := 0.25
+const LATER_US := 2000                 ## for the rest of a blow in one frame
 const SLICE_US := 200                   ## for the search in one step
 const TASKS := 3                        ## meshes read at a time
 const DOWN := Vector3(0, 40, 0)
@@ -45,6 +46,7 @@ var _next: Array[Array] = []            # the same of the last round, the neares
 var _tasks := {}                        # MeshCut.Holder -> task that reads it
 var _urgent := {}                       # holders that wait for a hole, however far they are
 var _later: Array[Callable] = []        # the rest of a blow, a little every frame
+var _until := 0                         # the end of this frame's part
 var _run := {}                          # what `broke` is told once a blow
 
 
@@ -88,6 +90,8 @@ func _physics_process(dt: float) -> void:
 	t.append(Time.get_ticks_usec())
 	for i in 4:
 		took[i] = t[i + 1] - t[i]
+		if took[i] > 300:
+			SlowFrames.note(["round the car", "making ready", "things", "walls"][i], t[i] + Time.get_ticks_usec() - t[i + 1])
 	var ms: float = (t[-1] - t[0]) / 1000.0
 	stats.step_ms = lerpf(stats.step_ms, ms, 0.02)
 	if ms > stats.worst_ms:
@@ -96,9 +100,12 @@ func _physics_process(dt: float) -> void:
 
 
 func _process(_dt: float) -> void:
-	var until := Time.get_ticks_usec() + 2500
-	while not _later.is_empty() and Time.get_ticks_usec() < until:
-		_later.pop_front().call()
+	_until = Time.get_ticks_usec() + LATER_US
+	while not _later.is_empty() and Time.get_ticks_usec() < _until:
+		var t := Time.get_ticks_usec()
+		var c: Callable = _later.pop_front()
+		c.call()
+		SlowFrames.note("later " + c.get_method(), t)
 
 
 # ---------------------------------------------------------------- the blow
@@ -598,7 +605,6 @@ func _hole(c: Vector3, side: Vector3, n: Vector3, wide: float, high: float, deep
 	var zero := WorldOrigin.to_scene(h.tile)
 	var o := c - zero
 	h.floor_y = o.y
-	var first := true
 	for k in 6:
 		var pts := PackedVector2Array()
 		var off := Vector2(0, 0) if k == 0 else Vector2(randf_range(-0.47, 0.47) * wide, high * randf_range(0.12, 0.95))
@@ -622,12 +628,13 @@ func _hole(c: Vector3, side: Vector3, n: Vector3, wide: float, high: float, deep
 			var m := side * e.y - Vector3.UP * e.x          # the hull goes counter-clockwise: out is to the right
 			var p := o + side * a.x + Vector3.UP * a.y
 			planes.append(Plane(m, m.dot(p)))
-		for i in pts.size() - 1:
+		var mine := AABB(o + side * pts[0].x + Vector3.UP * pts[0].y, Vector3.ZERO)
+		for q in pts:
 			for d: float in [1.1, -deep]:
-				var p := o + side * pts[i].x + Vector3.UP * pts[i].y + n * d
-				h.box = AABB(p, Vector3.ZERO) if first else h.box.expand(p)
-				first = false
+				mine = mine.expand(o + side * q.x + Vector3.UP * q.y + n * d)
 		h.prisms.append(planes)
+		h.boxes.append(mine)
+		h.box = mine if k == 0 else h.box.merge(mine)
 	return h
 
 
@@ -660,12 +667,38 @@ func _cut_one(h: MeshCut.Holder, hole: MeshCut.Hole, out: Dictionary) -> void:
 		if not _now_ready(h):
 			return                               # it gets the hole when it has been read
 	var d := WorldOrigin.to_scene(hole.tile) - h.node.global_position
-	var bits := h.cut(hole.moved(d))
+	var t0 := Time.get_ticks_usec()
+	var bits: Array[Dictionary] = []
+	if h.solid:
+		bits = h.cut(hole.moved(d))
+		SlowFrames.note("cut, body", t0)
+		if not bits.is_empty():
+			t0 = Time.get_ticks_usec()
+			h.show()
+			SlowFrames.note("show, body", t0)
+		return
+	var here := hole.moved(d)
+	_cut_some(h, here, d, h.near(here.box).keys(), bits, out)
+
+
+## A mesh is cut until the frame's part is over; the rest comes first in the next frame.
+func _cut_some(h: MeshCut.Holder, here: MeshCut.Hole, d: Vector3, keys: Array, bits: Array[Dictionary], out: Dictionary) -> void:
+	if not is_instance_valid(h.node):
+		return
+	var t0 := Time.get_ticks_usec()
+	while not keys.is_empty():
+		h.cut_triangle(keys.pop_back(), here, bits)
+		if Time.get_ticks_usec() > _until:
+			break
+	SlowFrames.note("cut, mesh", t0)
+	if not keys.is_empty():
+		_later.push_front(_cut_some.bind(h, here, d, keys, bits, out))
+		return
 	if bits.is_empty():
 		return
+	t0 = Time.get_ticks_usec()
 	h.show()
-	if h.solid:
-		return
+	SlowFrames.note("show, mesh", t0)
 	for b in bits:
 		if "openings" in b.kind:
 			out.glass += _area(b.poly)
@@ -699,6 +732,7 @@ func cut_box(box: AABB, like: String) -> void:
 	hole.floor_y = b.position.y - 1.0
 	hole.prisms.append([Plane(Vector3.RIGHT, b.end.x), Plane(Vector3.LEFT, -b.position.x), Plane(Vector3.UP, b.end.y),
 			Plane(Vector3.DOWN, -b.position.y), Plane(Vector3.BACK, b.end.z), Plane(Vector3.FORWARD, -b.position.z)])
+	hole.boxes.append(b)
 	posts.append({"hole": hole, "mesh": like})
 	for t: Variant in _holders:
 		for h: MeshCut.Holder in _holders[t] if is_instance_valid(t) else []:
@@ -781,12 +815,9 @@ func _in_room(p: Vector3) -> bool:
 	return false
 
 
-## How far it is from `a` towards `b` to a house's walls or roof, from either side; INF when nothing is there. The physics
-## does not see its triangles from behind.
-func _to_house(a: Vector3, b: Vector3) -> float:
-	var box := AABB(a, Vector3.ZERO).expand(b).grow(0.02)
-	var dir := (b - a).normalized()
-	var best := INF
+## The triangles of the houses in a box of the scene, three corners each.
+func _house_faces(box: AABB) -> PackedVector3Array:
+	var out := PackedVector3Array()
 	for t: Variant in _holders:
 		if not is_instance_valid(t):
 			continue
@@ -795,32 +826,44 @@ func _to_house(a: Vector3, b: Vector3) -> float:
 				continue
 			var zero := h.node.global_position
 			for k: int in h.near(AABB(box.position - zero, box.size)):
-				var c := h.corners(k)
-				var hit: Variant = Geometry3D.ray_intersects_triangle(a - zero, dir, c[0], c[1], c[2])
-				if hit != null:
-					best = minf(best, (hit as Vector3).distance_to(a - zero))
+				for p in h.corners(k):
+					out.append(p + zero)
+	return out
+
+
+## How far it is from `a` towards `b` to one of the faces, from either side; INF when nothing is there. The physics does
+## not see its triangles from behind.
+static func _to_house(faces: PackedVector3Array, a: Vector3, b: Vector3) -> float:
+	var dir := (b - a).normalized()
+	var best := INF
+	for i in range(0, faces.size(), 3):
+		var hit: Variant = Geometry3D.ray_intersects_triangle(a, dir, faces[i], faces[i + 1], faces[i + 2])
+		if hit != null:
+			best = minf(best, (hit as Vector3).distance_to(a))
 	return best if best <= a.distance_to(b) else INF
 
 
 ## The houses are hollow shells: behind a hole a room is made that fits between the walls that are there.
 func _room(c: Vector3, side: Vector3, n: Vector3, what: Dictionary, hole: MeshCut.Hole) -> void:
 	var p := c - n * 0.75 + Vector3(0, 1.2, 0)
-	var roof := _to_house(p, p + DOWN)
+	var faces := _house_faces(AABB(p, Vector3.ZERO).expand(p - n * 6.0 + side * 4.2).expand(p - n * 6.0 - side * 4.2).expand(p + side * 4.2).expand(p - side * 4.2) \
+			.expand(p + DOWN).grow(0.05))
+	var roof := _to_house(faces, p, p + DOWN)
 	if roof == INF:
 		return                               # nothing above: this wall stands alone
-	var deep := minf(_to_house(p, p - n * 6.0) - 0.2, 5.5)
+	var deep := minf(_to_house(faces, p, p - n * 6.0) - 0.2, 5.5)
 	if deep < 0.6:
 		return
 	var from := p - n * minf(0.3, deep * 0.4)
-	var right := minf(_to_house(from, from + side * 4.2) - 0.2, randf_range(2.6, 4.0))
-	var left := minf(_to_house(from, from - side * 4.2) - 0.2, randf_range(2.6, 4.0))
+	var right := minf(_to_house(faces, from, from + side * 4.2) - 0.2, randf_range(2.6, 4.0))
+	var left := minf(_to_house(faces, from, from - side * 4.2) - 0.2, randf_range(2.6, 4.0))
 	# the corners must not come out of a house that is not square, and the ground must not come up through the floor
 	var floor_y := c.y + 0.03
 	for tries in 5:
 		var worst := 1.0
 		for s: float in [right, -left]:
 			var q := p - n * deep + side * s
-			worst = minf(worst, _to_house(p, q) / p.distance_to(q))
+			worst = minf(worst, _to_house(faces, p, q) / p.distance_to(q))
 		var high := -INF
 		for i in 3:
 			for j in 3:
@@ -839,17 +882,26 @@ func _room(c: Vector3, side: Vector3, n: Vector3, what: Dictionary, hole: MeshCu
 	var tall := minf(2.55, p.y + roof - floor_y - 0.12)
 	if tall < 1.5:
 		return
+	# all of it relative to the tile: the origin may move until it is built
 	var tile := WorldOrigin.tile_at(c)
 	var zero := WorldOrigin.to_scene(tile)
+	_later.push_front(_build_room.bind(tile, c - zero, p - zero, side, n, Vector4(left, right, deep, tall), floor_y - zero.y, what, hole))
+
+
+func _build_room(tile: Vector2i, c: Vector3, p: Vector3, side: Vector3, n: Vector3, size: Vector4, floor_y: float, what: Dictionary, hole: MeshCut.Hole) -> void:
+	var left := size.x
+	var right := size.y
+	var deep := size.z
+	var tall := size.w
 	var front := c - n * 0.32
 	var back := p - n * deep
 	front.y = floor_y
 	back.y = floor_y
 	var up := Vector3(0, tall, 0)
-	var fl := front - side * left - zero
-	var fr := front + side * right - zero
-	var bl := back - side * left - zero
-	var br := back + side * right - zero
+	var fl := front - side * left
+	var fr := front + side * right
+	var bl := back - side * left
+	var br := back + side * right
 	var walls := Rubble._tool()
 	var solid := PackedVector3Array()
 	var mid := (fl + br) / 2.0 + up / 2.0
@@ -904,7 +956,7 @@ func _room(c: Vector3, side: Vector3, n: Vector3, what: Dictionary, hole: MeshCu
 		ho.index()
 		room.holders.append(ho)
 		# the hole it was made for goes through its front wall too
-		if not ho.cut(hole.moved(WorldOrigin.to_scene(hole.tile) - zero)).is_empty():
+		if not ho.cut(hole.moved(WorldOrigin.to_scene(hole.tile) - WorldOrigin.to_scene(tile))).is_empty():
 			ho.show()
 	_rooms.append(room)
 
