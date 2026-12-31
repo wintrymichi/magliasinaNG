@@ -7,7 +7,15 @@ extends Node3D
 const STEP := 7.0                      ## m the camera moves before the lists are made again
 const MARGIN := 16.0                   ## m that the lists reach over a level's span
 
+const UNDER_TO := 95.0                 ## m to the end of the undergrowth, times the detail
+## The player's choices (Graphics "woods"): share of the places in a wood that have a bush
+const THICK := [0.0, 0.7, 1.0]
+
 var world: TicinoWorld
+var thick := 0.0
+var _under := {}                       # [tile, square] -> rows of the undergrowth; only the worker touches it while it runs
+var _under_thick := -1.0               # the share they were made with
+var _woods := {}                       # zone -> TreeLibrary.woods_of
 var _nodes := {}                       # variant * 12 + level * 4 + quarter -> MultiMeshInstance3D
 var _task := -1
 var _made := {}
@@ -29,6 +37,23 @@ func _on_shifted(delta: Vector3) -> void:
 ## A tile with trees came or went.
 func changed() -> void:
 	_changed = true
+
+
+func set_thick(choice: int) -> void:
+	thick = THICK[choice]
+	_changed = true
+
+
+## How far (m) the ground's data is needed.
+func under_reach() -> float:
+	return UNDER_TO * InstanceChunk.detail if thick > 0.0 and TreeLibrary.by_species.has("bramble") else 0.0
+
+
+## Which layers of a zone's ground are the inside of a wood.
+func woods_of(zone: String) -> PackedByteArray:
+	if not _woods.has(zone):
+		_woods[zone] = TreeLibrary.woods_of(world.index.zones[zone].layers)
+	return _woods[zone]
 
 
 func _exit_tree() -> void:
@@ -54,23 +79,60 @@ func _process(_dt: float) -> void:
 	var tile := WorldOrigin.tile_at(eye)
 	var local := eye - WorldOrigin.to_scene(tile)
 	var near := []
+	var under := []
 	for y in range(floori((-local.z - reach) / 384.0), floori((-local.z + reach) / 384.0) + 1):
 		for x in range(floori((local.x - reach) / 384.0), floori((local.x + reach) / 384.0) + 1):
 			var n: Node3D = world.loaded.get("objects_%d_%d_4" % [tile.x + x, tile.y + y])
 			if n and n.has_meta("trees"):
-				near.append([n.get_meta("trees"), Vector3(x * 384.0, 0, -y * 384.0)])
-	_task = WorkerThreadPool.add_task(_fill.bind(near, local, tile, InstanceChunk.detail))
+				near.append([n.get_meta("trees"), Vector3(x * 384.0, 0, -y * 384.0), 0.0])
+			var g: Node3D = world.loaded.get("plants_%d_%d_0" % [tile.x + x, tile.y + y])
+			if g and g.has_meta("terrain") and under_reach() > 0.0:
+				under.append({"tile": tile + Vector2i(x, y), "off": Vector3(x * 384.0, 0, -y * 384.0), "ground": g.get_meta("terrain"),
+						"woods": woods_of(g.get_meta("job").zone)})
+	_task = WorkerThreadPool.add_task(_fill.bind(near, under, local, tile, InstanceChunk.detail, thick))
 
 
 # ---------------------------------------------------------------- worker thread
-func _fill(near: Array, eye: Vector3, tile: Vector2i, detail: float) -> void:
+## The squares of undergrowth round the camera, made when they first come near; in the shape of a tile's "trees".
+func _undergrowth(under: Array, eye: Vector3, end: float, share: float) -> Array:
+	if share != _under_thick:
+		_under.clear()
+		_under_thick = share
+	const C := TreeLibrary.CELL
+	var out := []
+	var used := {}
+	for u: Dictionary in under:
+		var cells := {}
+		for y in range(-8, 0):
+			for x in 8:
+				var dx := maxf(absf(u.off.x + (x + 0.5) * C - eye.x) - C * 0.5, 0.0)
+				var dz := maxf(absf(u.off.z + (y + 0.5) * C - eye.z) - C * 0.5, 0.0)
+				if dx * dx + dz * dz > (end + MARGIN) * (end + MARGIN):
+					continue
+				var key := [u.tile, Vector2i(x, y)]
+				used[key] = true
+				if not _under.has(key):
+					_under[key] = TreeLibrary.undergrowth(key[1], u.tile, u.ground, u.woods, share)
+				if not _under[key].is_empty():
+					cells[key[1]] = [_under[key]]
+		out.append([cells, u.off, end])
+	for key: Array in _under.keys():
+		if not used.has(key):
+			_under.erase(key)
+	return out
+
+
+func _fill(near: Array, under: Array, eye: Vector3, tile: Vector2i, detail: float, share: float) -> void:
 	var lists := {}
 	var spans := TreeLibrary.SPANS
 	var reach := TreeLibrary.FADE_TO * detail + MARGIN
 	const C := TreeLibrary.CELL
 	const F := TreeLibrary.FLOATS
-	for e: Array in near:
+	for e: Array in near + _undergrowth(under, eye, UNDER_TO * detail, share):
 		var off: Vector3 = e[1]
+		var end: float = e[2] / detail        # 0: a flat picture takes over
+		if end > 0.0:
+			reach = end * detail + MARGIN
 		for c: Vector2i in e[0]:
 			var dx := maxf(absf(off.x + (c.x + 0.5) * C - eye.x) - C * 0.5, 0.0)
 			var dz := maxf(absf(off.z + (c.y + 0.5) * C - eye.z) - C * 0.5, 0.0)
@@ -95,7 +157,7 @@ func _fill(near: Array, eye: Vector3, tile: Vector2i, detail: float) -> void:
 						lists[key] = [PackedFloat32Array(), p, p]
 					var one: Array = lists[key]
 					one[0].append_array(row)
-					one[0].append_array([spans[l], spans[l + 1] + (1.0 if l == TreeLibrary.LEVELS - 1 else 0.0), 0.0])
+					one[0].append_array([spans[l], spans[l + 1] + (1.0 if l == TreeLibrary.LEVELS - 1 else 0.0), end])
 					one[1] = p.min(one[1])
 					one[2] = p.max(one[2])
 	var made := {}
@@ -126,6 +188,9 @@ func _apply() -> void:
 		if n == null:
 			n = MultiMeshInstance3D.new()
 			n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			# the shadows of bushes some way off are lost in those of the trees, and cost as much as the bushes
+			if key / 4 % 3 > 0 and TreeLibrary.all[key / 12].species in ["bramble", "hazel", "laurel"]:
+				n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(n)
 			_nodes[key] = n
 		n.multimesh = lists[key]

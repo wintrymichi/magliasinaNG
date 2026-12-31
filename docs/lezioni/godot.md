@@ -557,6 +557,15 @@
 - In the cloud without `mesa-vulkan-drivers` Godot falls back to OpenGL without failing: black houses and no sky. Look for "Forward+" in the first lines.
 - Three `jump_test` at once with Vulkan in software need more than 15 GB with Magliaso and Airolo: one was killed for lack of memory. Two fit.
 
+## Grass and undergrowth (31.12.2026)
+
+- Cost at 2560x1440, Direct3D 12, RTX 4070, without -> with: Magliaso high 121 -> 114 fps, ultra 84 -> 78; Lugano high 120 -> 118, ultra 84 -> 82; in the middle of a dense wood
+  high 103 -> 83. The card's memory does not grow: six patches and three bushes, only instances.
+- What made it cheap: the second level with one piece a blade (ultra 1.7 -> 0.85 ms), no shadows of bushes beyond 42 m, the second level's mesh from the start where few blades grow.
+- Grass must be wide enough to be seen: blades of 6 to 9 mm and lawns of 7 cm vanished in the picture, 10 to 18 mm and 12 cm are right.
+- Plants that take their colour from the ground are brown on dead leaves: there the shader uses a green of its own.
+- Tests on a user's PC run on a Windows desktop of their own (`CreateDesktop`): nothing is seen, neither mouse nor focus is touched, and the frame times are the same.
+
 ## Camera, smoke, wet road, mirror (31.12.2026)
 - Auto exposure with the engine's default limits (0 to 8 times) made the whole picture white: after `disable_3d` its first measure is of nothing. The limits must be
   near the usual brightness of the hour (`Daylight.EYE_OPEN`, `EYE_CLOSED`); the usual brightness was measured with a linear tonemapper, from 0.8 by day to 0.015 at night.

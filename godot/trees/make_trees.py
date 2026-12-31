@@ -45,6 +45,10 @@ V = {
     "larch_f": ("larch", 24, 6.4, 0.34, 0.24, 540, 1.65, {}),
     "palm_a": ("palm", 6.4, 2.6, 0.0, 0.115, 44, 1.45, {}),
     "palm_b": ("palm", 4.2, 2.5, 0.0, 0.105, 38, 1.40, {}),
+    # undergrowth and garden bushes: they borrow the leaves of a tree (TreeLibrary.LOOKS)
+    "bramble_a": ("bramble", 1.1, 2.1, 0.02, 0.014, 95, 0.52, dict(lobes=5, stems=6, wild=0.6, hang=0.45)),
+    "hazel_a": ("hazel", 3.6, 3.3, 0.06, 0.035, 210, 0.80, dict(lobes=6, stems=7, up=0.35)),
+    "laurel_a": ("laurel", 2.2, 2.0, 0.02, 0.030, 170, 0.62, dict(lobes=4, stems=4, up=0.2)),
 }
 
 
@@ -159,7 +163,7 @@ def crown_points(rng, H, W, bare, lobes, slim, n):
         u = norm(rng.normal(size=(k, 3)))
         pts.append(c + u * s * (rng.random((k, 1)) ** 0.42))                 # more of them near the outside
     P = np.concatenate(pts)
-    return P[(P[:, 1] > zb * 0.85) & (P[:, 1] < H - 0.3)], L
+    return P[(P[:, 1] > zb * 0.85) & (P[:, 1] < H - min(0.3, 0.06 * H))], L
 
 
 def grow(rng, H, pts, starts, step, reach, wild, up):
@@ -203,11 +207,11 @@ def broadleaf(name, rng, wood, green):
     sp, H, W, bare, r1, cards, size, x = V[name]
     pts, lobes = crown_points(rng, H, W, bare, x["lobes"], x.get("slim"), int(cards * (0.95 if not x.get("airy") else 0.7)))
     cards, size = int(cards * FINER), size / FINER ** 0.5
-    step = 0.42 if H > 13 else 0.34
+    step = 0.42 if H > 13 else 0.34 if H > 4 else 0.075 * H + 0.04
     starts, stems = [], x.get("stems", 1)
     for s in range(stems):
         a = 2 * np.pi * s / stems + rng.uniform(-0.4, 0.4)
-        off = np.array([math.cos(a), 0, math.sin(a)]) * (0.0 if stems == 1 else 0.28)
+        off = np.array([math.cos(a), 0, math.sin(a)]) * (0.0 if stems == 1 else 0.28 if H > 4 else 0.10)
         lean = np.array([math.cos(a), 0, math.sin(a)]) * (rng.uniform(0.0, 0.05) if stems == 1 else rng.uniform(0.12, 0.24))
         top = bare * H + (0.18 if not x.get("slim") else 0.55) * H * (1 - bare)
         n = max(int(top / step), 3)

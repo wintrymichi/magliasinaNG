@@ -192,8 +192,9 @@ func _on_graphics(key: String) -> void:
 			world.set_view([6, 8, 10][Graphics.get_option(key)])
 		"relief":
 			Surfaces.apply()
-		"detail", "grass":
-			world.set_detail([0.0, 0.5, 1.0][Graphics.get_option("grass")], [0.6, 1.0, 1.6][Graphics.get_option("detail")])
+		"detail", "grass", "woods":
+			world.set_detail([0.6, 1.0, 1.6][Graphics.get_option("detail")])
+			world.set_plants(Graphics.get_option("grass"), Graphics.get_option("woods"))
 		"ao", "reflections":
 			var ao := Graphics.get_option("ao") == Graphics.AO_RAYS
 			var reflections := Graphics.get_option("reflections") == Graphics.RAYS
@@ -378,6 +379,7 @@ func _process(dt: float) -> void:
 	var t := _before.interpolate_with(_now, Engine.get_physics_interpolation_fraction())
 	body.global_transform = t
 	body.pose(car)
+	world.grass.press(t, Vector2(0.95, Car.LONG / 2.0))
 	damage.update(dt)
 	hud.visible = not menu.visible
 	var quiet := _moving or menu.visible or loading.visible

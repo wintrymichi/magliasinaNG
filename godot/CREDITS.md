@@ -45,7 +45,8 @@ holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the p
 | `godot/game/traffic/ticino.net`: lanes, junctions, lights and flows | MagliasinaNG | CC BY-NC 4.0 | made by `godot/export/traffic_net.py` from the level's own `ai/roads.json` and `ai/signals.json`; roads as in the map (see its sources) |
 | Rock of the waterfall of Foroglio and of the gorge of Lavertezzo | © swisstopo (SWISSIMAGE), changed | open geodata of the Confederation, source to be named | `beamng/dati/foroglio_cascata.jpg`, `lavertezzo_gola.jpg` |
 | Flag and arms of Neggio (in the town hall's texture) | Wikimedia Commons | public domain | `beamng/dati/neggio_bandiera.png`, `neggio_stemma.png` |
-| `godot/game/trees/mesh/*.res`, `godot/game/trees/textures/far_*.webp`: the trees of the game | MagliasinaNG | CC BY-NC 4.0 | grown by `godot/trees/make_trees.py`, no model read |
+| `godot/game/trees/mesh/*.res`, `godot/game/trees/textures/far_*.webp`: the trees and bushes of the game | MagliasinaNG | CC BY-NC 4.0 | grown by `godot/trees/make_trees.py`, no model read |
+| `godot/game/trees/grass/*.res`: grass, flowers and ferns of the game | MagliasinaNG | CC BY-NC 4.0 | made blade by blade by `godot/trees/make_grass.py`, no model or picture read |
 | `godot/game/trees/textures/leaf_chestnut*.webp`: LeafSet014 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=LeafSet014 |
 | `godot/game/trees/textures/leaf_beech*.webp`: LeafSet024 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=LeafSet024 |
 | `godot/game/trees/textures/leaf_birch*.webp`: LeafSet001 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=LeafSet001 |
