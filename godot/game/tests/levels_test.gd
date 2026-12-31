@@ -58,7 +58,7 @@ func _look(w: TicinoWorld) -> void:
 					drawn += 1
 				if l.there != (n.mesh != null):
 					bad += 1
-				elif n.mesh == null and d < n.visibility_range_end and d >= l.own.x:
+				elif n.mesh == null and (tile.position + l.mid).distance_to(w.focus) < n.visibility_range_end and d >= l.own.x:
 					late += 1
 			if drawn == 0:
 				bad += 1

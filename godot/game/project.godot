@@ -73,6 +73,14 @@ detail={
 "type": "float",
 "value": 1.0
 }
+grass_car={
+"type": "vec4",
+"value": Vector4(0, -10000, 0, 0)
+}
+grass_way={
+"type": "vec4",
+"value": Vector4(1, 0, 0, 0)
+}
 lamps={
 "type": "float",
 "value": 0.0
@@ -84,6 +92,18 @@ view_m={
 traffic_t={
 "type": "float",
 "value": 1.0
+}
+surface_tex={
+"type": "sampler2DArray",
+"value": ""
+}
+weather_tex={
+"type": "sampler2D",
+"value": ""
+}
+surface_on={
+"type": "float",
+"value": 0.0
 }
 wave_clock={
 "type": "float",

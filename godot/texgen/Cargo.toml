@@ -1,0 +1,17 @@
+[package]
+name = "texgen"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Procedural surface textures of the Ticino Drive game: relief, roughness, shade and weathering"
+
+[dependencies]
+png = "0.17"
+rayon = "1"
+
+[profile.release]
+debug = false
+
+# the tests draw whole textures: slow without it
+[profile.test]
+opt-level = 3

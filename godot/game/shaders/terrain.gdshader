@@ -3,6 +3,7 @@ shader_type spatial;
 // textures. Only tile coordinates are used (0..384), never the scene's or the world's: see world_origin.gd.
 
 #include "res://shaders/fade.gdshaderinc"
+#include "res://shaders/detail.gdshaderinc"
 
 uniform bool both = false;                                       // the far view has this tile too: change over to it
 uniform sampler2D heights : filter_nearest, repeat_disable;      // 257 x 257, metres, row 0 = south
@@ -12,6 +13,7 @@ uniform sampler2DArray albedo : source_color, filter_linear_mipmap_anisotropic, 
 uniform vec4 layer_tint[32] : source_color;
 uniform float layer_repeat[32];                                  // repeats of the texture in a tile
 uniform float layer_rough[32];
+uniform int layer_kind[32];                                      // the kind of detail.gdshaderinc, -1: none
 uniform float step_here = 1.0;                                   // samples between two vertices of this level
 uniform sampler2D drops : filter_nearest, repeat_disable;        // how far down the vertices of steps 2, 4... go
 uniform vec4 step_corners = vec4(1.0);                           // the coarsest tile at the corner SW, SE, NW, NE
@@ -54,6 +56,21 @@ vec4 layer_colour(int l, vec2 uv, vec2 dx, vec2 dy) {
 	return vec4(textureGrad(albedo, vec3(uv * r, float(l)), dx * r, dy * r).rgb * layer_tint[l].rgb, layer_rough[l]);
 }
 
+vec4 layer_relief(int l, vec2 at, vec2 dx, vec2 dy) {
+	int k = layer_kind[l];
+	return k < 0 ? vec4(0.0, 0.0, 0.0, 1.0) : surface_read(k, at, dx, dy);
+}
+
+vec4 layer_weather(int l) {
+	int k = layer_kind[l];
+	return k < 0 ? vec4(0.0) : SURFACE_WEATHER[k];
+}
+
+float layer_patch(int l) {
+	int k = layer_kind[l];
+	return k < 0 ? 0.0 : SURFACE_PATCH[k];
+}
+
 void fragment() {
 	ivec2 sq = clamp(ivec2(floor(smp)), ivec2(0), ivec2(255));
 	int here = int(texelFetch(layers, sq + 1, 0).r * 255.0 + 0.5);
@@ -70,11 +87,29 @@ void fragment() {
 	int l11 = int(texelFetch(layers, clamp(q0 + ivec2(1, 1), ivec2(0), ivec2(257)), 0).r * 255.0 + 0.5);
 	l00 = l00 > 31 ? here : l00; l10 = l10 > 31 ? here : l10; l01 = l01 > 31 ? here : l01; l11 = l11 > 31 ? here : l11;
 	vec4 c;
+	vec4 d = vec4(0.0, 0.0, 0.0, 1.0);
+	vec4 weather;
+	float patches;
+	vec2 at = uv * 384.0, mx = dx * 384.0, my = dy * 384.0;     // metres in the tile
+	float near = relief_left(length(VERTEX));
 	if (l00 == l10 && l00 == l01 && l00 == l11) {
 		c = layer_colour(l00, uv, dx, dy);
+		weather = layer_weather(l00);
+		patches = layer_patch(l00);
+		if (near > 0.0) d = layer_relief(l00, at, mx, my);
 	} else {
+		weather = mix(mix(layer_weather(l00), layer_weather(l10), f.x), mix(layer_weather(l01), layer_weather(l11), f.x), f.y);
+		patches = mix(mix(layer_patch(l00), layer_patch(l10), f.x), mix(layer_patch(l01), layer_patch(l11), f.x), f.y);
+		if (near > 0.0) d = mix(mix(layer_relief(l00, at, mx, my), layer_relief(l10, at, mx, my), f.x),
+				mix(layer_relief(l01, at, mx, my), layer_relief(l11, at, mx, my), f.x), f.y);
 		c = mix(mix(layer_colour(l00, uv, dx, dy), layer_colour(l10, uv, dx, dy), f.x),
 				mix(layer_colour(l01, uv, dx, dy), layer_colour(l11, uv, dx, dy), f.x), f.y);
+	}
+	if (surface_on > 0.0) {
+		c.rgb *= mix(1.0, d.w, near);
+		c.a += d.z * near;
+		weather_add(weather * surface_on, patches * surface_on, at, false, mx, my, c.rgb, c.a);
+		c.a = clamp(c.a, 0.05, 1.0);
 	}
 	ALBEDO = c.rgb;
 	ROUGHNESS = c.a;
@@ -82,5 +117,6 @@ void fragment() {
 	AO = texture(rt_ao, SCREEN_UV).r;
 	vec2 n = texture(normals, (smp + 0.5) / 257.0).rg;
 	vec3 nn = vec3(n.x, sqrt(max(0.0, 1.0 - dot(n, n))), n.y);
+	nn += vec3(d.x, 0.0, -d.y) * near;
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(nn, 0.0)).xyz);
 }

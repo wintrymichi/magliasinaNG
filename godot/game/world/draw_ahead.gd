@@ -91,6 +91,7 @@ static func rubble(r: Rubble) -> Array:
 ## those of a drive are in here: `tests/kinds.gd` looks for more. A new shader or vertex format of the exporter belongs here.
 const NTU := Mesh.ARRAY_FORMAT_VERTEX | Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_TANGENT | Mesh.ARRAY_FORMAT_TEX_UV
 const NTCU := NTU | Mesh.ARRAY_FORMAT_COLOR
+const UV2 := Mesh.ARRAY_FORMAT_TEX_UV2
 const TREE := NTCU | Mesh.ARRAY_FORMAT_CUSTOM0
 const WORLD := [
 	["terrain", Mesh.ARRAY_FORMAT_VERTEX | Mesh.ARRAY_FORMAT_TEX_UV, false, true],
@@ -101,7 +102,13 @@ const WORLD := [
 	["world_scissor", NTU, false, true], ["world_scissor", NTCU, false, true], ["world_scissor", NTCU, true, true], ["world_scissor", NTCU, true, false],
 	["world_scissor_2s", NTU, false, true], ["world_scissor_2s", NTCU, false, true],
 	["world_blend", NTU, false, true], ["world_blend", NTCU, false, true], ["world_blend_2s", NTU, false, true],
+	# the small parts of the houses (house_looks), with a second UV
+	["world_opaque", NTU | UV2, false, false], ["world_opaque", NTCU | UV2, false, false],
+	["world_opaque_2s", NTU | UV2, false, false], ["world_opaque_2s", NTCU | UV2, false, false],
+	["world_blend", NTU | UV2, false, false], ["world_blend", NTCU | UV2, false, false],
 	["tree_wood", TREE, true, true], ["tree_leaves", TREE, true, true], ["tree_far", NTU, true, true],
+	["tree_wood", TREE, true, false], ["tree_leaves", TREE, true, false],
+	["grass", (TREE | Mesh.ARRAY_FORMAT_CUSTOM1) & ~Mesh.ARRAY_FORMAT_TEX_UV, true, false],
 ]
 
 
@@ -144,11 +151,16 @@ static func _triangle(format: int) -> ArrayMesh:
 		a[Mesh.ARRAY_COLOR] = PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE])
 	if format & Mesh.ARRAY_FORMAT_TEX_UV:
 		a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN])
+	if format & UV2:
+		a[Mesh.ARRAY_TEX_UV2] = a[Mesh.ARRAY_TEX_UV]
 	if format & Mesh.ARRAY_FORMAT_CUSTOM0:
 		var c := PackedFloat32Array()
 		c.resize(12)
 		a[Mesh.ARRAY_CUSTOM0] = c
 		flags = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	if format & Mesh.ARRAY_FORMAT_CUSTOM1:
+		a[Mesh.ARRAY_CUSTOM1] = a[Mesh.ARRAY_CUSTOM0]
+		flags |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, flags)
 	return m

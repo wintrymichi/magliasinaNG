@@ -1,6 +1,6 @@
 # The trees of Ticino
 
-27 models of 8 species, made by scripts; no model of anyone else is used. The leaves and barks are CC0 photographs (`../CREDITS.md`).
+27 trees of 8 species and 3 bushes, made by scripts; no model of anyone else is used. The leaves and barks are CC0 photographs (`../CREDITS.md`).
 
 | Step | Script | Result |
 |---|---|---|
@@ -33,4 +33,22 @@ woods 70 % of the neighbours within 70 m are of one kind, and the slender varian
 | any small broadleaf outside the woods, below 340 m | 7 % palms | |
 | any broadleaf above 1,500 m | | larch and birch |
 
-Bushes, hedges and cypresses are still the packages' own.
+| `fluffy_bush`, `generibush`, `tree_*_bush_*` | hazel from 2.4 m, else laurel and bramble | the same |
+
+Hedges and cypresses are still the packages' own.
+
+## More than the map has
+
+Nothing of this is in the packages, so every zone has it without a new export.
+
+- **Younger trees** (`TreeLibrary._more_trees`): 35 % of the trees of a wood get a neighbour of half to 0.85 of their size. They are solid and break like the others.
+- **Undergrowth** (`TreeLibrary.undergrowth`, drawn by `TreeField` up to 95 m): bramble, hazel, laurel, and small spruces from 1,000 m up. The car drives through it.
+  Both stand only on the layers `ForestFloor*` and `BankWood` without `Verge`: in the zones looked at, roads and houses never lie on those.
+- **Grass** (`game/world/grass_field.gd`, `game/shaders/grass.gdshader`): patches of 4 x 4 m modelled blade by blade in `make_grass.py`, made into
+  meshes by `game/tools/build_grass.gd`. The layer of the ground says how high and how thick it grows (lawn, meadow, verge, ferns in the woods).
+  A mask of each 64 m cell, made from the collision's triangles, keeps it off roads, houses and walls.
+
+| Step | Script | Result |
+|---|---|---|
+| 1 | `blender --background --factory-startup --python make_grass.py -- <patches>` | `meadow_0.patch` to `wood_2.patch` |
+| 2 | `godot --headless --path godot/game -s res://tools/build_grass.gd -- --from=<patches>` | `trees/grass/*.res` |
