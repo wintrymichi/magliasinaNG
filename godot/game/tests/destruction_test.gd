@@ -117,8 +117,8 @@ func _find(what: String, nth: int) -> Dictionary:
 			var eye: Vector3 = p - dir * float(Game.option("back", "7")) + back
 			eye.y = down.position.y + float(Game.option("up", "2.6"))
 			ok = ok and _ray(eye, Vector3(p.x, eye.y - 1.0, p.z) - dir * 0.6).is_empty()        # the picture sees the place
-			ok = ok and _ray(Vector3(p.x, eye.y - 1.0, p.z) - dir * 1.2, eye).is_empty()
 			var room := float(Game.option("room", "0"))
+			ok = ok and (room == 0.0 or _ray(Vector3(p.x, eye.y - 1.0, p.z) - dir * 1.2, eye).is_empty())
 			for x: float in [-0.5, 0.0, 0.5] if room > 0.0 else []:
 				var o := Vector3(p.x, down.position.y + 1.6, p.z) + dir * 1.2
 				ok = ok and _ray(o, o + dir.rotated(Vector3.UP, x) * room).is_empty()

@@ -662,5 +662,6 @@ static func _caps(caps: Array, rng: RandomNumberGenerator) -> ArrayMesh:
 				Rubble._tri(st, t[0], t[1], t[2], 0.5)
 	if not any:
 		return null
-	st.set_material(torn)
+	if torn:
+		st.set_material(torn)
 	return Rubble._commit(st, null)
