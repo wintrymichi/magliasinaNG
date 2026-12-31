@@ -781,6 +781,8 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	rough.resize(32)
 	var verge := PackedFloat32Array()
 	verge.resize(32)
+	var dry := PackedFloat32Array()
+	dry.resize(32)
 	var kinds := PackedInt32Array()
 	kinds.resize(32)
 	kinds.fill(-1)
@@ -791,6 +793,7 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 		tint[i] = mat.get_shader_parameter("tint")
 		verge[i] = float(Surfaces.VERGES.get(str(m.layers[i].material), 0.0))
 		kinds[i] = Surfaces.kind_of(str(m.layers[i].material))
+		dry[i] = 1.0 if str(m.layers[i].material).begins_with("ter_grass") else 0.0
 		rough[i] = mat.get_shader_parameter("roughness_k")
 		# a whole number of repeats in a tile: no seam and no global coordinate
 		rep[i] = roundf(384.0 / float(m.layers[i].get("world_m", 6.0)))
@@ -805,7 +808,7 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	var arr := Texture2DArray.new()
 	arr.create_from_images((res[1] as TerrainLayers).images)
 	_shaders[zone] = {"albedo": arr, "layer_tint": tint,
-			"layer_repeat": rep, "layer_rough": rough, "layer_kind": kinds, "layer_verge": verge}
+			"layer_repeat": rep, "layer_rough": rough, "layer_kind": kinds, "layer_verge": verge, "layer_dry": dry}
 
 
 func _step_for(t: Vector2i) -> int:

@@ -16,6 +16,7 @@ uniform float layer_repeat[32];                                  // repeats of t
 uniform float layer_rough[32];
 uniform int layer_kind[32];                                      // the kind of detail.gdshaderinc, -1: none
 uniform float layer_verge[32];                                   // share of earth and grit on it (Surfaces.VERGES)
+uniform float layer_dry[32];                                    // 1: a meadow, which turns to straw on slopes that look south
 uniform float step_here = 1.0;                                   // samples between two vertices of this level
 uniform sampler2D drops : filter_nearest, repeat_disable;        // how far down the vertices of steps 2, 4... go
 uniform vec4 step_corners = vec4(1.0);                           // the coarsest tile at the corner SW, SE, NW, NE
@@ -53,6 +54,20 @@ void vertex() {
 	NORMAL = vec3(0.0, 1.0, 0.0);
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	rel = place - MAIN_CAM_INV_VIEW_MATRIX[3].xz;
+}
+
+float place_hash(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+
+/// How yellow a meadow is, 0 to 1: the rule of the tall grass (grass.gdshader), so that the slopes stay straw beyond the last blades.
+float straw(vec2 foot, float south) {
+	vec2 p = foot * 0.045, i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float n = mix(mix(place_hash(i), place_hash(i + vec2(1.0, 0.0)), f.x), mix(place_hash(i + vec2(0.0, 1.0)), place_hash(i + vec2(1.0, 1.0)), f.x), f.y);
+	return clamp((0.26 + 0.9 * (n - 0.5) + 1.7 * south) * 1.5 - 0.25, 0.0, 0.8);
 }
 
 vec4 layer_colour(int l, vec2 uv, vec2 dx, vec2 dy, float bare) {
@@ -125,11 +140,17 @@ void fragment() {
 		weather_add(weather * surface_on, patches * surface_on, at, false, mx, my, c.rgb, c.a);
 		c.a = clamp(c.a, 0.05, 1.0);
 	}
+	vec2 n = texture(normals, (smp + 0.5) / 257.0).rg;
+	float meadow = mix(mix(layer_dry[l00], layer_dry[l10], f.x), mix(layer_dry[l01], layer_dry[l11], f.x), f.y);
+	if (meadow > 0.0) {
+		// below the blades a little, all of it where they end
+		float tone = dot(c.rgb, vec3(0.3, 0.6, 0.1));
+		c.rgb = mix(c.rgb, tone * vec3(1.62, 1.27, 0.57), straw(smp * 1.5, n.y) * meadow * mix(0.35, 1.0, smoothstep(30.0, 75.0, length(rel))));
+	}
 	ALBEDO = c.rgb;
 	ROUGHNESS = c.a;
 	SPECULAR = 0.25;
 	AO = texture(rt_ao, SCREEN_UV).r;
-	vec2 n = texture(normals, (smp + 0.5) / 257.0).rg;
 	vec3 nn = vec3(n.x, sqrt(max(0.0, 1.0 - dot(n, n))), n.y);
 	nn += vec3(d.x, 0.0, -d.y) * near;
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(nn, 0.0)).xyz);

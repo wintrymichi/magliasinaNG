@@ -204,7 +204,7 @@ void sky() {
 		float dither = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 		vec4 c = clouds(EYEDIR, AT_CUBEMAP_PASS ? 0.5 : dither, AT_CUBEMAP_PASS ? 8 : cloud_steps, near, around);
 		// lit clouds are the whitest things of a clear day, two to three times brighter than the blue around them
-		c.rgb *= mix(1.0, 2.2, clear);
+		c.rgb *= mix(1.0, 2.9, clear);
 		if (c.a > 0.01) {
 			vec4 high = ice(EYEDIR, near, around);
 			c = vec4(c.rgb + high.rgb * c.a, c.a * high.a);

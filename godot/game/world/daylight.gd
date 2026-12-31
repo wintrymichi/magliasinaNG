@@ -15,7 +15,7 @@ const SUN_POWER := 11.0                  ## irradiance above the air: the sun at
 const EYE_OPEN := 1.25                    ## the most and the least that auto exposure makes of the light
 const EYE_CLOSED := 0.8
 const FILL := 0.24                       ## of the sun's light on level ground that lit things give back to the shadows
-const DAY_EXPOSURE := 0.52               ## asphalt of 0.12 in the sun is a middle grey, 115 to 135 of 255
+const DAY_EXPOSURE := 0.60               ## asphalt of 0.12 in the sun is a middle grey, 115 to 135 of 255
 const WIND := Vector2(6.5, 2.5)
 
 var hour := 16.5:                        ## local summer time, 0-24
@@ -265,7 +265,7 @@ func _apply_hour() -> void:
 	env.ambient_light_sky_contribution = 1.0 - 0.7 * fill
 	sky_mat.set_shader_parameter("clear", fill)
 	env.ambient_light_color = Color(given.r, given.g, given.b).linear_to_srgb()
-	env.tonemap_agx_contrast = lerpf(1.25, 1.12, fill)
+	env.tonemap_agx_contrast = lerpf(1.25, 1.18, fill)
 	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE, 0.80, closed), 1.5, smoothstep(0.25, -0.05, s.y)), 1.9, night)
 	env.fog_density = 0.000045 * haze
 	if _attributes:
