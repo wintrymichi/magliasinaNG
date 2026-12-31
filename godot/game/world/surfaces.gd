@@ -103,7 +103,26 @@ static func renew(mat: ShaderMaterial, material: String) -> void:
 
 
 ## On the main thread, before the first zone is loaded.
+## Only to measure the shader of many materials: --many=early (the table is read for every corner, as up to build 28) or --many=small
+## (one array for all pictures, so they are wrong).
+static func _many() -> void:
+	var how: String = {"early": "TABLE_IN_VERTEX", "small": "ONE_ARRAY"}.get(Game.option("many"), "")
+	if how == "" or _others:
+		return
+	for k in ["opaque_many", "opaque_many_2s", "scissor_many", "scissor_many_2s", "blend_many", "blend_many_2s"]:
+		var path := "res://shaders/world_%s.gdshader" % k
+		if ResourceLoader.exists(path):
+			var sh := load(path) as Shader
+			sh.code = sh.code.replace("#define MANY", "#define MANY\n#define " + how)
+			_others.append(sh)
+	print("shaders of many materials: ", how, " in ", _others.size())
+
+
+static var _others: Array[Shader] = []
+
+
 static func setup() -> void:
+	_many()
 	RenderingServer.global_shader_parameter_set("surface_tex", _pictures()[0])
 	RenderingServer.global_shader_parameter_set("weather_tex", _pictures()[1])
 	apply()

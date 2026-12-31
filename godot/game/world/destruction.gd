@@ -15,6 +15,7 @@ const NEAR_M := 45.0
 const WATCH_S := 0.25
 const LATER_US := 2000                 ## for the rest of a blow in one frame
 const SLICE_US := 200                   ## for the search in one step
+const STEPS_AT_WALLS := 3              ## physics steps in one picture while walls break
 const TASKS := 3                        ## meshes read at a time
 const DOWN := Vector3(0, 40, 0)
 
@@ -46,6 +47,8 @@ var _next: Array[Array] = []            # the same of the last round, the neares
 var _tasks := {}                        # MeshCut.Holder -> task that reads it
 var _urgent := {}                       # holders that wait for a hole, however far they are
 var _later: Array[Callable] = []        # the rest of a blow, a little every frame
+var _slack := 0.0                       # s for which fewer steps a picture are allowed
+var _steps := 8                         # how many it was before
 var _until := 0                         # the end of this frame's part
 var _run := {}                          # what `broke` is told once a blow
 
@@ -69,6 +72,10 @@ func _ready() -> void:
 
 
 func _physics_process(dt: float) -> void:
+	if _slack > 0.0:
+		_slack -= dt
+		if _slack <= 0.0:
+			Engine.max_physics_steps_per_frame = _steps
 	if not on or car.freeze:
 		return
 	var t := [Time.get_ticks_usec()]
@@ -307,7 +314,11 @@ func _prepare() -> void:
 			Pool.wait(_tasks[h])
 			_tasks.erase(h)
 			_urgent.erase(h)
-			_again(h)
+			if h.pieces.is_empty():
+				_again(h)
+			else:
+				_apart(h)
+				break                            # one a step: Jolt makes its shapes then
 	if not _rest:
 		_search()
 	if _tasks.size() >= TASKS:
@@ -325,7 +336,50 @@ func _prepare() -> void:
 			h = null
 	if h:
 		h.read()
-		_tasks[h] = WorkerThreadPool.add_task(h.index)
+		_tasks[h] = WorkerThreadPool.add_task(h.index_apart if h.solid else h.index)
+
+
+## The body of a cell gives way to one with a shape for each of its parts.
+func _apart(h: MeshCut.Holder) -> void:
+	var parts := h.pieces
+	h.pieces = []
+	if not is_instance_valid(h.node) or not h.node.is_inside_tree():
+		return
+	var old: StaticBody3D = h.node.get_parent()
+	var tile: Node = old.get_parent()
+	if not _holders.has(tile) or old.get_child_count() != 1:
+		_again(h)
+		return
+	var t0 := Time.get_ticks_usec()
+	var b := StaticBody3D.new()
+	b.collision_layer = old.collision_layer
+	b.collision_mask = old.collision_mask
+	b.physics_material_override = old.physics_material_override
+	b.transform = old.transform
+	for k in old.get_meta_list():
+		b.set_meta(k, old.get_meta(k))
+	for g in old.get_groups():
+		b.add_to_group(g)
+	var backs: bool = (h.node.shape as ConcavePolygonShape3D).backface_collision
+	for q in parts:
+		var s := ConcavePolygonShape3D.new()
+		s.backface_collision = backs
+		s.set_faces(q.surfaces[0][Mesh.ARRAY_VERTEX])
+		var cs := CollisionShape3D.new()
+		cs.shape = s
+		b.add_child(cs)
+		q.node = cs
+	var name_of := old.name
+	tile.remove_child(old)
+	old.queue_free()
+	b.name = name_of
+	tile.add_child(b)
+	var list: Array[MeshCut.Holder] = _holders[tile]
+	list.remove_at(list.find(h))
+	list.append_array(parts)
+	SlowFrames.note("body in parts", t0)
+	for q in parts:
+		_again(q)
 
 
 ## Looks through the meshes for those near the car that are not ready, in rounds of a few steps each.
@@ -355,6 +409,8 @@ func _search() -> void:
 
 
 func _exit_tree() -> void:
+	if _slack > 0.0:
+		Engine.max_physics_steps_per_frame = _steps
 	for h: MeshCut.Holder in _tasks:
 		Pool.wait(_tasks[h])
 
@@ -547,6 +603,12 @@ func _break_wall(at: Vector3, n: Vector3, v: Vector3, end_on := false) -> bool:
 		energy = J_M2[what.kind] * 1.4 * high
 	if not strike(at, n, energy, 60.0, what.kind):
 		return false
+	# several walls in a row: a long picture asks for many steps in the next one, and each of them meets another wall. For half a
+	# second the game may rather run a little slow
+	if _slack <= 0.0:
+		_steps = Engine.max_physics_steps_per_frame
+	_slack = 0.5
+	Engine.max_physics_steps_per_frame = mini(_steps, STEPS_AT_WALLS)
 	var t0 := Time.get_ticks_usec()
 	var took := PackedInt32Array()
 	var hole := _hole(c, side, n, wide, high, 1.4 if end_on else 0.75)
@@ -632,6 +694,12 @@ func _hole(c: Vector3, side: Vector3, n: Vector3, wide: float, high: float, deep
 		for q in pts:
 			for d: float in [1.1, -deep]:
 				mine = mine.expand(o + side * q.x + Vector3.UP * q.y + n * d)
+		if k == 0:
+			var r := Rect2(pts[0], Vector2.ZERO)
+			for q in pts:
+				r = r.expand(q)
+			h.way = [planes[0], planes[1], Plane(side, side.dot(o) + r.end.x), Plane(-side, -side.dot(o) - r.position.x),
+					Plane(Vector3.UP, o.y + r.end.y), Plane(Vector3.DOWN, -o.y - r.position.y)]
 		h.prisms.append(planes)
 		h.boxes.append(mine)
 		h.box = mine if k == 0 else h.box.merge(mine)

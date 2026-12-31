@@ -31,6 +31,7 @@ player's PC).
 | File | What it does |
 |---|---|
 | `world/slow_frames.gd` | Only with `--slow=<ms>`: the log names every longer frame and where its time went (scripts, physics, drawing, waiting), and the means every 5 s; `each` names the scripts and parts, `walls broken` how many so far |
+| `world/surfaces.gd` `_many` | Only to measure: `--many=early` or `--many=small` draw merged surfaces another way |
 | `world/black_box.gd` | What the log holds when the game stops for good: settings and driver at the start, place, speed and card memory every 10 s, and a thread of its own that says when no new picture came for 6 s. Every line goes to the disk at once (`flush_stdout_on_print`) |
 | `world/levels.gd` | The fine detail levels of far houses, roads and walls are not on the graphics card; a coarser one stands in until they are back. `tests/levels_test.tscn` drives past and looks for gaps; `--levels=all` keeps everything |
 | `--background=1` | For tests on a PC that somebody uses: the window never takes the mouse or the keyboard |

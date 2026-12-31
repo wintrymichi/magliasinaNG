@@ -745,3 +745,14 @@
 - Godot's own switch `--gpu-profile` (before the `--`, works in the released engine too) prints once a second how long each pass took: depth pre-pass, shadows, opaque, transparent. Its "total" is
   another frame's: use the lines. Compare two packs with it before changing a shader again.
 - `--slow=<ms>` costs time itself: it says who took it, not how fast the game is. Measure speed without it.
+- Answer from the PC (build 27, pack 14 to 15, card ms): opaque pass 3.0 to 3.6, depth pre-pass 2.4 to 2.8, transparent 1.2 to 1.3, shadows the same, SSAO 0.97 to 0.53. SSAO itself is right with 15: its picture and
+  the normals of three meshes, drawn with both packs, are the same; so the card probably books a part of the depth pass on it (the two together are 3.4 in both), and what is lost is the opaque pass.
+- So now only the row goes from the corners to the pixels, and the pixels read the table (`LATE` in `world.gdshaderinc`). Fifteen numbers a corner less, in the depth pass too. Same picture. Not measured yet:
+  `--many=early` is the old way, `--many=small` takes every picture from one array (wrong pictures) and so shows what the choice between arrays costs.
+
+### Several walls in one picture (31.12.2026)
+
+- The PC showed 77 to 95 ms with 4 to 8 walls in **one** picture: a long picture asks for up to 12 physics steps in the next, and each of them meets another wall. While walls break at most 3 steps a picture are done now
+  (half a second after each wall; the game then runs a little slow below 40 fps).
+- A wall's cost was the collision: cells of 64 m with a thousand triangles that Jolt makes anew after each cut. The worker now takes a cell apart in parts of 16 m (`MeshCut.index_apart`, `Destruction._apart`), what lies flat stays
+  one part, or wheels would feel joints; and a body gets a hole with six planes instead of thirteen. Counted in the cloud, step of the blow: 8.5 to 5.5 ms.

@@ -12,6 +12,7 @@ class Hole:
 	var prisms: Array[Array] = []        # of Array[Plane]
 	var boxes: Array[AABB] = []          # of each prism
 	var box := AABB()                    # of all of them
+	var way := []                        # planes of the box round the first prism: what the car needs, with few planes
 	var floor_y := 0.0                   # flat ground below this stays
 
 	func moved(by: Vector3) -> Hole:
@@ -21,6 +22,7 @@ class Hole:
 		h.floor_y = floor_y + by.y
 		for b in boxes:
 			h.boxes.append(AABB(b.position + by, b.size))
+		h.way = way.map(func(q: Plane) -> Plane: return Plane(q.normal, q.d + q.normal.dot(by)))
 		for p in prisms:
 			h.prisms.append(p.map(func(q: Plane) -> Plane: return Plane(q.normal, q.d + q.normal.dot(by))))
 		return h
@@ -32,6 +34,7 @@ class Hole:
 ## The arrays of one mesh, or the faces of one collision body.
 class Holder:
 	const PART_M := 16.0
+	const PIECE_M := 16.0
 	var node: Node3D                     # MeshInstance3D, or the CollisionShape3D of a body
 	var surfaces: Array[Array] = []      # Mesh arrays; for a body only vertices and indices
 	var mats: Array[Material] = []
@@ -47,6 +50,7 @@ class Holder:
 	var parts: Array[Dictionary] = []    # with `split`: the things in a mesh of many small ones
 	var squares := {}                    # with `split`: square of PART_M -> its parts; one that flew off has "gone"
 	var split := false
+	var pieces: Array[Holder] = []       # of a body: itself in small parts, made by the worker (Destruction._apart)
 	var drawn := false                   # the node has our mesh, with the holes
 
 	## Levels has taken its mesh off the graphics card. It comes back when the car is near, see Destruction._came.
@@ -101,6 +105,35 @@ class Holder:
 		if split:
 			_find_parts()
 		ready = true
+
+	## Any thread, after read(). A body of a cell has a thousand triangles, and Jolt makes the whole shape anew after every cut. In
+	## parts of PIECE_M only those are made anew that the hole meets. What lies flat stays one part: wheels and floors would
+	## feel a joint.
+	func index_apart() -> void:
+		index()
+		var v: PackedVector3Array = surfaces[0][Mesh.ARRAY_VERTEX]
+		if v.size() < 3 * 150:
+			return
+		var by := {}
+		for i in range(0, v.size(), 3):
+			var n := (v[i + 2] - v[i]).cross(v[i + 1] - v[i])
+			var m := (v[i] + v[i + 1] + v[i + 2]) / 3.0
+			var k := Vector2i(floori(m.x / PIECE_M), floori(m.z / PIECE_M)) if absf(n.y) < 0.6 * n.length() else Vector2i(1 << 20, 0)
+			if not by.has(k):
+				by[k] = PackedVector3Array()
+			by[k].append_array(PackedVector3Array([v[i], v[i + 1], v[i + 2]]))
+		for f: PackedVector3Array in by.values():
+			var h := Holder.new()
+			h.solid = true
+			h.kinds = kinds
+			var a := []
+			a.resize(Mesh.ARRAY_MAX)
+			a[Mesh.ARRAY_VERTEX] = f
+			h.surfaces = [a]
+			h.box = Destruction.box_of(f)
+			h.boxed = true
+			h.index()
+			pieces.append(h)
 
 	func _put(s: int, t: int, a: Vector3, b: Vector3, c: Vector3) -> void:
 		var x0 := floori(minf(a.x, minf(b.x, c.x)) / CELL)
@@ -209,7 +242,7 @@ class Holder:
 		for i in 1 if solid else h.prisms.size():
 			if not h.boxes[i].intersects(box):
 				continue
-			var planes := h.prisms[i]
+			var planes: Array = h.way if solid and h.way else h.prisms[i]
 			if keep.is_empty() and not hit:
 				if MeshCut.misses(c, planes):
 					continue
