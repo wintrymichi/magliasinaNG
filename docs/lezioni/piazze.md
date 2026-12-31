@@ -25,6 +25,18 @@ What it does and which files: the head of `beamng/pipeline/piazze.py` and docs/f
   lanterns over a black square. Put the car on the square (a spawn there; its `p` must lie inside its own `tile`, or nothing is loaded).
 - A trial package showed every house as a blind, flat block: the folder of overrides held the zone's `*.materials.json` (naming `.png` files) in front of the
   base's (`.dds`), without the pictures. A fault of the trial, not of the zones. An override folder gets only the files of its own step.
+- **Piazza Castello in Lugano stayed a bare brown slab** (michi's screenshot, 31.12.2026): the step took the slab over its car park (`props/rampe_lugano`)
+  for a paving made by hand (30 % of the square) and left it. The slab is a floor now (`FLOORS`). Before calling a place "made by hand", look at what the
+  hand-made shape is. Where the terrain is cut open for a ramp (layer 255) and no floor lies, nothing is paved (`no_ground`).
+- **Islands and forecourts without a square in OpenStreetMap** (`yards()`): flat tops of walls, pavements and islands at least 6 m wide, 200 m2, at the
+  height of a road that runs along 40 % of their edge. Without the last rule Lugano has 377 of them, most of them courts behind houses. They get no fountain
+  and no invented cafe, at most four lanterns.
+- Joining 3.4 million faces of walls with shapely took over ten minutes: first the 2 m squares with much flat area, then half metre squares, then
+  shapely only on what is left (50 s in Lugano). `samples()` halves a face nine times and drops what is still large: a slab of 300 m2 came out empty and
+  whole forecourts were missing without a message; large faces go through `inner()`.
+- **Grass tufts on the paving**: the tufts along the roads (`edge_*` in the forest) stay when a square is laid over their place: `weed()`. The grass the
+  ground layers grow is no problem, the Godot game leaves it out under every collision face.
+- The pavings of a block of 200 m are one shape: each surface costs the card at least 64 KB per buffer.
 
 Cost (31.12.2026): Bellinzona 7 squares, 366 things, 8,900 triangles of paving, 15 s; Locarno 19, 540, 30,000, 62 s; Lugano 51, 1,372, 46,600, 71 s. A thing
 has 50 to 1,500 triangles near and 20 to 236 from 60-160 m on. Four sets of pictures, shared by the whole map.
