@@ -1,6 +1,21 @@
 # Zones godot_zones.yml exports and packs when this file is pushed: one a line, "far" for the coarse far view, "all" for the whole canton with "far",
 # "rest" for what is not on the release yet, "game" for only the Windows game.
-# the Malcantone zones built without street photo data; ti_0_0 and ti_0_m1 follow
+# the four Malcantone zones built without street photo data, and all that share a border with them
 from: ticino-completo
 to: godot-ticino-14
+ti_0_0 @ ticino-zones-v40
 ti_0_m1 @ ticino-zones-v40
+ti_m1_0 @ ticino-zones-v40
+ti_1_0 @ ticino-zones-v41
+ti_0_1
+ti_0_m2
+ti_1_1
+ti_1_m1
+ti_1_m2
+ti_2_0
+ti_2_1
+ti_2_m1
+ti_m1_1
+ti_m1_m1
+ti_m2_1
+ti_2_m3
