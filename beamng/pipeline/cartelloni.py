@@ -53,6 +53,9 @@ TRUNK_GAP = 0.6             # m from the middle of a trunk
 EYE = 3.0                   # m behind the main road's edge: the eyes of who comes out of a side road (VSS 40 273a)
 SIGHT = 30.0                # m along the main road that they must see past a board
 LEVEL_ROAD = (-1.2, 2.0)    # m, the board's ground under / over the road
+SEEN_BACK = 20.0            # m: a road whose edge is this near behind a board gives its back a poster too
+BACK_ROAD = (-8.0, 5.0)     # m, that road under / over the board's ground
+BACK_SHIFT = 11             # the back's poster is this many further in the sheet than the front's
 TILT = 0.8                  # m, the most its two ends may differ
 POSTER = (2.685, 1.28)      # m, F12
 FRAME = 0.06
@@ -257,6 +260,27 @@ SKIP_GROUPS = re.compile(r"^(roads/markings|level_objects/(backdrop|terrain_skin
 LOW_PLANTS = re.compile(r"^(edge_|lush_|italy_guardrails)")
 BUSH = re.compile(r"^(skin_|fluffy|generibush|cypress_hedge)")
 THINGS = "road paved building thing trunk bush".split()
+
+
+def road_behind(c, f, z, ax, tree):
+    """Whether a road runs past the back of a board at c (level x, y; ground z) facing f: its drivers would see a blank sheet
+    (Lugano, 6253, 2098: the board faces the upper of two roads, the lower one passes 4 m behind it)."""
+    if not len(ax):
+        return False
+    a = ax[tree.query_ball_point(c, SEEN_BACK + 12.0)]
+    v = a[:, :2] - c
+    d = np.hypot(*v.T)
+    return bool(((d - a[:, 3] <= SEEN_BACK) & (v @ f < -0.7 * d) & (np.abs(a[:, 4:6] @ f) < 0.6)
+                 & (a[:, 2] - z > BACK_ROAD[0]) & (a[:, 2] - z < BACK_ROAD[1])).any())
+
+
+def other_poster(uv, sheet_h):
+    """(u0, v0, u1, v1) of the poster on the back of the one at uv."""
+    n = sum(len(a[6]) for a in ADS)
+    k = int(round(uv[0] * 4)) + 4 * int(round((1 - uv[3]) * sheet_h / CELL[1]))
+    k = (k + BACK_SHIFT) % n
+    x, y = (k % 4) / 4, (k // 4) * CELL[1] / sheet_h
+    return (x, 1 - y - CELL[1] / sheet_h, x + 0.25, 1 - y)
 
 
 def footprint(c, t, f, width):
@@ -482,8 +506,13 @@ def in_square(c, zone):
     return any(x0 <= c[0] <= x1 and y0 <= c[1] <= y1 for x0, y0, x1, y1 in NO_BOARDS.get(zone, ()))
 
 
+class Spot(tuple):
+    """(centre, t, f, boards, [middle of the poster on the sheet]); back: whether the other side has posters too."""
+    back = False
+
+
 def spots_there(zi, L):
-    """The boards of a level, read from their shapes: ([(centre, t, f, boards, [poster index])], {material: its name here})."""
+    """The boards of a level, read from their shapes: ([Spot], {material: its name here})."""
     P, names = [], {}
     for s in L.shapes:
         if s.group != f"props/{GROUP}":
@@ -498,7 +527,12 @@ def spots_there(zi, L):
                 n = np.cross(q[1] - q[0], q[2] - q[0])[:2]
                 f = n / np.hypot(*n)
                 P.append(((q[:, :2].min(0) + q[:, :2].max(0)) / 2 - f * 0.051, f, (u.min(0) + u.max(0)) / 2))
-    out, used = [], set()
+    out, used, backs = [], set(), set()
+    tree = cKDTree([p[0] for p in P]) if P else None
+    for i, (c, f, _) in enumerate(P):                 # the front was written first
+        j = next((j for j in tree.query_ball_point(c, 0.05) if j > i and P[j][1] @ f < -0.99), None)
+        if j is not None and i not in used:
+            used.add(j), backs.add(i)
     for i, (c, f, u) in enumerate(P):
         if i in used:
             continue
@@ -507,7 +541,8 @@ def spots_there(zi, L):
                      and abs(np.hypot(*(P[j][0] - c)) - POSTER[0] - 2 * FRAME - 0.3) < 0.05), None)
         two = [i] if pair is None else sorted((i, pair), key=lambda j: P[j][0] @ t)
         used.update(two)
-        out.append((np.mean([P[j][0] for j in two], 0), t, f, len(two), [P[j][2] for j in two]))
+        out.append(Spot((np.mean([P[j][0] for j in two], 0), t, f, len(two), [P[j][2] for j in two])))
+        out[-1].back = i in backs
     return out, names
 
 
@@ -533,8 +568,9 @@ def _poster_parts(data, name):
     return out
 
 
-def tiles_of(spots, ground, names=None):
-    """{tile: catene.Shape} of the boards; spots: [(centre, t, f, boards, [(u0, v0, u1, v1)])]."""
+def tiles_of(spots, ground, names=None, roads=None, sheet_h=4096):
+    """{tile: catene.Shape} of the boards; spots: [(centre, t, f, boards, [(u0, v0, u1, v1)])]; roads: (axes, their tree),
+    for the boards with a road behind them, which get posters on both sides."""
     metal, sheet = ((names or {}).get(m, m) for m in ("mp_cart_metal", "mp_cart_poster"))
     tiles = {}
     bw = POSTER[0] + 2 * FRAME
@@ -543,6 +579,7 @@ def tiles_of(spots, ground, names=None):
         S = tiles.get(key)
         if S is None:
             S = tiles[key] = catene.Shape(((key[0] + 0.5) * TILE, (key[1] + 0.5) * TILE, 0.0))
+        back = roads is not None and road_behind(c, f, ground(*c), *roads)
         for b in range(nb):
             bc = c + t * ((b - (nb - 1) / 2) * (bw + 0.3))
             pl_ = [bc - t * (bw / 2 - 0.25), bc + t * (bw / 2 - 0.25)]
@@ -554,12 +591,13 @@ def tiles_of(spots, ground, names=None):
             for p, g in zip(pl_, gs):
                 S.box(metal, p - f * 0.1, t, 0.1, 0.1, g - 0.3, z0 - FRAME, POST_COL, skip=("-z",))
             # a viewer on the road looks along -f: his right is (-f_y, f_x), and right x up = f (the quad's normal)
-            right = np.array([-f[1], f[0]])
-            fc = bc + f * 0.051
-            pa, pb = fc - right * POSTER[0] / 2, fc + right * POSTER[0] / 2
-            u0, v0, u1, v1 = uvs[b]
-            S.quad(sheet, [np.r_[pa, z0], np.r_[pb, z0], np.r_[pb, z1], np.r_[pa, z1]],
-                   [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], (255, 255, 255))
+            for g, uv in ((f, uvs[b]), *([(-f, other_poster(uvs[b], sheet_h))] if back else [])):
+                right = np.array([-g[1], g[0]])
+                fc = bc + g * 0.051
+                pa, pb = fc - right * POSTER[0] / 2, fc + right * POSTER[0] / 2
+                u0, v0, u1, v1 = uv
+                S.quad(sheet, [np.r_[pa, z0], np.r_[pb, z0], np.r_[pb, z1], np.r_[pa, z1]],
+                       [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], (255, 255, 255))
     return tiles
 
 
@@ -640,7 +678,7 @@ def correct(zi, lv, root, report, t0, write=True):
     sheet_h = sheet_height(zi, lv)
     half[1] = CELL[1] / 2 / sheet_h
     cells = [(c, t, f, nb, [(*(u - half), *(u + half)) for u in us]) for c, t, f, nb, us in new]
-    files, objs = shape_files(lv, tiles_of(cells, ground, names), any(n.endswith(".cdae") for n in old), old)
+    files, objs = shape_files(lv, tiles_of(cells, ground, names, (A.ax, A.tree), sheet_h), any(n.endswith(".cdae") for n in old), old)
     out = {n: None for n in old if n in zi.NameToInfo and n not in files}
     out.update(files)
     out[gi] = lines(objs) if objs else b""
@@ -719,7 +757,7 @@ def cartelloni_step(root, report=None):
                                             round(float(f[1]), 3), nb])
         boards.append((c, t, f, nb, [A.uv(int(rng.integers(len(posts)))) for _ in range(nb)]))
         rep["boards"] += nb
-    new_files, objs = shape_files(lv, tiles_of(boards, ground))
+    new_files, objs = shape_files(lv, tiles_of(boards, ground, None, (G.ax, G.tree), A.H))
     from PIL import Image
     with tempfile.TemporaryDirectory(prefix="magliaso_cartelloni_") as tmp:
         for fn, im in (("t_cart_posters.png", atlas), ("t_cart_white.png", Image.new("RGB", (16, 16), (255,) * 3))):
@@ -740,8 +778,88 @@ def cartelloni_step(root, report=None):
     return _done(rep, report, t0)
 
 
+def ai_axes(zi, lv):
+    f = f"{lv}/main/MissionGroup/AIRoads/items.level.json"
+    ax = axes(ls.read_rows(zi, f)) if f in zi.NameToInfo else np.zeros((0, 7))
+    return ax, cKDTree(ax[:, :2] if len(ax) else np.full((1, 2), 1e9))
+
+
+def poster_backs(root, zi, lv, write=True):
+    """The boards of a finished level with a road behind them get posters on that side too, in the compiled shapes as they
+    are (the slicer has cut them: nothing else changes); how many boards lacked them."""
+    import cdae
+    shapes = [s for s in ls.LevelShapes(zi, lv).shapes if s.group == f"props/{GROUP}" and s.file.endswith(".cdae")]
+    if not shapes:
+        return 0
+    ground, roads = ca.pc.Ground(root, lv), ai_axes(zi, lv)
+    sheet_h = sheet_height(zi, lv) if write else 4096
+    total, files = 0, {}
+    for s in shapes:
+        d = cdae.decode(zi.read(s.file))
+        fine = {id(m) for m in cdae.finest_meshes(d)}
+        hit = False
+        for m in d["meshes"]:
+            if m["type"] != 0 or not m["verts"][0]:
+                continue
+            a = cdae.mesh_arrays(m)
+            I = a["indices"].astype(np.int64)
+            rows, new_i, new_v = [], [], []
+            nv, at = len(a["verts"]), 0
+            for st, cnt, k in a["primitives"]:
+                T = I[st:st + cnt]
+                if ls.plain(d["materials"][int(k) & cdae.PRIM_MATERIAL_MASK]["name"]) == "mp_cart_poster":
+                    Q = T.reshape(-1, 6)                                     # two triangles a poster
+                    W = s.world(a["verts"].astype(float)[Q.ravel()]).reshape(-1, 6, 3)
+                    N = a["norms"][Q[:, 0], :2].astype(float)
+                    N = s.world(np.c_[N, np.zeros(len(N))])[:, :2] - s.world(np.zeros((1, 3)))[:, :2]
+                    N /= np.hypot(*N.T)[:, None]
+                    C = (W[:, :, :2].min(1) + W[:, :, :2].max(1)) / 2 - N * 0.051
+                    for q, c, f in zip(Q, C, N):
+                        if any(np.hypot(*(c - c2)) < 0.05 and f @ f2 < -0.99 for c2, f2 in zip(C, N)) \
+                                or not road_behind(c, f, ground(*c), *roads):
+                            continue
+                        total += id(m) in fine
+                        ids, inv = np.unique(q, return_inverse=True)
+                        T = np.concatenate([T, nv + len(new_v) + inv.reshape(-1, 3)[:, ::-1].ravel()])
+                        new_v += [(int(i), q) for i in ids]
+                rows.append((at, len(T), int(k)))
+                new_i.append(T)
+                at += len(T)
+            if not new_v:
+                continue
+            hit = True
+            ids = np.array([i for i, _ in new_v])
+            V, U, N, G = (np.concatenate([a[v], a[v][ids]]).copy() for v in ("verts", "tverts", "norms", "tangents"))
+            V[nv:] -= N[nv:] * 0.102
+            N[nv:] *= -1
+            G[nv:, :3] *= -1                                                 # the lettering runs the other way, its up stays
+            for j, (i, q) in enumerate(new_v):
+                u = a["tverts"][q].astype(float)
+                (u0, w0), (u1, w1) = u.min(0), u.max(0)                      # w = 1 - v
+                to = other_poster((u0, 1 - w1, u1, 1 - w0), sheet_h)
+                U[nv + j] = (to[2] - (a["tverts"][i, 0] - u0) / (u1 - u0) * (to[2] - to[0]),
+                             1 - to[3] + (a["tverts"][i, 1] - w0) / (w1 - w0) * (to[3] - to[1]))
+            for v, x in (("verts", V), ("tverts", U), ("norms", N), ("tangents", G)):
+                m[v] = (len(x), m[v][1], x.astype("<f4").tobytes())
+            for v in ("tverts2", "colors", "encodedNorms"):
+                n, e, data = m[v]
+                if n == nv:
+                    x = np.frombuffer(data, np.uint8).reshape(nv, e)
+                    m[v] = (nv + len(ids), e, np.concatenate([x, x[ids]]).tobytes())
+            new_i = np.concatenate(new_i)
+            m["indices"] = (len(new_i), m["indices"][1], new_i.astype("<u4").tobytes())
+            m["primitives"] = (len(rows), m["primitives"][1], np.array(rows, "<i4").tobytes())
+            m["vertsPerFrame"] = nv + len(ids)
+        if hit and write:
+            files[s.file] = cdae.encode_raw(d)
+    if files:
+        ls.write_files(zi, files)
+    return total
+
+
 def poster_names_step(root, report=None):
-    """The posters of a finished level drawn again with the names of today; no board moves. In a zone the picture and its
+    """The posters of a finished level drawn again with the names of today, and on both sides of the boards between two
+    roads (poster_backs); no board moves. In a zone the picture and its
     material carry the hash of their content (zone_names.py: the region takes a name once for all zones), so both get a new one,
     in the shapes too. Idempotent."""
     import hashlib
@@ -760,9 +878,10 @@ def poster_names_step(root, report=None):
     buf = io.BytesIO()
     A.image().save(buf, "PNG")
     data = buf.getvalue()
+    backs = poster_backs(root, zi, f"levels/{LEVEL_NAME}")
     if zi.read(have[0]) == data:
-        print("poster_names: nothing to do", flush=True)
-        return 0
+        print("poster_names: %d boards got a poster on the back, else nothing to do" % backs, flush=True)
+        return backs
     if "__" not in os.path.basename(have[0]):
         ls.write_files(zi, {have[0]: data})
     else:
@@ -778,26 +897,29 @@ def poster_names_step(root, report=None):
             if n.startswith(base) and n.endswith((".cdae", ".dae")):
                 zone_names.rename_shape((zi.path(n), names))
         ls.write_files(zi, {pic: data, mf: text.encode("utf-8"), have[0]: None})
-    print("poster_names: %d posters drawn again" % len(A.cells), flush=True)
-    return len(A.cells)
+    print("poster_names: %d posters drawn again, %d boards got one on the back" % (len(A.cells), backs), flush=True)
+    return len(A.cells) + backs
 
 
 def faults(root):
-    """{"near_brand_boards": the billboards whose posters are not today's (up to v3.8 every one copied a real chain)}; only reads."""
+    """{"near_brand_boards": the billboards whose posters are not today's (up to v3.8 every one copied a real chain),
+    "blank_boards": those that show a blank back to a road}; only reads."""
     from PIL import Image
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"
     pics = sorted(n for n in zi.NameToInfo if n.startswith(f"{lv}/{D}/t_cart_posters"))
+    out = {"near_brand_boards": 0, "blank_boards": 0}
     if not pics:
-        return {"near_brand_boards": 0}
+        return out
+    out["blank_boards"] = poster_backs(root, zi, lv, write=False)
     A = Atlas()
     for img, _ in posters():
         A.add(img)
     small = [np.asarray(im.convert("RGB").resize((256, 256), Image.BOX), float)
              for im in (A.image(), *(Image.open(io.BytesIO(zi.read(n))) for n in pics))]
-    if all(np.abs(b - small[0]).mean() < 4.0 for b in small[1:]):      # a .dds is not the same to the last bit
-        return {"near_brand_boards": 0}
-    return {"near_brand_boards": sum(s[3] for s in spots_there(zi, ls.LevelShapes(zi, lv))[0])}
+    if not all(np.abs(b - small[0]).mean() < 4.0 for b in small[1:]):      # a .dds is not the same to the last bit
+        out["near_brand_boards"] = sum(s[3] for s in spots_there(zi, ls.LevelShapes(zi, lv))[0])
+    return out
 
 
 def materials(rel):
