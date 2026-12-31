@@ -35,6 +35,8 @@ player's PC).
 | `world/col_cell.gd` | Reads BeamNG's collision cells (`TCC1`, `TCC2`), one body per ground type |
 | `world/far_view.gd`, `shaders/far.gdshader` | What is seen beyond the real tiles, out to the whole canton: a quadtree of coarse ground, woods and houses that gives way to the real tiles without holes |
 | `world/instance_chunk.gd` | Trees, grass, rails: many in one draw, each with its own detail level by its distance (in `shaders/world.gdshaderinc`) |
+| `world/tree_library.gd`, `world/tree_field.gd`, `trees/`, `shaders/tree*` | The trees: made by `../trees` ([README](../trees/README.md)), put in the place of the packages' simple ones when a tile loads; near ones as models that thin out with the distance, far ones as flat pictures |
+| `shaders/fade.gdshaderinc` | Soft changes: on the last ring of tiles the real thing and the far one are both drawn and share the pixels |
 | `world/zone_index.gd` | The packs: `<zone>.pck` with its `.part1.pck`..., `far.pck`, `textures_<n>.pck`; put them all in `zones` |
 | `shaders/world*` | Everything else: our own shaders, because loading `StandardMaterial3D` on threads can hang |
 | `world/daylight.gd`, `shaders/sky.gdshader` | Sun, moon, sky, clouds and air, all from the hour and the weather; shadows and the engine's effects as the player chose |
@@ -90,6 +92,8 @@ xvfb-run godot --path godot/game res://tests/flicker.tscn -- --packages=<f> --st
 godot --headless --path godot/game res://tests/holes_test.tscn -- --packages=<f>                     # collision of tiles with holes
 godot --headless --path godot/game res://tests/menu_test.tscn -- --packages=<f>                      # menu and controls (needs Magliaso)
 xvfb-run godot --path godot/game res://tests/intro_test.tscn -- --packages=<f> --intro=<v.ogv> --mode=play   # the video at the start; also --mode=skip, and --mode=none --intro=0
+godot --path godot/game --disable-vsync res://tests/bench.tscn -- --packages=<f> --spawn=x --road=<j>  # speed on a recorded road, pictures, flicker (its header)
+xvfb-run godot --path godot/game res://tests/tree_gallery.tscn -- --out=<folder>                       # every tree from several distances
 xvfb-run godot --path godot/game res://tests/graphics_test.tscn -- --packages=<f> --spawn=magliaso     # every graphics setting, picture of the page
 xvfb-run godot --path godot/game res://tests/cars_test.tscn -- --packages=<f> --out=<folder>         # car, colour, gearbox and assists in the menu
 xvfb-run godot --path godot/game res://tests/start_test.tscn -- --packages=<f> --out=<folder>        # start, menu, a place, with pictures

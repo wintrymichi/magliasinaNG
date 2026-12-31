@@ -499,6 +499,8 @@ func clear() -> void:
 	for k: String in loaded:
 		loaded[k].free()
 	loaded.clear()
+	if trees != null:
+		trees.changed()
 	_steps.clear()
 	index.far.forget()
 	_last_focus = Vector3.INF
