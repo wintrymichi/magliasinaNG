@@ -42,3 +42,4 @@
 2026-12-31T05:38:44Z the four Malcantone zones from open data only, into ticino-zones-v40
 2026-12-31T09:45:22Z ti_0_m1 ti_0_0 from the start: guard rails of the road Magliaso - Pura
 2026-12-31T14:00:51Z ti_0_m1 ti_0_0 from the start: supporting walls under the paving, new houses, clean ground
+2026-12-31T14:01:14Z ti_m1_0, the finishing steps on the stages of run 52909987150: new houses, clean ground
