@@ -46,7 +46,6 @@ jobs:
       MAGLIASO_DATASET: ${{ github.workspace }}
       MAGLIASO_BEAMNG_USER: ${{ github.workspace }}/../bm/beamng_user
       MAGLIASO_BEAMNG_GAME: /nonexistent
-      MAGLIASO_REFERENCE_ZIP: ${{ github.workspace }}/../bm/dist/magliaso_pura_v1.1.zip
       MAGLIASO_ZONE: ${{ inputs.zone != 'magliaso_pura' && format('{0}/beamng/ticino/zones/ti/{1}.json', github.workspace, inputs.zone) || '' }}
       PYTHONHASHSEED: "0"
       TILE_WORKERS: "4"                   # tilepool.py: the tiles of a step in forked workers, the runner has 4 cores
@@ -88,8 +87,6 @@ jobs:
           sudo apt-get update -q
           if [ "$STAGES" = true ]; then sudo apt-get install -y -q osmium-tool; fi
           mkdir -p "$MAGLIASO_ROOT/logs" "$MAGLIASO_ROOT/dist"
-          # the neutral textures
-          gh release download v1.1 --pattern magliaso_pura_v1.1.zip --dir "$MAGLIASO_ROOT/dist"
           if [ -n "$MAGLIASO_ZONE" ]; then cat "$MAGLIASO_ZONE"; fi
 
       # ------------------------------------------------------------------------------------------------- the stages

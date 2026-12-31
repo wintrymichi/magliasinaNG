@@ -411,8 +411,8 @@ def build(level_dir, level_name, scene, rng_seed=7, drivable=None, net_xy=None):
         bng.write_materials(os.path.join(level_dir, "art", "forest", "main.materials.json"), list(found.values()))
         if missing:
             print("WARNING tree materials not found:", missing)
-    else:                       # no game here: the definitions of the released level (same models)
-        vanilla.copy("art/forest/main.materials.json", os.path.join(level_dir, "art", "forest", "main.materials.json"))
+    else:                       # no game here: the definitions kept in dati (same models)
+        vanilla.forest_materials(os.path.join(level_dir, "art", "forest", "main.materials.json"))
     palms.add_materials(os.path.join(level_dir, "art", "forest", "main.materials.json"))   # also where the release had none
     g = "MissionGroup/level_objects/vegetation"
     scene.add(g, {"name": "theForest", "class": "Forest", "persistentId": bng.pid(), "lodReflectScalar": 0.15})

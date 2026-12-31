@@ -101,7 +101,6 @@ The exact versions are pinned in [`release_v2.4.yml`](https://github.com/wintrym
 | `MAGLIASO_BEAMNG_USER` | the game's user folder; the level is written to `levels/magliaso_pura` inside it | `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current` |
 | `MAGLIASO_BEAMNG_GAME` | the game's install folder (vanilla assets); `/nonexistent` to build without the game | Steam's `BeamNG.drive` folder |
 | `MAGLIASO_LEVEL_DIR` | where the level folder is written | `<BEAMNG_USER>/levels/magliaso_pura` |
-| `MAGLIASO_REFERENCE_ZIP` | the v1.1 release zip, source of the neutral textures (`vanilla.py`) | `<ROOT>/dist/magliaso_pura_v1.1.zip` |
 
 ## Building the level
 
@@ -115,11 +114,11 @@ D:/beamng_magliaso/venv/Scripts/python.exe -u build_level.py
 
 ### Building without the game
 
-Without the game, the same steps as [`release_v2.4.yml`](https://github.com/wintrymichi/magliasinaNG/blob/e9ac2c0/.github/workflows/release_v2.4.yml). The workflow first downloads the v1.1 release zip into `$MAGLIASO_ROOT/dist` (`gh release download v1.1`): the build takes its neutral textures.
+Without the game, the same steps as [`release_v2.4.yml`](https://github.com/wintrymichi/magliasinaNG/blob/e9ac2c0/.github/workflows/release_v2.4.yml).
 
 ```bash
 export MAGLIASO_ROOT=/path/data MAGLIASO_DATASET=$PWD MAGLIASO_BEAMNG_USER=/path/beamng_user
-export MAGLIASO_BEAMNG_GAME=/nonexistent MAGLIASO_REFERENCE_ZIP=/path/magliaso_pura_v1.1.zip
+export MAGLIASO_BEAMNG_GAME=/nonexistent
 cd beamng/pipeline
 python prepare_work.py && python download_swisstopo.py && python download_av.py && python download_tlm.py && python download_gwr.py
 python build_rasters.py && python landcover.py && python extract_buildings.py && python missing_buildings.py && python trees.py

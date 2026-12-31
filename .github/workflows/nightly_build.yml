@@ -39,7 +39,6 @@ jobs:
       MAGLIASO_DATASET: ${{ github.workspace }}
       MAGLIASO_BEAMNG_USER: ${{ github.workspace }}/../bm/beamng_user
       MAGLIASO_BEAMNG_GAME: /nonexistent
-      MAGLIASO_REFERENCE_ZIP: ${{ github.workspace }}/../bm/dist/magliaso_pura_v1.1.zip
       MAGLIASO_OSM_PINNED: "1"
       PYTHONHASHSEED: "0"
       PATCH_WORKERS: "2"
@@ -68,11 +67,6 @@ jobs:
           path: /home/runner/work/magliasinaNG/bm/data     # MAGLIASO_ROOT/data, written out: the cache takes no '..'
           key: v3-data-${{ hashFiles('beamng/pipeline/download_*.py') }}
           restore-keys: v3-data-
-
-      - name: Release v1.1 (objects of the original route, neutral textures)
-        run: |
-          mkdir -p "$MAGLIASO_ROOT/dist"
-          gh release download v1.1 --pattern magliaso_pura_v1.1.zip --dir "$MAGLIASO_ROOT/dist"
 
       - name: Download
         working-directory: beamng/pipeline

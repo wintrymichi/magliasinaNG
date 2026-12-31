@@ -89,12 +89,9 @@ LEVEL_NAME = ZONE["level"] if ZONE else "magliaso_pura"
 _USER_DEFAULT = (os.path.join(os.environ["LOCALAPPDATA"], "BeamNG", "BeamNG.drive", "current")
                  if os.name == "nt" and os.environ.get("LOCALAPPDATA") else os.path.join(ROOT, "beamng_user"))
 BEAMNG_USER = _path("MAGLIASO_BEAMNG_USER", _USER_DEFAULT)
-# BeamNG.drive install; it may be missing (the workflows set /nonexistent): then the copies of vanilla files in
-# REFERENCE_ZIP stand in for it (textures, forest materials; see vanilla.py). Empty = not installed.
+# BeamNG.drive install; it may be missing (the workflows set /nonexistent): then the material definitions of its
+# trees come from dati (vanilla.py). Empty = not installed.
 BEAMNG_GAME = os.environ.get("MAGLIASO_BEAMNG_GAME") or ""
-# the released level (zip) whose copies of vanilla files stand in for the game install when
-# BEAMNG_GAME does not exist (textures, forest materials; see vanilla.py)
-REFERENCE_ZIP = _path("MAGLIASO_REFERENCE_ZIP", os.path.join(ROOT, "dist", "magliaso_pura_v1.1.zip"))
 # MAGLIASO_LEVEL_DIR builds the level somewhere else (e.g. the public variant next to the
 # personal one installed in the game)
 LEVEL_DIR = _path("MAGLIASO_LEVEL_DIR", os.path.join(BEAMNG_USER, "levels", LEVEL_NAME))
@@ -228,8 +225,7 @@ except ImportError:
 if __name__ == "__main__":
     # python config.py: the paths in use, where each one comes from and whether it exists
     for var, value in (("MAGLIASO_ROOT", ROOT), ("MAGLIASO_DATASET", DATASET), ("MAGLIASO_BEAMNG_USER", BEAMNG_USER),
-                       ("MAGLIASO_BEAMNG_GAME", BEAMNG_GAME), ("MAGLIASO_REFERENCE_ZIP", REFERENCE_ZIP),
-                       ("MAGLIASO_LEVEL_DIR", LEVEL_DIR)):
+                       ("MAGLIASO_BEAMNG_GAME", BEAMNG_GAME), ("MAGLIASO_LEVEL_DIR", LEVEL_DIR)):
         src_ = ".env" if var in FROM_ENV_FILE else "env" if os.environ.get(var) else "default"
         ok = "ok" if value and os.path.exists(value) else "missing"
         print(f"{var:24s} {ok:7s} {src_:7s} {value}")
