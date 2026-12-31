@@ -7,6 +7,7 @@ WORDS (Piazza, Sagrato ...). Out: {"areas": [...], "points": [...], "ways": [...
 points, ways and buildings only within NEAR m of an area or of a street named after a square. Data: (c) OpenStreetMap contributors, ODbL.
 """
 import gzip, json, os, re, sys
+import numpy as np
 import osmium
 import shapely
 import shapely.wkb
@@ -79,7 +80,7 @@ class Read(osmium.SimpleHandler):
         c = g.centroid
         if not inside(c.x, c.y):
             return
-        g = shapely.transform(g, lambda p: [xy(*q) for q in p])
+        g = shapely.transform(g, lambda p: np.array([xy(*q) for q in p]))
         self.buildings.append(((("w" if a.from_way() else "r") + str(a.orig_id())), g, t, square))
 
 
