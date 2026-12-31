@@ -4,7 +4,6 @@ import numpy as np
 import bake
 import carlib as c
 from carlib import Mesh, box, ball, rod, rot, smax, smin, smooth, poly, unit
-from shape import AXLE, HUB, TRACK
 
 SIZE = 2048               # of the paint's normal map
 
@@ -130,15 +129,16 @@ class Skin:
         b.lines = [level(b.shoulder, d) for d in off]
         for line, depth, soft, side in b.creases:
             b.lines += [level(line, d) for d in (-soft, -soft / 2, 0, soft / 2, soft)]
-        for a in (-AXLE, AXLE):
-            b.lines += [lambda P, a=a, e=e: np.hypot(P[:, 1] - HUB - b.arch_dy, P[:, 2] - a) - b.arch - e for e in arcs]
+        for a in b.axles:
+            b.lines += [lambda P, a=a, e=e: np.hypot(P[:, 1] - b.hub - b.arch_dy, P[:, 2] - a) - b.arch - e for e in arcs]
         for q in b.lines:
             self.crease(q)
 
     def arches(self):
         r, dy = self.f.arch, self.f.arch_dy
-        for a in (-AXLE, AXLE):
-            self.cut("void", lambda P, a=a: np.maximum(np.hypot(np.maximum(P[:, 1] - HUB - dy, 0), P[:, 2] - a) - r, .42 - P[:, 0]), None)
+        hub = self.f.hub
+        for a in self.f.axles:
+            self.cut("void", lambda P, a=a: np.maximum(np.hypot(np.maximum(P[:, 1] - hub - dy, 0), P[:, 2] - a) - r, .42 - P[:, 0]), None)
 
     def panel(self, into, label, mat="paint", turn=None, longest=.078, **kw):
         P, T = self.s.part(label)
@@ -175,9 +175,9 @@ class Skin:
     def liners(self, inner=.40, outer=.865):
         """Wheel houses."""
         r = self.f.arch + .016
-        y0 = HUB + self.f.arch_dy
+        y0 = self.f.hub + self.f.arch_dy
         a = np.linspace(-.35, np.pi + .35, 15)
-        for z in (-AXLE, AXLE):
+        for z in self.f.axles:
             pts = np.stack([np.sin(a) * r + y0, np.cos(a) * r + z], 1)
             P = np.concatenate([np.column_stack([np.full(len(a), x), pts]) for x in (inner, outer if np.isscalar(outer) else outer[int(z > 0)])])
             n = np.stack([np.zeros(len(a)), -np.sin(a), -np.cos(a)], 1)

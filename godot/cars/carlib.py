@@ -446,9 +446,10 @@ def orient(P, N, T):
     return T
 
 
-def reduce(P, T, f, turn=9.0, longest=.075, straight=.0006, rounds=110, seed=1):
+def reduce(P, T, f, turn=9.0, longest=.075, straight=.0006, rounds=110, seed=1, L=None):
     """Fewer triangles by joining neighbouring points. It stops where the surface turns more than `turn` degrees between
-    two points or an edge would be longer than `longest`: so reflections stay true, and dents can bend the part."""
+    two points or an edge would be longer than `longest`: so reflections stay true, and dents can bend the part.
+    With L, a number for each triangle, the line between two numbers is kept like a border; returns (P, T, L)."""
     P, T = P.copy(), T.copy()
     N = unit(gradient(f, P))
     rnd = np.random.default_rng(seed)
@@ -462,8 +463,16 @@ def reduce(P, T, f, turn=9.0, longest=.075, straight=.0006, rounds=110, seed=1):
     for _ in range(rounds):
         n = len(P)
         e = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]])
-        E, cnt = np.unique(np.sort(e, 1), axis=0, return_counts=True)
-        be = E[cnt == 1]
+        E, back, cnt = np.unique(np.sort(e, 1), axis=0, return_inverse=True, return_counts=True)
+        isb = cnt == 1
+        rim = np.zeros(n, bool)
+        rim[E[isb]] = True
+        if L is not None:
+            lo, hi, l3 = np.full(len(E), 1 << 30), np.full(len(E), -1), np.tile(L, 3)
+            np.minimum.at(lo, back.ravel(), l3)
+            np.maximum.at(hi, back.ravel(), l3)
+            isb |= lo != hi
+        be = E[isb]
         onb = np.zeros(n, int)
         np.add.at(onb, be.ravel(), 1)
         # along the border: how far a point lies from the line between its two neighbours
@@ -477,11 +486,9 @@ def reduce(P, T, f, turn=9.0, longest=.075, straight=.0006, rounds=110, seed=1):
         w = P[two] - A
         d = unit(B - A)
         sag[two] = np.linalg.norm(w - (w * d).sum(1)[:, None] * d, axis=1)
-        isb = np.zeros(len(E), bool)
-        isb[cnt == 1] = True
-        L = np.linalg.norm(P[E[:, 0]] - P[E[:, 1]], axis=1)
+        far = np.linalg.norm(P[E[:, 0]] - P[E[:, 1]], axis=1)
         c = (N[E[:, 0]] * N[E[:, 1]]).sum(1)
-        ok = (L < longest) & (c > cosmax) & (cnt <= 2)
+        ok = (far < longest) & (c > cosmax) & (cnt <= 2)
         cand = []
         for i, j in ((0, 1), (1, 0)):                 # j goes into i
             J = E[:, j]
@@ -492,7 +499,7 @@ def reduce(P, T, f, turn=9.0, longest=.075, straight=.0006, rounds=110, seed=1):
         if not len(cand):
             break
         k = cand[:, 2]
-        rank = (L[k] + .0005) * (1 + ((1 - c[k]) / (1 - cosmax)) * 2) * rnd.uniform(.75, 1.33, len(k)) * (1 + fails[cand[:, 1]])
+        rank = (far[k] + .0005) * (1 + ((1 - c[k]) / (1 - cosmax)) * 2) * rnd.uniform(.75, 1.33, len(k)) * (1 + fails[cand[:, 1]])
         order = np.argsort(rank)
         cand = cand[order]
         rk = np.arange(len(cand))
@@ -528,7 +535,7 @@ def reduce(P, T, f, turn=9.0, longest=.075, straight=.0006, rounds=110, seed=1):
         # exactly the triangles of the edge may vanish
         gone = np.zeros(n, int)
         np.add.at(gone, who[dead], 1)
-        no |= gone > np.where(onb > 0, 1, 2)
+        no |= gone > np.where(rim, 1, 2)
         fails[no] = fails[no] * 2 + 1
         pick = pick[~no[pick[:, 1]]]
         if len(pick) < max(2, n // 2000):
@@ -540,10 +547,12 @@ def reduce(P, T, f, turn=9.0, longest=.075, straight=.0006, rounds=110, seed=1):
         to = np.arange(n)
         to[pick[:, 1]] = pick[:, 0]
         T = to[T]
-        T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 2] != T[:, 0])]
+        whole = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 2] != T[:, 0])
+        T = T[whole]
+        L = None if L is None else L[whole]
         u, inv = np.unique(T, return_inverse=True)
         P, N, T, fails, line = P[u], N[u], inv.reshape(-1, 3), fails[u], line[u]
-    return P, T
+    return (P, T) if L is None else (P, T, L)
 
 
 def split_edges(P, T, x, new):
