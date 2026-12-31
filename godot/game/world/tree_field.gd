@@ -188,6 +188,9 @@ func _apply() -> void:
 		if n == null:
 			n = MultiMeshInstance3D.new()
 			n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			# the shadows of bushes some way off are lost in those of the trees, and cost as much as the bushes
+			if key / 4 % 3 > 0 and TreeLibrary.all[key / 12].species in ["bramble", "hazel", "laurel"]:
+				n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(n)
 			_nodes[key] = n
 		n.multimesh = lists[key]

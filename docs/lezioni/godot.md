@@ -546,3 +546,12 @@
 - Two full games with pictures at Lugano need more than the container's memory: one after the other, with `root.disable_3d` while they load.
 - `tools/build_pack.gd` runs with `--script`, without autoloads: it must not use a class that names one, also not through another class (`Levels` did, by way of `Game`). In a folder
   with old import data the error was printed and the zone still built, so the log was not read to its head: test such a command in a clean clone, and read the first lines of the log.
+
+## Grass and undergrowth (31.12.2026)
+
+- Cost at 2560x1440, Direct3D 12, RTX 4070, without -> with: Magliaso high 121 -> 114 fps, ultra 84 -> 78; Lugano high 120 -> 118, ultra 84 -> 82; in the middle of a dense wood
+  high 103 -> 83. The card's memory does not grow: six patches and three bushes, only instances.
+- What made it cheap: the second level with one piece a blade (ultra 1.7 -> 0.85 ms), no shadows of bushes beyond 42 m, the second level's mesh from the start where few blades grow.
+- Grass must be wide enough to be seen: blades of 6 to 9 mm and lawns of 7 cm vanished in the picture, 10 to 18 mm and 12 cm are right.
+- Plants that take their colour from the ground are brown on dead leaves: there the shader uses a green of its own.
+- Tests on a user's PC run on a Windows desktop of their own (`CreateDesktop`): nothing is seen, neither mouse nor focus is touched, and the frame times are the same.

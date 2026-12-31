@@ -44,7 +44,7 @@ vec2 turned(vec2 v, float q) {
 
 void vertex() {
 	float turn = INSTANCE_CUSTOM.z;
-	int level = int(INSTANCE_CUSTOM.w + 0.5);
+	int level = int(INSTANCE_CUSTOM.w + 0.5) % 3;                        // 3: the first, drawn with the second's mesh
 	vec2 at = INSTANCE_CUSTOM.xy;
 	vec2 foot = at + turned(CUSTOM0.xy, turn);
 	vec3 eye = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;

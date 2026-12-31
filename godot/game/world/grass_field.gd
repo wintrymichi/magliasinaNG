@@ -12,6 +12,7 @@ const SIDE := 16                       ## patches along a cell
 const MASK := 128                      ## squares of the mask along a cell, half a metre each
 const STEP := 3.0                      ## m the camera moves before the lists are made again
 const MARGIN := 6.0                    ## m that the lists reach over a level's span: half a patch's diagonal and the step
+const THIN := 0.56                     ## share of the blades up to which the second level's mesh is enough from the start (KEPT in make_grass.py)
 const CELLS_AT_ONCE := 4               ## new masks before what is there is shown
 ## The player's choices (Graphics "grass"): share of the blades, m where the levels change, m where it ends
 const CHOICES := [[0.0, 0.0, 0.0, 0.0], [0.5, 8.0, 18.0, 32.0], [0.7, 11.0, 28.0, 50.0], [1.0, 14.0, 38.0, 75.0], [1.0, 16.0, 42.0, 95.0]]
@@ -173,7 +174,7 @@ func _fill(want: Array, which: int) -> void:
 		var one: Dictionary = _cells[w.cell]
 		var eye: Vector2 = w.eye - w.corner
 		for kind in KINDS.size():
-			var list: PackedFloat32Array = one.patches[kind]       # east, north in the cell, height
+			var list: PackedFloat32Array = one.patches[kind]       # east, north in the cell, 1 = few blades
 			if list.is_empty():
 				continue
 			var m: ShaderMaterial = one.looks[kind]
@@ -192,7 +193,9 @@ func _fill(want: Array, which: int) -> void:
 				var turn := float((int(list[a] * 7.0) ^ int(list[a + 1] * 3.0)) % 4)
 				for l in 3:
 					if d >= ends[l] - MARGIN and d < ends[l + 1] + MARGIN:
-						bufs[l].append_array([1.0, 0.0, 0.0, x, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, -y, x, y, turn, float(l)])
+						# where few blades grow, the second level's mesh has them all
+						var thin := l == 0 and list[a + 2] > 0.0
+						bufs[1 if thin else l].append_array([1.0, 0.0, 0.0, x, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, -y, x, y, turn, 3.0 if thin else float(l)])
 			for l in 3:
 				if bufs[l].is_empty():
 					continue
@@ -232,6 +235,7 @@ func _make_cell(w: Dictionary) -> Dictionary:
 			for i in SIDE:
 				# five by five points of the patch: does anything grow at one of them?
 				var free := false
+				var most := 0.0
 				for q in 25:
 					var x := i * PATCH + 0.25 + (q % 5) * 0.85
 					var y := j * PATCH + 0.25 + (q / 5) * 0.85
@@ -240,7 +244,9 @@ func _make_cell(w: Dictionary) -> Dictionary:
 					var l := lay[(int((corner.y + y) / 1.5) + 1) * 258 + int((corner.x + x) / 1.5) + 1]
 					if l < 32 and plants[l].y > 0.0:
 						free = true
-						break
+						most = maxf(most, plants[l].y)
+						if most > THIN:
+							break
 				if not free:
 					continue
 				var mx := i * PATCH + PATCH / 2
@@ -249,7 +255,7 @@ func _make_cell(w: Dictionary) -> Dictionary:
 					var h := d.height_at(corner.x + mx + e.x, corner.y + my + e.y)
 					out.low = minf(out.low, h)
 					out.high = maxf(out.high, h)
-				list.append_array([mx, my, 0.0])
+				list.append_array([mx, my, 1.0 if most <= THIN else 0.0])
 		out.patches.append(list)
 		var m: ShaderMaterial = null
 		if not list.is_empty():
