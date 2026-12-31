@@ -14,6 +14,7 @@ const GRADES := [
 var game: Game
 var attributes := CameraAttributesPractical.new()
 var blur: BlurEffect
+var _hull := {}                          # name of a car -> box of its body
 var _layer := CanvasLayer.new()
 var _rect := ColorRect.new()
 var _mat := ShaderMaterial.new()
@@ -92,10 +93,42 @@ static func _curve(k: float) -> GradientTexture1D:
 func _process(dt: float) -> void:
 	if blur:
 		blur.frame_s = dt
-		blur.car = game.body.global_transform * Transform3D(Basis(), Vector3(0, 0.75, 0))
+		var flies := game.jet and game.jet.on
+		if flies:
+			blur.car = game.jet.body.global_transform * Transform3D(Basis(), Vector3(0, 2.0, 3.0))
+			blur.half = JetBody.HALF
+			blur.wheels.fill(0.0)
+		else:
+			if not _hull.has(game.car.spec.name):
+				_hull[game.car.spec.name] = _hull_of(game.body)
+			var box: AABB = _hull[game.car.spec.name]
+			blur.car = game.body.global_transform * Transform3D(Basis(), box.get_center())
+			blur.half = box.size / 2.0 + Vector3(0.03, 0.02, 0.03)
+			for i in 4:
+				var w: Vector3 = game.body.wheels[i].position - box.get_center()
+				var at := [w.x, w.y, w.z, game.car.wheels[i].radius + 0.02]
+				for k in 4:
+					blur.wheels[i * 4 + k] = at[k]
+		blur.leap = BlurEffect.LEAP + (game.jet.flight.speed * dt * 1.5 if flies else 0.0)
 	if _layer.visible:
 		_mat.set_shader_parameter("seed", float(Engine.get_frames_drawn() % 97) * 13.0)
 	_focus()
+
+
+## The box of the car's body without its wheels, in the body's axes.
+static func _hull_of(body: Node3D) -> AABB:
+	var out := AABB()
+	for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh == null or body.wheels.any(func(w: Node) -> bool: return w == m or w.is_ancestor_of(m)):
+			continue
+		var t := Transform3D.IDENTITY
+		var n: Node = m
+		while n != body:
+			t = (n as Node3D).transform * t
+			n = n.get_parent()
+		var b := t * m.mesh.get_aabb()
+		out = out.merge(b) if out.has_volume() else b
+	return out
 
 
 ## In the menu the car stands before a soft background; on the road only what is very far may be soft.

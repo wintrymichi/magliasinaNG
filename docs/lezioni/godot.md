@@ -575,6 +575,21 @@
 - In the cloud without `mesa-vulkan-drivers` Godot falls back to OpenGL without failing: black houses and no sky. Look for "Forward+" in the first lines.
 - Three `jump_test` at once with Vulkan in software need more than 15 GB with Magliaso and Airolo: one was killed for lack of memory. Two fit.
 
+### Roads like michi's target picture (31.12.2026)
+
+- The road was nearly white in the sun because of its material, not of the light: the picture of the asphalt has a mean of 0.24 linear, real asphalt
+  0.05-0.12. Agreed: this file's `TONES` own the carriageway (0.085), the pavements thread pavement 0.21, yards 0.165 and kerb 0.30, the graphics
+  thread corrects nothing for the road.
+- With the road dark, the light wear on it became brown clouds: every pale wear layer needs a tone of its own (blotch, age_old, variation, frayed).
+- Against the sun the asphalt stayed white at a flat angle: SPECULAR 0.2 instead of 0.4 for asphalt.
+- Chips in the paint are drawn as asphalt on the paint, not cut out: no discard, no second transparent layer, nothing to flicker. The threshold
+  softens as a pixel gets as wide as a chip (`marks_left`).
+- The picture of `mp_wear_edge` has no opacity in the Magliaso pack (3 pixels above 0 of 131,072), so 86,000 vertices were drawn for nothing. The
+  shader now draws that band itself; why the exporter loses the opacity is open.
+- Not told apart: an edge with a kerb and one without. The band lies on both; at a kerb it reads as dirt in the gutter, so it is kept narrow.
+- Nothing knows where wheels cross the paint: the wear goes by patches of the map.
+- `look.tscn` with two cameras 2 cm apart gives a cheap check for flicker (difference of the road's pixels, before and after).
+
 ## Grass and undergrowth (31.12.2026)
 
 - Cost at 2560x1440, Direct3D 12, RTX 4070, without -> with: Magliaso high 121 -> 114 fps, ultra 84 -> 78; Lugano high 120 -> 118, ultra 84 -> 82; in the middle of a dense wood
@@ -619,3 +634,34 @@
   Godot's own `.ctexarray` by hand. In the project folder a `--textures-apart` build leaves grey arrays: the pictures come only from `pack_textures.gd`.
 - `Surfaces` cannot be used in the pack builder (it names the autoload `Graphics`): the kinds of surface are filled into the table by the game.
 - `compress()` picks BC1 or BC3 by looking at the picture: layers of one array need `compress_from_channels()`.
+
+## The fighter (31.12.2026)
+- It is the car's own rigid body with other shapes and another step (`Car.wings`), not a second player object: map, origin, traffic, sounds of the place and damage signals follow
+  one body, and the cars' code has one line more.
+- Fly-by-wire (the stick asks for g and a rate of roll, the angular velocity is set) was stable at the first run. A model with moments of rudders was not tried: it needs tuning at
+  every speed, and a keyboard cannot fly it.
+- Beyond the installed zones there is no ground for rays or for `height_at`: the assist let it sink to -1,334 m. `JetFlight.no_ground` keeps the last known height as the floor there.
+- Parked, it crept 33 cm a second: the idle thrust against a brake that only works with speed. No thrust while it is parked, and a much stiffer brake.
+- First landing: the flare was so long (sink a fifth of the height a second from 30 m) that it ran over the end of the runway. Now from 12 m, twice as fast: touches with 0.8 m/s, stops within the runway.
+- Loading at 900 km/h: the collision ground must be asked for in the direction of flight, 4 s ahead; 3 x 3 tiles round the jet are too late. Along the
+  straight line only, a tight turn came to a tile whose ground was not ready half a second before (42 to 93 frames of 4,300): `World.turning` asks along the bend too, then 0. The ring of houses (6) and of trees (4) must be there
+  at any height, because the far view leaves these tiles empty; only the smaller rings can go.
+- A recording can be useless though it is loud and clean to look at: the F-35B's video has nine samples of ten cut off at the top. Count the samples above 0.95 before cutting a loop from it.
+  The roar comes from two seconds each of two low passes of a Draken, evened out and laid over each other.
+- `load()` of its files while the map loads could wait for ever: they are asked for with `load_threaded_request` and waited for frame by frame (`Jet.fetch`).
+- Pictures with the software renderer: `render_loop_enabled = false` from before the first place is loaded, or changing Graphics after it, stops the loading. Only after `ready_to_drive`; and the jet must
+  be held while `load_now` runs, for it flies out of the zone in the test's fast clock. The second jump of a run can hang there: one picture in the air a run.
+- With anti-aliasing "Nessuno" or "FXAA" the motion blur prints "CAN_COPY_TO_BIT" at every frame and does nothing (`blur_effect.gd`, the resolved picture of a scene without MSAA cannot be
+  copied to). Seen in the pictures of the jet, not from it, not repaired here.
+
+## Many small pieces: the count in the middle of Lugano (31.12.2026, evening)
+- Tile (36, 16), Ultra: 16,270 draws, 8,560 for the picture and 7,710 for the shadows; Direct3D 12 gives every buffer 64 KB steps, so 1.2 GB of meshes took 6.7 GB. Steps, each counted:
+  things beyond their end leave the card (5.6 to 3.7 GB at the lakeside, on the PC 9,967 to 8,100 MB and 55 to 69 fps at the slow place); many materials in one surface
+  (BUILDER 15: 9,590 draws); shadows only of what is high enough to show one from here (`world/casters.gd`: 8,100 draws).
+- A count by hiding one kind of thing after the other needs a camera that stands still from the first count on: the first table was wrong by 2,000 draws, the camera had been changed after the baseline.
+- `jump_test` seemed to hang after the jet: the loading page gives the 3D picture back when it ends, and the software renderer then drew every frame for 4 s. The test now switches it off in every frame.
+- Three starts with a new zone beside an old one whose pictures were not there stopped for ever with "24 running, 0 reading": a script error in `_zone_shader` leaves the job without an end. A material that cannot
+  be read is skipped now. "Running" without reading or waiting threads in gdb means: look for SCRIPT ERROR first.
+- `patch` is a word of GLSL: do not name a varying or a parameter so.
+- A mask for the motion blur as a box round the car keeps the ground in it sharp. Now the box of the body alone, from the sills up, and the four wheels.
+- Dither in screen pixels over a band of 300 m is a pattern of dots from the air. What changes over far away does so in squares of 12 m of the map (`fade_patch`), both sides with the same numbers.

@@ -17,7 +17,7 @@ uniform sampler2DArray normal_big : hint_normal, filter_linear_mipmap_anisotropi
 uniform sampler2DArray orm_small : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray orm_big : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 varying flat vec4 tint;
-varying flat vec4 numbers;             // roughness, metallic, cutoff
+varying flat vec4 numbers;             // roughness, metallic, cutoff, slope_earth
 varying flat vec4 pictures;            // albedo, normal, orm: -1 none, a layer, 1000 + a big layer, 2000 the surface's own; kind of surface
 varying flat vec3 glow;
 #define roughness_k numbers.x
@@ -26,6 +26,7 @@ varying flat vec3 glow;
 #define has_normal (pictures.y > -0.5)
 #define has_orm (pictures.z > -0.5)
 #define surface int(round(pictures.w))
+#define slope_earth (numbers.w > 0.5)
 #define PICTURE(at, small, big, own) (at < 999.5 ? textureGrad(small, vec3(UV, at), ddx, ddy) : at < 1999.5 ? textureGrad(big, vec3(UV, at - 1000.0), ddx, ddy) : textureGrad(own, UV, ddx, ddy))
 #else
 uniform vec4 tint : source_color = vec4(1.0);
@@ -49,6 +50,7 @@ global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disab
 uniform vec3 glow : source_color = vec3(0.0);
 uniform vec2 uv_scale = vec2(1.0);
 uniform int surface = -1;              // the kind of detail.gdshaderinc, set by world/surfaces.gd; -1: none
+uniform bool slope_earth = false;      // steep parts are the side of a road and show earth
 #endif
 
 // the player's choices: how far the verge grass goes, and where the detail levels change (InstanceChunk.apply)
@@ -109,7 +111,7 @@ void vertex() {
 void fragment() {
 	if (change.x < 1.0 || change.y > 0.0 || change.z > 0.0) {
 		float g = fade_grain(FRAGCOORD.xy);
-		if (g < change.y || g >= change.x || change.z > 0.0 && g < tile_fade(rel, change.z)) discard;
+		if (g < change.y || g >= change.x || change.z > 0.0 && (change.z > 1000.0 ? fade_far(fade_patch(place.xz), FRAGCOORD.xy) : g) < tile_fade(rel, change.z)) discard;
 	}
 #ifdef MANY
 	vec2 ddx = dFdx(UV), ddy = dFdy(UV);
@@ -147,7 +149,26 @@ void fragment() {
 		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		vec3 colour = ALBEDO;
 		float rough = ROUGHNESS;
-		surface_add(surface, place, length(VERTEX), n, colour, rough);
+#ifdef BLEND
+		if (surface == EDGE) {
+			float a;
+			edge_add(place, UV.x, length(VERTEX), n, colour, rough, a);
+			ALPHA = a;
+		}
+#else
+		if (surface == PAINT) {
+			paint_add(place, length(VERTEX), n, colour, rough);
+		} else {
+			if (slope_earth && n.y > 0.5) {
+				// the slope from the edge of the asphalt down to the ground wears the road's material
+				float lip = 1.0 - smoothstep(0.935, 0.965, n.y);
+				vec2 px = dFdx(place.xz), py = dFdy(place.xz);
+				colour = mix(colour, verge_colour(0.45 + 1.6 * cloud_at(place.xz, 2.0, px, py), 1.0), lip);
+			}
+			surface_add(surface, place, length(VERTEX), n, colour, rough);
+			if (surface == 0) SPECULAR = 0.2;          // asphalt: rough down into its pores, or it is white against the sun
+		}
+#endif
 		ALBEDO = colour;
 		ROUGHNESS = rough;
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);

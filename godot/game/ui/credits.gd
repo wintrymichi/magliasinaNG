@@ -18,6 +18,7 @@ ambientCG (Lennart Demes) e Poly Haven (Rob Tuytel, Rico Cilliers, Charlotte Bag
 
 [font_size=20][b]Suoni[/b][/font_size]
 Motori: simulati con firing-order di Meenic (github.com/Meenic/firing-order), licenza MIT
+Caccia: registrazioni di un Saab J 35 Draken di Work With Sounds / Torsten Nilsson (workwithsounds.eu), CC BY 4.0, tagliate e rielaborate
 Tutto il resto: Joseph Sardin, BigSoundBank.com
 L'elenco completo, con i link, è più sotto.
 

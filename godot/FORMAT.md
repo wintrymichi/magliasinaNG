@@ -125,7 +125,7 @@ A mesh has one surface for each way of drawing (opaque, cut out, see-through, pa
 `shaders/world_<alpha>_many[_2s].gdshader`.
 
 - `materials/table.res`: an `ImageTexture` with a row of 5 RGBA pixels for each material. Meta `names`: the material of each row; meta `numbers`: the
-  same numbers, 20 a row: linear tint and alpha; roughness, metallic, cutoff, -; places of albedo, normal, orm, kind of surface (-1, the game fills it
+  same numbers, 20 a row: linear tint and alpha; roughness, metallic, cutoff, earth on the slopes (0, from the game); places of albedo, normal, orm, kind of surface (-1, the game fills it
   in); uv scale x, y, uses vertex colours, -; linear glow, -.
 - A place: -1 no picture, `n` layer n of the 1024 array, `1000 + n` of the 2048 array, 2000 the picture in the surface's own material.
 - `CUSTOM0` of a vertex (RGBA8): low and high byte of its row.
@@ -133,3 +133,6 @@ A mesh has one surface for each way of drawing (opaque, cut out, see-through, pa
   material by itself (`free_*`, `tc_*`, `ter_*`, water), which is as it was.
 - `res://common/arrays/<id>_<set>.ctexarray`: the arrays all zones share, in the texture packs. Which picture is which layer is in
   `godot/game/tools/layers.json` (`export/layer_list.py`); `<id>` is its hash, so packs of two lists can lie side by side.
+- Meta `flat` = true on the node of a road piece in a tile scene: none of it is more than 0.5 m over the ground, so its shadow is not worth a draw. Rare: in central Lugano
+  every tile of `roads/surfaces` has roads that stand 2 to 12 m over the ground somewhere (a tenth of the vertices is over 0.5 m).
+- The pavements of zones made before the map's step `stone_kerbs` get their asphalt (`godot/game/textures/walk_*.png`) here, as `Surfaces.renew` gives it to older packs.

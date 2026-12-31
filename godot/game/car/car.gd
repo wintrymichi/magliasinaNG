@@ -50,6 +50,7 @@ var drift := false:            ## more lock, stronger handbrake, a looser tail
 		_tune()
 var ground_of := Callable()    ## (body, point) -> ground type
 
+var wings: JetFlight = null    ## when it is the jet: this moves it, not wheels and engine (air/)
 var spec := CarSpec.compact()
 var engine := CarEngine.new(spec)
 var wheels: Array[Tyre] = []   ## front left, front right, rear left, rear right
@@ -75,6 +76,8 @@ var _last_w := Vector3.ZERO
 var _touch := {}               ## body -> [sum of the impulses, points relative to the origin]
 var _given := 0.0
 var _hull: CollisionShape3D
+var _shapes: Array[CollisionShape3D] = []        ## of the car
+var _jet_shapes: Array[CollisionShape3D] = []
 var _steer_now := 0.0
 var _rays: Array[PhysicsRayQueryParameters3D] = []
 
@@ -95,7 +98,7 @@ func _ready() -> void:
 	mat.bounce = 0.05
 	physics_material_override = mat
 	_hull = _box(Vector3(1.68, 0.50, LONG), Vector3(0, 0.55, 0))
-	_box(Vector3(1.35, 0.55, 2.1), Vector3(0, 1.08, 0.35))
+	_shapes = [_hull, _box(Vector3(1.35, 0.55, 2.1), Vector3(0, 1.08, 0.35))]
 	for i in 4:
 		var w := Tyre.new()
 		w.hub = Vector3(TRACK / 2 * (-1 if i % 2 == 0 else 1), 0.42, -WHEELBASE / 2 if i < 2 else WHEELBASE / 2)
@@ -107,6 +110,29 @@ func _ready() -> void:
 		q.collision_mask = 1
 		_rays.append(q)
 	fit(spec)
+
+
+## The jet in place of the car, or (null) the car again; then fit() is next.
+func fly(w: JetFlight, s: CarSpec = null) -> void:
+	wings = w
+	if w and _jet_shapes.is_empty():
+		_jet_shapes = [_box(Vector3(1.5, 1.2, 12.6), Vector3(0, 1.95, -0.6)), _box(Vector3(9.0, 0.22, 3.0), Vector3(0, 1.9, 2.9)),
+				_box(Vector3(3.0, 1.6, 1.6), Vector3(0, 3.0, 5.0))]
+	for c in _shapes:
+		c.set_deferred("disabled", w != null)
+	for c in _jet_shapes:
+		c.set_deferred("disabled", w == null)
+	if w == null:
+		return
+	spec = s
+	mass = s.mass
+	center_of_mass = s.com
+	inertia = s.inertia
+	for i in 4:                                      # for sounds, dust and vibration
+		wheels[i].contact = false
+		wheels[i].load = 0.0
+		wheels[i].slip = 0.0
+		wheels[i].slide = Vector2.ZERO
 
 
 ## Makes this the car of `s`; it keeps its place and its speed.
@@ -206,6 +232,11 @@ func shift(delta: Vector3) -> void:
 
 func _physics_process(dt: float) -> void:
 	_tell_blows()
+	if wings:
+		wings.step(self, dt)
+		_last_v = linear_velocity
+		_last_w = angular_velocity
+		return
 	var xf := global_transform
 	var fwd := -xf.basis.z
 	speed = linear_velocity.dot(fwd)
@@ -353,7 +384,7 @@ func _tell_blows() -> void:
 	if dv.length() < 0.2 and dw.length() < 0.2 or _last_v == Vector3.ZERO:
 		return
 	var all := 0.0
-	for o: Variant in touch:
+	for o: Variant in touch:                      # may be freed meanwhile
 		all += touch[o][0]
 	var points: Array[Vector3] = []
 	_given = 0.0

@@ -43,7 +43,8 @@
   "t_wall_gneiss_b__59050728",
   "t_casa_coppi_b",
   "t_roof_coppi_b",
-  "t_steep_bank_b__85ce7280"
+  "t_steep_bank_b__85ce7280",
+  "walk_albedo"
  ],
  "t1": [
   "t_casa_grime_b",
@@ -99,7 +100,8 @@
   "cobble_normal",
   "sett_normal",
   "t_vine_leaf_nm__7f389688",
-  "t_road_gravel_nm"
+  "t_road_gravel_nm",
+  "walk_normal"
  ],
  "n2": [
   "t_casa_atlas_nm",
@@ -141,7 +143,8 @@
   "t_bld_ashlar_r",
   "kerb_orm",
   "cobble_orm",
-  "sett_orm"
+  "sett_orm",
+  "walk_orm"
  ],
  "o2": [
   "t_casa_atlas_r",

@@ -279,6 +279,9 @@ func _process(dt: float) -> void:
 
 # ---------------------------------------------------------------- driving about: the starts one comes by
 func _look_for_start(dt: float) -> void:
+	if game.jet.on:
+		_drop_sign()
+		return
 	_near_in -= dt
 	if _near_in > 0.0:
 		return

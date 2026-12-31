@@ -83,6 +83,41 @@ static func smoke() -> Array:
 	return [q]
 
 
+## What the jet shows later: its flame, a band of smoke, the fire of a crash and its pieces.
+static func jet(j: Jet) -> Array:
+	var out := []
+	for k in 2:
+		var f := MeshInstance3D.new()
+		f.mesh = (j.body.get_node("flame_%d" % k) as MeshInstance3D).mesh
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.append(f)
+	var band := ImmediateMesh.new()
+	band.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for p: Vector3 in [Vector3.ZERO, Vector3.RIGHT, Vector3.UP, Vector3(1, 1, 0)]:
+		band.surface_set_color(Color.WHITE)
+		band.surface_set_uv(Vector2(p.x, p.y))
+		band.surface_set_normal(Vector3.UP)
+		band.surface_add_vertex(p)
+	band.surface_end()
+	var b := MeshInstance3D.new()
+	b.mesh = band
+	b.material_override = j._smoke.material_override
+	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.append(b)
+	var fire := j.blast._fire.duplicate() as GPUParticles3D
+	fire.amount = 2
+	fire.one_shot = false
+	fire.emitting = true
+	out.append(fire)
+	var bits := j.blast._bits.duplicate() as CPUParticles3D
+	bits.amount = 2
+	bits.local_coords = true                # else it asks for its place before it has one
+	bits.one_shot = false
+	bits.emitting = true
+	out.append(bits)
+	return out
+
+
 ## A lump of wall, a brick, dust and flakes.
 static func rubble(r: Rubble) -> Array:
 	var out := []
@@ -107,7 +142,8 @@ static func rubble(r: Rubble) -> Array:
 const NTU := Mesh.ARRAY_FORMAT_VERTEX | Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_TANGENT | Mesh.ARRAY_FORMAT_TEX_UV
 const NTCU := NTU | Mesh.ARRAY_FORMAT_COLOR
 const UV2 := Mesh.ARRAY_FORMAT_TEX_UV2
-const TREE := NTCU | Mesh.ARRAY_FORMAT_CUSTOM0
+const ROW := Mesh.ARRAY_FORMAT_CUSTOM0      # four bytes (type 0)
+const TREE := NTCU | Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 const WORLD := [
 	["terrain", Mesh.ARRAY_FORMAT_VERTEX | Mesh.ARRAY_FORMAT_TEX_UV, false, true],
 	["far", NTCU & ~Mesh.ARRAY_FORMAT_TEX_UV, false, false],
@@ -121,6 +157,15 @@ const WORLD := [
 	["world_opaque", NTU | UV2, false, false], ["world_opaque", NTCU | UV2, false, false],
 	["world_opaque_2s", NTU | UV2, false, false], ["world_opaque_2s", NTCU | UV2, false, false],
 	["world_blend", NTU | UV2, false, false], ["world_blend", NTCU | UV2, false, false],
+	# packages with many materials in a surface (BUILDER 15)
+	["world_opaque_many", NTU | ROW, false, true], ["world_opaque_many", NTCU | ROW, false, true],
+	["world_opaque_many", NTU | ROW, false, false], ["world_opaque_many", NTCU | ROW, false, false],
+	["world_opaque_many_2s", NTU | ROW, false, true], ["world_opaque_many_2s", NTCU | ROW, false, true],
+	["world_opaque_many_2s", NTU | ROW, false, false], ["world_opaque_many_2s", NTCU | ROW, false, false],
+	["world_scissor_many", NTU | ROW, false, true], ["world_scissor_many", NTCU | ROW, false, true],
+	["world_scissor_many_2s", NTU | ROW, false, true], ["world_scissor_many_2s", NTCU | ROW, false, true],
+	["world_blend_many", NTU | ROW, false, true], ["world_blend_many", NTCU | ROW, false, true], ["world_blend_many_2s", NTU | ROW, false, true],
+	["world_blend_many", NTU | ROW, false, false], ["world_blend_many", NTCU | ROW, false, false],
 	["tree_wood", TREE, true, true], ["tree_leaves", TREE, true, true], ["tree_far", NTU, true, true],
 	["tree_wood", TREE, true, false], ["tree_leaves", TREE, true, false],
 	["grass", (TREE | Mesh.ARRAY_FORMAT_CUSTOM1) & ~Mesh.ARRAY_FORMAT_TEX_UV, true, false],
@@ -169,10 +214,15 @@ static func _triangle(format: int) -> ArrayMesh:
 	if format & UV2:
 		a[Mesh.ARRAY_TEX_UV2] = a[Mesh.ARRAY_TEX_UV]
 	if format & Mesh.ARRAY_FORMAT_CUSTOM0:
-		var c := PackedFloat32Array()
-		c.resize(12)
-		a[Mesh.ARRAY_CUSTOM0] = c
-		flags = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+		if format >> Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT & 7 == Mesh.ARRAY_CUSTOM_RGBA8_UNORM:
+			var c := PackedByteArray()
+			c.resize(12)
+			a[Mesh.ARRAY_CUSTOM0] = c
+		else:
+			var c := PackedFloat32Array()
+			c.resize(12)
+			a[Mesh.ARRAY_CUSTOM0] = c
+		flags = MeshFile.flags(a)
 	if format & Mesh.ARRAY_FORMAT_CUSTOM1:
 		a[Mesh.ARRAY_CUSTOM1] = a[Mesh.ARRAY_CUSTOM0]
 		flags |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
