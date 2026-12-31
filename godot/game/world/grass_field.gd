@@ -22,8 +22,8 @@ const MEADOW := [["GardenGrassVerge", 0.17, 0.95], ["GardenGrass", 0.12, 1.0], [
 const WOOD := [["ForestFloorVerge", 0.42, 1.0], ["ForestFloor2Verge", 0.42, 1.0], ["ForestRock", 0.30, 0.35], ["ForestFloor", 0.46, 1.0],
 		["BankWood", 0.42, 0.8]]
 ## Where nobody mows: above the meadow's plants, away from the houses
-const TALL := [["GardenGrass", 0.0, 0.0], ["GrassVerge", 0.82, 1.0], ["Grass", 0.92, 1.0], ["ForestFloorVerge", 0.6, 0.4], ["ForestFloor2Verge", 0.6, 0.4],
-		["BankWood", 0.0, 0.0], ["Bank", 0.7, 0.6]]
+const TALL := [["GardenGrass", 0.0, 0.0], ["GrassVerge", 1.0, 1.0], ["Grass", 1.0, 1.0], ["ForestFloorVerge", 0.6, 0.4], ["ForestFloor2Verge", 0.6, 0.4],
+		["BankWood", 0.0, 0.0], ["Bank", 0.85, 0.7]]
 const KINDS := ["meadow", "wood", "tall"]
 const TALLS := [0.0, 0.45, 1.0]        ## share of the tall blades (Graphics "tall")
 const LAWN := Vector2(10.0, 24.0)      ## m from a house's wall: mown so far, and all wild from there
@@ -209,7 +209,7 @@ func _fill(want: Array, which: int, talls: int) -> void:
 				for l in 3:
 					if d >= ends[l] - MARGIN and d < ends[l + 1] + MARGIN:
 						# where few blades grow, the second level's mesh has them all
-						var thin := l == 0 and list[a + 2] > 0.0
+						var thin: bool = l == 0 and (list[a + 2] > 0.0 or kind == 2 and TALLS[talls] <= THIN)
 						bufs[1 if thin else l].append_array([1.0, 0.0, 0.0, x, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, -y, x, y, turn, 3.0 if thin else float(l)])
 			for l in 3:
 				if bufs[l].is_empty():

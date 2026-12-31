@@ -71,14 +71,14 @@ void vertex() {
 	float kept = texture(mown, ((foot - mask_from) / 4.0 + 0.5) / 17.0).r;
 	float places = soft_noise(foot * 0.09);
 	if (tall) {
-		// in drifts, not by the houses, and lower and thinner over the last metre and a half to the road
-		plant.y *= (1.0 - smoothstep(0.05, 0.6, kept)) * smoothstep(0.12, 0.45, places);
+		// in drifts, not by the houses, and lower and thinner over the last metre to the road
+		plant.y *= (1.0 - smoothstep(0.05, 0.6, kept)) * mix(0.35, 1.0, smoothstep(0.08, 0.35, places));
 		float edge = 0.0;
 		for (int k = 0; k < 8 && plant.y > 0.0; k++) {
 			ivec2 b = ivec2(k % 4 < 2 ? 1 : -1, k % 2 == 0 ? 1 : -1) * (k < 4 ? 1 : 2);
-			edge = max(edge, texelFetch(mask, clamp(square + b, ivec2(0), ivec2(127)), 0).r * (k < 4 ? 1.0 : 0.5));
+			edge = max(edge, texelFetch(mask, clamp(square + b, ivec2(0), ivec2(127)), 0).r * (k < 4 ? 1.0 : 0.4));
 		}
-		plant *= vec2(1.0 - 0.45 * edge, 1.0 - 0.65 * edge);
+		plant *= vec2(1.0 - 0.40 * edge, 1.0 - 0.45 * edge);
 	} else {
 		plant.x = mix(plant.x, min(plant.x, 0.11), kept);
 	}

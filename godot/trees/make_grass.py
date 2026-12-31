@@ -183,8 +183,8 @@ def wood(level, seed=8):
 def tall(level, seed=21):
     """Grass that nobody mows: long blades and stalks with loose seed heads, in tufts of mixed length."""
     rng = np.random.default_rng(seed)
-    o, n = Out(), 1150
-    foot = spread(rng, n, 150, 0.085)
+    o, n = Out(), 2100
+    foot = spread(rng, n, 260, 0.085)
     rank = rng.permutation((np.arange(n) + 0.5) / n) * 0.94
     seeds = np.array([0.42, 0.33, 0.17])
     for k in range(n):
@@ -193,7 +193,7 @@ def tall(level, seed=21):
         if rank[k] > KEPT[level]:
             continue
         if kind < 0.62:
-            blade(o, r, foot[k], rank[k], s, r.uniform(0.45, 0.85), r.uniform(0.008, 0.014), r.uniform(0.25, 0.8), way, [3, 2, 1][level])
+            blade(o, r, foot[k], rank[k], s, r.uniform(0.5, 0.95), r.uniform(0.009, 0.016), r.uniform(0.25, 0.8), way, [3, 2, 1][level])
             continue
         h, lean = r.uniform(0.7, 1.12), r.uniform(0.08, 0.28)
         blade(o, r, foot[k], rank[k], s, h, 0.0045, lean, way, [2, 1, 1][level])
