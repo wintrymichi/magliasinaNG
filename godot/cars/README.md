@@ -19,3 +19,9 @@ half a minute a car. Then let Godot import: `godot --headless --path godot/game 
 
 Axes as in Godot: x right, y up, -z forward, metres. Wheels at x ±0.77, y 0.32, z ∓1.30, radius 0.32, as in the physics.
 A car has about 100,000 triangles with its wheels; Godot makes the coarser levels, and the GPU time is about 0.1 to 0.3 ms (RTX 4070, 1080p).
+
+## Number plates
+
+`python godot/cars/number_plate.py TI WINTRYMICHI` draws both plates (rear with the shields, front without) into
+`game/car/models/number_plate.png`, the one picture all three cars use. Another text or another drawing needs only that
+picture, no new export. The shields (Switzerland, Ticino) are drawn by us; `strip(..., False)` leaves them out.

@@ -464,6 +464,8 @@ func _signs(dt: float) -> void:
 			for k in range(h.parts.size() - 1, -1, -1):
 				var part := h.parts[k]
 				var box: AABB = part.box
+				if box.size.x < 0.0 or box.size.y < 0.0 or box.size.z < 0.0:
+					continue                        # a part without a triangle left
 				if not me.intersects(AABB(box.position + zero, box.size)) or box.size.x > 9.0 or box.size.z > 9.0:
 					continue
 				var mid := box.get_center() + zero

@@ -270,3 +270,23 @@
   the cloud does not hold 43 GB: batches of three zones, downloaded and deleted.
 - What no zone alone shows: the 87 manifests are 110 MB of JSON, 3 s and 950 MB at each start. The game keeps only what it needs in
   `user://zones.cache`, by name, length and date of each pack. Parsing on all threads did not make it faster.
+
+## Asphalt that flickers only with all the zones (31.12.2026)
+- michi saw the asphalt flicker with 87 zones after the two earlier causes were fixed (order of the wear layers, coarse
+  ground through the asphalt). Hours went into measuring it here with four zones: reflections, bounced light, occlusion,
+  shadows, anti-aliasing, wear layers. None was it, because it does not happen with four zones.
+- Cause, found by the trees thread in the game's log on the PC: "Too many instances using shader instance variables".
+  Every far cell has shader numbers of its own (`covered`: the tiles it must not draw). Godot's default has room for
+  4,096 instances; the cells beyond draw all their coarse ground, also through the road.
+- Fix: `rendering/limits/global_shader_variables/buffer_size=524288` in project.godot (16 places an instance, so 32,768).
+  `tests/instance_limit_test.tscn` puts up 6,000 cells: 1,904 without numbers before, none after. It needs a real
+  renderer: the headless one has no limit and never says anything.
+- Lesson: when a fault shows only on the PC, read the log of that run first, and test with everything installed.
+- Measuring flicker as "pixels that jump and come back while the view moves" counts asphalt grain and passing edges:
+  it said 18.8 % where nothing was wrong. From 18 m above, with 2 mm steps, the grain is gone (0.01 to 0.05 %).
+- A part of a broken mesh without triangles left has a negative box: `AABB.intersects` then writes an error a frame.
+
+## Packs on a hard disk
+- One start in Lugano opens pack files 24,302 times at 21,523 places. On a hard disk that is minutes of seeking, so
+  `world/read_ahead.gd` reads the near packs in one go, with low priority, while there is RAM. It waits until the first
+  thing is loaded: before that it does not know where the car is and read the wrong zone.
