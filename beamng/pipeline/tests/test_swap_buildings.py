@@ -231,7 +231,10 @@ def test_new_houses_once(tmp_path, monkeypatch):
     """house_looks changes the houses a second time on a level that has it: the swap stops there."""
     import house_looks as hl
     monkeypatch.setattr(sb, "ZONE", "ti_9_9")
-    os.makedirs(os.path.join(tmp_path, "levels", sb.LEVEL_NAME, *hl.D.split("/")))
+    folder = os.path.join(tmp_path, "levels", sb.LEVEL_NAME, *hl.D.split("/"))
+    os.makedirs(folder)
+    with open(os.path.join(folder, "version.json"), "w") as f:
+        f.write('{"house_looks": %d}' % hl.VERSION)
     with pytest.raises(sb.SwapError):
         sb.house_looks(str(tmp_path))
 
