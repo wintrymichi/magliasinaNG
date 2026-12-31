@@ -14,6 +14,8 @@ from shapely.strtree import STRtree
 from shapely.geometry import LineString, Point
 
 os.environ.setdefault("MAGLIASO_ROOT", "/tmp/bm")
+os.environ.setdefault("MAGLIASO_BEAMNG_USER", "/tmp/bm/beamng_user")
+os.makedirs("/tmp/bm", exist_ok=True)
 import config  # noqa: E402
 
 BOX = (8.37, 45.81, 9.17, 46.64)
@@ -21,7 +23,7 @@ WORDS = re.compile(r"^(piazz|sagrato|largo |piaza)", re.I)
 NEAR = 45.0
 KEEP = ("name", "highway", "area", "place", "amenity", "surface", "building", "natural", "historic", "man_made", "parking", "shop", "tourism",
         "barrier", "religion", "service", "leisure", "landuse", "access", "motor_vehicle", "width", "lanes", "tunnel", "layer", "covered",
-        "building:levels", "wikidata", "wikimedia_commons", "genus", "species", "leaf_type", "backrest", "outdoor_seating", "access", "railway")
+        "building:levels", "wikidata", "wikimedia_commons", "genus", "species", "leaf_type", "backrest", "outdoor_seating", "railway")
 POINTS = {"amenity": {"fountain", "drinking_water", "bench", "cafe", "restaurant", "bar", "pub", "ice_cream", "bicycle_parking", "post_box", "townhall", "marketplace"},
           "natural": {"tree"}, "historic": None, "highway": {"street_lamp", "bus_stop", "crossing"}, "barrier": None, "leisure": {"playground"},
           "man_made": {"flagpole", "water_well"}, "tourism": {"artwork", "information"}, "shop": None}
@@ -93,7 +95,7 @@ def main():
         return len(tree.query(g, predicate="intersects")) > 0
 
     def rings(g):
-        return [[[list(map(list, k.coords)) for k in (q.exterior, *q.interiors)]] for q in getattr(g, "geoms", [g])]
+        return [[list(map(list, k.coords)) for k in (q.exterior, *q.interiors)] for q in getattr(g, "geoms", [g])]
 
     out = {"_": "Squares of Ticino from OpenStreetMap (piazze_osm.py), level metres. (c) OpenStreetMap contributors, ODbL 1.0",
            "areas": [{"id": i, "g": rings(g), "t": t} for i, g, t in sq],
