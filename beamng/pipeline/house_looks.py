@@ -608,16 +608,13 @@ def draw_window(q, c, n, w, h, style, k, deep):
     z = np.array([0, 0, 1.0])
     white = (255, 255, 255, 255)
 
-    def box(mat, u0, u1, z0, z1, d0, d1, col, uv=None):
+    def box(mat, u0, u1, z0, z1, d0, d1, col, faces=(0, 1, 2, 3, 4)):
         p = lambda u, zz, d: c + e * u + z * zz + n * d
         f = [(p(u0, z0, d1), p(u1, z0, d1), p(u1, z1, d1), p(u0, z1, d1)), (p(u1, z0, d1), p(u1, z0, d0), p(u1, z1, d0), p(u1, z1, d1)),
              (p(u0, z0, d0), p(u0, z0, d1), p(u0, z1, d1), p(u0, z1, d0)), (p(u0, z1, d1), p(u1, z1, d1), p(u1, z1, d0), p(u0, z1, d0)),
              (p(u0, z0, d0), p(u1, z0, d0), p(u1, z0, d1), p(u0, z0, d1))]
-        for i, g in enumerate(f):
-            if uv is None:
-                q.add(mat, g, [(0, 0), (1, 0), (1, 1), (0, 1)], tuple(col) + (255,))
-            elif i < 3:                                        # a leaf: its edges take a line of the picture
-                q.add(mat, g, uv if i == 0 else [uv[0], uv[0], uv[3], uv[3]], tuple(col) + (255,))
+        for i in faces:
+            q.add(mat, f[i], [(0, 0), (1, 0), (1, 1), (0, 1)], tuple(col) + (255,))
     g = lambda u, zz, d: c + e * u + z * zz + n * d
     uvs = X.uv
     pane = OUT if not deep else 0.03 - deep
@@ -628,10 +625,10 @@ def draw_window(q, c, n, w, h, style, k, deep):
     q.add(LIT if lit else ATLAS, (g(-w / 2, 0, pane), g(w / 2, 0, pane), g(w / 2, h, pane), g(-w / 2, h, pane)),
           uvs[cell or "window%d" % int(_u(k, "pane") * 4)], tuple(style.get("tone", white[:3])) + (255,))
     r, back = 0.07, min(0.0, pane)
-    for u0, u1, z0, z1 in ((-w / 2 - r, -w / 2, -r, h + r), (w / 2, w / 2 + r, -r, h + r), (-w / 2, w / 2, h, h + r)):
-        box(TRIM, u0, u1, z0, z1, back, 0.05, style["frame"])
+    for u0, u1, z0, z1, faces in ((-w / 2 - r, -w / 2, -r, h + r, (0, 1, 2)), (w / 2, w / 2 + r, -r, h + r, (0, 1, 2)), (-w / 2, w / 2, h, h + r, (0, 3, 4))):
+        box(TRIM, u0, u1, z0, z1, back, 0.05, style["frame"], faces)      # (front, sides or top and underside: the others meet)
     if style["sill"] is not None:
-        box(TRIM, -w / 2 - 0.08, w / 2 + 0.08, -0.07, 0.0, back, 0.12, style["sill"])
+        box(TRIM, -w / 2 - 0.08, w / 2 + 0.08, -0.07, 0.0, back, 0.12, style["sill"], (0, 1, 2, 3))
     if style["sh"] is not None:
         for side in (-1, 1):
             t = 180.0 if style.get("closed") else house_face.turn_of(k if _u(k, "half") < 0.8 else f"{k}:{side}", True)
