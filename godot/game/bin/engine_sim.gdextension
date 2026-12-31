@@ -1,0 +1,10 @@
+[configuration]
+
+entry_symbol = "engine_sim_init"
+compatibility_minimum = "4.4"
+reloadable = false
+
+[libraries]
+
+windows.x86_64 = "res://bin/engine_sim.dll"
+linux.x86_64 = "res://bin/engine_sim.so"

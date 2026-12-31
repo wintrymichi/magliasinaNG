@@ -34,6 +34,7 @@ func _ready() -> void:
 	var length := PackedFloat32Array()
 	var last := g.car.linear_velocity
 	var lost := 0
+	var told := -99
 	var paved := 0
 	var dist := 0.0
 	var worst_tick := 0
@@ -66,6 +67,10 @@ func _ready() -> void:
 			acc.append((v.y - last.y) * 120.0)
 			length.append(g.car.wheels[0].length)
 		last = v
+		if g.car.hit > 0.3 and i - told > 60:
+			told = i
+			print("%.1f s: hits %s at %d km/h, %.1f m/s" % [i / 120.0, g.car.hit_on.get_meta("stuff",
+					g.world.ground_name(g.car.hit_on, g.car.global_position + g.car.hit_at)) if g.car.hit_on else "?", g.car.speed * 3.6, g.car.hit])
 		if not g.car.wheels.any(func(w: Tyre) -> bool: return w.contact):
 			lost += 1
 		if g.car.wheels.all(func(w: Tyre) -> bool: return w.ground.begins_with("ASPHALT")):

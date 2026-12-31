@@ -24,6 +24,15 @@ holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the p
 | `textures/{bark_beech}_*.png`: japanese_sycamore | Charlotte Baglioni (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/japanese_sycamore |
 | `textures/{bark_fir}_*.png`: pine_bark | Dimitrios Savva (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/pine_bark |
 | `textures/{ter_rock,rock}_*.png`: rock_boulder_dry | Dimitrios Savva, Rico Cilliers (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/rock_boulder_dry |
+| `t_casa_{plaster_fine}_*` (houses, `house_photos.py`): PaintedPlaster017 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=PaintedPlaster017 |
+| `t_casa_{plaster_trowel,plaster_old,atlas}_*` (houses, `house_photos.py`): Plaster003 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Plaster003 |
+| `t_casa_{plaster_trowel,plaster_old,atlas}_*` (houses, `house_photos.py`): Plaster006 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Plaster006 |
+| `t_casa_{plaster_old,piode,atlas}_*` (houses, `house_photos.py`): concrete_wall_003 | Dimitrios Savva, Rico Cilliers (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/concrete_wall_003 |
+| `t_casa_{stone}_*` (houses, `house_photos.py`): castle_wall_slates | Rob Tuytel (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/castle_wall_slates |
+| `t_casa_{piode,atlas}_*` (houses, `house_photos.py`): granular_concrete | Dario Barresi, Michael Jenkins (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/granular_concrete |
+| `t_casa_{coppi,atlas}_*` (houses, `house_photos.py`): clay_roof_tiles | Amal Kumar (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/clay_roof_tiles |
+| `t_casa_{tegole,atlas}_*` (houses, `house_photos.py`): roof_09 | Rob Tuytel (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/roof_09 |
+| `t_casa_{wood,atlas}_*` (houses, `house_photos.py`): weathered_brown_planks | Dimitrios Savva, Rico Cilliers (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/weathered_brown_planks |
 | the other `textures/*.png` drawn by `shared/assets/make.py` (leaves, grass blades, fern, birch bark, wire mesh, road wear) | MagliasinaNG | CC BY-NC 4.0 | our code, no picture read |
 | `meshes/*.tdm` drawn by `shared/assets/make.py` (trees, bushes, rocks, guard rails, street furniture) | MagliasinaNG | CC BY-NC 4.0 | our code; only the outer sizes of the replaced models were measured |
 | Textures of buildings, signs, walls, tracks and shops of the level (list in `shared/asset_map.json`, "textures") | MagliasinaNG | CC BY-NC 4.0 | drawn by `beamng/pipeline`, checked writer by writer |

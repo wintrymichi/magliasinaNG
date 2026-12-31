@@ -66,14 +66,17 @@ def ground(road, x, y):
     return ((rz - 0.05) * (1 - k) + base_height(x, y) * k).reshape(shape), d.reshape(shape)
 
 
-def tdm(lods):
+def tdm(lods, colour=None):
     """lods: [(end_m, [(material, pos, normal, uv, index)])], in Godot axes, clockwise from outside."""
     head, data = {"lods": []}, b""
     for end, surfaces in lods:
         out = []
         for mat, pos, nrm, uv, idx in surfaces:
-            s = {"material": mat, "verts": len(pos), "indices": int(np.size(idx)), "uv2": None, "color": None}
-            for key, arr, ty in (("pos", pos, "<f4"), ("normal", nrm, "<f4"), ("uv", uv, "<f4"), ("index", idx, "<u4")):
+            s = {"material": mat, "verts": len(pos), "indices": int(np.size(idx)), "uv2": None}
+            for key, arr, ty in (("pos", pos, "<f4"), ("normal", nrm, "<f4"), ("uv", uv, "<f4"), ("color", colour, "u1"), ("index", idx, "<u4")):
+                if arr is None:
+                    s[key] = None
+                    continue
                 s[key] = len(data)
                 data += np.ascontiguousarray(arr, ty).tobytes()
             out.append(s)
@@ -161,6 +164,7 @@ def main():
     ap.add_argument("--tile", nargs=2, type=int, default=[60, 60])
     ap.add_argument("--zone", default="synth")
     ap.add_argument("--n", type=int, default=5)
+    ap.add_argument("--far", action="store_true", help="add a far view")
     a = ap.parse_args()
     out = os.path.join(a.out, a.zone)
     for d in ("terrain", "tiles", "mesh", "col", "textures"):
@@ -318,6 +322,38 @@ def main():
     }
     write("materials.json", json.dumps(mats, indent=1).encode())
 
+    # the far view of 64 x 64 tiles round the zone: the same hills, higher away from it, and boxes for woods and houses
+    far = {}
+    if a.far:
+        mats["far"] = mat(vertex_color=True)
+        write("materials.json", json.dumps(mats, indent=1).encode())
+        far = {"ground": {}, "trees": {}, "houses": {}}
+        lo = [(cx0 + a.n // 2 - 32) // 8 * 8, (cy0 + a.n // 2 - 32) // 8 * 8]
+        for level in (0, 2, 3):
+            f = 2 ** level
+            for q in range(64 // f):
+                for p in range(64 // f):
+                    c = (lo[0] // f + p, lo[1] // f + q)
+                    g = np.linspace(0, f * TILE, 17)
+                    gx, gy = np.meshgrid(g, g)
+                    X, Y = gx + (c[0] * f - cx0) * TILE, gy + (c[1] * f - cy0) * TILE
+                    away = np.maximum(np.maximum(-X, X - size), np.maximum(np.maximum(-Y, Y - size), 0))
+                    H = base_height(X, Y) + away * 0.12 - (4 if level == 0 else 12)
+                    P = np.stack([gx.ravel(), H.ravel(), -gy.ravel()], 1)
+                    b = (np.arange(16)[:, None] * 17 + np.arange(16)[None]).ravel()[:, None]
+                    I = (b + np.array([0, 17, 1, 1, 17, 18])[None]).reshape(-1)
+                    colour = {0: (110, 130, 70, 255), 2: (150, 130, 70, 255), 3: (150, 90, 70, 255)}[level]
+                    up = np.tile([0.0, 1, 0], (len(P), 1))
+                    for kind, dy, col8 in (("ground", 0, colour), ("trees", 9, (40, 70, 35, 255)),
+                                           ("houses", 14, (200, 190, 180, 255))):
+                        if kind != "ground" and level == 3:
+                            continue
+                        n0 = f"far.{kind}.{level}.{c[0]}_{c[1]}"
+                        J = I if kind == "ground" else I.reshape(-1, 6)[(5 if kind == "trees" else 7)::16].reshape(-1)
+                        write(f"mesh/{n0}.tdm", tdm([(0, [("far", P + [0, dy, 0], up, None, J)])],
+                                                    np.tile(np.array(col8, np.uint8), (len(P), 1))))
+                        far[kind].setdefault(str(level), []).append(f"{c[0]}_{c[1]}")
+
     def sha(rel):
         with open(os.path.join(out, rel), "rb") as f:
             return hashlib.sha256(f.read()).hexdigest()
@@ -335,6 +371,7 @@ def main():
         "tiles": {k: {"terrain": sha(f"terrain/{k}.bin"), "objects": sha(f"tiles/{k}.json"), "src": ""} for k in keys},
         "meshes": {f[:-4]: sha(f"mesh/{f}") for f in sorted(os.listdir(f"{out}/mesh"))},
         "materials": sha("materials.json"),
+        "far": far,
         "col": {f[:-4]: sha(f"col/{f}") for f in sorted(os.listdir(f"{out}/col"))},
         "spawns": [{"name": "Synthetic road", "tile": [cx0 + st[0], cy0 + st[1]],
                     "p": [sx - st[0] * TILE, float(nz[i]) + 0.6, -(sy - st[1] * TILE)],

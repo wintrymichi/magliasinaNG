@@ -15,7 +15,7 @@ FREE = {"licence": "CC BY-NC 4.0", "source": "shared/assets/make.py"}
 # pictures the writers of the cleared textures read, all looked at: the pipeline's own textures, the arms of Neggio (public domain) and
 # swisstopo's orthophoto on the rock of Foroglio and Lavertezzo
 READS = {"bld_textures.py": 1, "cartelloni.py": 1, "case_auto.py": 1, "dirt_roads.py": 1, "edifici_veri.py": 2, "foroglio_cascata.py": 2, "foroglio_dati.py": 1,
-         "golf_club.py": 1, "lavertezzo_dati.py": 1, "lavertezzo_gola.py": 2,
+         "golf_club.py": 1, "house_looks.py": 2, "house_photos.py": 2, "lavertezzo_dati.py": 1, "lavertezzo_gola.py": 2,
          "neggio_municipio.py": 2, "ospedale_malcantonese.py": 1, "perf_far.py": 2, "steep_skin.py": 1, "surface_textures.py": 1}
 
 
