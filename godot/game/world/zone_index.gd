@@ -13,6 +13,7 @@ var radii := {}          # Vector2i -> [radius of each of the tile's object file
 var cells := {}          # Vector2i -> zone name
 var far := FarView.new()
 var spawns: Array[Dictionary] = []
+var files := PackedStringArray()         # the packages that are open
 
 
 ## Mounts every .pck of the folders, then reads the zones' manifests. Returns the number of zones. A pack is
@@ -27,6 +28,8 @@ func load_from(dirs: PackedStringArray) -> int:
 				there[f] = ProjectSettings.load_resource_pack(dir.path_join(f))
 				if not there[f]:
 					push_error("cannot open the package " + f)
+				else:
+					files.append(place[f])
 	var names: Array = there.keys().filter(func(f: String) -> bool:
 		return there[f] and not f.begins_with("textures") and not ".part" in f)
 	# 87 zones are 110 MB of text, 3 s: what the game needs of it is kept for the next start

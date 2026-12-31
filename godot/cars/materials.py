@@ -1,5 +1,7 @@
 """The materials of the cars: names, and how they look. The game makes its own from the same table (car/car_paint.gd)."""
 # name: (r, g, b linear, roughness, metallic, extras)
+import os
+
 TABLE = {
     "paint": (.40, .012, .010, .16, 0, {"coat": 1}),
     "paint2": (.012, .012, .013, .18, 0, {"coat": 1}),            # black roof, mirrors
@@ -10,7 +12,7 @@ TABLE = {
     "under": (.010, .010, .010, .95, 0, {}),
     "glass": (.020, .026, .026, .02, 0, {"alpha": .38}),
     "glass_dark": (.006, .007, .008, .02, 0, {"alpha": .82}),
-    "lens": (.9, .92, .95, .02, 0, {"alpha": .10}),
+    "lens": (.22, .24, .27, .02, 0, {"alpha": .12}),
     "chrome": (.75, .76, .78, .08, 1, {}),
     "alu": (.55, .56, .58, .32, 1, {}),
     "rim": (.45, .46, .48, .28, .9, {}),
@@ -24,11 +26,12 @@ TABLE = {
     "bowl_red": (.22, .004, .004, .25, .5, {}),
     "reflector": (.36, .006, .006, .12, 0, {}),
     "beam": (.85, .88, .92, .05, .1, {"glow": (1.0, .97, .9, .25)}),
+    "dish": (.75, .76, .78, .10, 1, {"glow": (1.0, .93, .78, .0)}),   # spot lamps: a mirror by day, bright at night
     "lamp_rear": (.36, .006, .006, .12, 0, {"glow": (1, .02, .01, .30)}),
     "tail_lens": (.42, .006, .006, .04, 0, {"alpha": .50}),
     "amber": (.75, .22, .01, .15, 0, {}),
     "clear": (.6, .6, .62, .15, .2, {}),
-    "plate": (.75, .75, .73, .45, 0, {}),
+    "plate": (.86, .86, .85, .45, 0, {}),
     "dash": (.036, .036, .038, .68, 0, {}),
     "cloth": (.070, .072, .078, .95, 0, {}),
     "cloth2": (.034, .035, .038, .95, 0, {}),
@@ -48,6 +51,7 @@ TABLE = {
 }
 
 
+PLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "game", "car", "models", "number_plate.png")
 MAPS = {}                  # material: normal map
 
 
@@ -72,6 +76,10 @@ def make(name):
     if "glow" in x:
         p.inputs["Emission Color"].default_value = (*x["glow"][:3], 1)
         p.inputs["Emission Strength"].default_value = x["glow"][3]
+    if name == "plate":
+        tx = m.node_tree.nodes.new("ShaderNodeTexImage")
+        tx.image = bpy.data.images.load(PLATE, check_existing=True)
+        m.node_tree.links.new(tx.outputs[0], p.inputs["Base Color"])
     m.use_backface_culling = "two" not in x
     if name in MAPS:
         nt = m.node_tree

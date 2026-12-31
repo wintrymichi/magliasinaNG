@@ -457,7 +457,7 @@ def reduce(P, T, f, turn=9.0, longest=.075, straight=.0006, rounds=110, seed=1):
     # points on a line of the bodywork stay on it: a ragged crease shows from far away
     line = np.full(len(P), -1)
     for k, q in enumerate(getattr(f, "lines", ())):
-        line[(np.abs(P[:, 1] - q(P[:, 2])) < 5e-4) & (np.abs(N[:, 1]) < .75)] = k
+        line[(np.abs(q(P)) < 5e-4) & (np.abs(N[:, 1]) < .75)] = k
     fails = np.zeros(len(P))
     for _ in range(rounds):
         n = len(P)

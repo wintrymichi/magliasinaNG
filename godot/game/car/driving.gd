@@ -24,6 +24,8 @@ const OPTIONS := {
 			"Quando il retro scivola, lo sterzo gira un po' da solo dalla parte giusta. Utile con la tastiera."],
 	"damage": ["Danni all'auto", ["No", "Solo da vedere", "Completi"], 2,
 			"Completi: un urto forte rovina anche sterzo, gomme e motore. Rimettere l'auto in strada la ripara."],
+	"breaking": ["Distruzione", ["No", "Sì"], 1,
+			"Muri delle case, guardrail, alberi, pali e cartelli si rompono se l'urto è abbastanza forte."],
 }
 
 var _cfg := ConfigFile.new()
