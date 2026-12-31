@@ -440,7 +440,7 @@
 ## Loading after a jump, and the single long step (after build eight)
 - Giving things their mesh 30 a frame made the ground and the far view wait too: when the allowance of a frame was used up, `_add_ready`
   stopped for everything. Now the rest of the frame goes to what is not "objects", and collision never waits for it.
-- What really made the loading after a jump slow was reading: 4 pieces at once. While the car stands it is 8: Lugano lakeside, headless in the
+- What really made the loading after a jump slow was reading: 4 pieces at once. While the car stands it was made 8 (now 16): Lugano lakeside, headless in the
   cloud, all there after 20 s instead of 34 (build seven 32), the longest frame the same. More time per frame (6 ms for 3) gained nothing.
 - The step of 51 to 53 ms at Magliaso with nothing added was the floating origin: every 576 m all 30,000 nodes got a new place in one
   frame (25 to 40 ms headless). It now moves at 1,800 m, or from 576 m on when the car stands.
@@ -448,6 +448,15 @@
 - White patches and floating woods and houses across the lake at Lugano in the first 35 s: the far ground was asked for in the order of
   distance together with the woods and houses. All ground, near and far, now has a `prio` under 500, so `load_now()` waits for it: about
   one second more a jump, and nothing is missing when the player gets the car.
+  Looked at in a picture, the mountains were there but bare and brown for some seconds, so the far woods are waited for too: together
+  2.4 s headless became 4.4 s a jump. With 16 pieces read at once while the car stands the rest is there 10 s later, before 34 s.
 - One drive of build eight on the main PC stopped for good (cause open). Not repeated in the cloud: the world alone along road_mag at 70 and
   140 m/s for 2 x 440 s, the same with a renderer (lavapipe, few frames), the whole game with car, traffic and 45 jumps for 2 x 435 s.
   Three whole games at once need 15 GB and stop for lack of memory: that is the machine, not a lock.
+- What the stopped game of the main PC waited for: exe+12cdde7 lies in `RenderingDeviceDriverVulkan::fence_wait`, a `vkWaitForFences` without
+  a time limit. So the graphics card, its driver or a hook in between (OBS's was loaded) never reported a picture as done; none of our threads
+  wait for each other. To name an address without symbols: find the function's bounds in `.pdata`, disassemble it with objdump and read
+  the error texts it refers to.
+- `destruction_test --what=rail --spawn=spawn_mezzovico` at 60 km/h is on the edge: the beam bends in 8 pieces and holds, or parts, from one run to
+  the next, also with the code of build eight. A "FAILED" there with "rails bent 8" is no fault of the game.
+- `git checkout <old> -- <folder>` to compare with old code throws away what is not committed there: commit first.

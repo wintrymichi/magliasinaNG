@@ -15,7 +15,7 @@ const STUCK_MS := 15000
 const MESHES_A_FRAME := 30
 ## While the car stands (after a jump, at the lights) more is read at once and shown in a frame: all of Lugano in 20 s, not 34.
 const MESHES_STANDING := 90
-const JOBS_STANDING := 8
+const JOBS_STANDING := 16
 const SLICE := 24                       # nodes added or freed at once: a tile can have 2,000 (verge grass)
 ## Distance (m, from the point to the tile) up to which the terrain is drawn with a vertex every 1, 2, 4... samples.
 const LOD_M: Array[float] = [90.0, 300.0, 800.0, 2000.0, 4500.0]
