@@ -17,3 +17,6 @@
   read as "no findings" ("0 in the baseline", the whole baseline listed as fixed). It stops with an error now: `pip install ruff` first.
 
 - Run the suite in a shell without `MAGLIASO_*` variables and without `PYTHONPATH` (2026-12-29): with a zone set, 12 tests or more fail that have nothing wrong.
+- Run one test folder per pytest call (2026-12-31). A list of files from several folders fails at collection (each has its own conftest), and
+  `beamng/launcher/Online/test_*.py` are scripts that take a path from the command line: collected by pytest with my file list as arguments,
+  `test_online_lua.py` was written over with 2 bytes. `git status` after a test run showed it. `beamng/ticino/tests` needs `pip install lupa`.

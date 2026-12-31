@@ -307,7 +307,7 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
   is an empty slice ("boolean index did not match ... size of axis is 0"). The Malcantone box never touched a tile
   edge. Clamp a pasted window's offsets, never slice with a start that may be negative.
 - Next on ti_1_0: network_surface.cantonale_hold -> roadheight.build crashed (NaN bounds): the corridor surfaces are
-  cut along the Malcantone Street View route (poses.json main_run), which no other zone touches. With no polygons
+  cut along the Malcantone's cantonal road, which no other zone touches. With no polygons
   roadheight now saves an empty Surface (distance inf, height nan). Expect more such Malcantone-only data (poses,
   road_profile, photo markings, wall caps): a zone has none of it in reach and every reader must take "nothing".
   The Actions cache saves only when the job succeeds: the zone workflow saves the downloads right after them.
@@ -404,7 +404,7 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
 - Zone ti_1_3's finish crashed in poles.roadside_step (network_mesh.terrain_top: IndexError, row -13659): a zone's AI
   roads reach far out of its terrain. terrain_top now clamps points to the terrain's edge (inside it nothing changes).
   Zones ti_m1_2 and ti_m2_2 (same row) both crashed at row -8539, ti_1_3 at -13659: the SAME absolute point south of
-  every zone: ai_roads.build added the Malcantone's Street View route (strada_cantonale, road_profile.npz) to every
+  every zone: ai_roads.build added the Malcantone's cantonal road (strada_cantonale, road_profile.npz) to every
   zone's AI roads. A zone now leaves it out unless it lies wholly in the zone's terrain (the network lines take it).
   Zones built before this fix (main run 40595329416) still carry it: drop strada_cantonale when merging them. The same log showed wall_feet lowered_m_max 354 m: some wall vertex was far off in that zone; not looked at yet.
 - Zone ti_0_7's finish crashed in markings_rules (KeyError roads/markings/items.level.json): the group is made only
@@ -469,7 +469,7 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
   really did wrong was doubling the last segment of every crossing road (122 doubled segments, two parallel edges for
   the traffic). Roads are now cut exactly on the edge and the two cut ends welded into one point; every cut end left
   unwelded (58) lies on the region's outer border. Check a merge with graph_report AND a count of doubled segments.
-- Do not drop strada_cantonale from every zone: in ti_0_m1 and ti_0_0 the Street View route lies wholly in the zone's
+- Do not drop strada_cantonale from every zone: in ti_0_m1 and ti_0_0 the surveyed route lies wholly in the zone's
   terrain and is the ONLY AI road of the Magliaso-Pura cantonale (swissTLM3D lines along it covered 0-13 %: the route
   replaced them, ai_roads main_zone). region_net.stale_cantonale drops it only from a zone where it reaches beyond the
   zone's terrain (the zones built before the fix of ai_roads.build).

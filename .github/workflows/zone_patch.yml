@@ -66,7 +66,6 @@ jobs:
       MAGLIASO_BEAMNG_USER: ${{ github.workspace }}/../bm/beamng_user
       MAGLIASO_BEAMNG_GAME: /nonexistent
       MAGLIASO_NO_PHOTO_TEXTURES: "1"
-      MAGLIASO_REFERENCE_ZIP: ${{ github.workspace }}/../bm/dist/magliaso_pura_v1.1.zip
       MAGLIASO_ZONE: ${{ github.workspace }}/beamng/ticino/zones/ti/${{ matrix.zone }}.json
       MAGLIASO_CDAE: "1"
       PYTHONHASHSEED: "0"
@@ -92,7 +91,6 @@ jobs:
         run: |
           pip install --progress-bar off -r beamng/pipeline/requirements.txt meshoptimizer==0.2.30a0 libigl==2.6.3
           mkdir -p "$MAGLIASO_ROOT/logs" "$MAGLIASO_ROOT/dist"
-          gh release download v1.1 --pattern magliaso_pura_v1.1.zip --dir "$MAGLIASO_ROOT/dist"
 
       # not from the release this run writes to: the steps are not idempotent
       - name: The zone as it was built

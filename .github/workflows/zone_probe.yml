@@ -47,7 +47,6 @@ jobs:
       MAGLIASO_DATASET: ${{ github.workspace }}
       MAGLIASO_BEAMNG_USER: ${{ github.workspace }}/../bm/beamng_user
       MAGLIASO_BEAMNG_GAME: /nonexistent
-      MAGLIASO_NO_PHOTO_TEXTURES: "1"
       ZONES: ${{ matrix.zones }}
     steps:
       - uses: actions/checkout@v4

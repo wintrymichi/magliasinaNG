@@ -39,6 +39,7 @@ import bng
 import optimize_level
 import da_renato as dr
 import fuel_stations as fs
+import signs_before
 from config import LEVEL_NAME
 
 GROUP = "distributori_magliaso"
@@ -174,7 +175,7 @@ def _ctext(d, box, s, font, fill, spacing=0):
 
 def _dog(d, box, col):
     """The six-legged dog breathing fire (the look-alike of the brand's mark: fuel_stations.emblem 'creature')."""
-    fs.emblem(d, "creature", box, col, (215, 40, 25))
+    signs_before.emblem(d, "creature", box, col, (215, 40, 25))
 
 
 def _led(d, box, s, col, font):

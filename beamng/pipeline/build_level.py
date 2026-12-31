@@ -255,8 +255,8 @@ def carve_corridor(meshed, tops, xs, ys, sq, ov):
 
 def stage_roads(scene, ctx):
     """Collision meshes of every road and path of the area:
-    - the cadastral paved surfaces within roadheight.CORRIDOR m of the panorama route (the Strada
-      Cantonale and what touches it) on the idealised surfaces of roadheight.py (v1.1);
+    - the cadastral paved surfaces within roadheight.CORRIDOR m of the Strada Cantonale
+      Magliaso - Pura (and what touches it) on the idealised surfaces of roadheight.py (v1.1);
     - the rest of the network (swissTLM3D lines, surveyed carriageways, squares, paths) on the
       heights of network_surface.py, meshed per tile by network_mesh.py;
     - the bridge decks (bridges.py, corrected by hand in dati/ponti.json).
@@ -278,25 +278,10 @@ def stage_roads(scene, ctx):
     bng.write_materials(level_path("art", "shapes", "roads", "main.materials.json"), road_materials())
     builders = {}
     meshed = []
-    # state of October 2022 (markings_state.py): traffic islands removed when the start junction
-    # was rebuilt are paved as road, fresh asphalt of the resurfacing works is darker
-    sf = os.path.join(WORK, "markings_state.json")
-    state = json.load(open(sf)) if os.path.exists(sf) else {}
-    gone = [shapely.Point(i["x"], i["y"]) for i in state.get("removed_islands", [])]
-    # v2.4: and the sidewalk pieces across them (the walkway of the old crossing)
-    gone_sw = [shapely.Point(i["x"], i["y"]) for i in state.get("removed_sidewalks", [])]
-    fresh = shapely.union_all([shapely.Polygon(r) for r in state.get("fresh_asphalt", [])]) \
-        if state.get("fresh_asphalt") else None
     items = []
     for gi, cls, props in roadheight.paved_polygons():
         mat, cell, uvt = ROAD_CLASSES[cls]
         pid = roadheight.polygon_key(gi, S)
-        if (cls == "spartitraffico" and any(gi.contains(q) for q in gone)) or \
-                (cls == "marciapiede" and any(gi.contains(q) for q in gone_sw)):
-            mat, cell, uvt = ROAD_CLASSES["strada_sentiero"]
-        if cls == "strada_sentiero" and fresh is not None and gi.intersects(fresh):
-            items.append((gi.intersection(fresh), "mp_road_asphalt_fresh", cell, uvt, pid))
-            gi = gi.difference(fresh)
         items.append((gi, mat, cell, uvt, pid))
 
     # v3.1: the decks on the survey's outline (bridges.survey_decks) take the place of the surfaces under them
@@ -314,7 +299,7 @@ def stage_roads(scene, ctx):
     from scipy import ndimage as ndi
     dtm = Grid.load(os.path.join(WORK, "dtm05.npz"))
     bb = np.array([it[0].bounds for it in items if not it[0].is_empty]).reshape(-1, 4)
-    if len(bb):                                      # a Ticino zone away from the Street View route has no corridor
+    if len(bb):                                      # a Ticino zone away from the Strada Cantonale has no corridor
         win, _, _ = dtm.window(bb[:, 0].min() - 5, bb[:, 1].min() - 5, bb[:, 2].max() + 5, bb[:, 3].max() + 5, pad=4)
         lo = Grid(ndi.minimum_filter(np.asarray(win.a, np.float32), size=5) - network_mesh.SUNK, win.x_min,
                   win.y_max, win.res)
@@ -586,16 +571,14 @@ def stage_walls(scene, ctx):
     net = ctx.get("network")
     decks = [f for _, f in net.deck_feet] if net is not None and getattr(net, "deck_feet", None) else None
     ctx["wall_samples"], ctx["wall_feet"] = walls.build(LEVEL_DIR, LEVEL_NAME, scene, free=free, decks=decks)
-    from config import NO_PHOTO
-    ctx["rwall_samples"] = walls.build_roadside(LEVEL_DIR, LEVEL_NAME, scene, photo=not NO_PHOTO)
+    ctx["rwall_samples"] = walls.build_roadside(LEVEL_DIR, LEVEL_NAME, scene)
 
 
 def stage_guardrails(scene, ctx):
-    """v3.0: the rails go to the edge of the roads as built, every road (up to v2.8 the height function of the
-    corridor only: the rails of the rest of the network stayed where the panoramas put them)."""
+    """The rails stand on the edge of the roads as built (guardrail_mesh.py)."""
     import guardrail_mesh
     built = new_ground(ctx) if ZONE and "H" in ctx else None        # v3.8, zones: the posts on the terrain as built
-    guardrail_mesh.build(LEVEL_DIR, LEVEL_NAME, scene, road_fn=guardrail_mesh.edge_fn(LEVEL_DIR), built=built)
+    guardrail_mesh.build(LEVEL_DIR, LEVEL_NAME, scene, built=built)
 
 
 def stage_fences(scene, ctx):
@@ -604,26 +587,9 @@ def stage_fences(scene, ctx):
 
 
 def stage_markings(scene, ctx):
-    """Road paint on the road meshes themselves (their triangles, where they are built in the same
-    run), elsewhere on the road height function. The Strada Cantonale keeps the paint measured for
-    v1.x; the rest of the network gets the paint measured in the orthophoto (network_markings.py,
-    markings_net.py)."""
-    import markings_decals
+    """Road paint of the network measured in the orthophoto (network_markings.py, markings_net.py); the finishing step
+    markings_rules lays the rest."""
     import markings_net
-    hfn = road_height_fn()
-    mesh = ctx.get("road_mesh_fn")
-
-    def on_road(x, y):
-        z = hfn(x, y)
-        if mesh is not None:
-            zm = mesh(x, y).reshape(np.shape(z))
-            z = np.where(np.isfinite(zm), zm, z)
-        return z
-    if not os.path.exists(os.path.join(WORK, "road_strip.npz")):      # no photo data here: take them over
-        import carryover
-        carryover.markings(LEVEL_DIR, scene, mesh, new_ground(ctx))
-    else:
-        markings_decals.build(LEVEL_DIR, scene, on_road)
     ctx["network_paint"] = markings_net.build(LEVEL_DIR, scene, ctx.get("network"))
 
 
@@ -685,17 +651,11 @@ def stage_ai(scene, ctx):
 
 
 def stage_props(scene, ctx):
-    """Objects of the panorama route (props.py, or taken over from the released level), then the
-    signs and furniture OpenStreetMap records on the rest of the network (props_osm.py)."""
-    if not os.path.isdir(os.path.join(WORK, "signs")):              # no photo data here: take them over
-        import carryover
-        carryover.props(LEVEL_DIR, scene, new_ground(ctx))
-    else:
-        import props
-        props.build(LEVEL_DIR, LEVEL_NAME, scene, road_height_fn())
+    """The signs and furniture OpenStreetMap records along the roads (props_osm.py)."""
+    import props
+    props.materials(LEVEL_DIR)
     import pickle
     import shapely
-    import area
     import markings_net
     import props_osm
     from road_mesh import TriSurface
@@ -729,7 +689,7 @@ def stage_props(scene, ctx):
         out[i] = True
         return out
     ctx["osm_props"] = props_osm.build(LEVEL_DIR, scene, ground, lambda x, y: np.isfinite(carr.height(x, y, "high")),
-                                       blocked, area.route())
+                                       blocked)
 
 
 def stage_sky(scene, ctx):
@@ -749,7 +709,6 @@ def stage_sky(scene, ctx):
                   "sunScale": [0.996, 0.831, 0.729, 1],
                   "sunScaleGradientFile": "art/sky_gradients/default/gradient_sunscale.png",
                   **season.sky("sunsky")})
-    # panorama capture: October 2022, late morning
     scene.add(g, {"name": "tod", "class": "TimeOfDay", "persistentId": bng.pid(), "position": [0, 0, 400],
                   "axisTilt": 23.44, "day": 280, "dstRule": "eu", "latitude": 45.9917, "longitude": 8.8690,
                   "utcOffset": "1", "play": False, "startTime": 0.07, "time": 0.07, "version": 2,
@@ -879,7 +838,7 @@ def stage_groundcover(scene, ctx):
 
 
 def zone_route(ctx):
-    """A Ticino zone (config.ZONE) has no Street View route: the three first spawns go on the main roads nearest
+    """A Ticino zone (config.ZONE) has no Cantonale of its own: the three first spawns go on the main roads nearest
     to the middle of its core and halfway to two of its corners, as [{'pos': (x, y)}] pairs along the road."""
     from config import ZONE
     net = ctx.get("network")
@@ -911,8 +870,10 @@ def stage_spawns(scene, ctx):
         main = zone_route(ctx)                       # pairs: indices 0, 2, 4 with the next point
         picks = [0, 2, 4]
     else:
-        poses = json.load(open(os.path.join(WORK, "poses.json")))
-        main = [p for p in poses if p.get("main_run", True)]
+        import cantonale_axis
+        import shapely
+        axis = shapely.LineString(cantonale_axis.axis())    # a point every 10 m
+        main = [{"pos": (q.x, q.y)} for q in (axis.interpolate(s) for s in np.arange(0.0, axis.length, 10.0))]
         picks = [2, len(main) // 2, len(main) - 3]
     g = "MissionGroup/PlayerDropPoints"
     hfn = road_height_fn()
@@ -967,11 +928,6 @@ def stage_spawns(scene, ctx):
     print("spawn points", [s[0] for s in ctx["spawns"]])
 
 
-# v2.2: the level's README describes the level as built by default (no imagery from the panoramas); the
-# replacements of the public variant of v2.x are not needed any more
-PUBLIC_README = []
-
-
 def write_info(ctx):
     import area
     import bridges
@@ -1012,16 +968,7 @@ def write_info(ctx):
     # player-facing documentation (sources, attribution, what differs from the older survey)
     here = os.path.dirname(os.path.abspath(__file__))
     readme = open(os.path.join(here, "README_livello.md"), encoding="utf-8").read()
-    from config import NO_PHOTO
-    if NO_PHOTO:
-        # public variant: no imagery from the street panoramas in the level
-        for a, b in PUBLIC_README:
-            assert a in readme, a
-            readme = readme.replace(a, b)
     open(level_path("README.md"), "w", encoding="utf-8").write(readme)
-    ver = os.path.join(WORK, "validation_full", "VERIFICA.md")
-    if os.path.exists(ver):
-        shutil.copy(ver, level_path("VERIFICA.md"))
     # preview: the in-game shot at the top of the repository README (v3.0.40); the orthophoto if it is missing
     shot = os.path.join(here, "..", "verifica", "screenshots", "v3.0", "overview-novaggio-miglieglia.jpg")
     if os.path.exists(shot):
@@ -1204,6 +1151,7 @@ FINISH = [
     ("case_auto", "case_auto", "case_auto_step", {"report": True}),   # v3.5: every other house dressed like the hand-made ones (pieces, tones from their palette)
     ("catene", "catene", "catene_step", {"report": True}),   # v3.5: the other chain stores: fascia, name and pylon as the hand-made ones
     ("cartelloni", "cartelloni", "cartelloni_step", {"report": True}),   # v3.5: roadside F12 boards where Mapillary saw ads
+    ("poster_names", "cartelloni", "poster_names_step", {"report": True}),   # 2026-12-31: the posters with invented brands, for finished zones too
     ("benzinai_auto", "benzinai_auto", "benzinai_auto_step", {"report": True}),   # v3.5: the petrol stations no hand step built, from the hand-made kit
     ("vanilla_plants", "vanilla_plants", "vanilla_plants_step", {"report": True}),   # v3.4.1: BeamNG's own hedges, bushes, trees and ferns in place of the drawn ones
     ("vanilla_palms", "palms", "vanilla_palms_step", {"report": True}),   # v3.3.1: Italy's fan palms, not the drawn ones
@@ -1241,6 +1189,8 @@ FINISH = [
     ("game_paths", "game_paths", "game_paths_step", {"report": True}),   # v3.0.40: the game's files where 0.40 keeps them
     ("compile_shapes", "compile_shapes", "compile_shapes_step", {"report": True}),   # v3.2: .cdae (MAGLIASO_CDAE=1 only)
     ("roofs_two_sided", "roofs_two_sided", "roofs_two_sided_step", {"report": True}),   # v3.4: roofs drawn from below too (last: the houses write materials)
+    ("sign_names", "sign_names", "sign_names_step", {"report": True}),   # 2026-12-31: the shop signs with invented chains, their sheets packed; for finished zones too
+    ("hand_signs", "hand_signs", "hand_signs_step", {"report": True}),   # 2026-12-31: the same for the buildings made by hand and the petrol stations (before perf_textures crops)
     # v3.5, the light map: these need the compiled .cdae shapes, in this order
     ("spawn_previews", "spawn_previews", "spawn_previews_step", {"report": True}),   # a picture and a name for every spawn point
     ("perf_clean", "perf_clean", "clean_step", {"report": True}),   # duplicates, things off the map, unused materials
@@ -1370,7 +1320,7 @@ def run_step(root, name, mod, fn, kw, reg=None):
     any step failed: the build then stops, and its level can go on from there with a fixed step (zone_finish_part.yml keeps
     it: ti_0_0 lost 97 minutes of finishing steps to a fault of steep_skin, 2026-12-23). reg: the record of the steps,
     the failed one taken out of it again."""
-    if not ZONE:
+    if not ZONE and os.environ.get("MAGLIASO_STEP_BACK") != "1":        # malcantone_build.yml asks for it too
         return run_one(root, name, mod, fn, kw)
     before = Before()
     try:

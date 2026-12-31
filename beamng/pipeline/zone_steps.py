@@ -172,10 +172,20 @@ PLACES = {
 MULTI = ("scuole_paladina_agno", "negozi_ovest", "negozi_d", "negozi_c", "benzinai", "ristoranti", "stazioni_ticino", "chiasso", "aree_a2")
 
 
+def _in_malcantone(boxes):
+    """area.here says yes to every place in the Malcantone level: whether one of the boxes is really in it."""
+    import shapely
+    import area
+    g = area.malcantone()
+    return any(g.distance(shapely.box(*b)) <= NEAR for b in boxes)
+
+
 def skip(name):
     """None when the finish step runs in this build, else why not."""
     from config import ZONE
     if not ZONE:
+        if name in PLACES and not _in_malcantone(PLACES[name]):
+            return "a place of the Ticino zones, outside the Malcantone level"
         return "Ticino zones only: " + ZONE_ONLY[name] if name in ZONE_ONLY else None
     if name in ZONE_SKIP:
         return ZONE_SKIP[name]
