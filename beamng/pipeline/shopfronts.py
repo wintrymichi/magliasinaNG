@@ -986,9 +986,46 @@ def icon(sk, name, box, fg, bg):
         marchi.mark(sk, name, box, fg, bg)
 
 
+BOARD_CONTRAST = 3.5                    # of the letters on a board (WCAG asks 3 for large ones)
+
+
+def light(c):
+    """The relative luminance of a colour (sRGB 0..255), as WCAG has it."""
+    v = [x / 255 / 12.92 if x <= 10 else ((x / 255 + 0.055) / 1.055) ** 2.4 for x in c[:3]]
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+
+
+def contrast(a, b):
+    a, b = sorted((light(a), light(b)))
+    return (b + 0.05) / (a + 0.05)
+
+
+def readable(ink, ground, least=4.0):
+    """The colour of letters, darker or lighter as little as it takes to be read on the ground (the same where it can be read already)."""
+    if contrast(ink, ground) >= least:
+        return tuple(int(v) for v in ink[:3])
+    ways = []
+    for end in ((18, 18, 20), (255, 255, 255)):
+        for t in (i / 20 for i in range(1, 21)):
+            c = tuple(round(a + (b - a) * t) for a, b in zip(ink, end))
+            if contrast(c, ground) >= least or t == 1:
+                ways.append((contrast(c, ground) < least, t if contrast(c, ground) >= least else -contrast(c, ground), c))
+                break
+    return min(ways)[2]
+
+
+def board_ink(bg, fg, ac):
+    """The colour of the letters on a board: the style's own where one can read it, else the accent, else the own one made darker or lighter
+    (white letters on a pink or pale blue board of an ice cream shop, 2027-01-01)."""
+    if contrast(fg, bg) >= BOARD_CONTRAST:
+        return tuple(fg)
+    return tuple(ac) if contrast(ac, bg) >= BOARD_CONTRAST else readable(fg, bg, BOARD_CONTRAST)
+
+
 def sign_image(place, w, h, big=False):
     """The sign of the place: its name and logo on its board, w x h px."""
     bg, fg, ac = (tuple(c) for c in place.colours)
+    fg = board_ink(bg, fg, ac)
     sk = Sketch(w, h, bg)
     m = 0.1 * h
     if not place.brand and place.kind not in ("post",):
@@ -1021,6 +1058,7 @@ def sign_image(place, w, h, big=False):
 def band_image(place, w, h, repeat=2):
     """The edge of a canopy or a valance: the name repeated on the board colour."""
     bg, fg, ac = (tuple(c) for c in place.colours)
+    fg = board_ink(bg, fg, ac)
     sk = Sketch(w, h, bg)
     for i in range(repeat):
         sk.text(place.title, (w * i / repeat + h * 0.4, h * 0.14, w * (i + 1) / repeat - h * 0.4, h * 0.86), place.font, fg)

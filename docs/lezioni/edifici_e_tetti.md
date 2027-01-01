@@ -412,6 +412,15 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
     There the sign over a window is not read, the cell says what is sold: the chemist's had clocks, so cells got their kind in `shop_cells.json`.
     The buildings by hand have no emissive picture, so their windows stay dark at night. Not looked at in the game, only in render3d.
     An overlay of a region slice has no shapes: the step needs a whole zone.
+- **Signs nobody can read (2027-01-01).** "Autosalone Tornante" on the yellow palace: pale grey letters, 0.2 m high, on grey stone. `hand_signs` gives an
+  invented name the ink the old letters had and knew nothing of the wall. Now `sign_walls.py` sends a ray from the letters to what is behind them. Measured in
+  Lugano: 13 of 36 such signs had a contrast under 3.5.
+  - Only recolouring was tried first: dark letters on a middle grey wall look no better than light ones (2.8 against 2.7 in the picture, whatever the formula
+    says of the plain colours: joints, shade and haze eat it). So on walls of a middle tone the sign gets its board.
+  - The faces of a compiled shape turn so that their computed normal points INTO the wall; the uv carry whole numbers; a big shape's finest level can be cut
+    into several meshes. Each of the three alone made the search find nothing.
+  - Signs a zone has from the round before are neither the module's drawing nor today's: `hand_signs.before` draws them, or they count as unknown.
+  - The boards of generated shops: white on pink or pale blue (ice cream shops), fast food and bicycles were under 3.5; `shopfronts.board_ink`, and `sign_names` mends finished zones.
 - Do not compare the draws of two packs before checking that they hold the same tiles: an old trial pack (276 tiles against 393) looked a
   third cheaper.
 - The underside of a window sill is NOT a hidden face: from the street one looks at it from below. It was dropped as hidden and every sill
