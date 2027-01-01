@@ -7,7 +7,7 @@ zips=ticino-completo
 # installer_ticino.zip (its release.txt is rewritten to the tag above), helper_ticino.zip, server_ticino.zip if there
 tools=ticino-all-cdae
 # copy (default): the level's zips too; keep: only the tools; notes: only the text
-level=copy
+level=notes
 # another text for the release than publish_notes.md
 notes=publish_notes_test.md
-stamp=2027-01-01 12:31 squares, invented signs, stone kerbs (PR 228)
+stamp=2027-01-01 12:31 squares, invented signs, stone kerbs (PR 228), text only

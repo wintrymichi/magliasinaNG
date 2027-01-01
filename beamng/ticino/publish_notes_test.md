@@ -39,7 +39,7 @@ Both follow [BeamNG.Earth](https://github.com/TecnaGamer/BeamNG.Earth) by TecnaG
 - Squares, signs, kerbs, houses, ground, lines and Via Zurigo were checked with measures and renders only.
 - Two small places in Lugano got worse: the mouth of a side lane on the Brè side is 0.8 m under the road, and a road edge above Pregassona has a dent of 2 x 2 m.
 - The new houses and squares hold more detail. In the centre of Lugano, with traffic, our PC (RTX 4070) still made 65 to 69 frames a second on average; the other places were not measured.
-- Coming from the nightly of 31 December nearly every file is new, so the launcher may download the whole map again.
+- Coming from the nightly of 31 December the launcher downloads only what changed, about 2.5 GB.
 - In one zone in the mountains of the far north the ground is still the old one.
 - On the A2 bridge at Mendrisio the dashes are missing for about 100 m.
 - The known limitations of the stable version hold here too, but for the missing traffic.
