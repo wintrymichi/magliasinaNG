@@ -16,6 +16,9 @@ var only_words := false:                 ## in the jet, which has its own number
 		_box.visible = not on
 
 
+var high_beam := false                   ## is the high beam on
+
+
 func _ready() -> void:
 	var box := _box
 	box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 28)
@@ -34,7 +37,7 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.add_theme_constant_override("separation", 12)
-	for k: String in ["DRIFT", "ABS", "TC", "ESC"]:
+	for k: String in ["ABB", "DRIFT", "ABS", "TC", "ESC"]:
 		_aids[k] = Label.new()
 		_aids[k].text = k
 		_style(_aids[k], 16)
@@ -70,6 +73,8 @@ func update(car: Car, world: TicinoWorld) -> void:
 	# near the limit the bar says that it is time for the next gear
 	_rpm.modulate = Color(1.0, 0.35, 0.25) if car.engine.rpm > car.spec.limit * 0.93 and not car.engine.automatic else Color.WHITE
 	_aid("DRIFT", car.drift, true)
+	_aids.ABB.visible = high_beam
+	_aids.ABB.modulate = Color(0.35, 0.60, 1.0)        # blue as in every car
 	_aid("ABS", car.abs_aid, car.abs_on)
 	_aid("TC", car.traction_aid and not car.drift, car.tc_on)
 	_aid("ESC", car.stability_aid and not car.drift, car.esc != 0.0)

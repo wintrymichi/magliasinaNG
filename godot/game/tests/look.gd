@@ -3,7 +3,7 @@ extends Node
 ##   xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=magliaso --out=/tmp/shots \
 ##       --size=1280x720 --list="day;hour=20.8;hour=23;cam=100,280,-50,180,-5,60"
 ## Each picture: name or hour=20.5 or option=index of Graphics, or a property of the daylight as env:glow_intensity=1, joined by "/" ; cam as in shots.gd, ball=x,y,z a mirror ball, cards=x,y,z grey cards in the sun and in the shade,
-## debug=N a Viewport.DebugDraw view, debug=rt the traced occlusion alone, shift=x,y moves the origin. `car` goes back to the car's camera.
+## debug=N a Viewport.DebugDraw view, debug=rt the traced occlusion alone, shift=x,y moves the origin. eye=2 the driver's seat, high=1 the high beam. `car` goes back to the car's camera.
 
 
 func _ready() -> void:
@@ -55,6 +55,11 @@ func _run() -> void:
 		for part in item.split("/"):
 			if part == "car":
 				g.camera.make_current()
+			elif part.begins_with("eye="):        # 0 behind, 1 bonnet, 2 driver
+				g.camera.mode = int(part.substr(4))
+				g.camera.make_current()
+			elif part.begins_with("high="):
+				g.night_lights.high = part == "high=1"
 			elif part.begins_with("shift="):
 				# the floating origin moves by x,y tiles; the picture is the first one after it
 				var by := part.substr(6).split_floats(",")

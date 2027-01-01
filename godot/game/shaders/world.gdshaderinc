@@ -62,7 +62,7 @@ uniform float cutoff = 0.5;
 #endif
 // lights behind the glass (the smooth parts of orm_tex) when the street lamps are on
 global uniform float lamps;
-global uniform vec4 headlight;         // the car's place in the scene (x, z) and its heading; no heading: headlights off
+global uniform vec4 headlight;         // the car's place in the scene (x, z) and its heading, 2 long with the high beam; no heading: headlights off
 // ray traced ambient occlusion (world/occlusion_effect.gd), white without it
 global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disable;
 #ifndef MANY
@@ -249,9 +249,11 @@ void fragment() {
 	// the glass beads in the paint throw the headlights back to who drives behind them
 	if (surface == PAINT && headlight.z * headlight.z + headlight.w * headlight.w > 0.5) {
 		vec2 to = place.xz - headlight.xy;
-		float ahead = dot(to, headlight.zw);
-		float aside = abs(to.x * headlight.w - to.y * headlight.z);
-		EMISSION += c.rgb * 0.9 * smoothstep(2.0, 7.0, ahead) * exp(-ahead / 38.0) * smoothstep(0.62, 0.18, aside / max(ahead, 0.1));
+		float reach = length(headlight.zw);
+		vec2 way = headlight.zw / reach;
+		float ahead = dot(to, way);
+		float aside = abs(to.x * way.y - to.y * way.x);
+		EMISSION += c.rgb * 0.9 * smoothstep(2.0, 7.0, ahead) * exp(-ahead / (38.0 * reach)) * smoothstep(0.62, 0.18, aside / max(ahead, 0.1));
 	}
 	vec3 flat_n = NORMAL;
 #ifndef BLEND
@@ -308,7 +310,8 @@ void fragment() {
 #ifdef BLEND
 		if (surface == EDGE) {
 			float a;
-			edge_add(place, uv.x, length(VERTEX), n, colour, rough, a);
+			edge_add(place, uv.x, length(VERTEX), mix(1.0, 0.35, lamps), n,        // lamps and headlights come in low: full relief is black flakes
+					 colour, rough, a);
 			ALPHA = a;
 		}
 #else

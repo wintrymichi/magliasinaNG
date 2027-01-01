@@ -1,7 +1,7 @@
 extends Node
 ## A road at night without a map: a row of street lamps on a bend, a wall, trees, a hill, the car's headlights. Seconds a picture,
 ## to judge lamps and fog. Same words as look.gd; tone=0 white, 1 cold, 2 orange, -1 no lamps.
-## signal=0 a red traffic light, 2 green; wall=2 a wall 2 m before the headlights.
+## signal=0 a red traffic light, 2 green; wall=2 a wall 2 m before the headlights, high=1 the high beam.
 ##   xvfb-run godot --path godot/game res://tests/night.tscn -- --tag=night --list="mist=1;mist=2;mist=2/tone=2;mist=0/hour=12"
 
 const TONES := [Color(1.0, 0.87, 0.70), Color(0.90, 0.95, 1.0), Color(1.0, 0.615, 0.344)]
@@ -119,6 +119,8 @@ func _ready() -> void:
 				_lights.shine = [[lamp + Vector3(0, 0, 1.2), TrafficGlow.COLOURS[int(kv[1])], TrafficGlow.SHINE, Vector3.BACK]]
 			elif kv[0] == "wall":             # a wall so many metres before the headlights
 				_wall.position = Vector3(0, 2.5, -float(kv[1]) - 0.3)
+			elif kv[0] == "high":
+				_lights.high = kv[1] == "1"
 			elif kv[0] == "hour":
 				day.hour = float(kv[1])
 			elif kv[0] == "tone":

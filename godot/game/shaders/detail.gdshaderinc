@@ -123,7 +123,8 @@ vec3 verge_colour(float stones, float shade) {
 
 // The band along the edge of the asphalt: `u` 0 at the edge, 1 half a metre inside. Crumbled at the edge, with earth and grit in
 // the gaps, dust farther in.
-void edge_add(vec3 place, float u, float far_m, inout vec3 n, out vec3 colour, out float rough, out float alpha) {
+// bump: how strong the relief of the grit is; 1 by day
+void edge_add(vec3 place, float u, float far_m, float bump, inout vec3 n, out vec3 colour, out float rough, out float alpha) {
 	vec2 at = place.xz, dx = dFdx(at), dy = dFdy(at);
 	float near = relief_left(far_m);
 	vec4 g = vec4(0.0, 0.0, 0.0, 1.0);
@@ -139,7 +140,7 @@ void edge_add(vec3 place, float u, float far_m, inout vec3 n, out vec3 colour, o
 	colour *= 1.0 - 0.6 * rim;
 	alpha = clamp(max(broken, dust), 0.0, 1.0) * surface_on;
 	rough = 0.95;
-	n = normalize(n + vec3(g.x, 0.0, -g.y) * near * broken);
+	n = normalize(n + vec3(g.x, 0.0, -g.y) * near * broken * bump);
 }
 
 // How much earth and grit lies on a verge at this place, 0 to 1; `amount` 0: none anywhere

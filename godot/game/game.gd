@@ -11,6 +11,7 @@ var body := CarBody.new()
 var camera := ChaseCamera.new()
 var daylight := Daylight.new()
 var night_lights := NightLights.new()
+var _stick_out := false            # the stick of the high beam is pushed
 var _lamp := OmniLight3D.new()       # lights the car at night while it is being chosen in the menu
 var solids: NearSolids
 var destruction: Destruction
@@ -442,6 +443,7 @@ func _process(dt: float) -> void:
 	else:
 		world.turning = 0.0
 	world.velocity = car.linear_velocity
+	hud.high_beam = night_lights.on and night_lights.high
 	hud.update(car, world)
 	Sound.hush(_moving or menu.visible)
 	Sound.place(1.0 if camera.mode == 2 else 0.0, world_sound.update(camera.global_position, car.linear_velocity.length(), dt), dt)
@@ -490,8 +492,29 @@ func _unhandled_input(e: InputEvent) -> void:
 		var mode := Driving.turn("mode")
 		hud.message("Modalità %s%s" % [mode.to_lower(), ": questa auto scivola con il freno a mano"
 				if car.drift and car.spec.front_drive == 1.0 else ""])
+	elif not jet.on and _flicks(e):
+		if night_lights.on:
+			night_lights.high = not night_lights.high
+			hud.message("Abbaglianti " + ("accesi" if night_lights.high else "spenti"))
+		else:
+			hud.message("Abbaglianti: solo al buio")
 	elif e.is_action_pressed("next_car"):
 		next_car()
+
+
+## The switch of the high beam. A stick counts once each time it is pushed well out, and the pedals of a steering wheel do not count.
+func _flicks(e: InputEvent) -> bool:
+	if e is InputEventJoypadMotion:
+		if not e.is_action("high_beam") or not Input.is_joy_known(e.device):
+			return false
+		return _stick(e.get_action_strength("high_beam"))
+	return e.is_action_pressed("high_beam")
+
+
+func _stick(out: float) -> bool:
+	var was := _stick_out
+	_stick_out = out > (0.3 if was else 0.7)
+	return _stick_out and not was
 
 
 ## Gears by hand. The buttons of a wheel's H lever stay pressed while a gear is in; keys are only tapped.

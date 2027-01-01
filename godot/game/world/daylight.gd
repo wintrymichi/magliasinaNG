@@ -36,6 +36,7 @@ var day := 160:                          ## of the year
 		_dirty = true
 var time_speed := 0.0                    ## game seconds a second
 
+static var wet := 0.0                     ## how wet the roads are, 0 dry, 1 with puddles
 var sun := DirectionalLight3D.new()      ## the moon at night
 var env := Environment.new()
 var sky_mat := ShaderMaterial.new()
@@ -342,8 +343,9 @@ func _apply_mist(up: float, haze: float) -> void:
 	_bank_mat.set_shader_parameter("amount", [0.0, 0.0, 0.022, 0.034][i] * lerpf(0.10, 1.0, thick))
 	RenderingServer.global_shader_parameter_set("night_haze", dark * [0.0, 0.7, 1.0, 1.0][i])
 	RenderingServer.global_shader_parameter_set("fog_near", 1.0 if i > 1 else 0.0)
-	# dew: a road shines a little where the air is damp. Only the look, as the option itself
-	RenderingServer.global_shader_parameter_set("wet", maxf(Graphics.get_option("road") / 2.0, 0.34 * thick if i > 0 else 0.0))
+	# dew: a road is a little damp in thick fog. Only the look, as the option itself
+	wet = maxf(Graphics.get_option("road") / 2.0, [0.0, 0.0, 0.08, 0.34][i] * thick)
+	RenderingServer.global_shader_parameter_set("wet", wet)
 
 
 # ---------------------------------------------------------------- quality

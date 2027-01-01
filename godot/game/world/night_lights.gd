@@ -10,6 +10,7 @@ const SIGNS := [0, 2, 4, 6]              ## lit signs near the car that throw li
 const SIGNALS := [0, 1, 2, 3]           ## traffic lights and brake lights that shine on the road, by quality
 const SIGNAL_M := 70.0                   ## m: farther away only their glow is drawn
 const HEADS_POWER := 110.0
+const HIGH_POWER := 190.0                 ## the high beam, which also reaches farther
 const HEADS_HIGH := 1.45                 ## m: a good deal higher than the lamps are. From 0.66 m the light only grazes the road, and walls got it all
 const SIGN_RANGE := 13.5                 ## a lamp of the map that reaches no farther is the one of a sign (road_lamps.py)
 const EVERY := 0.2                       ## seconds between two choices
@@ -24,6 +25,10 @@ var _signs: Array[OmniLight3D] = []
 var _signals: Array[SpotLight3D] = []
 var _head: SpotLight3D
 var _back: OmniLight3D
+var high := false:                       ## the high beam, which the player switches
+	set(v):
+		high = v
+		_headlights()
 var _wall := 1.0                         ## how free the road before the headlights is, 1: nothing near
 var _wall_in := 0.0
 var _halo := ShaderMaterial.new()
@@ -43,6 +48,7 @@ func _ready() -> void:
 	_far.visible = false
 	add_child(_far)
 	beam()                               # takes a moment: now, not at dusk
+	beam(true)
 	_build()
 	_shops.world = world
 	add_child(_shops)
@@ -65,7 +71,6 @@ func _build() -> void:
 		l.spot_angle = 74.0
 		l.spot_angle_attenuation = 0.55
 		l.spot_attenuation = 1.1
-		l.light_specular = 0.9
 		l.light_volumetric_fog_energy = 1.6
 		l.shadow_enabled = i < SHADOWS[q]
 		l.shadow_bias = 0.06
@@ -88,7 +93,6 @@ func _build() -> void:
 		l.spot_attenuation = 0.6
 		l.spot_angle = 30.0
 		l.spot_angle_attenuation = 1.0
-		l.light_specular = 7.0
 		l.light_volumetric_fog_energy = 0.0
 		l.visible = false
 		add_child(l)
@@ -129,7 +133,6 @@ func _headlights() -> void:
 		_head.position = Vector3(0, HEADS_HIGH, -2.08)
 		_head.light_color = Color(1.0, 0.95, 0.86)
 		_head.spot_attenuation = 0.7
-		_head.spot_range = 75.0
 		car.add_child(_head)
 		# what the lit road and the rear lamps give back to the car, which was nearly black from behind
 		_back = OmniLight3D.new()
@@ -145,22 +148,24 @@ func _headlights() -> void:
 		_back.visible = on
 		var fine: bool = Graphics.get_option("lights") >= 2
 		_head.shadow_enabled = fine
-		_head.light_projector = beam() if fine else null
+		_head.light_projector = beam(high) if fine else null
+		_head.spot_range = 170.0 if high else 75.0
 		_head.spot_angle = 48.0 if fine else 36.0
 		_head.spot_angle_attenuation = 0.35 if fine else 1.0
-		_head.rotation_degrees.x = 0.0 if fine else -5.0
+		_head.rotation_degrees.x = 0.0 if fine else (-1.5 if high else -5.0)
 		_head.light_volumetric_fog_energy = 0.025 if fine else 0.05
 	if car is CarBody:
 		(car as CarBody).set_lamps(on)
 
 
-static var _beam: ImageTexture
+static var _beams := {}
 
 ## A dipped beam as a picture over the 96 degrees of the light: bright under the horizon, weaker to the sides and before the wheels, so
-## that the road is about evenly lit from 3 to 40 m, and next to nothing above it.
-static func beam() -> ImageTexture:
-	if _beam:
-		return _beam
+## that the road is about evenly lit from 3 to 40 m, and next to nothing above it. The high beam adds a narrow bright patch round the horizon;
+## near the car the road stays as it was, more there would only blind the driver for what is far.
+static func beam(far := false) -> ImageTexture:
+	if _beams.has(far):
+		return _beams[far]
 	const N := 256
 	var wide := tan(deg_to_rad(48.0))
 	var img := Image.create(N, N, false, Image.FORMAT_RGB8)
@@ -171,14 +176,18 @@ static func beam() -> ImageTexture:
 			# the side of the road is lit a little higher than the oncoming lane
 			var edge := 0.026 - 0.030 * smoothstep(0.0, 0.35, side)
 			var under := smoothstep(edge - 0.012, edge + 0.03, down)
-			var hot := exp(-pow(side / (0.24 + 0.8 * maxf(down, 0.0)), 2.0)) / (1.0 + pow(maxf(down, 0.0) / 0.15, 2.2))
+			var hot := exp(-pow(side / (0.24 + 0.8 * maxf(down, 0.0)), 2.0)) / (1.0 + pow(maxf(down, 0.0) / 0.11, 2.2))
 			var spill := exp(-pow(side / 0.62, 2.0)) * 0.08
 			var v := under * (hot + spill) + 0.003 * exp(-pow(side / 0.6, 2.0) - pow(down / 0.25, 2.0))
+			if far:
+				var patch := exp(-pow(side / 0.20, 2.0) - pow((down - 0.004) / (0.055 if down < 0.004 else 0.030), 2.0))
+				var wide_patch := exp(-pow(side / 0.50, 2.0) - pow(down / 0.10, 2.0)) * 0.10
+				v = v * HEADS_POWER / HIGH_POWER + patch + wide_patch
 			v = clampf(v, 0.0, 1.0)
 			img.set_pixel(x, y, Color(v, v, v).linear_to_srgb())
 	img.generate_mipmaps()
-	_beam = ImageTexture.create_from_image(img)
-	return _beam
+	_beams[far] = ImageTexture.create_from_image(img)
+	return _beams[far]
 
 
 ## The eye (and the beam's own lens) makes no white disc of a wall just before the car: the nearer, the less light.
@@ -190,13 +199,13 @@ func _look_ahead(dt: float) -> void:
 		var ray := PhysicsRayQueryParameters3D.create(from, from - _head.global_basis.z * 20.0, Car.GROUND)
 		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 		_wall = clampf(pow(from.distance_to(hit.position) / 20.0, 1.5), 0.03, 1.0) if hit else 1.0
-	_head.light_energy = lerpf(_head.light_energy, HEADS_POWER * _wall * (1.0 if _head.light_projector else 0.25), minf(dt * 6.0, 1.0))
+	_head.light_energy = lerpf(_head.light_energy, (HIGH_POWER if high else HEADS_POWER) * _wall * (1.0 if _head.light_projector else 0.25), minf(dt * 6.0, 1.0))
 
 
 func _process(dt: float) -> void:
 	if car:
 		var f := -car.global_basis.z
-		var beam := Vector2(f.x, f.z).normalized() if on else Vector2.ZERO
+		var beam := Vector2(f.x, f.z).normalized() * (2.0 if high else 1.0) if on else Vector2.ZERO
 		RenderingServer.global_shader_parameter_set("headlight", Vector4(car.global_position.x, car.global_position.z, beam.x, beam.y))
 	if on and _head and _head.is_inside_tree():
 		_look_ahead(dt)
@@ -218,6 +227,12 @@ func _process(dt: float) -> void:
 		for i in range(0, a.size(), 7):
 			var p := n.position + Vector3(a[i], a[i + 1], a[i + 2])
 			(signs if a[i + 6] < SIGN_RANGE else near).append([p.distance_squared_to(world.focus), p, tint(a, i), a[i + 6], 3.5])
+	# only a wet road mirrors the lamps in long bands; on a dry one there is hardly a hint of them
+	var mirrors := smoothstep(0.05, 0.50, Daylight.wet)
+	for l in _pool:
+		l.light_specular = lerpf(0.12, 0.9, mirrors)
+	for l in _signals:
+		l.light_specular = lerpf(0.35, 4.0, mirrors)
 	_show_signals(traffic.glow.shine if traffic else shine)
 	near.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	signs.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])

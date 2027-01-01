@@ -24,6 +24,7 @@ const ACTIONS := {
 	"gearbox": ["Tipo di cambio", ["k:G", "b:11"]],
 	"camera": ["Cambia visuale", ["k:C", "b:3"]],
 	"horn": ["Clacson", ["k:H", "b:7"]],
+	"high_beam": ["Abbaglianti sì / no", ["k:L", "a:3-"]],
 	"next_car": ["Cambia auto", ["k:V", "b:14"]],
 	"assists": ["Aiuti alla guida sì / no", ["k:T", "b:13"]],
 	"drift": ["Modalità drift", ["k:F", "b:2"]],
@@ -62,6 +63,13 @@ func _ready() -> void:
 		for a: String in ACTIONS:
 			if cfg.has_section_key("controls", a):
 				_set_events(a, cfg.get_value("controls", a))
+		# an action that came with a later version leaves alone what the player has given to another one
+		for a: String in ACTIONS:
+			if not cfg.has_section_key("controls", a):
+				for b: String in ACTIONS:
+					if cfg.has_section_key("controls", b) and _same_time(a, b):
+						var taken := codes(b)
+						_set_events(a, codes(a).filter(func(c: String) -> bool: return c not in taken))
 
 
 func restore_defaults(save := true) -> void:
@@ -84,6 +92,11 @@ func codes(action: String) -> Array:
 	return InputMap.action_get_events(action).map(to_code)
 
 
+## Do both listen at one time, in the car or in the jet?
+static func _same_time(a: String, b: String) -> bool:
+	return a in BOTH or b in BOTH or a.begins_with("jet_") == b.begins_with("jet_")
+
+
 ## Gives `event` to `action` in place of its input of the same kind (keyboard or gamepad), and takes it away from any
 ## other action. Returns the name of the action that lost it, or "".
 func rebind(action: String, event: InputEvent) -> String:
@@ -92,7 +105,7 @@ func rebind(action: String, event: InputEvent) -> String:
 		return ""
 	var lost := ""
 	for a: String in ACTIONS:
-		if a != action and code in codes(a) and (a in BOTH or action in BOTH or a.begins_with("jet_") == action.begins_with("jet_")):
+		if a != action and code in codes(a) and _same_time(a, action):
 			lost = ACTIONS[a][0]
 			_set_events(a, codes(a).filter(func(c: String) -> bool: return c != code))
 	var pad := not code.begins_with("k:")

@@ -150,12 +150,20 @@ func repaint(c: Color) -> void:
 	_mats.paint.albedo_color = c
 
 
+## What lies in the cabin, and how much of the night's light gets in there: the engine's sky light and the moon go through the roof.
+const INSIDE := {"liner": 0.14, "cloth": 0.3, "cloth2": 0.4, "leather": 0.4, "dash": 0.4, "carpet": 0.3, "cage": 0.25}
+
+
 ## Head and tail lamps on, as at night.
 func set_lamps(on: bool) -> void:
 	_lit = on
 	_mats.lamp_front.emission_energy_multiplier = 3.0 if on else DRL
 	_mats.beam.emission_energy_multiplier = 6.0 if on else 0.25
 	_mats.dish.emission_energy_multiplier = 1.8 if on else 0.0
+	for n: String in INSIDE:
+		var t: Array = CarMaterials.TABLE[n]
+		var k: float = INSIDE[n] if on else 1.0
+		_mats[n].albedo_color = Color(t[0] * k, t[1] * k, t[2] * k).linear_to_srgb()
 
 
 ## Shows the wheels where the suspension has them, and the brake lights.

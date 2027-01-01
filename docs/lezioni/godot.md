@@ -890,6 +890,20 @@ paint that throws the headlights back, lit petrol signs, fog in banks that takes
 - A burnout on the spot for 5 s took 25 ms on the PC and hid the car. Now there are fewer, smaller and shorter puffs when the car stands, fewer
   steps for a puff that fills the picture, none within 1.6 m of the eye, and those between the eye and the car are thinner. A picture of it needs
   drawn frames all the way (particles stand still in `--blind` ones): `--fixed-fps 12 --frames=66 --blind=3`.
+- **The dipped beam hardly lit the road** on the PC (build 34): from the true height of the lamps, 0.66 m, the light only grazes the asphalt while
+  walls get it all. The light stands at 1.45 m now and its picture is darker close to the car, so that the road is even from 3 to 40 m.
+- High beam (L, right stick up): the same light with a second picture, 170 m instead of 75. Near the car the road must stay as with the dipped beam,
+  so the picture is divided by the higher power there. An axis as a switch needs its own latch (`Game._stick`), and the pedals of a steering wheel
+  rest at the end of such an axis: only known gamepads count.
+- From the driver's seat the left windscreen pillar was the brightest thing at night. Neither the engine's sky light nor the moon without shadows
+  nor the light behind the car knows that there is a roof: the pale lining got all of it. `CarBody.INSIDE` darkens what lies in the cabin while
+  the lamps are on. Look at every light change from the driver's seat too (`tests/look`, `eye=2`).
+- **Red and white bands over a dry road** (PC, build 35, clear night, roads "Asciutte"): the level "A banchi" made every road a third wet, and the
+  lights of signals and lamps had a strong mirror image at all times. `Daylight.wet` holds how wet the roads are, the mirror image goes with it,
+  and only thick fog makes them damp by itself. Judge a light on the road with each value of the option "Strade".
+- The grit along the kerbs was black folded flakes at night: its relief is made for the high sun, lamps and headlights come in low. `edge_add` takes
+  a third of it while the lamps are on.
+- The grey mirrors are no matter of light: they are polished metal and the engine has only the sky to show in them.
 
 
 ## A zone of a draft with more forest types than the base (2027-01-01)
