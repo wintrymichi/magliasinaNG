@@ -110,7 +110,10 @@ static func plant(root: Node3D, tile: Vector2i, ground: TerrainTileData = null, 
 		return
 	root.set_meta("trees", cells)
 	if ground and filled:
-		_fill(tile, ground, woods, cells, far)
+		var fill := _fill(tile, ground, woods, cells)
+		root.set_meta("fill", fill)               # NearSolids draws a square anew when one of its trees breaks
+		for at: Vector2i in fill:
+			(far.get_or_add(at, [PackedFloat32Array()]) as Array)[0].append_array(fill[at][0])
 	for at: Vector2i in far:
 		root.add_child(_far_node(far[at]))
 
@@ -167,7 +170,8 @@ static func _more_trees(chunk: InstanceChunk, tile: Vector2i, ground: TerrainTil
 
 ## Crowns that are drawn only from afar, as flat pictures, in the gaps of the woods: the packages have a tree every 9 m or so, and a hillside
 ## showed more ground than leaves. Near by the undergrowth stands there. Nothing bumps into them or breaks them: they are in no cell.
-static func _fill(tile: Vector2i, ground: TerrainTileData, woods: PackedByteArray, cells: Dictionary, far: Dictionary) -> void:
+static func _fill(tile: Vector2i, ground: TerrainTileData, woods: PackedByteArray, cells: Dictionary) -> Dictionary:
+	var out := {}                            # square of FAR_SIDE -> [rows]
 	const SPOTS := 64
 	const SIDE := 384.0 / SPOTS
 	var taken := PackedByteArray()
@@ -195,8 +199,9 @@ static func _fill(tile: Vector2i, ground: TerrainTileData, woods: PackedByteArra
 			var stand := _hash(floorf((x + tx * 384.0) / 70.0), floorf((ty * 384.0 + n) / 70.0), 5.0)
 			var v := _variant(species_for("douglasfir" if up > 1100.0 and one < 0.6 else "oak", up, h, true, stand if two < 0.6 else one), h, true, one, two)
 			var b := Basis(Vector3.UP, one * TAU * 13.0).scaled(Vector3.ONE * clampf(h / float(all[v].height), 0.38, 1.55))
-			(far.get_or_add(Vector2i(floori(x / FAR_SIDE), floori(-n / FAR_SIDE)), [PackedFloat32Array()]) as Array)[0].append_array(
+			(out.get_or_add(Vector2i(floori(x / FAR_SIDE), floori(-n / FAR_SIDE)), [PackedFloat32Array()]) as Array)[0].append_array(
 					[b.x.x, b.y.x, b.z.x, x, b.x.y, b.y.y, b.z.y, up - 0.3, b.x.z, b.y.z, b.z.z, -n, one + IN_WOOD * 2.0, v])
+	return out
 
 
 ## The undergrowth of one square (CELL) of a tile: rows like those of the trees. `thick`: share of the places that have a bush.
