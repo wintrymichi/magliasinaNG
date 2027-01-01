@@ -829,7 +829,8 @@ func _tiles() -> void:
 		for g: Dictionary in t.get("instances", []):
 			by_radius.get_or_add(int(g.radius), [[], []])[1].append(g)
 		var lights: Array = t.get("lights", [])
-		if not lights.is_empty():
+		var shops: Array = t.get("shops", [])
+		if not lights.is_empty() or not shops.is_empty():
 			by_radius.get_or_add(LIGHTS_RADIUS, [[], []])
 		var radii := {}
 		for r: int in by_radius:
@@ -845,8 +846,11 @@ func _tiles() -> void:
 			var here: Array = lights if r == LIGHTS_RADIUS else []
 			if not here.is_empty():
 				key += JSON.stringify(here)
+			var glass: Array = shops if r == LIGHTS_RADIUS else []
+			if not glass.is_empty():
+				key += JSON.stringify(glass)
 			if _stale(file, key.sha256_text()):
-				_tile_scene(file, by_radius[r][0], by_radius[r][1], here)
+				_tile_scene(file, by_radius[r][0], by_radius[r][1], here, glass)
 		manifest.tiles[k].radii = radii
 
 
@@ -923,8 +927,13 @@ func _lies_flat(file: String, mi: MeshInstance3D) -> bool:
 	return true
 
 
-func _tile_scene(file: String, objects: Array, instances: Array, lights: Array) -> void:
+func _tile_scene(file: String, objects: Array, instances: Array, lights: Array, shops: Array = []) -> void:
 	var root := Node3D.new()
+	if not shops.is_empty():                       # eight numbers each, for shop_lights.gd
+		var all := PackedFloat32Array()
+		for w: Array in shops:
+			all.append_array(w)
+		root.set_meta("shops", all)
 	if not lights.is_empty():
 		root.set_meta("lights", _lights(lights))
 	for o: Dictionary in objects:

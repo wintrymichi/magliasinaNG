@@ -28,6 +28,7 @@ var _halo := ShaderMaterial.new()
 var _quad := QuadMesh.new()
 var _in := 0.0
 var _far := FarLights.new()
+var _shops := ShopLights.new()
 
 
 func _ready() -> void:
@@ -41,6 +42,8 @@ func _ready() -> void:
 	add_child(_far)
 	beam()                               # takes a moment: now, not at dusk
 	_build()
+	_shops.world = world
+	add_child(_shops)
 
 
 func _build() -> void:
@@ -94,6 +97,7 @@ func set_on(v: bool) -> void:
 	RenderingServer.global_shader_parameter_set("lamps", 1.0 if v else 0.0)
 	_headlights()
 	_far.set_on(v)
+	_shops.set_on(v)
 	if not v:
 		for l in _pool:
 			l.visible = false

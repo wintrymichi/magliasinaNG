@@ -80,7 +80,7 @@ void shop_add(vec2 g, vec4 say, vec3 v, vec3 r, vec3 n, vec3 place, float lit, o
 	float cos_v = clamp(-v.z, 0.0, 1.0), f = 0.10 + 0.90 * pow(1.0 - cos_v, 5.0);
 	vec4 street = shop_street(place, g.y, n, r);
 	float pane = 1.0 - max(frame, grip);
-	float day = 0.54, night = shut ? 0.03 : 1.25;
+	float day = 0.68, night = shut ? 0.03 : 1.25;
 	vec3 tone = mix(vec3(1.0), vec3(1.0, 0.93, 0.82), lit);       // the eye, used to daylight, sees the same lamps warmer at night
 	albedo = mix(metal + 0.45 * grip, see * 0.16 * (1.0 - f) + street.rgb * street.a * f * 0.9, pane);
 	glow_out = see * tone * mix(day, night, lit) * (1.0 - f) * mix(0.55, 1.0, rim) * pane
