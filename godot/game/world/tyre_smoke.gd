@@ -10,10 +10,10 @@ const LOOSE := {
 }
 const SLIDES := 3.0                      ## m/s of the rubber over the road from which it smokes
 const LIFE := 3.0
-const HANGS := 2.2                       ## so many times longer volumetric smoke hangs in the air
-const STEPS := 7                         ## places a ray looks at inside a puff
+const HANGS := 2.0                       ## so many times longer volumetric smoke hangs in the air
+const STEPS := 6                         ## places a ray looks at inside a puff
 const STANDING := 0.3                    ## how thick the smoke is when the car stands: all puffs are at one place then
-const AMOUNT := [0, 50, 130, 150]             ## puffs a wheel, by Graphics' smoke
+const AMOUNT := [0, 50, 130, 260]             ## puffs a wheel, by Graphics' smoke
 
 var car: Car
 var amounts := PackedFloat32Array([0, 0, 0, 0])      ## 0-1, what each wheel gives now

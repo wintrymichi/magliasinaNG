@@ -803,3 +803,26 @@ Where things are: `shaders/house.gdshaderinc` (plaster of three ages, slabs, bri
 - Cells in parts (1.1.2027): some parts had only triangles without an area; Jolt leaves those out and then refuses the empty shape with an error, 20 to 50 times in a drive. Such triangles are dropped now
   (`MeshCut.NO_AREA`). It was found because all `^ERROR:` lines of the test logs were counted, not only `SCRIPT ERROR`: do that after every change of collision. The same count showed 610 complaints about negative boxes
   of flat signs, which are left out of the squares now (they never broke).
+
+## Night after photos of real roads (1.1.2027)
+
+michi sent four night photos (Cappella Agnuzzo twice, Magliaso - Ponte Tresa, Madonna del Piano). What they have and the game had not:
+rows of tall lamps with a cone each in damp air, black beyond the light, a sky brown-red from the towns, a road that shines a little,
+paint that throws the headlights back, lit petrol signs, fog in banks that takes the colour of every lamp.
+
+- The lamps were missing in the map, not in the game: see `road_lamps` in `luci_e_suoni.md`. Look at the map's data first.
+- The old night was blue because of two things: the night colour of the sky (0.010, 0.014, 0.026) and a moon of 0.085. Now brown near
+  the horizon, and a moon of 0.035.
+- A cone for every lamp costs no light and no draw: it is drawn by the halo's own quad (`lamp_halo.gdshader`), in metres round the head.
+  Near the car the engine's volumetric fog draws the real one from the pool of lights, and the painted one steps back (`fog_near`).
+- Volumetric fog in banks: `fog_banks.gdshader`, one FogVolume of the whole world. Density 0.06 inside a bank hid a road at 60 m and made one
+  orange wall of the picture; 0.022 leaves banks. On a test scene without a bank near the camera 0.06 had looked right: judge on the map.
+- By day the fog has no light but the sun's, so it turns far hills grey. Under 0.0006 by day it only shows beams.
+- `Game.option("list")` cuts at the second "=": a list with options in it must be read from the arguments (as sky.gd does).
+- The night test scene without a map (`tests/night.tscn`) takes 20 s for four pictures; a picture of the map of zone ti_0_0 takes 7 minutes here
+  even with everything at its lowest (`--view=0 --detail=0 --reach=420`). Two of them at once do not fit in 15 GB.
+- Lights of far villages: a third of the register's buildings as points, one draw for 9 km (`far_lights.gd`). The register has no
+  heights: the nearest road of the traffic net gives one.
+- Tyre smoke as ray-marched puffs: with an opacity of 9 per puff they were solid white balls, with 3.4 and a high threshold
+  the smoke was gone. 6 with a soft edge and about 260 overlapping puffs gives one cloud. Judge it from the side, a second
+  into the slide: from behind the car, the young puffs by the wheel say nothing about the cloud.

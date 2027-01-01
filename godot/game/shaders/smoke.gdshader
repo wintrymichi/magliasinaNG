@@ -49,13 +49,13 @@ void fragment() {
 		float z0 = half_way - go * fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 		float left = 1.0, lit = 0.0, sum = 0.0;
 		vec3 from = vec3(seed * 7.3, seed * 3.1 - age * 0.10, seed * 5.7);
-		float thick = 9.0 * clamp(COLOR.a * 2.2, 0.0, 1.0);
+		float thick = 6.0 * clamp(COLOR.a * 2.2, 0.0, 1.0);
 		for (int i = 0; i < steps; i++) {
 			vec3 q = vec3(c, z0 - go * float(i));
 			vec3 s = vec3(mat2(turn, vec2(-turn.y, turn.x)) * q.xy, q.z) * 0.27 + from;
 			float f = textureLod(billows, s, 0.0).r * 0.62 + textureLod(billows, s * 2.7 + 0.3, 0.0).r * 0.38;
 			// the older, the more holes
-			float d = clamp(((1.0 - length(q)) * 1.25 + (f - 0.5) * 2.6 - 0.28 * age - 0.10) * 2.2, 0.0, 1.0);
+			float d = clamp(((1.0 - length(q)) * 1.5 + (f - 0.5) * 3.4 - 0.30 * age - 0.18) * 1.3, 0.0, 1.0) * smoothstep(1.0, 0.55, length(q));
 			if (d > 0.01) {
 				float part = left * (1.0 - exp(-d * thick * go));
 				// how much smoke lies over this place
@@ -67,7 +67,7 @@ void fragment() {
 			}
 		}
 		if (sum < 0.004) discard;
-		a = sum * smoothstep(1.0, 0.86, r);
+		a = sum;
 		n = lit / sum * 1.25 - 0.10;
 		outward /= sum;
 	} else {
