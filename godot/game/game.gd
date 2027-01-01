@@ -113,6 +113,9 @@ func _ready() -> void:
 			_to_car(CarSpec.compact())
 		trial.start(race))
 	menu.race_left.connect(trial.stop)
+	menu.closed.connect(func() -> void:
+		if trial.panel.wants_mouse():
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE)
 	menu.cars.show_car(car.spec, car.spec.paint)
 	traffic = Traffic.new(self)
 	# a test drives on an empty road, unless it asks; --traffic=0 empties the road everywhere
@@ -427,6 +430,9 @@ func _process(dt: float) -> void:
 		Settings.calm(quiet)
 	_lamp.light_energy = daylight.night * 0.6
 	_lamp.visible = menu.shows_car() and daylight.night > 0.0
+	var turned := Controls.take_look(dt)             # also when nobody wants it: the mouse must not save it up
+	if not (quiet or testing):
+		camera.turn_look(turned, car.linear_velocity.length(), dt)
 	if menu.at_start or menu.shows_car():
 		_turn += dt * 0.07 + menu.take_turn(dt)
 		camera.circle(t, _turn, get_world_3d().direct_space_state, car.get_rid(), menu.shows_car())
@@ -475,7 +481,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("menu"):
 		menu.open()
 	elif e.is_action_pressed("camera"):
-		camera.mode = (camera.mode + 1) % 3
+		camera.next_mode()
 		hud.message(ChaseCamera.NAMES[camera.mode])
 	elif e.is_action_pressed("reset"):
 		_rescue()

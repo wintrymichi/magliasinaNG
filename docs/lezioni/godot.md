@@ -892,7 +892,7 @@ paint that throws the headlights back, lit petrol signs, fog in banks that takes
   drawn frames all the way (particles stand still in `--blind` ones): `--fixed-fps 12 --frames=66 --blind=3`.
 - **The dipped beam hardly lit the road** on the PC (build 34): from the true height of the lamps, 0.66 m, the light only grazes the asphalt while
   walls get it all. The light stands at 1.45 m now and its picture is darker close to the car, so that the road is even from 3 to 40 m.
-- High beam (L, right stick up): the same light with a second picture, 170 m instead of 75. Near the car the road must stay as with the dipped beam,
+- High beam (L, cross right; the right stick moves the view since 1.1.2027): the same light with a second picture, 170 m instead of 75. Near the car the road must stay as with the dipped beam,
   so the picture is divided by the higher power there. An axis as a switch needs its own latch (`Game._stick`), and the pedals of a steering wheel
   rest at the end of such an axis: only known gamepads count.
 - **A white house in the high beam was a glowing shape without windows** (PC, build 36). The road at 100 m gets the light at less than one degree, a
@@ -962,3 +962,14 @@ withheld. `ti_1_0` alone takes 40 minutes.
   of packs then takes over a minute, which looked like a hang (three starts at once, not one in 45 s; 87 good ones after it). Read the packs once
   (`cat *.pck > /dev/null`) before timing a start.
 - Ticino-Drive gets a copy of the game project with `shared/ticino_drive.py`; change things here, never there.
+
+## The view moved by hand (2027-01-01)
+
+- The mouse is held while driving (`MOUSE_MODE_CAPTURED`), not only hidden: a hidden pointer stops at the edge of the screen. Whatever shows buttons
+  over the drive must set it to visible and give it back with `Settings.hide_mouse()`; the result of a race never did.
+- The result panel of a race is "visible" before the first race, only its layer is not: asking the panel alone left the pointer free after every menu.
+- The axis numbers of the right stick are the pedals of some steering wheels, which rest at an end: `Controls.take_look` reads axes only from known gamepads.
+- A default button that moves to another action needs a step for the choices kept in `user://controls.cfg` (`Controls._free_right_stick`): that file
+  holds every action, so the new defaults alone reach nobody who has ever changed a key.
+- `--headless` cannot hold the mouse. Under `xvfb-run` the first shaders take three minutes with Vulkan in software; `--rendering-method gl_compatibility`
+  needs seconds and is enough for a test without pictures.
