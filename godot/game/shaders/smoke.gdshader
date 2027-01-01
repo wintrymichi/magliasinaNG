@@ -12,6 +12,7 @@ global uniform sampler2D surface_noise : filter_linear_mipmap, repeat_enable;   
 uniform int steps = 0;
 uniform sampler3D billows : filter_linear, repeat_enable, hint_default_white;     // R: daylight.gd's soft noise
 uniform vec3 car_at;
+uniform mat4 car_in = mat4(1.0);       // from the scene to the car's own axes: no smoke inside it
 uniform float nearer = 1.0;            // 1: this pass has the puffs nearer than the car, -1: the others
 
 varying float seed;
@@ -94,6 +95,10 @@ void fragment() {
 	// a puff before the eye hides the road and costs the whole picture
 	a *= steps > 0 ? smoothstep(1.5, 6.5, -VERTEX.z) : smoothstep(0.6, 2.2, -VERTEX.z);
 	a *= clear_view;
+	// a puff by a wheel reaches through the body: seen through the rear window it stood on the seats
+	vec3 own = (car_in * INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 off = max(abs(own - vec3(0.0, 0.75, 0.0)) - vec3(0.80, 0.72, 2.05), 0.0);
+	a *= smoothstep(0.0, 0.30, length(off));
 	ALBEDO = COLOR.rgb * (steps > 0 ? 0.35 + 0.75 * n : 0.82 + 0.36 * n);
 	ROUGHNESS = 1.0;
 	// round, and half of its light comes from above

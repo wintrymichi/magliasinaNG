@@ -916,3 +916,8 @@ only the asphalt of the pavements, 0.6 million. The zones stay as they are.
   thread was left to compile. Adding them to `ShaderWarmup` alone did not help, it frees them too. Read with gdb: `x/4dw <mutex>` gives the
   thread that owns a lock, and the texts the stack of a worker points to (UTF-32) name the file it loads, without symbols of the engine.
   `shaders_test` now names every `world_` shader that is not both drawn first and kept.
+- Headlights that light the wall and not the road: from the real 0.66 m the light only grazes the asphalt (at 20 m it gets 1/30 of what a wall gets).
+  The one light stands at 1.45 m now, its picture is bent to match, and the ray that dims it before a wall still starts at 0.7 m. A weak light
+  behind the car stands for what the lit road gives back: a dark car was a black hole.
+- Smoke behind a rear window: a puff is a flat picture through its middle, and one by the wheel went through the seats. The shader now leaves
+  out what lies in the car's box.

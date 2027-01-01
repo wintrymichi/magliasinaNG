@@ -86,8 +86,10 @@ func _process(dt: float) -> void:
 		return
 	var speed := car.linear_velocity.length()
 	var wet := Graphics.get_option("road") / 2.0
+	var inside := Projection(car.global_transform.affine_inverse())
 	for m in _looks:
 		m.set_shader_parameter("car_at", car.global_position + Vector3.UP * 0.6)
+		m.set_shader_parameter("car_in", inside)
 	for i in 4:
 		var w := car.wheels[i]
 		var e := _emitters[i]

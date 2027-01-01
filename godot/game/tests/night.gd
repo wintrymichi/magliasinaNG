@@ -95,6 +95,7 @@ func _ready() -> void:
 	_lights = NightLights.new()
 	_lights.world = _world
 	_lights.car = car
+	_box(Vector3(1.8, 0.75, 2.1), Vector3(1.75, 1.1, 4.0), 0.06)
 	add_child(_lights)
 	_lamps(0)
 	day.lamps_changed.connect(_lights.set_on)

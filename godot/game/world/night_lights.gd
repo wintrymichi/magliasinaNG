@@ -9,7 +9,8 @@ const LAMP_POWER := 13.0
 const SIGNS := [0, 2, 4, 6]              ## lit signs near the car that throw light to all sides, by quality
 const SIGNALS := [0, 1, 2, 3]           ## traffic lights and brake lights that shine on the road, by quality
 const SIGNAL_M := 70.0                   ## m: farther away only their glow is drawn
-const HEADS_POWER := 90.0
+const HEADS_POWER := 110.0
+const HEADS_HIGH := 1.45                 ## m: a good deal higher than the lamps are. From 0.66 m the light only grazes the road, and walls got it all
 const SIGN_RANGE := 13.5                 ## a lamp of the map that reaches no farther is the one of a sign (road_lamps.py)
 const EVERY := 0.2                       ## seconds between two choices
 
@@ -22,6 +23,7 @@ var _pool: Array[SpotLight3D] = []
 var _signs: Array[OmniLight3D] = []
 var _signals: Array[SpotLight3D] = []
 var _head: SpotLight3D
+var _back: OmniLight3D
 var _wall := 1.0                         ## how free the road before the headlights is, 1: nothing near
 var _wall_in := 0.0
 var _halo := ShaderMaterial.new()
@@ -124,13 +126,23 @@ static func tint(a: PackedFloat32Array, i: int) -> Color:
 func _headlights() -> void:
 	if _head == null and on:
 		_head = SpotLight3D.new()
-		_head.position = Vector3(0, 0.66, -2.08)
+		_head.position = Vector3(0, HEADS_HIGH, -2.08)
 		_head.light_color = Color(1.0, 0.95, 0.86)
 		_head.spot_attenuation = 0.7
 		_head.spot_range = 75.0
 		car.add_child(_head)
+		# what the lit road and the rear lamps give back to the car, which was nearly black from behind
+		_back = OmniLight3D.new()
+		_back.position = Vector3(0, 2.4, 4.6)
+		_back.omni_range = 7.0
+		_back.light_color = Color(1.0, 0.90, 0.80)
+		_back.light_energy = 0.45
+		_back.light_specular = 0.3
+		_back.light_volumetric_fog_energy = 0.0
+		car.add_child(_back)
 	if _head:
 		_head.visible = on
+		_back.visible = on
 		var fine: bool = Graphics.get_option("lights") >= 2
 		_head.shadow_enabled = fine
 		_head.light_projector = beam() if fine else null
@@ -157,10 +169,10 @@ static func beam() -> ImageTexture:
 		for x in N:
 			var side := (2.0 * (x + 0.5) / N - 1.0) * wide
 			# the side of the road is lit a little higher than the oncoming lane
-			var edge := 0.012 - 0.035 * smoothstep(0.0, 0.35, side)
+			var edge := 0.026 - 0.030 * smoothstep(0.0, 0.35, side)
 			var under := smoothstep(edge - 0.012, edge + 0.03, down)
-			var hot := exp(-pow(side / 0.24, 2.0)) / (1.0 + pow(maxf(down, 0.0) / 0.035, 1.5))
-			var spill := exp(-pow(side / 0.62, 2.0)) * 0.11 * exp(-maxf(down, 0.0) / 0.45)
+			var hot := exp(-pow(side / (0.24 + 0.8 * maxf(down, 0.0)), 2.0)) / (1.0 + pow(maxf(down, 0.0) / 0.15, 2.2))
+			var spill := exp(-pow(side / 0.62, 2.0)) * 0.08
 			var v := under * (hot + spill) + 0.003 * exp(-pow(side / 0.6, 2.0) - pow(down / 0.25, 2.0))
 			v = clampf(v, 0.0, 1.0)
 			img.set_pixel(x, y, Color(v, v, v).linear_to_srgb())
@@ -174,10 +186,10 @@ func _look_ahead(dt: float) -> void:
 	_wall_in -= dt
 	if _wall_in <= 0.0:
 		_wall_in = 0.1
-		var from := _head.global_position
+		var from := _head.global_position - _head.global_basis.y * (HEADS_HIGH - 0.7)
 		var ray := PhysicsRayQueryParameters3D.create(from, from - _head.global_basis.z * 20.0, Car.GROUND)
 		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
-		_wall = clampf(from.distance_to(hit.position) / 20.0, 0.04, 1.0) if hit else 1.0
+		_wall = clampf(pow(from.distance_to(hit.position) / 20.0, 1.5), 0.03, 1.0) if hit else 1.0
 	_head.light_energy = lerpf(_head.light_energy, HEADS_POWER * _wall * (1.0 if _head.light_projector else 0.25), minf(dt * 6.0, 1.0))
 
 
