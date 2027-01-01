@@ -115,7 +115,7 @@ func _ready() -> void:
 				cam.rotation_degrees = Vector3(c[4], c[3], 0)
 			elif kv[0] == "signal":           # 0 red, 2 green
 				_mm.set_instance_color(0, TrafficGlow.COLOURS[int(kv[1])])
-				_lights.shine = [[lamp + Vector3(0, 0, 1.2), TrafficGlow.COLOURS[int(kv[1])], TrafficGlow.SHINE]]
+				_lights.shine = [[lamp + Vector3(0, 0, 1.2), TrafficGlow.COLOURS[int(kv[1])], TrafficGlow.SHINE, Vector3.BACK]]
 			elif kv[0] == "wall":             # a wall so many metres before the headlights
 				_wall.position = Vector3(0, 2.5, -float(kv[1]) - 0.3)
 			elif kv[0] == "hour":

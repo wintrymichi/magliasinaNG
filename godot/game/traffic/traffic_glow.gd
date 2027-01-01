@@ -13,11 +13,11 @@ const HEADS := [
 	[[Vector3(-6.0, 5.50, 0.27), 0.150], [Vector3(-2.7, 5.50, 0.27), 0.150], [Vector3(0, 2.75, 0.32), 0.105]],
 	[[Vector3(0, 2.55, 0.26), 0.105]],
 ]
-const SHINE := 0.07                      ## energy of the light of a lamp
+const SHINE := 0.045                      ## energy of the light of a lamp
 const SLOW := 2.5                        ## m/s: a brake light that moves faster would be seen to jump
 
 var traffic: Traffic
-var shine: Array = []                    ## [place in the scene, colour, energy], for NightLights
+var shine: Array = []                    ## [place in the scene, colour, energy, where it shines to], for NightLights
 var _mesh := MultiMesh.new()
 var _near := PackedInt32Array()
 var _in := 0.0
@@ -50,7 +50,7 @@ static func picture() -> QuadMesh:
 	look.render_priority = CarShade.ON_GLASS
 	look.set_shader_parameter("cone_part", 0.0)
 	look.set_shader_parameter("head", 0.13)
-	look.set_shader_parameter("power", 0.30)
+	look.set_shader_parameter("power", 0.22)
 	look.set_shader_parameter("wide", 1.3)
 	quad.material = look
 	return quad
@@ -95,10 +95,10 @@ func _process(dt: float) -> void:
 					_mesh.set_instance_color(n, COLOURS[lamp] * (smoothstep(0.0, 0.7, seen) * (h[1] as float) / 0.15))
 					n += 1
 				if lamp != 1 and h == HEADS[int(net.poles[i + 6])][-1]:      # one light a pole, from its lowest head
-					shine.append([at - d * 1.2, COLOURS[lamp], SHINE])
+					shine.append([at - d * 1.2, COLOURS[lamp], SHINE, -d])
 	_mesh.visible_instance_count = n
 	for q: Array in traffic.near:
 		var c: TrafficAgent = q[0]
 		if c.lamp > 0.5 and (q[3] - q[1]).length() < SLOW * Traffic.STEP:
 			var kind: Dictionary = TrafficKinds.ALL[c.kind]
-			shine.append([traffic.pose(q) * Vector3(0, kind.tail, kind.long * 0.5 + 0.35), COLOURS[0], SHINE * 0.8])
+			shine.append([traffic.pose(q) * Vector3(0, kind.tail, kind.long * 0.5 + 0.35), COLOURS[0], SHINE * 0.8, traffic.pose(q).basis.z])

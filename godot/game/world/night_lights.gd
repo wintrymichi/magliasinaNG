@@ -20,7 +20,7 @@ var shine: Array = []                    ## what TrafficGlow.shine holds, for a 
 var traffic: Traffic                     ## its traffic lights and brake lights shine too
 var _pool: Array[SpotLight3D] = []
 var _signs: Array[OmniLight3D] = []
-var _signals: Array[OmniLight3D] = []
+var _signals: Array[SpotLight3D] = []
 var _head: SpotLight3D
 var _wall := 1.0                         ## how free the road before the headlights is, 1: nothing near
 var _wall_in := 0.0
@@ -80,9 +80,12 @@ func _build() -> void:
 		_signs.append(l)
 	# hardly any light on what stands there, but its mirror image on a damp road; the glow in the air is TrafficGlow's
 	for i in SIGNALS[q]:
-		var l := OmniLight3D.new()
-		l.omni_range = 11.0
-		l.omni_attenuation = 1.0
+		# a lamp shines only to who comes, down on the road: to all sides it made the mast and the corner of the house red
+		var l := SpotLight3D.new()
+		l.spot_range = 32.0
+		l.spot_attenuation = 0.6
+		l.spot_angle = 30.0
+		l.spot_angle_attenuation = 1.0
 		l.light_specular = 7.0
 		l.light_volumetric_fog_energy = 0.0
 		l.visible = false
@@ -226,15 +229,26 @@ func _process(dt: float) -> void:
 
 
 func _show_signals(all: Array) -> void:
-	var near := all.map(func(s: Array) -> Array: return [(s[0] as Vector3).distance_to(world.focus), s])
+	var eye := get_viewport().get_camera_3d()
+	var from := eye.global_position if eye else world.focus
+	var near := []                       # [distance, how much of it is seen, the entry]
+	for s: Array in all:
+		var to: Vector3 = from - s[0]
+		var far := to.length()
+		var ahead := to.dot(s[3]) / maxf(far, 0.01)
+		# a road mirrors a lamp far ahead, hardly one that stands beside the car; and nobody sees the light of one that shows its back
+		var seen := smoothstep(0.35, 0.85, ahead) * smoothstep(4.0, 26.0, far)
+		if seen > 0.02 and far < SIGNAL_M:
+			near.append([far, seen, s])
 	near.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	for i in _signals.size():
 		var l := _signals[i]
-		l.visible = i < near.size() and near[i][0] < SIGNAL_M
+		l.visible = i < near.size()
 		if l.visible:
-			l.global_position = near[i][1][0]
-			l.light_color = near[i][1][1]
-			l.light_energy = near[i][1][2] * smoothstep(SIGNAL_M, SIGNAL_M * 0.7, near[i][0])
+			var s: Array = near[i][2]
+			l.look_at_from_position(s[0], s[0] + (s[3] as Vector3) - Vector3(0, 0.32, 0))
+			l.light_color = s[1]
+			l.light_energy = s[2] * near[i][1] * smoothstep(SIGNAL_M, SIGNAL_M * 0.7, near[i][0])
 
 
 func _halos(a: PackedFloat32Array) -> MultiMeshInstance3D:

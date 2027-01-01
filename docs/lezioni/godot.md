@@ -906,3 +906,7 @@ with several parts has to take the empty result of the part before.
 `stone_kerbs` writes two levels, and the plain one still has every stone and face: 2.1 million triangles in Lugano, 1.5 million of them kerbs, drawn up
 to 1,500 m (the old pavements had 0.4 million beyond 1,200 m, but 2 million before). `shapes.convert` adds a third level in the export: from 300 m on
 only the asphalt of the pavements, 0.6 million. The zones stay as they are.
+- The light of a traffic signal shone to all sides (an OmniLight of 11 m): standing beside one, the road, the mast and the corner of the house
+  were red (Lugano, tile (36, 16)). Now it is a narrow light down the road to who comes, and it fades when the camera is beside or behind the lamp
+  and within about 25 m: a wet road mirrors what is far ahead, not what stands next to the car.
+- After a merge with new `class_name` scripts run `godot --headless --import` first, or every test hangs on "not declared in the current scope".
