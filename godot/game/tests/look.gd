@@ -24,6 +24,7 @@ func _run() -> void:
 	var g: Game = load("res://scenes/main.tscn").instantiate()
 	g.testing = true
 	add_child(g)
+	g.light_field.steps_a_frame = 0       # without a graphics card each step takes long
 	await g.ready_to_drive
 	RenderingServer.render_loop_enabled = false      # nothing is drawn while things only load or need time
 	if Game.option("place") != "":
@@ -127,6 +128,12 @@ func _run() -> void:
 			for f in 40:
 				await get_tree().process_frame
 			RenderingServer.render_loop_enabled = true
+		if g.light_field.on and not at_once:
+			var t0 := Time.get_ticks_msec()
+			g.light_field.steps_a_frame = 8
+			while not g.light_field.done():
+				await get_tree().process_frame
+			print("   light of the place after %d s" % ((Time.get_ticks_msec() - t0) / 1000))
 		if clock >= 0.0:
 			g.traffic.sim.time = clock
 		for f in 1 if at_once else int(Game.option("frames", "4")):

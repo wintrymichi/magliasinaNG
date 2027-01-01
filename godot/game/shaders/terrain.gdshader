@@ -4,6 +4,7 @@ shader_type spatial;
 
 #include "res://shaders/fade.gdshaderinc"
 #include "res://shaders/surface.gdshaderinc"
+#include "res://shaders/light_field.gdshaderinc"
 #include "res://shaders/detail.gdshaderinc"
 
 uniform bool both = false;                                       // the far view has this tile too: change over to it
@@ -160,4 +161,5 @@ void fragment() {
 		make_wet(place, nn.y, NORMAL, 0.25, al, ro, m, sp);
 		ALBEDO = al; ROUGHNESS = ro; NORMAL = m; SPECULAR = sp;
 	}
+	LIGHT_OF_THE_PLACE((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)
 }

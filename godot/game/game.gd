@@ -10,6 +10,7 @@ var car := Car.new()
 var body := CarBody.new()
 var camera := ChaseCamera.new()
 var daylight := Daylight.new()
+var light_field: LightField
 var night_lights := NightLights.new()
 var _stick_out := false            # the stick of the high beam is pushed
 var _lamp := OmniLight3D.new()       # lights the car at night while it is being chosen in the menu
@@ -87,6 +88,8 @@ func _ready() -> void:
 	camera.add_child(_lamp)
 	add_child(night_lights)
 	add_child(daylight)
+	light_field = LightField.new(world, daylight)
+	add_child(light_field)
 	camera.make_current()
 	hud = Hud.new()
 	add_child(hud)
@@ -211,6 +214,8 @@ func _on_graphics(key: String) -> void:
 			world.set_view([6, 8, 10][Graphics.get_option(key)])
 		"relief":
 			Surfaces.apply()
+		"indirect":
+			light_field.set_on(Graphics.get_option(key) == 1)
 		"detail", "grass", "tall", "woods":
 			world.set_detail([0.6, 1.0, 1.6][Graphics.get_option("detail")])
 			world.set_plants(Graphics.get_option("grass"), Graphics.get_option("woods"), Graphics.get_option("tall"))
@@ -268,6 +273,7 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	var anew := world.loaded.is_empty() or at.distance_to(world.focus) > (2500.0 if flies else 800.0) or not flies and not world.ready_at(at)
 	if anew:
 		world.clear()
+		light_field.clear()
 		WorldOrigin.reset(place.tile)
 		at = place.p
 	world.focus = at

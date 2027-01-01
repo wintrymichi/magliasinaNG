@@ -49,6 +49,35 @@ common/max_physics_steps_per_frame=12
 
 [shader_globals]
 
+light_at={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+light_middle={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 0)
+}
+light_all={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+light_ground={
+"type": "sampler2D",
+"value": ""
+}
+light_a={
+"type": "sampler3D",
+"value": ""
+}
+light_b={
+"type": "sampler3D",
+"value": ""
+}
+light_c={
+"type": "sampler3D",
+"value": ""
+}
+
 shadow_to={
 "type": "float",
 "value": 500.0

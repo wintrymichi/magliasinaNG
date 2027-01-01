@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 #include "res://shaders/traffic_move.gdshaderinc"
+#include "res://shaders/light_field.gdshaderinc"
 
 global uniform float lamps;
 uniform vec4 paints[16] : source_color;
@@ -125,4 +126,5 @@ void fragment() {
 		ROUGHNESS = 0.95;
 		SPECULAR = 0.1;
 	}
+	LIGHT_OF_THE_PLACE((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)
 }
