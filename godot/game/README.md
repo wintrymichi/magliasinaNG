@@ -141,7 +141,8 @@ xvfb-run godot --path godot/game res://tests/sky.tscn -- "--list=weather=1/cam=0
 xvfb-run godot --path godot/game res://tests/night.tscn -- "--list=mist=1;mist=2/tone=2;mist=3/hour=7"     # lamps and fog on a road of boxes, no map
 xvfb-run godot --path godot/game --fixed-fps 30 res://tests/race_look.tscn -- --packages=<f> --race=101 --times=<folder> --menu=1 --at=280,1650      # its pictures
 godot --headless --path godot/game --script res://tests/traffic_sim_test.gd -- --at=-690,-2700 --hour=17.5 --amount=3 --seconds=120   # the traffic alone: cost, overlaps, customs
-godot --headless --fixed-fps 60 --path godot/game res://tests/traffic_test.tscn -- --packages=<f> --hit=1   # in the game, with two hits; xvfb-run and --out=<folder>: pictures
+godot --headless --fixed-fps 60 --path godot/game res://tests/traffic_test.tscn -- --packages=<f> --hit=1   # in the game, with two hits; xvfb-run and --out=<folder>: pictures; --eye=x,y,z;... --to=x,y,z;...: from there
+godot --headless --path godot/game --script res://tests/traffic_sim_test.gd -- --at=3540,700 --lights=1 --seconds=300   # who passes the traffic lights, and on which lamp
 xvfb-run godot --path godot/game res://tests/traffic_look.tscn -- --out=<folder>                     # the eight vehicles, no map
 xvfb-run godot --path godot/game res://tests/race_spot.tscn -- --packages=<f> --race=001 --at=1253 --times=<folder> --out=<folder>   # what is in the way there
 ```

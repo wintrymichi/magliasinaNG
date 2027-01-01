@@ -52,7 +52,7 @@ static func traffic() -> Array:
 	var out := []
 	if TrafficModels.meshes.is_empty():
 		return out
-	for mesh: Mesh in [TrafficModels.meshes[1][0], TrafficModels.halo, TrafficModels.signal_head]:
+	for mesh: Mesh in [TrafficModels.meshes[1][0], TrafficModels.halo, TrafficModels.signals[0]]:
 		var m := MultiMesh.new()
 		m.transform_format = MultiMesh.TRANSFORM_3D
 		m.use_colors = true

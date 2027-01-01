@@ -1,2 +1,2 @@
-# E N half side (LV95, m): osm_look.yml prints the ways of OpenStreetMap there in its log
-2717081 1096610 650
+# E N half side (LV95, m), or "ticino" for the signals, lamps and roads of the whole canton: osm_look.yml prints them in its log
+ticino

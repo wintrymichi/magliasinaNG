@@ -1,0 +1,68 @@
+# A finished zone copied from one draft to another, checked, in place of a damaged one (2026-12-31: a build of another branch had
+# written over five zones of ticino-zones-v39). beamng/ticino/zone_copy.txt: "<zone> <from draft> <to draft> <sha256 of the zip>".
+# The new zip is uploaded beside the old one under another name; the old one goes only when the new one is whole.
+# Only on `ticino`, started by a change of the list.
+name: ticino zone copy
+
+on:
+  push:
+    branches: [ticino]
+    paths:
+      - beamng/ticino/zone_copy.txt
+
+concurrency:
+  group: ticino-zone-copy
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  copy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        timeout-minutes: 10
+      - name: Copy
+        run: |
+          set -euo pipefail
+          bash beamng/ticino/gh_wait.sh 200
+          rel() { gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$1\" and .draft) | .id" | sed -n 1p; }
+          # "id name state digest" of every asset of a release
+          list() { for p in 1 2 3 4 5; do gh api "repos/$GH_REPO/releases/$1/assets?per_page=100&page=$p" --jq '.[] | "\(.id) \(.name) \(.state) \(.digest)"'; done; }
+          grep -v '^\s*#' beamng/ticino/zone_copy.txt | grep -v '^\s*$' > "$RUNNER_TEMP/rows"
+          while read -r z from to sha; do
+            [[ "$z" =~ ^ti_m?[0-9]+_m?[0-9]+$ && "$sha" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::bad row: $z"; exit 1; }
+            a=$(rel "$from"); b=$(rel "$to"); [ -n "$a" ] && [ -n "$b" ]
+            list "$b" > "$RUNNER_TEMP/there"
+            if grep -q " $z.zip uploaded sha256:$sha$" "$RUNNER_TEMP/there"; then echo "$z: there already"; continue; fi
+            list "$a" > "$RUNNER_TEMP/src"
+            if grep -q " ${z}_part[0-9]*\.zip " "$RUNNER_TEMP/src"; then echo "::error::$z has parts in $from: not made for that"; exit 1; fi
+            id=$(awk -v n="$z.zip" -v d="sha256:$sha" '$2 == n && $3 == "uploaded" && $4 == d {print $1}' "$RUNNER_TEMP/src")
+            [ -n "$id" ] || { echo "::error::$z.zip with this sha256 is not in $from"; exit 1; }
+            f="$RUNNER_TEMP/new_$z.zip"
+            curl -sSfL --retry 5 --retry-all-errors -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
+              "https://api.github.com/repos/$GH_REPO/releases/assets/$id" -o "$f"
+            echo "$sha  $f" | sha256sum -c
+            python3 -I -c 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; n = z.namelist(); assert f"levels/{sys.argv[2]}/theTerrain.ter" in n; print(sys.argv[2], len(n), "files, whole")' "$f" "$z"
+            for t in 30 120 300 0; do
+              # what an upload that was cut left under the new name
+              list "$b" | awk -v n="new_$z.zip" '$2 == n {print $1}' | while read -r x; do gh api -X DELETE "repos/$GH_REPO/releases/assets/$x"; done
+              timeout 900 gh release upload "$to" "$f" && break
+              [ $t != 0 ] || exit 1
+              sleep $t
+            done
+            list "$b" > "$RUNNER_TEMP/there"
+            new=$(awk -v n="new_$z.zip" -v d="sha256:$sha" '$2 == n && $3 == "uploaded" && $4 == d {print $1}' "$RUNNER_TEMP/there")
+            [ -n "$new" ] || { echo "::error::$z: the upload is not whole, the old zip stays"; exit 1; }
+            awk -v z="$z" '$2 ~ "^" z "(_part[0-9]+)?[.]zip$" {print $1, $2, $3, $4}' "$RUNNER_TEMP/there" | while read -r x rest; do
+              echo "taken away: $x $rest"; gh api -X DELETE "repos/$GH_REPO/releases/assets/$x"
+            done
+            gh api -X PATCH "repos/$GH_REPO/releases/assets/$new" -f name="$z.zip" --jq '"\(.name) \(.id) \(.state) \(.digest)"'
+            rm "$f"
+            echo "- $z: from \`$from\` to \`$to\`" >> "$GITHUB_STEP_SUMMARY"
+          done < "$RUNNER_TEMP/rows"
