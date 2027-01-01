@@ -75,12 +75,13 @@ void shop_add(vec2 g, vec4 say, vec3 v, vec3 r, vec3 n, vec3 place, float lit, o
 	// where the pane meets the frame a room is darker, and the frame throws a shade on it
 	float rim = smoothstep(0.0, 0.10, side - bar) * smoothstep(0.0, 0.14, size.y - g.y - bar);
 
-	float cos_v = clamp(-v.z, 0.0, 1.0), f = 0.07 + 0.93 * pow(1.0 - cos_v, 5.0);
+	float cos_v = clamp(-v.z, 0.0, 1.0), f = 0.10 + 0.90 * pow(1.0 - cos_v, 5.0);
 	vec4 street = shop_street(place, g.y, n, r);
 	float pane = 1.0 - max(frame, grip);
 	float day = 0.46, night = shut ? 0.03 : 1.25;
 	albedo = mix(metal + 0.45 * grip, see * 0.16 * (1.0 - f) + street.rgb * street.a * f * 0.9, pane);
-	glow_out = see * mix(day, night, lit) * (1.0 - f) * mix(0.55, 1.0, rim) * pane;
+	glow_out = see * mix(day, night, lit) * (1.0 - f) * mix(0.55, 1.0, rim) * pane
+			+ street.rgb * street.a * f * pane * mix(0.75, 0.02, lit);           // by day the houses across stand in the light, the pane often not
 	rough = mix(0.42, 0.03, pane);
 	spec = mix(0.5, 0.75 * (1.0 - street.a), pane);
 }

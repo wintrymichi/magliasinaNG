@@ -16,7 +16,7 @@ shop, never the same as the windows next to it.
 
 A pane says with its vertices what it is: uv are metres from the middle and the foot of the window, in the size of the scene; COLOR is
 the scene's number, width and height (5 cm), and bits (1 mirrored, 2 a door, 4 dark at night, 8 and 16 the colour of the frame)."""
-import glob, hashlib, json, os, re, sys, unicodedata
+import difflib, functools, glob, hashlib, json, os, re, sys, unicodedata
 import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
@@ -28,21 +28,22 @@ import tdm                                                                      
 NAME = "mp_shop_scene"
 SCENES = ("abiti_donna", "abiti_uomo", "boutique", "scarpe", "sportive", "borse", "orologi", "libri", "pane", "dolci", "fiori", "occhiali",
           "lampade", "mobili", "poltrone", "supermercato", "alimentari", "enoteca", "bar", "ristorante", "farmacia", "parrucchiere", "auto",
-          "ufficio", "agenzia", "vuoto", "affittasi", "casalinghi", "macelleria", "ferramenta", "giocattoli", "elettronica", "edicola")
+          "ufficio", "agenzia", "vuoto", "affittasi", "casalinghi", "macelleria", "ferramenta", "giocattoli", "elettronica", "edicola",
+          "auto_blu", "auto_bianca")
 # what stands next to each other without anybody wondering, for more than one window of a shop
 KINDS = {"moda": ("abiti_donna", "abiti_uomo", "boutique", "borse", "scarpe"), "casa": ("mobili", "poltrone", "lampade", "casalinghi"),
          "abiti_donna": ("abiti_donna", "boutique"), "abiti_uomo": ("abiti_uomo", "boutique"), "mobili": ("mobili", "poltrone", "lampade"),
          "ufficio": ("ufficio", "agenzia"), "agenzia": ("agenzia", "ufficio"), "bar": ("bar", "ristorante"), "ristorante": ("ristorante", "bar"),
          "dolci": ("dolci", "pane"), "pane": ("pane", "dolci"), "alimentari": ("alimentari", "supermercato", "enoteca"),
-         "supermercato": ("supermercato", "alimentari")}
+         "supermercato": ("supermercato", "alimentari"), "auto": ("auto", "auto_blu", "auto_bianca")}
 # of a shop that says nothing: some are empty, as in any street; what needs a sign (a chemist's, a garage) is not in it
 ANY = ("abiti_donna", "abiti_uomo", "boutique", "scarpe", "borse", "orologi", "libri", "dolci", "fiori", "occhiali", "lampade", "mobili",
        "poltrone", "alimentari", "enoteca", "ufficio", "agenzia", "vuoto", "affittasi", "casalinghi", "giocattoli", "elettronica", "sportive", "pane")
 # the first that fits counts
-WORDS = ((r"AUTOSALON|GARAGE|CARROZZ|GOMM[EI]|PNEUM|CONCESSION", "auto"), (r"OTTIC", "occhiali"), (r"FARMAC|DROGHER|APOTH", "farmacia"),
-         (r"PARRUCCH|COIFF|HAIR|BARBIER|BARBER|ACCONCIAT|ESTETIC|BELLEZZA|NAIL", "parrucchiere"), (r"LIBR[EAI]|CARTOLER", "libri"),
-         (r"EDICOLA|TABACC|KIOSK|GIORNAL", "edicola"), (r"PASTICC|GELAT|CIOCC|DOLC[IE]\b|CONFISER", "dolci"), (r"PANETT|PRESTIN|BAKERY|FORNO\b", "pane"),
-         (r"MACELL|SALUMER", "macelleria"), (r"FRUTTA|ALIMENTARI|MINIMARK|BIO\b", "alimentari"),
+WORDS = ((r"AUTOSA|GARAGE|CARROZZ|GOMM[EI]|PNEUM|CONCESSION", "auto"), (r"OTTIC", "occhiali"), (r"FARMAC|DROGHER|APOTH", "farmacia"),
+         (r"PARRUCCH|COIFF|HAIR|BARBIER|BARBER|ACCONCIAT|ESTETIC|BELLEZZA|BEAUTY|PROFUM|NAIL", "parrucchiere"), (r"LIBR[EAI]|CARTOLER", "libri"),
+         (r"EDICOL|TABACC|KIOSK|GIORNAL", "edicola"), (r"PASTICC|GELAT|CIOCC|DOLC[IE]\b|CONFISER", "dolci"), (r"PANETT|PRESTIN|BAKERY|FORNO\b", "pane"),
+         (r"MACELL|SALUMER", "macelleria"), (r"FRUTTA|ALIMENTAR|MINIMARK|BIO\b", "alimentari"),
          (r"MIGR[OU]|LIDAL|\bCOUP|\bCOOP|DENN[AE]R|DINNER|\bALDA\b|SUPERMERC|SPESA", "supermercato"), (r"ENOTEC|\bVIN[IO]\b|BIRR", "enoteca"),
          (r"RIST[OB]|OSTERIA|TRATTOR|PIZZ|TAKE ?AWAY|GROTTO|LOCAND|SUSHI|KEB[AO]|MENSA|ALBERGO|HOTEL", "ristorante"), (r"CAFF|\bBAR\b|\bPUB\b|TEA.?ROOM|SNACK|LOUNGE", "bar"),
          (r"FIOR[IA]?\b|FLOR", "fiori"), (r"GIOIELL|OROLOG|BIJOU|\bORO\b", "orologi"), (r"SCARP|CALZAT", "scarpe"), (r"\bBORS|PELLETT", "borse"),
@@ -64,10 +65,30 @@ def dice(*what):
     return int.from_bytes(hashlib.sha256(repr(what).encode()).digest()[:6], "little") / 2 ** 48
 
 
+def letters(word):
+    w = unicodedata.normalize("NFD", word.upper())
+    return "".join(c for c in w if not unicodedata.combining(c))
+
+
+@functools.lru_cache(None)
+def brand(word):
+    """what a shop with an invented name sells (shop_names.json, from beamng/pipeline/marchi.py); a letter may be read wrong"""
+    global _names
+    if _names is None:
+        _names = json.load(open(os.path.join(HERE, "shop_names.json")))
+    w = re.sub(r"[^A-Z0-9]", "", letters(word))
+    if len(w) < 5:
+        return None
+    hit = difflib.get_close_matches(w, _names, 1, 0.84) or difflib.get_close_matches(w[1:], _names, 1, 0.9)      # a mark before it is read as a letter
+    return _names[hit[0]] if hit else None
+
+
+_names = None
+
+
 def kind_of(words):
-    w = unicodedata.normalize("NFD", " ".join(words).upper())
-    w = "".join(c for c in w if not unicodedata.combining(c))
-    return next((k for r, k in WORDS if re.search(r, w)), None)
+    w = letters(" ".join(words))
+    return next((b for x in words if (b := brand(x))), None) or brand(" ".join(words)) or next((k for r, k in WORDS if re.search(r, w)), None)
 
 
 class Pictures:
@@ -133,8 +154,12 @@ def parts(F, P, N):
     n = N[F[:, 0]]
     _, at = np.unique(np.round(P, 2) + 0.0, axis=0, return_inverse=True)
     at = at.ravel()
-    plane = np.c_[np.round(n, 1), np.round(np.einsum("ij,ij->i", n, P[F[:, 0]]) / 0.05)] + 0.0
-    key = np.unique(plane, axis=0, return_inverse=True)[1].ravel()
+    turn = np.unique(np.round(n, 1) + 0.0, axis=0, return_inverse=True)[1].ravel()
+    off = np.einsum("ij,ij->i", n, P[F].mean(1))
+    order = np.lexsort((off, turn))                      # planes: where the next triangle is more than 3 cm further, not where a rounding falls
+    step = np.r_[True, (np.diff(turn[order]) != 0) | (np.diff(off[order]) > 0.03)]
+    key = np.empty(len(F), int)
+    key[order] = np.cumsum(step)
     pairs = np.unique(np.c_[at[F].ravel(), np.repeat(key, 3)], axis=0, return_inverse=True)[1].ravel().reshape(-1, 3)
     t, m = len(F), pairs.max() + 1
     return connected_components(coo_matrix((np.ones(3 * t), (np.repeat(np.arange(t), 3), t + pairs.ravel())), shape=(t + m, t + m)), directed=False)[1][:t]
@@ -200,7 +225,8 @@ def find(s, cells, origin, mesh):
                 xx, yy = P[F[g]] @ right, P[F[g]][..., 1]
                 a = np.abs((xx[:, 1] - xx[:, 0]) * (yy[:, 2] - yy[:, 0]) - (xx[:, 2] - xx[:, 0]) * (yy[:, 1] - yy[:, 0])).sum() / 2
                 w, h = xx.max() - xx.min(), yy.max() - yy.min()
-                if w > LOW and h > 2 * LOW and abs(a - w * h) < 0.03 * w * h:
+                # one triangle that is half a rectangle: the other one is in the next mesh (the zone is cut by triangles), see main
+                if w > LOW and h > 2 * LOW and (abs(a - w * h) < 0.03 * w * h or len(g) == 1 and abs(2 * a - w * h) < 0.03 * w * h):
                     boxes.append((g, xx.min(), xx.max(), yy.min(), yy.max()))
         else:
             boxes = [(list(ids), x0, x1, y0, y1)]
@@ -309,6 +335,19 @@ def write(path, b):
         f.write(b)
 
 
+def first(seen, lod, w):
+    """whether no mesh before had this window"""
+    x, y, z = np.floor(w.at).astype(int).tolist()
+    for a in (-1, 0, 1):
+        for b in (-1, 0, 1):
+            for c in (-1, 0, 1):
+                for o in seen.get((lod, x + a, y + b, z + c), ()):
+                    if o.mesh != w.mesh and np.abs(o.at - w.at).max() < 0.03 and abs(o.w - w.w) < 0.03 and o.out @ w.out > 0.9:
+                        return False
+    seen.setdefault((lod, x, y, z), []).append(w)
+    return True
+
+
 def main():
     folder = sys.argv[1]
     man = json.load(open(os.path.join(folder, "manifest.json")))
@@ -323,7 +362,7 @@ def main():
                 often[o["mesh"]] = often.get(o["mesh"], 0) + 1
                 if "q" not in o:
                     at.setdefault(o["mesh"], np.array([t[0] * 384.0, 0, -t[1] * 384.0]) + np.array(o["p"], float))
-    todo, signs, wins = {}, [], []
+    todo, signs, wins, seen = {}, [], [], {}
     for mesh, origin in sorted(at.items()):
         path = os.path.join(folder, "mesh", mesh + ".tdm")
         if not os.path.exists(path):
@@ -340,7 +379,7 @@ def main():
                     if s["material"] in cells and s["uv"] is not None:
                         w, gone = find(s, cells[s["material"]], origin, mesh)
                         if w or gone.any():
-                            got += w
+                            got += [q for q in w if first(seen, i, q)]
                             cut = True
                             lod["surfaces"][j] = (s, gone)
                 new.append(got)

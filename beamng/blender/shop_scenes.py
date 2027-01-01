@@ -197,32 +197,20 @@ def frame_on_wall(s, im, x, z, w, h, y=None, rim=BLACK):
     st.plane(x - w / 2, x + w / 2, z - h / 2, z + h / 2, y - 0.002, st.picture(im, 0.4))
 
 
+VIEWS = {"hills": ("hills", "evening", "village", "lake"), "house": ("house1", "house3", "house4"), "car": ("car", "road"), None: ("lake", "hills", "evening", "road", "village")}
+
+
 def scenery(rng, w=300, h=220, kind=None):
-    """A picture of hills, a lake, a town or a house, painted in soft bands: posters and adverts."""
-    from PIL import Image, ImageDraw, ImageFilter
-    y = np.linspace(0, 1, h)[:, None, None]
-    sky = [((96, 150, 206), (236, 226, 206)), ((236, 150, 100), (250, 222, 170)), ((120, 176, 220), (232, 240, 244))][int(rng.integers(3))]
-    a = np.array(sky[0]) * (1 - y) + np.array(sky[1]) * y
-    im = Image.fromarray(np.broadcast_to(a, (h, w, 3)).astype(np.uint8))
-    d = ImageDraw.Draw(im)
-    for k in range(4):
-        base, c = h * (0.42 + 0.11 * k), np.array([(122, 146, 170), (92, 122, 132), (70, 104, 82), (54, 84, 50)][k])
-        x = np.arange(w + 1)
-        q = base - h * 0.16 * (1 - 0.2 * k) * (np.sin(x / w * rng.uniform(3, 8) + rng.uniform(0, 6)) * 0.6 + 0.25 * np.sin(x / w * rng.uniform(14, 30) + rng.uniform(0, 6)) + 0.1 * np.sin(x / w * 70))
-        d.polygon([(0, h)] + list(zip(x.tolist(), q.tolist())) + [(w, h)], fill=tuple(int(v) for v in c))
-    if kind != "hills":
-        d.rectangle([0, h * 0.80, w, h], fill=(70, 120, 150))
-        for i in range(26):
-            u, v = rng.uniform(0, w), rng.uniform(h * 0.81, h)
-            d.line([u, v, u + w * 0.08, v], fill=(150, 186, 200))
-    if kind == "house":
-        u, v, e = w * rng.uniform(0.2, 0.45), h * 0.5, w * 0.36
-        d.rectangle([u, v, u + e, h * 0.86], fill=(238, 226, 204))
-        d.polygon([(u - e * 0.07, v), (u + e / 2, v - h * 0.16), (u + e * 1.07, v)], fill=(158, 82, 58))
-        for i in range(3):
-            for j in range(2):
-                d.rectangle([u + e * (0.12 + 0.3 * i), v + h * (0.05 + 0.15 * j), u + e * (0.26 + 0.3 * i), v + h * (0.13 + 0.15 * j)], fill=(70, 86, 98))
-    return im.filter(ImageFilter.GaussianBlur(0.8))
+    """A picture for a poster, an advert or a screen: a part of one of our own pictures of the game (shop_views/)."""
+    import os
+    from PIL import Image, ImageEnhance
+    names = VIEWS[kind]
+    im = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "shop_views", names[int(rng.integers(len(names)))] + ".jpg")).convert("RGB")
+    W, H = im.size
+    k = min(W / w, H / h) * (rng.uniform(0.75, 1.0) if kind != "car" else 1.0)
+    x, y = (W - w * k) * rng.uniform(0, 1), (H - h * k) * rng.uniform(0.2, 0.8)
+    im = im.crop((int(x), int(y), int(x + w * k), int(y + h * k))).resize((w, h), 1)
+    return ImageEnhance.Brightness(im).enhance(1.25)
 
 
 def advert(rng, w=210, h=297, kind="house"):
@@ -966,10 +954,10 @@ def parrucchiere(s, rng):
     s.panel(0, 1.6, 3.1, 2.2, 0.3, 100, (1, 0.96, 0.9))
 
 
-WHEELS = 0.78, (1.29, -1.24), 0.32                         # m: half the track, the axles, the radius
+WHEELS = {"sportiva": (0.78, (1.29, -1.24), 0.32), "compatta": (0.77, (1.30, -1.24), 0.31), "rally": (0.77, (1.30, -1.24), 0.32)}     # m: half the track, the axles, the radius
 
 
-def car(name, loc, turn):
+def car(name, loc, turn, paint=None):
     import os
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=os.path.join(st.CARS, name + ".glb"))
@@ -979,32 +967,50 @@ def car(name, loc, turn):
     for o in new:
         if o.parent is None:
             o.parent = r
+    half, axles, radius = WHEELS[name]
     w = next(o for o in new if o.name.startswith("wheel"))
-    for x in (-WHEELS[0], WHEELS[0]):
-        for y in WHEELS[1]:
-            q = st.again(w, (x, y, WHEELS[2]), (0, 0, math.pi if x > 0 else 0), 1.0)
+    for x in (-half, half):
+        for y in axles:
+            q = st.again(w, (x, y, radius), (0, 0, math.pi if x > 0 else 0), 1.0)
             q.parent = r
     w.parent = None
+    if paint:
+        for m in {k.material for o in new for k in o.material_slots if k.material and k.material.name.split(".")[0] == "paint"}:
+            b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+            for k in list(b.inputs["Base Color"].links):
+                m.node_tree.links.remove(k)
+            b.inputs["Base Color"].default_value = st.lin(paint)
+    for o in [o for o in new if o.name.startswith("caliper")]:
+        bpy.data.objects.remove(o)
     bpy.data.objects.remove(w)
-    for o in new:
-        if o != w and o.name.startswith("caliper"):
-            bpy.data.objects.remove(o)
-            break
     r.location, r.rotation_euler = loc, (0, 0, turn)
-    return new
 
 
-@scene(1.5, 4.6)
-def auto(s, rng):
-    s.walls((226, 228, 230), (176, 178, 180), side=(216, 218, 220))
-    st.box(-1.5, 1.5, 4.5, 4.6, 1.9, 2.5, st.mat("gloss", (150, 28, 34)), 0.01)
-    frame_on_wall(s, scenery(rng, 420, 220, "hills"), 0.0, 1.35, 1.7, 0.85, 4.5)
+def showroom(s, rng, name, turn, wall, place="hills", paint=None):
+    s.walls((226, 228, 230), (120, 122, 124), side=(216, 218, 220))
+    st.box(-1.5, 1.5, 4.5, 4.6, 1.9, 2.5, st.mat("gloss", wall), 0.01)
+    frame_on_wall(s, scenery(rng, 420, 220, place), 0.0, 1.35, 1.7, 0.85, 4.5)
     s.room()
-    car("sportiva", (0.0, 2.35, 0.12), 0.30 + math.pi)
+    car(name, (0.0, 2.45, 0.12), turn, paint)
     s.window()
     for y in (0.8, 1.8, 2.8):
         s.panel(0, y, 3.15, 2.6, 0.22, 110, (0.97, 0.98, 1.0))
         st.box(-1.2, 1.2, y - 0.06, y + 0.06, 3.14, 3.17, st.mat("glow", (246, 250, 255), scale=8.0), 0.002)
+
+
+@scene(1.5, 4.6)
+def auto(s, rng):
+    showroom(s, rng, "sportiva", 0.30 + math.pi, (150, 28, 34), "car")
+
+
+@scene(1.5, 4.6)
+def auto_blu(s, rng):
+    showroom(s, rng, "compatta", -0.42 + math.pi, (30, 34, 40), None, (22, 62, 128))
+
+
+@scene(1.5, 4.6)
+def auto_bianca(s, rng):
+    showroom(s, rng, "rally", 0.16 + math.pi, (40, 84, 78), "hills", (232, 232, 228))
 
 
 @scene(0.8, 2.6)

@@ -85,7 +85,7 @@ def mat(kind, colour=(200, 200, 200), colour2=None, scale=1.0):
         I["Coat Weight"].default_value = 0.5
     elif kind in ("cloth", "knit", "velvet"):
         I["Roughness"].default_value = 0.92
-        I["Sheen Weight"].default_value = {"cloth": 0.25, "knit": 0.5, "velvet": 1.0}[kind]
+        I["Sheen Weight"].default_value = {"cloth": 0.25, "knit": 0.5, "velvet": 0.35}[kind]
         I["Sheen Roughness"].default_value = 0.4
         I["Specular IOR Level"].default_value = 0.2
         if kind == "knit":
