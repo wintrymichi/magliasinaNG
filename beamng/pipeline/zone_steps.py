@@ -35,6 +35,8 @@ ZONE_ONLY = {
     "street_ground": "the paint and the yards of the Ticino map; the look of the Malcantone Nightly is approved as it is",
     "piazze": "the squares of OpenStreetMap in the zones; those of the Malcantone keep their look (michi asked for the Ticino map, 2026-12-31)",
     "stone_kerbs": "the pavements of the Ticino map; the look of the Malcantone Nightly is approved as it is",
+    "walk_slabs": "the pavements of the Ticino map; the look of the Malcantone Nightly is approved as it is",
+    "street_order": "paint, crossings and fences along the kerb stones of the Ticino map; the Malcantone has none",
     "road_lamps": "the lamps along the main roads of the Ticino map; those of the Malcantone keep their look",
     "shared_edits": "the changes of shared/edits name a zone and a tile of the Ticino level; the Malcantone level has no tiles",
     "zone_names": "materials and textures made per zone get a name of their own, the region merges them by name",

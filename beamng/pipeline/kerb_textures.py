@@ -36,7 +36,7 @@ SLAB_TONE = (101.0, 97.0, 91.0)              # grey-brown gneiss, 0.12 of the li
 SLAB_ALONG, SLAB_ACROSS = 1.5, 1.0           # m
 GUTTER_PX = (128, 1024)                      # across the band of road_wear (0.55 m), along 8 m
 YARD_M, YARD_PX, LANE_M = 12.0, 2048, 4.0
-YARD_TONE = (103.0, 101.5, 98.5)           # near the pavement (0.13 of the light)
+YARD_TONE = (113.0, 111.5, 108.5)          # between the road and the pavement (0.165 of the light)
 SEED = 311
 
 

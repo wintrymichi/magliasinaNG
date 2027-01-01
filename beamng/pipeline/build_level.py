@@ -1230,6 +1230,8 @@ FINISH = [
     ("street_ground", "street_ground", "street_ground_step", {"report": True}),   # 2026-12-31, Ticino zones only: the paint over the wear, an asphalt of their own for the yards (before stone_kerbs)
     ("piazze", "piazze", "piazze_step", {"report": True}),   # 2026-12-31, Ticino zones only: the empty squares with a paving, fountains, trees, benches, cafes (after clean_ground: on the final ground)
     ("stone_kerbs", "stone_kerbs", "stone_kerbs_step", {"report": True}),   # 2026-12-31, Ticino zones only: granite kerb stones and an asphalt of their own for the pavements (after every step that moves a pavement)
+    ("walk_slabs", "walk_slabs", "walk_slabs_step", {"report": True}),   # 2027-01-01, Ticino zones only: stone slabs in the centres of towns, rows along the kerb, gutters instead of earth (on the stones of stone_kerbs)
+    ("street_order", "street_order", "street_order_step", {"report": True}),   # 2027-01-01, Ticino zones only: no white line along a kerb, no half crossing, no fence in the middle of a pavement (after walk_slabs)
     ("road_lamps", "road_lamps", "road_lamps_step", {"report": True}),   # 2027-01-01, Ticino zones only: rows of tall lamps along the main roads that have none, one colour of lamps a village (after the last pavement)
     ("shared_edits", "shared_edits", "shared_edits_step", {"report": True}),   # 2026-12-30, Ticino zones only: the changes made in the Godot editor or the World Editor (shared/edits), after every step that places something
     ("zone_names", "zone_names", "zone_names_step", {"report": True}),   # Ticino zones only: what one zone drew itself named by its content

@@ -297,7 +297,11 @@ void fragment() {
 #ifdef BLEND
 		if (surface == EDGE) {
 			float a;
-			edge_add(place, uv.x, length(VERTEX), n, colour, rough, a);
+			if (made == 1) {
+				gutter_add(place, uv.x, colour, rough, a);
+			} else {
+				edge_add(place, uv.x, length(VERTEX), n, colour, rough, a);
+			}
 			ALPHA = a;
 		}
 #else

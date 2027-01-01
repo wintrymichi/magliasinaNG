@@ -142,6 +142,19 @@ void edge_add(vec3 place, float u, float far_m, inout vec3 n, out vec3 colour, o
 	n = normalize(n + vec3(g.x, 0.0, -g.y) * near * broken);
 }
 
+// The same band where a kerb holds the edge: water runs there, the asphalt is dark and smoother for a hand's width or two, and a thin
+// line of sand lies in the corner.
+void gutter_add(vec3 place, float u, out vec3 colour, out float rough, out float alpha) {
+	vec2 at = place.xz, dx = dFdx(at), dy = dFdy(at);
+	float m = u * 0.55;
+	float wide = cloud_at(at, 6.0, dx, dy), fine = cloud_at(at.yx, 0.75, dx.yx, dy.yx);
+	float wet = 1.0 - smoothstep(0.15, 0.25, m + 0.06 * wide + 0.03 * fine);
+	float corner = 1.0 - smoothstep(0.008, 0.028, m);
+	colour = mix(vec3(0.021, 0.022, 0.024), vec3(0.035, 0.032, 0.027), corner);
+	alpha = clamp(0.52 * wet * (0.9 + 0.5 * wide) + 0.35 * corner, 0.0, 0.85) * surface_on;
+	rough = 0.82;
+}
+
 // How much earth and grit lies on a verge at this place, 0 to 1; `amount` 0: none anywhere
 float verge_at(float amount, vec2 at, vec2 dx, vec2 dy) {
 	float c = 1.5 * cloud_at(at, 6.0, dx, dy) + 0.9 * cloud_at(at.yx, 1.5, dx.yx, dy.yx) + 0.5 * cloud_at(at, 24.0, dx, dy);

@@ -53,6 +53,10 @@ def sampled(A, B, step=0.3):
     return A[r] + f[:, None] * (B - A)[r], r
 
 
+def stone_points(stones):
+    return np.concatenate([stones.reshape(-1, 3), sampled(stones.reshape(-1, 3), stones[:, [1, 2, 0]].reshape(-1, 3))[0]])
+
+
 def pavements(zi, L):
     """(faces of the pavements, faces of the tops of their kerb stones)."""
     W, S = [np.zeros((0, 3, 3))], [np.zeros((0, 3, 3))]
@@ -246,8 +250,7 @@ def paint(zi, L, stones, walk, out):
     todo = []
     if on and len(Y):
         S, on = TriSurface(np.concatenate(paved)), TriSurface(np.concatenate(on))
-        kerbs = np.concatenate([stones.reshape(-1, 3), sampled(stones.reshape(-1, 3), stones[:, [1, 2, 0]].reshape(-1, 3))[0]])
-        todo = whole_crossings(Y, on, kerbs)
+        todo = whole_crossings(Y, on, stone_points(stones))
     if todo:
         W, _ = zp.lines(W, todo, zp.old_rows(Y)[1], S)
         new = []
@@ -287,6 +290,20 @@ def paint(zi, L, stones, walk, out):
     out.update(files)
     out[rows_name] = ("\n".join(json.dumps(o, separators=(",", ":")) for o in keep + new) + "\n").encode("utf-8")
     return rep
+
+
+def faults(root):
+    """For fault_count: metres of white line that are a kerb, crossings that end in the middle of the road."""
+    zi = bng.LevelFiles(root)
+    L = LevelShapes(zi, f"levels/{LEVEL_NAME}")
+    _, stones = pavements(zi, L)
+    if not len(stones):
+        return {"kerbs_as_lines_m": 0, "half_crossings": 0}
+    T = {m: np.concatenate([np.zeros((0, 3, 3))] + [t for s in L.shapes if s.group == sl.GROUP and sl.NET_SHAPE.search(s.file) for _, t in L.tris(s, lambda k: k == m)])
+         for m in (sl.WHITE, sl.YELLOW)}
+    on = [sl.flat_faces(t) for s in L.shapes if s.group == "roads/surfaces" for _, t in L.tris(s, lambda m: m in CARRIAGE_MATS)]
+    half = len(whole_crossings(T[sl.YELLOW], TriSurface(np.concatenate(on)), stone_points(stones))) if on and len(T[sl.YELLOW]) else 0
+    return {"kerbs_as_lines_m": kerb_lines(T[sl.WHITE], stones)[1], "half_crossings": half}
 
 
 def street_order_step(root, report=None):

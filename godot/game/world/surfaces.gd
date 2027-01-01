@@ -19,8 +19,8 @@ const KINDS := {
 	ROCK: ["ter_rock", "ter_forestrock", "mp_road_wall"],
 	SOIL: ["mp_road_dirt", "mp_path_dirt", "ter_bank*", "ter_mud"],
 	PAINT: ["mp_road_paint", "mp_road_paint_yellow"],
-	EDGE: ["mp_wear_edge"],
-	WALK: ["mp_sidewalk", "mp_walk_asphalt"],
+	EDGE: ["mp_wear_edge", "mp_wear_gutter"],
+	WALK: ["mp_sidewalk", "mp_walk_asphalt", "mp_walk_slab"],
 	WALL: ["bld_plaster", "bld_plaster_fine", "bld_plaster_trowel", "bld_plaster_old", "mp_auto_plaster"],
 	RUBBLE: ["bld_stone", "bld_stone_dry"],
 	PIODE: ["bld_roof_piode", "bld_roof_piode_f"],
@@ -54,7 +54,8 @@ const VERGES := {"ter_gardengrassverge": 0.20, "ter_grassverge": 0.62, "ter_fore
 
 
 ## Walls whose looks the map names: plaster recent, kept or old; kinds of slabs and bricks. Of the others the colour decides.
-const AGES := {"bld_plaster_fine": 2, "bld_plaster_trowel": 3, "bld_plaster_old": 4,
+const AGES := {"mp_wear_gutter": 1,                                 # the band along a kerb: wet and dark, no earth (the step walk_slabs of the map)
+		"bld_plaster_fine": 2, "bld_plaster_trowel": 3, "bld_plaster_old": 4,
 		"bld_panel_gneiss": 1, "bld_panel_travertine": 2, "bld_panel_concrete": 3, "bld_panel_pale": 4, "bld_panel_dark": 5,
 		"bld_brick_dark": 1, "bld_brick_red": 2, "bld_brick_orange": 3, "bld_brick_yellow": 4, "bld_brick_white": 5}
 
