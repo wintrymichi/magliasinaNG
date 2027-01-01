@@ -402,3 +402,23 @@ def test_a_pole_stands_on_the_island_not_under_it(tmp_path):
     for z in (9.0, 10.0, 11.3):                            # the height of the stop point, some metres away
         assert abs(pl.height(25, 0, z) - 10.17) < 1e-6 and abs(pl.height(15, 0, z) - 10.02) < 1e-6
     assert abs(pl.height(25, 60, 10.0) - 10.0) < 0.01
+
+
+def test_a_pavement_made_by_hand_and_a_long_wall_are_seen(tmp_path):
+    lv = level(tmp_path)
+
+    def add(group, mat, tris):
+        mb, V = bng.MeshBuilder(), np.array(tris, float).reshape(-1, 3)
+        n = np.cross(V[1::3] - V[::3], V[2::3] - V[::3])
+        mb.add(mat, V, uvs=V[:, :2], normals=np.repeat(n / np.linalg.norm(n, axis=1)[:, None], 3, 0))
+        mb.write_dae(str(lv / "art" / "shapes" / "roads" / f"{mat}.dae"), name=mat, origin=(0, 0, 0))
+        f = lv / "main" / "MissionGroup" / group / "items.level.json"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(bng.tsstatic(f"/levels/{LEVEL_NAME}/art/shapes/roads/{mat}.dae")) + "\n")
+    add("props/by_hand", "mp_sidewalk", [(20, -1, 10.5), (30, -1, 10.5), (30, 1, 10.5), (20, -1, 10.5), (30, 1, 10.5), (20, 1, 10.5)])
+    add("walls", "mp_wall_stone", [(0, 30, 10), (40, 30, 10), (40, 30, 11), (0, 30, 10), (40, 30, 11), (0, 30, 11),
+                                   (0, 30, 11), (40, 30, 11), (40, 33, 11), (0, 30, 11), (40, 33, 11), (0, 33, 11)])
+    pl = tl.Place(bng.LevelFiles(str(tmp_path)), f"levels/{LEVEL_NAME}", np.array([[25.0, 15.0, 10.0]]))
+    assert abs(pl.height(25, 0, 10.0) - 10.5) < 1e-6
+    assert max(pl.walls.query((x, 30.0))[0] for x in np.linspace(1, 39, 77)) < 0.15
+    assert pl.in_wall(20, 31.5, 10.0) and not pl.in_wall(20, 28.0, 10.0)

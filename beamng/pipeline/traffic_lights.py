@@ -779,6 +779,9 @@ def bind(g, ap):
     return False
 
 
+PAVED = ("sidewalk", "walk", "pav", "asphalt", "kerb", "island")      # in the name of a material: one may stand on it
+
+
 class Place:
     """The ground round the signals: carriageways, other paving, terrain, buildings, paint."""
 
@@ -790,7 +793,7 @@ class Place:
         def tris(group, reach):
             out = {}
             for sn, pos in road_lips._shapes(zi, lv, group):
-                far = 640.0 if "/roads/" in sn or sn.rsplit("/", 1)[0].endswith("buildings") else 200.0
+                far = 640.0 if "/roads/" in sn or sn.rsplit("/", 1)[0].endswith("buildings") or group in ("props", "walls") else 200.0
                 if tree.query(pos[:2])[0] > far or PAINT in sn:      # not the lines of an earlier run
                     continue
                 d = road_lips._load(zi, sn)
@@ -811,16 +814,25 @@ class Place:
         raised = [tris(g, 70.0) for g in ("roads/sidewalks", "roads/islands", "roads/roundabouts")]
         other = {m: t for m, t in S.items() if "wall" not in m and m not in CARRIAGE_MATS and m != "mp_far_asphalt"}
         self.layers = [self.carr] + [TriSurface(np.concatenate([up_faces(t) for t in g.values()] + [np.zeros((0, 3, 3))])) for g in [other] + raised]
+        # the places made by hand bring pavements of their own (props/rampe_lugano)
+        hand = [(m, up_faces(t)) for g in ("props", "tunnels") for m, t in tris(g, 40.0).items() if m.startswith("mp_")]
+        walk = [any(w in m for w in PAVED) for m, _ in hand]
+        self.layers.append(TriSurface(np.concatenate([t for (_, t), w in zip(hand, walk) if w] + [np.zeros((0, 3, 3))])))
         P = tris("roads/markings", 40.0)
         self.paint = TriSurface(np.concatenate([P[m] for m in P if m == WHITE] + [np.zeros((0, 3, 3))]))
+        self.tops = TriSurface(np.concatenate([up_faces(t) for t in tris("walls", 40.0).values()] +
+                                              [t for (_, t), w in zip(hand, walk) if not w] + [np.zeros((0, 3, 3))]))
         W = [np.zeros((0, 2))]
         for grp in ("buildings", "walls", "landmarks", "railway"):
             for t in tris(grp, 40.0).values():
                 n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
                 v = t[np.abs(n[:, 2]) < 0.3 * np.linalg.norm(n, axis=1) + 1e-9]
                 for a, b in ((0, 1), (1, 2), (2, 0)):
-                    for f in np.linspace(0, 1, 12):
-                        W.append(v[:, a, :2] + (v[:, b, :2] - v[:, a, :2]) * f)
+                    e = v[:, b, :2] - v[:, a, :2]
+                    n = np.maximum(12, np.ceil(np.hypot(*e.T) / 0.25).astype(int) + 1)      # a long edge: every 25 cm
+                    i = np.repeat(np.arange(len(v)), n)
+                    f = (np.arange(len(i)) - np.repeat(np.cumsum(n) - n, n)) / (n[i] - 1)
+                    W.append(v[i, a, :2] + e[i] * f[:, None])
         W = np.unique(np.round(np.concatenate(W), 1), axis=0)
         self.walls = cKDTree(W) if len(W) else None
 
@@ -829,6 +841,11 @@ class Place:
         t = float(self.terrain.at(np.array([x]), np.array([y]))[0])
         h = [float(s.height([x], [y], "near", np.array([z + reach]))[0]) for s in self.layers] + [t]      # (from above: the top one)
         return max([v for v in h if np.isfinite(v) and abs(v - z) < reach], default=t)
+
+    def in_wall(self, x, y, h):
+        """Inside a thick wall or a platform made by hand, far from its faces: its top is over the foot."""
+        t = self.tops.height([x], [y], "near", np.array([h + 1.0]))[0]
+        return bool(np.isfinite(t) and 0.05 < t - h < 6.0)
 
     def on_carriageway(self, x, y, z, r=0.5):
         a = np.arange(8) * np.pi / 4
@@ -860,7 +877,7 @@ def head_at(g, pl, ap, ahead, tight=False, far=False):
                    for dd, e, _ in g.nearest(*q, 12.0)):
                 continue
             h = pl.height(*q, z)
-            if abs(h - z) > 1.2:
+            if abs(h - z) > 1.2 or pl.in_wall(*q, h):
                 continue
             return np.r_[q, h], float(off)
     return None
