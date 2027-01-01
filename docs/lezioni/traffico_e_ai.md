@@ -83,6 +83,10 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - `rows = files.get(name) or read_items(...)`: a list emptied on purpose is falsy, the old rows came back from the disk
   (found by the test, not by eye). Ask `name in files`.
 - Triangles of a mesh kept by the distance of their MIDDLE lose the long ones beside the point: use the corners too.
+- The foot of a pole is the highest of all layers under it (`Place.height`: asphalt, other surfaces, pavements, islands, roundabouts, terrain as the game
+  draws it). Asphalt and ground go on under an island: "nearest to the height of the stop point" took the buried one, and islands were not read at all, so
+  heads were 0.16 to 0.21 m too low. Checked over ti_0_0 and ti_1_0 (2027-01-01): 19 of 208 heads more than 5 cm off before, 0 of 229 after.
+  The two that stand on a lane in ti_1_0 are the lights of the bus terminal (`pensilina_lights`), placed by hand.
 
 ## Traffic as BeamNG.Earth does it (2026-12-30; first nightly the same day)
 

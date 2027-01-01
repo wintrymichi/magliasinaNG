@@ -64,6 +64,7 @@ def level(tmp_path, old_lights=False):
     os.makedirs(lv / "art" / "shapes" / "roads")
     os.makedirs(lv / "art" / "shapes" / "buildings")
     bng.write_ter(str(lv / "theTerrain.ter"), np.full((n, n), 10.0), 0.0, 100.0, np.zeros((n, n), np.uint8), ["grass"])
+    (lv / "theTerrain.terrain.json").write_text(json.dumps({"materials": ["grass"]}))
     rows("level_objects/terrain", [{"class": "TerrainBlock", "position": [-512, -512, 0], "maxHeight": 100, "squareSize": sq}])
 
     def quad(mb, mat, a, b, c, d):
@@ -385,3 +386,19 @@ def test_on_a_finished_zone(tmp_path, monkeypatch):
     monkeypatch.setattr(tl, "osm_of_ticino", lambda: (WAYS, NODES[:2]))
     sb.traffic_lights(str(tmp_path))
     assert (lv / "signals.json").read_text() == first[1]
+
+
+def test_a_pole_stands_on_the_island_not_under_it(tmp_path):
+    """The asphalt and the ground go on under an island: the foot is on the topmost of them."""
+    lv = level(tmp_path)
+    mb = bng.MeshBuilder()
+    V = np.array([(20, -1, 10.17), (30, -1, 10.17), (30, 1, 10.17), (20, -1, 10.17), (30, 1, 10.17), (20, 1, 10.17)], float)
+    mb.add("mp_island_top", V, uvs=V[:, :2], normals=np.repeat([[0, 0, 1.0]], 6, 0))
+    mb.write_dae(str(lv / "art" / "shapes" / "roads" / "island.dae"), name="island", origin=(0, 0, 0))
+    f = lv / "main" / "MissionGroup" / "roads" / "islands" / "items.level.json"
+    f.parent.mkdir(parents=True)
+    f.write_text(json.dumps(bng.tsstatic(f"/levels/{LEVEL_NAME}/art/shapes/roads/island.dae")) + "\n")
+    pl = tl.Place(bng.LevelFiles(str(tmp_path)), f"levels/{LEVEL_NAME}", np.array([[25.0, 0.0, 10.0]]))
+    for z in (9.0, 10.0, 11.3):                            # the height of the stop point, some metres away
+        assert abs(pl.height(25, 0, z) - 10.17) < 1e-6 and abs(pl.height(15, 0, z) - 10.02) < 1e-6
+    assert abs(pl.height(25, 60, 10.0) - 10.0) < 0.01

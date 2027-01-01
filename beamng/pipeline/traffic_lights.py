@@ -35,7 +35,7 @@ from scipy.spatial import cKDTree
 import bng
 import osm
 from config import LEVEL_NAME, lv95_to_local
-from level_shapes import plain
+from level_shapes import Terrain, plain
 from markings_net import CARRIAGE_MATS, TILE, read_items, up_faces
 from road_mesh import TriSurface
 
@@ -785,7 +785,7 @@ class Place:
     def __init__(self, zi, lv, pts):
         import road_lips
         tree = cKDTree(np.asarray(pts)[:, :2])
-        self.ground = road_lips.Ground(zi, lv)
+        self.terrain = Terrain(zi, lv)                    # on the triangles the game draws
 
         def tris(group, reach):
             out = {}
@@ -807,9 +807,10 @@ class Place:
         S = tris("roads/surfaces", 70.0)
         car = [up_faces(t) for m, t in S.items() if m in CARRIAGE_MATS or m == "mp_far_asphalt"]
         self.carr = TriSurface(np.concatenate(car + [np.zeros((0, 3, 3))]))
-        side = tris("roads/sidewalks", 70.0)
-        self.all = TriSurface(np.concatenate([up_faces(t) for m, t in S.items() if "wall" not in m] +
-                                             [up_faces(t) for t in side.values()] + [np.zeros((0, 3, 3))]))
+        # what a foot stands on: the asphalt goes on under the islands and pavements that lie on it, so each layer by itself
+        raised = [tris(g, 70.0) for g in ("roads/sidewalks", "roads/islands", "roads/roundabouts")]
+        other = {m: t for m, t in S.items() if "wall" not in m and m not in CARRIAGE_MATS and m != "mp_far_asphalt"}
+        self.layers = [self.carr] + [TriSurface(np.concatenate([up_faces(t) for t in g.values()] + [np.zeros((0, 3, 3))])) for g in [other] + raised]
         P = tris("roads/markings", 40.0)
         self.paint = TriSurface(np.concatenate([P[m] for m in P if m == WHITE] + [np.zeros((0, 3, 3))]))
         W = [np.zeros((0, 2))]
@@ -823,10 +824,11 @@ class Place:
         W = np.unique(np.round(np.concatenate(W), 1), axis=0)
         self.walls = cKDTree(W) if len(W) else None
 
-    def height(self, x, y, z, reach=1.0):
-        """The surface a pole stands on near the height z, else the terrain."""
-        h = self.all.height([x], [y], "near", np.array([z]))[0]
-        return float(h) if np.isfinite(h) and abs(h - z) < reach else float(self.ground.terrain(np.array([x]), np.array([y]))[0])
+    def height(self, x, y, z, reach=2.0):
+        """The highest surface near the height z: what a pole stands on."""
+        t = float(self.terrain.at(np.array([x]), np.array([y]))[0])
+        h = [float(s.height([x], [y], "near", np.array([z + reach]))[0]) for s in self.layers] + [t]      # (from above: the top one)
+        return max([v for v in h if np.isfinite(v) and abs(v - z) < reach], default=t)
 
     def on_carriageway(self, x, y, z, r=0.5):
         a = np.arange(8) * np.pi / 4
