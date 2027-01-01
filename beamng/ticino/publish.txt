@@ -7,5 +7,7 @@ zips=ticino-next
 # installer_ticino.zip (its release.txt is rewritten to the tag above), helper_ticino.zip, server_ticino.zip if there
 tools=ticino-all-cdae
 # copy (default): the level's zips too; keep: only the tools; notes: only the text
-level=copy
-stamp=2027-01-01 14:28 version 6: the nightly of 1.1.2027 12:46Z (tag ticino-next) byte for byte
+level=keep
+# no: without the multiplayer (online_ticino.zip and its start file), until it is tested in the game
+online=no
+stamp=2027-01-01 14:28 version 6: the nightly of 1.1.2027 12:46Z (tag ticino-next) byte for byte; without the multiplayer

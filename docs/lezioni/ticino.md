@@ -4140,3 +4140,10 @@ What went wrong on the way:
   itself; a later stamp replaces the pending one, so its list must name every zone still to do. `list.txt` went back to all 87 lines afterwards.
 - "ticino all" read the zones only when all 87 were on the draft: a zone that failed would silently have been the one of the round before.
 - Lugano with the whole line: 1 h 50 min. Slices 25 min, base 45 min.
+
+## The multiplayer stays out of the public version until it is tested (2027-01-01)
+
+- michi, on the summary of version 6: "beamMP non è ancora stato testato lascialo fuori". The notes of a nightly had been copied into the public notes, untested things included.
+  Before a nightly becomes the public version: ask for every new part that has never run in the game whether it goes along, and name it in the question.
+- `online=no` in publish.txt leaves out `online_ticino.zip` and "Start Ticino Online.bat", and takes the zip off the release. The Lua part (`ticino_mp`) is in the base
+  zip, which is the nightly's byte for byte; it does nothing unless a BeamMP session runs (`mp.active()`).

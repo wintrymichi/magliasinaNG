@@ -26,11 +26,8 @@ whole**: expect missing pieces and bugs. The Malcantone map (MagliasinaNG releas
 - **AI traffic is back.** Choose traffic when you start the level, or later from the radial menu. The cars know the roads round you, and the map follows as you drive. A car that is stuck
   or lost is put back on the road elsewhere.
   With the automatic number there are now 12 to 20 cars instead of the game's 7 to 10 (more processor cores, more cars); below 40 fps they go one at a time.
-- **Multiplayer over BeamMP**, for those who run a server: the others' cars stay on the road where your game has no ground yet, their dents show, the map on M shows the players, and
-  time trials work in a session. The Ticino needs a BeamMP server of its own; players start the game with `Start Ticino Online.bat`.
-  How to: [the guide](https://github.com/wintrymichi/magliasinaNG/blob/ticino/beamng/ticino/beammp/README.md). Without BeamMP nothing changes for you.
 
-Traffic and multiplayer follow [BeamNG.Earth](https://github.com/TecnaGamer/BeamNG.Earth) by TecnaGamer (MIT licence).
+The traffic follows [BeamNG.Earth](https://github.com/TecnaGamer/BeamNG.Earth) by TecnaGamer (MIT licence).
 
 ## New in version 5
 
@@ -61,7 +58,7 @@ Thanks to supervince07 for the pictures of the three places in Lugano.
 - Side roads: steps of 0.3 to 1 m at a few places (San Bernardino village, Mergoscia, two side roads of Lugano, a half lane at Chiasso).
 - Some smaller tunnels and underpasses have a wall or a pillar that stands a little into the carriageway: slow down there.
 - A little grass grows through the road at the north end of the San Bernardino tunnel, and a green band shows over some tunnel mouths.
-- The multiplayer has not run in the game yet, only in tests outside it. To switch the traffic off for good: `"traffic": false` in
+- To switch the traffic off for good: `"traffic": false` in
   `settings/ticino.json` in the game's user folder.
 - Short stutters are left while driving (30-60 ms) when new objects and their collision load.
 - Four thin posts stand across the driveway of the Ospedale Civico in Lugano.
