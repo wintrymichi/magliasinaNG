@@ -200,6 +200,7 @@ Every file of the repository and what it is; the folders of screenshots and rend
 │   │   ├── osm_area.json.gz                  # Pinned OpenStreetMap extract of the area (v2.1)
 │   │   ├── osm_communes.json.gz              # Pinned OSM municipality boundaries of the area (v2.1)
 │   │   ├── osm_pois.json.gz                  # Pinned OSM shops, bars and offices for shop fronts (v2.2)
+│   │   ├── osm_semafori.json.gz              # Traffic signals of Ticino and the roads round them, OSM (ODbL)
 │   │   ├── ponti.json                        # Bridge list with the manual deck corrections (v2.0)
 │   │   ├── strade_extra_v22.json             # Roads to Arosio, Caslano and the Torrazza in LV95 (v2.2)
 │   │   ├── terrain_colors.json               # Measured base colours of the terrain materials

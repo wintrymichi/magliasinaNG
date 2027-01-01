@@ -119,6 +119,7 @@ def check(lv, carriage=None, max_line=20.0):
     ctrl, seq = {c["id"]: c for c in sig["controllers"]}, {q["id"]: q for q in sig["sequences"]}
     phase = {c: n for q in seq.values() for n, p in enumerate(q["phases"]) for c in p["controllerIds"]}
     g = tl.Graph([o for o in rows_of(lv, "main/MissionGroup/AIRoads") if o.get("nodes")])
+    through = tl.Graph([{**o, "gatedRoad": False, "drivability": 1.0} for o in rows_of(lv, "main/MissionGroup/AIRoads") if o.get("nodes")])   # a gated stub too
     lamps = {i["name"]: i for i in sig["instances"] if i["sequenceId"]}
     heads = collections.defaultdict(list)
     for o in rows_of(lv):
@@ -135,7 +136,7 @@ def check(lv, carriage=None, max_line=20.0):
         e, dist = g.closest(np.array(i["pos"]))
         n1, n2 = g.bound(i["pos"], d)
         assert dist < 6.0 and float(g.dir(n1, n2) @ d) > 0.9 and g.way(e, n1), f"{name} hangs on another road"
-        back = tl.Path(g, *tl.walk(g, e, n1, n2, 40.0, forward=False)[:2])   # the 12 m a driver comes from
+        back = tl.Path(g, *tl.walk(through, e, n1, n2, 40.0, forward=False)[:2])   # the 12 m a driver comes from
         t = float(np.clip((np.array(i["pos"][:2]) - g.P[n1, :2]) @ g.dir(n1, n2), 0, 1e9))
         s = float(back.s[-2] + t)
         come = tl.unit(back.at(s)[0][:2] - back.at(max(s - 12.0, 0))[0][:2]) if s > 3 else d
@@ -279,6 +280,27 @@ def test_split_round_an_island_is_no_junction():
     assert not g.is_junction(v)
 
 
+def test_junction_in_short_pieces():
+    """Cappella Agnuzzo: two islands split the main road 3 and 5 m from the junction, one node of OpenStreetMap stands on it.
+    Every arm used to be too short for a light, so the junction had none."""
+    one = dict(oneWay=True, drivability=1.0)
+    roads = [road("w", [(-120, 0), (-45, 0)], w=11, drivability=1.0), road("w0", [(-3, 0), (0, 0)], w=10, drivability=1.0),
+             road("w_in", [(-45, 0), (-43, -3), (-8, -4), (-3, 0)], **one), road("w_out", [(-3, 0), (-5, 5), (-38, 6), (-45, 0)], **one),
+             road("e", [(50, 0), (120, 0)], w=11, drivability=1.0), road("e0", [(0, 0), (5, 0)], w=10, drivability=1.0),
+             road("e_in", [(50, 0), (45, 4), (9, 5), (5, 0)], **one), road("e_out", [(5, 0), (8, -5), (45, -4), (50, 0)], **one),
+             road("side", [(0, 0), (1, 7), (6, 30), (8, 120)], w=6.5, gatedRoad=True)]
+    ways = [way(1, [1, 2, 3], [(-120, 0), (0, 0), (120, 0)], highway="secondary"),
+            way(2, [2, 4, 5], [(0, 0), (0, 7), (-3, 120)], highway="tertiary")]
+    rep = {}
+    _, js = tl.plan(roads, ways, [node(2, 0, 0, **SIG)], rep)
+    assert [len(j["approaches"]) for j in js] == [3] and rep["approach_too_short"] == 0
+    assert len(js[0]["phases"]) == 2
+    # the stop bar of the aerial photo says where the cars stop
+    _, js = tl.plan(roads, ways, [node(2, 0, 0, **SIG)], rep, [(np.array([20.0, 5.0]), np.array([0.0, 1.0]))])
+    assert rep["bars_of_the_photo"] == 1
+    assert min(abs(ap["pos"][0] - 20.8) for ap in js[0]["approaches"]) < 1.1
+
+
 @pytest.mark.skipif(not os.environ.get("TRAFFIC_LIGHTS_LEVEL"), reason="needs TRAFFIC_LIGHTS_LEVEL")
 def test_level():
     print(check(os.environ["TRAFFIC_LIGHTS_LEVEL"]))
@@ -320,3 +342,46 @@ def test_the_game_runs_them(lit):
         assert all(len(v) == 1 for v in go.values())
     assert list(S.errors.values()) == []
     assert all(v == {"R--", "RY-", "--G", "-Y-"} for v in seen.values()) and len(seen) == 9
+
+
+def test_signals_of_ticino_kept_in_dati():
+    """What a swap on a finished zone reads: every signal with its roads, and the roads round the lights added by hand."""
+    ways, nodes = tl.osm_of_ticino()
+    got, skipped = tl.osm_signals(ways, nodes)
+    assert len(nodes) > 500 and len(got) > 400 and skipped.get("no road", 0) < 10
+    import shapely
+    tree = shapely.STRtree([w["line"] for w in ways])
+    for q in tl.added_signals([], (-1e9, -1e9), (1e9, 1e9), {}):
+        assert len(tree.query(shapely.Point(q["x"], q["y"]), predicate="dwithin", distance=60.0)), q["id"]
+
+
+def test_a_drivers_way_after_a_turn():
+    """The head looks along the arm, not back into the road the drivers turned out of."""
+    roads = [road("across", [(-60, 0), (0, 0), (60, 0)]), road("arm", [(0, 0), (0, 5), (0, 30)])]
+    g = tl.Graph(roads)
+    a, b, c = (int(np.argmin(np.hypot(*(g.P[:, :2] - q).T))) for q in ((0, 0), (0, 5), (-60, 0)))
+    e = next(k for k, (p, q) in enumerate(g.E) if {int(p), int(q)} == {a, b})
+    first = next(k for k, (p, q) in enumerate(g.E) if {int(p), int(q)} == {a, c})
+    ap = {"path": tl.Path(g, [c, a, b], [first, e]), "s": 64.0}
+    assert tl.bind(g, ap) and ap["look"][1] > 0.99
+
+
+def test_on_a_finished_zone(tmp_path, monkeypatch):
+    """swap_buildings runs the step: twice is once, and a light outside the data kept in dati keeps the zone as it is."""
+    import finish_guard
+    import pensilina
+    import swap_buildings as sb
+    lv = level(tmp_path)
+    monkeypatch.setattr(sb, "ZONE", "ti_x")
+    monkeypatch.setattr(tl, "osm_of_ticino", lambda: (WAYS, NODES))
+    monkeypatch.setattr(pensilina, "lights_step", lambda root: 0)
+    sb.traffic_lights(str(tmp_path))
+    first = rows_of(lv), (lv / "signals.json").read_text()
+    assert check(lv)["lamps"] == 9 and "traffic_lights" in json.dumps(finish_guard.load(str(lv)))
+    sb.traffic_lights(str(tmp_path))
+    now = rows_of(lv), (lv / "signals.json").read_text()
+    bare = lambda rows: sorted(json.dumps({k: v for k, v in o.items() if k != "persistentId" or "signalInstance" in o}, sort_keys=True) for o in rows)
+    assert now[1] == first[1] and bare(now[0]) == bare(first[0])
+    monkeypatch.setattr(tl, "osm_of_ticino", lambda: (WAYS, NODES[:2]))
+    sb.traffic_lights(str(tmp_path))
+    assert (lv / "signals.json").read_text() == first[1]
