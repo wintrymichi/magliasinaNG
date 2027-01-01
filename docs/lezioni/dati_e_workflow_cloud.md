@@ -48,6 +48,11 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - PR #226 brought `props.py` of `ticino` to `main` without `dati/vanilla_shape_materials.json`, which only `ticino` had: the tests passed, the
   full build stopped after an hour. When code moves between the branches its data files move too: `tests/test_data_files.py` checks it.
 
+- The same port left out the lines of `lamps.py` with which a level without `props/street_lights` gets that group: the step computed the lamps
+  and wrote none, and `photo_details`, 54 steps later, stopped. After a port compare the lines added on one branch with the file on the other.
+- A long build that stops at the first fault shows one fault a night. `build_in_parts.py scout` goes on after a step that fails and
+  lists them all ("... scout]" in the commit message of the trial build), beside the real build.
+
 ## Getting results in and out
 
 - Actions artifacts and run log zips are blocked by the proxy; `get_job_logs` with return_content works, and a

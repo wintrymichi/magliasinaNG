@@ -8,6 +8,7 @@ on:
       part: {type: string, required: true}
       from_run: {type: string, default: ""}         # the run and the artifact a build that failed goes on from
       from_artifact: {type: string, default: ""}
+      scout: {type: string, default: ""}            # "scout": go on after a step that fails, package nothing
     outputs:
       left:
         value: ${{ jobs.part.outputs.left }}
@@ -38,6 +39,7 @@ jobs:
       PART: ${{ inputs.part }}
       STAGES: ${{ inputs.part == '1' && inputs.from_run == '' }}
       ZT: malcantone-main-test
+      SCOUT: ${{ inputs.scout }}
     steps:
       - name: Swap
         run: |
@@ -141,7 +143,10 @@ jobs:
           MAGLIASO_CDAE: "1"
         run: |
           L="$MAGLIASO_ROOT/logs/3_finish_$PART.log"
-          python beamng/verifica/build_in_parts.py rest 150 2>&1 | tee "$L"
+          if [ "$SCOUT" = scout ] && [ "$PART" = 1 ]; then       # main-test-2 of the run of 31 December has no lamps
+            (cd beamng/pipeline && python build_level.py --finish lamps --force) 2>&1 | tee "$MAGLIASO_ROOT/logs/lamps.log"
+          fi
+          python beamng/verifica/build_in_parts.py "${SCOUT:-rest}" 150 2>&1 | tee "$L"
           if tail -n 1 "$L" | grep -q '^steps left: 0'; then
             echo "left=no" >> "$GITHUB_OUTPUT"
           else
@@ -167,7 +172,7 @@ jobs:
           overwrite: true
 
       - name: Check and package
-        if: steps.steps.outputs.left == 'no'
+        if: steps.steps.outputs.left == 'no' && inputs.scout == ''
         working-directory: beamng/pipeline
         env:
           MAGLIASO_CDAE: "1"
@@ -205,5 +210,5 @@ jobs:
         if: always()
         run: |
           free -g; df -h . || true
-          (cd "$MAGLIASO_ROOT" && zip -qr "$RUNNER_TEMP/main_test_logs_$PART.zip" logs work/reports) || true
-          gh release upload "$ZT" "$RUNNER_TEMP/main_test_logs_$PART.zip" --clobber || true
+          (cd "$MAGLIASO_ROOT" && zip -qr "$RUNNER_TEMP/main_test_logs_$SCOUT$PART.zip" logs work/reports) || true
+          gh release upload "$ZT" "$RUNNER_TEMP/main_test_logs_$SCOUT$PART.zip" --clobber || true

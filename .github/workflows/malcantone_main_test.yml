@@ -1,7 +1,7 @@
 # Trial build of the whole Malcantone level with the code of main and the open data of the Cantonale (PR #226), which main
 # has never built. The zips and the logs go to the DRAFT release malcantone-main-test. Nothing is published.
 # It runs when beamng/verifica/main_test_stamp.txt changes on the branch below. "[main test <run id> <artifact>]" in the
-# commit message: only the finishing steps, from that artifact (main-test-stages, main-test-2 ...; kept 2 days).
+# commit message: only the finishing steps ("... scout]": going on after failures, no package), from that artifact (main-test-stages, main-test-2 ...; kept 2 days).
 name: malcantone main test
 
 on:
@@ -10,7 +10,7 @@ on:
     paths: [beamng/verifica/main_test_stamp.txt]
 
 concurrency:
-  group: malcantone-main-test
+  group: malcantone-main-test${{ contains(github.event.head_commit.message, ' scout]') && '-scout' || '' }}
   cancel-in-progress: false
 
 permissions:
@@ -23,6 +23,7 @@ jobs:
     outputs:
       run: ${{ steps.z.outputs.run }}
       artifact: ${{ steps.z.outputs.artifact }}
+      scout: ${{ steps.z.outputs.scout }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -31,9 +32,10 @@ jobs:
         env:
           MSG: ${{ github.event.head_commit.message }}
         run: |
-          F=$(printf '%s' "$MSG" | grep -oE '\[main test [0-9]+ main-test-[a-z0-9]+\]' | tr -d '[]' | head -1 || true)
+          F=$(printf '%s' "$MSG" | grep -oE '\[main test [0-9]+ main-test-[a-z0-9]+( scout)?\]' | tr -d '[]' | head -1 || true)
           echo "run=$(echo "$F" | cut -d' ' -f3)" >> "$GITHUB_OUTPUT"
           echo "artifact=$(echo "$F" | cut -d' ' -f4)" >> "$GITHUB_OUTPUT"
+          echo "scout=$(echo "$F" | cut -d' ' -f5)" >> "$GITHUB_OUTPUT"
           T=malcantone-main-test
           if [ -z "$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$T\") | .id")" ]; then
             gh release create "$T" --draft --target "$GITHUB_SHA" --title "Malcantone, trial build of main (draft, not a release)" \
@@ -42,24 +44,24 @@ jobs:
   part1:
     needs: setup
     uses: ./.github/workflows/malcantone_main_part.yml
-    with: {part: "1", from_run: "${{ needs.setup.outputs.run }}", from_artifact: "${{ needs.setup.outputs.artifact }}"}
+    with: {part: "1", from_run: "${{ needs.setup.outputs.run }}", from_artifact: "${{ needs.setup.outputs.artifact }}", scout: "${{ needs.setup.outputs.scout }}"}
   part2:
-    needs: part1
+    needs: [setup, part1]
     if: needs.part1.outputs.left == 'yes'
     uses: ./.github/workflows/malcantone_main_part.yml
-    with: {part: "2"}
+    with: {part: "2", scout: "${{ needs.setup.outputs.scout }}"}
   part3:
-    needs: part2
+    needs: [setup, part2]
     if: needs.part2.outputs.left == 'yes'
     uses: ./.github/workflows/malcantone_main_part.yml
-    with: {part: "3"}
+    with: {part: "3", scout: "${{ needs.setup.outputs.scout }}"}
   part4:
-    needs: part3
+    needs: [setup, part3]
     if: needs.part3.outputs.left == 'yes'
     uses: ./.github/workflows/malcantone_main_part.yml
-    with: {part: "4"}
+    with: {part: "4", scout: "${{ needs.setup.outputs.scout }}"}
   part5:
-    needs: part4
+    needs: [setup, part4]
     if: needs.part4.outputs.left == 'yes'
     uses: ./.github/workflows/malcantone_main_part.yml
-    with: {part: "5"}
+    with: {part: "5", scout: "${{ needs.setup.outputs.scout }}"}
