@@ -82,6 +82,13 @@ func set_on(v: bool) -> void:
 				h.queue_free()
 
 
+## The colour of lamp i (its first number). The map's sodium (1, 0.615, 0.344) came out salmon here, real sodium light is amber.
+static func tint(a: PackedFloat32Array, i: int) -> Color:
+	if a[i + 3] > 0.95 and absf(a[i + 4] - 0.615) < 0.02 and a[i + 5] < 0.40:
+		return Color(1.0, 0.70, 0.27)
+	return Color(a[i + 3], a[i + 4], a[i + 5])
+
+
 func _headlights() -> void:
 	if _heads.is_empty() and on:
 		for x in [-0.62, 0.62]:
@@ -126,7 +133,7 @@ func _process(dt: float) -> void:
 			continue
 		for i in range(0, a.size(), 7):
 			var p := n.position + Vector3(a[i], a[i + 1], a[i + 2])
-			(signs if a[i + 6] < SIGN_RANGE else near).append([p.distance_squared_to(world.focus), p, Color(a[i + 3], a[i + 4], a[i + 5]), a[i + 6]])
+			(signs if a[i + 6] < SIGN_RANGE else near).append([p.distance_squared_to(world.focus), p, tint(a, i), a[i + 6]])
 	near.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	signs.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	for i in _signs.size():
@@ -157,7 +164,7 @@ func _halos(a: PackedFloat32Array) -> MultiMeshInstance3D:
 	for i in m.instance_count:
 		var j := i * 7
 		m.set_instance_transform(i, Transform3D(Basis(), Vector3(a[j], a[j + 1], a[j + 2])))
-		m.set_instance_color(i, Color(a[j + 3], a[j + 4], a[j + 5]))
+		m.set_instance_color(i, tint(a, j))
 	var mi := MultiMeshInstance3D.new()
 	mi.name = "Halos"
 	mi.multimesh = m

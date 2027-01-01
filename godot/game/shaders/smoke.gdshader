@@ -49,17 +49,19 @@ void fragment() {
 		float z0 = half_way - go * fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 		float left = 1.0, lit = 0.0, sum = 0.0;
 		vec3 from = vec3(seed * 7.3, seed * 3.1 - age * 0.10, seed * 5.7);
-		float thick = 6.0 * clamp(COLOR.a * 2.2, 0.0, 1.0);
+		float thick = 4.5 * clamp(COLOR.a * 2.2, 0.0, 1.0);
+		// one look at the fine noise for the whole ray: with many puffs over each other, looks are what smoke costs
+		float fine = textureLod(billows, vec3(mat2(turn, vec2(-turn.y, turn.x)) * c, 0.0) * 0.73 + from.zxy, 0.0).r;
 		for (int i = 0; i < steps; i++) {
 			vec3 q = vec3(c, z0 - go * float(i));
 			vec3 s = vec3(mat2(turn, vec2(-turn.y, turn.x)) * q.xy, q.z) * 0.27 + from;
-			float f = textureLod(billows, s, 0.0).r * 0.62 + textureLod(billows, s * 2.7 + 0.3, 0.0).r * 0.38;
+			float f = textureLod(billows, s, 0.0).r * 0.66 + fine * 0.34;
 			// the older, the more holes
 			float d = clamp(((1.0 - length(q)) * 1.5 + (f - 0.5) * 3.4 - 0.30 * age - 0.18) * 1.3, 0.0, 1.0) * smoothstep(1.0, 0.55, length(q));
 			if (d > 0.01) {
 				float part = left * (1.0 - exp(-d * thick * go));
-				// how much smoke lies over this place
-				float above = clamp((1.0 - length(q + up * 0.45)) * 1.25 + (textureLod(billows, s + up * 0.12, 0.0).r - 0.5) * 2.0, 0.0, 1.0);
+				// how much smoke lies over this place: thick smoke is dark inside
+				float above = clamp((1.0 - length(q + up * 0.45)) * 1.25 + (f - 0.5) * 2.4, 0.0, 1.0);
 				lit += part * mix(1.0, exp(-2.2 * above), 0.75);
 				outward += part * (q + (f - 0.5) * vec3(0.9, 0.7, 0.5));
 				sum += part;
@@ -79,7 +81,8 @@ void fragment() {
 	float z = textureLod(depth_tex, SCREEN_UV, 0.0).r;
 	vec4 p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
 	if (z > 0.0) a *= clamp((VERTEX.z - p.z / p.w) / 0.5, 0.0, 1.0);
-	a *= smoothstep(0.6, 2.2, -VERTEX.z);
+	// a puff before the eye hides the road and costs the whole picture
+	a *= steps > 0 ? smoothstep(1.5, 6.5, -VERTEX.z) : smoothstep(0.6, 2.2, -VERTEX.z);
 	ALBEDO = COLOR.rgb * (steps > 0 ? 0.35 + 0.75 * n : 0.82 + 0.36 * n);
 	ROUGHNESS = 1.0;
 	// round, and half of its light comes from above

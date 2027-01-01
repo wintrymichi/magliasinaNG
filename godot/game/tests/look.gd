@@ -145,7 +145,9 @@ func _more_lamps(g: Game, lamps: Array) -> void:
 				continue
 			var turn := deg_to_rad(l[3])
 			var head := at + Vector3(cos(turn) * 1.44, 10.15, -sin(turn) * 1.44)
-			a.append_array([head.x, head.y, head.z, 1.0, 0.87, 0.70, 40.0])
+			# Madonna del Piano has sodium lamps (beamng/dati/lamp_places.json); the step writes the colours, this is only its picture.
+			var c := Color(1.0, 0.615, 0.344) if l[0] < -2000.0 else Color(1.0, 0.87, 0.70)
+			a.append_array([head.x, head.y, head.z, c.r, c.g, c.b, 40.0])
 			var mi := MeshInstance3D.new()
 			mi.mesh = mast
 			mi.position = at + Vector3.UP * 5.2

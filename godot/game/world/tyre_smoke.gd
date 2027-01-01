@@ -11,9 +11,9 @@ const LOOSE := {
 const SLIDES := 3.0                      ## m/s of the rubber over the road from which it smokes
 const LIFE := 3.0
 const HANGS := 2.0                       ## so many times longer volumetric smoke hangs in the air
-const STEPS := 6                         ## places a ray looks at inside a puff
+const STEPS := 5                         ## places a ray looks at inside a puff
 const STANDING := 0.3                    ## how thick the smoke is when the car stands: all puffs are at one place then
-const AMOUNT := [0, 50, 130, 260]             ## puffs a wheel, by Graphics' smoke
+const AMOUNT := [0, 50, 130, 100]             ## puffs a wheel, by Graphics' smoke
 
 var car: Car
 var amounts := PackedFloat32Array([0, 0, 0, 0])      ## 0-1, what each wheel gives now
@@ -146,10 +146,10 @@ func _process(dt: float) -> void:
 		m.set_shader_parameter("kind", how)
 		colour.a *= 0.45 + 0.55 * a
 		if kind == "smoke":
-			colour.a *= lerpf(STANDING if _hangs() == 1.0 else 0.8, 1.0, smoothstep(2.0, 14.0, speed))
+			colour.a *= lerpf(STANDING if _hangs() == 1.0 else 0.55, 1.0, smoothstep(2.0, 14.0, speed))
 		m.set_shader_parameter("colour", colour)
 		_last[i] = at
-		e.amount_ratio = 0.15 + 0.85 * a
+		e.amount_ratio = (0.15 + 0.85 * a) * (1.0 if _hangs() == 1.0 else lerpf(0.5, 1.0, smoothstep(2.0, 10.0, speed)))
 		e.visibility_aabb = AABB(at - Vector3(120, 20, 120), Vector3(240, 60, 240))
 		e.emitting = true
 
