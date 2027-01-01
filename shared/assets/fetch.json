@@ -1,0 +1,69 @@
+{
+ "catalogue": [
+  {
+   "key": "shops_furniture",
+   "polyhaven": {
+    "type": "models",
+    "categories": "furniture"
+   },
+   "top": 60
+  },
+  {
+   "key": "shops_decorative",
+   "polyhaven": {
+    "type": "models",
+    "categories": "decorative"
+   },
+   "top": 60
+  },
+  {
+   "key": "shops_lighting",
+   "polyhaven": {
+    "type": "models",
+    "categories": "lighting"
+   },
+   "top": 60
+  },
+  {
+   "key": "shops_food",
+   "polyhaven": {
+    "type": "models",
+    "categories": "food"
+   },
+   "top": 60
+  },
+  {
+   "key": "shops_props",
+   "polyhaven": {
+    "type": "models",
+    "categories": "props"
+   },
+   "top": 60
+  },
+  {
+   "key": "shops_plants",
+   "polyhaven": {
+    "type": "models",
+    "categories": "plants"
+   },
+   "top": 60
+  },
+  {
+   "key": "shops_electronics",
+   "polyhaven": {
+    "type": "models",
+    "categories": "electronics"
+   },
+   "top": 60
+  },
+  {
+   "key": "shops_containers",
+   "polyhaven": {
+    "type": "models",
+    "categories": "containers"
+   },
+   "top": 60
+  }
+ ],
+ "download": []
+}
