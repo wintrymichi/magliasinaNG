@@ -236,3 +236,20 @@ def test_a_zone_with_forest_types_the_base_does_not_have(tmp_path):
     st = json.loads((out / "levels/ticino/stream.json").read_text())
     assert st == {"forestTypes": types, "cell": 1} and (out / "levels/ticino/art/s.cdae").exists()
     assert set(json.loads((out / "levels/ticino/art/forest/managedItemData.json").read_text())) == {types[0], types[-1]}
+
+
+def test_far_pavements_lose_their_kerbs(tmp_path, monkeypatch):
+    """The kerb stones of a whole town were 1.5 million of its far triangles."""
+    for v in ("ROOT", "BEAMNG_USER", "DATASET"):
+        monkeypatch.setenv("MAGLIASO_" + v, str(tmp_path))
+    import shapes
+    def quad(y, z):
+        return dict(positions=np.array([[0, y, z], [200, y, z], [200, y + 1, z], [0, y + 1, z]], float), normals=np.tile([0.0, 0, 1], (4, 1)), uvs=np.zeros((4, 2)))
+    a, b = quad(0, 0.1), quad(1, 0.1)
+    both = {k: np.concatenate([a[k], b[k]]) for k in a}
+    both.update(tris=np.array([[0, 1, 2], [0, 2, 3], [4, 5, 6], [4, 6, 7]]), tri_materials=np.array([0, 0, 1, 1]), colors=np.full((8, 4), 255, np.uint8))
+    p = tmp_path / "s.cdae"
+    p.write_bytes(shapes.cdae.encode_details([(1000, both), (2, both)], ["mp_kerb_stone__0123abcd", "mp_walk_asphalt"]))
+    lods, _ = shapes.convert(export_zone.read_shape(str(p)), lambda m: (m, True), 1500, 1500.0)
+    assert [len(x["surfaces"]) for x in lods] == [2, 2, 1] and lods[2]["surfaces"][0]["material"] == "mp_walk_asphalt"
+    assert lods[0]["end_m"] < lods[1]["end_m"] == shapes.KERB_M < lods[2]["end_m"]

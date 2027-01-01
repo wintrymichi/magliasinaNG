@@ -760,3 +760,9 @@ worked because their script wrote the new list by hand. `draft_zone.py --base` w
 
 `calm_lines` takes scraps of yards away first; in ti_m2_3 they were all a road shape had, and the next part stopped at a shape without faces. A step
 with several parts has to take the empty result of the part before.
+
+## Far pavements without kerb stones (2027-01-01)
+
+`stone_kerbs` writes two levels, and the plain one still has every stone and face: 2.1 million triangles in Lugano, 1.5 million of them kerbs, drawn up
+to 1,500 m (the old pavements had 0.4 million beyond 1,200 m, but 2 million before). `shapes.convert` adds a third level in the export: from 300 m on
+only the asphalt of the pavements, 0.6 million. The zones stay as they are.
