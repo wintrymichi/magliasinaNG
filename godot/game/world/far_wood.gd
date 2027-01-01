@@ -230,7 +230,8 @@ static func _lone(buf: PackedFloat32Array, pix: PackedFloat32Array, file: String
 			var v := int(which.x)
 			var size := clampf(h / float(TreeLibrary.all[v].height), 0.38, 1.55)
 			var up := clampi(roundi((p.y - _between(pix, k, 0, fx, fy)) * 8.0) + 256, 0, 511)
-			buf.append_array([x, -1.0 - v - size * 0.5, 0.0, 0.0, roundf(n * 16.0) / 16.0 + 512.0 * up, which.y, 0.0, 0.0])
+			buf.append_array([x, -1.0 - v - size * 0.5, 0.0, 0.0, roundf(n * 16.0) / 16.0 + 512.0 * up,
+					which.y + (TreeLibrary.IN_WOOD if hit.get_string(2) == "forest" else 0.0), 0.0, 0.0])
 			out = Vector2(minf(out.x, p.y), maxf(out.y, p.y + h))
 	return out
 

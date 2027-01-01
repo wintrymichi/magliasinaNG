@@ -27,7 +27,8 @@ float wood_hash(vec2 p) {
 bool far_tree(mat4 at, out FarTree t) {
 	vec2 p = vec2(at[0].x, at[0].y);
 	float rank = at[1].x;
-	t.seed = at[1].y;
+	t.seed = at[1].y;                                            // 2 more: of a wood, see tree_tint
+	float chance = fract(t.seed);
 	// A tree outside the woods (FarWood._lone) has -1 - its number - half its size as rank, and eighths of a metre over the squares'
 	// ground, 256 is none, as 512ths of its metres north
 	float up_by = floor(p.y / 512.0);
@@ -44,14 +45,15 @@ bool far_tree(mat4 at, out FarTree t) {
 		int k = int(-rank) - 1;
 		t.kind = every[k];
 		t.size = (-rank - 1.0 - float(k)) * 2.0;
-		t.turn = t.seed * TAU * 13.0;
+		t.turn = chance * TAU * 13.0;
 		t.root.y += (up_by - 256.0) / 8.0;
 		return true;
 	}
 	float high = m.y / max(m.z, 0.01);
 	// trees in a wood per place of the pattern, counted in the packages: 110 a hectare of tall ones, 160 of low ones, the young ones in between included
 	if (m.z < 0.3 || rank > mix(1.0, 0.68, smoothstep(8.0, 22.0, high))) return false;
-	float one = fract(t.seed * 57.31), two = fract(t.seed * 173.7);
+	t.seed += 2.0;
+	float one = fract(chance * 57.31), two = fract(chance * 173.7);
 	high *= one < 0.26 ? 0.55 + 1.2 * one : 0.84 + 0.42 * two;
 	// as TreeLibrary.species_for: neighbours are mostly of one kind
 	float stand = wood_hash(floor(t.root.xz / 70.0) + 400.0);
@@ -62,9 +64,9 @@ bool far_tree(mat4 at, out FarTree t) {
 	else if (pick < smoothstep(1500.0, 1900.0, up)) s = pick < 0.5 ? LARCH : BIRCH;
 	else if (up < 850.0) s = pick < 0.48 ? CHESTNUT : (pick < 0.74 ? OAK : (pick < 0.88 ? ROBINIA : BEECH));
 	else s = pick < 0.72 ? BEECH : (pick < 0.87 ? BIRCH : CHESTNUT);
-	t.kind = kinds[s * 3 + int(fract(t.seed * 911.3) * 2.999)];
+	t.kind = kinds[s * 3 + int(fract(chance * 911.3) * 2.999)];
 	t.size = clamp(high / t.kind.w, 0.38, 1.55);
-	t.turn = t.seed * TAU * 13.0;
+	t.turn = chance * TAU * 13.0;
 	return true;
 }
 

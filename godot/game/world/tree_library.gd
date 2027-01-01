@@ -15,6 +15,9 @@ const LOOKS := {"hazel": ["beech", Color(1.0, 1.0, 0.92)], "bramble": ["beech", 
 		"spruce": ["spruce", Color(0.98, 1.06, 1.06)]}
 ## Layers of the ground inside the woods, by the beginning of their name. Roads and houses never stand on them (they are on the
 ## verges' layers), so undergrowth and more trees can go there without looking for them.
+const IN_WOOD := 2.0                  ## added to the seed of a tree that stands in a wood (shaders/tree.gdshaderinc, tree_tint)
+const FILLED := 0.85                   ## share of a wood's empty places that get a crown from afar (_fill)
+static var filled := Game.option("fill_woods", "1") != "0"                 ## only to measure
 const WOODS := ["ForestFloor", "BankWood"]
 
 static var all: Array = []             ## library.json
@@ -102,10 +105,12 @@ static func plant(root: Node3D, tile: Vector2i, ground: TerrainTileData = null, 
 		chunk.visible = false
 		if ground and hit.get_string(2) == "forest":
 			_more_trees(chunk, tile, ground, woods)
-		_plant_chunk(chunk, hit, tile, cells, far)
+		_plant_chunk(chunk, hit, tile, cells, far, ground, woods)
 	if cells.is_empty():
 		return
 	root.set_meta("trees", cells)
+	if ground and filled:
+		_fill(tile, ground, woods, cells, far)
 	for at: Vector2i in far:
 		root.add_child(_far_node(far[at]))
 
@@ -114,13 +119,16 @@ static func _hash(a: float, b: float, c: float) -> float:
 	return fposmod(sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453, 1.0)
 
 
-## For each layer 1 if it is the inside of a wood.
+## For each layer 1 if it is the inside of a wood, 2 if only its trees are counted to one: its edges, rocks and banks.
 static func woods_of(names: Array) -> PackedByteArray:
 	var out := PackedByteArray()
 	out.resize(256)
 	for i in names.size():
 		var n: String = names[i].name
-		out[i] = int(WOODS.any(func(w: String) -> bool: return n.begins_with(w)) and not n.ends_with("Verge"))
+		if WOODS.any(func(w: String) -> bool: return n.begins_with(w)) and not n.ends_with("Verge"):
+			out[i] = 1
+		elif n.begins_with("Forest") or n.begins_with("Bank"):
+			out[i] = 2
 	return out
 
 
@@ -142,7 +150,7 @@ static func _more_trees(chunk: InstanceChunk, tile: Vector2i, ground: TerrainTil
 		var off := 2.6 + 2.0 * fposmod(one * 13.7, 1.0)
 		var x := p.x + cos(way) * off
 		var n := -p.z + sin(way) * off
-		if x < 1.0 or n < 1.0 or x > 383.0 or n > 383.0 or woods[lay[(int(n / 1.5) + 1) * 258 + int(x / 1.5) + 1]] == 0:
+		if x < 1.0 or n < 1.0 or x > 383.0 or n > 383.0 or woods[lay[(int(n / 1.5) + 1) * 258 + int(x / 1.5) + 1]] != 1:
 			continue
 		var k := 0.5 + 0.35 * fposmod(one * 31.3, 1.0)
 		for c in 12:
@@ -155,6 +163,40 @@ static func _more_trees(chunk: InstanceChunk, tile: Vector2i, ground: TerrainTil
 		xf.append_array(more)
 		chunk.xf = xf
 		chunk.half += 6.0
+
+
+## Crowns that are drawn only from afar, as flat pictures, in the gaps of the woods: the packages have a tree every 9 m or so, and a hillside
+## showed more ground than leaves. Near by the undergrowth stands there. Nothing bumps into them or breaks them: they are in no cell.
+static func _fill(tile: Vector2i, ground: TerrainTileData, woods: PackedByteArray, cells: Dictionary, far: Dictionary) -> void:
+	const SPOTS := 64
+	const SIDE := 384.0 / SPOTS
+	var taken := PackedByteArray()
+	taken.resize(SPOTS * SPOTS)
+	for c: Array in cells.values():
+		var rows: PackedFloat32Array = c[0]
+		for a in range(0, rows.size(), FLOATS):
+			if all[int(rows[a + 13])].height * Vector3(rows[a + 1], rows[a + 5], rows[a + 9]).length() > 6.0:
+				taken[clampi(int(-rows[a + 11] / SIDE), 0, SPOTS - 1) * SPOTS + clampi(int(rows[a + 3] / SIDE), 0, SPOTS - 1)] = 1
+	var lay := ground.layers.get_data()
+	var tx := posmod(tile.x, 512)
+	var ty := posmod(tile.y, 512)
+	for j in SPOTS:
+		for i in SPOTS:
+			if taken[j * SPOTS + i]:
+				continue
+			var one := _hash(i, j, tx * 1.9 + ty * 0.6)
+			var two := _hash(j, i, ty * 2.1 + tx * 0.9)
+			var x := (i + 0.15 + 0.7 * one) * SIDE
+			var n := (j + 0.15 + 0.7 * two) * SIDE
+			if two > FILLED or woods[lay[(int(n / 1.5) + 1) * 258 + int(x / 1.5) + 1]] != 1:
+				continue
+			var up := ground.height_at(x, n)
+			var h := 6.0 + 7.0 * fposmod(one * 37.0, 1.0)
+			var stand := _hash(floorf((x + tx * 384.0) / 70.0), floorf((ty * 384.0 + n) / 70.0), 5.0)
+			var v := _variant(species_for("douglasfir" if up > 1100.0 and one < 0.6 else "oak", up, h, true, stand if two < 0.6 else one), h, true, one, two)
+			var b := Basis(Vector3.UP, one * TAU * 13.0).scaled(Vector3.ONE * clampf(h / float(all[v].height), 0.38, 1.55))
+			(far.get_or_add(Vector2i(floori(x / FAR_SIDE), floori(-n / FAR_SIDE)), [PackedFloat32Array()]) as Array)[0].append_array(
+					[b.x.x, b.y.x, b.z.x, x, b.x.y, b.y.y, b.z.y, up - 0.3, b.x.z, b.y.z, b.z.z, -n, one + IN_WOOD * 2.0, v])
 
 
 ## The undergrowth of one square (CELL) of a tile: rows like those of the trees. `thick`: share of the places that have a bush.
@@ -175,7 +217,7 @@ static func undergrowth(at: Vector2i, tile: Vector2i, ground: TerrainTileData, w
 			var z := at.y * CELL + (j + 0.1 + 0.8 * two) * side
 			if x < 0.0 or z >= 0.0 or x >= 384.0 or z < -384.0:
 				continue
-			if woods[lay[(int(-z / 1.5) + 1) * 258 + int(x / 1.5) + 1]] == 0:
+			if woods[lay[(int(-z / 1.5) + 1) * 258 + int(x / 1.5) + 1]] != 1:
 				continue
 			# thickets and open places, some 15 m wide
 			var open := _hash(floorf((x + tx * 384.0) / 15.0), floorf((ty * 384.0 - z) / 15.0), 9.0)
@@ -214,8 +256,10 @@ static func _which(hit: RegExMatch, tile: Vector2i, p: Vector3, h: float) -> Vec
 	return Vector3(_variant(species, h, wood, one, two), one, two)
 
 
-static func _plant_chunk(chunk: InstanceChunk, hit: RegExMatch, tile: Vector2i, cells: Dictionary, far: Dictionary) -> void:
+static func _plant_chunk(chunk: InstanceChunk, hit: RegExMatch, tile: Vector2i, cells: Dictionary, far: Dictionary,
+		ground: TerrainTileData, woods: PackedByteArray) -> void:
 	var wood := hit.get_string(2) == "forest"
+	var lay := ground.layers.get_data() if ground else PackedByteArray()
 	var tall := chunk.mesh.get_aabb().end.y
 	var xf := chunk.xf
 	for i in range(0, xf.size(), 12):
@@ -230,6 +274,8 @@ static func _plant_chunk(chunk: InstanceChunk, hit: RegExMatch, tile: Vector2i, 
 		var lean := two * (0.035 if wood else 0.05)
 		var b := (Basis(Vector3(sin(one * 97.0), 0, cos(one * 97.0)), lean) * Basis(Vector3.UP, one * TAU * 13.0)).scaled(Vector3.ONE * s)
 		var row := PackedFloat32Array([b.x.x, b.y.x, b.z.x, p.x, b.x.y, b.y.y, b.z.y, p.y, b.x.z, b.y.z, b.z.z, p.z, one, v])
+		if woods[lay[(clampi(int(-p.z / 1.5), 0, 255) + 1) * 258 + clampi(int(p.x / 1.5), 0, 255) + 1]] if ground else wood:
+			row[12] += IN_WOOD
 		(cells.get_or_add(Vector2i(floori(p.x / CELL), floori(p.z / CELL)), [PackedFloat32Array()]) as Array)[0].append_array(row)
 		(far.get_or_add(Vector2i(floori(p.x / FAR_SIDE), floori(p.z / FAR_SIDE)), [PackedFloat32Array()]) as Array)[0].append_array(row)
 
