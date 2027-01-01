@@ -1,21 +1,42 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, cull_disabled, fog_disabled;
-// A lamp seen from afar: a small bright point that never gets smaller than about two pixels, and a soft halo near.
+// A street lamp at night, one quad: the glowing head that never gets smaller than about two pixels, its glow in damp air and the cone of
+// light under it. Everything is counted in metres round the head, so that the same lamp is right near and far.
+
+global uniform float night_haze;       // 0 clear air, 1 damp: glow and cones (daylight.gd)
+global uniform float fog_near;         // 1: the volumetric fog draws the cones of the lamps near the car itself
+
+const float HEAD = 0.26;               // m
+
+varying vec2 p;
+varying flat float px;
+varying flat float half_wide;
+varying flat float air;
 
 void vertex() {
 	vec4 mid = MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0);
 	float dist = max(-mid.z, 0.1);
-	float px = 2.0 * dist / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);   // metres in a pixel there
-	float size = max(0.9, px * 5.0);
-	COLOR.a = min(1.0, 0.9 / size + 0.25) * exp(-dist / 6000.0);
-	mid.xyz += vec3(VERTEX.xy * size, 0.0);
-	mid.xyz *= 1.0 - min(0.4 / dist, 0.2);                                 // in front of its own lamp head
+	px = 2.0 * dist / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);   // metres in a pixel there
+	half_wide = max(mix(1.4, 9.0, night_haze), px * 4.0);
+	air = mix(0.25, 1.0, night_haze) * mix(1.0, smoothstep(30.0, 170.0, dist) * 0.55 + 0.45, fog_near);
+	p = VERTEX.xy * 2.0 * half_wide;
+	COLOR.a = exp(-dist / mix(6000.0, 2200.0, night_haze));
+	// upright: the cone hangs under the lamp, also when the camera looks down or leans
+	vec3 up = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz + vec3(0.0, 1e-4, 0.0));
+	vec3 side = normalize(cross(up, normalize(mid.xyz)));
+	mid.xyz += (-side * p.x + normalize(cross(normalize(mid.xyz), side)) * -p.y * -1.0);
+	mid.xyz *= 1.0 - min(0.4 / dist, 0.2);                           // in front of its own lamp head
 	POSITION = PROJECTION_MATRIX * mid;
 }
 
 void fragment() {
-	float r = length(UV - 0.5) * 2.0;
-	float core = smoothstep(0.35, 0.05, r) * 6.0;
-	float soft = pow(max(1.0 - r, 0.0), 3.0) * 0.8;
-	ALBEDO = mix(COLOR.rgb, vec3(1.0, 0.9, 0.75), 0.35) * (core + soft) * COLOR.a;
+	float r = length(p);
+	float c = max(HEAD, 2.0 * px);
+	float head = smoothstep(c * 1.25, c * 0.45, r) * 12.0 * mix(1.0, HEAD / c, 0.65);
+	float edge = max(1.0 - r * r / (half_wide * half_wide), 0.0);
+	edge *= edge;
+	float glow = 0.17 / (r * r + 0.10);
+	float down = max(-p.y, 0.0);
+	float cone = smoothstep(1.25, 0.15, abs(p.x) / (down + 0.12)) * smoothstep(0.0, 0.5, down) * 0.42 / (down * 0.55 + 0.45);
+	ALBEDO = (mix(COLOR.rgb, vec3(1.0, 0.95, 0.88), 0.5) * head + COLOR.rgb * (glow + cone) * air * edge) * COLOR.a;
 }

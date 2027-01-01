@@ -35,6 +35,8 @@ func _run() -> void:
 	get_viewport().disable_3d = true          # the loading screen has switched it on again
 	await g.world.load_now(float(Game.option("reach", "1500")))
 	print("   loaded at %d s" % (Time.get_ticks_msec() / 1000))
+	if Game.option("lamps") != "":
+		_more_lamps(g, JSON.parse_string(FileAccess.get_file_as_string(Game.option("lamps")))["lamps"])
 	for i in 60:
 		await get_tree().physics_frame
 	RenderingServer.render_loop_enabled = true
@@ -121,6 +123,36 @@ func _run() -> void:
 			print(name, "  rays: ", g.ray_tracing.stats)
 		print(name, " ", item, "  draws %d" % Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	get_tree().quit()
+
+
+## Lamps of the report of the map's step road_lamps, [x, y, z, heading] in metres of the level, for packs that came before it.
+func _more_lamps(g: Game, lamps: Array) -> void:
+	var mast := CylinderMesh.new()
+	mast.height = 10.4
+	mast.top_radius = 0.06
+	mast.bottom_radius = 0.11
+	mast.material = StandardMaterial3D.new()
+	mast.material.albedo_color = Color(0.42, 0.43, 0.42)
+	for k: String in g.world.loaded:
+		var n: Node3D = g.world.loaded[k]
+		if not n.has_meta("lights"):
+			continue
+		var tile := Vector2i(int(k.get_slice("_", 1)), int(k.get_slice("_", 2)))
+		var a: PackedFloat32Array = n.get_meta("lights")
+		for l: Array in lamps:
+			var at := Vector3(l[0] + 7230.0 - tile.x * 384.0, l[2], -(l[1] + 4731.0 - tile.y * 384.0))
+			if at.x < 0 or at.x >= 384 or at.z > 0 or at.z <= -384:
+				continue
+			var turn := deg_to_rad(l[3])
+			var head := at + Vector3(cos(turn) * 1.44, 10.15, -sin(turn) * 1.44)
+			a.append_array([head.x, head.y, head.z, 1.0, 0.87, 0.70, 40.0])
+			var mi := MeshInstance3D.new()
+			mi.mesh = mast
+			mi.position = at + Vector3.UP * 5.2
+			n.add_child(mi)
+		n.set_meta("lights", a)
+		if n.has_node("Halos"):
+			n.get_node("Halos").free()
 
 
 func _plate(g: Game, at: Vector3, size: Vector3, grey: float) -> void:

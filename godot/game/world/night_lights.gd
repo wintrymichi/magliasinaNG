@@ -5,17 +5,21 @@ extends Node3D
 
 const POOL := [10, 20, 32, 48]           ## real lights, by quality
 const SHADOWS := [0, 0, 1, 3]            ## how many of them, the nearest, throw shadows
-const LAMP_POWER := 9.0
+const LAMP_POWER := 13.0
+const SIGNS := [0, 2, 4, 6]              ## lit signs near the car that throw light to all sides, by quality
+const SIGN_RANGE := 13.5                 ## a lamp of the map that reaches no farther is the one of a sign (road_lamps.py)
 const EVERY := 0.2                       ## seconds between two choices
 
 var world: TicinoWorld
 var car: Node3D                          ## the drawn car: the headlights are its children
 var on := false
 var _pool: Array[SpotLight3D] = []
+var _signs: Array[OmniLight3D] = []
 var _heads: Array[SpotLight3D] = []
 var _halo := ShaderMaterial.new()
 var _quad := QuadMesh.new()
 var _in := 0.0
+var _far := FarLights.new()
 
 
 func _ready() -> void:
@@ -24,6 +28,9 @@ func _ready() -> void:
 	_quad.size = Vector2.ONE
 	_quad.material = _halo
 	Graphics.changed.connect(func(k: String) -> void: if k == "lights": _build())
+	_far.top_level = true
+	_far.visible = false
+	add_child(_far)
 	_build()
 
 
@@ -31,6 +38,9 @@ func _build() -> void:
 	for l in _pool:
 		l.queue_free()
 	_pool.clear()
+	for l in _signs:
+		l.queue_free()
+	_signs.clear()
 	var q := Graphics.get_option("lights")
 	for i in POOL[q]:
 		var l := SpotLight3D.new()
@@ -38,12 +48,21 @@ func _build() -> void:
 		l.spot_angle = 74.0
 		l.spot_angle_attenuation = 0.55
 		l.spot_attenuation = 1.1
-		l.light_specular = 0.6
+		l.light_specular = 0.9
+		l.light_volumetric_fog_energy = 1.6
 		l.shadow_enabled = i < SHADOWS[q]
 		l.shadow_bias = 0.06
 		l.visible = false
 		add_child(l)
 		_pool.append(l)
+	for i in SIGNS[q]:
+		var l := OmniLight3D.new()
+		l.omni_range = 16.0
+		l.omni_attenuation = 1.3
+		l.light_volumetric_fog_energy = 3.0
+		l.visible = false
+		add_child(l)
+		_signs.append(l)
 
 
 func set_on(v: bool) -> void:
@@ -51,8 +70,11 @@ func set_on(v: bool) -> void:
 	_in = 0.0
 	RenderingServer.global_shader_parameter_set("lamps", 1.0 if v else 0.0)
 	_headlights()
+	_far.set_on(v)
 	if not v:
 		for l in _pool:
+			l.visible = false
+		for l in _signs:
 			l.visible = false
 		for k: String in world.loaded:
 			var h: Node = world.loaded[k].get_node_or_null("Halos")
@@ -72,6 +94,7 @@ func _headlights() -> void:
 			l.spot_angle = 34.0
 			l.spot_angle_attenuation = 1.6
 			l.spot_attenuation = 1.0
+			l.light_volumetric_fog_energy = 0.45
 			l.shadow_enabled = Graphics.get_option("lights") >= 2
 			car.add_child(l)
 			_heads.append(l)
@@ -82,10 +105,15 @@ func _headlights() -> void:
 
 
 func _process(dt: float) -> void:
+	if car:
+		var f := -car.global_basis.z
+		var beam := Vector2(f.x, f.z).normalized() if on else Vector2.ZERO
+		RenderingServer.global_shader_parameter_set("headlight", Vector4(car.global_position.x, car.global_position.z, beam.x, beam.y))
 	_in -= dt
 	if not on or _in > 0.0:
 		return
 	_in = EVERY
+	var signs := []
 	var near := []                       # [squared distance, place in the scene, colour, range]
 	for k: String in world.loaded:
 		var n: Node3D = world.loaded[k]
@@ -98,8 +126,16 @@ func _process(dt: float) -> void:
 			continue
 		for i in range(0, a.size(), 7):
 			var p := n.position + Vector3(a[i], a[i + 1], a[i + 2])
-			near.append([p.distance_squared_to(world.focus), p, Color(a[i + 3], a[i + 4], a[i + 5]), a[i + 6]])
+			(signs if a[i + 6] < SIGN_RANGE else near).append([p.distance_squared_to(world.focus), p, Color(a[i + 3], a[i + 4], a[i + 5]), a[i + 6]])
 	near.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	signs.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	for i in _signs.size():
+		var l := _signs[i]
+		l.visible = i < signs.size() and signs[i][0] < 200.0 * 200.0
+		if l.visible:
+			l.global_position = signs[i][1]
+			l.light_color = signs[i][2]
+			l.light_energy = 3.5 * smoothstep(200.0, 140.0, sqrt(signs[i][0]))
 	# the last ones are dim, so that nobody sees them change place
 	var edge := sqrt(near[_pool.size()][0]) if near.size() > _pool.size() else 230.0
 	for i in _pool.size():
