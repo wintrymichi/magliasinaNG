@@ -187,7 +187,8 @@ func _upload() -> void:
 func bend(from: StandardMaterial3D, painted: bool, both := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	var blend := from.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
-	m.shader = load("res://shaders/car_bent%s.gdshader" % ("_blend" if blend else ("_2s" if both or from.cull_mode == BaseMaterial3D.CULL_DISABLED else "")))
+	var own := "_" + from.resource_name if from.resource_name in ["needle", "mirror"] else ""
+	m.shader = load("res://shaders/car_bent%s.gdshader" % (own if own else "_blend" if blend else ("_2s" if both or from.cull_mode == BaseMaterial3D.CULL_DISABLED else "")))
 	const CHANNELS := [Vector4(1, 0, 0, 0), Vector4(0, 1, 0, 0), Vector4(0, 0, 1, 0), Vector4(0, 0, 0, 1), Vector4(0.33, 0.34, 0.33, 0)]
 	var set_to := {"roughness": from.roughness, "metallic": from.metallic, "specular": from.metallic_specular,
 			"roughness_channel": CHANNELS[from.roughness_texture_channel], "metallic_channel": CHANNELS[from.metallic_texture_channel],

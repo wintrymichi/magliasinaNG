@@ -22,10 +22,17 @@ var _mats := {}
 var _steering: Node3D
 var _steering_rest := Basis.IDENTITY
 var _lit := false
+var needles := Vector2(-1, -1)          ## speed and revs, -1 to 1 over the scale
+var behind := Vector3.ZERO              ## for the mirrors: m driven, how the road bends behind the car (1/m), its heading
 ## Where the eyes are for the views from the bonnet and from the driver's seat.
 const EYES := {"compatta": [Vector3(0, 1.10, -0.98), Vector3(-0.36, 1.13, 0.16)],
 		"sportiva": [Vector3(0, 1.02, -0.88), Vector3(-0.36, 1.065, 0.08)],
 		"rally": [Vector3(0, 1.10, -0.95), Vector3(-0.36, 1.13, 0.12)]}
+## The two large dials: the middle of the left one (the speed), how far to the right the revs are, the speed at the end of the
+## scale in km/h, the middle height of the cabin's mirror. Each scale has nine long marks over 270 degrees, the revs go to 8000.
+const DIALS := {"compatta": [Vector3(-0.44, 0.921, -0.506), 0.16, 240.0, 1.295], "sportiva": [Vector3(-0.428, 0.858, -0.40), 0.136, 320.0, 1.160],
+		"rally": [Vector3(-0.428, 0.921, -0.48), 0.136, 240.0, 1.270]}
+const DIAL_REST := Vector2(-0.55, -0.8)               ## where the models have the needles, -1 to 1 over the scale
 const RIMS := {"rally": Color(0.40, 0.25, 0.10)}      ## linear; the others keep the table's
 static var _scenes := {}                ## what has been loaded once stays
 
@@ -167,5 +174,10 @@ func pose(car: Car) -> void:
 		wheels[i].get_child(0).rotation.x = -w.angle
 	if _steering:
 		_steering.basis = _steering_rest * Basis(Vector3.BACK, -(car.wheels[0].steer + car.wheels[1].steer) * 0.5 * WHEEL_TURNS)
+	var dt := get_process_delta_time()
+	var to := Vector2(absf(car.speed) * 3.6 / DIALS.get(file, DIALS.compatta)[2], car.engine.rpm / 8000.0) * 2.0 - Vector2.ONE
+	needles = needles.lerp(to.clampf(-1.0, 1.03), 1.0 - exp(-dt * 18.0))
+	var bend := clampf(car.angular_velocity.y / car.speed, -0.03, 0.03) if car.speed > 3.0 else 0.0
+	behind = Vector3(fposmod(behind.x + car.speed * dt, 9.0), lerpf(behind.y, -bend, 1.0 - exp(-dt * 2.5)), global_rotation.y)
 	var on := car.brake > 0.05 and car.engine.gear >= 0
 	brake_lights.emission_energy_multiplier = 3.5 if on else (1.0 if _lit else TAIL)
