@@ -10,7 +10,10 @@ const OPTIONS := {
 	"fps": ["Limite di fotogrammi", ["Nessuno", "30", "60", "120", "144"], 0],
 	"intro": ["Video all'avvio", ["No", "Sì"], 1],
 	"driver": ["Grafica con (dal prossimo avvio)", ["Automatico", "Vulkan", "Direct3D 12"], 0],
+	"look_speed": ["Velocità della visuale", ["Lenta", "Normale", "Veloce"], 1],
+	"look_flip": ["Su e giù della visuale", ["Normale", "Invertiti"], 0],
 }
+const LOOK := ["look_speed", "look_flip"]     ## shown with the controls, not with the picture
 ## The way to the graphics card, chosen by Godot before any script runs: it reads this file first (project_settings_override).
 const DRIVER_FILE := "user://driver.cfg"
 const DRIVERS := ["", "vulkan", "d3d12"]
@@ -128,9 +131,10 @@ func _write_driver(driver: String) -> void:
 
 
 ## While driving. With --background=1, for tests on a PC that somebody uses, the window never takes the mouse or the keys.
+## Held, not only hidden: it moves the view, and a hidden pointer stops at the edge of the screen.
 func hide_mouse() -> void:
 	if Game.option("background") == "":
-		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 ## In the menu and while loading, where next to nothing is drawn, frames of a fraction of a millisecond do no good: the audio

@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "res://shaders/tree.gdshaderinc"
+#include "res://shaders/headlight.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -18,7 +19,7 @@ void vertex() {
 	if (bake == 0) {
 		fade = 1.0 - smoothstep(mix(FADE_FROM, FADE_TO, 0.4), FADE_TO, d);      // the flat picture is nearly there by then
 		if (INSTANCE_CUSTOM.w > 0.0) fade = 1.0 - smoothstep(INSTANCE_CUSTOM.w * 0.7, INSTANCE_CUSTOM.w, d);
-		float k = smoothstep(CUSTOM0.w - 0.07, CUSTOM0.w, keep_at(d));
+		float k = smoothstep(CUSTOM0.w - 0.07, CUSTOM0.w, IN_SHADOW_PASS ? SHADE_KEEP : keep_at(d));
 		if (d < INSTANCE_CUSTOM.y || d >= INSTANCE_CUSTOM.z) {
 			VERTEX = vec3(0.0);
 		} else {
@@ -36,6 +37,7 @@ void fragment() {
 	// green and dark at the foot
 	c *= mix(vec3(0.62, 0.72, 0.52), vec3(1.0), smoothstep(0.0, 1.6, up));
 	ALBEDO = c * s;
+	if (bake == 0) ALBEDO *= in_beam((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
 	NORMAL_MAP_DEPTH = 1.3;
 	AO = mix(0.6, 1.0, smoothstep(-0.1, 0.6, up)) * texture(rt_ao, SCREEN_UV).r;

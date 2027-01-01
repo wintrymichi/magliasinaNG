@@ -52,7 +52,7 @@ V = {
 }
 
 
-FINER = 1.7                        # more and smaller leafy branches than the table says, on the same skeleton
+FINER = 3.2                        # more and smaller leafy branches than the table says, on the same skeleton
 
 
 def norm(a):
@@ -65,6 +65,7 @@ class Out:
     def __init__(self):
         self.p, self.n, self.t, self.uv, self.c, self.a, self.i = [], [], [], [], [], [], []
         self.count = 0
+        self.far = None                # the same cards flat, two triangles each, for 50 m and more and for the shadow
 
     def add(self, p, n, t, uv, c, anchor, idx):
         k = len(p)
@@ -119,7 +120,7 @@ ROWS = np.array([0.0, 0.42, 1.0])
 WIDE = np.array([0.55, 1.0, 0.62])
 
 
-def card(out, foot, along, face, length, cell, rank, shade, crown_n, bend=0.18, soft=0.62, sway=0.5):
+def card(out, foot, along, face, length, cell, rank, shade, crown_n, bend=0.18, soft=0.42, sway=0.5):
     """A leafy branch: foot in the middle of the lower edge of its cell, two bent pieces."""
     along = norm(along)
     side = np.cross(along, face)
@@ -141,13 +142,17 @@ def card(out, foot, along, face, length, cell, rank, shade, crown_n, bend=0.18, 
     c = np.array([shade[0], shade[1], shade[2], sway])
     anchor = np.tile(np.append(foot, rank), (6, 1))
     out.add(np.array(p), np.array(n), np.array(tg), np.array(uv), c, anchor, [0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5])
+    if out.far:
+        p = [foot + along * length * s - face * length * bend * s * 0.7 + side * k * 0.94 * length for s in (0.0, 1.0) for k in (-0.5, 0.5)]
+        uv = [((cell % 2 + 0.5 + k * 0.94) / 2, 1 - (cell // 2 + s) / 2) for s in (0.0, 1.0) for k in (-0.5, 0.5)]
+        out.far.add(np.array(p), np.array([n[2], n[3], n[2], n[3]]), np.array(tg[:4]), np.array(uv), c, anchor[:4], [0, 2, 1, 1, 2, 3])
 
 
 # ---------------------------------------------------------------- broadleaves
 def crown_points(rng, H, W, bare, lobes, slim, n):
     """Points in a crown made of lobes: rounded masses round a middle one, as real crowns have."""
     zb, h = bare * H, H * (1 - bare)
-    L = [(np.array([0, zb + h * 0.52, 0]), np.array([W * 0.33, h * 0.44, W * 0.33]))]
+    L = [(np.array([0, zb + h * 0.52, 0]), np.array([W * 0.25, h * 0.42, W * 0.25]))]
     for i in range(lobes):
         a = 2.4 * i + rng.uniform(-0.5, 0.5)
         t = (i + 0.5) / lobes
@@ -199,13 +204,13 @@ def grow(rng, H, pts, starts, step, reach, wild, up):
             N.append(q)
             par.append(int(i))
         F = np.array([q for q, _ in fresh])
-        pts = pts[np.linalg.norm(pts[:, None] - F[None], axis=2).min(1) > step * 1.7]
+        pts = pts[np.linalg.norm(pts[:, None] - F[None], axis=2).min(1) > step * 1.25]
     return np.array(N), np.array(par)
 
 
 def broadleaf(name, rng, wood, green):
     sp, H, W, bare, r1, cards, size, x = V[name]
-    pts, lobes = crown_points(rng, H, W, bare, x["lobes"], x.get("slim"), int(cards * (0.95 if not x.get("airy") else 0.7)))
+    pts, lobes = crown_points(rng, H, W, bare, x["lobes"], x.get("slim"), int(cards * (1.9 if not x.get("airy") else 1.5)))
     cards, size = int(cards * FINER), size / FINER ** 0.5
     step = 0.42 if H > 13 else 0.34 if H > 4 else 0.075 * H + 0.04
     starts, stems = [], x.get("stems", 1)
@@ -254,7 +259,7 @@ def broadleaf(name, rng, wood, green):
         P, rr = N[line].copy(), r[line].copy()
         if frm is not None:
             rr[0] = min(rr[1] * 1.15, r[frm] * 0.9)
-        if rr.max() < 0.0135 and len(line) < 4:
+        if rr.max() < 0.022 and len(line) < 7:
             continue
         if len(P) > 4:
             Q = P.copy()
@@ -289,11 +294,13 @@ def broadleaf(name, rng, wood, green):
         out = norm((N[i] - mid) / half)
         end = not kids[i]
         a = norm(d * (0.9 if end else 0.4) + out * 0.55 + rng.normal(0, 0.45, 3) - UP * hang * (0.5 + rng.random()))
-        face = norm(UP * 0.75 + out * 0.5 + rng.normal(0, 0.42, 3))
+        face = norm(UP * 0.75 + out * 0.5 + rng.normal(0, 0.60, 3))
         deep = np.clip(np.linalg.norm((N[i] - mid) / half), 0, 1.1)
-        light = np.clip(0.42 + 0.60 * deep ** 1.6 + 0.12 * out[1], 0.35, 1.0)
-        L = size * rng.uniform(0.78, 1.15)
-        card(green, N[i] - a * 0.12 * L, a, face, L, int(rng.integers(4)), ranks[j], (light,) * 3, norm(out + UP * 0.25),
+        light = np.clip(0.26 + 0.74 * deep ** 2.0 + 0.14 * out[1], 0.22, 1.0) * rng.uniform(0.80, 1.0)
+        # unequal sprays round the twig and not all from its end: equal ones on one point made every bough a ball
+        L = size * rng.uniform(0.62, 1.38)
+        at = N[i] + rng.normal(0, 0.30, 3) * size * (0.5 if end else 1.0) + (N[par[i]] - N[i]) * rng.random()
+        card(green, at - a * 0.12 * L, a, face, L, int(rng.integers(4)), ranks[j], (light,) * 3, norm(out + UP * 0.25),
              bend=rng.uniform(0.05, 0.28) + 0.2 * hang, sway=0.35 + 0.65 * min(N[i][1] / 20, 1))
     return n
 
@@ -302,7 +309,7 @@ def broadleaf(name, rng, wood, green):
 def conifer(name, rng, wood, green):
     sp, H, W, bare, r1, cards, size, _ = V[name]
     larch = sp == "larch"
-    cards, size = int(cards * 1.4), size * 0.88
+    cards, size = int(cards * 3.3), size * 0.72
     n = int(H / 0.5)
     y = np.linspace(-0.5, H * 0.985, n)
     w1, w2 = rng.uniform(0, 6, 2)
@@ -367,9 +374,9 @@ def conifer(name, rng, wood, green):
         face = norm(UP + side * rng.normal(0, 0.55) + h * 0.25)
         ln = min(size, max(0.55 * size, L * 0.75 + 0.2)) * rng.uniform(0.85, 1.12)
         deep = np.clip(f + 0.12, 0, 1)
-        light = 0.50 + 0.50 * deep ** 1.2
+        light = (0.30 + 0.70 * deep ** 1.5) * rng.uniform(0.82, 1.0)
         card(green, p - a * 0.20 * ln, a, face, ln, int(rng.integers(4)), rank, (light,) * 3, norm(h * 0.8 + UP * (0.45 + 0.4 * q)),
-             bend=rng.uniform(0.05, 0.22), soft=0.55, sway=0.15 + 0.5 * p[1] / 26)
+             bend=rng.uniform(0.05, 0.22), soft=0.40, sway=0.15 + 0.5 * p[1] / 26)
     # the leader
     for k in range(3):
         a = 2.1 * k
@@ -420,7 +427,7 @@ def palm(name, rng, wood, green):
 
 def write(path, name, wood, green, extra):
     blob, head = bytearray(), {"name": name, "species": V[name][0], "height": V[name][1], "width": V[name][2], **extra, "parts": {}}
-    for part, o in (("wood", wood[0]), ("wood_far", wood[1]), ("green", green)):
+    for part, o in (("wood", wood[0]), ("wood_far", wood[1]), ("green", green), ("green_far", green.far or green)):
         arr = {"pos": np.concatenate(o.p), "normal": np.concatenate(o.n), "tangent": np.concatenate(o.t), "uv": np.concatenate(o.uv),
                "color": np.concatenate(o.c), "anchor": np.concatenate(o.a), "index": np.concatenate(o.i)}
         h = {"verts": len(arr["pos"]), "indices": len(arr["index"])}
@@ -441,6 +448,8 @@ if __name__ == "__main__":
     for name in a[1:] or V:
         rng = np.random.default_rng(sum((i + 1) * ord(c) for i, c in enumerate(name)))
         wood, green = (Out(), Out()), Out()
+        if V[name][0] != "palm":                              # its fans are laid out anew after card()
+            green.far = Out()
         f = {"spruce": conifer, "larch": conifer, "palm": palm}.get(V[name][0], broadleaf)
         k = f(name, rng, wood, green)
         P = np.concatenate(wood[0].p + green.p)

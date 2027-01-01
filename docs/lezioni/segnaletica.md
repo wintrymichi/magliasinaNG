@@ -323,3 +323,16 @@ michi's pictures of Lugano: a lane line that runs on past the stop line, a turn 
   `osm.source` gives a zone no other. `hand_signs` passes the extract of the Malcantone (`osm.POIS_PINNED`).
 - All 87 finished zones can be read for this in two minutes without downloading them (`zipremote`, `hand_signs.redraw` on the atlases only): do that
   before a round, not after the first zone failed.
+
+## Six zones stopped in the sign steps (round of 2027-01-01)
+
+- The first run of `sign_names` and `hand_signs` over all 87 zones stopped in ti_1_2, ti_1_3, ti_2_m2, ti_2_m3, ti_1_m3 and ti_1_m2, 15-40 minutes
+  in. The trials had been on Lugano, ti_0_m1 and a few more, and none of those has one of these cases. Nothing was uploaded: the draft kept the old zone.
+- A canopy of `benzinai_auto` without islands is in `facilities.facilities.json` with no pump, and `station_names` took the first pump as its key
+  (IndexError). The zones of `facilities.sites.json` are written in the same order: they give the id of such a station.
+- `benzinai.refuel` skips a station whose name is already there ("Ene Novazzano" twice): the shape is in the level, the station in no list. Its brand
+  now comes from the colours of its fascia, among the brands of the level; none or two that fit are an error.
+- `sign_names` refused every .dae. compile_shapes leaves a shape without a triangle as Collada (two in ti_1_m2): only its list of materials is changed
+  now, so that it names no sign page that is gone. A .dae with faces is still an error.
+- Before a round over all zones: read the lists and the shape names of all 87 from the draft (zipremote, a few MB, five minutes) and run the parts of a
+  new step that only read them. It would have found all six before the round.

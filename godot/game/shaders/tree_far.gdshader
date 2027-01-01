@@ -7,7 +7,7 @@ render_mode cull_disabled, alpha_to_coverage, skip_vertex_transform;
 
 uniform sampler2DArray albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2DArray normal_tex : filter_linear_mipmap, repeat_disable;
-uniform float through = 0.75;
+uniform float through = 0.72;
 uniform float last = 1536.0;           // m: the woods' tiles are drawn so far
 
 varying flat float layer;
@@ -16,12 +16,15 @@ varying flat float clump;
 varying flat vec3 pick;                // side, part of the next side, row
 varying flat mat3 turn;
 
+const float FILL_FROM = 170.0;
+const float FILL_TO = 260.0;
 const float ROWS_AT[3] = float[](3.0, 27.0, 55.0);
 
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
 	float d = distance(root, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
-	fade = smoothstep(FADE_FROM, mix(FADE_FROM, FADE_TO, 0.6), d / detail);
+	// what only fills a wood from afar comes later than the others' pictures
+	fade = INSTANCE_CUSTOM.x < 4.0 ? smoothstep(FADE_FROM, mix(FADE_FROM, FADE_TO, 0.6), d / detail) : smoothstep(FILL_FROM, FILL_TO, d / detail);
 	gone = tile_fade(root.xz - MAIN_CAM_INV_VIEW_MATRIX[3].xz, last);
 	clump = fade_patch(root.xz);
 	seed = INSTANCE_CUSTOM.x;
@@ -72,16 +75,17 @@ void fragment() {
 	vec4 n = mix(na, nb, k);
 	vec2 px = vec2(textureSize(albedo_tex, 0).xy) * cell;
 	float lod = 0.5 * log2(max(dot(dx * px, dx * px), dot(dy * px, dy * px)));
-	c *= tree_tint(seed);
+	c *= tree_tint(seed, -VERTEX.z);
 	ALBEDO = c * LEAF_LIFT;
 	ALPHA = al * (1.0 + max(lod, 0.0) * 0.25);
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
 	ALPHA_ANTIALIASING_EDGE = 0.3;
 	ALPHA_TEXTURE_COORDINATE = UV * px;
 	NORMAL = normalize(turn * (n.rgb * 2.0 - 1.0));
-	AO = mix(0.28, 1.0, n.a) * texture(rt_ao, SCREEN_UV).r;
-	AO_LIGHT_AFFECT = 0.35;
+	AO = mix(0.12, 0.85, n.a) * texture(rt_ao, SCREEN_UV).r;
+	AO_LIGHT_AFFECT = 0.55;
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.08;
 	BACKLIGHT = c * vec3(0.95, 1.0, 0.45) * through * n.a;
+	EMISSION = leaf_glow(c, -normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), n.a);
 }

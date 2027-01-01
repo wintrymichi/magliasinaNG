@@ -7,9 +7,11 @@ class_name ShaderWarmup
 ## later, and nothing stutters when it is seen for the first time.
 
 const SHADERS := ["world_opaque", "world_opaque_2s", "world_scissor", "world_scissor_2s", "world_blend", "world_blend_2s",
-		"water", "far", "terrain", "lamp_halo", "car_bent", "car_bent_2s", "car_bent_blend", "tree_wood", "tree_leaves", "tree_far",
-		"grass", "dust", "smoke", "ghost", "traffic", "traffic_halo", "traffic_glass", "jet_flame", "jet_trail",
-		"jet_fire", "jet_screen", "shop_light"]
+		"water", "far", "terrain", "lamp_halo", "car_bent", "car_bent_2s", "car_bent_blend", "car_bent_needle", "car_bent_mirror", "tree_wood", "tree_leaves", "tree_far",
+		"grass", "dust", "smoke", "far_lights", "ghost", "traffic", "traffic_halo", "traffic_glass", "jet_flame", "jet_trail",
+		"jet_fire", "jet_screen", "shop_light", "far_wood", "far_wood_shadow", "tree_shadow",
+		"world_opaque_many", "world_opaque_many_2s", "world_scissor_many", "world_scissor_many_2s", "world_blend_many",
+		"world_blend_many_2s"]
 
 
 static func run(host: Node) -> void:
@@ -48,6 +50,11 @@ static func run(host: Node) -> void:
 		mi.position = Vector3((i % 4 - 1.5) * 0.5, (i / 4 - 1) * 0.5, -2.0)
 		mi.extra_cull_margin = 1000.0
 		vp.add_child(mi)
+	var fog := FogVolume.new()               # the banks of the option mist
+	fog.shape = RenderingServer.FOG_VOLUME_SHAPE_WORLD
+	fog.material = ShaderMaterial.new()
+	fog.material.shader = load("res://shaders/fog_banks.gdshader")
+	vp.add_child(fog)
 	for i in 3:
 		await RenderingServer.frame_post_draw
 	vp.queue_free()

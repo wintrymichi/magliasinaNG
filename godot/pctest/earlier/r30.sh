@@ -1,0 +1,3 @@
+cd TD_ROOT/prova; S=../work/b22.sh; B="--background=1 --traffic=0"; T="--background=1 --traffic=1"; F="--carry=1 --least=8 --kmh=90 --metres=1400 --box=33,14,37,18"
+bash $S "b30p|Q30a|120|$T --plan=quick|user_cold30" "b30p|W30|400|$B --plan=case|user_x30" "b30p|K30A1|400|$B --plan=case|user_x30" "b30f|E30A1|240|$B $F|user_x30" "b30p|L30menu|400|$T --plan=breaks --do=menu --times=2|user_x30" "b30p|H30|300|$T --plan=hours|user_x30"
+bash $S "b30p|K30A2|400|$B --plan=case|user_x30" "b30f|E30A2|240|$B $F|user_x30" "b30p|P30A1|500|$B --slow=14 --plan=lugano|user_x30" "b30p|Q30b|120|$T --plan=quick|user_x30"

@@ -1,0 +1,8 @@
+{
+ "about": "Street lamps as seen on the road, for road_lamps.py. box: [x0, y0, x1, y1] in metres of the level; lit: the main roads inside have a row of lamps; colour: white (4000 K), cold (5000 K) or sodium for every street lamp inside. The first box that holds a lamp counts; elsewhere the colour goes by village.",
+ "places": [
+  {"name": "Madonna del Piano - Castelrotto", "box": [-3400, -900, -2000, 100], "lit": true, "colour": "sodium", "seen": "photo by the owner, 2027-01-01"},
+  {"name": "Agno roundabout - Cappella Agnuzzo", "box": [2050, 60, 4300, 900], "lit": true, "colour": "white", "seen": "two photos by the owner, 2027-01-01"},
+  {"name": "Magliaso - Ponte Tresa", "box": [-1500, -3900, 1900, -1100], "lit": true, "colour": "cold", "seen": "photo by the owner, 2027-01-01"}
+ ]
+}

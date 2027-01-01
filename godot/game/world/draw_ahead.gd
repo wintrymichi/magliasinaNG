@@ -52,7 +52,7 @@ static func traffic() -> Array:
 	var out := []
 	if TrafficModels.meshes.is_empty():
 		return out
-	for mesh: Mesh in [TrafficModels.meshes[1][0], TrafficModels.halo, TrafficModels.signal_head]:
+	for mesh: Mesh in [TrafficModels.meshes[1][0], TrafficModels.halo, TrafficModels.signals[0]]:
 		var m := MultiMesh.new()
 		m.transform_format = MultiMesh.TRANSFORM_3D
 		m.use_colors = true
@@ -167,6 +167,7 @@ const WORLD := [
 	["world_blend_many", NTU | ROW, false, true], ["world_blend_many", NTCU | ROW, false, true], ["world_blend_many_2s", NTU | ROW, false, true],
 	["world_blend_many", NTU | ROW, false, false], ["world_blend_many", NTCU | ROW, false, false],
 	["tree_wood", TREE, true, true], ["tree_leaves", TREE, true, true], ["tree_far", NTU, true, true],
+	["far_wood", NTU, true, false], ["far_wood_shadow", NTU, true, false], ["tree_shadow", NTU, true, false],
 	["tree_wood", TREE, true, false], ["tree_leaves", TREE, true, false],
 	["grass", (TREE | Mesh.ARRAY_FORMAT_CUSTOM1) & ~Mesh.ARRAY_FORMAT_TEX_UV, true, false],
 ]

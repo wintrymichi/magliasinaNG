@@ -45,6 +45,7 @@ var _pieces: Array[RigidBody3D] = []
 var _ahead: Array[GeometryInstance3D] = []
 var _drawn := 0
 var _last_blow := -1000
+var _went := false                       # lamps and panes have to follow the metal: in the next picture, once for all its blows
 var _crash_from := -1000
 var _dark: ShaderMaterial               ## of a broken lamp
 var _steam: CPUParticles3D
@@ -288,8 +289,7 @@ func _on_blow(a: Vector3, b: Vector3, change: Vector3) -> void:
 				p.most = randf_range(0.2, 0.85)
 				p.lean = randf_range(-0.5, 0.4)
 				p.sag = randf_range(0.02, 0.07)
-		if k in LAMPS or k in PANES:
-			p.node.position = p.home.origin + _along(p)
+	_went = true
 	if mode == FULL:
 		_spoil(mid, v)
 
@@ -484,11 +484,24 @@ func update(dt: float) -> void:
 			_ahead.clear()
 	for m: Array in _bent:
 		CarCage.follow(m[0], m[1])
+		if m[0].resource_name == "needle":
+			var d: Array = CarBody.DIALS.get(body.file, CarBody.DIALS.compatta)
+			m[1].set_shader_parameter("dial_at", d[0])
+			m[1].set_shader_parameter("dial_next", Vector3(d[1], 0.046, 0.0))
+			m[1].set_shader_parameter("dial_turn", (body.needles - CarBody.DIAL_REST) * deg_to_rad(135.0))
+		elif m[0].resource_name == "mirror":
+			m[1].set_shader_parameter("road", body.behind)
+			m[1].set_shader_parameter("glass_y", CarBody.DIALS.get(body.file, CarBody.DIALS.compatta)[3])
 		if m[0].resource_name == "gap" and m[1].get_shader_parameter("beside") != body._mats.paint.albedo_color:
 			m[1].set_shader_parameter("beside", body._mats.paint.albedo_color)
 	cage.update(dt)
 	if mode == OFF:
 		return
+	if _went:
+		_went = false
+		for k: String in LAMPS + PANES:
+			if _parts.has(k) and not _parts[k].off and not (broken.has(k) and k in PANES):
+				_parts[k].node.position = _parts[k].home.origin + _along(_parts[k])
 	for i in 4:
 		var w := car.wheels[i]
 		if w.toe != 0.0 or w.flat:
@@ -570,6 +583,7 @@ func repair() -> void:
 			l.light_energy = 14.0
 	broken.clear()
 	hurt = false
+	_went = false
 	cage.clear()
 	car.crush(0.0, 0.0)
 	for w in car.wheels:

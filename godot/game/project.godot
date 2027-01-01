@@ -49,6 +49,42 @@ common/max_physics_steps_per_frame=12
 
 [shader_globals]
 
+shadow_to={
+"type": "float",
+"value": 500.0
+}
+sun_to={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 0)
+}
+car_mirror={
+"type": "float",
+"value": 0.0
+}
+headlight={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+headlight_at={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+headlight_to={
+"type": "vec4",
+"value": Vector4(0, 0, -1, 1)
+}
+headlight_map={
+"type": "sampler2D",
+"value": ""
+}
+night_haze={
+"type": "float",
+"value": 0.0
+}
+fog_near={
+"type": "float",
+"value": 0.0
+}
 sky_clouds={
 "type": "vec4",
 "value": Vector4(0, 300, 0, 0)

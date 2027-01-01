@@ -1231,6 +1231,7 @@ FINISH = [
     ("piazze", "piazze", "piazze_step", {"report": True}),   # 2026-12-31, Ticino zones only: the empty squares with a paving, fountains, trees, benches, cafes (after clean_ground: on the final ground)
     ("stone_kerbs", "stone_kerbs", "stone_kerbs_step", {"report": True}),   # 2026-12-31, Ticino zones only: granite kerb stones and an asphalt of their own for the pavements (after every step that moves a pavement)
     ("shop_pictures", "shop_pictures", "shop_pictures_step", {"report": True}),   # 2027-01-01: renders of modelled shop windows in the place of the drawn ones (after hand_signs and house_looks, which know the atlases as drawn)
+    ("road_lamps", "road_lamps", "road_lamps_step", {"report": True}),   # 2027-01-01, Ticino zones only: rows of tall lamps along the main roads that have none, one colour of lamps a village (after the last pavement)
     ("shared_edits", "shared_edits", "shared_edits_step", {"report": True}),   # 2026-12-30, Ticino zones only: the changes made in the Godot editor or the World Editor (shared/edits), after every step that places something
     ("zone_names", "zone_names", "zone_names_step", {"report": True}),   # Ticino zones only: what one zone drew itself named by its content
     ("textures_dds", "textures_dds", "textures_dds_step", {"report": True}),   # 2026-12-29, Malcantone only, ALWAYS the last: the level's PNG textures as DDS (no cooking in the first drive)

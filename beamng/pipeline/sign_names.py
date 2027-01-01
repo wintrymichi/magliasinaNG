@@ -467,6 +467,14 @@ def shops(zi, lv, known, out, rep):
     # a shape may list a sign page that none of its faces shows any more: such a line must not name a material that is gone
     gone = {m: names[SIGN.match(ls.plain(m)).group(1), 0] for m in M if SIGN.match(ls.plain(m)) and m not in names.values() and sheets}
     for f in F.files:
+        if not f.endswith(".cdae") and not any(r[0] == f for r in runs) and b"<triangles" not in (data := zi.read(f)):
+            new = data                            # an empty shape, left as it is by compile_shapes: its list of materials only
+            for m, n in {**gone, **rename}.items():
+                new = re.sub(rb"(?<![\w])" + re.escape(m.encode()) + rb"(?![0-9A-Za-z_])", n.encode(), new)
+            used |= {m.decode() for m in re.findall(rb'<material id="[^"]*" name="([^"]+)"', new)}
+            if new != data:
+                out[f] = new
+            continue
         if not f.endswith(".cdae"):
             raise ValueError(f"sign_names: {f} is not compiled: run the step after compile_shapes")
         data, seen = _rewrite(F.docs[f], {k[1:]: v for k, v in moved.items() if k[0] == f}, rename, gone)

@@ -555,6 +555,7 @@
   "/levels/ticino/art/shapes/lugano_sud_centro/t_lugano_sud_centro_atlas*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/lugano_sud_centro.py"},
   "/levels/ticino/art/shapes/lugano_sud_centro/t_lugano_sud_centro_lamiera*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/lugano_sud_centro.py"},
   "/levels/ticino/art/shapes/lugano_sud_centro/t_lugano_sud_centro_piega*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/lugano_sud_centro.py"},
+  "/levels/ticino/art/shapes/lugano_sud_centro/t_lugano_sud_centro_rib*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/stazioni_kit.py"},
   "/levels/ticino/art/shapes/lugano_sud_nord/t_lugano_sud_nord_atlas*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/lugano_sud_nord.py"},
   "/levels/ticino/art/shapes/lugano_sud_parco/t_lugano_sud_parco_atlas*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/lugano_sud_parco.py"},
   "/levels/ticino/art/shapes/lugano_sud_tondo/t_lugano_sud_tondo_atlas*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/lugano_sud_tondo.py"},

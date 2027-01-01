@@ -11,6 +11,7 @@ var body := CarBody.new()
 var camera := ChaseCamera.new()
 var daylight := Daylight.new()
 var night_lights := NightLights.new()
+var _stick_out := false            # the stick of the high beam is pushed
 var _lamp := OmniLight3D.new()       # lights the car at night while it is being chosen in the menu
 var solids: NearSolids
 var destruction: Destruction
@@ -98,6 +99,7 @@ func _ready() -> void:
 			_on_lake())
 	add_child(TyreSmoke.new(car))
 	add_child(CarShade.new(car))
+	add_child(CarMirror.new(body, daylight))
 	jet = Jet.new(self)
 	add_child(jet)
 	menu.jump.connect(func(place: Dictionary) -> void:
@@ -112,10 +114,15 @@ func _ready() -> void:
 			_to_car(CarSpec.compact())
 		trial.start(race))
 	menu.race_left.connect(trial.stop)
+	menu.closed.connect(func() -> void:
+		if trial.panel.wants_mouse():
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE)
 	menu.cars.show_car(car.spec, car.spec.paint)
 	traffic = Traffic.new(self)
-	traffic.on = get_tree().current_scene == self or option("traffic") != ""     # a test drives on an empty road, unless it asks
+	# a test drives on an empty road, unless it asks; --traffic=0 empties the road everywhere
+	traffic.on = option("traffic") != "0" and (get_tree().current_scene == self or option("traffic") != "")
 	add_child(traffic)
+	night_lights.traffic = traffic
 	loading = LoadingScreen.new()
 	add_child(loading)
 	loading.begin("", null)
@@ -424,6 +431,9 @@ func _process(dt: float) -> void:
 		Settings.calm(quiet)
 	_lamp.light_energy = daylight.night * 0.6
 	_lamp.visible = menu.shows_car() and daylight.night > 0.0
+	var turned := Controls.take_look(dt)             # also when nobody wants it: the mouse must not save it up
+	if not (quiet or testing):
+		camera.turn_look(turned, car.linear_velocity.length(), dt)
 	if menu.at_start or menu.shows_car():
 		_turn += dt * 0.07 + menu.take_turn(dt)
 		camera.circle(t, _turn, get_world_3d().direct_space_state, car.get_rid(), menu.shows_car())
@@ -440,6 +450,7 @@ func _process(dt: float) -> void:
 	else:
 		world.turning = 0.0
 	world.velocity = car.linear_velocity
+	hud.high_beam = night_lights.on and night_lights.high
 	hud.update(car, world)
 	Sound.hush(_moving or menu.visible)
 	Sound.place(1.0 if camera.mode == 2 else 0.0, world_sound.update(camera.global_position, car.linear_velocity.length(), dt), dt)
@@ -471,7 +482,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("menu"):
 		menu.open()
 	elif e.is_action_pressed("camera"):
-		camera.mode = (camera.mode + 1) % 3
+		camera.next_mode()
 		hud.message(ChaseCamera.NAMES[camera.mode])
 	elif e.is_action_pressed("reset"):
 		_rescue()
@@ -488,8 +499,29 @@ func _unhandled_input(e: InputEvent) -> void:
 		var mode := Driving.turn("mode")
 		hud.message("Modalità %s%s" % [mode.to_lower(), ": questa auto scivola con il freno a mano"
 				if car.drift and car.spec.front_drive == 1.0 else ""])
+	elif not jet.on and _flicks(e):
+		if night_lights.on:
+			night_lights.high = not night_lights.high
+			hud.message("Abbaglianti " + ("accesi" if night_lights.high else "spenti"))
+		else:
+			hud.message("Abbaglianti: solo al buio")
 	elif e.is_action_pressed("next_car"):
 		next_car()
+
+
+## The switch of the high beam. A stick counts once each time it is pushed well out, and the pedals of a steering wheel do not count.
+func _flicks(e: InputEvent) -> bool:
+	if e is InputEventJoypadMotion:
+		if not e.is_action("high_beam") or not Input.is_joy_known(e.device):
+			return false
+		return _stick(e.get_action_strength("high_beam"))
+	return e.is_action_pressed("high_beam")
+
+
+func _stick(out: float) -> bool:
+	var was := _stick_out
+	_stick_out = out > (0.3 if was else 0.7)
+	return _stick_out and not was
 
 
 ## Gears by hand. The buttons of a wheel's H lever stay pressed while a gear is in; keys are only tapped.

@@ -10,6 +10,7 @@ const TIPS := [
 	["gearbox", "%s passa dal cambio automatico al manuale."],
 	["menu", "%s apre il menu: luoghi, comandi e impostazioni."],
 	["look_back", "%s guarda dietro."],
+	["", "Con il mouse o la levetta destra ti guardi attorno."],
 ]
 
 var _root := Control.new()
@@ -92,8 +93,8 @@ func begin(place: String, world: TicinoWorld, version := "") -> void:
 		_fade.kill()
 	if not visible or _place.text == "":
 		var tip: Array = TIPS.pick_random()
-		var codes := Controls.codes(tip[0])
-		_tip.text = str(tip[1]) % GameMenu.key_name(codes[0]) if codes else ""
+		var codes: Array = Controls.codes(tip[0]) if tip[0] else []
+		_tip.text = str(tip[1]) if tip[0] == "" else str(tip[1]) % GameMenu.key_name(codes[0]) if codes else ""
 		_road.value = 0.0
 	if not get_viewport().disable_3d:
 		_had_3d = true

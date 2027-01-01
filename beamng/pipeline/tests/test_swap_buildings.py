@@ -244,7 +244,7 @@ def test_all_lines_are_whole():
     for r in rows:
         s = r["steps"].split()
         assert ("house_looks" in s) == (r["name"] != "malcantone"), r["name"]
-        assert r["name"] == "malcantone" or s[-3:] == ["street_ground", "piazze", "stone_kerbs"] and "sign_names" in s, r["name"]
+        assert r["name"] == "malcantone" or [n for n in s if n != "road_lamps"][-3:] == ["street_ground", "piazze", "stone_kerbs"] and "sign_names" in s, r["name"]
 
 
 def test_a_step_apart_writes_its_files_and_its_failure_stops_the_swap(tmp_path):

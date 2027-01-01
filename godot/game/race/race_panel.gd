@@ -20,6 +20,7 @@ var _flash := UiTheme.label("", 30, 750)
 var _bend := Bend.new()
 var _lamps := Lamps.new()
 var _result := PanelContainer.new()
+var _game: Game
 var _again := Button.new()
 var _left := 0.0
 
@@ -155,17 +156,30 @@ func begin(t: TimeTrial) -> void:
 	_climb.show_race(t.race, t.line)
 	_gate.text = "Da battere: %s" % RaceBook.clock(t.best.t) if t.best else "Oro sotto %s" % RaceBook.clock(t.race.gold, 0)
 	_where.text = "%.1f km, %d m di salita" % [t.race.length / 1000.0, t.race.climb]
-	_result.visible = false
+	_close_result()
 	_lamps.visible = true
 	_bend.visible = false
 	lights(9.0)
 
 
+## The result has buttons, so the pointer must be there.
+func wants_mouse() -> bool:
+	return visible and _result.visible
+
+
 func end() -> void:
 	visible = false
-	_result.visible = false
+	_close_result()
 	if not get_viewport().gui_get_focus_owner() == null and _result.is_ancestor_of(get_viewport().gui_get_focus_owner()):
 		get_viewport().gui_release_focus()
+
+
+## The pointer was there for the buttons; the drive takes the mouse again.
+func _close_result() -> void:
+	if _result.visible:
+		_result.visible = false
+		if _game and not _game.menu.visible:
+			Settings.hide_mouse()
 
 
 ## `left` seconds to the green light.
@@ -230,6 +244,7 @@ func _next_bend(t: TimeTrial) -> void:
 
 # ---------------------------------------------------------------- the result
 func result(t: TimeTrial, run: Dictionary, rank: int) -> void:
+	_game = t.game
 	_bend.visible = false
 	_flash.text = ""
 	_clock.text = RaceBook.clock(run.t)

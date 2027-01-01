@@ -5,7 +5,7 @@ const FILE := "res://traffic/models.bin"
 const LEVELS := 3
 
 static var meshes: Array = []              ## [kind][level]
-static var signal_head: ArrayMesh          ## a traffic light on its pole
+static var signals: Array[ArrayMesh]       ## the poles of the traffic lights by their kind
 static var halo: ArrayMesh                 ## the points of light of a car at night: four squares, UV2.x says which lamp
 static var material: ShaderMaterial
 static var glass: ShaderMaterial           ## see-through, only near by
@@ -51,7 +51,7 @@ static func load_all() -> void:
 			if l == 0:
 				_arrays.append(parts)
 		meshes.append(all)
-	_make_signal()
+	_make_signals()
 	_make_halo()
 
 
@@ -109,34 +109,95 @@ static func _pushed(p: Vector3, at: Vector3, push: Vector3, wide: float) -> Vect
 	return p + push * exp(-o.length_squared() / (wide * wide)) * (0.85 + 0.30 * CarCage.fold(p))
 
 
-static func _make_signal() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var box := func(size: Vector3, at: Vector3, part: int) -> void:
-		var b := BoxMesh.new()
-		b.size = size
-		var q := b.get_mesh_arrays()
-		for i: int in q[Mesh.ARRAY_INDEX]:
-			st.set_normal(q[Mesh.ARRAY_NORMAL][i])
-			st.set_uv(Vector2(part, 0))
-			st.set_uv2(Vector2.ZERO)
-			st.add_vertex(q[Mesh.ARRAY_VERTEX][i] + at)
-	box.call(Vector3(0.11, 3.4, 0.11), Vector3(0, 1.7, 0), 9)
-	box.call(Vector3(0.34, 0.98, 0.20), Vector3(0, 2.95, 0.14), 2)
+## The poles of the traffic lights, by their kind (poles() in godot/export/traffic_net.py): a pole with a head at the roadside, masts
+## with one and with two heads on an arm over the lanes, and a small head between the carriageways under the sign of the priority
+## road. x to the right of who comes, the lamps look to +z, back at him. Swiss sizes: lamps of 200 mm, on an arm 300 mm.
+static func _make_signals() -> void:
+	signals = []
+	for kind in 4:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		match kind:
+			0:
+				_tube(st, Vector3.ZERO, Vector3(0, 3.55, 0), 0.057, 0.057)
+				_head(st, Vector3(0, 2.85, 0.20), 0.105)
+			1, 2:
+				_tube(st, Vector3.ZERO, Vector3(0, 0.9, 0), 0.115, 0.115)
+				_tube(st, Vector3(0, 0.9, 0), Vector3(0, 6.0, 0), 0.095, 0.070)
+				var far := -3.0 if kind == 1 else -6.0
+				_tube(st, Vector3(0, 5.75, 0), Vector3(far - 0.35, 5.82, 0), 0.062, 0.045)
+				_tube(st, Vector3(0, 5.15, 0), Vector3(-0.75, 5.76, 0), 0.028, 0.028)
+				_head(st, Vector3(far, 5.50, 0.17), 0.150)
+				if kind == 2:
+					_head(st, Vector3(-2.7, 5.50, 0.17), 0.150)
+				_head(st, Vector3(0, 2.75, 0.24), 0.105)
+			3:
+				_tube(st, Vector3.ZERO, Vector3(0, 3.95, 0), 0.045, 0.045)
+				_head(st, Vector3(0, 2.55, 0.18), 0.105)
+				for q: Array in [[0.36, 0.058, 12], [0.30, 0.062, 22]]:         # white, yellow on it
+					_face(st, Vector3(0, 3.65, q[1]), q[0], 4, q[2], Vector3.BACK)
+				_face(st, Vector3(0, 3.65, 0.052), 0.36, 4, 21, Vector3.FORWARD)
+		signals.append(st.commit())
+		signals[kind].surface_set_material(0, material)
+
+
+static func _corner(st: SurfaceTool, at: Vector3, n: Vector3, part: int) -> void:
+	st.set_normal(n)
+	st.set_uv(Vector2(part, 0))
+	st.set_uv2(Vector2(-9, 0) if at.x < -1.5 else Vector2.ZERO)      # moves with the length of the arm (traffic_move.gdshaderinc)
+	st.add_vertex(at)
+
+
+## A round plate, or a square that stands on its corner (4).
+static func _face(st: SurfaceTool, at: Vector3, r: float, corners: int, part: int, n: Vector3) -> void:
+	for i in corners:
+		var a := TAU * i / corners
+		var b := TAU * (i + 1) / corners
+		for p: Vector3 in [Vector3.ZERO, Vector3(cos(b) * n.z, sin(b), 0), Vector3(cos(a) * n.z, sin(a), 0)]:
+			_corner(st, at + p * r, n, part)
+
+
+static func _tube(st: SurfaceTool, from: Vector3, to: Vector3, r0: float, r1: float) -> void:
+	var y := (to - from).normalized()
+	var x := y.cross(Vector3.BACK).normalized()
+	var z := x.cross(y)
+	for i in 12:
+		var a := x * cos(TAU * i / 12.0) + z * sin(TAU * i / 12.0)
+		var b := x * cos(TAU * (i + 1) / 12.0) + z * sin(TAU * (i + 1) / 12.0)
+		for q: Array in [[from, r0, a], [to, r1, a], [to, r1, b], [from, r0, a], [to, r1, b], [from, r0, b], [to, 0.0, a], [to, r1, b], [to, r1, a]]:
+			_corner(st, q[0] + q[2] * q[1], q[2], 21)
+
+
+static func _box(st: SurfaceTool, size: Vector3, at: Vector3, part: int) -> void:
+	var b := BoxMesh.new()
+	b.size = size
+	var q := b.get_mesh_arrays()
+	for i: int in q[Mesh.ARRAY_INDEX]:
+		_corner(st, q[Mesh.ARRAY_VERTEX][i] + at, q[Mesh.ARRAY_NORMAL][i], part)
+
+
+## Three lamps, red on top, each under its hood, in a dark box before a dark board with a white rim. `r`: of a lamp.
+static func _head(st: SurfaceTool, at: Vector3, r: float) -> void:
+	var step := r * 2.9
+	_box(st, Vector3(r * 3.1, step * 3.0 + 0.04, 0.16), at, 2)
+	_box(st, Vector3(r * 5.2, step * 3.0 + r * 2.6, 0.014), at + Vector3(0, 0, 0.02), 12)
+	_box(st, Vector3(r * 5.2 - 0.07, step * 3.0 + r * 2.6 - 0.07, 0.020), at + Vector3(0, 0, 0.02), 2)
+	_box(st, Vector3(0.06, 0.12, at.z), at - Vector3(0, 0, at.z * 0.5), 21)
 	for k in 3:
-		# red on top; the lamps look back at who comes
-		var mid := Vector3(0, 3.25 - 0.30 * k, 0.245)
+		var mid := at + Vector3(0, step * (1 - k), 0.083)
+		_face(st, mid, r, 20, 14 + k, Vector3.BACK)
 		for i in 14:
-			var a := TAU * i / 14.0
-			var b := TAU * (i + 1) / 14.0
-			for p: Vector3 in [Vector3.ZERO, Vector3(cos(b), sin(b), 0), Vector3(cos(a), sin(a), 0)]:
-				st.set_normal(Vector3.BACK)
-				st.set_uv(Vector2(14 + k, 0))
-				st.set_uv2(Vector2.ZERO)
-				st.add_vertex(mid + p * 0.105)
-		box.call(Vector3(0.25, 0.02, 0.18), mid + Vector3(0, 0.125, 0.08), 2)
-	signal_head = st.commit()
-	signal_head.surface_set_material(0, material)
+			# the hood goes round from 20 degrees below one side to the other, longest on top; seen from both sides
+			var a := lerpf(-0.35, PI + 0.35, i / 14.0)
+			var b := lerpf(-0.35, PI + 0.35, (i + 1) / 14.0)
+			var p := Vector3(cos(a), sin(a), 0) * (r + 0.012)
+			var q := Vector3(cos(b), sin(b), 0) * (r + 0.012)
+			var pz := Vector3(0, 0, r * (0.7 + 0.9 * maxf(sin(a), 0.0)))
+			var qz := Vector3(0, 0, r * (0.7 + 0.9 * maxf(sin(b), 0.0)))
+			for v: Vector3 in [p, q, q + qz, p, q + qz, p + pz]:
+				_corner(st, mid + v, p.normalized(), 2)
+			for v: Vector3 in [p, q + qz, q, p, p + pz, q + qz]:
+				_corner(st, mid + v, -p.normalized(), 2)
 
 
 static func _make_halo() -> void:
