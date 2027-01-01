@@ -30,11 +30,11 @@ import bng
 import italy_mats
 import kerb_textures as kt
 from config import LEVEL_NAME
-from level_shapes import COLLISION, LevelShapes, mended, on_faces, write_files
+from level_shapes import COLLISION, LevelShapes, mended, on_faces, plain, write_files
 from stone_kerbs import GROUP, NEAR, STONE, WALK, area2, chains, rim, weld
 
 SLAB, GUTTER = "mp_walk_slab", "mp_wear_gutter"
-YARD, EARTH = "mp_yard_asphalt", "mp_wear_edge"
+YARD, EARTH, WEAR = "mp_yard_asphalt", "mp_wear_edge", "mp_wear_"
 ROADS, MARKS = "roads/surfaces", "roads/markings"
 GRID = 10.0                       # m, raster of the houses
 ROUND = 45.0                      # m (sigma): the houses that make a centre
@@ -166,27 +166,31 @@ def far(p, A, B):
 
 
 class Nearest:
-    """Which leg of its own piece is nearest to a point."""
+    """Which leg of its own piece is nearest to a point. The legs are found by points on them (1 m apart), the nearest few are measured."""
 
     def __init__(self, A, B, C):
         self.A, self.B, self.C = A, B, C
-        self.by = {}
-        for i, c in enumerate(C.tolist()):
-            self.by.setdefault(c, []).append(i)
+        n = np.maximum(np.ceil(np.hypot(*(B - A).T)), 1).astype(int) + 1
+        self.of = np.repeat(np.arange(len(A)), n)
+        f = (np.arange(len(self.of)) - np.repeat(np.cumsum(n) - n, n)) / (n[self.of] - 1)
+        q = A[self.of] + f[:, None] * (B - A)[self.of]
+        self.tree = cKDTree(np.c_[q, 1e5 * C[self.of]]) if len(A) else None         # the pieces lie far apart
 
     def __call__(self, p, c):
         out = np.full(len(p), -1)
-        o = np.argsort(c, kind="stable")
-        cut = np.r_[0, np.flatnonzero(np.diff(c[o])) + 1, len(o)]
-        for a, b in zip(cut[:-1], cut[1:]):
-            i = o[a:b]
-            j = np.array(self.by.get(int(c[i[0]]), []), int)
-            if not len(j):
-                continue
-            for k in range(0, len(i), 4096):
-                q = i[k:k + 4096]
-                d = far(p[q][:, None], self.A[j][None], self.B[j][None])
-                out[q] = j[d.argmin(1)]
+        if self.tree is None or not len(p):
+            return out
+        k = min(12, len(self.of))
+        for i in range(0, len(p), 200000):
+            q, e = p[i:i + 200000], c[i:i + 200000]
+            d, j = self.tree.query(np.c_[q, 1e5 * e], k=k, distance_upper_bound=5e4)
+            d, j = d.reshape(len(q), -1), j.reshape(len(q), -1)
+            leg = self.of[np.minimum(j, len(self.of) - 1)]
+            d = np.where(np.isfinite(d), far(q[:, None], self.A[leg], self.B[leg]), np.inf)
+            m = d.min(1, keepdims=True)
+            # as near to two (at a shared end): the smaller number, from every face alike
+            best = np.where(d <= m + 1e-9, leg, len(self.A)).min(1)
+            out[i:i + 200000] = np.where(np.isfinite(m[:, 0]), best, -1)
         return out
 
 
@@ -267,20 +271,23 @@ def lay(T, N, c, A, B, C):
     return T, N, np.stack([across, along], -1), src, len(near.A)
 
 
-def gutters(zi, L, stones, out):
-    """The bands of earth along the kerbs become gutters: another material for those faces."""
+def gutters(zi, L, stones, paved, out):
+    """The bands of earth along the kerbs become gutters (another material for those faces); what wear lay on the yards that are paved now goes."""
     import cdae
     tree = cKDTree(stones)
-    n, rest = 0, 0
+    lo, hi = paved[:, :, :2].min(1), paved[:, :, :2].max(1)
+    rep = {"gutter_faces": 0, "earth_faces": 0, "wear_gone": 0}
     for s in L.shapes:
-        if s.group != MARKS or EARTH not in L.materials(s) or not s.file.endswith(".cdae"):
+        if s.group != MARKS or not any(m.startswith(WEAR) for m in L.materials(s)) or not s.file.endswith(".cdae"):
             continue
+        b = L.bounds(s)
+        here = paved[((lo < b[1][:2]) & (hi > b[0][:2])).all(1)]
         d = cdae.decode(zi.read(s.file))
-        names = [m["name"].split("__")[0] for m in d["materials"]]
-        was = names.index(EARTH)
+        names = [plain(m["name"]) for m in d["materials"]]
+        was = names.index(EARTH) if EARTH in names else -1
         fin = {id(m) for m in cdae.finest_meshes(d)}
-        hit = False
-        for m in d["meshes"]:
+        hit = new = False
+        for k_, m in enumerate(d["meshes"]):
             if m["type"] != 0 or not m["verts"][0]:
                 continue
             a = cdae.mesh_arrays(m)
@@ -288,24 +295,33 @@ def gutters(zi, L, stones, out):
             W = s.world(a["verts"].astype(np.float64))
             idx, prims, at = [], [], 0
             for st, cnt, f in a["primitives"].tolist():
-                t = I[st:st + cnt].reshape(-1, 3)
+                t, mat = I[st:st + cnt].reshape(-1, 3), f & cdae.PRIM_MATERIAL_MASK
+                mid = W[t].mean(1)
+                gone = on_faces(mid, here, -0.12, 0.12)[0] >= 0 if names[mat].startswith(WEAR) else np.zeros(len(t), bool)
                 go = np.zeros(len(t), bool)
-                if f & cdae.PRIM_MATERIAL_MASK == was:
-                    go = np.isfinite(tree.query(W[t].mean(1)[:, :2], distance_upper_bound=KERB_AT)[0])
-                    if id(m) in fin:
-                        n, rest = n + int(go.sum()), rest + int((~go).sum())
-                for k, mat in ((~go, f & cdae.PRIM_MATERIAL_MASK), (go, len(names))):
+                if mat == was:
+                    go = ~gone & np.isfinite(tree.query(mid[:, :2], distance_upper_bound=KERB_AT)[0])
+                if id(m) in fin:
+                    rep["gutter_faces"] += int(go.sum())
+                    rep["earth_faces"] += int((~go & ~gone).sum()) if mat == was else 0
+                    rep["wear_gone"] += int(gone.sum())
+                for k, to in ((~go & ~gone, mat), (go, len(names))):
                     if k.any():
                         idx.append(t[k].ravel())
-                        prims.append((at, 3 * int(k.sum()), (f & ~cdae.PRIM_MATERIAL_MASK) | mat))
+                        prims.append((at, 3 * int(k.sum()), (f & ~cdae.PRIM_MATERIAL_MASK) | to))
                         at += 3 * int(k.sum())
-                hit |= bool(go.any())
+                hit |= bool(go.any() or gone.any())
+                new |= bool(go.any())
+            if not prims:
+                d["meshes"][k_] = {"type": 4}
+                continue
             m["indices"] = (at, 4, np.concatenate(idx).astype("<u4").tobytes())
             m["primitives"] = (len(prims), 12, np.array(prims, "<i4").tobytes())
         if hit:
-            d["materials"].append({**d["materials"][was], "name": GUTTER})
+            if new:
+                d["materials"].append({**d["materials"][was], "name": GUTTER})
             out[s.file] = cdae.encode_raw(d)
-    return {"gutter_faces": n, "earth_faces": rest}
+    return rep
 
 
 def materials(d):
@@ -367,9 +383,12 @@ def walk_slabs_step(root, report=None):
                 Y.append(t[k]), yN.append(n[k]), kind.append(np.full(int(k.sum()), int(m != YARD)))
     Y, yN, kind = np.concatenate(Y), np.concatenate(yN), np.concatenate(kind)
     take = np.zeros(len(Y), bool)
-    stones_xy = np.concatenate([tops.reshape(-1, 3)[:, :2], tops.mean(1)[:, :2]])
-    for kd in (0, 1):
-        k = np.flatnonzero(kind == kd)
+    a, b = tops.reshape(-1, 3)[:, :2], tops[:, [1, 2, 0]].reshape(-1, 3)[:, :2]
+    n = np.maximum(np.ceil(np.hypot(*(b - a).T) / 0.3), 1).astype(int)
+    r = np.repeat(np.arange(len(a)), n)
+    stones_xy = a[r] + ((np.arange(len(r)) - np.repeat(np.cumsum(n) - n, n)) / n[r])[:, None] * (b - a)[r]
+    for kd in (1, 0, 0, 0):                                       # a yard behind a yard, too
+        k = np.flatnonzero((kind == kd) & ~take)
         if not len(k):
             continue
         ly, Py = weld(Y[k].reshape(-1, 3))
@@ -379,7 +398,7 @@ def walk_slabs_step(root, report=None):
         w = 2 * A / np.maximum(O, 1e-6)
         town = np.bincount(c, F.at(Y[k].mean(1)) * area2(Py, Fy), n) / np.maximum(2 * A, 1e-9) >= FLOORS
         Ey, fy = rim(Fy, len(Py))
-        r, hit = beyond(Py, Ey, T, 0.2 if kd == 0 else TOP_UP)
+        r, hit = beyond(Py, Ey, np.concatenate([T, Y[take]]), 0.2 if kd == 0 else TOP_UP)
         ok = np.where(town, w < YARD_W[True], w < YARD_W[False]) if kd == 0 else town & (w > TOP_W) & (A > OWN)
         at = np.bincount(c[fy][r], hit >= 0, n) > 0
         take[k] = (ok & at)[c]
@@ -456,7 +475,7 @@ def walk_slabs_step(root, report=None):
         out[s.file] = cdae.encode_details([(max(4, round(r / NEAR)), det[0]), (2, det[1])], [STONE, WALK, SLAB], "sidewalks_a")
         now += len(det[0]["tris"])
     was = len(T) + sum(len(v[0]) for (_, fine), v in stone.items() if fine)
-    rep.update(gutters(zi, L, stones_xy, out) if len(tops) else {})
+    rep.update(gutters(zi, L, stones_xy, T, out) if len(tops) else {})
     for name, data in pictures().items():
         out[d + name] = data
     mf = d + "main.materials.json"
