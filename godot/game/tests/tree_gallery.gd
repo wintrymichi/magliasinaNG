@@ -8,19 +8,24 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		opt[a.trim_prefix("--").get_slice("=", 0)] = a.get_slice("=", 1)
 	TreeLibrary.setup()
+	if opt.has("time"):                 # under the game's own sky, 0 to 6 as in the menu
+		add_child(load("res://world/daylight.gd").new())
+		Graphics.set_option("time", int(opt.time), false)
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_SKY
 	env.environment.sky = Sky.new()
 	env.environment.sky.sky_material = ProceduralSkyMaterial.new()
 	env.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	add_child(env)
+	if not opt.has("time"):
+		add_child(env)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-42, 50, 0)
 	sun.light_energy = 1.6
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 260
-	add_child(sun)
+	if not opt.has("time"):
+		add_child(sun)
 	var ground := MeshInstance3D.new()
 	ground.mesh = PlaneMesh.new()
 	ground.mesh.size = Vector2(900, 900)
@@ -64,9 +69,11 @@ func _ready() -> void:
 				made.append(n)
 		cam.position = Vector3(0, 0.0, 0)
 		cam.fov = clampf(rad_to_deg(2.0 * atan(x * 0.5 / float(d) * 1100.0 / 2560.0)) * 1.05, 2, 75)
+		rotation = Vector3.ZERO
 		cam.look_at_from_position(Vector3(0, 2, 0), Vector3(0, 8, -float(d)))
+		rotation_degrees.y = float(opt.get("turn", "0"))
 		get_viewport().msaa_3d = Viewport.MSAA_4X
-		for i in 6:
+		for i in int(opt.get("frames", "6")):
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/gallery_%03d.png" % [opt.out, int(d)])

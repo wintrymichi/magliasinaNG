@@ -10,7 +10,8 @@ const SPANS := [0.0, 42.0, 75.0, FADE_TO]
 const LEVELS := 3
 
 ## Bushes: whose leaves and bark they have, and how much darker or lighter these are.
-const LOOKS := {"hazel": ["beech", Color(1.0, 1.0, 0.92)], "bramble": ["beech", Color(0.72, 0.80, 0.70)], "laurel": ["chestnut", Color(0.62, 0.78, 0.66)]}
+const LOOKS := {"hazel": ["beech", Color(1.0, 1.0, 0.92)], "bramble": ["beech", Color(0.72, 0.80, 0.70)], "laurel": ["chestnut", Color(0.62, 0.78, 0.66)],
+		"spruce": ["spruce", Color(0.98, 1.06, 1.06)]}
 ## Layers of the ground inside the woods, by the beginning of their name. Roads and houses never stand on them (they are on the
 ## verges' layers), so undergrowth and more trees can go there without looking for them.
 const WOODS := ["ForestFloor", "BankWood"]

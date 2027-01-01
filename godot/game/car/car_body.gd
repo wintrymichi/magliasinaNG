@@ -44,6 +44,9 @@ func _init() -> void:
 	_mats.paint.roughness = 0.07                  # smooth: the clear coat's own reflection is not in the traced ones
 	_mats.paint.metallic_specular = 0.75
 	_mats.paint2.metallic_specular = 0.75
+	_mats.paint.clearcoat_enabled = true
+	_mats.paint.clearcoat = 1.0
+	_mats.paint.clearcoat_roughness = 0.05
 	brake_lights = _mats.lamp_rear
 	for i in 4:
 		var steer := Node3D.new()
@@ -117,6 +120,7 @@ func _build(f: String) -> void:
 			mi.set_surface_override_material(i, _mats.get(was.resource_name if was else "", _mats.black))
 		mi.lod_bias = LOD_BIAS
 	add_child(model)
+	CarMirror.dress.call_deferred(self)
 	_steering = model.get_node_or_null("steering_wheel")
 	if _steering:
 		_steering_rest = _steering.basis
