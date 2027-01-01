@@ -119,7 +119,7 @@ CARRIAGE_MATS = tuple(m for m in osm_surface.ROAD_MATS + ("mp_road_asphalt_fresh
 def cleaned(d, carriage_tops, painted=None):
     """The paint of network_markings.py redrawn as Swiss markings (markings_clean.py) on the
     carriageways carriage_tops (k, 3, 3), with the junctions and crossings of OSM where available.
-    painted: points (n, 2) of the paint built from the panoramas (no OSM crossing is added there)."""
+    painted: points (n, 2) of the paint of the Magliaso-Pura road (no OSM crossing is added there)."""
     import markings_clean
     import osm
     ways = nodes = None
@@ -144,7 +144,7 @@ def standard(d, roads, carriage_tops):
 
 
 def sv_paint_points(level_dir):
-    """Points (n, 2) of the paint of the panorama route (art/shapes/roads/markings.dae), if built."""
+    """Points (n, 2) of the paint of the Magliaso-Pura route (art/shapes/roads/markings.dae), if built."""
     f = os.path.join(level_dir, "art", "shapes", "roads", "markings.dae")
     if not os.path.exists(f):
         return None
@@ -251,7 +251,7 @@ def build(level_dir, scene, net=None, tops=None, hint=None, carriage_tops=None, 
 # repository (dati/network_markings.json.gz), cleaned by markings_clean.py, on the road meshes of the
 # zip: the carriageways for the width of the pedestrian crossings, every top face for the heights,
 # and the old paint as the height hint where a road passes under a bridge. The new shapes get the
-# detail size of optimize_level.py (v2.5). The paint of the panorama route (markings.dae) and
+# detail size of optimize_level.py (v2.5). The paint of the Magliaso-Pura route (markings.dae) and
 # everything else is copied as it is (same entries, same dates: the game keeps its converted shapes).
 #
 # A finishing step of build_level.py (FINISH), on the built level; alone: python build_level.py --finish markings

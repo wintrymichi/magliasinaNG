@@ -117,6 +117,30 @@ weather_tex={
 "type": "sampler2D",
 "value": ""
 }
+house_colour={
+"type": "sampler2DArray",
+"value": ""
+}
+house_relief={
+"type": "sampler2DArray",
+"value": ""
+}
+openings_colour={
+"type": "sampler2D",
+"value": ""
+}
+openings_relief={
+"type": "sampler2D",
+"value": ""
+}
+cells_colour={
+"type": "sampler2D",
+"value": ""
+}
+cells_relief={
+"type": "sampler2D",
+"value": ""
+}
 surface_on={
 "type": "float",
 "value": 0.0

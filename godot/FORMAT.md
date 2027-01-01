@@ -82,7 +82,9 @@ then the raw data. Offsets are bytes from the start of the data.
 ```
 
 `pos` and `normal` float32 x 3, `uv` and `uv2` float32 x 2, `color` uint8 x 4 (RGBA, sRGB), `index` uint32.
-`uv2`, `color` and `normal` may be null. Finest level first; `end_m` is the distance where the level stops being drawn
+`marks`, only on the walls of houses, uint8 x 4: 0, 0, 8 x (metres over the ground + 4), 8 x metres under the top of the wall; the third
+is 0 where it is not known (`export/marks.py`).
+`uv2`, `color`, `marks` and `normal` may be null or missing. Finest level first; `end_m` is the distance where the level stops being drawn
 (0 = no limit). Triangles are **clockwise seen from outside** (as `ArrayMesh` wants and as `.cdae` has them) and UVs have
 V = 0 at the top of the image. The game does not flip anything.
 
@@ -133,3 +135,6 @@ A mesh has one surface for each way of drawing (opaque, cut out, see-through, pa
   material by itself (`free_*`, `tc_*`, `ter_*`, water), which is as it was.
 - `res://common/arrays/<id>_<set>.ctexarray`: the arrays all zones share, in the texture packs. Which picture is which layer is in
   `godot/game/tools/layers.json` (`export/layer_list.py`); `<id>` is its hash, so packs of two lists can lie side by side.
+- Meta `flat` = true on the node of a road piece in a tile scene: none of it is more than 0.5 m over the ground, so its shadow is not worth a draw. Rare: in central Lugano
+  every tile of `roads/surfaces` has roads that stand 2 to 12 m over the ground somewhere (a tenth of the vertices is over 0.5 m).
+- The pavements of zones made before the map's step `stone_kerbs` get their asphalt (`godot/game/textures/walk_*.png`) here, as `Surfaces.renew` gives it to older packs.

@@ -33,7 +33,7 @@ CALM_GRASS = {
 SEASON = groundcover.SEASON
 # object name -> {field: value}
 SKY = {
-    "autumn": {   # Street View capture: October 2022, late morning, hazy and mostly overcast
+    "autumn": {   # late morning, hazy and mostly overcast
         "tod": {"day": 280},
         "clouds": {"coverage": 1.1, "exposure": 1.4},
         "sunsky": {"sunScale": [0.996, 0.831, 0.729, 1], "ambientScale": [1, 0.894, 0.78, 1]},

@@ -15,3 +15,13 @@ def test_the_railing_has_a_length_without_the_level(monkeypatch):
     assert np.ptp(V[:, 0]) > 30 and np.ptp(V[:, 1]) > 30
     d = np.hypot(*(V[:, None, :2] - ct.AXIS[None]).transpose(2, 0, 1)).min(1)
     assert 4.0 < d.min() and d.max() < 7.0
+
+
+def test_a_level_without_the_rail_gets_no_banners(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(ct.Strada, "ROOT", str(tmp_path))
+    monkeypatch.setattr(ct, "_rail", lambda *a: [])
+    t = ct.Tornante1()
+    t.m, t.d = kit.Mesh(t.F), kit.Mesh(t.F)
+    atlas = type("A", (), {"uv": lambda self, cell: [(0, 0), (1, 0), (1, 1), (0, 1)]})()
+    t.build(atlas, lambda x, y: 300.0)
+    assert "banners without a rail" in capsys.readouterr().out

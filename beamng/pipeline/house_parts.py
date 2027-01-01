@@ -19,17 +19,19 @@ No collision and no shadow: Lugano has no room for more (53 fps in the worst 1 %
 import hashlib, math, os
 import numpy as np
 import shapely
+import house_face
 from config import PROJECT
 from house_photos import MEANS
 
 FILE = os.path.join(PROJECT, "dati", "case_pezzi", "parts.npz")
-SMALL = ("grille", "lamp", "letterbox", "corbel", "corbel_wood", "hood", "band", "garage_frame", "canopy_stone", "condenser", "cornice", "skylight",
+SMALL = ("pot", "bin", "bench", "grille", "lamp", "letterbox", "corbel", "corbel_wood", "hood", "band", "garage_frame", "canopy_stone", "condenser", "cornice", "skylight",
          "quoin0", "quoin1", "quoin2", "quoin3")
 CELL = 1000                     # px of a cell in the atlas of 4096
 # class of the kit -> (cell, metres across it)
 AREA = {"stone": ("granite", 2.0), "plaster": ("lime", 2.44), "wall": ("lime", 2.44), "wood": ("planks", 1.95), "piode": ("slabs", 2.93),
-        "clay": ("lime", 2.44), "cloth": ("cloth", 2.0), "tegole": ("tiles", 3.9), "coppi": ("canal", 3.9)}
-CELLS = ("granite", "lime", "planks", "slabs", "tiles", "canal", "cloth")
+        "clay": ("lime", 2.44), "cloth": ("cloth", 2.0), "tegole": ("tiles", 3.9), "coppi": ("canal", 3.9), "leaf": ("leaves", 1.4)}
+CELLS = ("granite", "lime", "planks", "slabs", "tiles", "canal", "cloth", "gate", "glazing", "leaves")          # nine of CELL px, then those of SMALL_CELL in a fourth column
+SMALL_CELL = 960
 GRANITE, IRON, CLAY = (158, 156, 150), (52, 52, 54), (176, 104, 74)
 SHUT = (232, 230, 224)
 AWNINGS = ((206, 118, 52), (196, 160, 92), (92, 122, 88), (150, 60, 52), (212, 200, 172), (96, 112, 138))
@@ -42,7 +44,20 @@ def _u(key, salt=""):
 def cell_box(name):
     """(x0, y0) px from the lower left corner of the atlas: free of case_auto's cells (over 3232) and of the white spot in the corner."""
     i = CELLS.index(name)
+    if i > 8:
+        return 64 + 3 * (CELL + 16), 64 + (i - 9) * (SMALL_CELL + 16)
     return 64 + i % 3 * (CELL + 16), 64 + i // 3 * (CELL + 16)
+
+
+def cell_size(name):
+    return CELL if CELLS.index(name) < 9 else SMALL_CELL
+
+
+def cell_uv(name, size=4096):
+    """Corners of a whole cell, from the lower left one, as the atlas of case_auto gives its own."""
+    x, y = cell_box(name)
+    a, b, c, d = (x + 2) / size, (y + 2) / size, (x + cell_size(name) - 2) / size, (y + cell_size(name) - 2) / size
+    return np.array([(a, b), (c, b), (c, d), (a, d)])
 
 
 def cells(photos):
@@ -69,11 +84,58 @@ def cells(photos):
     weave = 1 + 0.03 * np.sin(np.arange(CELL) * 2.1)
     out["cloth"] = np.clip(st[None, :, None] * weave[:, None, None], 0, 1).astype(np.float32) * np.ones(3, np.float32), \
         np.full((CELL, CELL), 0.9, np.float32), flat
+    out["gate"], out["glazing"], out["leaves"] = gate_cell(), glazing_cell(), house_face.leaf_cell(SMALL_CELL)
     return out
 
 
+def _bumps(h, k):
+    nm = np.full((*h.shape, 3), (0.5, 0.5, 1.0), np.float32)
+    nm[..., 0] -= (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * k
+    nm[..., 1] += (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * k
+    return np.clip(nm, 0, 1)
+
+
+def gate_cell():
+    """The sectional gate of a workshop, tinted by its colour: seven panels of ribbed sheet, the fourth from the ground of glass."""
+    from scipy.ndimage import gaussian_filter
+    y, x = np.mgrid[0:CELL, 0:CELL].astype(np.float32) / CELL
+    row, v = np.divmod((1 - y) * 7, 1)
+    c = np.full((CELL, CELL), 0.86, np.float32)
+    rib = np.where(np.abs((v * 4) % 1 - 0.5) < 0.09, 1.0, 0.0)
+    c *= 1 - 0.12 * gaussian_filter(rib, 1.2)
+    h = -rib
+    seam = v < 0.035
+    c[seam] *= 0.45
+    h[seam] = -2
+    u = (x * 5) % 1
+    glass = (row == 3) & (u > 0.07) & (u < 0.93) & (v > 0.16) & (v < 0.86)
+    c *= 0.94 + 0.06 * gaussian_filter(np.random.default_rng(5).standard_normal((CELL, CELL)).astype(np.float32), (90, 12)) * 30
+    c *= 1 - 0.25 * np.clip(1 - (1 - y) * 14, 0, 1)                    # dirt at the foot
+    col = np.clip(c, 0, 1)[..., None] * np.ones(3, np.float32)
+    col[glass] = np.array([0.10, 0.12, 0.14]) * (1 + 0.8 * (x[glass] * 3 % 1)[:, None])
+    return col.astype(np.float32), np.where(glass, 0.08, 0.5).astype(np.float32), _bumps(gaussian_filter(np.where(glass, -2, h), 1.0), 0.12)
+
+
+def glazing_cell():
+    """Two tall panes of the front of a shop or an office: a dim room with a counter and lamps, no name, no goods."""
+    from scipy.ndimage import gaussian_filter
+    y, x = np.mgrid[0:CELL, 0:CELL].astype(np.float32) / CELL
+    z = 1 - y
+    room = np.array([0.13, 0.135, 0.14]) * (0.6 + 0.6 * z)[..., None]
+    room[z < 0.12] = (0.17, 0.155, 0.14)                                  # the floor
+    counter = (z > 0.10) & (z < 0.33) & (x > 0.58) & (x < 0.9)
+    room[counter] = (0.22, 0.20, 0.18)
+    for a in (0.18, 0.42, 0.66, 0.88):
+        room += 0.30 * np.exp(-((x - a) ** 2 / 0.0012 + (z - 0.86) ** 2 / 0.00012))[..., None] * np.array([1.0, 0.95, 0.85])
+    room = gaussian_filter(room, (3, 3, 0))
+    room += (0.05 + 0.10 * np.clip(1.6 * (x * 0.7 + z - 0.75), 0, 1))[..., None] * np.array([0.75, 0.9, 1.05])     # the sky in the panes
+    frame = (np.abs(x - 0.5) < 0.012) | (np.abs(z - 0.78) < 0.008) | (z < 0.02)
+    room[frame] = (0.2, 0.205, 0.215)
+    return np.clip(room, 0, 1).astype(np.float32), np.where(frame, 0.4, 0.06).astype(np.float32), _bumps(gaussian_filter(frame.astype(np.float32) * 2, 1.5), 0.12)
+
+
 MEAN = {"granite": (184, 182, 177), "lime": MEANS["plaster"], "planks": MEANS["wood"], "slabs": MEANS["piode"], "tiles": MEANS["tegole"],
-        "canal": MEANS["coppi"], "cloth": (255, 255, 255)}
+        "canal": MEANS["coppi"], "cloth": (255, 255, 255), "gate": (255, 255, 255), "glazing": (255, 255, 255), "leaves": (165, 172, 150)}
 
 
 class Kit:
@@ -98,6 +160,15 @@ class Kit:
             t[w] = e[np.arange(len(q)), ln.argmax(1)][w]                # the grain runs along a beam
             t /= np.linalg.norm(t, axis=1)[:, None]
             self.parts[k] = (q, c, a, t, np.cross(n, t))
+        self.cls += [c for c in ("leaf", "clay", "paint", "stone") if c not in self.cls]
+        for k, faces in house_face.parts().items():
+            q = np.array([f[0] for f in faces], float)
+            n = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
+            n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
+            t = np.c_[-n[:, 1], n[:, 0], np.zeros(len(n))]
+            t[np.hypot(n[:, 0], n[:, 1]) < 0.05] = (1, 0, 0)
+            t /= np.linalg.norm(t, axis=1)[:, None]
+            self.parts[k] = (q, np.array([self.cls.index(f[1]) for f in faces]), np.array([f[2] for f in faces], float), t, np.cross(n, t))
         self.height = {k: float(v[0][..., 2].max()) for k, v in self.parts.items()}
 
     def put(self, out, part, o, ex, ey, ez, scale=(1, 1, 1), tone=None, roof="tegole", key="", far=False):
@@ -130,7 +201,7 @@ class Kit:
                 ext = uv[s].max(1, keepdims=True) - lo
                 k = np.minimum(1.0, m / np.maximum(ext, 1e-6))
                 x = (uv[s] - lo) * k + rnd[s][:, None] * (m - ext * k)
-                U[s] = (np.array(cell_box(cell)) + 2 + x / m * (CELL - 4)) / self.S
+                U[s] = (np.array(cell_box(cell)) + 2 + x / m * (cell_size(cell) - 4)) / self.S
                 col = col / np.array(MEAN[cell], float) * 255
             C[s, :, :3] = np.clip(col, 0, 255)[None, None] * a[s][..., None]
         for v, mat in ((0, self.atlas), (1, self.lit)):
@@ -138,6 +209,23 @@ class Kit:
             if s.any():
                 out.block(mat, P[s], U[s], np.round(C[s]).astype(np.uint8), 2 if far else 0 if part in SMALL else 1)
         return n
+
+
+    def piece(self, cell, uv, tone, shade, P):
+        """(uvs in the atlas, colours) of quads P with uvs in metres: each laid on another part of the cell."""
+        m = {"granite": 2.0, "lime": 2.44}[cell]
+        ext = uv.max(1, keepdims=True)
+        k = np.minimum(1.0, m / np.maximum(ext, 1e-6))
+        u = np.abs(P[:, 0] * (12.9898, 78.233, 37.719)).sum(1, keepdims=True) % 1
+        move = np.stack([u, u * 7.31 % 1], -1) * (m - ext * k)
+        U = (np.array(cell_box(cell)) + 2 + (uv * k + move) / m * (CELL - 4)) / self.S
+        c = np.clip(np.asarray(tone, float) / np.array(MEAN[cell], float) * 255 * shade, 0, 255)
+        return U, np.broadcast_to(np.round(np.r_[c, 255]).astype(np.uint8), (len(P), 4, 4)).copy()
+
+    def glass(self, out, P, level):
+        """Dark glass on the quads P."""
+        a, b, c, d = self.pane
+        out.block(self.atlas, P, np.broadcast_to(np.array([(a, b), (c, b), (c, d), (a, d)]), (len(P), 4, 2)).copy(), np.full((len(P), 4, 4), 255, np.uint8), level)
 
 
 # ------------------------------------------------------------------ what a house is
@@ -343,7 +431,7 @@ class House:
     # ---------------- the walls
     def doors(self):
         P, N, S, K = self.op[:4]
-        for i in [i for i in range(len(K)) if str(K[i]).startswith("door")][:4]:
+        for i in [i for i in range(len(K)) if str(K[i]).startswith("door") and i not in getattr(self, "portals", ())][:4]:
             n, (w, h) = N[i], S[i]
             e = np.array([-n[1], n[0], 0.0])
             k = f"{self.key}:{P[i][0]:.1f}:{P[i][1]:.1f}"

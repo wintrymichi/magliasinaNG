@@ -1,2 +1,0 @@
-# read by .github/workflows/godot_trial.yml: "<zone> <asset numbers of the finished zone>"
-ti_1_0 965685964 965693078

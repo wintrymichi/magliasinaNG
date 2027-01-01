@@ -23,6 +23,7 @@ import time
 import zlib
 
 import bng
+import marking_sense
 import numpy as np
 import shapely
 import straight_lines as sl
@@ -739,9 +740,11 @@ def lines_orto_step(root, report=None, data=None):
     G = Ground(np.concatenate(paved), np.concatenate([none] + lids), Terrain(zi, L.lv))
     del paved, lids
     B = cKDTree(samples(np.concatenate(bus))[0][:, :2]) if bus else None
+    data, sense = marking_sense.tidy(data)
+    sense.pop("where")
     W, Y, rep = paint(W, Y, data, G, B)
     W = np.concatenate([W] + light)
-    rep = {"survey": True, "marking_shapes": len(mine), "signal_shapes": len(gone), **rep}
+    rep = {"survey": True, "marking_shapes": len(mine), "signal_shapes": len(gone), "sense": sense, **rep}
     if len(Y) and YELLOW not in names:
         names[YELLOW] = YELLOW
         if names[WHITE] != WHITE:                           # (a zone names its materials with a hash: there is none to use)

@@ -10,7 +10,7 @@
 
 The layout runs as buildings_mesh.build runs it for one building, with what is at hand outside a build: the register
 of dati/gwr_area.json.gz by its reference points, the roads and the shops of OSM (the extracts in dati), the shutters
-seen in the panoramas (dati/facade_colors.json); a block of several houses of the cadastral survey is one house here.
+of the open street photos (dati/street_tones.json); a block of several houses of the cadastral survey is one house here.
 Every facade is also laid out without the measurements and compared with the level's (agree: the share of the
 openings of either drawn on both), which tells where the reconstruction is not the level's.
 
@@ -158,7 +158,6 @@ def review(pack, res_dir, lv, out, zone="", atlas_dir=None, per_sheet=4, least_c
                                                                  np.atleast_1d(np.asarray(y, float))), streets())
     gwr = register(blds, fps)
     with_shop = shops(blds, fps)
-    sv = json.load(open(facades.FACADE_COLORS)) if os.path.exists(facades.FACADE_COLORS) else {}
     meas = json.load(open(os.path.join(res_dir, "facades.json")))
     by_uuid = {}
     for key, v in meas.items():
@@ -170,10 +169,8 @@ def review(pack, res_dir, lv, out, zone="", atlas_dir=None, per_sheet=4, least_c
             continue
         b = blds[pos[uid]]
         fs = {f.key: f for f in sf.facades_of(b)}
-        s = sv.get(uid, {})
         style = facades.style_of(b, gwr.get(uid, {}), fps[pos[uid]].area, float(b["bbox"][1][2] - b["bbox"][0][2]),
-                                 None, shutter=(s["shutter"], s.get("shutter_frac", 0.0)) if s.get("shutter") else None,
-                                 shop=uid in with_shop)
+                                 None, shop=uid in with_shop)
         records = [v["record"] for _, v in items if v.get("record")]
         em0 = layout(b, style, ctx, index, None)
         em1 = layout(b, style, ctx, index, records)

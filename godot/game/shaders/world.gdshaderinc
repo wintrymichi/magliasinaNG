@@ -5,6 +5,7 @@
 #include "res://shaders/fade.gdshaderinc"
 #include "res://shaders/surface.gdshaderinc"
 #include "res://shaders/detail.gdshaderinc"
+#include "res://shaders/house.gdshaderinc"
 
 #if defined(MANY) && !defined(TABLE_IN_VERTEX)
 #define LATE                           // the pixels read the table, and only the row goes from the corners to them (--many=early: as before, to measure)
@@ -23,7 +24,7 @@ uniform sampler2DArray orm_big : hint_default_white, filter_linear_mipmap_anisot
 varying flat float row_of;
 #else
 varying flat vec4 tint;
-varying flat vec4 numbers;             // roughness, metallic, cutoff, slope_earth
+varying flat vec4 numbers;             // roughness, metallic, cutoff, slope_earth (1) or the age of plaster (2 to 4)
 varying flat vec4 pictures;            // albedo, normal, orm: -1 none, a layer, 1000 + a big layer, 2000 the surface's own; kind of surface
 varying flat vec3 glow;
 #endif
@@ -33,7 +34,8 @@ varying flat vec3 glow;
 #define has_normal (pictures.y > -0.5)
 #define has_orm (pictures.z > -0.5)
 #define surface int(round(pictures.w))
-#define slope_earth (numbers.w > 0.5)
+#define slope_earth (int(round(numbers.w)) == 1)
+#define made (int(round(numbers.w)))
 // `at` is flat, the same for the four pixels of a quad, so the card's own derivatives are right in the branches too. Real branches and not ?:, or a card may read all three
 #ifdef ONE_ARRAY
 #define PICK(to, at, small, big, own) to = texture(small, vec3(uv, mod(at, 1000.0)));          // wrong pictures, to measure what the choice costs (--many=small)
@@ -62,6 +64,7 @@ global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disab
 uniform vec3 glow : source_color = vec3(0.0);
 uniform vec2 uv_scale = vec2(1.0);
 uniform int surface = -1;              // the kind of detail.gdshaderinc, set by world/surfaces.gd; -1: none
+uniform int made = 0;                  // of plaster: 2 to 4, how old the house is (Surfaces.AGES)
 uniform bool slope_earth = false;      // steep parts are the side of a road and show earth
 #endif
 
@@ -81,6 +84,7 @@ varying vec4 vcol;
 varying flat vec3 change;              // how far the coarser level has come, how far this one has gone, last
 varying vec2 rel;
 varying vec3 place;
+varying vec2 marks;                    // of a wall: metres over the ground and under its top, -100: not known
 
 // sRGB, as the exporter writes them
 vec4 vertex_colour_of(vec4 c) {
@@ -131,6 +135,10 @@ void vertex() {
 		if (whole_span.x > 0.0) change.x = smoothstep(whole_span.x * detail * 0.9, whole_span.x * detail * 1.1, d);
 		if (whole_span.y > 0.0) change.y = smoothstep(whole_span.y * detail * 0.9, whole_span.y * detail * 1.1, d);
 	}
+	marks = vec2(-100.0);
+#ifdef MANY
+	if (CUSTOM0.z > 0.0) marks = CUSTOM0.zw * 255.0 / 8.0 - vec2(4.0, 0.0);
+#endif
 #ifndef LATE
 	vcol = vec4(1.0);
 	if (vertex_colour) {
@@ -156,6 +164,16 @@ void fragment() {
 #else
 	vec2 uv = UV;
 #endif
+	bool house = surface >= WALL && surface != CELLS;
+#ifndef BLEND
+#ifdef SCISSOR
+	bool opening = surface == OPENING;
+#else
+	bool opening = surface == CELLS && fract(uv.y) < 442.0 / 4096.0;
+#endif
+	vec4 relief = vec4(0.5, 0.5, 0.85, 0.25);
+	vec3 tt = TANGENT, bb = BINORMAL;
+#endif
 #ifdef MANY
 	vec4 c = tint * vcol;
 	vec4 p = vec4(1.0);
@@ -164,15 +182,42 @@ void fragment() {
 #else
 	vec4 c = texture(albedo_tex, uv) * tint * vcol;
 #endif
+#ifndef BLEND
+	if (opening) {
+#ifndef SCISSOR
+		// these meshes may come without tangents
+		vec3 px = dFdx(VERTEX), py = dFdy(VERTEX);
+		vec2 ux = dFdx(uv), uy = dFdy(uv);
+		float turn = ux.x * uy.y - ux.y * uy.x < 0.0 ? -1.0 : 1.0;
+		tt = (px * uy.y - py * ux.y) * turn;
+		bb = (px * uy.x - py * ux.x) * turn;
+#endif
+		tt = normalize(tt + vec3(1e-9));
+		bb = normalize(bb + vec3(1e-9));
+		vec3 eye = normalize(VERTEX);
+		vec3 look = vec3(dot(eye, tt), dot(eye, bb), dot(eye, NORMAL));
+#ifdef SCISSOR
+		vec2 dx = dFdx(uv), dy = dFdy(uv);
+		vec2 at = opening_uv(openings_relief, ATLAS_M, 0.27, uv, look, length(VERTEX), dx, dy);          // from a little behind the wall
+		c *= vec4(textureGrad(openings_colour, at, dx, dy).rgb, texture(openings_colour, uv).a);
+		relief = textureGrad(openings_relief, at, dx, dy);
+#else
+		vec2 fit = vec2(1.0, 1.0 / CELLS_V), dx = dFdx(uv) * fit, dy = dFdy(uv) * fit;
+		vec2 at = opening_uv(cells_relief, CELLS_M, 0.40, fract(uv) * fit, look, length(VERTEX), dx, dy);          // from the casement
+		c = tint * vcol * vec4(textureGrad(cells_colour, at, dx, dy).rgb, 1.0);
+		relief = textureGrad(cells_relief, at, dx, dy);
+#endif
+	}
+#endif
 	ALBEDO = c.rgb;
 #ifdef SCISSOR
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = cutoff;
 	ALPHA_ANTIALIASING_EDGE = 0.3;
 #ifdef MANY
-	ALPHA_TEXTURE_COORDINATE = uv * (pictures.x < 999.5 ? vec2(1024.0) : pictures.x < 1999.5 ? vec2(2048.0) : vec2(textureSize(albedo_tex, 0)));
+	ALPHA_TEXTURE_COORDINATE = uv * (opening ? vec2(4096.0, 2048.0) : pictures.x < 999.5 ? vec2(1024.0) : pictures.x < 1999.5 ? vec2(2048.0) : vec2(textureSize(albedo_tex, 0)));
 #else
-	ALPHA_TEXTURE_COORDINATE = uv * vec2(textureSize(albedo_tex, 0));
+	ALPHA_TEXTURE_COORDINATE = uv * (opening ? vec2(4096.0, 2048.0) : vec2(textureSize(albedo_tex, 0)));
 #endif
 #endif
 #ifdef BLEND
@@ -185,13 +230,50 @@ void fragment() {
 #else
 	vec3 orm = has_orm ? texture(orm_tex, uv).rgb : vec3(1.0);
 #endif
+#ifndef BLEND
+	if (opening) orm = vec3(1.0, relief.b, 0.0);
+#endif
 	AO = orm.r * texture(rt_ao, SCREEN_UV).r;
 	ROUGHNESS = orm.g * roughness_k;
 	METALLIC = orm.b * metallic_k;
 	SPECULAR = 0.4;
 	if (lamps > 0.0 && glow.r > 0.0) EMISSION = glow * lamps * (1.0 - smoothstep(0.10, 0.25, orm.g)) * (0.35 + 2.5 * c.rgb);
 	vec3 flat_n = NORMAL;
-	if (surface >= 0 && surface_on > 0.0) {
+#ifndef BLEND
+	if (opening) {
+		float pane = 1.0 - smoothstep(0.08, 0.12, relief.b);
+		vec2 t = (relief.rg * 2.0 - 1.0) * 0.45;        // the corners' shade is in the colour; more, and slats and sills turn blue with the sky
+		t.y = min(t.y, 0.10);
+		// old panes are not quite flat: the sky in them bends
+		t = mix(t, 0.012 * vec2(cloud_at(place.xz + place.yy, 1.5, vec2(0.002), vec2(0.002)), cloud_at(place.yx, 1.5, vec2(0.002), vec2(0.002))), pane);
+		NORMAL = normalize(tt * t.x + bb * t.y + NORMAL * sqrt(max(0.0, 1.0 - dot(t, t))));
+		SPECULAR = mix(0.4, 1.0, pane);
+		ROUGHNESS = mix(relief.b, 0.04, pane);
+		METALLIC = 0.0;
+		ALBEDO *= 1.0 - 0.35 * pane;                        // by day a room is darker than the street
+	}
+#endif
+#ifndef BLEND
+	if (house && surface != OPENING) {
+		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec3 colour = ALBEDO;
+		float rough = 0.9;
+		if (surface == WALL || surface == PLINTH) {
+			wall_add(surface == PLINTH, made, place, vcol.rgb, marks.x, marks.y, length(VERTEX), n, colour, rough);
+		} else if (surface == BRICK || surface == PANEL) {
+			colour *= surface == BRICK ? 0.62 : 0.84;              // the mean of the pictures of the packs, linear
+			block_add(surface == BRICK, made, place, vcol.rgb, marks.x, marks.y, length(VERTEX), n, colour, rough);
+		} else {
+			house_add(surface, uv, vcol.rgb, place, (INV_VIEW_MATRIX * vec4(TANGENT, 0.0)).xyz, (INV_VIEW_MATRIX * vec4(BINORMAL, 0.0)).xyz,
+					length(VERTEX), n, colour, rough);
+		}
+		ALBEDO = colour;
+		ROUGHNESS = clamp(rough, 0.05, 1.0);
+		SPECULAR = 0.3;
+		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	}
+#endif
+	if (surface >= 0 && surface < WALL && surface_on > 0.0) {
 		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		vec3 colour = ALBEDO;
 		float rough = ROUGHNESS;
@@ -219,7 +301,11 @@ void fragment() {
 		ROUGHNESS = rough;
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	}
+#ifdef BLEND
 	if (has_normal) {
+#else
+	if (has_normal && !opening) {
+#endif
 		// what NORMAL_MAP does, written out: the wet road needs the normal
 #ifdef MANY
 		PICK(p, pictures.y, normal_small, normal_big, normal_tex)

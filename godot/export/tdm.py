@@ -4,14 +4,14 @@ import struct
 
 import numpy as np
 
-ARRAYS = (("pos", "<f4", 3), ("normal", "<f4", 3), ("uv", "<f4", 2), ("uv2", "<f4", 2), ("color", "u1", 4), ("index", "<u4", 0))
+ARRAYS = (("pos", "<f4", 3), ("normal", "<f4", 3), ("uv", "<f4", 2), ("uv2", "<f4", 2), ("color", "u1", 4), ("marks", "u1", 4), ("index", "<u4", 0))
 # steps the floats are rounded to: their last bits then are zero and the package compresses better. A quarter of a millimetre at most
 # (road overlays lie 4 mm apart), a quarter of a pixel in a picture of 4096
 STEPS = {"pos": 2048, "normal": 1024, "uv": 16384, "uv2": 16384}
 
 
 def encode(lods):
-    """lods: [{"end_m": m, "surfaces": [{"material", "pos", "index", and "normal", "uv", "uv2", "color" or None}]}], finest first."""
+    """lods: [{"end_m": m, "surfaces": [{"material", "pos", "index", and "normal", "uv", "uv2", "color", "marks" or None}]}], finest first."""
     data, out = bytearray(), []
     for lod in lods:
         surfaces = []
@@ -39,7 +39,7 @@ def decode(b):
     for lod in d["lods"]:
         for s in lod["surfaces"]:
             for name, dtype, cols in ARRAYS:
-                if s[name] is not None:
+                if s.setdefault(name, None) is not None:
                     k = s["indices"] if name == "index" else s["verts"] * cols
                     a = np.frombuffer(b, dtype, k, 8 + n + s[name])
                     s[name] = a if name == "index" else a.reshape(-1, cols)

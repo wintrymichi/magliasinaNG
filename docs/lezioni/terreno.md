@@ -148,3 +148,15 @@ vertices more than 1 m over all round them 444 -> 104. 274 s on that zone with 3
 - Teeth of ground before the tall walls of the railway were the plainest fault of the valleys (Giornico, -1910, 48057): the same rule as in Lugano took them away.
 - Still wrong: a patch of rock where the paving of the square before the cathedral of Lugano has a hole (6142, 1568); a small house that stands on a
   track (Giornico, -1874, 47934).
+
+## The ground at fronts and at free edges (step `calm_lines`, 2026-12-31)
+
+- Ground that climbs up a front of a house (over 0.8 m) goes down, except where a wall stands between.
+- Under the free edge of a yard, path or pavement that hangs in the air the ground comes up, 1.6 m at most and never over the lowest edge near by. The
+  first version took the highest edge and piled up 11 m.
+- Only edges that hang 0.15 m or more count. With 0.08 m the step touched 180,000 ground points in Bosco Gurin, where the paths were fine already;
+  with 0.15 m it is 36,000.
+- Plants move with the ground up as well as down (`clean_ground.forest_changes`).
+- A ground corner carries the ground for 1.5 m round it: raised for an edge it came through the paving beside. What was raised is pressed back under
+  every paving there (`at_edges`).
+- A brown patch over a road in render3d was only its coarse far terrain (docs/lezioni/render_e_verifica.md): lower it by 25 m before judging a view.

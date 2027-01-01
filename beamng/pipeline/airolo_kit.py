@@ -53,6 +53,7 @@ ORIGIN, FRAME, CANOPIES, data, uv = AIROLO.origin, AIROLO.frame, AIROLO.canopies
 
 class Survey:
     """The measured roof of a house: triangles (k, 3, 3) in the frame, looking up."""
+    BY_PIECES = False       # True: a rim that runs on past the lower roof gets its wall there too (see risers)
 
     def __init__(self, tris, over=0.35, blocked=None):
         T = np.asarray(tris, float).reshape(-1, 3, 3)
@@ -150,10 +151,14 @@ class Survey:
             L = np.hypot(*(b - a)[:2])
             if L > 0.15:
                 e = (b - a)[:2] / L
-                mid = (a + b)[:2] / 2
-                low = self.z(mid + 0.1 * np.array([e[1], -e[0]]))
-                if low is not None and low < at(p, mid) - least:
-                    E.append((a[:2], b[:2]))
+                # only the middle of the rim is asked: one of 40 m beside a low wing of 15 m got no wall over the wing
+                n = max(1, math.ceil(L / 0.2)) if self.BY_PIECES else 1
+                for i in range(n):
+                    c, d = a[:2] + (b - a)[:2] * i / n, a[:2] + (b - a)[:2] * (i + 1) / n
+                    mid = (c + d) / 2
+                    low = self.z(mid + 0.1 * np.array([e[1], -e[0]]))
+                    if low is not None and low < at(p, mid) - least:
+                        E.append((c, d))
         out = []
         while E:
             a, b = E.pop()
