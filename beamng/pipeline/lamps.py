@@ -124,6 +124,27 @@ def sample(nodes, step=1.0):
     return P, T, w, q
 
 
+def write_lights(zi, lv, data):
+    """The group props/street_lights with these rows; made, and named in the group above it, on a level that has none."""
+    lights_f, props_f = (f"{lv}/main/MissionGroup/props/{g}items.level.json" for g in ("street_lights/", ""))
+    fresh = lights_f not in zi.NameToInfo
+    named = any(o.get("name") == "street_lights" for o in read_items(zi, props_f))
+    group = {"name": "street_lights", "class": "SimGroup", "persistentId": bng.pid(), "__parent": "props"}
+    with zi.writer() as zo:
+        for inf in zi.infolist():
+            if inf.filename == lights_f:
+                zo.writestr(inf, data, compress_type=inf.compress_type)
+            elif inf.filename == props_f and not named:
+                rows = zi.read(inf).rstrip() + b"\n" + json.dumps(group, separators=(",", ":")).encode() + b"\n"
+                zo.writestr(inf, rows.lstrip(), compress_type=inf.compress_type)
+            elif re.fullmatch(r"levels/[^/]+/README\.md", inf.filename) and os.path.exists(pw.LEVEL_README):
+                zo.writestr(inf, open(pw.LEVEL_README, "rb").read(), compress_type=inf.compress_type)
+            else:
+                zo.writestr(inf, zi.read(inf), compress_type=inf.compress_type)
+        if fresh:
+            zo.writestr(lights_f, data)
+
+
 def lamps_step(root, village_lights=True, report=None):
     t0 = time.time()
     zi = bng.LevelFiles(root)
@@ -264,14 +285,7 @@ def lamps_step(root, village_lights=True, report=None):
             lights += 1
     data = ("\n".join(json.dumps(o, separators=(",", ":")) for o in out_items) + "\n").encode("utf-8")
 
-    with zi.writer() as zo:
-        for inf in zi.infolist():
-            if inf.filename == lights_f:
-                zo.writestr(inf, data, compress_type=inf.compress_type)
-            elif re.fullmatch(r"levels/[^/]+/README\.md", inf.filename) and os.path.exists(pw.LEVEL_README):
-                zo.writestr(inf, open(pw.LEVEL_README, "rb").read(), compress_type=inf.compress_type)
-            else:
-                zo.writestr(inf, zi.read(inf), compress_type=inf.compress_type)
+    write_lights(zi, lv, data)
     print("written in %.0f s: %d lamps (%d new), %d lights" % (time.time() - t0, len(old_lamps) + len(new),
                                                                   len(new), lights), flush=True)
     if report:

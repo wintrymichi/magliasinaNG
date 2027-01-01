@@ -42,6 +42,17 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   `os.path.exists("dsm05.npz")` found nothing and the first test build fit no LiDAR plane (line heights only).
   Check both names, load with Grid.load("<name>.npz"), and grep the build log for what the step really used.
 
+- `unzip -d a/b` makes `b` only: without `mkdir -p a` it stops with "cannot create extraction directory". The trial build of
+  main lost its first run to this, and 25 minutes because nobody looked at it: look at a new workflow after its first minutes.
+
+- PR #226 brought `props.py` of `ticino` to `main` without `dati/vanilla_shape_materials.json`, which only `ticino` had: the tests passed, the
+  full build stopped after an hour. When code moves between the branches its data files move too: `tests/test_data_files.py` checks it.
+
+- The same port left out the lines of `lamps.py` with which a level without `props/street_lights` gets that group: the step computed the lamps
+  and wrote none, and `photo_details`, 54 steps later, stopped. After a port compare the lines added on one branch with the file on the other.
+- A long build that stops at the first fault shows one fault a night. Beside the real build run one that writes down a step that fails and goes
+  on with the next: it lists them all in one run (the trial of 2027-01-01, commit 5248b05c: `build_in_parts.py scout`).
+
 ## Getting results in and out
 
 - Actions artifacts and run log zips are blocked by the proxy; `get_job_logs` with return_content works, and a

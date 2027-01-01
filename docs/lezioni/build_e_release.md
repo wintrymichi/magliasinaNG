@@ -230,3 +230,10 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - Every build downloaded the 104 MB zip of release v1.1 "for the neutral textures". Reading the code showed that only one file of it was
   still used, the material definitions of the game's trees (36 kB). It is `beamng/dati/forest_materials.json` now, and MAGLIASO_REFERENCE_ZIP
   is gone. Look at what is really read from an old zip before planning a replacement for it.
+
+## The first full build of main with the open data (2027-01-01)
+
+- It goes through: 3 parts of 2.5 h at most on GitHub's runners, level_check without a fault, one zip of 1.90 GB.
+- `main` is not the code of the released level. v3.7 was built on `ticino`, and `main` never had its steps for the lake shore, the airfield,
+  Manno, the traffic lights and the road paint read in the aerial photo, nor the textures as DDS. A new version of the Malcantone is built with
+  the code of `ticino`; a build of `main` only shows that its code works.
