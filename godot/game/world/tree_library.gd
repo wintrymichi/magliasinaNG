@@ -195,27 +195,36 @@ static func undergrowth(at: Vector2i, tile: Vector2i, ground: TerrainTileData, w
 	return out
 
 
-static func _plant_chunk(chunk: InstanceChunk, hit: RegExMatch, tile: Vector2i, cells: Dictionary, far: Dictionary) -> void:
-	var kind := hit.get_string(1) + hit.get_string(3) + hit.get_string(4)
-	var size := hit.get_string(2)
-	var wood := size == "forest"
-	var tall := chunk.mesh.get_aabb().end.y
-	var xf := chunk.xf
+## Which tree stands at `p` of a tile for one of a package, `h` metres high, whose mesh gave `hit`: its variant and two numbers of chance.
+## FarWood asks the same for the trees beyond the real tiles.
+static func _which(hit: RegExMatch, tile: Vector2i, p: Vector3, h: float) -> Vector3:
+	var wood := hit.get_string(2) == "forest"
 	# whole numbers that stay the same for the same place
 	var tx := posmod(tile.x, 512)
 	var ty := posmod(tile.y, 512)
+	var qx := roundf(p.x * 4.0)
+	var qz := roundf(p.z * 4.0)
+	var one := _hash(qx, qz, tx * 3.1 + ty)
+	var two := _hash(qz, qx, ty * 1.7 + tx)
+	# in a wood the neighbours are mostly of one kind
+	var stand := _hash(floorf((p.x + tx * 384.0) / 70.0), floorf((ty * 384.0 - p.z) / 70.0), 5.0)
+	var pick := stand if two < (0.7 if wood else 0.25) else one
+	var kind := hit.get_string(1) + hit.get_string(3) + hit.get_string(4)
+	var species := bush_for(h, one) if hit.get_string(5) != "" else species_for(kind, p.y, h, wood, pick)
+	return Vector3(_variant(species, h, wood, one, two), one, two)
+
+
+static func _plant_chunk(chunk: InstanceChunk, hit: RegExMatch, tile: Vector2i, cells: Dictionary, far: Dictionary) -> void:
+	var wood := hit.get_string(2) == "forest"
+	var tall := chunk.mesh.get_aabb().end.y
+	var xf := chunk.xf
 	for i in range(0, xf.size(), 12):
 		var p := chunk.position + Vector3(xf[i + 3], xf[i + 7], xf[i + 11])
 		var h := tall * Vector3(xf[i + 1], xf[i + 5], xf[i + 9]).length()
-		var qx := roundf(p.x * 4.0)
-		var qz := roundf(p.z * 4.0)
-		var one := _hash(qx, qz, tx * 3.1 + ty)
-		var two := _hash(qz, qx, ty * 1.7 + tx)
-		# in a wood the neighbours are mostly of one kind
-		var stand := _hash(floorf((p.x + tx * 384.0) / 70.0), floorf((ty * 384.0 - p.z) / 70.0), 5.0)
-		var pick := stand if two < (0.7 if wood else 0.25) else one
-		var species := bush_for(h, one) if hit.get_string(5) != "" else species_for(kind, p.y, h, wood, pick)
-		var v := _variant(species, h, wood, one, two)
+		var which := _which(hit, tile, p, h)
+		var v := int(which.x)
+		var one := which.y
+		var two := which.z
 		var t: Dictionary = all[v]
 		var s := clampf(h / float(t.height), 0.38, 1.55)
 		var lean := two * (0.035 if wood else 0.05)

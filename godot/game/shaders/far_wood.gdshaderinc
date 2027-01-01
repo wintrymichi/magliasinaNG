@@ -4,6 +4,7 @@
 
 uniform sampler2D ground : filter_nearest, repeat_disable;   // 33 x 33, every 12 m from the south-west: height, the wood's height, in the wood (0, 1), conifers
 uniform vec4 kinds[21];                                     // three trees of each species: layer, height of the picture, height of its middle, of the tree (m)
+uniform vec4 every[32];                                     // the same of every tree of trees/library.json
 instance uniform bool both = false;                          // the real tile is there too
 
 const int CHESTNUT = 0, OAK = 1, ROBINIA = 2, BEECH = 3, BIRCH = 4, SPRUCE = 5, LARCH = 6;
@@ -27,6 +28,10 @@ bool far_tree(mat4 at, out FarTree t) {
 	vec2 p = vec2(at[0].x, at[0].y);
 	float rank = at[1].x;
 	t.seed = at[1].y;
+	// A tree outside the woods (FarWood._lone) has -1 - its number - half its size as rank, and eighths of a metre over the squares'
+	// ground, 256 is none, as 512ths of its metres north
+	float up_by = floor(p.y / 512.0);
+	p.y -= up_by * 512.0;
 	vec2 g = p / 12.0;
 	ivec2 i = ivec2(floor(g));
 	vec2 f = g - vec2(i);
@@ -35,6 +40,14 @@ bool far_tree(mat4 at, out FarTree t) {
 	vec4 m = mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 	t.root = at[3].xyz + vec3(p.x, m.x, -p.y);
 	t.slope = normalize(vec3(-(mix(b.x, d.x, f.y) - mix(a.x, c.x, f.y)) / 12.0, 1.0, (mix(c.x, d.x, f.x) - mix(a.x, b.x, f.x)) / 12.0));
+	if (rank < 0.0) {
+		int k = int(-rank) - 1;
+		t.kind = every[k];
+		t.size = (-rank - 1.0 - float(k)) * 2.0;
+		t.turn = t.seed * TAU * 13.0;
+		t.root.y += (up_by - 256.0) / 8.0;
+		return true;
+	}
 	float high = m.y / max(m.z, 0.01);
 	// trees in a wood per place of the pattern, counted in the packages: 110 a hectare of tall ones, 160 of low ones, the young ones in between included
 	if (m.z < 0.3 || rank > mix(1.0, 0.68, smoothstep(8.0, 22.0, high))) return false;
