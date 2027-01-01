@@ -2,4 +2,4 @@
 # "rest" for what is not on the release yet, "game" for only the Windows game.
 from: ticino-completo
 to: godot-ticino-16
-all
+rest

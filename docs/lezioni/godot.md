@@ -836,3 +836,9 @@ all boards of the generated shops. The run was green and the 18 warnings stood i
 lists of the zips (zipremote); only `art/shapes` counts, the pictures of the terrain are not used.
 A new line there can name a script that `shared/assets/tests` does not know yet (READS): `godot_zones.yml` runs `godot/export/tests shared`, so run
 exactly that before a push, not `shared/tests` alone.
+
+## The round of 2027-01-01 (pack version 16)
+
+All 87 zones with the new houses, pavements, squares, invented brands and the rooms behind the shop windows: 48.6 GB of packs, 2 h 20 min with ten jobs side
+by side (1 h 30 min before; `shopwins.py` reads the signs of every zone). 69.1 million things, 6354 tiles compared across the joints, 0 problems, no picture
+withheld. `ti_1_0` alone takes 40 minutes.
