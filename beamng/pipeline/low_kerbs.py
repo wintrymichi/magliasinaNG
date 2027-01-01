@@ -3,7 +3,7 @@ of Piazza Indipendenza edged with broken stone, bits of grass between the paveme
 
 The survey calls every raised edge a wall: the rim of a flower bed, a traffic island, a whole raised square. walls.py built them all from
 rough stone, with a top that follows the terrain model metre by metre. find() takes those that stand less than LOW m over the paving beside
-them; kerbs() makes each again:
+them, without the banks of stone; kerbs() makes each again:
 - its top is even: at every corner a plane through the old top within EVEN m, without its outliers, at least RISE m over the paving, never under a paving that lies on it;
 - sawn granite with the joints of the kerb stones; one wider than THIN m gets the stones round its edge and the asphalt of the pavements inside;
 - points on a straight line go, slits up to SLIT m wide between the pieces of one square are closed.
@@ -31,6 +31,7 @@ BAND = kt.TOP_M + kt.EDGE_M / 2
 LEAST = 0.05           # m2
 GAP = 0.9              # m
 STEEP = 0.4            # slope: a strip in such a gap is no steeper
+BANK = 0.35, 0.25      # slope, share of a wide top that is steeper: a bank of stone beside a mountain road, no raised square
 AWAY = 400.0           # m to the middle of the shape that takes it
 
 
@@ -87,6 +88,12 @@ def find(tops, paving):
     high = np.bincount(own, ln * (has & (np.nan_to_num(over) > LOW)), n)
     far = np.bincount(own, ln * (has & (np.nan_to_num(over) > 2.5 * LOW)), n)
     low = (paved >= PAVED * total) & (high <= 0.1 * paved) & (far <= 0.02 * paved) & (total > 0.5)
+    q = np.cross(tops[:, 1] - tops[:, 0], tops[:, 2] - tops[:, 0])
+    flat = np.abs(q[:, 2]) / 2
+    steep = np.hypot(q[:, 0], q[:, 1]) / 2 > BANK[0] * flat
+    wall = lab[F[:, 0]]
+    area, banks = np.bincount(wall, flat, n), np.bincount(wall, flat * steep, n)
+    low &= (2 * area <= THIN * total) | (banks <= BANK[1] * area)
     to = np.where(low, np.cumsum(low) - 1, -1)
     return to[lab[F[:, 0]]], int(low.sum()), {"m": round(float(total[low].sum()))}
 
