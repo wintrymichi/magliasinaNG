@@ -336,3 +336,15 @@ michi's pictures of Lugano: a lane line that runs on past the stop line, a turn 
   now, so that it names no sign page that is gone. A .dae with faces is still an error.
 - Before a round over all zones: read the lists and the shape names of all 87 from the draft (zipremote, a few MB, five minutes) and run the parts of a
   new step that only read them. It would have found all six before the round.
+
+## Kerbs read as white lines, half crossings, fences on the pavement (street_order, 2027-01-01)
+
+- `lines_orto` read pale granite kerbs as white edge lines: 21 km in Lugano, 4.4 km in Biasca. The distance from the kerb stone shows it: a clear peak
+  at 0.1 to 0.4 m, hardly anything from 0.5 m on. Looked at in the aerial photo at seven places in Lugano: no line at any.
+- Distance in 3D missed most of them, as the top of the stone is 0.12 m higher: measure on the plan.
+- Judging a whole line by its median and its 90 % left the line in michi's picture where it was (31 m, the last part without stones beside it) and found
+  only 9 of the 21 km. It is judged piece by piece now, every 4 m; runs from 5 m on go, rests under 3 m go with them.
+- A second run found lines that the first had left: the count (`fault_count`) is made on the finished level, not taken from the step's own report.
+- Half a crossing was a car on it in the photo. Bars go on at the same distance up to the other kerb (62 in Lugano, 3 in Biasca).
+- A fence of OSM stands where its line was drawn, in the middle of our pavement. In the aerial photo of Parco Ciani it stands on the granite edge of
+  the park; there are no bollards there, so none were added.

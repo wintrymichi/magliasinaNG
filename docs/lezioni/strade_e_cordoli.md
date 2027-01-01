@@ -424,3 +424,23 @@ michi: "u see how wrong this looks?", then "migliora dappertutto proceduralmente
 - Found by running `ground_check.py` at the very end of the line: the one in the swap measures right after `clean_ground`, before `stone_kerbs`.
 - The same step gives a low raised square an even top. The old one went up and down with the ground, so the humps of the earth stood on the new one:
   290 m2 in ti_0_m1, most of it on the car park at 3633, -672. `stone_kerbs.ground_under` takes that earth away, at most 0.7 m, now 1 m2 is left.
+
+## Slabs, rows along the kerb, gutters (walk_slabs, 2027-01-01)
+
+michi's two pictures of Viale Cattaneo in Lugano (level 6797, 1678; how it is, how it should be) and the pin "goofy ass texture" on the same pavement.
+
+- "Odd bands with points" had two causes of our own: the pavement picture had a trench 6 m apart in it, and its coordinates turned in steps of
+  15 degrees, each step cut along the triangles of the mesh. Now every piece of pavement is divided among the straight runs of its kerb, cut on the
+  mitre, and the picture runs along that kerb. A picture that repeats must have nothing in it that the eye can count.
+- The smeared dark grey at the pin was the plain pavement asphalt seen close, beside yard asphalt and the wide top of a ring wall: three materials on
+  one plane. Strips of yard and wide flat wall tops beside a pavement now go over to it. Whether a strip is in the centre is decided by the pavement
+  beside it as well: measured alone, a strip at the edge of Parco Ciani has too few houses round it (0.83, limit 0.85) and stayed asphalt.
+- Brown earth ran along the granite kerbs as along a field. Within 0.75 m of a kerb stone the band is a dark gutter (`mp_wear_gutter`). Only the corners
+  of the stones were looked at first and gutter and earth alternated: take points every 0.3 m along the edges.
+- Wear of a yard stays on the map when the yard becomes pavement; it is taken away with it.
+- The first slab picture (strong differences from slab to slab) looked like wood in the plan view. Stone differs little: 3 % in light.
+- Time: faces compared with all others took more than 10 minutes in Lugano; only the faces within the bounds of the shape are needed (400 s now).
+  Together with a Godot render it runs out of memory on 16 GB.
+- In the game the names of global uniforms (`wet`) can't be used for locals. `res://tests/shaders_test.tscn` shows it in seconds: run it after every
+  change of a shader, before a pack is rendered.
+- Still there: the squares' paving (`mp_piazza_lastre`) keeps the ragged edge it was drawn with, and wide yards (car parks) stay asphalt.
