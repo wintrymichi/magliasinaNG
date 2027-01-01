@@ -58,7 +58,6 @@ def triangles(s, zi, names):
             if len(t):
                 u = np.asarray(U, np.float64)[t]
                 out.setdefault((finest, m), []).append((W[t], np.asarray(N, np.float64)[t], np.stack([u[..., 0], 1 - u[..., 1]], -1)))
-        return None
     mended(zi, s, look)
     return out
 
@@ -361,12 +360,13 @@ def walk_slabs_step(root, report=None):
     T, N, of = np.concatenate(T), np.concatenate(N), np.concatenate(of)
     walks = T.mean(1)
     # where stones lie: the middle of their tops (v < TOP_M of the picture)
-    tops = []
+    tops, curbs = [], [np.zeros((0, 3, 3))]                       # curbs: the low walls that became granite, too
     for (i, fine), (t, _, u) in stone.items():
         if fine:
             v = (1 - u[:, :, 1]) % 1.0 * kt.SPAN_M
             k = flat(t) & (v.max(1) < kt.TOP_M + 0.01)
             tops.append(t[k])
+            curbs.append(t[flat(t) & (v.max(1) < kt.GUTTER_AT - 0.01)])
     tops = np.concatenate(tops) if tops else np.zeros((0, 3, 3))
     F = Floors(L, walks)
 
@@ -383,7 +383,8 @@ def walk_slabs_step(root, report=None):
                 Y.append(t[k]), yN.append(n[k]), kind.append(np.full(int(k.sum()), int(m != YARD)))
     Y, yN, kind = np.concatenate(Y), np.concatenate(yN), np.concatenate(kind)
     take = np.zeros(len(Y), bool)
-    a, b = tops.reshape(-1, 3)[:, :2], tops[:, [1, 2, 0]].reshape(-1, 3)[:, :2]
+    curbs = np.concatenate(curbs)
+    a, b = curbs.reshape(-1, 3)[:, :2], curbs[:, [1, 2, 0]].reshape(-1, 3)[:, :2]
     n = np.maximum(np.ceil(np.hypot(*(b - a).T) / 0.3), 1).astype(int)
     r = np.repeat(np.arange(len(a)), n)
     stones_xy = a[r] + ((np.arange(len(r)) - np.repeat(np.cumsum(n) - n, n)) / n[r])[:, None] * (b - a)[r]

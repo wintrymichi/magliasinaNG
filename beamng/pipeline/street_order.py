@@ -30,7 +30,7 @@ import kerb_textures as kt
 import straight_lines as sl
 import zebra_photo as zp
 from config import LEVEL_NAME
-from level_shapes import LevelShapes, mended, on_faces, parts_of, plain, write_files
+from level_shapes import LevelShapes, on_faces, parts_of, plain, write_files
 from markings_net import CARRIAGE_MATS, ROAD_MATS
 from road_mesh import TriSurface
 from stone_kerbs import GROUP, STONE, WALK, rim, weld
@@ -67,7 +67,7 @@ def pavements(zi, L):
             if fine:
                 for t, _, u in g:
                     if m == STONE:
-                        k = flat(t) & (((1 - u[:, :, 1]) % 1.0 * kt.SPAN_M).max(1) < kt.TOP_M + 0.01)
+                        k = flat(t) & (((1 - u[:, :, 1]) % 1.0 * kt.SPAN_M).max(1) < kt.GUTTER_AT - 0.01)      # no strips along walls
                         S.append(t[k])
                     else:
                         W.append(t)
@@ -79,8 +79,8 @@ def kerb_lines(W, stones):
     gone = np.zeros(len(W), bool)
     if not len(W) or not len(stones):
         return gone, 0.0
-    lab, area, width, length, _ = sl.strips(W)
-    q, r = sampled(stones.reshape(-1, 3), stones[:, [1, 2, 0]].reshape(-1, 3))
+    lab, _, width, length, _ = sl.strips(W)
+    q, _ = sampled(stones.reshape(-1, 3), stones[:, [1, 2, 0]].reshape(-1, 3))
     d, _ = cKDTree(q * [1, 1, 0.2]).query(W.mean(1) * [1, 1, 0.2], distance_upper_bound=3.0)          # (a kerb of a bridge above is none)
     d = np.where(np.isfinite(d), d, 3.0)
     o = np.lexsort((d, lab))
@@ -272,6 +272,9 @@ def paint(zi, L, stones, walk, out):
         rep["places"] = [[round(float(v), 1) for v in np.mean([(a + b) / 2 for a, b in t["bars"]], 0)] for t in todo][:400]
     if not gone.any() and not todo:
         return rep
+    gone, metres = kerb_lines(W, stones)                          # what the new bars cut short or made longer
+    W = W[~gone]
+    rep["kerb_lines_m"] += round(metres)
     net.update({k: v for k, v in ((sl.WHITE, W), (sl.YELLOW, Y)) if len(v)})
     rows_name = f"{L.lv}/main/MissionGroup/{sl.GROUP}/items.level.json"
     rows = [json.loads(ln) for ln in zi.read(rows_name).decode("utf-8").splitlines() if ln.strip()]
@@ -299,7 +302,7 @@ def faults(root):
     _, stones = pavements(zi, L)
     if not len(stones):
         return {"kerbs_as_lines_m": 0, "half_crossings": 0}
-    T = {m: np.concatenate([np.zeros((0, 3, 3))] + [t for s in L.shapes if s.group == sl.GROUP and sl.NET_SHAPE.search(s.file) for _, t in L.tris(s, lambda k: k == m)])
+    T = {m: np.concatenate([np.zeros((0, 3, 3))] + [t for s in L.shapes if s.group == sl.GROUP and sl.NET_SHAPE.search(s.file) for _, t in L.tris(s, lambda k, m=m: k == m)])
          for m in (sl.WHITE, sl.YELLOW)}
     on = [sl.flat_faces(t) for s in L.shapes if s.group == "roads/surfaces" for _, t in L.tris(s, lambda m: m in CARRIAGE_MATS)]
     half = len(whole_crossings(T[sl.YELLOW], TriSurface(np.concatenate(on)), stone_points(stones))) if on and len(T[sl.YELLOW]) else 0
