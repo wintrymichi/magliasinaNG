@@ -9,7 +9,7 @@ class_name ShaderWarmup
 const SHADERS := ["world_opaque", "world_opaque_2s", "world_scissor", "world_scissor_2s", "world_blend", "world_blend_2s",
 		"water", "far", "terrain", "lamp_halo", "car_bent", "car_bent_2s", "car_bent_blend", "car_bent_needle", "car_bent_mirror", "tree_wood", "tree_leaves", "tree_far",
 		"grass", "dust", "smoke", "far_lights", "ghost", "traffic", "traffic_halo", "traffic_glass", "jet_flame", "jet_trail",
-		"jet_fire", "jet_screen", "shop_light",
+		"jet_fire", "jet_screen", "shop_light", "far_wood", "far_wood_shadow", "tree_shadow",
 		"world_opaque_many", "world_opaque_many_2s", "world_scissor_many", "world_scissor_many_2s", "world_blend_many",
 		"world_blend_many_2s"]
 
