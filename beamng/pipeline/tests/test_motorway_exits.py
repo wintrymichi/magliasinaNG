@@ -135,13 +135,12 @@ def test_a_rail_over_a_drop_stands_on_the_asphalt():
     assert (gm.edge_offset(np.zeros(6)) == gm.EDGE_OUT).all()
 
 
-def test_panorama_rails_leave_the_motorway():
-    s = np.arange(0, 200, 2.0)
-    xy, z, half = np.column_stack([np.zeros(100), s]), np.zeros(100), np.full(100, 5.5)
-    line = lambda x, h: {"pts": np.column_stack([np.full(30, x), np.linspace(50, 110, 30), np.full(30, h), np.full(30, .75)]), "side": 1}
-    on, bridge, beside = line(0.5, 0.0), line(0.5, 6.0), line(20.0, 0.0)
-    out = gm.off_motorways([on, bridge, beside], xy, z, half)
-    assert [r["pts"][0, 0] for r in out] == [0.5, 20.0] and out[0]["pts"][0, 2] == 6.0
+def test_a_rail_where_the_ground_falls_far_enough():
+    fall = np.zeros(200, bool)
+    fall[20:40] = fall[46:70] = True          # two falls 14 m apart (stations every 2 m): one rail
+    fall[120:125] = True                      # 8 m long: a stair, no rail
+    m = gm.fall_mask(fall, 2.0)
+    assert m[20:70].all() and m.sum() == 50
 
 
 def test_a_joint_across_a_ramp_is_not_its_edge():

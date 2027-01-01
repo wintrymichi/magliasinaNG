@@ -447,6 +447,9 @@ static func _outermost(surfaces: Array, box: AABB) -> PackedVector3Array:
 static func rule_for(file: String, box: AABB) -> Dictionary:
 	var n := file.to_lower()
 	var tall := box.end.y
+	var square := _of_a_square(n, box)
+	if square:
+		return square if square["size"] != null else {}
 	for k: String in LOOSE_KG:
 		if k in n:
 			return {"kind": "box", "size": box.size.max(Vector3.ONE * 0.08), "mid": box.get_center(), "kg": LOOSE_KG[k],
@@ -469,3 +472,26 @@ static func rule_for(file: String, box: AABB) -> Dictionary:
 	if maxf(box.size.x, box.size.z) > 4.5 or tall < 0.25:
 		return {}
 	return {"kind": "box", "size": box.size.max(Vector3.ONE * 0.08), "mid": box.get_center(), "stuff": "metal"}
+
+
+## of a square: [the box a car runs into, m (0: the whole mesh), what it is made of, kg (0: it does not move)]
+const SQUARE := {"fountain": [0.0, 0.0, 0.0, "stone", 0.0], "bench_granite": [0.0, 0.0, 0.0, "stone", 420.0], "bollard": [0.0, 0.0, 0.0, "stone", 0.0],
+		"planter": [0.0, 0.0, 0.0, "stone", 480.0], "tree_pot_tub": [1.35, 0.62, 1.35, "plastic", 520.0], "tree_pot": [0.62, 0.55, 0.62, "stone", 120.0],
+		"umbrella": [0.5, 2.4, 0.5, "metal", 45.0], "bike_rack": [0.0, 0.0, 0.0, "metal", 0.0], "noticeboard": [0.0, 0.0, 0.0, "metal", 60.0]}
+
+
+## The things of the squares (beamng/pipeline/piazze.py): their names hold "tree", "table", ... but not their weight, and a crown or a
+## parasol is not where the car runs into it. {} for any other mesh, a rule without a size for one without collision.
+static func _of_a_square(n: String, box: AABB) -> Dictionary:
+	if not "prop_piazza_" in n:
+		return {}
+	var what := n.get_slice("prop_piazza_", 1)
+	for k: String in SQUARE:
+		if what.begins_with(k):
+			var r: Array = SQUARE[k]
+			var size := Vector3(r[0], r[1], r[2]) if r[0] > 0.0 else box.size
+			var rule := {"kind": "box", "size": size, "mid": Vector3(0, size.y / 2, 0) if r[0] > 0.0 else box.get_center(), "stuff": r[3]}
+			if r[4] > 0.0:
+				rule.kg = r[4]
+			return rule
+	return {"size": null} if what.begins_with("tree_ring") else {}

@@ -5,6 +5,7 @@ extends Node3D
 signal lamps_changed(on: bool)           ## street lamps and headlights
 
 const COVERAGE := [0.0, 0.40, 0.56, 0.86]                 ## of the sky, by Graphics' weather
+const ICE := [0.25, 0.55, 0.45, 0.0]                       ## clouds of ice high above the others, by the same
 const HOURS := [6.1, 9.0, 13.4, 16.5, 20.7, 21.6, 23.5]   ## by Graphics' time, summer time
 const SPEEDS := [0.0, 12.0, 60.0]
 const LAT := 46.0
@@ -12,7 +13,10 @@ const LON := 8.9
 const PATTERN := 24000.0                 ## the clouds' pattern repeats: the same number as in sky.gdshader
 const SUN_POWER := 11.0                  ## irradiance above the air: the sun at noon is then about 2.6 as a light
 const EYE_OPEN := 1.45                    ## the most and the least that auto exposure makes of the light
-const EYE_CLOSED := 0.75
+const EYE_CLOSED := 0.8
+const FILL := 0.24                       ## of the sun's light on level ground that lit things give back to the shadows
+const DUSK_LIFT := 3.6                    ## how much light the shade gets with a low sun and in the blue hour
+const DAY_EXPOSURE := 0.64               ## asphalt of 0.12 in the sun is a middle grey, 130 to 145 of 255
 const WIND := Vector2(6.5, 2.5)
 
 var hour := 16.5:                        ## local summer time, 0-24
@@ -135,6 +139,31 @@ func _noise() -> void:
 	m.fractal_octaves = 4
 	m.frequency = 0.028
 	sky_mat.set_shader_parameter("cloud_map", ImageTexture.create_from_image(m.get_seamless_image(256, 256)))
+	# r: where the ice clouds are; g: their threads, a noise pulled sixteen times longer than wide
+	m.seed = 71
+	m.fractal_octaves = 3
+	m.frequency = 0.005
+	var ice := m.get_seamless_image(512, 512)
+	m.seed = 83
+	m.fractal_octaves = 3
+	m.frequency = 0.022
+	var threads := m.get_seamless_image(32, 512)
+	# one more column on each side, so that the pulled picture still closes
+	var wide := Image.create_empty(34, 512, false, threads.get_format())
+	wide.blit_rect(threads, Rect2i(31, 0, 1, 512), Vector2i(0, 0))
+	wide.blit_rect(threads, Rect2i(0, 0, 32, 512), Vector2i(1, 0))
+	wide.blit_rect(threads, Rect2i(0, 0, 1, 512), Vector2i(33, 0))
+	wide.resize(544, 512, Image.INTERPOLATE_CUBIC)
+	threads = wide.get_region(Rect2i(16, 0, 512, 512))
+	ice.convert(Image.FORMAT_RG8)
+	threads.convert(Image.FORMAT_L8)
+	var both := ice.get_data()
+	var pulled := threads.get_data()
+	for i in pulled.size():
+		both[i * 2 + 1] = pulled[i]
+	ice = Image.create_from_data(512, 512, false, Image.FORMAT_RG8, both)
+	ice.generate_mipmaps()
+	sky_mat.set_shader_parameter("cirrus_map", ImageTexture.create_from_image(ice))
 	# the water's waves: the slope of a noise, in red and green
 	m.seed = 3
 	m.fractal_octaves = 5
@@ -228,6 +257,7 @@ func _apply_hour() -> void:
 	sky_mat.set_shader_parameter("haze", haze)
 	sky_mat.set_shader_parameter("night", night)
 	sky_mat.set_shader_parameter("coverage", cover)
+	sky_mat.set_shader_parameter("cirrus", ICE[Graphics.get_option("weather")])
 	# the clouds are higher and see the sun a little longer
 	var high := sunlight(s.y + 0.03, haze * 0.6) * SUN_POWER / PI
 	var hp := maxf(maxf(high.x, high.y), high.z)
@@ -237,13 +267,26 @@ func _apply_hour() -> void:
 	sky_mat.set_shader_parameter("cloud_light", Color(high.x / hp, high.y / hp, high.z / hp).linear_to_srgb())
 	sky_mat.set_shader_parameter("cloud_light_power", hp * lerpf(1.0, 0.45, smoothstep(0.6, 0.86, cover)))
 	sky_mat.set_shader_parameter("cloud_light_dir", s if hp != top or light != high else moon)
-	env.tonemap_exposure = lerpf(lerpf(0.80, 1.5, smoothstep(0.25, -0.05, s.y)), 1.9, night)
+	# in a street about half of what lights a shadow is no sky but sunlit ground and walls: without it shadows had four times more
+	# blue than red and 1/16 of the sun's light. Not under a closed sky, whose light is white, and not by night
+	var fill := smoothstep(0.0, 0.25, s.y) * (1.0 - closed)
+	var given := tone.lerp(Color.WHITE, 0.4) * (top * dim * maxf(dir.y, 0.0) * FILL)
+	# with a low sun, and in the blue hour, a dark road has only the sky, and was nearly black: what the eye makes of the shade then
+	var low := smoothstep(0.55, 0.15, s.y) * smoothstep(-0.36, -0.14, s.y)
+	var lift := (Vector3(0.20, 0.19, 0.19) * smoothstep(-0.06, 0.20, s.y) + Vector3(0.060, 0.066, 0.085) * smoothstep(-0.36, -0.10, s.y)) * DUSK_LIFT
+	var of_things := maxf(0.7 * fill, 0.3 * low)
+	env.ambient_light_sky_contribution = 1.0 - of_things
+	sky_mat.set_shader_parameter("clear", fill)
+	var light_of_things := (Vector3(given.r, given.g, given.b) * 0.7 * fill + lift * 0.3 * low) / maxf(of_things, 0.001)
+	env.ambient_light_color = Color(light_of_things.x, light_of_things.y, light_of_things.z).linear_to_srgb()
+	env.tonemap_agx_contrast = lerpf(lerpf(1.25, 1.18, fill), 1.10, low)
+	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE, 0.80, closed), 1.9, smoothstep(0.25, -0.05, s.y)), 1.9, night)
 	env.fog_density = 0.000045 * haze
 	if _attributes:
 		# how bright a street is on average at this hour (measured), and how far the eye may go from it
-		var usual := lerpf(lerpf(0.09, 0.8, smoothstep(0.0, 0.35, s.y)), 0.015, night) * lerpf(1.0, 0.6, smoothstep(0.6, 0.86, cover))
+		var usual := lerpf(lerpf(0.09, 0.55, smoothstep(0.0, 0.35, s.y)), 0.015, night) * lerpf(1.0, 0.87, smoothstep(0.6, 0.86, cover))
 		_attributes.auto_exposure_scale = usual
-		_attributes.auto_exposure_min_sensitivity = usual / EYE_OPEN / 0.00125
+		_attributes.auto_exposure_min_sensitivity = usual / lerpf(EYE_OPEN, 1.25, fill) / 0.00125
 		_attributes.auto_exposure_max_sensitivity = usual / EYE_CLOSED / 0.00125
 	changed_at = Time.get_ticks_msec()
 	var up_light := Vector3(0.20, 0.30, 0.48) * smoothstep(-0.12, 0.5, s.y) + Vector3(0.012, 0.018, 0.034) * (0.3 + night)
@@ -286,11 +329,11 @@ func _apply_shadows(q: int) -> void:
 			RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == 0 else \
 			DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = [150.0, 300.0, 500.0, 800.0][q]
+	sun.directional_shadow_max_distance = [150.0, 300.0, 500.0, 650.0][q]
 	sun.directional_shadow_blend_splits = q >= 2
-	sun.directional_shadow_split_1 = [0.12, 0.05, 0.035, 0.025][q]
-	sun.directional_shadow_split_2 = [0.3, 0.15, 0.12, 0.09][q]
-	sun.directional_shadow_split_3 = [0.5, 0.4, 0.35, 0.32][q]
+	sun.directional_shadow_split_1 = [0.12, 0.05, 0.035, 0.031][q]
+	sun.directional_shadow_split_2 = [0.3, 0.15, 0.12, 0.11][q]
+	sun.directional_shadow_split_3 = [0.5, 0.4, 0.35, 0.36][q]
 
 
 ## The screen space effects of the engine. Traced reflections switch its own off: both would change the same picture.

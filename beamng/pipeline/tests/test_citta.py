@@ -110,7 +110,7 @@ def test_near_wall_is_cut_open_exactly_at_the_windows(town):
     h, _, sh = house(town[0], gbauj=1955)
     area = lambda T: np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1).sum() / 2
     south = lambda T: T[(np.abs(T[:, :, 1]) < 1e-6).all(1)]
-    near = area(south(np.concatenate([t[0] for t in sh.parts[0, "bld_plaster"]])))
+    near = area(south(np.concatenate([t[0] for (lv, m), p in sh.parts.items() if not lv and m.startswith("bld_") for t in p])))
     whole = area(south(np.concatenate([t[0] for t in sh.parts[2, "mp_citta_rows"]])))
     glass = np.concatenate([t[0] for m in ("mp_citta_atlas", "mp_citta_lit") for t in sh.parts[0, m]])
     glass = area(glass[(np.abs(glass[:, :, 1] - h.s["recess"]) < 0.2).all(1) & (glass[:, :, 1] > 0).all(1)])

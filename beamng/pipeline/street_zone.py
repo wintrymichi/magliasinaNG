@@ -11,7 +11,7 @@ the street photos, run on a development pack (street_devpack.py) or on a zone of
    (street_fountains.py) and the facades it shows, resampled onto them; the views of a facade are fused and its
    openings found (street_facades.py, street_openings.py).
 Output (out folder): poses.json, roofs.json (roof_columns.json: the columns measured in every photo), objects.json,
-hedges.json, fountains.json, facades.json, facades/<key>.jpg (the fused facade; _det.jpg with the openings found), and
+hedges.json, fountains.json, survey.json (house tones, walls, guard rails: street_survey.py), facades.json, facades/<key>.jpg (the fused facade; _det.jpg with the openings found), and
 the check images: check/<photo>.jpg (the photo with the outlines of the scene's buildings at the fitted pose).
     python street_zone.py <pack folder> <out folder> [limit] [--reuse] [--no-facades]
 """
@@ -318,6 +318,8 @@ def run(pack, out, limit=None, detect=True, reuse=False, facades=True):
     fpts = street_fountains.points(scene["rect"])
     seen = defaultdict(list)
     fcache = {}
+    import street_survey
+    survey = street_survey.Survey(scene, ground, out)
     for p in good:
         pano = sr.render(scene_r, p["cam"].pos, W=2880)
         rgb = np.asarray(Image.open(p["img_path"]).convert("RGB"))
@@ -332,6 +334,7 @@ def run(pack, out, limit=None, detect=True, reuse=False, facades=True):
             cm = np.asarray(Image.open(p["seg"]))
             obs += street_objects.observe(p["cam"], cm, p["seg_names"], ground, p["id"])
             hv += street_hedges.votes(p["cam"], pano, cm, p["seg_names"], cells)
+            survey.photo(p, pano, rgb)
         if detect and fpts:
             fobs += street_fountains.look(p["cam"], pano, rgb, fpts, ground, p["id"], save=os.path.join(out, "fountains"))
         for bi in (np.unique(pano.bid[pano.bid >= 0]) if facades else []):
@@ -341,6 +344,7 @@ def run(pack, out, limit=None, detect=True, reuse=False, facades=True):
                 r = sf.observe(p["cam"], pano, rgb, p["lab"], int(bi), f)
                 if r is not None and r[1].max() > 0.05:
                     seen[f.key].append((p["id"], f, r))
+    survey.write()
     roofs = {blds[bi]["uuid"]: {"dz": round(m, 2), "n": n, "iqr": round(q, 2), "photos": len(roof_photos[bi]),
                                 "spread": round(float(np.ptp(roof_photos[bi])), 2)}
              for bi, (m, n, q) in street_roofs.summary(allres).items()}

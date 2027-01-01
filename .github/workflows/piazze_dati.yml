@@ -1,0 +1,39 @@
+# The squares of Ticino with what stands round them, from OpenStreetMap (piazze_osm.py): beamng/dati/piazze_osm.json.gz, committed to the branch.
+# Started by beamng/verifica/piazze/dati_stamp.txt.
+name: piazze dati (squares from OpenStreetMap)
+
+on:
+  push:
+    branches: [claude/project-thread-oza5tc]
+    paths:
+      - beamng/verifica/piazze/dati_stamp.txt
+
+permissions:
+  contents: write
+
+jobs:
+  osm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          sudo apt-get update -q > /dev/null && sudo apt-get install -y -q osmium-tool > /dev/null
+          pip install --progress-bar off numpy==2.4.6 osmium shapely pyproj==3.7.2
+          curl -sSfL --retry 5 --retry-all-errors https://download.geofabrik.de/europe/switzerland-latest.osm.pbf -o "$RUNNER_TEMP/ch.osm.pbf"
+          osmium extract -b 8.37,45.81,9.17,46.64 -s smart -o "$RUNNER_TEMP/ti.osm.pbf" "$RUNNER_TEMP/ch.osm.pbf"
+      - working-directory: beamng/pipeline
+        run: |
+          mkdir -p ../dati
+          python piazze_osm.py "$RUNNER_TEMP/ti.osm.pbf" ../dati/piazze_osm.json.gz
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --sparse beamng/dati/piazze_osm.json.gz
+          git commit -m "Squares of Ticino from OpenStreetMap [skip ci]"
+          for k in 1 2 3; do git push && break; git pull --rebase; done

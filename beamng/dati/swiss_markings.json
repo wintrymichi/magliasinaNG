@@ -10,12 +10,12 @@
   "BERN_CITY": {"title": "Stadt Bern, Normalien 2.10.2 Hinweise zu einzelnen Markierungselementen (revidiert Juli 2019; scanned text)", "url": "https://www.bern.ch/themen/planen-und-bauen/bern-baut/Standards-Normalien/c-normalien/2-strassenbau/2-10-strassenmarkierungen-1/2-10-2-hinweise-zu-einzelnen-markierungselementen.pdf/@@download/file/2_10_2_Hinweise%20zu%20einzelnen%20Markierungselementen.pdf"},
   "ZH": {"title": "Kanton Zürich, Tiefbauamt: ABC der Strassenmarkierung (T. Roth)", "url": "https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/mobilitaet/strassennetz/strassenunterhalt/markierung-signalisation/grundlagen/abc_strassenmarkierung.pdf"},
   "BS": {"title": "Kanton Basel-Stadt, BVD: Ausführungsbestimmungen zur Signalisationsverordnung, Teil 3: Markierungen, 01.01.2023", "url": "https://media.bs.ch/original_file/f83ef8f25793ee0f8f11cdacd94fa224dd02a1e9/2023-01-markierungen.pdf"},
-  "TRACE": {"title": "This project: the paint traced in the 10 cm SWISSIMAGE orthophoto (dati/network_markings.json.gz) and the 2022 paint of the cantonal road (dati/cantonale_paint_2022.json): local practice of the Malcantone, used only to confirm", "url": null}
+  "TRACE": {"title": "This project: the paint traced in the 10 cm SWISSIMAGE orthophoto (dati/network_markings.json.gz): local practice of the Malcantone, used only to confirm", "url": null}
  },
  "colours": {
   "white": {"use": "all markings for motor traffic (SSV Art. 72-76, 78)", "material": "mp_road_paint", "sources": ["SSV"]},
   "yellow": {"use": "pedestrian crossings 6.17, no-stopping lines 6.18/6.25, zig-zag 6.21, bus and cycle lanes 6.08/6.09, reserved parking", "material": "mp_road_paint_yellow", "sources": ["SSV"]},
-  "red": {"use": "coloured band, only where measured (the cantonal road near Pura, 2022); not a marking of the SSV (a coloured surface, FGSO)", "material": "mp_road_paint_red", "sources": ["TRACE", "LU"]}
+  "red": {"use": "coloured band, not used; not a marking of the SSV (a coloured surface, FGSO)", "material": "mp_road_paint_red", "sources": ["TRACE", "LU"]}
  },
  "line_width": {
   "standard": {"value": 0.15, "use": "every longitudinal line on main and minor roads (6.01, 6.03, 6.05, 6.12, 6.15, 6.16)", "verified": true, "sources": ["BE_HB", "ZH", "BS", "LU"]},

@@ -55,9 +55,10 @@ def test_every_step_is_for_zones_or_says_why_not():
             pytest.fail(f"{n} ({MODULES[n]}.py) looks made for one place: add it to zone_steps.PLACES")
 
 
-def test_malcantone_runs_all_but_the_zone_steps(in_zone):
+def test_malcantone_runs_all_but_the_zone_steps_and_far_places(in_zone):
     in_zone(None)
-    assert {n for n in NAMES if zs.skip(n)} == set(zs.ZONE_ONLY)
+    far = {n for n in NAMES if n in zs.PLACES and not zs._in_malcantone(zs.PLACES[n])}
+    assert {n for n in NAMES if zs.skip(n)} == set(zs.ZONE_ONLY) | far
     assert area.here(0, 0) and area.here(1e6, 1e6)
 
 
@@ -150,3 +151,13 @@ def test_minutes_and_rest(level, in_zone):
     assert build_level.finish(rest=True) == []
     assert level.ran == ["good"] * 3
     assert build_level.finish(rest=True) == [] and len(level.ran) == 3
+
+
+def test_the_malcantone_leaves_out_the_places_far_from_it(monkeypatch):
+    import config
+    import zone_steps
+    monkeypatch.setattr(config, "ZONE", None)
+    for name in ("muralto", "via_zurigo", "via_zurigo_tunnel", "airolo", "chiasso"):
+        assert zone_steps.skip(name)
+    for name in ("colomba_tornanti", "negozi_caslano", "aeroporto", "ristoranti", "shore", "breno", "lod"):
+        assert zone_steps.skip(name) is None

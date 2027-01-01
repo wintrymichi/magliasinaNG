@@ -16,6 +16,14 @@ const MESHES_A_FRAME := 30
 ## While the car stands (after a jump, at the lights) more is read at once and shown in a frame: all of Lugano in 20 s, not 34.
 const MESHES_STANDING := 90
 const JOBS_STANDING := 16
+const JOBS_FLYING := 8
+## Flying: from this height over the ground on the car's collision, grass and undergrowth are not needed; how far ahead (s) the
+## ground is loaded all the same, for the jet looks for it; and from this speed on nobody sees the small things.
+const LOW_M := 160.0
+const PLANTS_LOW_M := 40.0
+const AHEAD_S: Array[float] = [0.8, 1.6, 2.4, 3.2, 4.0]
+const FAST := 120.0
+const TILE_UP_M := 384.0
 const SLICE := 24                       # nodes added or freed at once: a tile can have 2,000 (verge grass)
 ## Distance (m, from the point to the tile) up to which the terrain is drawn with a vertex every 1, 2, 4... samples.
 const LOD_M: Array[float] = [90.0, 300.0, 800.0, 2000.0, 4500.0]
@@ -25,14 +33,21 @@ const LOD_M: Array[float] = [90.0, 300.0, 800.0, 2000.0, 4500.0]
 var index := ZoneIndex.new()
 var focus := Vector3.ZERO               ## set by the game every frame
 var velocity := Vector3.ZERO
+## rad/s, how fast the way flown turns (the jet): the ground ahead is asked for along the bend too.
+var turning := 0.0
+var flight := false                     ## the player flies (Jet)
+var above := 0.0                        ## then: m over the ground
 var loaded := {}                        # String key -> Node
 var _jobs := {}                         # key -> job, asked and not in the scene yet
 var _tiles_for := Vector2i(1 << 30, 0)
+var _least := 0                         # rings of small things that are left out now (flying)
+var _least_for := 0
 var _tiles_task := -1
 var _tiles_made := {}
 var _near_loaded := {}                  # keys of the collision that is loaded
 var _near_queue: Array[Dictionary] = [] # as _queue, for the collision: first of all
 var _steps := {}                        # tile -> its terrain's detail level
+var _far_rings: Array = []
 var _want_now := {}                     # the terrain and objects wanted
 var _queue: Array[Dictionary] = []      # wanted and not started, nearest first
 var _reading: Array[Dictionary] = []    # their files are being read
@@ -47,6 +62,7 @@ var budget_ms := ADD_BUDGET_MS
 var took: Array[int] = [0, 0, 0, 0]     ## us of the last frame: tiles, far view, starting jobs, adding (SlowFrames)
 var _loaders := int(Game.option("loaders", "0"))      # tests: at most so many pieces read and sent to the card side by side
 var _meshes_left := MESHES_A_FRAME
+var _look_again := false                 # the far view has changed: tiles that waited for it may go
 var gentle := false                      ## load_now takes no more of a frame than driving: a video plays
 var _near_all := 0                       # pieces load_now waits for
 var _near_m := 0.0
@@ -58,6 +74,7 @@ var _far_materials := {}                # kind -> material
 var trees: TreeField
 var grass: GrassField
 var levels := Levels.new()
+var casters := Casters.new()
 var _last_focus := Vector3.INF
 var _last_cell := Vector2i(1 << 30, 0)
 var stats := {"added": 0, "worst_add_ms": 0.0, "worst_kind": ""}
@@ -90,6 +107,7 @@ func _ready() -> void:
 	grass = GrassField.new(self)
 	add_child(grass)
 	index.far.real_of = _real
+	_far_rings = index.far.near.keys().filter(func(k: String) -> bool: return k != "ground").map(func(k: String) -> int: return index.far.near[k])
 	index.far.zone_of = func(t: Vector2i) -> String: return index.tiles.get(t, "")
 	for kind: String in index.far.near:
 		_far_materials[kind] = ShaderMaterial.new()
@@ -100,8 +118,8 @@ func _ready() -> void:
 
 
 ## The player's choices: grass and undergrowth (GrassField.CHOICES, TreeField.THICK).
-func set_plants(grass_choice: int, woods_choice: int) -> void:
-	grass.set_choice(grass_choice)
+func set_plants(grass_choice: int, woods_choice: int, tall_choice: int) -> void:
+	grass.set_choice(grass_choice, tall_choice)
 	trees.set_thick(woods_choice)
 	_last_focus = Vector3.INF               # the ground's data may be needed farther out
 
@@ -153,14 +171,25 @@ func _place(job: Dictionary) -> Vector3:
 func _want_near() -> Dictionary:
 	var here := WorldOrigin.tile_at(focus)
 	var out := {}
+	var plants := _plants_m() if not flight or above < PLANTS_LOW_M and velocity.length_squared() < 60.0 * 60.0 else 0.0
 	for dy in [-1, 0, 1]:
 		for dx in [-1, 0, 1]:
 			var t: Vector2i = here + Vector2i(dx, dy)
 			var dist := _tile_dist(t)
 			if dist < 60.0 and index.tiles.has(t):
 				_add_job(out, "ground", t, index.tiles[t], 0, dist - 1000.0)
-			if dist < _plants_m() and index.tiles.has(t):
+			if dist < plants and index.tiles.has(t):
 				_add_job(out, "plants", t, index.tiles[t], 0, dist)
+	if flight:
+		for s in AHEAD_S:
+			# straight on, and along the bend (the chord of the arc)
+			var a := clampf(turning * s, -PI, PI) / 2.0
+			for p: Vector3 in [focus + velocity * s, focus + velocity.rotated(Vector3.UP, a) * s * (sin(a) / a if absf(a) > 0.01 else 1.0)]:
+				var t := WorldOrigin.tile_at(p)
+				if index.tiles.has(t):
+					_add_job(out, "ground", t, index.tiles[t], 0, _tile_dist(t) - 1000.0)
+		if above > LOW_M:
+			return out
 	# collision cells: 3 x 3 round the car and the same a little ahead
 	for p: Vector3 in [focus, focus + velocity * 1.5]:
 		var c := _cell_at(p)
@@ -179,7 +208,7 @@ func _plants_m() -> float:
 
 
 ## Terrain and objects wanted round tile `here`. On a worker thread.
-func _want_tiles(here: Vector2i) -> Dictionary:
+func _want_tiles(here: Vector2i, least := 0) -> Dictionary:
 	var out := {}
 	for dy in range(-terrain_radius, terrain_radius + 1):
 		for dx in range(-terrain_radius, terrain_radius + 1):
@@ -190,7 +219,8 @@ func _want_tiles(here: Vector2i) -> Dictionary:
 			var ring := maxi(absi(dx), absi(dy))
 			_add_job(out, "terrain", t, zone, 0, 0.0)
 			for r: int in index.radii[t]:
-				if ring <= mini(r, object_radius):
+				# what the far view has too must be there, or there would be a hole
+				if ring <= mini(r, object_radius) and (r >= least or r in _far_rings):
 					_add_job(out, "objects", t, zone, r, 0.0)
 	return out
 
@@ -257,11 +287,25 @@ func _update_tiles(wait := false) -> void:
 		_want_now = _tiles_made
 		_refresh_tiles()
 	var here := WorldOrigin.tile_at(focus)
-	if _tiles_task < 0 and here != _tiles_for:
+	_least = _small_rings()
+	if _tiles_task < 0 and (here != _tiles_for or _least != _least_for):
 		_tiles_for = here
-		_tiles_task = WorkerThreadPool.add_task(func() -> void: _tiles_made = _want_tiles(here))
+		_least_for = _least
+		var least := _least
+		_tiles_task = WorkerThreadPool.add_task(func() -> void: _tiles_made = _want_tiles(here, least))
 		if wait:
 			_update_tiles(true)
+
+
+## Objects of smaller rings than this are left out: from high up, or flying fast, nobody sees them. It changes with some slack.
+func _small_rings() -> int:
+	if not flight:
+		return 0
+	var up := floori(above / TILE_UP_M)
+	if up < _least and above > _least * TILE_UP_M - 60.0:
+		up = _least
+	var v := velocity.length()
+	return maxi(up, 3 if v > FAST or _least == 3 and v > FAST - 15.0 else 0)
 
 
 func _refresh_tiles() -> void:
@@ -304,12 +348,14 @@ func _keep(j: Dictionary) -> bool:
 		var c := _cell_at(focus)
 		return maxi(absi(j.at.x - c.x), absi(j.at.y - c.y)) <= 2
 	if j.kind == "ground":
-		return _tile_dist(j.at) < 150.0
+		return _tile_dist(j.at) < (1000.0 if flight else 150.0)
 	if j.kind == "plants":
-		return _tile_dist(j.at) < _plants_m() + 60.0
+		return _tile_dist(j.at) < _plants_m() + 60.0 and (not flight or above < PLANTS_LOW_M + 20.0)
 	if index.far.holds(j):
 		return true
 	var d: Vector2i = j.at - WorldOrigin.tile_at(focus)
+	if j.kind == "objects" and j.r < _least and not j.r in _far_rings:
+		return false
 	var r: int = terrain_radius if j.kind == "terrain" else mini(j.r, object_radius)
 	return maxi(absi(d.x), absi(d.y)) <= r + 1
 
@@ -318,15 +364,18 @@ func _keep(j: Dictionary) -> bool:
 func _process(_dt: float) -> void:
 	if index.zones.is_empty():
 		return
-	if focus.distance_squared_to(_last_focus) > 16.0 * 16.0 or _cell_at(focus) != _last_cell:
+	if focus.distance_squared_to(_last_focus) > (64.0 * 64.0 if flight and above > LOW_M else 16.0 * 16.0) or _cell_at(focus) != _last_cell:
 		_last_focus = focus
 		_last_cell = _cell_at(focus)
 		_refresh()
 	var t0 := Time.get_ticks_usec()
 	_update_tiles()
 	var t1 := Time.get_ticks_usec()
-	if index.far.update(WorldOrigin.tile_at(focus), loaded):
+	if _look_again:                         # in the picture after: both take some milliseconds
+		_look_again = false
 		_refresh_tiles()
+	elif index.far.update(WorldOrigin.tile_at(focus), loaded):
+		_look_again = true
 	var t2 := Time.get_ticks_usec()
 	_start_jobs()
 	var t3 := Time.get_ticks_usec()
@@ -334,6 +383,7 @@ func _process(_dt: float) -> void:
 	if gentle or budget_ms <= ADD_BUDGET_MS:
 		_meshes_left = MESHES_STANDING if not gentle and _stands() else MESHES_A_FRAME
 	_meshes_left -= levels.step(self, _meshes_left)
+	casters.step(self)
 	_add_ready(minf(budget_ms, ADD_BUDGET_MS) if gentle else budget_ms)
 	took = [t1 - t0, t2 - t1, t3 - t2, Time.get_ticks_usec() - t3]
 
@@ -403,7 +453,7 @@ func _stands() -> bool:
 
 
 func _start_jobs() -> void:
-	var most := (JOBS_STANDING if _stands() else MAX_JOBS) if budget_ms <= ADD_BUDGET_MS else 24
+	var most := (JOBS_STANDING if _stands() else JOBS_FLYING if flight else MAX_JOBS) if budget_ms <= ADD_BUDGET_MS else 24
 	if _loaders > 0:
 		most = mini(most, _loaders)
 	while (_running < most or not _near_queue.is_empty()) and not (_near_queue.is_empty() and _queue.is_empty() and
@@ -605,6 +655,7 @@ static func _near(jobs: Array, dist: float) -> bool:
 ## Forgets everything; what the workers still make is thrown away when it comes.
 func clear() -> void:
 	_run += 1
+	_look_again = false
 	if _tiles_task >= 0:
 		Pool.wait(_tiles_task)
 		_tiles_task = -1
@@ -663,6 +714,7 @@ func _work(j: Dictionary) -> void:
 						c.build(true)
 					if c is GeometryInstance3D:
 						InstanceChunk.apply(c)
+				node.set_meta("casters", Casters.sort_out(node.get_children()))
 				node.set_meta("levels", Levels.sort_out(node.get_children(), j.here))
 				for c in node.get_children():
 					if c is MeshInstance3D and c.mesh:      # it gets its mesh in _grow
@@ -721,6 +773,7 @@ func _cell_node(data: PackedByteArray) -> Node3D:
 			cs.shape = s
 			var b := StaticBody3D.new()
 			b.set_meta("ground", g)
+			b.set_meta("box", Destruction.box_of(faces))      # it takes a while, and this is a worker
 			b.add_child(cs)
 			root.add_child(b)
 	return root
@@ -735,21 +788,37 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	tint.resize(32)
 	rep.resize(32)
 	rough.resize(32)
+	var verge := PackedFloat32Array()
+	verge.resize(32)
+	var dry := PackedFloat32Array()
+	dry.resize(32)
 	var kinds := PackedInt32Array()
 	kinds.resize(32)
 	kinds.fill(-1)
 	for i in mini(m.layers.size(), 32):
 		var mat: ShaderMaterial = res[files.find(
 				index.path(zone, "materials/%s.res" % str(m.layers[i].material).validate_filename()))]
+		if mat == null:
+			rep[i] = 64.0
+			continue
+		Surfaces.renew(mat, str(m.layers[i].material))
 		tint[i] = mat.get_shader_parameter("tint")
+		verge[i] = float(Surfaces.VERGES.get(str(m.layers[i].material), 0.0))
 		kinds[i] = Surfaces.kind_of(str(m.layers[i].material))
+		dry[i] = 1.0 if str(m.layers[i].material).begins_with("ter_grass") else 0.0
 		rough[i] = mat.get_shader_parameter("roughness_k")
 		# a whole number of repeats in a tile: no seam and no global coordinate
 		rep[i] = roundf(384.0 / float(m.layers[i].get("world_m", 6.0)))
 	# the other materials of the zone are the same objects that its houses and roads use: told here once, kept as long as the zone's look
 	var others: Array = []
 	for f in Surfaces.files(index.path(zone, "").trim_suffix("/")):
+		if res[files.find(f)] is ImageTexture:
+			Surfaces.fill(res[files.find(f)])
+			others.append(res[files.find(f)])
+			continue
 		var mat: ShaderMaterial = res[files.find(f)]
+		if mat == null:
+			continue                       # its pictures are not installed: grey, but the map goes on loading
 		mat.set_shader_parameter("surface", Surfaces.kind_of(f.get_file().get_basename()))
 		Surfaces.renew(mat, f.get_file().get_basename())
 		others.append(mat)
@@ -757,7 +826,7 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	var arr := Texture2DArray.new()
 	arr.create_from_images((res[1] as TerrainLayers).images)
 	_shaders[zone] = {"albedo": arr, "layer_tint": tint,
-			"layer_repeat": rep, "layer_rough": rough, "layer_kind": kinds}
+			"layer_repeat": rep, "layer_rough": rough, "layer_kind": kinds, "layer_verge": verge, "layer_dry": dry}
 
 
 func _step_for(t: Vector2i) -> int:
@@ -842,6 +911,16 @@ func ground_name(body: Object, point: Vector3) -> String:
 func ready_at(p: Vector3) -> bool:
 	var t := WorldOrigin.tile_at(p)
 	return not index.tiles.has(t) or loaded.has("ground_%d_%d_0" % [t.x, t.y])
+
+
+## The terrain's height at `p` (scene), NAN while it is not loaded. Bridges and roofs are not in it.
+func height_at(p: Vector3) -> float:
+	var t := WorldOrigin.tile_at(p)
+	var n: Node = loaded.get("ground_%d_%d_0" % [t.x, t.y])
+	if n == null or not n.has_meta("terrain"):
+		return NAN
+	var l := p - WorldOrigin.to_scene(t)
+	return (n.get_meta("terrain") as TerrainTileData).height_at(l.x, -l.z)
 
 
 ## The lowest ground of the tile at `p`; far below the map while it is not loaded.

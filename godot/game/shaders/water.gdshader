@@ -37,7 +37,7 @@ vec2 slope(vec2 uv) {
 }
 
 void fragment() {
-	if (fade_grain(FRAGCOORD.xy) < tile_fade(at.xz - INV_VIEW_MATRIX[3].xz, view_m)) discard;
+	if (fade_far(fade_patch(at.xz), FRAGCOORD.xy) < tile_fade(at.xz - INV_VIEW_MATRIX[3].xz, view_m)) discard;
 	// whole numbers of repeats in 384 m and of repeats in 384 s
 	vec2 p = at.xz / 384.0;
 	float t = wave_clock / 384.0;

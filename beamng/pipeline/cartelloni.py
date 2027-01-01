@@ -12,8 +12,7 @@ out of a side road. Where the first place is not free it slides along or away fr
 What: the Swiss roadside "F12" board (268.5 x 128 cm poster, the common format of the APG|SGA type boards seen on
 the photos of the Malcantone, and the LA SELVAGGINA board of pura_cantonale): a grey aluminium frame 6 cm proud, two
 grey posts, the poster from 1.0 m over the ground, a plain grey back. Two boards side by side where Mapillary saw a
-group (points within PAIR m). The posters are parody ads of the chains of shopfronts.BRANDS (the same names as the
-hand-made shops: MIGRUS, DINNER, Coup, LIDAL ...) with generic Italian slogans: no made-up local business.
+group (points within PAIR m). The posters are ads of invented brands (ADS) with generic Italian slogans.
 
 Pieces go in MissionGroup/props/cartelloni (one shape per 512 m tile). On a level that has the boards already (a
 released one too, with .cdae shapes and streamed tiles) the step reads them from their shapes, leaves those that stand
@@ -21,7 +20,7 @@ well, moves the others to the nearest free place or takes them away: a second ru
     python cartelloni.py <level root> [report.json]
     python cartelloni.py --check <level root> [report.json]     the boards that stand badly, and why; writes nothing
 """
-import json, math, os, re, sys, tempfile, time, uuid
+import io, json, math, os, re, sys, tempfile, time, uuid
 import numpy as np
 import shapely
 from scipy.spatial import cKDTree
@@ -30,6 +29,7 @@ import case_auto as ca
 import catene
 import lamps as pl
 import level_shapes as ls
+import marchi
 import shopfronts as sf
 from config import ZONE
 
@@ -53,6 +53,9 @@ TRUNK_GAP = 0.6             # m from the middle of a trunk
 EYE = 3.0                   # m behind the main road's edge: the eyes of who comes out of a side road (VSS 40 273a)
 SIGHT = 30.0                # m along the main road that they must see past a board
 LEVEL_ROAD = (-1.2, 2.0)    # m, the board's ground under / over the road
+SEEN_BACK = 20.0            # m: a road whose edge is this near behind a board gives its back a poster too
+BACK_ROAD = (-8.0, 5.0)     # m, that road under / over the board's ground
+BACK_SHIFT = 11             # the back's poster is this many further in the sheet than the front's
 TILT = 0.8                  # m, the most its two ends may differ
 POSTER = (2.685, 1.28)      # m, F12
 FRAME = 0.06
@@ -76,37 +79,50 @@ FRAME_COL = (150, 152, 154)
 POST_COL = (120, 122, 124)
 BACK_COL = (110, 112, 114)
 
-# (brand, real name for shopfronts' regex, slogans): the poster says the parody name and one slogan
+# (key, name, field, letters, accent, logo, slogans): invented brands. No name, colours or mark near those of a real chain (the
+# parodies of up to v3.8 kept all three); the order and number of the posters stay, the boards of a finished level point to their cells
 ADS = [
-    ("migros", "Migros", ["Prezzi bassi ogni giorno", "Frutta e verdura della regione", "Natale a buon prezzo"]),
-    ("coop", "Coop", ["Per me e per te", "Offerte della settimana", "-30% sulla carne"]),
-    ("denner", "Denner", ["Il discount svizzero", "Vino a prezzi bassi", "Questa settimana -40%"]),
-    ("lidl", "Lidl", ["Più qualità, meno prezzo", "Nuovo ogni giovedì"]),
-    ("aldi", "Aldi", ["Sempre conveniente", "Prodotti svizzeri, prezzi ALDA"]),
-    ("volg", "Volg", ["Fresco e vicino", "Il negozio del paese"]),
-    ("manor", "Manor", ["Saldi fino al -50%", "Moda per tutta la famiglia"]),
-    ("jumbo", "Jumbo", ["Fai da te e giardino", "Tutto per la casa"]),
-    ("mediamarkt", "MediaMarkt", ["Tecnologia ai prezzi più bassi", "Super offerte TV"]),
-    ("raiffeisen", "Raiffeisen", ["La banca della regione", "Il tuo mutuo casa"]),
-    ("postfinance", "PostFinance", ["Il conto per tutti", "Paga con l'app"]),
-    ("salt", "Salt", ["Internet illimitato", "5G in tutto il Ticino"]),
-    ("decathlon", "Decathlon", ["Sport per tutti", "Pronti per la neve"]),
+    ("spesalago", "Spesalago", (22, 98, 112), (255, 255, 255), (250, 208, 120), "waves",
+     ["Prezzi chiari ogni giorno", "Frutta e verdura della regione", "Natale a buon prezzo"]),
+    ("valmerlo", "Valmerlo", (92, 58, 120), (255, 255, 255), (244, 190, 215), "bird",
+     ["La spesa sotto casa", "Le offerte della settimana", "-30% sulla polenta"]),
+    ("botteghin", "Botteghìn", (120, 72, 40), (255, 244, 222), (238, 178, 92), "barrel",
+     ["Il vino del territorio", "Bottiglie a prezzi piccoli", "Questa settimana -40%"]),
+    ("cestamatta", "Cestamatta", (236, 232, 214), (60, 82, 46), (150, 176, 84), "basket",
+     ["Tanto dentro, poco fuori", "Novità ogni martedì"]),
+    ("mezzaluna", "La Mezzaluna", (38, 62, 58), (240, 226, 180), (208, 170, 92), "moon",
+     ["Conviene anche di sera", "Prodotti nostrani, prezzi gentili"]),
+    ("tredicicase", "Tredici Case", (214, 226, 232), (46, 74, 98), (196, 112, 82), "house",
+     ["Fresco e vicino", "Il negozio del paese"]),
+    ("sciarpetta", "Sciarpetta", (64, 34, 58), (250, 226, 232), (226, 140, 160), "stripes",
+     ["Saldi fino al -50%", "Moda per tutta la famiglia"]),
+    ("martelmatto", "Martelmatto", (56, 62, 70), (255, 255, 255), (126, 206, 190), "hammer",
+     ["Fai da te e giardino", "Tutto per la casa"]),
+    ("spinotto", "Lo Spinotto", (28, 36, 74), (214, 240, 160), (150, 220, 90), "plug",
+     ["Tecnologia senza misteri", "Super offerte TV"]),
+    ("marmottina", "Banca Marmottina", (84, 104, 74), (255, 255, 255), (228, 214, 160), "mountain",
+     ["La banca che non dorme (quasi)", "Il tuo mutuo casa"]),
+    ("contolino", "Contolino", (226, 214, 238), (76, 48, 116), (150, 112, 196), "coins",
+     ["Il conto per tutti", "Paga con l'app"]),
+    ("marmottel", "Marmottel", (16, 84, 92), (255, 255, 255), (250, 150, 110), "signal",
+     ["Internet fino in cima", "5G in tutto il Ticino"]),
+    ("passolungo", "Passolungo", (196, 92, 58), (255, 250, 240), (60, 44, 40), "mountain",
+     ["Sport per tutti", "Pronti per la neve"]),
 ]
+NO_PRICE = {"marmottina", "contolino", "marmottel"}
 
 
-NO_PRICE = {"raiffeisen", "postfinance", "salt"}
-# no IKEA, Toyota or McDonald's: their logos drawn by shopfronts.icon still read as the real marks on a big poster
+class Ad:
+    def __init__(self, key, title, field, letters, accent, logo):
+        self.brand, self.title, self.colours, self.logo = key, title, (field, letters, accent), logo
 
 
 def posters():
     """[(PIL image CELL, brand)] of every poster."""
     out = []
-    for i, (brand, real, slogans) in enumerate(ADS):
-        p = sf.Place(f"poster_{brand}", 0.0, 0.0, "supermarket", {"name": real, "brand": real})
-        if p.brand is None:
-            continue
-        for j, s in enumerate(slogans):
-            out.append((poster(p, s, i * 7 + j), brand))
+    for i, (key, title, field, letters, accent, logo, slogans) in enumerate(ADS):
+        p = Ad(key, title, field, letters, accent, logo)
+        out += [(poster(p, s, i * 7 + j), key) for j, s in enumerate(slogans)]
     return out[:32]
 
 
@@ -115,10 +131,8 @@ def poster(p, slogan, k):
     from PIL import Image
     W, H = CELL
     bg, fg, ac = (tuple(c) for c in p.colours)
-    # the poster's field: the brand's accent if the sign is white, else the sign's own background
-    field = ac if bg == (255, 255, 255) else bg
-    lum = 0.299 * field[0] + 0.587 * field[1] + 0.114 * field[2]
-    txt = (255, 255, 255) if lum < 150 else (25, 25, 25)
+    field = bg
+    txt = fg
     sk = sf.Sketch(W, H, field)
     rng = np.random.default_rng(k)
     style = k % 3
@@ -136,9 +150,9 @@ def poster(p, slogan, k):
         cx, cy, r = W * 0.82, H * 0.62, H * 0.27
         pts = [(cx + (r if q % 2 == 0 else r * 0.78) * math.cos(q * math.pi / 12),
                 cy + (r if q % 2 == 0 else r * 0.78) * math.sin(q * math.pi / 12)) for q in range(24)]
-        sk.poly(pts, (255, 214, 0) if field[2] > 120 or field[0] < 150 else (255, 255, 255))
+        sk.poly(pts, ac)
         sk.text("%d%%" % int(rng.choice([20, 25, 30, 40, 50])), (cx - r * 0.7, cy - r * 0.45, cx + r * 0.7,
-                cy + r * 0.45), "sans", (200, 20, 30))
+                cy + r * 0.45), "sans", (30, 30, 34) if sum(ac) > 380 else (255, 255, 255))
     x1 = W * (0.66 if style == 2 else 0.9)
     words = slogan.split()
     if len(slogan) > 18 and len(words) > 1:     # two lines, split near the middle
@@ -152,10 +166,9 @@ def poster(p, slogan, k):
     for ln in lines:      # the same letter size on both lines: a shorter line gets a shorter box
         sk.text(ln, (44, y, 44 + (x1 - 44) * len(ln) / longest, y + hl), "sans", txt, align="l")
         y += hl * 1.15
-    img = sk.done().convert("RGB")
-    sign = sf.sign_image(p, 520, 150).convert("RGB")
-    img.paste(sign, (36, 30))
-    return img
+    marchi.mark(sk, p.logo, (44, 44, 154, 154), ac, field)
+    sk.text(p.title, (184, 44, 184 + min(46 * len(p.title), 640), 154), "sans", fg, align="l")
+    return sk.done().convert("RGB")
 
 
 class Atlas(catene.Atlas):
@@ -247,6 +260,27 @@ SKIP_GROUPS = re.compile(r"^(roads/markings|level_objects/(backdrop|terrain_skin
 LOW_PLANTS = re.compile(r"^(edge_|lush_|italy_guardrails)")
 BUSH = re.compile(r"^(skin_|fluffy|generibush|cypress_hedge)")
 THINGS = "road paved building thing trunk bush".split()
+
+
+def road_behind(c, f, z, ax, tree):
+    """Whether a road runs past the back of a board at c (level x, y; ground z) facing f: its drivers would see a blank sheet
+    (Lugano, 6253, 2098: the board faces the upper of two roads, the lower one passes 4 m behind it)."""
+    if not len(ax):
+        return False
+    a = ax[tree.query_ball_point(c, SEEN_BACK + 12.0)]
+    v = a[:, :2] - c
+    d = np.hypot(*v.T)
+    return bool(((d - a[:, 3] <= SEEN_BACK) & (v @ f < -0.7 * d) & (np.abs(a[:, 4:6] @ f) < 0.6)
+                 & (a[:, 2] - z > BACK_ROAD[0]) & (a[:, 2] - z < BACK_ROAD[1])).any())
+
+
+def other_poster(uv, sheet_h):
+    """(u0, v0, u1, v1) of the poster on the back of the one at uv."""
+    n = sum(len(a[6]) for a in ADS)
+    k = int(round(uv[0] * 4)) + 4 * int(round((1 - uv[3]) * sheet_h / CELL[1]))
+    k = (k + BACK_SHIFT) % n
+    x, y = (k % 4) / 4, (k // 4) * CELL[1] / sheet_h
+    return (x, 1 - y - CELL[1] / sheet_h, x + 0.25, 1 - y)
 
 
 def footprint(c, t, f, width):
@@ -472,8 +506,13 @@ def in_square(c, zone):
     return any(x0 <= c[0] <= x1 and y0 <= c[1] <= y1 for x0, y0, x1, y1 in NO_BOARDS.get(zone, ()))
 
 
+class Spot(tuple):
+    """(centre, t, f, boards, [middle of the poster on the sheet]); back: whether the other side has posters too."""
+    back = False
+
+
 def spots_there(zi, L):
-    """The boards of a level, read from their shapes: ([(centre, t, f, boards, [poster index])], {material: its name here})."""
+    """The boards of a level, read from their shapes: ([Spot], {material: its name here})."""
     P, names = [], {}
     for s in L.shapes:
         if s.group != f"props/{GROUP}":
@@ -488,7 +527,12 @@ def spots_there(zi, L):
                 n = np.cross(q[1] - q[0], q[2] - q[0])[:2]
                 f = n / np.hypot(*n)
                 P.append(((q[:, :2].min(0) + q[:, :2].max(0)) / 2 - f * 0.051, f, (u.min(0) + u.max(0)) / 2))
-    out, used = [], set()
+    out, used, backs = [], set(), set()
+    tree = cKDTree([p[0] for p in P]) if P else None
+    for i, (c, f, _) in enumerate(P):                 # the front was written first
+        j = next((j for j in tree.query_ball_point(c, 0.05) if j > i and P[j][1] @ f < -0.99), None)
+        if j is not None and i not in used:
+            used.add(j), backs.add(i)
     for i, (c, f, u) in enumerate(P):
         if i in used:
             continue
@@ -497,7 +541,8 @@ def spots_there(zi, L):
                      and abs(np.hypot(*(P[j][0] - c)) - POSTER[0] - 2 * FRAME - 0.3) < 0.05), None)
         two = [i] if pair is None else sorted((i, pair), key=lambda j: P[j][0] @ t)
         used.update(two)
-        out.append((np.mean([P[j][0] for j in two], 0), t, f, len(two), [P[j][2] for j in two]))
+        out.append(Spot((np.mean([P[j][0] for j in two], 0), t, f, len(two), [P[j][2] for j in two])))
+        out[-1].back = i in backs
     return out, names
 
 
@@ -523,8 +568,9 @@ def _poster_parts(data, name):
     return out
 
 
-def tiles_of(spots, ground, names=None):
-    """{tile: catene.Shape} of the boards; spots: [(centre, t, f, boards, [(u0, v0, u1, v1)])]."""
+def tiles_of(spots, ground, names=None, roads=None, sheet_h=4096):
+    """{tile: catene.Shape} of the boards; spots: [(centre, t, f, boards, [(u0, v0, u1, v1)])]; roads: (axes, their tree),
+    for the boards with a road behind them, which get posters on both sides."""
     metal, sheet = ((names or {}).get(m, m) for m in ("mp_cart_metal", "mp_cart_poster"))
     tiles = {}
     bw = POSTER[0] + 2 * FRAME
@@ -533,6 +579,7 @@ def tiles_of(spots, ground, names=None):
         S = tiles.get(key)
         if S is None:
             S = tiles[key] = catene.Shape(((key[0] + 0.5) * TILE, (key[1] + 0.5) * TILE, 0.0))
+        back = roads is not None and road_behind(c, f, ground(*c), *roads)
         for b in range(nb):
             bc = c + t * ((b - (nb - 1) / 2) * (bw + 0.3))
             pl_ = [bc - t * (bw / 2 - 0.25), bc + t * (bw / 2 - 0.25)]
@@ -544,12 +591,13 @@ def tiles_of(spots, ground, names=None):
             for p, g in zip(pl_, gs):
                 S.box(metal, p - f * 0.1, t, 0.1, 0.1, g - 0.3, z0 - FRAME, POST_COL, skip=("-z",))
             # a viewer on the road looks along -f: his right is (-f_y, f_x), and right x up = f (the quad's normal)
-            right = np.array([-f[1], f[0]])
-            fc = bc + f * 0.051
-            pa, pb = fc - right * POSTER[0] / 2, fc + right * POSTER[0] / 2
-            u0, v0, u1, v1 = uvs[b]
-            S.quad(sheet, [np.r_[pa, z0], np.r_[pb, z0], np.r_[pb, z1], np.r_[pa, z1]],
-                   [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], (255, 255, 255))
+            for g, uv in ((f, uvs[b]), *([(-f, other_poster(uvs[b], sheet_h))] if back else [])):
+                right = np.array([-g[1], g[0]])
+                fc = bc + g * 0.051
+                pa, pb = fc - right * POSTER[0] / 2, fc + right * POSTER[0] / 2
+                u0, v0, u1, v1 = uv
+                S.quad(sheet, [np.r_[pa, z0], np.r_[pb, z0], np.r_[pb, z1], np.r_[pa, z1]],
+                       [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], (255, 255, 255))
     return tiles
 
 
@@ -630,7 +678,7 @@ def correct(zi, lv, root, report, t0, write=True):
     sheet_h = sheet_height(zi, lv)
     half[1] = CELL[1] / 2 / sheet_h
     cells = [(c, t, f, nb, [(*(u - half), *(u + half)) for u in us]) for c, t, f, nb, us in new]
-    files, objs = shape_files(lv, tiles_of(cells, ground, names), any(n.endswith(".cdae") for n in old), old)
+    files, objs = shape_files(lv, tiles_of(cells, ground, names, (A.ax, A.tree), sheet_h), any(n.endswith(".cdae") for n in old), old)
     out = {n: None for n in old if n in zi.NameToInfo and n not in files}
     out.update(files)
     out[gi] = lines(objs) if objs else b""
@@ -709,7 +757,7 @@ def cartelloni_step(root, report=None):
                                             round(float(f[1]), 3), nb])
         boards.append((c, t, f, nb, [A.uv(int(rng.integers(len(posts)))) for _ in range(nb)]))
         rep["boards"] += nb
-    new_files, objs = shape_files(lv, tiles_of(boards, ground))
+    new_files, objs = shape_files(lv, tiles_of(boards, ground, None, (G.ax, G.tree), A.H))
     from PIL import Image
     with tempfile.TemporaryDirectory(prefix="magliaso_cartelloni_") as tmp:
         for fn, im in (("t_cart_posters.png", atlas), ("t_cart_white.png", Image.new("RGB", (16, 16), (255,) * 3))):
@@ -728,6 +776,150 @@ def cartelloni_step(root, report=None):
     new_files[gi] = lines(objs)
     ls.write_files(zi, new_files)
     return _done(rep, report, t0)
+
+
+def ai_axes(zi, lv):
+    f = f"{lv}/main/MissionGroup/AIRoads/items.level.json"
+    ax = axes(ls.read_rows(zi, f)) if f in zi.NameToInfo else np.zeros((0, 7))
+    return ax, cKDTree(ax[:, :2] if len(ax) else np.full((1, 2), 1e9))
+
+
+def poster_backs(root, zi, lv, write=True):
+    """The boards of a finished level with a road behind them get posters on that side too, in the compiled shapes as they
+    are (the slicer has cut them: nothing else changes); how many boards lacked them."""
+    import cdae
+    shapes = [s for s in ls.LevelShapes(zi, lv).shapes if s.group == f"props/{GROUP}" and s.file.endswith(".cdae")]
+    if not shapes:
+        return 0
+    ground, roads = ca.pc.Ground(root, lv), ai_axes(zi, lv)
+    sheet_h = sheet_height(zi, lv) if write else 4096
+    total, files = 0, {}
+    for s in shapes:
+        d = cdae.decode(zi.read(s.file))
+        fine = {id(m) for m in cdae.finest_meshes(d)}
+        hit = False
+        for m in d["meshes"]:
+            if m["type"] != 0 or not m["verts"][0]:
+                continue
+            a = cdae.mesh_arrays(m)
+            I = a["indices"].astype(np.int64)
+            rows, new_i, new_v = [], [], []
+            nv, at = len(a["verts"]), 0
+            for st, cnt, k in a["primitives"]:
+                T = I[st:st + cnt]
+                if ls.plain(d["materials"][int(k) & cdae.PRIM_MATERIAL_MASK]["name"]) == "mp_cart_poster":
+                    Q = T.reshape(-1, 6)                                     # two triangles a poster
+                    W = s.world(a["verts"].astype(float)[Q.ravel()]).reshape(-1, 6, 3)
+                    N = a["norms"][Q[:, 0], :2].astype(float)
+                    N = s.world(np.c_[N, np.zeros(len(N))])[:, :2] - s.world(np.zeros((1, 3)))[:, :2]
+                    N /= np.hypot(*N.T)[:, None]
+                    C = (W[:, :, :2].min(1) + W[:, :, :2].max(1)) / 2 - N * 0.051
+                    for q, c, f in zip(Q, C, N):
+                        if any(np.hypot(*(c - c2)) < 0.05 and f @ f2 < -0.99 for c2, f2 in zip(C, N)) \
+                                or not road_behind(c, f, ground(*c), *roads):
+                            continue
+                        total += id(m) in fine
+                        ids, inv = np.unique(q, return_inverse=True)
+                        T = np.concatenate([T, nv + len(new_v) + inv.reshape(-1, 3)[:, ::-1].ravel()])
+                        new_v += [(int(i), q) for i in ids]
+                rows.append((at, len(T), int(k)))
+                new_i.append(T)
+                at += len(T)
+            if not new_v:
+                continue
+            hit = True
+            ids = np.array([i for i, _ in new_v])
+            V, U, N, G = (np.concatenate([a[v], a[v][ids]]).copy() for v in ("verts", "tverts", "norms", "tangents"))
+            V[nv:] -= N[nv:] * 0.102
+            N[nv:] *= -1
+            G[nv:, :3] *= -1                                                 # the lettering runs the other way, its up stays
+            for j, (i, q) in enumerate(new_v):
+                u = a["tverts"][q].astype(float)
+                (u0, w0), (u1, w1) = u.min(0), u.max(0)                      # w = 1 - v
+                to = other_poster((u0, 1 - w1, u1, 1 - w0), sheet_h)
+                U[nv + j] = (to[2] - (a["tverts"][i, 0] - u0) / (u1 - u0) * (to[2] - to[0]),
+                             1 - to[3] + (a["tverts"][i, 1] - w0) / (w1 - w0) * (to[3] - to[1]))
+            for v, x in (("verts", V), ("tverts", U), ("norms", N), ("tangents", G)):
+                m[v] = (len(x), m[v][1], x.astype("<f4").tobytes())
+            for v in ("tverts2", "colors", "encodedNorms"):
+                n, e, data = m[v]
+                if n == nv:
+                    x = np.frombuffer(data, np.uint8).reshape(nv, e)
+                    m[v] = (nv + len(ids), e, np.concatenate([x, x[ids]]).tobytes())
+            new_i = np.concatenate(new_i)
+            m["indices"] = (len(new_i), m["indices"][1], new_i.astype("<u4").tobytes())
+            m["primitives"] = (len(rows), m["primitives"][1], np.array(rows, "<i4").tobytes())
+            m["vertsPerFrame"] = nv + len(ids)
+        if hit and write:
+            files[s.file] = cdae.encode_raw(d)
+    if files:
+        ls.write_files(zi, files)
+    return total
+
+
+def poster_names_step(root, report=None):
+    """The posters of a finished level drawn again with the names of today, and on both sides of the boards between two
+    roads (poster_backs); no board moves. In a zone the picture and its
+    material carry the hash of their content (zone_names.py: the region takes a name once for all zones), so both get a new one,
+    in the shapes too. Idempotent."""
+    import hashlib
+    import zone_names
+    zi = bng.LevelFiles(root)
+    base = f"levels/{LEVEL_NAME}/{D}/"
+    have = sorted(n for n in zi.NameToInfo if n.startswith(base + "t_cart_posters"))
+    if not have:
+        print("poster_names: no billboard here", flush=True)
+        return 0
+    if len(have) != 1 or not have[0].endswith(".png"):
+        raise ValueError(f"poster_names: the posters are {have}: run it before textures_dds, on a level with one picture")
+    A = Atlas()
+    for img, _ in posters():
+        A.add(img)
+    buf = io.BytesIO()
+    A.image().save(buf, "PNG")
+    data = buf.getvalue()
+    backs = poster_backs(root, zi, f"levels/{LEVEL_NAME}")
+    if zi.read(have[0]) == data:
+        print("poster_names: %d boards got a poster on the back, else nothing to do" % backs, flush=True)
+        return backs
+    if "__" not in os.path.basename(have[0]):
+        ls.write_files(zi, {have[0]: data})
+    else:
+        mf = base + f"{GROUP}.materials.json"
+        text = zi.read(mf).decode("utf-8")
+        h = hashlib.sha1(data).hexdigest()[:8]
+        pic = f"{base}t_cart_posters__{h}.png"
+        names = {m: f"mp_cart_poster__{h}" for m in json.loads(text) if m.startswith("mp_cart_poster__")}
+        text = text.replace(os.path.basename(have[0]), os.path.basename(pic))
+        for a, b in names.items():
+            text = text.replace(a, b)
+        for n in zi.NameToInfo:
+            if n.startswith(base) and n.endswith((".cdae", ".dae")):
+                zone_names.rename_shape((zi.path(n), names))
+        ls.write_files(zi, {pic: data, mf: text.encode("utf-8"), have[0]: None})
+    print("poster_names: %d posters drawn again, %d boards got one on the back" % (len(A.cells), backs), flush=True)
+    return len(A.cells) + backs
+
+
+def faults(root):
+    """{"near_brand_boards": the billboards whose posters are not today's (up to v3.8 every one copied a real chain),
+    "blank_boards": those that show a blank back to a road}; only reads."""
+    from PIL import Image
+    zi = bng.LevelFiles(root)
+    lv = f"levels/{LEVEL_NAME}"
+    pics = sorted(n for n in zi.NameToInfo if n.startswith(f"{lv}/{D}/t_cart_posters"))
+    out = {"near_brand_boards": 0, "blank_boards": 0}
+    if not pics:
+        return out
+    out["blank_boards"] = poster_backs(root, zi, lv, write=False)
+    A = Atlas()
+    for img, _ in posters():
+        A.add(img)
+    small = [np.asarray(im.convert("RGB").resize((256, 256), Image.BOX), float)
+             for im in (A.image(), *(Image.open(io.BytesIO(zi.read(n))) for n in pics))]
+    if not all(np.abs(b - small[0]).mean() < 4.0 for b in small[1:]):      # a .dds is not the same to the last bit
+        out["near_brand_boards"] = sum(s[3] for s in spots_there(zi, ls.LevelShapes(zi, lv))[0])
+    return out
 
 
 def materials(rel):

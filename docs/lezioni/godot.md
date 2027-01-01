@@ -184,6 +184,10 @@
   enough, and drawing them in `ShaderWarmup` changed nothing: its small picture has other effects on, and the card's program
   depends on those and on what the mesh stores for each point. Now `CarDamage.draw_ahead` draws them, tiny, in the first
   20 pictures of the real scene, the cracks on the windscreen's own mesh: 0.18 s against 0.17 s for the later blows.
+- The Sportiva with 1000 hp (31.12.2026): the engine alone was easy to drive with the aids on, but its strong clutch stalled it at
+  once with a pedal, and holding the pedal back only made it swing between stalling and wheelspin. While a car pulls away with
+  gas the clutch now takes only what the engine gives at useful revs (`CarEngine.slipping`), measured by the car's speed: the
+  wheels' speed is wrong as soon as they spin. It helped the other two cars as well.
 - firing-order has a level control like a recorder's: do not make its volume follow the revs a second time.
 - Wikimedia Commons answers 429 after a few quick downloads: `fetch.py` waits 25 s between files and respects Retry-After.
 - Every loop file has 0.1 s of its end before its start, and Godot loops from there (`loop_offset`), away from the unsettled first
@@ -542,6 +546,18 @@
 - A folder with only one zone whose spawn points are all placeholders (`_mid`, `_pura`, `_magliaso`: ti_1_7) never starts: `zone_index.gd` hides those names, and
   the game waits for ever. For a test picture add a zone with a named spawn, or take the filter out for the run.
 - `buried.py` counts road under road too. Where it still shows something after `clean_ground`, look before calling it ground.
+- 2026-12-31: the first run with pack version 14 would have made wrong packs: `build_pack.gd` used a class that needs autoloads, and a `--script` run has none
+  ("Identifier not found: Driving"). The exporter's tests had not covered a start in a clean clone. `godot_zones.yml` now stops at a script error of the builder.
+- A zone made again alone leaves steps at its neighbours: a tile takes its last row of heights from the next tile, so the packs south and west of it hold the old
+  ground (ti_0_m1, up to 2.2 m at 12 samples of the joint with ti_0_m2). The joint check says "has another one round itself". Export the neighbours in the
+  same run; those named without `@` take the border from the drafts named with it (`draft_zone.py --border-of`).
+- The houses of Via Zurigo were plain grey in the game: eight pictures of a new place had no line in `shared/asset_map.json`, so the gate withheld them, and only
+  a number at the end of the log said so. Every new place needs its line there; each withheld picture is a `::warning::` now.
+- What makes central Lugano heavy (49 tiles round 36_16, all levels, 31.12.2026): 27,800 surfaces with 1.2 GB of data, but 5.9 GB in the 64 KB steps of Direct3D 12; 24,600
+  surfaces have under 3,000 corners. The new houses add 7 % (house_looks 327 MB in steps, the hand-made Via Zurigo about 60), so the weight was there before. Joining the
+  surfaces of a tile with the same material and draw distance saves only 0.3 of 2.4 GB outside the houses.
+- Zones that lie finished on another draft (the four without street photo data) go in with `<zone> @ <draft>` in `zones.txt`; `godot_trial.yml`, which did
+  something like it for the tests, is gone.
 
 ## Crash with Vulkan, memory with Direct3D 12 (31.12.2026, afternoon)
 
@@ -566,6 +582,50 @@
 - `--script` runs of `build_pack.gd` print "Compilation failed" for itself and then work all the same. Read to the end of the log before calling it broken.
 - In the cloud without `mesa-vulkan-drivers` Godot falls back to OpenGL without failing: black houses and no sky. Look for "Forward+" in the first lines.
 - Three `jump_test` at once with Vulkan in software need more than 15 GB with Magliaso and Airolo: one was killed for lack of memory. Two fit.
+
+### Roads like michi's target picture (31.12.2026)
+
+- The road was nearly white in the sun because of its material, not of the light: the picture of the asphalt has a mean of 0.24 linear, real asphalt
+  0.05-0.12. Agreed: this file's `TONES` own the carriageway (0.085), the pavements thread pavement 0.21, yards 0.165 and kerb 0.30, the graphics
+  thread corrects nothing for the road.
+- With the road dark, the light wear on it became brown clouds: every pale wear layer needs a tone of its own (blotch, age_old, variation, frayed).
+- Against the sun the asphalt stayed white at a flat angle: SPECULAR 0.2 instead of 0.4 for asphalt.
+- Chips in the paint are drawn as asphalt on the paint, not cut out: no discard, no second transparent layer, nothing to flicker. The threshold
+  softens as a pixel gets as wide as a chip (`marks_left`).
+- The picture of `mp_wear_edge` has no opacity in the Magliaso pack (3 pixels above 0 of 131,072), so 86,000 vertices were drawn for nothing. The
+  shader now draws that band itself; why the exporter loses the opacity is open.
+- Not told apart: an edge with a kerb and one without. The band lies on both; at a kerb it reads as dirt in the gutter, so it is kept narrow.
+- Nothing knows where wheels cross the paint: the wear goes by patches of the map.
+- `look.tscn` with two cameras 2 cm apart gives a cheap check for flicker (difference of the road's pixels, before and after).
+
+### House fronts (31.12.2026)
+Where things are: `shaders/house.gdshaderinc` (plaster of three ages, slabs, bricks, roofs, windows), `beamng/blender/openings.py` and `house_cells.py`
+(windows and doors, baked), `game/tools/make_house_textures.py` (puts the pictures together), `export/marks.py` (how high a wall stands over the ground).
+- michi's "ma non cambia niente" was about fine grain that ends after 10 m. What is seen from across a street: the tone of the whole house, clouds of
+  2 to 8 m, damp at the foot, streaks under the eaves, mended pieces, bare stone. Judge at 20-30 m, in the game.
+- A hash of the vertex colour as "which house is this": the vertices get darker towards the ground, so only the ratios of the channels hold.
+  An exact hash gave level bands like wood; a smooth one of the ratios works for plaster. For the city's stones it does not: all six STONE tones of
+  citta.py gave the same slab, and they differ by under 1 % in hue, less than eight bits show at the dark foot. So the look goes into the
+  material's name (`bld_panel_gneiss`, `Surfaces.AGES`); a coarse group of the colour stays for zones already made. Print what each colour of
+  the palette gives before believing in variety.
+- Another pattern in the same beige is still "all the same": each stone needs its own colour.
+- uv2 is dropped when materials are joined into one surface (BUILDER 15): foot and eave read 0 and the walls went brown. They sit in the two free
+  bytes of CUSTOM0 now (BUILDER 16, array `marks`), 0 means not known.
+- Files of a package changed by hand need new hashes in its manifest, or the pack names materials that it lacks and the houses vanish.
+- A variable declared inside `#ifndef BLEND` and used outside broke the blend shaders; the small viewer draws none of them and showed nothing.
+  c554db9e and 1299410f were pushed so. `tests/shaders_test.tscn` draws every variant in 20 s: run it after each change of a .gdshaderinc.
+- `surface_add` has pictures for the kinds below WALL only; a later kind reads past the end of its arrays and puts bumps on glass.
+- The uv of openings carry whole numbers: samplers need `repeat_enable`, or the windows vanish.
+- Panes looked smashed from 10 m (in the pictures shown to michi of Caslano): one search through the depth for bars and curtain ended between the two.
+  Leaving out what lies behind a bar tore the curtain instead, because the picture does not hold it; choosing bar or pane for each pixel gave the bars teeth
+  at 10 m. Now bars, pane and curtain lie in one plane and the filter of the picture keeps the edges smooth. Specks that stay in place when the camera moves
+  came from the card's compression (BC7, blocks of 4 x 4): four channels that all jump at one edge. The depth behind the pane, no longer used, is cut off.
+  Look at a window at an angle and enlarged, not only at the street.
+- Mended pieces as boxes of up to 4 m looked like a wall painted over: half a metre to one and a half, with a ragged edge. Fallen plaster higher up came
+  out so small that only its dark rim showed, like black leaves: it stays below 2 m.
+- `look.tscn`: cam= counts from the tile where the origin stands, not from the one in --place. A car placed at x = -348 of tile (35, 16) moves it to
+  (34, 16), and the camera ends a tile off, under a hill, where the ground seems missing. Give --place its own tile and 0 to 384 (0 to -384 in z).
+- A Blender bake of an hour goes with `--keep DIR`, so that a restart of the machine costs one picture and not all.
 
 ## Grass and undergrowth (31.12.2026)
 
@@ -604,3 +664,146 @@
 - The green eggs in the planters are part of the packages' prop mesh. `world/pot_plants.gd` changes the mesh in place, so that all that goes by its path (solids, breaking) still works.
 - The tile of a place is not in the zone one thinks: (25, 16) is not in Lugano's pack alone, and a jump there waits for ever with the loading page. Test such a place with both zones.
 - A `--script` file must not name classes that use autoloads (`NearSolids`, `PotPlants`): it does not compile, and the running game then prints errors without end. Load them by path, and send the output to a file.
+- 2026-12-31, one surface for many materials (BUILDER 15): central Lugano (49 tiles) had 19,938 draws in the finest level and 28,120 surfaces, whose buffers take 5.97 GB
+  in the 64 KB steps of Direct3D 12 for 1.23 GB of data. With texture arrays: 9,121 draws, 15,726 surfaces, 3.83 GB. A surface may have one set of pictures of its
+  own beside the arrays: that alone saves nearly all that arrays for each zone would (counted: 15,400 surfaces against 14,400), so there are only arrays common to all.
+- A headless Godot has a dummy renderer: a `Texture2DArray` saved with `ResourceSaver` is empty (185 bytes) and loads with "img.is_null()". `texture_arrays.gd` writes
+  Godot's own `.ctexarray` by hand. In the project folder a `--textures-apart` build leaves grey arrays: the pictures come only from `pack_textures.gd`.
+- `Surfaces` cannot be used in the pack builder (it names the autoload `Graphics`): the kinds of surface are filled into the table by the game.
+- `compress()` picks BC1 or BC3 by looking at the picture: layers of one array need `compress_from_channels()`.
+
+## The fighter (31.12.2026)
+- It is the car's own rigid body with other shapes and another step (`Car.wings`), not a second player object: map, origin, traffic, sounds of the place and damage signals follow
+  one body, and the cars' code has one line more.
+- Fly-by-wire (the stick asks for g and a rate of roll, the angular velocity is set) was stable at the first run. A model with moments of rudders was not tried: it needs tuning at
+  every speed, and a keyboard cannot fly it.
+- Beyond the installed zones there is no ground for rays or for `height_at`: the assist let it sink to -1,334 m. `JetFlight.no_ground` keeps the last known height as the floor there.
+- Parked, it crept 33 cm a second: the idle thrust against a brake that only works with speed. No thrust while it is parked, and a much stiffer brake.
+- First landing: the flare was so long (sink a fifth of the height a second from 30 m) that it ran over the end of the runway. Now from 12 m, twice as fast: touches with 0.8 m/s, stops within the runway.
+- Loading at 900 km/h: the collision ground must be asked for in the direction of flight, 4 s ahead; 3 x 3 tiles round the jet are too late. Along the
+  straight line only, a tight turn came to a tile whose ground was not ready half a second before (42 to 93 frames of 4,300): `World.turning` asks along the bend too, then 0. The ring of houses (6) and of trees (4) must be there
+  at any height, because the far view leaves these tiles empty; only the smaller rings can go.
+- A recording can be useless though it is loud and clean to look at: the F-35B's video has nine samples of ten cut off at the top. Count the samples above 0.95 before cutting a loop from it.
+  The roar comes from two seconds each of two low passes of a Draken, evened out and laid over each other.
+- `load()` of its files while the map loads could wait for ever: they are asked for with `load_threaded_request` and waited for frame by frame (`Jet.fetch`).
+- Pictures with the software renderer: `render_loop_enabled = false` from before the first place is loaded, or changing Graphics after it, stops the loading. Only after `ready_to_drive`; and the jet must
+  be held while `load_now` runs, for it flies out of the zone in the test's fast clock. The second jump of a run can hang there: one picture in the air a run.
+- With anti-aliasing "Nessuno" or "FXAA" the motion blur prints "CAN_COPY_TO_BIT" at every frame and does nothing (`blur_effect.gd`, the resolved picture of a scene without MSAA cannot be
+  copied to). Seen in the pictures of the jet, not from it, not repaired here.
+
+## Daylight after free photos of Lugano (31.12.2026)
+
+- michi's screenshots of build eleven: road 163 to 171 of 255, shadows with four times more blue than red and only 1/16 of the sun's
+  light. Causes: asphalt twice too light (material), exposure for that asphalt, and shadows lit by nothing but the blue sky. In a
+  street about half of what lights a shadow comes from sunlit ground and walls: `FILL` in `daylight.gd` gives it, for nothing.
+- Measured in about 240 free photos (Mapillary, CC BY-SA; the draft releases `foto-*` already hold them, no new workflow needed;
+  only the numbers are used): asphalt in the sun 137 to 176, in the shade 49 to 64, sun : shade 5 to 9, shadow blue : red 0.8 to 1.4
+  (linear), sky brighter than the asphalt. Now, for grey cards: 0.12 in the sun 142, in the shade 50, 0.5 in the sun 212.
+- The numbers are agreed: the carriageway's own tone (0.085) is set in `surfaces.gd` only, the light here only. No second correction.
+- With less exposure the sky became too dark and clouds grey. By day under an open sky the shader counts the light scattered many
+  times fully (`clear`), and lit clouds are 2.9 times brighter than before. Under a closed sky and at night `clear` is 0.
+- Ice clouds: one painted layer. First try looked like contour lines (bent by a noise with fine detail), second like zigzags (bent by a
+  coarse mip level, whose straight pieces show). Bend with sines of whole periods. The pattern must close at `PATTERN`: whole factors only.
+- The first ice clouds in the game looked like short brush strokes with dotted patches. Now the threads are a noise pulled sixteen
+  times longer than wide when it is made (not in the shader, where the skewed look-up showed as dots), over wide regions, no flakes.
+- A white glare at the horizon: the brighter clouds were multiplied after the haze in front of them was mixed in. Light the cloud
+  first, then mix the haze.
+- Dusk after the dark asphalt: build 23 had the road and the shaded side nearly black at sunset, though the exposure there had been
+  raised by a quarter. The road reflects almost three times less than before, and under a low sun only the sky lights it. More exposure
+  only bleaches the sky; `DUSK_LIFT` gives light to the shade itself (ambient colour, no cost). `sky.tscn` now has a wall that hides
+  the low sun: road in its shadow 29 before and 54 now at 20:42, 23 and 41 at 21:36; 16:30 the same, 23:30 16 and 19.
+- `sky.gd` first saved its weather among the player's settings, and the next picture of a place came without clouds: `set_option(.., false)`.
+- `tests/sky.tscn` shows the sky alone in 15 s; the same change judged in a town takes 5 minutes.
+- `look.gd` at a heavy place ran out of time: after the loading screen the 3D view is drawn again, 3 s a frame without a card, 100 frames of
+  waiting. `RenderingServer.render_loop_enabled = false` while things only load. The packs of `godot-ticino-14` also need
+  `<zone>_textures.zip` made into `textures_0.pck` by `tools/pack_textures.gd`, or materials miss their pictures.
+- A merge of another thread's branch by its name brought work marked "do not merge": merge the commit that was named, not the branch.
+
+
+## Many small pieces: the count in the middle of Lugano (31.12.2026, evening)
+- Tile (36, 16), Ultra: 16,270 draws, 8,560 for the picture and 7,710 for the shadows; Direct3D 12 gives every buffer 64 KB steps, so 1.2 GB of meshes took 6.7 GB. Steps, each counted:
+  things beyond their end leave the card (5.6 to 3.7 GB at the lakeside, on the PC 9,967 to 8,100 MB and 55 to 69 fps at the slow place); many materials in one surface
+  (BUILDER 15: 9,590 draws); shadows only of what is high enough to show one from here (`world/casters.gd`: 8,100 draws).
+- A count by hiding one kind of thing after the other needs a camera that stands still from the first count on: the first table was wrong by 2,000 draws, the camera had been changed after the baseline.
+- `jump_test` seemed to hang after the jet: the loading page gives the 3D picture back when it ends, and the software renderer then drew every frame for 4 s. The test now switches it off in every frame.
+- Three starts with a new zone beside an old one whose pictures were not there stopped for ever with "24 running, 0 reading": a script error in `_zone_shader` leaves the job without an end. A material that cannot
+  be read is skipped now. "Running" without reading or waiting threads in gdb means: look for SCRIPT ERROR first.
+- `patch` is a word of GLSL: do not name a varying or a parameter so.
+- A mask for the motion blur as a box round the car keeps the ground in it sharp. Now the box of the body alone, from the sills up, and the four wheels.
+- Dither in screen pixels over a band of 300 m is a pattern of dots from the air. What changes over far away does so in squares of 12 m of the map (`fade_patch`), both sides with the same numbers.
+
+### A house that had left the card crashed the game (31.12.2026, builds 20 to 22)
+
+- Build 22 closed itself on the PC (0xc0000005) when the car leapt back 680 m to where it had been. `Destruction` keeps a holder for every
+  mesh that can break; `Levels` meanwhile took the mesh off the node (`mesh = null`); back at once, `Holder.read()` asked it for its path.
+  The debug engine prints a script error there, **the released engine crashes**. The change of the tall grass in the same picture had nothing to do with it.
+- Now a holder whose mesh is away is left out until `Levels.came` tells that it is back, it keeps its box, and gets its holes again.
+  Found beside it: `Levels._take` and `_cover` could touch nodes of a tile that is being freed a few nodes a frame.
+- Our tests had not seen it: they jump far away (everything is loaded anew) or drive on. `tests/grass_leap_test.tscn` goes 680 m away, waits
+  up to 400 frames so that the fine levels go, and leaps back; it showed the error within 30 leaps. After every change of streaming run it, and search every test's log for `SCRIPT ERROR`.
+- `tests/fast_test.tscn`: 400 km/h along a lane, by the clock: road under the car and a second ahead at every step (5.9 km, 31.12.2026).
+
+### What the scripts cost while driving (31.12.2026)
+
+- The PC showed that in Lugano the processor is the limit, not the card. `tests/frame_cost.gd` calls every script of the game with a clock while the car is
+  carried 1.2 km (40 m up, or it breaks houses all the way and that is measured). Traffic is almost nothing (its thinking is on a thread of its own).
+- The largest was `Destruction`, 1.25 ms in **each** of 120 physics steps a second: `Breaking._signs` looked at every small sign of nine tiles in every step.
+  Now signs are in squares of 16 m, only meshes round the car are asked, a new tile's children are looked at for 0.2 ms a step, and the box of a collision body is
+  worked out by the worker that makes the body. 0.22 ms, longest 3 instead of 7.
+- Entering a tile: taking over the far view (2 ms) and letting old tiles go (up to 4 ms) were in the same picture; now one after the other, and `FarView` tells the renderer only what changed.
+- `Performance.TIME_PHYSICS_PROCESS` and `TIME_PROCESS` are the **worst of the last second**, not the last frame, and TIME_PROCESS has the drawing in it: "script 31 ms" from the PC was
+  mostly not scripts. `--slow=<ms>` now splits every long picture into physics scripts, physics server, scripts, sync, draw and rest.
+- The released engine can be tried in the cloud: export the Linux preset with `run/main_scene` set to a test and `tests/*` not excluded. `--main-pack` and `--script` are refused by export templates.
+  There build 22's code died at leap 27 with `--metres=1300`; 680 m is too near for the fine levels to leave at every quality.
+
+- Ray tracing with packs of many materials (found by the textures thread, 31.12.2026): `ray_tracing.gd` typed the picture arrays `Texture2DArray`; arrays from a pack are `CompressedTexture2DArray`,
+  whose common base is `TextureLayered`, and none of them has `get_mipmap_count()`: ask `RenderingDevice.texture_get_format()`. 45 array pictures copied in central Lugano (BUILDER 15) without a
+  script error; the traced picture itself has not been looked at.
+- 31.12.2026: the licence check of the repository had not been run on the game branch for a day: 112 files without a line in `godot/CREDITS.md`, all of known origin
+  (some lines named a folder, and the check wants a pattern such as `folder/*`). `godot/game/tools/build_windows.sh` runs it before each build and stops.
+
+### Breaking a wall without a long picture (31.12.2026)
+
+- The PC's longest pictures in Lugano came from a test drive that went in a straight line **through houses**. On a lane (`fast_test --carry=1 --box=33,14,37,18 --kmh=90`) no wall
+  breaks and almost no picture is long. Before measuring speed look at "walls broken" in the lines of `--slow=<ms>`; the word `each` there names every script and part that took time.
+- Cutting a mesh copied the whole mesh for every triangle: a packed array that two variables hold is copied at the next write. Take it out (`a[i] = null`), write, put it back, **and let go of the
+  local variable** before calling something that writes to it again (the first repair forgot that).
+- `MeshCut` now asks the box of each of the six prisms and the planes before it takes a triangle apart, cuts a mesh in pieces of 2 ms (after each triangle the arrays are whole), and a body keeps
+  three corners per triangle, so its shape takes the list as it is. The room behind the hole looks its house's triangles up once and is built in a later frame.
+  Counted in the cloud: the rest of a blow 6 to 10 ms a frame before, 2 to 3 ms now. The physics step of the blow is still 8 to 9 ms there, half of it Jolt building the new bodies.
+- Shader of many materials: nested `?:` with `textureGrad` became real branches with `texture()` (the picture's number is flat, so the derivatives are right), and shadows of solid things no
+  longer read the table. Same three groups of houses drawn by both: mean difference 0.1 to 0.2 of 255, only the mip level of single pixels. The gain on the card is not measured yet.
+- A whole Lugano view takes the software renderer more than 7 minutes. To compare a shader load one or two packs and draw single meshes with a lamp: 15 s. Load only the zone that is looked at, or memory runs out.
+
+### New houses: count what is in view, not what is in the zone (31.12.2026)
+
+- The house parts of Lugano grew from 5.9 to 17.7 million triangles, and we expected the card to suffer. That is the sum over the whole zone; the parts have three levels (75, 130 and 600 m).
+  `tests/view_count.tscn` counts what the distances let through at a place: tile (36, 16) 26.3 million triangles before (old zone, surfaces not merged), 26.6 with the new houses; at the place in Lugano with the most new house
+  parts, tile (40, 20), 26.1 and 26.6. A third of it is far trees, 8.7 million. Nothing to simplify for the triangles; the shader of the fronts is what the PC has to measure.
+- Two wrong counts first: moving the car without `jump_to` leaves `world.focus` where it was, so the tiles of another place were counted; and the trial pack of central Lugano was compared with a whole zone.
+
+### Which pass of the card is slower? (31.12.2026)
+
+- BUILDER 15 costs 0.6 ms of card time in central Lugano with a third fewer draws; the lighter shader (branches, no table in shadows) changed nothing on the PC.
+  Counted for the 5,479 meshes that are in view with both: triangles and corners are the same; only the second vertex buffer grows (106 to 141 MB: CUSTOM0, 4 bytes a corner, and
+  colours and tangents that only one of the merged materials needs). So neither culling nor geometry explains it by itself.
+- Godot's own switch `--gpu-profile` (before the `--`, works in the released engine too) prints once a second how long each pass took: depth pre-pass, shadows, opaque, transparent. Its "total" is
+  another frame's: use the lines. Compare two packs with it before changing a shader again.
+- `--slow=<ms>` costs time itself: it says who took it, not how fast the game is. Measure speed without it.
+- Answer from the PC (build 27, pack 14 to 15, card ms): opaque pass 3.0 to 3.6, depth pre-pass 2.4 to 2.8, transparent 1.2 to 1.3, shadows the same, SSAO 0.97 to 0.53. SSAO itself is right with 15: its picture and
+  the normals of three meshes, drawn with both packs, are the same; so the card probably books a part of the depth pass on it (the two together are 3.4 in both), and what is lost is the opaque pass.
+- So now only the row goes from the corners to the pixels, and the pixels read the table (`LATE` in `world.gdshaderinc`). Fifteen numbers a corner less, in the depth pass too. Same picture. On the PC (build 29): opaque pass 3.62 to 3.13 ms, 73 to 77 fps at (36, 16); choosing between the arrays costs nothing.
+  `--many=early` is the old way, `--many=small` takes every picture from one array (wrong pictures) and so shows what the choice between arrays costs.
+
+### Several walls in one picture (31.12.2026)
+
+- The PC showed 77 to 95 ms with 4 to 8 walls in **one** picture: a long picture asks for up to 12 physics steps in the next, and each of them meets another wall. While walls break at most 3 steps a picture are done now
+  (half a second after each wall; the game then runs a little slow below 40 fps).
+- A wall's cost was the collision: cells of 64 m with a thousand triangles that Jolt makes anew after each cut. The worker now takes a cell apart in parts of 16 m (`MeshCut.index_apart`, `Destruction._apart`), what lies flat stays
+  one part, or wheels would feel joints; and a body gets a hole with six planes instead of thirteen. Counted in the cloud, step of the blow: 8.5 to 5.5 ms.
+- On the PC (build 29) the longest picture with walls broken went from 85 and 95 ms to 52 and 45, with at most 4 walls.
+- **The count itself made long pictures** (1.1.2027): the PC's outer clock saw 55 to 84 ms that no `slow:` line named. `SlowFrames` looked through the whole tree for new scripts every 120 pictures, 43 to 65 ms in
+  the cloud, and set its clock anew afterwards, so it left itself out. Now nodes are noted when they come, and its own time is a part of every line (`own`, at most 0.6 ms). A measuring tool must count itself.
+- Cells in parts (1.1.2027): some parts had only triangles without an area; Jolt leaves those out and then refuses the empty shape with an error, 20 to 50 times in a drive. Such triangles are dropped now
+  (`MeshCut.NO_AREA`). It was found because all `^ERROR:` lines of the test logs were counted, not only `SCRIPT ERROR`: do that after every change of collision. The same count showed 610 complaints about negative boxes
+  of flat signs, which are left out of the squares now (they never broke).

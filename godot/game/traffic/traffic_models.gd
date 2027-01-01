@@ -25,6 +25,7 @@ static func load_all() -> void:
 	material.set_shader_parameter("glyphs", load("res://traffic/plates.png"))
 	glass = ShaderMaterial.new()
 	glass.shader = load("res://shaders/traffic_glass.gdshader")
+	glass.render_priority = CarShade.GLASS
 	var f := FileAccess.open(FILE, FileAccess.READ)
 	if f == null or f.get_buffer(4).get_string_from_ascii() != "TMD2":
 		push_error("traffic: no models")
@@ -86,16 +87,26 @@ static func _dent(from: Array, dents: Array) -> Array:
 			var w := exp(-o.length_squared() / (wide * wide))
 			if w < 0.03:
 				continue
-			# the same crumple for points at the same place
-			var c := Vector3(sin(p.x * 9.0 + p.y * 12.0), sin(p.y * 11.0 + p.z * 7.0), sin(p.z * 10.0 + p.x * 8.0))
-			v[i] = p + push * w * (0.8 + 0.35 * c.x) + c * push.length() * 0.10 * w
-			n[i] = (n[i] + c * 0.3 * w).normalized()
+			# large flat fields with sharp lines between them; the normal from two places beside it
+			var t := n[i].cross(Vector3.UP if absf(n[i].y) < 0.9 else Vector3.RIGHT).normalized()
+			var u := n[i].cross(t)
+			var here := _pushed(p, at, push, wide)
+			var turned := (_pushed(p + t * 0.03, at, push, wide) - here).cross(_pushed(p + u * 0.03, at, push, wide) - here)
+			if turned.length_squared() > 1e-12:
+				n[i] = turned.normalized()
+			v[i] = here
 			if w > 0.55 and int(part[i].x + 0.5) in [3, 4, 5, 6]:
 				part[i].x = 2.0                  # a broken lamp
 	a[Mesh.ARRAY_VERTEX] = v
 	a[Mesh.ARRAY_NORMAL] = n
 	a[Mesh.ARRAY_TEX_UV] = part
 	return a
+
+
+static func _pushed(p: Vector3, at: Vector3, push: Vector3, wide: float) -> Vector3:
+	var o := p - at
+	o.y *= 0.6
+	return p + push * exp(-o.length_squared() / (wide * wide)) * (0.85 + 0.30 * CarCage.fold(p))
 
 
 static func _make_signal() -> void:
@@ -139,4 +150,5 @@ static func _make_halo() -> void:
 	halo = st.commit()
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/traffic_halo.gdshader")
+	m.render_priority = CarShade.ON_GLASS
 	halo.surface_set_material(0, m)

@@ -38,9 +38,10 @@ def check_nodes(d):
         raise ValueError("a shape with a moved node")
 
 
-def convert(d, material, view_m=None, endless=False):
+def convert(d, material, view_m=None, last_m=None):
     """(levels for tdm.encode, offset (3,) in Godot axes to add to the object's place). material(name) -> (name to write or
-    None to leave the surface out, uses vertex colours). view_m: where the last level ends (a tile entry's v); endless: never."""
+    None to leave the surface out, uses vertex colours). view_m: where the last level ends (a tile entry's v);
+    last_m: 0 when the last level never ends, else the farthest it may."""
     check_nodes(d)
     names = [m["name"] for m in d["materials"]]
     lv = levels(d)
@@ -74,7 +75,10 @@ def convert(d, material, view_m=None, endless=False):
             done.append(dict(s, material=key[0]))
         end = d["radius"] * PIX_K / size * FARTHER
         if i == len(lv) - 1:
-            end = 0.0 if endless or end > NO_END_M else max(end, (view_m or 0) * FARTHER)
+            if last_m:
+                end = min(max(end, (view_m or 0) * FARTHER), last_m)
+            else:
+                end = 0.0 if last_m == 0 or end > NO_END_M else max(end, (view_m or 0) * FARTHER)
         out.append({"end_m": end, "surfaces": done})
     while out and not out[-1]["surfaces"]:          # drawn up to where the last level with something in it ends
         out.pop()

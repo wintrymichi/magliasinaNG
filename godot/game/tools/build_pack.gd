@@ -7,6 +7,9 @@ extends SceneTree
 ## zone's .pck, or with --textures-apart into <out>/textures/, for tools/pack_textures.gd to put them in packs of
 ## their own.
 ##
+## The meshes have one surface for each kind of material (opaque, cut out, see-through) and not for each material: see
+## "many materials in one surface" below, layers.json and shaders/world.gdshaderinc (MANY).
+##
 ## The resources go to res://zones/<zone>/ (not in git; the editor can open them) and <out>/<zone>.pck (default:
 ## res://zones/). Files whose hash in the manifest is the one of the last run are not made again.
 
@@ -20,11 +23,16 @@ const MAX_BYTES := 1_500_000_000        # of a pack: GitHub takes files up to 2 
 const TEXTURES := 1            # raise when textures are made in another way
 ## Groups drawn without shadows: grass, and the small parts of the houses (frames, dirt, rafters), as in BeamNG.
 const NO_SHADOW := ["cover", "buildings/house_looks"]
-const BUILDER := 14            # raise when the output of this script changes: everything is made again
+const BUILDER := 16            # raise when the output of this script changes: everything is made again
 
 var GAME_FILE := RegEx.create_from_string("(?i)(^|\\s|/)(assets/(materials|meshes)|vehicles|gameengine|levels/(?!ticino/))")
 
 var WATER := RegEx.create_from_string("(^|_)water(_|$)")
+
+## Materials with a shader of their own, or that the game looks at by themselves: a surface for each.
+var APART := RegEx.create_from_string("^(free_|tc_|ter_)|(^|_)water(_|$)")
+const SETS := {"albedo": ["a", "t"], "normal": ["n", "n"], "orm": ["o", "o"]}
+const PAINT := 8               # render priority of the paint and wear that lie on the roads: over all else see-through
 
 var src := ""
 var dst := ""
@@ -62,7 +70,8 @@ func _run(out: String) -> int:
 	dst = "res://zones/" + str(manifest.zone)
 	for d in ["terrain", "tiles", "mesh", "materials", "col"]:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dst + "/" + d))
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://common/textures"))
+	for d in ["textures", "arrays"]:
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://common/" + d))
 	if FileAccess.file_exists(dst + "/build.json"):
 		var b: Dictionary = _json(dst + "/build.json")
 		if b.get("builder") == float(BUILDER):
@@ -70,6 +79,7 @@ func _run(out: String) -> int:
 
 	mat_defs = _json(src + "/materials.json")
 	_check_licences()
+	_pavement()
 	if errors.is_empty():
 		_materials()
 		_meshes()
@@ -149,10 +159,10 @@ func _check_licences() -> void:
 func _texture(rel: String, kind: String) -> Texture2D:
 	var normal := kind == "normal"
 	var how := "normal" if normal else ("orm" if kind == "orm" else "colour")
-	var key := (FileAccess.get_sha256(src + "/" + rel) + how + str(TEXTURES)).sha256_text()
+	var key := (FileAccess.get_sha256(_from(rel)) + how + str(TEXTURES)).sha256_text()
 	var file := "common/textures/%s.res" % key.left(24)
 	if _stale(file, key):
-		var img := Image.load_from_file(src + "/" + rel)
+		var img := Image.load_from_file(_from(rel))
 		if img == null:
 			errors.append("texture " + rel)
 			return null
@@ -166,19 +176,47 @@ func _texture(rel: String, kind: String) -> Texture2D:
 
 
 func _materials() -> void:
+	_places()
+	var many := PackedStringArray()
 	for n: String in mat_defs:
-		var d: Dictionary = mat_defs[n]
-		var tex := {}
-		for k in ["albedo", "normal", "orm"]:
-			if d.get(k):
-				tex[k] = _texture(d[k], k)
-		var file := "materials/%s.res" % n.validate_filename()
-		var key := JSON.stringify(d)
-		for k: String in tex:
-			key += (tex[k] as Resource).resource_path if tex[k] else "-"
-		if _stale(file, key.sha256_text()):
-			_save(_material(n, d, tex), file)
-		materials[n] = load(dst + "/" + file)
+		if APART.search(n):
+			_alone(n)
+		else:
+			many.append(n)
+	many.sort()
+	_table(many)
+
+
+## Where a picture is read from: the exported folder, or the game's own ones.
+func _from(rel: String) -> String:
+	return ProjectSettings.globalize_path(rel) if rel.begins_with("res://") else src + "/" + rel
+
+
+## Zones made before the map's step stone_kerbs have the road's asphalt on their pavements: they get the one the step gives.
+func _pavement() -> void:
+	var d: Dictionary = mat_defs.get("mp_sidewalk", {})
+	if not d.get("albedo") or _stem(d.albedo) != "asphalt_albedo":
+		return
+	for k: String in SETS:
+		d[k] = "res://textures/walk_%s.png" % k
+	d.color = [1, 1, 1, 1]
+	d.roughness = 1.0
+	d.uv_scale = [4.0 / 6.0, 4.0 / 6.0]
+
+
+func _alone(n: String) -> void:
+	var d: Dictionary = mat_defs[n]
+	var tex := {}
+	for k in ["albedo", "normal", "orm"]:
+		if d.get(k):
+			tex[k] = _texture(d[k], k)
+	var file := "materials/%s.res" % n.validate_filename()
+	var key := JSON.stringify(d)
+	for k: String in tex:
+		key += (tex[k] as Resource).resource_path if tex[k] else "-"
+	if _stale(file, key.sha256_text()):
+		_save(_material(n, d, tex), file)
+	materials[n] = load(dst + "/" + file)
 
 
 func _material(n: String, d: Dictionary, tex: Dictionary) -> ShaderMaterial:
@@ -215,11 +253,266 @@ func _water(n: String, m: ShaderMaterial) -> ShaderMaterial:
 	return m
 
 
+# ---------------------------------------------------------------- many materials in one surface
+# A surface is a draw and three buffers of at least 64 KB each on the card, and a house has six to ten materials. So the
+# numbers of the materials are the rows of a table (materials/table.res), a vertex says its row (CUSTOM0, low byte and high
+# byte; the other two are the marks of a wall, FORMAT.md), and the pictures that most zones use are layers of texture arrays, the same for all zones (layers.json, made by
+# godot/export/layer_list.py). Any other picture stays by itself, and a surface can have one such set of pictures.
+#
+# For the game: table.res has the names of its rows as meta "names" and what is in it as "numbers" (20 for each row, as
+# _table() writes them; the kind of surface is for world/surfaces.gd to fill in); a mesh has as meta "parts", for each surface, its
+# row, first index and number of indices, one material after the other ([] for a surface of a material by itself).
+
+var layers := {}               # set -> {picture's name: layer}
+var layers_id := ""            # which layers.json: arrays of another one have other names
+var rows := {}                 # material -> row
+var layer_files := {}          # set -> {layer: file}
+var table: ImageTexture
+var _merged := {}              # what a merged material is made of -> ShaderMaterial
+
+
+func _places() -> void:
+	var text := FileAccess.get_file_as_string("res://tools/layers.json")
+	layers_id = text.replace("\r", "").sha256_text().left(8)
+	var list: Dictionary = JSON.parse_string(text)
+	for k: String in list:
+		layers[k] = {}
+		for i in (list[k] as Array).size():
+			layers[k][list[k][i]] = i
+
+
+## The file name of a picture without the hash of its content.
+static func _stem(rel: String) -> String:
+	var n := rel.get_file().get_basename()
+	return n.left(-9) if n.length() > 9 and n[-9] == "_" and n.right(8).is_valid_hex_number() else n
+
+
+## Where a picture of a material lies: -1 none, a layer of the 1024 arrays, 1000 + one of the 2048 arrays, 2000 by itself.
+func _place(d: Dictionary, k: String) -> int:
+	if not d.get(k):
+		return -1
+	var what := "%s %s %s" % [k, d.get("alpha", "opaque"), d[k]]
+	if not _placed.has(what):
+		_placed[what] = _find_place(d, k)
+	return _placed[what]
+
+
+var _placed := {}
+
+
+func _find_place(d: Dictionary, k: String) -> int:
+	var name := _stem(d[k])
+	for big in 2:
+		var s: String = SETS[k][0 if d.get("alpha", "opaque") == "opaque" else 1] + str(big + 1)
+		if layers[s].has(name):
+			var i: int = layers[s][name]
+			_layer(d[k], s, i)
+			return big * 1000 + i
+	return 2000
+
+
+## A picture as one layer: compressed as the whole array has to be, and of its size.
+func _layer(rel: String, s: String, i: int) -> void:
+	var key := (FileAccess.get_sha256(_from(rel)) + s + str(TEXTURES)).sha256_text()
+	var file := "common/textures/layer_%s_%s_%d_%s.res" % [layers_id, s, i, key.left(16)]
+	var had: String = layer_files.get_or_add(s, {}).get_or_add(i, file)
+	if had != file:
+		errors.append("%s: two pictures for layer %d of %s" % [rel, i, s])
+	elif not now.has(file) and _stale(file, key):
+		var img := Image.load_from_file(_from(rel))
+		if img == null:
+			errors.append("texture " + rel)
+			return
+		_save(TextureArrays.layer(img, s), file)
+
+
+func _table(names: PackedStringArray) -> void:
+	if names.size() > 65535:
+		errors.append("more materials than a vertex can tell")
+		return
+	var nums := PackedFloat32Array()
+	for i in names.size():
+		var n := names[i]
+		var d: Dictionary = mat_defs[n]
+		rows[n] = i
+		var c: Array = d.get("color", [1, 1, 1, 1])
+		var tint := Color(c[0], c[1], c[2], c[3]).srgb_to_linear()
+		var uv: Array = d.get("uv_scale", [1, 1])
+		var glow := Color(1.0, 0.74, 0.42).srgb_to_linear() if n == "bld_openings_lit" else Color.BLACK
+		nums.append_array([tint.r, tint.g, tint.b, tint.a,
+				d.get("roughness", 0.9), d.get("metallic", 0.0), d.get("cutoff", 0.5), 0.0,
+				_place(d, "albedo"), _place(d, "normal"), _place(d, "orm"), -1.0,
+				uv[0], uv[1], 1.0 if d.get("vertex_color", false) else 0.0, 0.0,
+				glow.r, glow.g, glow.b, 0.0])
+	if names.is_empty():
+		return
+	if _stale("materials/table.res", (JSON.stringify(names) + nums.to_byte_array().hex_encode()).sha256_text()):
+		var t := ImageTexture.create_from_image(Image.create_from_data(5, names.size(), false, Image.FORMAT_RGBAF, nums.to_byte_array()))
+		t.set_meta("names", names)
+		t.set_meta("numbers", nums)
+		_save(t, "materials/table.res")
+	table = load(dst + "/materials/table.res")
+	# in one zone's own .pck the arrays are made of what the zone has; else tools/pack_textures.gd makes them of all zones
+	for s: String in layers:
+		var file := "common/arrays/%s_%s.ctexarray" % [layers_id, s]
+		var some := {}
+		if not apart:
+			some = layer_files.get(s, {}).duplicate()
+			for i: int in some:
+				some[i] = "res://" + some[i]
+			now[file] = ""
+		var err := TextureArrays.write("res://" + file, s, some)
+		if err != OK:
+			errors.append("%s: %s" % [file, error_string(err)])
+
+
+## What a material needs of its own in a merged surface: its pictures that are in no array.
+func _own(d: Dictionary) -> String:
+	var out := ""
+	for k: String in SETS:
+		if d.get(k) and _place(d, k) == 2000:
+			out += k + "=" + str(d[k]) + ";"
+	return out
+
+
+## Which surface a material goes to: how it is drawn, and for paint a second kind, as it has to lie over other things.
+func _look(d: Dictionary) -> String:
+	var a: String = d.get("alpha", "opaque")
+	return a + "_many" + ("_2s" if d.get("two_sided", false) else "") + (":paint" if a == "blend" and int(d.get("decal_order", 0)) > 0 else "")
+
+
+func _many(look: String, own: String, first: int) -> ShaderMaterial:
+	# paint with a picture of its own keeps its place among the other paint
+	var priority := (PAINT if own == "" else first) if look.ends_with(":paint") else 0
+	var key := "%s|%s|%d" % [look, own, priority]
+	if not _merged.has(key):
+		var file := "materials/%s_%s.res" % [look.replace(":", "_"), key.sha256_text().left(12)]
+		var tex := {}
+		for part in own.split(";", false):
+			tex[part.get_slice("=", 0)] = _texture(part.get_slice("=", 1), part.get_slice("=", 0))
+		if _stale(file, (key + layers_id + str(now["materials/table.res"])).sha256_text()):
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shaders/world_%s.gdshader" % look.get_slice(":", 0))
+			m.render_priority = priority
+			m.set_shader_parameter("table", table)
+			for k: String in SETS:
+				var s: String = SETS[k][0 if look.begins_with("opaque") else 1]
+				m.set_shader_parameter(k + "_small", load("res://common/arrays/%s_%s1.ctexarray" % [layers_id, s]))
+				m.set_shader_parameter(k + "_big", load("res://common/arrays/%s_%s2.ctexarray" % [layers_id, s]))
+				if tex.has(k):
+					m.set_shader_parameter(k + "_tex", tex[k])
+			_save(m, file)
+		_merged[key] = load(dst + "/" + file)
+	return _merged[key]
+
+
+## The surfaces of a mesh in groups that become one surface each: [look, own pictures, [surfaces]]. A material whose pictures
+## are all in the arrays goes with any other of its look.
+func _groups(surfaces: Array) -> Array:
+	var by := {}
+	var out := []
+	for s: Dictionary in surfaces:
+		if not rows.has(s.material):
+			out.append(["", s.material, [s]])
+			continue
+		var d: Dictionary = mat_defs[s.material]
+		by.get_or_add(_look(d), {}).get_or_add(_own(d), []).append(s)
+	for look: String in by:
+		var g: Dictionary = by[look]
+		if g.has("") and g.size() > 1:
+			var free: Array = g[""]
+			g.erase("")
+			g[g.keys()[0]].append_array(free)
+		for own: String in g:
+			# paint from below to above, else by row
+			g[own].sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+				var x := int(mat_defs[a.material].get("decal_order", 0)) * 65536 + int(rows[a.material])
+				return x < int(mat_defs[b.material].get("decal_order", 0)) * 65536 + int(rows[b.material]))
+			out.append([look, own, g[own]])
+	return out
+
+
+## The arrays of several surfaces one after the other, with what any of them has.
+func _join(list: Array, names: Array) -> Array:
+	var has := {}
+	for a: Array in list:
+		for k in [Mesh.ARRAY_TEX_UV, Mesh.ARRAY_COLOR, Mesh.ARRAY_TANGENT]:
+			if a[k] != null:
+				has[k] = true
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	var pos := PackedVector3Array()
+	var normal := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var colour := PackedColorArray()
+	var tangent := PackedFloat32Array()
+	var row := PackedByteArray()
+	var index := PackedInt32Array()
+	var parts := PackedInt32Array()
+	for i in list.size():
+		var a: Array = list[i]
+		var base := pos.size()
+		var n := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		pos.append_array(a[Mesh.ARRAY_VERTEX])
+		if a[Mesh.ARRAY_NORMAL] != null:
+			normal.append_array(a[Mesh.ARRAY_NORMAL])
+		else:
+			var up := PackedVector3Array()
+			up.resize(n)
+			up.fill(Vector3.UP)
+			normal.append_array(up)
+		if has.has(Mesh.ARRAY_TEX_UV):
+			if a[Mesh.ARRAY_TEX_UV] != null:
+				uv.append_array(a[Mesh.ARRAY_TEX_UV])
+			uv.resize(base + n)
+		if has.has(Mesh.ARRAY_COLOR):
+			if a[Mesh.ARRAY_COLOR] != null:
+				colour.append_array(a[Mesh.ARRAY_COLOR])
+			else:
+				var white := PackedColorArray()
+				white.resize(n)
+				white.fill(Color.WHITE)
+				colour.append_array(white)
+		if has.has(Mesh.ARRAY_TANGENT):
+			if a[Mesh.ARRAY_TANGENT] != null:
+				tangent.append_array(a[Mesh.ARRAY_TANGENT])
+			else:
+				var east := PackedColorArray()        # four numbers each
+				east.resize(n)
+				east.fill(Color(1, 0, 0, 1))
+				tangent.append_array(east.to_byte_array().to_float32_array())
+		var r: int = rows[names[i]]
+		var some := PackedInt32Array()
+		some.resize(n)
+		some.fill(r)                                  # low byte, high byte, and of a wall where its foot and its top are
+		if a.size() > Mesh.ARRAY_MAX:
+			var marks: PackedInt32Array = a[Mesh.ARRAY_MAX]
+			for k in n:
+				some[k] = r | marks[k]
+		row.append_array(some.to_byte_array())
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		parts.append_array([r, index.size(), idx.size()])
+		if base > 0:
+			for t in idx.size():
+				idx[t] += base
+		index.append_array(idx)
+	out[Mesh.ARRAY_VERTEX] = pos
+	out[Mesh.ARRAY_NORMAL] = normal
+	if has.has(Mesh.ARRAY_TEX_UV):
+		out[Mesh.ARRAY_TEX_UV] = uv
+	if has.has(Mesh.ARRAY_COLOR):
+		out[Mesh.ARRAY_COLOR] = colour
+	if has.has(Mesh.ARRAY_TANGENT):
+		out[Mesh.ARRAY_TANGENT] = tangent
+	out[Mesh.ARRAY_CUSTOM0] = row
+	out[Mesh.ARRAY_INDEX] = index
+	return [out, parts]
+
+
 # ---------------------------------------------------------------- meshes
 
 func _meshes() -> void:
 	for id: String in manifest.meshes:
-		var key := str(manifest.meshes[id])
 		var raw := FileAccess.get_file_as_bytes("%s/mesh/%s.tdm" % [src, id])
 		if raw.slice(0, 4).get_string_from_ascii() != "TDM1":
 			errors.append("mesh %s: not a TDM1 file" % id)
@@ -227,6 +520,15 @@ func _meshes() -> void:
 		var hl := raw.decode_u32(4)
 		var head: Dictionary = JSON.parse_string(raw.slice(8, 8 + hl).get_string_from_utf8())
 		var lods: Array = head.lods
+		# the rows and the materials it is made with count too
+		var key := str(manifest.meshes[id]) + layers_id
+		for l: Dictionary in lods:
+			for u: Dictionary in l.surfaces:
+				if not mat_defs.has(u.material):
+					errors.append("mesh %s: unknown material %s" % [id, u.material])
+					return
+				key += "%s %d %s;" % [u.material, rows.get(u.material, -1), _look(mat_defs[u.material]) + _own(mat_defs[u.material]) if rows.has(u.material) else ""]
+		key = key.sha256_text()
 		mesh_tris[id] = lods.map(func(l: Dictionary) -> int: return int(l.surfaces.reduce(
 				func(n: float, u: Dictionary) -> float: return n + u.indices, 0.0) / 3))
 		mesh_ends[id] = lods.map(func(l: Dictionary) -> float: return l.end_m)
@@ -246,41 +548,64 @@ func _part(raw: PackedByteArray, base: int, off: Variant, bytes: int) -> PackedB
 
 func _mesh(id: String, surfaces: Array, raw: PackedByteArray, base: int) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
-	for s: Dictionary in surfaces:
-		var n := int(s.verts)
-		var a := []
-		a.resize(Mesh.ARRAY_MAX)
-		a[Mesh.ARRAY_VERTEX] = _part(raw, base, s.pos, n * 12).to_vector3_array()
-		if s.get("normal") != null:
-			a[Mesh.ARRAY_NORMAL] = _part(raw, base, s.normal, n * 12).to_vector3_array()
-		if s.get("uv") != null:
-			a[Mesh.ARRAY_TEX_UV] = _part(raw, base, s.uv, n * 8).to_vector2_array()
-		if s.get("uv2") != null:
-			a[Mesh.ARRAY_TEX_UV2] = _part(raw, base, s.uv2, n * 8).to_vector2_array()
-		if s.get("color") != null:
-			var b := _part(raw, base, s.color, n * 4)
-			var c := PackedColorArray()
-			c.resize(n)
-			for i in n:
-				c[i] = Color8(b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3])
-			a[Mesh.ARRAY_COLOR] = c
-		var idx := _part(raw, base, s.index, int(s.indices) * 4).to_int32_array()
-		if (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() != n or idx.size() != int(s.indices):
-			errors.append("mesh %s: buffers shorter than the header says" % id)
-			return mesh
-		a[Mesh.ARRAY_INDEX] = idx
-		var def: Dictionary = mat_defs.get(s.material, {})
-		if def.is_empty():
-			errors.append("mesh %s: unknown material %s" % [id, s.material])
-			return mesh
-		if def.get("normal") and a[Mesh.ARRAY_NORMAL] != null and a[Mesh.ARRAY_TEX_UV] != null:
-			var st := SurfaceTool.new()
-			st.create_from_arrays(a)
-			st.generate_tangents()
-			a = st.commit_to_arrays()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, materials[s.material])
+	var parts := []
+	for g: Array in _groups(surfaces):
+		var list := []
+		for s: Dictionary in g[2]:
+			var a := _arrays(id, s, raw, base)
+			if a.is_empty():
+				return mesh
+			list.append(a)
+		if g[0] == "":
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, list[0].slice(0, Mesh.ARRAY_MAX))
+			mesh.surface_set_material(mesh.get_surface_count() - 1, materials[g[1]])
+			parts.append(PackedInt32Array())
+			continue
+		var j := _join(list, g[2].map(func(s: Dictionary) -> String: return s.material))
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, j[0], [], {}, Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		mesh.surface_set_material(mesh.get_surface_count() - 1,
+				_many(g[0], g[1], int(mat_defs[g[2][0].material].get("decal_order", 0))))
+		parts.append(j[1])
+	mesh.set_meta("parts", parts)
 	return mesh
+
+
+## The arrays of one surface of the package, [] when they are not as the header says.
+func _arrays(id: String, s: Dictionary, raw: PackedByteArray, base: int) -> Array:
+	var n := int(s.verts)
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = _part(raw, base, s.pos, n * 12).to_vector3_array()
+	if s.get("normal") != null:
+		a[Mesh.ARRAY_NORMAL] = _part(raw, base, s.normal, n * 12).to_vector3_array()
+	if s.get("uv") != null:
+		a[Mesh.ARRAY_TEX_UV] = _part(raw, base, s.uv, n * 8).to_vector2_array()
+	if s.get("uv2") != null:
+		a[Mesh.ARRAY_TEX_UV2] = _part(raw, base, s.uv2, n * 8).to_vector2_array()
+	if s.get("color") != null:
+		var b := _part(raw, base, s.color, n * 4)
+		var c := PackedColorArray()
+		c.resize(n)
+		for i in n:
+			c[i] = Color8(b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3])
+		a[Mesh.ARRAY_COLOR] = c
+	var idx := _part(raw, base, s.index, int(s.indices) * 4).to_int32_array()
+	if (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() != n or idx.size() != int(s.indices):
+		errors.append("mesh %s: buffers shorter than the header says" % id)
+		return []
+	a[Mesh.ARRAY_INDEX] = idx
+	var def: Dictionary = mat_defs.get(s.material, {})
+	if def.is_empty():
+		errors.append("mesh %s: unknown material %s" % [id, s.material])
+		return []
+	if def.get("normal") and a[Mesh.ARRAY_NORMAL] != null and a[Mesh.ARRAY_TEX_UV] != null:
+		var st := SurfaceTool.new()
+		st.create_from_arrays(a)
+		st.generate_tangents()
+		a = st.commit_to_arrays()
+	if s.get("marks") != null and (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() == n:
+		a.append(_part(raw, base, s.marks, n * 4).to_int32_array())        # behind the arrays that Godot knows
+	return a
 
 
 # ---------------------------------------------------------------- terrain
@@ -563,6 +888,41 @@ func _lights(list: Array) -> PackedFloat32Array:
 	return out
 
 
+const FLAT_M := 0.5             # a road piece no higher over the ground than this throws no shadow one sees
+var _heights := {}             # tile -> its samples
+
+
+## No vertex of a mesh is more than FLAT_M over the ground; beyond the zone's ground: not known, so no.
+func _lies_flat(file: String, mi: MeshInstance3D) -> bool:
+	const V := 257
+	var tile := file.get_file()
+	var at := Vector2i(int(tile.get_slice("_", 0)), int(tile.get_slice("_", 1)))
+	var scale := float(manifest.max_height) / 65535.0
+	for s in mi.mesh.get_surface_count():
+		for v: Vector3 in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+			var p := mi.transform * v
+			var x := p.x / float(manifest.square)
+			var y := -p.z / float(manifest.square)
+			var t := at + Vector2i(floori(x / (V - 1)), floori(y / (V - 1)))
+			var k := "%d_%d" % [t.x, t.y]
+			if not _heights.has(k):
+				_heights[k] = _terrain_raw(k)
+			var raw: PackedByteArray = _heights[k]
+			if raw.is_empty():
+				return false
+			x -= (t.x - at.x) * (V - 1)
+			y -= (t.y - at.y) * (V - 1)
+			var i := mini(int(x), V - 2)
+			var j := mini(int(y), V - 2)
+			var fx := x - i
+			var fy := y - j
+			var h := lerpf(lerpf(raw.decode_u16((j * V + i) * 2), raw.decode_u16((j * V + i + 1) * 2), fx),
+					lerpf(raw.decode_u16(((j + 1) * V + i) * 2), raw.decode_u16(((j + 1) * V + i + 1) * 2), fx), fy)
+			if p.y > float(manifest.z0) + h * scale + FLAT_M:
+				return false
+	return true
+
+
 func _tile_scene(file: String, objects: Array, instances: Array, lights: Array) -> void:
 	var root := Node3D.new()
 	if not lights.is_empty():
@@ -578,6 +938,8 @@ func _tile_scene(file: String, objects: Array, instances: Array, lights: Array) 
 			if o.group in NO_SHADOW:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_level(mi, ends, i)
+			if str(o.group).begins_with("roads/") and _lies_flat(file, mi):
+				mi.set_meta("flat", true)
 			if i == 0:
 				mi.set_meta("id", o.id)
 				mi.set_meta("editable", o.get("editable", false))
@@ -687,6 +1049,8 @@ func _pack(path: String) -> Error:
 			var err := DirAccess.copy_absolute(from, folder + "/" + f.get_file())
 			if err != OK:
 				return err
+			continue
+		if "/layer_" in f:                             # it is in its array
 			continue
 		size += FileAccess.open(from, FileAccess.READ).get_length()
 		if size > MAX_BYTES:

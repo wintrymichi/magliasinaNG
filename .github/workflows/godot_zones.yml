@@ -30,7 +30,7 @@ jobs:
         run: |
           t=$(sed -n 's/^to: *\([^ #]*\).*/\1/p' godot/export/zones.txt); t=${t:-godot-ticino}
           case "$t" in godot-ticino*) echo "TAG=$t" >> "$GITHUB_ENV";; *) echo "::error::to: $t is not a draft of the Godot packages"; exit 1;; esac
-      - run: pip install --quiet pytest numpy pillow scipy && python -m pytest -q godot/export/tests shared
+      - run: pip install --quiet pytest numpy pillow scipy pyproj shapely==2.1.2 && python -m pytest -q godot/export/tests shared
       - name: The draft release
         run: |
           set -euo pipefail
@@ -67,7 +67,7 @@ jobs:
           rows = [x for x in (r.split("#")[0].strip() for r in open("godot/export/zones.txt")) if x]
           tag = next((r[5:].strip() for r in rows if r.startswith("from:")), "ticino-nightly")
           print("from=" + tag)
-          names = [r for r in rows if not r.startswith(("from:", "to:")) and r != "new builder"]
+          names = [r.split("@")[0].strip() for r in rows if not r.startswith(("from:", "to:")) and r != "new builder"]
           have = {m[1] for n in zipremote.assets(tag) if (m := re.fullmatch(r"ticino_(ti_m?\d+_m?\d+)_\d+\.zip", n))}
           want = [x for x in names if x != "game"]
           done = {n[:-len(".manifest.json")] for n in open("assets.txt").read().split() if n.endswith(".manifest.json")}
@@ -112,24 +112,42 @@ jobs:
         run: |
           set -euo pipefail
           python godot/export/fetch_zone.py base w/base --tag "$FROM" --far-of "$ZONE"
-          if [ "$ZONE" != far ]; then python godot/export/fetch_zone.py "$ZONE" w/zone --tag "$FROM" --base w/base; fi
+          own=$(sed -n "s/^$ZONE *@ *\([^ #]*\).*/\1/p" godot/export/zones.txt)
+          if [ -n "$own" ]; then          # a finished zone of another draft, not in the slices of $FROM yet
+            pip install --quiet fast_simplification==0.2.0 shapely==2.1.2
+            python godot/export/draft_zone.py "$ZONE" w/own --tag "$own"
+            python godot/export/fetch_zone.py "$ZONE" w/own/border --tag "$FROM" --base w/base --border-only
+            echo "SRC=--src w/own/over --src w/own/zone --src w/own/border --src w/base" >> "$GITHUB_ENV"
+            echo "MAP=$own" >> "$GITHUB_ENV"
+          elif [ "$ZONE" != far ]; then
+            python godot/export/fetch_zone.py "$ZONE" w/zone --tag "$FROM" --base w/base
+          fi
+          # the ground round the zone from the drafts named with @, where one touches it
+          drafts=$(sed -n 's/^\(ti_[m0-9_]*\) *@ *\([^ #]*\).*/\1=\2/p' godot/export/zones.txt | tr '\n' ' ')
+          if [ "$ZONE" != far ] && [ -n "$drafts" ]; then
+            pip install --quiet fast_simplification==0.2.0 shapely==2.1.2
+            python godot/export/draft_zone.py "$ZONE" w/near --border-of "$drafts" --base w/base
+          fi
           python shared/assets/fetch.py --release w/cc0
           python shared/assets/make.py w/free --cc0 w/cc0 | tail -1
           df -h /
       - name: Export
         run: |
           set -euo pipefail
-          src="--src w/base"; if [ "$ZONE" != far ]; then src="$src --src w/zone"; fi
-          python godot/export/export_zone.py $src --assets w/free --zone "$ZONE" --out "w/pkg/$ZONE" --map-version "$FROM" --commit "$GITHUB_SHA"
+          src="--src w/base"; if [ "$ZONE" != far ]; then src="$src --src w/zone"; fi; src=${SRC:-$src}
+          if [ -d w/near/ground ]; then src="--src w/near/ground $src"; fi
+          python godot/export/export_zone.py $src --assets w/free --zone "$ZONE" --out "w/pkg/$ZONE" --map-version "${MAP:-$FROM}" --commit "$GITHUB_SHA"
           python shared/assets/check.py "w/pkg/$ZONE"
           if [ "$ZONE" != far ]; then python godot/export/check_package.py "w/pkg/$ZONE" $src; fi
-          rm -rf w/base w/zone w/free w/cc0
+          rm -rf w/base w/zone w/own w/near w/free w/cc0
       - name: Pack
         run: |
           set -euo pipefail
           "$RUNNER_TEMP/godot" --headless --path godot/game --import > import.log 2>&1 || { tail -50 import.log; exit 1; }
           mkdir -p w/out
-          "$RUNNER_TEMP/godot" --headless --path godot/game --script res://tools/build_pack.gd -- "$PWD/w/pkg/$ZONE" "$PWD/w/out" --textures-apart
+          "$RUNNER_TEMP/godot" --headless --path godot/game --script res://tools/build_pack.gd -- "$PWD/w/pkg/$ZONE" "$PWD/w/out" --textures-apart 2>&1 | tee pack.log
+          # Godot goes on after a script that does not compile, and may still write a pack
+          if grep -E "SCRIPT ERROR|Failed to load script" pack.log; then echo "::error::build_pack.gd had script errors"; exit 1; fi
           cp "w/pkg/$ZONE/manifest.json" "w/out/$ZONE.manifest.json"
           if [ -d w/out/textures ]; then (cd w/out && zip -q -0 -r "${ZONE}_textures.zip" textures && rm -r textures); fi
           ls -l w/out

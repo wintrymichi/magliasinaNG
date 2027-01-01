@@ -94,7 +94,7 @@ def buildings(rect, pad=PAD):
         allp = np.concatenate([b["walls"], b["roofs"], b["floors"]], 0).reshape(-1, 3)
         b["bbox"] = [allp.min(0).tolist(), allp.max(0).tolist()]
         blds.append(b)
-    return blds
+    return extract_buildings.join_layers(blds)
 
 
 def plan(b):
@@ -176,7 +176,7 @@ def save(sc, path):
                         dsm_cm=np.clip(np.rint((sc["dsm"] - sc["dtm"]) * 100), 0, 65535).astype(np.uint16),
                         bid=sc["bid"], x_min=sc["x_min"], y_max=sc["y_max"], res=sc["res"], far=sc["far"],
                         far_x_min=sc["far_x_min"], far_y_max=sc["far_y_max"], far_res=sc["far_res"], rect=np.array(sc["rect"]))
-    keep = ("uuid", "egid", "kind", "name", "walls", "roofs", "floors", "bbox")
+    keep = ("uuid", "egid", "kind", "name", "walls", "roofs", "floors", "bbox", "uuids")
     with gzip.open(path.replace(".npz", "_buildings.pkl.gz"), "wb") as f:
         pickle.dump([{k: b[k] for k in keep if k in b} for b in sc["buildings"]], f, protocol=4)
 
@@ -189,7 +189,11 @@ def load(path):
     for k in ("x_min", "y_max", "res", "far_x_min", "far_y_max", "far_res"):
         sc[k] = float(sc[k])
     with gzip.open(path.replace(".npz", "_buildings.pkl.gz"), "rb") as f:
-        sc["buildings"] = pickle.load(f)
+        blds = pickle.load(f)
+    import extract_buildings
+    sc["buildings"] = extract_buildings.join_layers(blds)
+    if len(sc["buildings"]) != len(blds):                  # a pack from before the join: the indices anew
+        sc["bid"] = rasterize_buildings(sc["buildings"], sc["dtm"].shape, sc["x_min"], sc["y_max"])
     return sc
 
 

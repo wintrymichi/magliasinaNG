@@ -6,6 +6,12 @@ extends MeshInstance3D
 
 const SOFT := 0.80                       ## m, from full dark to none
 const HIGH := 0.03
+## In which order the see-through things round a car are drawn. The marks and the wear of the roads have 0 to 13, from the packages.
+const SMOKE_BEHIND := 14
+const SHADE := 15
+const GLASS := 16
+const ON_GLASS := 17                     ## cracks, and the points of light of lamps
+const SMOKE_BEFORE := 20
 
 static var _mat: ShaderMaterial
 var car: Car
@@ -24,6 +30,7 @@ static func material() -> ShaderMaterial:
 	if _mat == null:
 		_mat = ShaderMaterial.new()
 		_mat.shader = load("res://shaders/car_shade.gdshader")
+		_mat.render_priority = SHADE
 	return _mat
 
 

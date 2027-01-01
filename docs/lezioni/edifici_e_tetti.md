@@ -195,7 +195,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   fresh zone. After the hand-made steps, so their houses are gone from the shells; outlines not yet in `luoghi_ticino.json` go under `leave`.
 - **Weight** (eight views in the city, buildings only, 70 degrees, 2.3 km): triangles 0.90-1.64 M before, 0.61-0.90 M after; draw calls 206-283 before,
   274-375 after. All pieces of all houses: 9.5 M near triangles in, 13.3 M (all levels) out. Not measured in the game yet.
-- **Colours**: 5 to 11 tones per kind chosen by eye from the photos, never `facade_colors.json`. Small houses in the city keep their hue, chroma at most 0.42.
+- **Colours**: 5 to 11 tones per kind chosen by eye from the photos, never the measured tones. Small houses in the city keep their hue, chroma at most 0.42.
 
 Errors on the way:
 - Windows missing on whole sides: the neighbour test read the roof heights, and eaves reach 2.5 m out here. Roofs count only over the plans of the houses.
@@ -240,6 +240,13 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
   not quite meet give the convex hull as plan) was true for 16 of 596 houses, coarser grids close them now, but it was not this fault: print the heights in front
   of the wall before writing the fix.
 - Again a render while the step was still running (whole streets without walls). `grep "BUILD DONE"` first.
+
+## Tones from the open photos (street_survey, 2026-12-30)
+
+- A colour read off a photo is the wall times the light. street_survey.py divides by the asphalt of the same photo (a
+  neutral grey of known brightness) and keeps the commonest colour of the plaster, not the mean (windows, shade). The
+  pose must be fitted to the scene first: with the services' own poses, metres off, the colours had to be thrown away
+  (mly_facades.py, 2026-12-21).
 
 ## The generated houses closer to real ones (house_looks.py, 2026-12-31, trial on ti_1_5: Biasca, Iragna, Pollegio)
 
@@ -302,6 +309,74 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
 - Flower boxes hung on garage doors (about 15 in Biasca) after the windows over the doors were taken out: some had no window any more, so the box
   of a removed window did not find them. Flower boxes are now looked for in front of the doors themselves (`Openings.before_doors`). Seen only in the
   Godot game, not in render3d: look at new houses there too.
+- Roofs like spires on small buildings (a pink house 5 m wide with a gable of 13 m near Porza, 2026-12-31): made by `missing_buildings.py`, which took
+  the ridge from the 97th percentile of the surface model, and a tree over the footprint gave it. Now `steep_roofs.lower_ridge` caps it for the
+  next full build, and `house_looks` presses the same gables down in finished zones (roof, gable walls, collision; windows and chimneys above go).
+  First try flattened a belfry (2 m2) and a villa with real steep gables: a gable must have 8 m2 and walls of 2 to 10 m, or a rise over 3.5 times
+  its half width. Towers with walls over 10 m stay, some of them are trees too. The far houses (farbld) keep the old shape until a full build.
+- **Blind buildings (michi, 2026-12-31: the block of flats beside the railway at Agno, "ci sono diversi edifici così fixxali tutti").** About one
+  building in five had openings on less than 2 % of its walls. facades.py leaves out every opening that does not fit its rules, and a wall
+  drawn as several planes, a slope or a lower wing in front is enough for none to be left (why this block of 2014, class 1122, got none was not
+  found: its record is only in the build). `blank_fronts` did not help: it skips plans over 700 m2 and gives barn windows where it knows
+  nothing. Now `blind_fronts.py` gives such a building a front by its use from the federal register (`dati/registro_ticino.npz`, made by
+  building_register.yml, because the finished level no longer has the register). Learned on the way:
+  - `Roofed` knew only *whether* there is a roof in front of a wall. The house's own lower wing counted as a neighbour, and the storey over it stayed
+    blank. It keeps the height of the roof now (`over(P, z)`).
+  - A curved front is a row of narrow planes: a minimum width for an opening leaves all of it blank. One pane per plane.
+  - In a try on one zone look at the buildings that got *few* openings for their size, not at those that got many.
+  - What stays blank on purpose: under 14 m2, walls under 2.1 m, tanks and silos, towers, walls with neighbours all round, parts of other houses, and
+    the places made by hand (their own models carry the windows, so the plain walls behind them look blind to a count).
+- **Slits in the walls (michi's picture of Via Zurigo, 2026-12-31).** Not a fault of the picture's one building: `citta.py` gathers wall
+  triangles up to 8 cm off a plane into it, so at every step of a front the return ends some cm beside its neighbour and the sky shows
+  through over the whole height. `close_walls.py` puts a strip there, in the wall's own material and inside the shape, no draw call more:
+  15,162 in ti_1_0. The first search gave 63,920: the flat window frames stand 2.5 cm before their wall. So 3.2 cm counts as touching, and
+  edges under 2 m are trim. What is left (741) is 1 m high and about 5 cm wide, along sloping edges.
+- **The black tower open at the top (Centro Bettydo).** The roof kit asked only at the middle of a roof's edge whether a lower roof lies beside
+  it; an edge of 40 m beside a low wing of 15 m got no wall. `BY_PIECES` asks every 20 cm, for this building only: other houses made by
+  hand keep their walls.
+- **The yellow strip on the pale palace of Piazza Indipendenza.** A side given as `None` in `wrap` leaves the survey's wall as it was. The other
+  18 such sides in the hand-made modules were not looked at.
+- **Counting (`house_faults.py`).** Runs before and after a swap (fault_count.py), 15-30 s in ti_1_0. A count by window area alone called a hall
+  with one gate still blind (12 of 720 m2 is under 2 %): a new opening of 1.5 m2 counts as a front. ti_1_0: blind 2,151 before, 219 after (most
+  are fronts where no opening fits), slits 15,162 and 742.
+- **The relief of the fronts was half the triangles of a street.** Tiles of 512 m with one level, 4.3 million triangles in ti_1_0. A coarse level in
+  the same tiles would not have helped, a tile that big is never far. `relief_tiles.py` cuts the small parts into tiles of 256 m that end 80 m past
+  their edge and leaves parapets, stair heads and air conditioners in the big ones: at four places of Lugano about half the triangles or less in
+  reach (at twice the paper distance), no more draw calls. The names have a `t`: two old `.dae` stand beside the `.cdae`, and a
+  `.cdae` of the same name could be taken for their compiled copy.
+- **Pale cubes on the hills.** The far level has no shadows, frames or plinths, so its walls were lighter than the near ones: 0.88 of the colour, 0.62 at
+  the foot, in house_looks and in `beamng/ticino/farbld.py` (the base: shows only after ticino_all ran). The effect is modest.
+- **Fronts with depth (michi on the picture of Magliaso, 2026-12-31: the houses "so simple and horrible").** `deep_windows.py` cuts a hole for every
+  opening of case_auto into the near level of the wall and moves the picture 15 cm in; the inner sides of the frame and the sill, already
+  there, are drawn out to it as the reveal. About 11 triangles an opening, no material more. Mistakes on the way: the wall lies 3 to 4 cm
+  behind the picture, not 1 (only 22 of 1,723 openings were found at first); a dark plate 2 cm behind the picture flickered through doors,
+  now 6 cm; the picture must stay before the wall in the coarser levels, which have no holes.
+- **Plinths (`plinths.py`)** stand 4.5 cm out, meet at corners and go 15 cm into the ground. The painted band ran on behind the doors: once the
+  doors went back it showed, with its dirt, across them, so bands and dirt now stop at an opening (`Holes.runs`). They weighed too much in
+  Lugano (352,000 pieces of 2 m): pieces are joined where the ground is even within 4 cm.
+- **house_looks again on a level that has its first version.** `version.json` in its folder says which one; a level without the file has version 1. The
+  step gives the surfaces their old names back, removes its group and runs. Colours calmed by version 1 are not calmed again; the
+  Malcantone, which version 1 left alone, gets everything. Tried on ti_0_4 of ticino-zones-swap.
+- The counter of the slits then found 23,233 in ti_1_0: the edges of the door holes with the dark plates behind them. It leaves the plates out now
+  (872). A piece of plinth without width stopped the step in the whole zone, not in the small box it was tried on: run a whole zone before a
+  hand-over. Cost in ti_1_0: 613,000 triangles for 59,864 openings, plinths 0.63 to 0.91 million, house_looks 5.9 million; 330 s on 4 cores.
+- The generated houses inside the Malcantone are made new too since that evening (`left_alone` is only the places made by hand).
+- **"ma non cambia niente", "sono troppi uguali le case" (michi, 2026-12-31).** Frames, dirt and photo plaster are not seen at 20-30 m on a phone. What is seen is
+  shape and big colour: `house_looks` version 3 has windows 21 cm deep, shutters as leaves that stand open, ajar or closed in one tone a house
+  (`house_face.py`), portals with arch and keystone, string courses, windows in blank stretches over 3 m, pots, bins and benches at the door.
+- **Half of the houses had never been dressed.** case_auto left the flat pictures of `bld_openings` and the relief boards on them, on michi's street at
+  Magliaso too, so a change to the openings did nothing there. `undressed.py` reads those pictures; the step draws them as real windows and takes
+  the pictures and their boards off (57,000 in ti_0_m1).
+- **citta version 2: neighbours unlike.** The style of a town house is still drawn from its place; if it looks like a house within 26 m
+  (`citta.unlike`), it is drawn again up to a few times. Ground floor, top floor, fields, pilasters, awnings and roof edge vary on their own. The step can
+  run again on a level that has version 1: the old walls are kept in the collision shapes `bld_*_col.cdae` (`lost_walls`).
+- **Slabs and bricks have their look in the material's name** (`citta.LOOKS`: five of each). The Godot shader first chose a look from the vertex colour,
+  but the six old stone tones all fell on the same one. A new name must be known to `farbld.py` (WALL, TEX_MEAN) and `close_walls.py`, else the far
+  house loses its foot; the test of the far house found it.
+- **Lugano did not fit into 16 GB.** The parts of 23,000 houses as Python lists took 5.3 GB in the main process and four workers beside it were killed. The
+  parts now travel and wait packed (`Quads.packed`) and each tile is unpacked, drawn and written by a worker. A killed step leaves a level half
+  changed: start again from a fresh copy (a second run on it gave 5,544 "blind" homes and no shutter at all).
+- The search for windows on garage doors compared every window with every garage door: 186 s in Lugano, now a tree.
 - With MAGLIASO_ZONE set in the shell two tests that expect the Malcantone fail (test_finish_guard, test_mendrisio_fixes): run pytest without it.
 - One index into a flat box (`box[0]` for `box[:2]`) painted plaster on every dormer window: look at each kind of part from close by
   (a camera per kind, set from the placed parts) before looking at a street.

@@ -10,7 +10,9 @@ const CELL := 4.0
 class Hole:
 	var tile := Vector2i.ZERO
 	var prisms: Array[Array] = []        # of Array[Plane]
-	var box := AABB()
+	var boxes: Array[AABB] = []          # of each prism
+	var box := AABB()                    # of all of them
+	var way := []                        # planes of the box round the first prism: what the car needs, with few planes
 	var floor_y := 0.0                   # flat ground below this stays
 
 	func moved(by: Vector3) -> Hole:
@@ -18,6 +20,9 @@ class Hole:
 		h.tile = tile
 		h.box = AABB(box.position + by, box.size)
 		h.floor_y = floor_y + by.y
+		for b in boxes:
+			h.boxes.append(AABB(b.position + by, b.size))
+		h.way = way.map(func(q: Plane) -> Plane: return Plane(q.normal, q.d + q.normal.dot(by)))
 		for p in prisms:
 			h.prisms.append(p.map(func(q: Plane) -> Plane: return Plane(q.normal, q.d + q.normal.dot(by))))
 		return h
@@ -28,10 +33,15 @@ class Hole:
 
 ## The arrays of one mesh, or the faces of one collision body.
 class Holder:
+	const PART_M := 16.0
+	const PIECE_M := 16.0
+	const NO_AREA := 2e-12               # Jolt's own limit is 1e-12
 	var node: Node3D                     # MeshInstance3D, or the CollisionShape3D of a body
 	var surfaces: Array[Array] = []      # Mesh arrays; for a body only vertices and indices
 	var mats: Array[Material] = []
 	var kinds := PackedStringArray()     # name of each material
+	var rows := PackedInt32Array()       # its row in the zone's table of materials, -1: a material by itself
+	var many: Array = []                 # the surfaces of many materials of the mesh as it came (build_pack.gd, "parts")
 	var grid := {}                       # Vector2i -> Array of surface << 24 | triangle
 	var ready := false
 	var box := AABB()                    # of a body, in its own axes
@@ -39,7 +49,14 @@ class Holder:
 	var path := ""                       # of the mesh as it came
 	var solid := false                   # collision
 	var parts: Array[Dictionary] = []    # with `split`: the things in a mesh of many small ones
+	var squares := {}                    # with `split`: square of PART_M -> its parts; one that flew off has "gone"
 	var split := false
+	var pieces: Array[Holder] = []       # of a body: itself in small parts, made by the worker (Destruction._apart)
+	var drawn := false                   # the node has our mesh, with the holes
+
+	## Levels has taken its mesh off the graphics card. It comes back when the car is near, see Destruction._came.
+	func away() -> bool:
+		return not solid and node.mesh == null
 
 	## Main thread; quick. The arrays of a packaged mesh are read from its file by index().
 	func read() -> void:
@@ -53,16 +70,31 @@ class Holder:
 			return
 		var m: ArrayMesh = node.mesh
 		path = m.resource_path
+		many = m.get_meta("parts", [])
 		for s in m.get_surface_count():
 			var real := m.surface_get_material(s)
 			var over: Material = node.get_surface_override_material(s) if node is MeshInstance3D else null
-			mats.append(over if over else real)
-			kinds.append(real.resource_path.get_file().get_basename() if real else "")
+			var parts_of: PackedInt32Array = many[s] if s < many.size() else PackedInt32Array()
+			if parts_of.is_empty():
+				mats.append(over if over else real)
+				kinds.append(real.resource_path.get_file().get_basename() if real else "")
+				rows.append(-1)
+				continue
+			var names: PackedStringArray = (real as ShaderMaterial).get_shader_parameter("table").get_meta("names")
+			for i in range(0, parts_of.size(), 3):
+				mats.append(over if over else real)
+				kinds.append(names[parts_of[i]])
+				rows.append(parts_of[i])
 
 	## Any thread.
 	func index() -> void:
 		if surfaces.is_empty():
-			surfaces.assign(MeshFile.read(path))
+			var came := MeshFile.read(path)
+			for s in came.size():
+				if s < many.size() and not many[s].is_empty():
+					surfaces.append_array(MeshFile.by_material(came[s], many[s]))
+				else:
+					surfaces.append(came[s])
 		for a in surfaces:
 			if a[Mesh.ARRAY_INDEX] == null:
 				a[Mesh.ARRAY_INDEX] = PackedInt32Array(range(a[Mesh.ARRAY_VERTEX].size()))
@@ -74,6 +106,37 @@ class Holder:
 		if split:
 			_find_parts()
 		ready = true
+
+	## Any thread, after read(). A body of a cell has a thousand triangles, and Jolt makes the whole shape anew after every cut. In
+	## parts of PIECE_M only those are made anew that the hole meets. What lies flat stays one part: wheels and floors would
+	## feel a joint.
+	func index_apart() -> void:
+		index()
+		var v: PackedVector3Array = surfaces[0][Mesh.ARRAY_VERTEX]
+		if v.size() < 3 * 150:
+			return
+		var by := {}
+		for i in range(0, v.size(), 3):
+			var n := (v[i + 2] - v[i]).cross(v[i + 1] - v[i])
+			if n.length_squared() < NO_AREA:
+				continue                     # Jolt throws them out, and refuses a shape that has no others
+			var m := (v[i] + v[i + 1] + v[i + 2]) / 3.0
+			var k := Vector2i(floori(m.x / PIECE_M), floori(m.z / PIECE_M)) if absf(n.y) < 0.6 * n.length() else Vector2i(1 << 20, 0)
+			if not by.has(k):
+				by[k] = PackedVector3Array()
+			by[k].append_array(PackedVector3Array([v[i], v[i + 1], v[i + 2]]))
+		for f: PackedVector3Array in by.values():
+			var h := Holder.new()
+			h.solid = true
+			h.kinds = kinds
+			var a := []
+			a.resize(Mesh.ARRAY_MAX)
+			a[Mesh.ARRAY_VERTEX] = f
+			h.surfaces = [a]
+			h.box = Destruction.box_of(f)
+			h.boxed = true
+			h.index()
+			pieces.append(h)
 
 	func _put(s: int, t: int, a: Vector3, b: Vector3, c: Vector3) -> void:
 		var x0 := floori(minf(a.x, minf(b.x, c.x)) / CELL)
@@ -135,44 +198,92 @@ class Holder:
 				boxes.append(b)
 				tris.append(mine)
 		for i in boxes.size():
-			parts.append({"box": boxes[i].grow(-0.06), "tris": tris[i]})
+			var part := {"box": boxes[i].grow(-0.06), "tris": tris[i]}
+			parts.append(part)
+			if part.box.size.x < 0.0 or part.box.size.y < 0.0 or part.box.size.z < 0.0:
+				continue                         # quite flat: nothing to run into (Breaking._signs), and Godot complains about such a box
+			for k in _squares(part.box):
+				squares.get_or_add(k, []).append(part)
+
+	static func _squares(b: AABB) -> Array[Vector2i]:
+		var out: Array[Vector2i] = []
+		for x in range(floori(b.position.x / PART_M), floori(b.end.x / PART_M) + 1):
+			for z in range(floori(b.position.z / PART_M), floori(b.end.z / PART_M) + 1):
+				out.append(Vector2i(x, z))
+		return out
+
+	## The things that may touch the box (in the mesh's own axes).
+	func parts_near(b: AABB) -> Array[Dictionary]:
+		var out: Array[Dictionary] = []
+		for k in _squares(b):
+			for part: Dictionary in squares.get(k, []):
+				if not part.has("gone") and b.intersects(part.box) and not out.any(func(q: Dictionary) -> bool: return is_same(q, part)):
+					out.append(part)
+		return out
 
 	## Cuts the hole (in the mesh's own axes). Returns what came out: [{kind, poly, normal, colour, edges}], edges being
 	## the sides that lie on the border of the hole.
 	func cut(h: Hole) -> Array[Dictionary]:
 		var out: Array[Dictionary] = []
-		# the car's way through is enough for the collision; the ragged border is only seen
-		var prisms := h.prisms.slice(0, 1) if solid else h.prisms
 		for k: int in near(h.box):
-			var s := k >> 24
-			var a: Array = surfaces[s]
-			var c := corners(k)
-			var n := (c[2] - c[0]).cross(c[1] - c[0]).normalized()      # clockwise seen from outside
-			if absf(n.y) > 0.6 and maxf(c[0].y, maxf(c[1].y, c[2].y)) < h.floor_y + 0.4:
-				continue
-			var t := (k & 0xffffff) * 3
-			var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-			var keep: Array[Array] = [[_vertex(a, ix[t]), _vertex(a, ix[t + 1]), _vertex(a, ix[t + 2])]]
-			var hit := false
-			for planes: Array in prisms:
-				var next: Array[Array] = []
-				for poly in keep:
-					var parts_of := MeshCut.split_poly(poly, planes)
-					if parts_of.is_empty():
-						next.append(poly)
-						continue
-					hit = true
-					next.append_array(parts_of[1])
-					out.append(_piece(parts_of[0], planes, h, n, s))
-				keep = next
-			if not hit:
-				continue
-			ix[t + 1] = ix[t]
-			ix[t + 2] = ix[t]
-			a[Mesh.ARRAY_INDEX] = ix
-			for poly in keep:
-				_add(s, poly)
+			cut_triangle(k, h, out)
 		return out
+
+	## One triangle that near() gave. After each the arrays are whole, so a cut may go on in the next frame.
+	func cut_triangle(k: int, h: Hole, out: Array[Dictionary]) -> void:
+		var s := k >> 24
+		var a: Array = surfaces[s]
+		var c := corners(k)
+		if c[0] == c[1]:
+			return
+		var n := (c[2] - c[0]).cross(c[1] - c[0]).normalized()      # clockwise seen from outside
+		if absf(n.y) > 0.6 and maxf(c[0].y, maxf(c[1].y, c[2].y)) < h.floor_y + 0.4:
+			return
+		var box := AABB(c[0], Vector3.ZERO).expand(c[1]).expand(c[2]).grow(0.001)
+		var t := (k & 0xffffff) * 3
+		var keep: Array[Array] = []
+		var hit := false
+		# the car's way through is enough for the collision; the ragged border is only seen
+		for i in 1 if solid else h.prisms.size():
+			if not h.boxes[i].intersects(box):
+				continue
+			var planes: Array = h.way if solid and h.way else h.prisms[i]
+			if keep.is_empty() and not hit:
+				if MeshCut.misses(c, planes):
+					continue
+				var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+				keep = [[_vertex(a, ix[t]), _vertex(a, ix[t + 1]), _vertex(a, ix[t + 2])]]
+			var next: Array[Array] = []
+			for poly in keep:
+				var parts_of := MeshCut.split_poly(poly, planes)
+				if parts_of.is_empty():
+					next.append(poly)
+					continue
+				hit = true
+				next.append_array(parts_of[1])
+				out.append({} if solid else _piece(parts_of[0], planes, h, n, s))      # of a body it only counts that something went
+			keep = next
+		if not hit:
+			return
+		_drop(a, t)
+		for poly in keep:
+			_add(s, poly)
+
+	## Takes the triangle that begins at index `t` out: its corners become one. The array is taken out of `a` before the
+	## writing: while two hold it, every write copies all of it (a mesh has 100,000 numbers).
+	func _drop(a: Array, t: int) -> void:
+		if solid:                              # the corners themselves: then the body takes the list as it is
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			a[Mesh.ARRAY_VERTEX] = null
+			v[t + 1] = v[t]
+			v[t + 2] = v[t]
+			a[Mesh.ARRAY_VERTEX] = v
+			return
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		a[Mesh.ARRAY_INDEX] = null
+		ix[t + 1] = ix[t]
+		ix[t + 2] = ix[t]
+		a[Mesh.ARRAY_INDEX] = ix
 
 	func _piece(poly: Array, planes: Array, h: Hole, n: Vector3, s: int) -> Dictionary:
 		var p := PackedVector3Array(poly.map(func(v: Array) -> Vector3: return v[0]))
@@ -201,13 +312,26 @@ class Holder:
 
 	func _add(s: int, poly: Array) -> void:
 		var a: Array = surfaces[s]
-		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		var first := v.size()
+		if solid:                              # three corners for every triangle, in order
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var ids: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			a[Mesh.ARRAY_VERTEX] = null
+			a[Mesh.ARRAY_INDEX] = null
+			for i in range(1, poly.size() - 1):
+				for p: Vector3 in [poly[0][0], poly[i][0], poly[i + 1][0]]:
+					ids.append(v.size())
+					v.append(p)
+				_put(s, v.size() / 3 - 1, poly[0][0], poly[i][0], poly[i + 1][0])
+			a[Mesh.ARRAY_VERTEX] = v
+			a[Mesh.ARRAY_INDEX] = ids
+			return
+		var first: int = a[Mesh.ARRAY_VERTEX].size()
 		const AT := [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_COLOR, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV2]
 		for j in AT.size():
 			if a[AT[j]] == null:
 				continue
 			var arr: Variant = a[AT[j]]
+			a[AT[j]] = null                     # as in cut()
 			for p: Array in poly:
 				if j == 4:
 					arr.append_array(PackedFloat32Array([p[4].x, p[4].y, p[4].z, p[4].w]))
@@ -215,6 +339,7 @@ class Holder:
 					arr.append(p[j])
 			a[AT[j]] = arr
 		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		a[Mesh.ARRAY_INDEX] = null
 		for i in range(1, poly.size() - 1):
 			ix.append_array(PackedInt32Array([first, first + i, first + i + 1]))
 			_put(s, ix.size() / 3 - 1, poly[0][0], poly[i][0], poly[i + 1][0])
@@ -243,13 +368,12 @@ class Holder:
 				for p: Array in tri:
 					p[0] -= zero
 				part._add(0, tri)
-				ix[t + 1] = ix[t]
+				ix[t + 1] = ix[t]              # one copy for all of them: `a` still has the old one
 				ix[t + 2] = ix[t]
 			a[Mesh.ARRAY_INDEX] = ix
 			if part.surfaces[0][Mesh.ARRAY_INDEX].is_empty():
 				continue
-			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part.surfaces[0])
-			m.surface_set_material(m.get_surface_count() - 1, mats[s])
+			_draw(m, part.surfaces[0], s)
 		return m
 
 	## Shows what is left. Main thread.
@@ -257,15 +381,13 @@ class Holder:
 		if not is_instance_valid(node):
 			return
 		if solid:
-			var v: PackedVector3Array = surfaces[0][Mesh.ARRAY_VERTEX]
-			var ix: PackedInt32Array = surfaces[0][Mesh.ARRAY_INDEX]
-			var f := PackedVector3Array()
-			for t in range(0, ix.size(), 3):
-				if ix[t] != ix[t + 1]:
-					f.append(v[ix[t]])
-					f.append(v[ix[t + 1]])
-					f.append(v[ix[t + 2]])
-			if f.is_empty():
+			var f: PackedVector3Array = surfaces[0][Mesh.ARRAY_VERTEX]
+			var some := false
+			for t in range(0, f.size(), 3):
+				if (f[t + 1] - f[t]).cross(f[t + 2] - f[t]).length_squared() > NO_AREA:
+					some = true
+					break
+			if not some:
 				node.disabled = true
 				return
 			var shape := ConcavePolygonShape3D.new()       # the old one may be shared
@@ -280,9 +402,41 @@ class Holder:
 		for s in surfaces.size():
 			if surfaces[s][Mesh.ARRAY_INDEX].is_empty():
 				continue
-			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surfaces[s])
-			m.surface_set_material(m.get_surface_count() - 1, mats[s])
+			_draw(m, surfaces[s], s)
 		node.mesh = m
+		drawn = true
+
+	func _draw(m: ArrayMesh, a: Array, s: int) -> void:
+		if s < rows.size() and rows[s] >= 0:
+			a = a.duplicate()
+			var row := PackedInt32Array()
+			row.resize(a[Mesh.ARRAY_VERTEX].size())
+			row.fill(rows[s])
+			a[Mesh.ARRAY_CUSTOM0] = row.to_byte_array()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, MeshFile.flags(a))
+		m.surface_set_material(m.get_surface_count() - 1, mats[s])
+
+	## The colour that surface `s` gives its picture.
+	func tint(s: int) -> Color:
+		var m := mats[s] as ShaderMaterial
+		if m and rows[s] >= 0:
+			var n: PackedFloat32Array = m.get_shader_parameter("table").get_meta("numbers")
+			return Color(n[rows[s] * 20], n[rows[s] * 20 + 1], n[rows[s] * 20 + 2]).linear_to_srgb()
+		var t: Variant = m.get_shader_parameter("tint") if m else null
+		return t if t is Color else Color.WHITE
+
+
+## All of these points lie outside one of the planes.
+static func misses(points: PackedVector3Array, planes: Array) -> bool:
+	for q: Plane in planes:
+		var out := true
+		for p in points:
+			if q.distance_to(p) <= 0.0:
+				out = false
+				break
+		if out:
+			return true
+	return false
 
 
 ## [the part inside all planes, [the parts outside]], or [] when nothing is inside. A corner is an array of values.

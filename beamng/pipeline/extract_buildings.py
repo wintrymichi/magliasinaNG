@@ -44,6 +44,52 @@ def features(g, lname):
             yield {k: f.GetField(k) for k in FIELDS}, np.array(tin_triangles(geom), float).reshape(-1, 3, 3)
 
 
+JOIN = 0.5                    # of the smaller plan: a roof over this much of a house without a roof is its roof
+
+
+def _plan(tris):
+    p = shapely.polygons(tris[..., :2])
+    return shapely.union_all(shapely.make_valid(shapely.set_precision(p[shapely.area(p) > 1e-4], 0.001))).buffer(0)
+
+
+def join_layers(blds):
+    """The records of buildings with every roof at its house, for the scene of the street photos (street_scene.py): in
+    swissBUILDINGS3D the roof of many houses (in some sheets of all) carries another UUID than the walls and floors, and read
+    by UUID such a house is a record of walls and one of a roof. The level draws the two records one over the other
+    (buildings_mesh.canopies knows them), so the build does not join them. A roof alone goes to the record without a roof it covers most (the
+    same EGID first); one that covers none (a shelter) stays alone. The record keeps the UUID of its walls, "uuids" has all."""
+    bare = [b for b in blds if len(b["walls"]) and not len(b["roofs"])]
+    lone = [b for b in blds if len(b["roofs"]) and not len(b["walls"])]
+    if not bare or not lone:
+        return blds
+    base = np.array([_plan(b["floors"]) if len(b["floors"]) else shapely.MultiPoint(b["walls"].reshape(-1, 3)[:, :2]).convex_hull
+                     for b in bare], object)
+    tree, gone, more = shapely.STRtree(base), set(), {}
+    for r in lone:
+        R = _plan(r["roofs"])
+        if R.is_empty:
+            continue
+        best = None
+        for j in tree.query(R, predicate="intersects"):
+            share = R.intersection(base[j]).area / max(min(R.area, base[j].area), 1e-6)
+            same = bool(r["egid"]) and r["egid"] == bare[j]["egid"]
+            if share >= (0.1 if same else JOIN) and (best is None or (same, share) > best[0]):
+                best = ((same, share), int(j))
+        if best is not None:
+            more.setdefault(best[1], []).append(r)
+            gone.add(id(r))
+    for j, rs in more.items():
+        b = bare[j]
+        b["roofs"] = np.concatenate([r["roofs"] for r in rs])
+        b["floors"] = np.concatenate([b["floors"], *[r["floors"] for r in rs]])
+        b["uuids"] = [b["uuid"], *[r["uuid"] for r in rs]]
+        allp = np.concatenate([b["walls"], b["roofs"], b["floors"]]).reshape(-1, 3)
+        b["bbox"] = [allp.min(0).tolist(), allp.max(0).tolist()]
+    print("roofs under another UUID than their walls: %d of %d joined to %d of %d houses without a roof"
+          % (len(gone), len(lone), len(more), len(bare)), flush=True)
+    return [b for b in blds if id(b) not in gone]
+
+
 def main():
     gdbs = sorted(glob.glob(os.path.join(DATA, "buildings3d", "unz", "*.gdb")))
     # v3.0.40: and the landmarks out of the area seen from it (the summit of Monte Lema, landmarks.FAR_SITES)
