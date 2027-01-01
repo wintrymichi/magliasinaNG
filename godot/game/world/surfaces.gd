@@ -37,15 +37,15 @@ const KINDS := {
 ## The tone of what cars drive on, as a factor (linear) on its picture, whose mean is 0.24. The picture is of old, pale asphalt, and
 ## a road of it is nearly white in the sun. Here and not in the packs, so that every pack has it. The light wear goes down with the road.
 const TONES := {
-	"mp_road_asphalt": Vector3(0.335, 0.360, 0.400),                # 0.080, 0.086, 0.096
-	"mp_far_asphalt": Vector3(0.335, 0.360, 0.400),
-	"mp_road_asphalt_fresh": Vector3(0.21, 0.225, 0.25),
+	"mp_road_asphalt": Vector3(0.243, 0.252, 0.268),                # 0.058, 0.060, 0.064
+	"mp_far_asphalt": Vector3(0.243, 0.252, 0.268),
+	"mp_road_asphalt_fresh": Vector3(0.165, 0.172, 0.185),
 	"mp_hard_asphalt": Vector3(0.60, 0.62, 0.65),
 	"mp_path_paved": Vector3(0.60, 0.62, 0.65),
 	"ter_asphalt": Vector3(0.60, 0.62, 0.65),
-	"mp_wear_blotch": Vector3(0.34, 0.41, 0.52),                    # its light spots are brown
-	"mp_wear_age_old": Vector3(0.27, 0.32, 0.41),
-	"mp_wear_variation": Vector3(0.38, 0.42, 0.49),
+	"mp_wear_blotch": Vector3(0.25, 0.29, 0.35),                    # its light spots are brown
+	"mp_wear_age_old": Vector3(0.20, 0.23, 0.28),
+	"mp_wear_variation": Vector3(0.28, 0.30, 0.335),
 	"mp_wear_frayed": Vector3(0.60, 0.60, 0.60),
 }
 
