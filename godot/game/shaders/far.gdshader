@@ -8,6 +8,9 @@ instance uniform int covered = 0;
 // the real tile is there too: this one comes where that goes, up to `last` metres (0: the end of the real ground)
 instance uniform bool both = false;
 uniform float last = 0.0;
+uniform bool wood = false;             // the woods: crowns from above on them (trees/make_far_wood.py)
+uniform sampler2D crowns : filter_linear_mipmap_anisotropic, repeat_enable;
+const vec3 WOOD_TONE = vec3(1.25, 1.30, 0.95);                  // the near trees' mean green over that of the packages
 varying vec2 tile;
 varying float water;
 varying vec2 at;
@@ -38,6 +41,12 @@ void fragment() {
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;
+	if (wood) {
+		vec3 c = texture(crowns, at).rgb;
+		ALBEDO = COLOR.rgb * WOOD_TONE * (c.b / 0.51);
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(c.r - 0.5, 0.0, 0.5 - c.g, 0.0)).xyz * 1.6);
+		BACKLIGHT = ALBEDO * vec3(0.95, 1.0, 0.45) * 0.45;
+	}
 	float w = smoothstep(0.5, 0.9, water);
 	if (w > 0.0) {
 		ALBEDO = mix(ALBEDO, vec3(0.006, 0.024, 0.024), w);

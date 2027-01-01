@@ -49,6 +49,10 @@ common/max_physics_steps_per_frame=12
 
 [shader_globals]
 
+shadow_to={
+"type": "float",
+"value": 500.0
+}
 sun_to={
 "type": "vec4",
 "value": Vector4(0, 1, 0, 0)

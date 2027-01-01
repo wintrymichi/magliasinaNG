@@ -1002,3 +1002,16 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - look_around_test failed once in the full set ("driving: it waits a little") and not for its author: it turned the view before the car drove, and a slower start from 3 to 5 m/s, with other tests beside it, gave the view time to swing back. Turn the view only once the speed is reached. The game was right.
 - Build 38 (new light, 30 denser trees) was about 10 fps slower than 37 in central Lugano on the main PC (54 against 63), mostly the Ultra shadows of the denser trees: no cloud test sees that. After a change of the trees measure the shadow pass on the PC before anything else is added.
 - After all shaders changed, the first picture of Lugano on the software renderer took more than 250 s (frames of 46 s while it makes the shaders): give it 900 s in the background, it is not a hang of the loader.
+
+## Far woods tree by tree (1.1.2027)
+
+- The far woods were one surface with a vertex every 12 m: from the jet a lump of green behind a hard border at 1.5 km. The packs have no single trees out there, but the
+  surface minus the far ground is the wood's height, and its colour says conifer or not. That is enough to plant single trees without new packs. Counted in 12 tiles:
+  0.99 real trees of 5 m and more per place of our pattern in woods under 8 m, 0.65 at 12 m, 0.6 from 20 m on (the younger trees of `_more_trees` come on top).
+- A MultiMesh of flat (2D) transforms is 32 bytes a tree, and a shader may read any numbers out of it (`MODEL_MATRIX[0].x` and so on) while its node only moves.
+- `sun_to.w` is the sun's strength and goes over 1: as a share it must be cut at 1. Without that the shadows multiplied by less than nothing: pitch black spots.
+- A shadow laid flat on the slope hangs in the sky beyond a crest and becomes a streak with a sun along the slope: none where the ground is seen from the side or the sun
+  stands under some 10 degrees over it. Stencil (`compare_not_equal`) keeps overlapping shadows from adding up.
+- Not repaired: single trees in gardens and meadows, and woods too thin for the packages' surface, still end at 1.5 km. They would need their places in the packs.
+- `render_loop_enabled = false` while the map loads: 460 s instead of 50, the workers wait for the drawing. `disable_3d` is enough.
+- Without VK_ICD_FILENAMES on a software Vulkan, `xvfb-run godot` falls back to OpenGL without a word, with other colours and no sky.

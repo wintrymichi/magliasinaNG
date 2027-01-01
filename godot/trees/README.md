@@ -10,6 +10,7 @@
 | 4 | `godot --path godot/game res://tools/build_trees.tscn -- --from=<trees> --pictures=<raw>` | `trees/mesh/<name>_<level>.res`, `trees/library.json`, and pictures of every tree from 8 sides and 3 heights |
 | 5 | `python make_far.py <raw> godot/game` | the flat pictures for far away |
 
+`python make_far_wood.py godot/game` makes the pattern of places of the far woods (`trees/far_wood.json`) and their crowns from above (`far_wood.webp`).
 After a change of `make_trees.py` run 2, 4, 5 and `godot --headless --import`. `--only=<species>` in step 4 draws only that one's pictures; the others in `<raw>` stay. `<textures>` holds the unpacked downloads named in `../CREDITS.md`.
 
 **Levels of detail.** Every leafy card has a rank. With the distance the shader shrinks the cards of high rank into their twig and makes the
