@@ -170,6 +170,16 @@ func _ready() -> void:
 	await _shot("controls")
 	await _tap(KEY_ESCAPE)
 	await _tap(KEY_ESCAPE)
+	# the result of a race, with its buttons
+	var panel := g.trial.panel
+	panel._game = g
+	panel.visible = true
+	panel._result.visible = true
+	await _tap(KEY_ESCAPE)
+	await _tap(KEY_ESCAPE)
+	_ok("the result of a race keeps the pointer", not g.menu.visible and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE)
+	panel.end()
+	_ok("and gives it back", Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 	if Game.option("jet") != "":
 		await _jet()
 	Controls.restore_defaults()
