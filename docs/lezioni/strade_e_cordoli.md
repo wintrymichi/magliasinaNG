@@ -443,4 +443,10 @@ michi's two pictures of Viale Cattaneo in Lugano (level 6797, 1678; how it is, h
   Together with a Godot render it runs out of memory on 16 GB.
 - In the game the names of global uniforms (`wet`) can't be used for locals. `res://tests/shaders_test.tscn` shows it in seconds: run it after every
   change of a shader, before a pack is rendered.
-- Still there: the squares' paving (`mp_piazza_lastre`) keeps the ragged edge it was drawn with, and wide yards (car parks) stay asphalt.
+- The first repair for the strip at the park gave the whole piece of pavement to the asphalt: the added yards (the paths of Parco Ciani, 28,000 m2) counted in
+  the mean of the houses. Only the pavement itself decides, and a yard of few houses goes with the slabs up to 400 m2. Look at the plan view
+  (materials with their pictures) after every change of a limit: the counts in the report looked fine.
+- A pack of one zone for a folder with all zones: its `textures_0.pck` holds texture ARRAYS with the layers of that zone only and would replace the full
+  ones. Leave out the files `layer_*` and what the old pack has, and call it `textures_1.pck`.
+- Still there: the squares' paving (`mp_piazza_lastre`) keeps the ragged edge it was drawn with, and wide yards (car parks, the paths of a park) stay
+  asphalt: a piece of such a path is left between the slabs and the square at level 6797, 1664.
