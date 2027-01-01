@@ -4,6 +4,7 @@
 
 #include "res://shaders/fade.gdshaderinc"
 #include "res://shaders/surface.gdshaderinc"
+#include "res://shaders/headlight.gdshaderinc"
 #include "res://shaders/detail.gdshaderinc"
 #include "res://shaders/house.gdshaderinc"
 #if defined(MANY) && !defined(BLEND) && !defined(SCISSOR)
@@ -60,8 +61,7 @@ uniform float roughness_k = 0.9;
 uniform float metallic_k = 0.0;
 uniform float cutoff = 0.5;
 #endif
-// lights behind the glass (the smooth parts of orm_tex) when the street lamps are on
-global uniform float lamps;
+global uniform vec4 headlight;         // the car's place in the scene (x, z) and its heading, 2 long with the high beam; no heading: headlights off
 // ray traced ambient occlusion (world/occlusion_effect.gd), white without it
 global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disable;
 #ifndef MANY
@@ -241,7 +241,19 @@ void fragment() {
 	ROUGHNESS = orm.g * roughness_k;
 	METALLIC = orm.b * metallic_k;
 	SPECULAR = 0.4;
-	if (lamps > 0.0 && glow.r > 0.0) EMISSION = glow * lamps * (1.0 - smoothstep(0.10, 0.25, orm.g)) * (0.35 + 2.5 * c.rgb);
+	if (lamps > 0.0 && glow.r > 0.0) {
+		if (glow.g > 0.0) EMISSION = glow * lamps * (1.0 - smoothstep(0.10, 0.25, orm.g)) * (0.35 + 2.5 * c.rgb);
+		else EMISSION = (c.rgb * c.rgb * 1.6 + c.rgb * 0.3) * glow.r * lamps;                  // a lit sign: its own picture
+	}
+	// the glass beads in the paint throw the headlights back to who drives behind them
+	if (surface == PAINT && headlight.z * headlight.z + headlight.w * headlight.w > 0.5) {
+		vec2 to = place.xz - headlight.xy;
+		float reach = length(headlight.zw);
+		vec2 way = headlight.zw / reach;
+		float ahead = dot(to, way);
+		float aside = abs(to.x * way.y - to.y * way.x);
+		EMISSION += c.rgb * 0.9 * smoothstep(2.0, 7.0, ahead) * exp(-ahead / (38.0 * reach)) * smoothstep(0.62, 0.18, aside / max(ahead, 0.1));
+	}
 	vec3 flat_n = NORMAL;
 #ifndef BLEND
 	if (opening) {
@@ -315,7 +327,8 @@ void fragment() {
 				colour = mix(colour, verge_colour(0.45 + 1.6 * cloud_at(place.xz, 2.0, px, py), 1.0), lip);
 			}
 			surface_add(surface, place, length(VERTEX), n, colour, rough);
-			if (surface == 0) SPECULAR = 0.2;          // asphalt: rough down into its pores, or it is white against the sun
+			if (surface == 0) asphalt_add(place, n, colour);
+			if (surface == 0) SPECULAR = 0.27;          // asphalt: rough down into its pores, or it is white against the sun
 		}
 #endif
 		ALBEDO = colour;
@@ -346,4 +359,7 @@ void fragment() {
 		ALBEDO = al; ROUGHNESS = ro; NORMAL = n; SPECULAR = sp;
 	}
 #endif
+	float glare = in_beam(place, normalize((INV_VIEW_MATRIX * vec4(flat_n, 0.0)).xyz));
+	ALBEDO *= glare;
+	SPECULAR *= glare;
 }

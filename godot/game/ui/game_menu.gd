@@ -348,6 +348,11 @@ func _controls_page() -> Control:
 	var s := _scroll(grid)
 	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(s)
+	var look := _pairs()
+	look.columns = 4
+	look.add_theme_constant_override("h_separation", 14)
+	_options(look, Settings, Settings.LOOK)
+	v.add_child(look)
 	var reset := Button.new()
 	reset.text = "Rimetti i comandi di partenza"
 	reset.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -432,7 +437,7 @@ func _sound_page(sound: Node) -> Control:
 
 func _picture_page() -> Control:
 	var grid := _pairs()
-	_options(grid, Settings)
+	_options(grid, Settings, Settings.OPTIONS.keys().filter(func(k: String) -> bool: return k not in Settings.LOOK))
 	if has_node("/root/Graphics"):
 		_options(grid, get_node("/root/Graphics"))
 	return _scroll(grid)

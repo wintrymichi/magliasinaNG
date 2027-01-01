@@ -12,6 +12,7 @@ extends Node
 enum { STEPS, PHYSICS, SCRIPTS, SYNC, DRAW, REST, OWN }
 const NAMES: PackedStringArray = ["steps", "physics", "scripts", "sync", "draw", "rest", "own"]
 const TELL_US := 5000000
+const TELL_EACH := 300                  # us
 
 var world: TicinoWorld
 var limit := 40.0
@@ -185,9 +186,9 @@ func _process(_dt: float) -> void:
 
 
 func _each() -> String:
-	var ks := each.keys().filter(func(k: String) -> bool: return each[k] >= 1000)
+	var ks := each.keys().filter(func(k: String) -> bool: return each[k] >= TELL_EACH)
 	ks.sort_custom(func(a: String, b: String) -> bool: return each[a] > each[b])
-	return ", ".join(ks.slice(0, 9).map(func(k: String) -> String: return "%s %.1f" % [k, each[k] / 1000.0]))
+	return ", ".join(ks.slice(0, 20).map(func(k: String) -> String: return "%s %.1f" % [k, each[k] / 1000.0]))
 
 
 func _told(t: PackedInt64Array, by: int) -> String:

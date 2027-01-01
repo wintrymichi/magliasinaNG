@@ -7,6 +7,7 @@ extends RefCounted
 
 const FILE := "res://traffic/ticino.net"
 const CELL := 256.0
+const POLE := 8                        ## numbers of a pole in `poles`
 enum { RING = 1, FAST = 2, TUNNEL = 4, ACROSS = 8, GATE = 16, OUTSIDE = 32 }
 
 var pt: PackedInt32Array
@@ -37,6 +38,7 @@ var way_out: PackedInt32Array          # the next link on the way to a customs p
 var to_post: PackedInt32Array          # m from the end of the link to it
 var post: PackedInt32Array
 var lights: PackedFloat32Array         # four each: whole round, begin and length of the green, shift
+var poles: PackedFloat32Array          # POLE each: the light, x, y, z in metres, where its drivers look to (x, z), the kind, metres its arm is longer
 var heads: PackedInt32Array            # the lanes that have a light, by its number
 var posts: PackedFloat32Array          # five each: link out, link in, cars an hour that pass, wanted, m of queue
 var post_names: Array = []
@@ -66,7 +68,7 @@ func load_file(path := FILE) -> bool:
 	for k: String in ["pt", "first_pt", "node", "road", "left", "right", "first_next", "next", "from", "first_con", "con", "way_out",
 			"to_post", "heads"]:
 		set(k, a[k][1].to_int32_array())
-	for k: String in ["pt_s", "lights", "posts"]:
+	for k: String in ["pt_s", "lights", "poles", "posts"]:
 		set(k, a[k][1].to_float32_array())
 	for k: String in ["pt_v", "flags", "limit", "rank"]:
 		set(k, a[k][1])
@@ -141,6 +143,13 @@ func place(l: int, s: float, ox: int, oz: int) -> Vector3:
 	var i := a * 3
 	return Vector3((pt[i] - ox + (pt[i + 3] - pt[i]) * u) * 0.01, (pt[i + 1] + (pt[i + 4] - pt[i + 1]) * u) * 0.01,
 			(pt[i + 2] - oz + (pt[i + 5] - pt[i + 2]) * u) * 0.01)
+
+
+## The lamp of a light that burns at this time: 2 green, 1 yellow, 3 red and yellow together, 0 red.
+func lamp(g: int, time: float) -> float:
+	var t := fposmod(time - lights[g * 4 + 3] - lights[g * 4 + 1], lights[g * 4])
+	var green := lights[g * 4 + 2]
+	return 2.0 if t < green else (1.0 if t < green + 3.0 else (3.0 if t > lights[g * 4] - 1.0 else 0.0))
 
 
 func speed(l: int, s: float) -> float:

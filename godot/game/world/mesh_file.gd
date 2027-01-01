@@ -10,6 +10,7 @@ var _b: PackedByteArray
 var _o := 0
 var _shift := 0                          # what the offsets in the file count that is not in _b
 var _names: PackedStringArray = []
+var _raw := false
 
 
 ## As read(), and kept: for the few models that are used again and again.
@@ -28,6 +29,16 @@ static func kept(path: String) -> Array:
 ## The arrays of every surface, [] when the file is not as expected.
 static func read(path: String) -> Array:
 	var f := MeshFile.new()
+	f._b = _unpacked(path)
+	if FileAccess.get_file_as_bytes(path).slice(0, 4).get_string_from_ascii() == "RSRC":
+		f._shift = 4
+	return f._mesh() if f._b.size() > 100 else []
+
+
+## The surfaces as they lie in the file, nothing decoded.
+static func raw(path: String) -> Array:
+	var f := MeshFile.new()
+	f._raw = true
 	f._b = _unpacked(path)
 	if FileAccess.get_file_as_bytes(path).slice(0, 4).get_string_from_ascii() == "RSRC":
 		f._shift = 4
@@ -111,7 +122,7 @@ func _mesh() -> Array:
 		var key := _name()
 		var v: Variant = _value()
 		if key == "_surfaces":
-			return (v as Array).map(_surface)
+			return v if _raw else (v as Array).map(_surface)
 	return []
 
 

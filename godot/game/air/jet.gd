@@ -353,7 +353,7 @@ func takes(e: InputEvent) -> bool:
 	if e.is_echo():
 		return false
 	if e.is_action_pressed("camera"):
-		game.camera.mode = (game.camera.mode + 1) % 3
+		game.camera.next_mode()
 		game.hud.message(VIEWS[game.camera.mode])
 	elif e.is_action_pressed("jet_gear"):
 		if flight.on_wheels > 0:
@@ -399,7 +399,7 @@ func _view(t: Transform3D, dt: float) -> void:
 	var back_look := Input.is_action_pressed("look_back") and not game.testing
 	if cam.mode > 0:
 		var eye := NOSE if cam.mode == 1 else JetBody.EYE
-		cam.global_transform = t * Transform3D(Basis(Vector3.UP, PI if back_look else 0.0), eye)
+		cam.global_transform = t * Transform3D(cam.head(back_look), eye)
 		cam.fov = 70.0
 		return
 	# where it goes more than where it points; with the assist the horizon stays nearly level
@@ -415,6 +415,8 @@ func _view(t: Transform3D, dt: float) -> void:
 	var b := _look
 	if back_look:
 		b = b * Basis(Vector3.UP, PI)
+	elif cam.look != Vector2.ZERO:
+		b = b * Basis(Vector3.UP, cam.look.x) * Basis(Vector3.RIGHT, cam.look.y)
 	var far := 14.5 + minf(flight.speed * 0.012, 3.0) + 2.0 * flight.heat
 	var target := t.origin + t.basis * Vector3(0, 2.0, 0)
 	cam.global_position = _over_ground(target + b * Vector3(0, 3.0, far), 1.6)

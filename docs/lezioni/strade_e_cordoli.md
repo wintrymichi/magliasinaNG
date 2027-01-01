@@ -457,3 +457,16 @@ michi's two pictures of Viale Cattaneo in Lugano (level 6797, 1678; how it is, h
   in the container looked right only because its older base still had the plain names. `level_check.py` says "material ... is not defined":
   run it after a new step on a finished zone; the trial workflow stops now when the package has `unknown_materials`.
 - Look at the very package that goes to the PC, not at one made like it: this fault and the missing files above were only seen there.
+
+## Asphalt in the game's shader: tone, grain, cracks, leaves (1.1.2027)
+
+- `godot/game/tests/road_patch.tscn` draws 8 m of road with line, gutter, kerb and slabs in 15 seconds (a city view takes 6 to 8 minutes). Work on
+  `detail.gdshaderinc` there, and look at the city once at the end.
+- The stones of the relief (5 to 10 mm) are finer than a pixel from 6 m on and fade to an even grey: what reads as "fine grain" on michi's wished
+  pictures is a grain of two or three pixels at any distance. `asphalt_add` lays the same picture larger as the pixel grows.
+- Cracks as the line where a picture's clouds cross a value: twice wrong. Small octaves added to the height break the line up into islands (move
+  the PLACE instead). And an 8-bit picture 24 m wide jumps by one step every 10 cm: the line falls into crumbs near by. The height has
+  to be worked out (`hills`), then its slope is exact too.
+- A grid along the axes shows as rows of leaves along a straight kerb: it is turned by the triangle 3, 4, 5, which still closes after 384 m.
+- An output folder that does not exist costs the whole render (`save_png` only prints an error): `mkdir -p` first. And `done; wait` after a piped
+  while loop does not wait for its downloads: the game started on half a pack.

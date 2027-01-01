@@ -1,0 +1,3 @@
+cd TD_ROOT/prova; S=../work/b22.sh; B="--background=1 --traffic=1"; F="--carry=1 --least=8 --kmh=90 --metres=1400 --box=33,14,37,18"
+bash $S "b33p|Q33a|120|$B --plan=quick|user_cold33" "b33p|Q33b|120|$B --plan=quick|user_cold33" "b33p|K33A1|400|$B --plan=case|user_x33" "b31p|K31B1|400|$B --plan=case|user_x31" "b33f|E33A1|240|$B $F|user_x33" "b31f|E31B1|240|$B $F|user_x31"; echo FIRST
+bash $S "b33p|K33A2|400|$B --plan=case|user_x33" "b31p|K31B2|400|$B --plan=case|user_x31" "b33f|E33A2|240|$B $F|user_x33" "b31f|E31B2|240|$B $F|user_x31" "b33p|L33menu|400|$B --plan=breaks --do=menu --times=2|user_x33" "b33p|Q33c|120|$B --plan=quick|user_x33"; echo ALL

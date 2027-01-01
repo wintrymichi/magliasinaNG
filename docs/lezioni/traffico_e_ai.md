@@ -66,6 +66,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - The stop point now goes to the stop bar of the aerial photo (`dati/strisce_orto`), 127 of the 412.
 - A second list to check against: two stop bars of the photo that face each other on one road, without a light within 40 m (level
   crossings, STOP signs and customs posts come up too). It named Cappella Agnuzzo before OpenStreetMap was asked.
+- All signals, lamps and roads of OpenStreetMap in Ticino: the line `ticino` in `beamng/ticino/osm_look.txt`, then `osm_ticino.py --read`.
 - On a finished zone: `swap_buildings.py --steps traffic_lights` (2027-01-01; Lugano 40 s), then `pensilina_lights` by itself. It reads
   `dati/osm_semafori.json.gz`, the signals of all Ticino with the roads within 120 m: a runner has no OpenStreetMap download. What went wrong
   on the first tries on finished copies of ti_1_0 and ti_1_2:

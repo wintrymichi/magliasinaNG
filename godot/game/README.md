@@ -23,14 +23,15 @@ It opens on the menu, over the car at the last place; with `--spawn` it goes str
 the controls (each can be changed; kept in `user://controls.cfg`), picture, volumes and credits. F3: diagnostics. F11: full screen.
 Enter (cross down on a gamepad) starts the hill climb whose start one stands at, or starts it again. V changes the car, T turns ABS, traction and stability control off, F is the drift mode, G the kind of gearbox (automatic, sequential, H lever), E and Q shift,
 in the fighter W and S are the engine, arrows or A and D the stick, Shift the afterburner, G the gear, F smoke, T the assist.
-X is the clutch, 1 to 6, 9 (reverse) and 0 (neutral) are the lever, H is the horn. `--mute=1` and `--rumble=0`: no sound and no vibration (tests on a
+The mouse and the right stick move the view, which swings back behind the car 1.5 s after the last touch while it drives (`ChaseCamera.turn_look`, `Controls.take_look`; speed and up/down on the controls page).
+L (cross right) is the high beam at night, X is the clutch, 1 to 6, 9 (reverse) and 0 (neutral) are the lever, H is the horn. `--mute=1` and `--rumble=0`: no sound and no vibration (tests on a
 player's PC).
 
 ## Parts
 
 | File | What it does |
 |---|---|
-| `world/slow_frames.gd` | Only with `--slow=<ms>`: the log names every longer frame and where its time went (scripts, physics, drawing, waiting), and the means every 5 s; `each` names the scripts and parts, `walls broken` how many so far |
+| `world/slow_frames.gd` | Only with `--slow=<ms>`: the log names every longer frame and where its time went (scripts, physics, drawing, waiting), and the means every 5 s; `each` names the scripts and parts, `walls broken` how many so far. To compare: `--traffic=0` empties the roads, `--far_roads=0` hides the coarser levels of the roads |
 | `world/surfaces.gd` `_many` | Only to measure: `--many=early` or `--many=small` draw merged surfaces another way |
 | `world/black_box.gd` | What the log holds when the game stops for good: settings and driver at the start, place, speed and card memory every 10 s, and a thread of its own that says when no new picture came for 6 s. Every line goes to the disk at once (`flush_stdout_on_print`) |
 | `world/levels.gd` | The fine detail levels of far houses, roads and walls are not on the graphics card; a coarser one stands in until they are back. `tests/levels_test.tscn` drives past and looks for gaps; `--levels=all` keeps everything |
@@ -44,12 +45,14 @@ player's PC).
 | `world/terrain_mesh.gd`, `shaders/terrain.gdshader` | Terrain: six flat grids shared by all tiles, heights from a texture, edges that match the coarser neighbour. Collision: height field, triangles where there are holes |
 | `world/col_cell.gd` | Reads BeamNG's collision cells (`TCC1`, `TCC2`), one body per ground type |
 | `world/far_view.gd`, `shaders/far.gdshader` | What is seen beyond the real tiles, out to the whole canton: a quadtree of coarse ground, woods and houses that gives way to the real tiles without holes |
+| `world/far_wood.gd`, `shaders/far_wood*`, `tree_shadow*`, `trees/far_wood.json` | The woods beyond the real trees (1,536 m) tree by tree, out to some 6 km: read from the far view's closed surface, which is no longer drawn there; beyond, that surface wears a picture of crowns. And the shadows of all trees from the end of the sun's shadow map to 4.6 km: each tree's flat picture as the sun sees it, laid on the slope. `--far_trees=0`, `--far_shadows=0`: without, to measure |
 | `world/instance_chunk.gd` | Trees, grass, rails: many in one draw, each with its own detail level by its distance (in `shaders/world.gdshaderinc`) |
 | `world/tree_library.gd`, `world/tree_field.gd`, `trees/`, `shaders/tree*` | The trees: made by `../trees` ([README](../trees/README.md)), put in the place of the packages' simple ones when a tile loads; near ones as models that thin out with the distance, far ones as flat pictures |
 | `shaders/fade.gdshaderinc` | Soft changes: on the last ring of tiles the real thing and the far one are both drawn and share the pixels |
 | `world/zone_index.gd` | The packs: `<zone>.pck` with its `.part1.pck`..., `far.pck`, `textures_<n>.pck`; put them all in `zones` |
 | `shaders/world*` | Everything else: our own shaders, because loading `StandardMaterial3D` on threads can hang |
 | `world/daylight.gd`, `shaders/sky.gdshader` | Sun, moon, sky, clouds and air, all from the hour and the weather; shadows and the engine's effects as the player chose |
+| `world/car_mirror.gd` | What the player's car mirrors: a small picture to all sides of the houses, trees and hills round it, one side a picture and only while it moves (option `paint_mirror`) |
 | `world/film.gd` | The camera's part of the picture, each a row of the menu: motion blur (`blur_effect.gd`, `shaders/motion_blur.glsl`: a compute step from depth and the camera's way; the own car stays sharp), exposure that follows the light, focus, film colours with dark corners and grain (`shaders/film.gdshader`, under the panels) |
 | `world/tyre_smoke.gd` | Smoke of sliding tyres, dust on loose ground, spray on a wet road, from the wheels' numbers; `shaders/smoke.gdshader`, `smoke_move.gdshader` |
 | `shaders/surface.gdshaderinc` | The wet road and its puddles (menu row "Strade"), called last in the world's and the terrain's shader. Only the look: the grip does not change |
@@ -59,12 +62,15 @@ player's PC).
 | `world/reflection_effect.gd`, `world/occlusion_effect.gd`, `shaders/rt_*.glsl` | What is traced: mirrors on smooth surfaces, and ambient occlusion within 6 m |
 | `world/shader_warmup.gd` | Draws one thing with every shader before the map loads: a new shader must be in its list |
 | `world/night_lights.gd` | Street lamps (a fixed number of real lights near the car, bright points beyond) and headlights |
+| `traffic/traffic_glow.gd` | At night: the glow of the lit traffic lights, and the red and green that they and waiting cars' brake lights throw on the road |
+| `world/far_lights.gd`, `world/night_points.bin` | Lights of far villages at night, points made from the register of buildings by `godot/export/night_points.py` |
+| `shaders/fog_banks.gdshader` | Banks of volumetric fog near the ground (option `mist`, with the engine's own fog, set by `daylight.gd`) |
 | `shaders/water.gdshader` | Lakes and rivers: depth, mirror, waves |
 | `car/` | Ray suspension with six rays a wheel, brush tyres with a relaxation length, small bumps by ground type, engine with turbo lag, clutch, gearbox, stability control, gamepad vibration (`rumble.gd`), and `car_body.gd`, which shows the model. The numbers of the three cars are in `car_spec.gd` |
 | `world/casters.gd` | Which things throw a shadow: nothing that lies on the ground, small things only near the car. `--casters=all`: everything, as before |
 | `world/near_solids.gd` | Collision of trees, lamps, rails and rocks round the car; bins, chairs and the like can be thrown about |
 | `world/destruction.gd`, `breaking.gd`, `rails.gd`, `rubble.gd`, `mesh_cut.gd`, `mesh_file.gd` | What the car breaks, all at run time, nothing in the zone packs. Every step looks a little ahead and breaks a thing before the physics touches it, if the car's energy is enough; what that takes is taken from the car (`Destruction.strike`). Houses: a hole cut into meshes and collision, a room behind it. Trees and poles: `breaking.gd`. Guard rails: a beam that bends, holds and parts (`rails.gd`; layer `Car.RAILS`). At most 110 loose pieces move. Damage is kept for the drive, also when a tile is let go. Signal `broke(what, at, lost)`; switch: "Distruzione" in the driving options |
-| `traffic/traffic.gd` | The traffic of the AI cars. `ticino.net` holds the lanes, junctions, lights, customs and flows of all Ticino in one file (`godot/export/traffic_net.py` makes it from the level's `ai/roads.json` and `ai/signals.json`), so the zone packs know nothing of it. `traffic_sim.gd` steps up to 1,200 cars ten times a second in a thread of its own; one draw for each kind and level of detail, and `shaders/traffic.gdshader` moves them between two steps (`traffic_t`). Amount: "Traffico" in the driving options; it follows the hour, and a race has an empty road |
+| `traffic/traffic.gd` | The traffic of the AI cars. `ticino.net` holds the lanes, junctions, lights, customs and flows of all Ticino in one file (`godot/export/traffic_net.py` makes it from the level's `ai/roads.json` and `ai/signals.json`; the feet of the traffic lights come from `godot/export/light_feet.json`, which `light_feet.py` measures on the finished zones: run it first when roads, pavements or islands changed), so the zone packs know nothing of it. `traffic_sim.gd` steps up to 1,200 cars ten times a second in a thread of its own; one draw for each kind and level of detail, and `shaders/traffic.gdshader` moves them between two steps (`traffic_t`). Amount: "Traffico" in the driving options; it follows the hour, and a race has an empty road |
 | `world/draw_ahead.gd` | Draws what is seen only later (vehicles, dust and pieces of a house) tiny in the first 20 pictures, so that the graphics card prepares it behind the loading screen |
 | `traffic/traffic_bodies.gd` | The 24 nearest have a body that goes along. Just before something touches one, the physics takes it over with its mass and speed; it gets dents, the others stop behind it; after a light push it drives on |
 | `traffic/models.bin`, `plates.png` | Eight vehicles, three levels of detail each, written by `godot/cars/traffic/make_traffic.py`: from the `<kind>.glb` beside it (made in Blender by `build.py`), or of curves where there is none (all ours, no brand). The signs of the number plates: `make_plates.py`; the numbers are made up in the shader |
@@ -118,14 +124,16 @@ godot --headless --max-fps 60 --path godot/game res://tests/grass_leap_test.tscn
 godot --headless --max-fps 100 --path godot/game --script res://tests/frame_cost.gd -- --packages=<f> --spawn=lugano_lungolago   # which script takes how long while driving
 godot --headless --max-fps 60 --path godot/game res://tests/fast_test.tscn -- --packages=<f> --carry=1 --least=16   # the map in time at 400 km/h
 #   in central Lugano at town speed: --least=8 --kmh=90 --metres=1400 --box=33,14,37,18 --slow=14
-xvfb-run -a godot --path godot/game res://tests/shaders_test.tscn   # draws every shader once: no SHADER ERROR in the log
 godot --headless --path godot/game res://tests/view_count.tscn -- --packages=<f> --spawn=lugano --tile=36,16 --at=76,274,-221   # triangles and draws at a place, by kind
 godot --headless --fixed-fps 60 --path godot/game res://tests/far_test.tscn -- --packages=<f>        # no holes in the far view
 xvfb-run godot --path godot/game res://tests/flicker.tscn -- --packages=<f> --step=0.002                # pixels that flicker; --order
 godot --headless --path godot/game res://tests/holes_test.tscn -- --packages=<f>                     # collision of tiles with holes
+xvfb-run godot --rendering-method gl_compatibility --fixed-fps 60 --path godot/game res://tests/look_around_test.tscn -- --packages=<f> --spawn=magliaso_paese --jet=1   # mouse and right stick move the view; without the rendering method and with --out=<folder>: pictures
 godot --headless --path godot/game res://tests/menu_test.tscn -- --packages=<f>                      # menu and controls (needs Magliaso)
 xvfb-run godot --path godot/game res://tests/intro_test.tscn -- --packages=<f> --intro=<v.ogv> --mode=play   # the video at the start; also --mode=skip, and --mode=none --intro=0
 godot --path godot/game --disable-vsync res://tests/bench.tscn -- --packages=<f> --spawn=x --road=<j>  # speed on a recorded road, pictures, flicker (its header)
+godot --path godot/game --disable-vsync res://tests/jet_tour.tscn -- --packages=<f> --spawn=agno --traffic=1  # the jet flies by itself: Agno, low rounds over Lugano, full power, landing; fps and card memory of each part (its header; --car=1: the car there)
+xvfb-run godot --path godot/game res://tests/far_wood_look.tscn -- --packages=<f> --out=<folder> "--list=air,27,47,100,1786,-200,25,-24,68"   # the map from any height without car and menu, 1 minute; triangles and draws
 xvfb-run godot --path godot/game res://tests/tree_gallery.tscn -- --out=<folder>                       # every tree from several distances
 xvfb-run godot --fixed-fps 30 --path godot/game res://tests/effects.tscn -- --packages=<f> --spawn=magliaso --list="slide,60,1,ASPHALT"   # pictures while driving: blur, smoke, dust, spray
 xvfb-run godot --path godot/game res://tests/shaders_test.tscn 2>&1 | grep -E "SHADER ERROR|drawn"    # every variant of every shader compiles; after each change of a .gdshaderinc
@@ -137,9 +145,11 @@ xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn
 godot --headless --fixed-fps 120 --path godot/game res://tests/race_test.tscn -- --packages=<f> --race=105 --times=<empty folder> --runs=2 --recover=1   # a car drives a race
 xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=carabietta --place=27,5,297.65,532.6,-75.1,164 --list="a/cam=297.29,532.95,-65.86,-14,1,65"   # any place: tile, position, yaw
 xvfb-run godot --path godot/game res://tests/sky.tscn -- "--list=weather=1/cam=0,18,75;hour=20.5"     # the sky alone, no map
+xvfb-run godot --path godot/game res://tests/night.tscn -- "--list=mist=1;mist=2/tone=2;mist=3/hour=7"     # lamps and fog on a road of boxes, no map
 xvfb-run godot --path godot/game --fixed-fps 30 res://tests/race_look.tscn -- --packages=<f> --race=101 --times=<folder> --menu=1 --at=280,1650      # its pictures
 godot --headless --path godot/game --script res://tests/traffic_sim_test.gd -- --at=-690,-2700 --hour=17.5 --amount=3 --seconds=120   # the traffic alone: cost, overlaps, customs
-godot --headless --fixed-fps 60 --path godot/game res://tests/traffic_test.tscn -- --packages=<f> --hit=1   # in the game, with two hits; xvfb-run and --out=<folder>: pictures
+godot --headless --fixed-fps 60 --path godot/game res://tests/traffic_test.tscn -- --packages=<f> --hit=1   # in the game, with two hits; xvfb-run and --out=<folder>: pictures; --eye=x,y,z;... --to=x,y,z;...: from there
+godot --headless --path godot/game --script res://tests/traffic_sim_test.gd -- --at=3540,700 --lights=1 --seconds=300   # who passes the traffic lights, and on which lamp
 xvfb-run godot --path godot/game res://tests/traffic_look.tscn -- --out=<folder>                     # the eight vehicles, no map
 xvfb-run godot --path godot/game res://tests/race_spot.tscn -- --packages=<f> --race=001 --at=1253 --times=<folder> --out=<folder>   # what is in the way there
 ```

@@ -56,6 +56,22 @@ func _ready() -> void:
 	_ok("Esc cancels a choice", g.menu.visible and "k:W" in Controls.codes("gas"))
 	await _press(_key(KEY_ESCAPE))
 	_ok("Esc closes the menu", not g.menu.visible)
+	g.night_lights.set_on(false)
+	await _press(_key(KEY_L))
+	_ok("no high beam by day", not g.night_lights.high)
+	g.night_lights.set_on(true)
+	await _press(_key(KEY_L))
+	_ok("L is the high beam", g.night_lights.high and g.night_lights._head.spot_range > 100.0 and g.hud.high_beam)
+	await _press(_key(KEY_L))
+	_ok("and the low beam again", not g.night_lights.high and g.night_lights._head.spot_range < 100.0 and not g.hud.high_beam)
+	_ok("a stick counts once each time it is pushed out", [0.2, 0.8, 0.6, 0.9, 0.1, 0.9].map(g._stick) == [false, true, false, false, false, true])
+	var owner_of := {}
+	for a: String in Controls.ACTIONS:
+		for c: String in Controls.ACTIONS[a][1]:
+			for b: String in owner_of.get(c, []):
+				if Controls._same_time(a, b):
+					_ok("%s and %s have both %s" % [a, b, c], false)
+			owner_of[c] = owner_of.get(c, []) + [a]
 	await _press(_key(KEY_ESCAPE))
 	g.menu._show_page("places")
 	await _press(_key(KEY_ESCAPE))

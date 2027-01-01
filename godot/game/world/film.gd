@@ -7,7 +7,7 @@ const SHUTTER := [0.0, 0.007, 0.014]     ## s, by Graphics' motion_blur
 const LONGEST := [0.0, 0.020, 0.045]
 const GRADES := [
 	[1.0, 1.0, 0.0, 0.0, 0.0],                ## contrast, saturation, tint, corners, grain
-	[1.05, 1.06, 0.5, 0.22, 0.035],
+	[1.05, 1.06, 0.5, 0.14, 0.035],
 	[1.12, 1.10, 1.0, 0.42, 0.08],
 ]
 

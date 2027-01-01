@@ -24,10 +24,15 @@ const ACTIONS := {
 	"gearbox": ["Tipo di cambio", ["k:G", "b:11"]],
 	"camera": ["Cambia visuale", ["k:C", "b:3"]],
 	"horn": ["Clacson", ["k:H", "b:7"]],
-	"next_car": ["Cambia auto", ["k:V", "b:14"]],
+	"high_beam": ["Abbaglianti sì / no", ["k:L", "b:14"]],
+	"next_car": ["Cambia auto", ["k:V"]],
 	"assists": ["Aiuti alla guida sì / no", ["k:T", "b:13"]],
 	"drift": ["Modalità drift", ["k:F", "b:2"]],
 	"look_back": ["Guarda dietro", ["k:B", "b:8"]],
+	"look_left": ["Muovi la visuale a sinistra (o mouse)", ["a:2-"]],
+	"look_right": ["Muovi la visuale a destra (o mouse)", ["a:2+"]],
+	"look_up": ["Muovi la visuale in su (o mouse)", ["a:3-"]],
+	"look_down": ["Muovi la visuale in giù (o mouse)", ["a:3+"]],
 	"reset": ["Rimetti in strada", ["k:R", "b:4"]],
 	"race": ["Cronoscalata: parti / ricomincia", ["k:Enter", "b:12"]],
 	"menu": ["Menu", ["k:Escape", "b:6"]],
@@ -46,10 +51,17 @@ const ACTIONS := {
 	"jet_assist": ["Caccia: aiuto al volo sì / no", ["k:T", "b:12"]],
 }
 ## These work in the car and in the jet; the others only in one of the two, so a key can have a meaning in each.
-const BOTH := ["camera", "next_car", "look_back", "reset", "menu"]
+const BOTH := ["camera", "next_car", "look_back", "reset", "menu", "look_left", "look_right", "look_up", "look_down"]
 const DEADZONE := 0.08
+const LOOK_DEADZONE := 0.15                ## a worn stick must not turn the view by itself
+const LOOK_STICK := 2.6                    ## radians a second with the stick at its end
+const LOOK_MOUSE := 0.0022                 ## radians a pixel
+const LOOK_SPEEDS := [0.5, 1.0, 1.8]
 
 signal changed
+
+var _mouse := Vector2.ZERO                 # moved since the last take_look(), pixels
+var pads: Array[int] = []                  ## tests: these count as gamepads too
 
 
 func _ready() -> void:
@@ -62,6 +74,61 @@ func _ready() -> void:
 		for a: String in ACTIONS:
 			if cfg.has_section_key("controls", a):
 				_set_events(a, cfg.get_value("controls", a))
+		if not cfg.has_section_key("controls", "look_up"):
+			_free_right_stick()
+		# an action that came with a later version leaves alone what the player has given to another one
+		for a: String in ACTIONS:
+			if not cfg.has_section_key("controls", a):
+				for b: String in ACTIONS:
+					if cfg.has_section_key("controls", b) and _same_time(a, b):
+						var taken := codes(b)
+						_set_events(a, codes(a).filter(func(c: String) -> bool: return c not in taken))
+
+
+## Choices kept before the right stick moved the view: the high beam was on it. It goes where it is now from the start, unless the
+## player has given that button to something else.
+func _free_right_stick() -> void:
+	if "a:3-" not in codes("high_beam"):
+		return
+	_set_events("high_beam", codes("high_beam").filter(func(c: String) -> bool: return c != "a:3-"))
+	for a: String in ACTIONS:
+		if "b:14" in codes(a) and a != "next_car" and _same_time(a, "high_beam"):
+			return
+	_set_events("next_car", codes("next_car").filter(func(c: String) -> bool: return c != "b:14"))
+	_set_events("high_beam", codes("high_beam") + ["b:14"])
+
+
+func _input(e: InputEvent) -> void:
+	# only while the game holds the mouse: in the menu it points, and with --background=1 it is somebody else's
+	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_mouse += e.screen_relative
+
+
+## How far the player turned the view since the last call, in radians: x to the left, y up.
+func take_look(dt: float) -> Vector2:
+	var out := -_mouse * LOOK_MOUSE
+	_mouse = Vector2.ZERO
+	var stick := Vector2(_look_strength("look_left") - _look_strength("look_right"),
+			_look_strength("look_up") - _look_strength("look_down")).limit_length(1.0)
+	out += stick * stick.length() * LOOK_STICK * dt      # finer near the middle
+	if Settings.get_option("look_flip") == 1:
+		out.y = -out.y
+	return out * LOOK_SPEEDS[Settings.get_option("look_speed")]
+
+
+## Not Input.get_action_strength: the pedals of a steering wheel have the same axis numbers as the right stick, and rest at an end.
+func _look_strength(action: String) -> float:
+	var most := 0.0
+	for e in InputMap.action_get_events(action):
+		if e is InputEventKey:
+			most = maxf(most, 1.0 if Input.is_physical_key_pressed(e.physical_keycode) else 0.0)
+			continue
+		for pad in Input.get_connected_joypads() + pads:
+			if e is InputEventJoypadButton:
+				most = maxf(most, 1.0 if Input.is_joy_button_pressed(pad, e.button_index) else 0.0)
+			elif e is InputEventJoypadMotion and (Input.is_joy_known(pad) or pad in pads):
+				most = maxf(most, inverse_lerp(LOOK_DEADZONE, 1.0, Input.get_joy_axis(pad, e.axis) * signf(e.axis_value)))
+	return clampf(most, 0.0, 1.0)
 
 
 func restore_defaults(save := true) -> void:
@@ -84,6 +151,11 @@ func codes(action: String) -> Array:
 	return InputMap.action_get_events(action).map(to_code)
 
 
+## Do both listen at one time, in the car or in the jet?
+static func _same_time(a: String, b: String) -> bool:
+	return a in BOTH or b in BOTH or a.begins_with("jet_") == b.begins_with("jet_")
+
+
 ## Gives `event` to `action` in place of its input of the same kind (keyboard or gamepad), and takes it away from any
 ## other action. Returns the name of the action that lost it, or "".
 func rebind(action: String, event: InputEvent) -> String:
@@ -92,7 +164,7 @@ func rebind(action: String, event: InputEvent) -> String:
 		return ""
 	var lost := ""
 	for a: String in ACTIONS:
-		if a != action and code in codes(a) and (a in BOTH or action in BOTH or a.begins_with("jet_") == action.begins_with("jet_")):
+		if a != action and code in codes(a) and _same_time(a, action):
 			lost = ACTIONS[a][0]
 			_set_events(a, codes(a).filter(func(c: String) -> bool: return c != code))
 	var pad := not code.begins_with("k:")

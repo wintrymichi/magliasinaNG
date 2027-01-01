@@ -37,15 +37,15 @@ const KINDS := {
 ## The tone of what cars drive on, as a factor (linear) on its picture, whose mean is 0.24. The picture is of old, pale asphalt, and
 ## a road of it is nearly white in the sun. Here and not in the packs, so that every pack has it. The light wear goes down with the road.
 const TONES := {
-	"mp_road_asphalt": Vector3(0.335, 0.360, 0.400),                # 0.080, 0.086, 0.096
-	"mp_far_asphalt": Vector3(0.335, 0.360, 0.400),
-	"mp_road_asphalt_fresh": Vector3(0.21, 0.225, 0.25),
+	"mp_road_asphalt": Vector3(0.243, 0.252, 0.268),                # 0.058, 0.060, 0.064
+	"mp_far_asphalt": Vector3(0.243, 0.252, 0.268),
+	"mp_road_asphalt_fresh": Vector3(0.165, 0.172, 0.185),
 	"mp_hard_asphalt": Vector3(0.60, 0.62, 0.65),
 	"mp_path_paved": Vector3(0.60, 0.62, 0.65),
 	"ter_asphalt": Vector3(0.60, 0.62, 0.65),
-	"mp_wear_blotch": Vector3(0.34, 0.41, 0.52),                    # its light spots are brown
-	"mp_wear_age_old": Vector3(0.27, 0.32, 0.41),
-	"mp_wear_variation": Vector3(0.38, 0.42, 0.49),
+	"mp_wear_blotch": Vector3(0.25, 0.29, 0.35),                    # its light spots are brown
+	"mp_wear_age_old": Vector3(0.20, 0.23, 0.28),
+	"mp_wear_variation": Vector3(0.28, 0.30, 0.335),
 	"mp_wear_frayed": Vector3(0.60, 0.60, 0.60),
 }
 
@@ -61,6 +61,10 @@ const AGES := {"mp_wear_gutter": 1,                                 # the band a
 
 ## Windows with somebody at home: they shine when the street lamps are on (build_pack.gd does it for bld_openings_lit).
 const LIT := ["bld_house_lit", "mp_auto_lit"]
+## Signs, price boards and the ceilings of petrol stations that are lit from inside. Green 0 tells the shader to take the picture's colours.
+const SIGNS := ["mp_shop_sign*", "mp_shop_board*", "mp_catene_sign", "mp_osp_sign", "mp_benzinai_atlas", "mp_benzinai_ceiling",
+		"mp_distributori_atlas", "mp_distributori_ceiling", "mp_distributori_panel", "mp_tunnel_signs_lit"]
+const SIGN := Color(1.0, 0.0, 0.0)
 const LAMP := Color(1.0, 0.507, 0.147)                              # linear
 
 
@@ -81,11 +85,17 @@ static func kind_of(material: String) -> int:
 	return -1
 
 
+static func shines(material: String) -> bool:
+	if material.begins_with("mp_fuel_") and material.get_slice("_", material.get_slice_count("_") - 1) in ["fascia", "ceiling", "totem"]:
+		return true
+	return SIGNS.any(func(n: String) -> bool: return material == n or n.ends_with("*") and material.begins_with(n.left(-1)))
+
+
 ## The files of the materials of a zone that are not of its ground.
 static func files(zone_folder: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	for f in ResourceLoader.list_directory(zone_folder + "/materials"):
-		if f == "table.res" or not f.begins_with("ter_") and (kind_of(f.get_basename()) >= 0 or TONES.has(_plain(f.get_basename()))):
+		if f == "table.res" or not f.begins_with("ter_") and (kind_of(f.get_basename()) >= 0 or TONES.has(_plain(f.get_basename())) or shines(_plain(f.get_basename()))):
 			out.append(zone_folder + "/materials/" + f)
 	return out
 
@@ -103,6 +113,9 @@ static func fill(table: ImageTexture) -> void:
 		if plain in LIT:
 			for k in 3:
 				nums[i * 20 + 16 + k] = LAMP[k]
+		if shines(plain):
+			for k in 3:
+				nums[i * 20 + 16 + k] = SIGN[k]
 		if TONES.has(plain):
 			var t: Vector3 = TONES[plain]
 			nums[i * 20] = t.x
@@ -126,6 +139,8 @@ static func renew(mat: ShaderMaterial, material: String) -> void:
 		mat.set_shader_parameter("made", AGES[material])
 	if material in LIT:
 		mat.set_shader_parameter("glow", LAMP.linear_to_srgb())
+	if shines(material):
+		mat.set_shader_parameter("glow", SIGN)
 	if material == "mp_road_asphalt":
 		mat.set_shader_parameter("slope_earth", true)
 	if kind_of(material) >= WALL and kind_of(material) != CELLS:                         # the game's own pictures; the pack's need no room on the card then

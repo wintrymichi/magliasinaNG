@@ -3,6 +3,7 @@ extends SceneTree
 ##   godot --headless --path godot/game --script res://tests/traffic_sim_test.gd -- --at=x,y --hour=17.5 --amount=3 --seconds=120 --out=<json>
 ## --block=1: the player's car stands in a lane near by; the others must get past it.
 ## --face=1: the player's car on a road with a lane each way, half beside the lane, in it, over the middle: which side do the others keep?
+## --lights=1: who passes the traffic lights within 300 m, and with which lamp burning.
 ## x, y: BeamNG's metres (Ponte Tresa -650,-2600; Agno 2300,700; Lugano 5000,2500).
 
 func _option(name: String, or_else: String) -> String:
@@ -27,6 +28,9 @@ func _initialize() -> void:
 	sim.hour = float(_option("hour", "17.5"))
 	sim.amount = int(_option("amount", "3"))
 	var seconds := float(_option("seconds", "90"))
+	if _option("lights", "") != "":
+		quit(_lights(net, sim, seconds))
+		return
 	if _option("face", "") != "":
 		quit(_face(net, sim))
 		return
@@ -202,3 +206,35 @@ func _face(net: TrafficNet, sim: TrafficSim) -> int:
 		bad += 0 if ok else 1
 		print("%s the player %.1f m right of the lane's middle: %d of %d passed, at most %.1f m to the left, %d touched" % ["ok  " if ok else "FAIL", beside, past, by.size(), most, touched])
 	return bad
+
+
+func _lights(net: TrafficNet, sim: TrafficSim, seconds: float) -> int:
+	var near := {}
+	for i in range(0, net.poles.size(), TrafficNet.POLE):
+		var to := Vector2(net.poles[i + 1] - sim.here.x, net.poles[i + 3] - sim.here.z)
+		if to.length() < 300.0:
+			near[int(net.poles[i])] = [0, 0, 0, 0, 0]           # passed on red, yellow, green, red and yellow; the longest queue
+	var was := {}
+	for i in int(seconds / TrafficSim.DT):
+		sim.step()
+		var waits := {}
+		for c in sim.cars:
+			var l: int = was.get(c.id, -1)
+			if l >= 0 and c.link != l and near.has(net.light[l]) and (net.from[c.link] == l if net.road[c.link] < 0 else false):
+				# who got the way in the last moment passes the line up to two seconds late
+				var lamp := int(net.lamp(net.light[l], sim.time))
+				near[net.light[l]][1 if lamp == 0 and net.lamp(net.light[l], sim.time - 2.0) == 1.0 else lamp] += 1
+			if near.has(net.light[c.link]) and c.v < 0.5:
+				waits[net.light[c.link]] = waits.get(net.light[c.link], 0) + 1
+			was[c.id] = c.link
+		for g: int in waits:
+			near[g][4] = maxi(near[g][4], waits[g])
+	var fails := 0
+	for g: int in near:
+		var n: Array = near[g]
+		fails += 1 if n[0] > 1 + n[2] / 50 else 0
+		var at := net.place(net.heads[g], net.length(net.heads[g]), 0, 0)
+		print("light %d at %.0f, %.0f: %d on green, %d on yellow, %d on red, %d on red and yellow, up to %d cars wait" % [g,
+				at.x - 7230.0, -at.z - 4731.0, n[2], n[1], n[0], n[3], n[4]])
+	printerr("FAILED: %d" % fails if fails or near.is_empty() else "all passed")
+	return 1 if fails or near.is_empty() else 0
