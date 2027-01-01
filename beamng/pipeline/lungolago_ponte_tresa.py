@@ -466,9 +466,9 @@ def keys_logo(h, fg=(255, 255, 255), bg=(40, 42, 46)):
     return im
 
 
-def places():
-    """shopfronts.Place of OSM_IDS (their kinds, brands, parody names and colours as the rest of the map)."""
-    src = osm.source(osm.POIS, osm.POIS_PINNED)
+def places(src=None):
+    """shopfronts.Place of OSM_IDS (their kinds, brands, parody names and colours as the rest of the map); src: another extract."""
+    src = src or osm.source(osm.POIS, osm.POIS_PINNED)
     out = {}
     if src is None:
         return out

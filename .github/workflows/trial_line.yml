@@ -71,6 +71,9 @@ jobs:
           python-version: "3.11"
       - name: Dependencies
         run: |
+          # the places made by hand draw their signs with these: without Inter they came out thin and hand_signs knew none of the old ones
+          sudo apt-get update -q > /dev/null && sudo apt-get install -y -q fonts-inter fonts-dejavu-core fonts-dejavu-extra fonts-liberation \
+            fonts-freefont-ttf fonts-stix > /dev/null
           pip install --progress-bar off -r beamng/pipeline/requirements.txt meshoptimizer==0.2.30a0 libigl==2.6.3
           mkdir -p "$MAGLIASO_ROOT/logs" "$MAGLIASO_ROOT/dist" "$MAGLIASO_BEAMNG_USER" "$RUNNER_TEMP/zip"
       - name: The finished zone
