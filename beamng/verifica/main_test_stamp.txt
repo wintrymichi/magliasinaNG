@@ -1,5 +1,0 @@
-2026-12-31 20:45  first trial build of main after PR #226
-2026-12-31 21:10  the folder of the survey was missing (unzip -d makes one level only)
-2026-12-31 23:10  dati/vanilla_shape_materials.json was missing on main
-2027-01-01 07:15  lamps.py makes the group of the lamps; scout run from main-test-2
-2027-01-01 07:16  the real build again from the stages

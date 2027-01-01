@@ -50,8 +50,8 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 
 - The same port left out the lines of `lamps.py` with which a level without `props/street_lights` gets that group: the step computed the lamps
   and wrote none, and `photo_details`, 54 steps later, stopped. After a port compare the lines added on one branch with the file on the other.
-- A long build that stops at the first fault shows one fault a night. `build_in_parts.py scout` goes on after a step that fails and
-  lists them all ("... scout]" in the commit message of the trial build), beside the real build.
+- A long build that stops at the first fault shows one fault a night. Beside the real build run one that writes down a step that fails and goes
+  on with the next: it lists them all in one run (the trial of 2027-01-01, commit 5248b05c: `build_in_parts.py scout`).
 
 ## Getting results in and out
 
