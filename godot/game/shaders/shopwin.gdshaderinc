@@ -63,6 +63,8 @@ void shop_add(vec2 g, vec4 say, vec3 v, vec3 r, vec3 n, vec3 place, float lit, o
 	vec2 edge = step(vec2(0.0), at) * step(at, vec2(1.0));
 	see = mix(see, thing.rgb, thing.a * edge.x * edge.y);
 
+	see = mix(see, see * see * 1.7, 0.4);          // the renders are soft: a lit room behind glass has deeper shades
+
 	// the frame: round the window, a bar between two panes, one over them where the window is high, a rail at the foot
 	float side = size.x * 0.5 - abs(g.x), bar = door ? 0.075 : 0.045;
 	float frame = max(shop_bar(side, bar, px), max(shop_bar(size.y - g.y, bar, px), shop_bar(g.y, door ? 0.16 : 0.07, px)));
@@ -78,10 +80,11 @@ void shop_add(vec2 g, vec4 say, vec3 v, vec3 r, vec3 n, vec3 place, float lit, o
 	float cos_v = clamp(-v.z, 0.0, 1.0), f = 0.10 + 0.90 * pow(1.0 - cos_v, 5.0);
 	vec4 street = shop_street(place, g.y, n, r);
 	float pane = 1.0 - max(frame, grip);
-	float day = 0.46, night = shut ? 0.03 : 1.25;
+	float day = 0.54, night = shut ? 0.03 : 1.25;
+	vec3 tone = mix(vec3(1.0), vec3(1.0, 0.93, 0.82), lit);       // the eye, used to daylight, sees the same lamps warmer at night
 	albedo = mix(metal + 0.45 * grip, see * 0.16 * (1.0 - f) + street.rgb * street.a * f * 0.9, pane);
-	glow_out = see * mix(day, night, lit) * (1.0 - f) * mix(0.55, 1.0, rim) * pane
-			+ street.rgb * street.a * f * pane * mix(0.75, 0.02, lit);           // by day the houses across stand in the light, the pane often not
+	glow_out = see * tone * mix(day, night, lit) * (1.0 - f) * mix(0.55, 1.0, rim) * pane
+			+ street.rgb * street.a * f * pane * mix(0.65, 0.02, lit);           // by day the houses across stand in the light, the pane often not
 	rough = mix(0.42, 0.03, pane);
 	spec = mix(0.5, 0.75 * (1.0 - street.a), pane);
 }
