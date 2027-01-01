@@ -90,7 +90,8 @@ func follow(car: Transform3D, velocity: Vector3, dt: float, look_back: bool, spa
 		if hit:
 			at = target + dir * maxf(target.distance_to(hit.position) - 0.4, 1.2)
 	global_position = at
-	look_at(target + b * Vector3(0, 0.0, -2.0))
+	# from high above the car itself is the middle of the picture
+	look_at(target + b * Vector3(0, 0.0, -2.0 * (1.0 if look_back else clampf(1.0 + look.y, 0.0, 1.0))))
 	fov = 62.0 + clampf(speed * 0.22, 0.0, 14.0)
 
 
