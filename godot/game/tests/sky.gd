@@ -17,7 +17,7 @@ func _ready() -> void:
 	ground.mesh.size = Vector2(4000, 4000)
 	ground.position.y = 298
 	var grey := StandardMaterial3D.new()
-	grey.albedo_color = Color(0.1, 0.1, 0.1).linear_to_srgb()
+	grey.albedo_color = Color(0.085, 0.085, 0.085).linear_to_srgb()
 	ground.mesh.material = grey
 	add_child(ground)
 	var ball := MeshInstance3D.new()
@@ -27,6 +27,14 @@ func _ready() -> void:
 	ball.mesh.material.roughness = 0.0
 	cam.add_child(ball)
 	ball.position = Vector3(1.9, -0.95, -3)
+	# a white wall that hides the low sun: its shaded side and the road (0.085) in its shadow
+	var wall := MeshInstance3D.new()
+	wall.mesh = BoxMesh.new()
+	wall.mesh.size = Vector3(1, 12, 60)
+	wall.mesh.material = StandardMaterial3D.new()
+	wall.mesh.material.albedo_color = Color(0.5, 0.5, 0.5).linear_to_srgb()
+	wall.position = Vector3(-14, 304, -20)
+	add_child(wall)
 	await get_tree().process_frame
 	var n := 0
 	var list := "day"

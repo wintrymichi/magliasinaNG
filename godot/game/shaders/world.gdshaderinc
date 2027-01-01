@@ -7,6 +7,9 @@
 #include "res://shaders/detail.gdshaderinc"
 #include "res://shaders/house.gdshaderinc"
 
+#if defined(MANY) && !defined(TABLE_IN_VERTEX)
+#define LATE                           // the pixels read the table, and only the row goes from the corners to them (--many=early: as before, to measure)
+#endif
 #ifdef MANY
 // Many materials in one surface (tools/build_pack.gd): CUSTOM0 says which, `table` holds a row of numbers for each. Their
 // pictures lie in arrays that all zones share, small (1024) and big (2048) ones; one set of its own a surface may have.
@@ -17,10 +20,14 @@ uniform sampler2DArray normal_small : hint_normal, filter_linear_mipmap_anisotro
 uniform sampler2DArray normal_big : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray orm_small : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray orm_big : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+#ifdef LATE
+varying flat float row_of;
+#else
 varying flat vec4 tint;
 varying flat vec4 numbers;             // roughness, metallic, cutoff, slope_earth (1) or the age of plaster (2 to 4)
 varying flat vec4 pictures;            // albedo, normal, orm: -1 none, a layer, 1000 + a big layer, 2000 the surface's own; kind of surface
 varying flat vec3 glow;
+#endif
 #define roughness_k numbers.x
 #define metallic_k numbers.y
 #define cutoff numbers.z
@@ -29,7 +36,12 @@ varying flat vec3 glow;
 #define surface int(round(pictures.w))
 #define slope_earth (int(round(numbers.w)) == 1)
 #define made (int(round(numbers.w)))
-#define PICTURE(at, small, big, own) (at < 999.5 ? textureGrad(small, vec3(UV, at), ddx, ddy) : at < 1999.5 ? textureGrad(big, vec3(UV, at - 1000.0), ddx, ddy) : textureGrad(own, UV, ddx, ddy))
+// `at` is flat, the same for the four pixels of a quad, so the card's own derivatives are right in the branches too. Real branches and not ?:, or a card may read all three
+#ifdef ONE_ARRAY
+#define PICK(to, at, small, big, own) to = texture(small, vec3(uv, mod(at, 1000.0)));          // wrong pictures, to measure what the choice costs (--many=small)
+#else
+#define PICK(to, at, small, big, own) if (at < 999.5) { to = texture(small, vec3(uv, at)); } else if (at < 1999.5) { to = texture(big, vec3(uv, at - 1000.0)); } else { to = texture(own, uv); }
+#endif
 #else
 uniform vec4 tint : source_color = vec4(1.0);
 #endif
@@ -66,24 +78,42 @@ instance uniform float last = 0.0;
 instance uniform vec4 whole = vec4(0.0);
 instance uniform vec2 whole_span = vec2(0.0);
 
+#ifndef LATE
 varying vec4 vcol;
+#endif
 varying flat vec3 change;              // how far the coarser level has come, how far this one has gone, last
 varying vec2 rel;
 varying vec3 place;
 varying vec2 marks;                    // of a wall: metres over the ground and under its top, -100: not known
 
+// sRGB, as the exporter writes them
+vec4 vertex_colour_of(vec4 c) {
+	return vec4(mix(pow((c.rgb + 0.055) / 1.055, vec3(2.4)), c.rgb / 12.92, lessThan(c.rgb, vec3(0.04045))), c.a);
+}
+
 void vertex() {
+#ifdef LATE
+	row_of = round(CUSTOM0.x * 255.0) + 256.0 * round(CUSTOM0.y * 255.0);
+#else
 #ifdef MANY
-	int row = int(round(CUSTOM0.x * 255.0)) + 256 * int(round(CUSTOM0.y * 255.0));
-	tint = texelFetch(table, ivec2(0, row), 0);
-	numbers = texelFetch(table, ivec2(1, row), 0);
-	pictures = texelFetch(table, ivec2(2, row), 0);
-	vec4 more = texelFetch(table, ivec2(3, row), 0);
-	glow = texelFetch(table, ivec2(4, row), 0).rgb;
-	vec2 uv_scale = more.xy;
-	bool vertex_colour = more.z > 0.5;
+	vec2 uv_scale = vec2(1.0);
+	bool vertex_colour = false;
+#ifndef SCISSOR
+	if (!IN_SHADOW_PASS)                   // a solid thing's shadow asks nothing of its material
+#endif
+	{
+		int row = int(round(CUSTOM0.x * 255.0)) + 256 * int(round(CUSTOM0.y * 255.0));
+		tint = texelFetch(table, ivec2(0, row), 0);
+		numbers = texelFetch(table, ivec2(1, row), 0);
+		pictures = texelFetch(table, ivec2(2, row), 0);
+		vec4 more = texelFetch(table, ivec2(3, row), 0);
+		glow = texelFetch(table, ivec2(4, row), 0).rgb;
+		uv_scale = more.xy;
+		vertex_colour = more.z > 0.5;
+	}
 #endif
 	UV *= uv_scale;
+#endif
 	// repeated things: this one may be too near or too far for this detail level (InstanceChunk.lod)
 	change = vec3(1.0, 0.0, max(last, INSTANCE_CUSTOM.w));
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -109,11 +139,12 @@ void vertex() {
 #ifdef MANY
 	if (CUSTOM0.z > 0.0) marks = CUSTOM0.zw * 255.0 / 8.0 - vec2(4.0, 0.0);
 #endif
+#ifndef LATE
 	vcol = vec4(1.0);
 	if (vertex_colour) {
-		// sRGB, as the exporter writes them
-		vcol = vec4(mix(pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), COLOR.rgb / 12.92, lessThan(COLOR.rgb, vec3(0.04045))), COLOR.a);
+		vcol = vertex_colour_of(COLOR);
 	}
+#endif
 }
 
 void fragment() {
@@ -121,29 +152,42 @@ void fragment() {
 		float g = fade_grain(FRAGCOORD.xy);
 		if (g < change.y || g >= change.x || change.z > 0.0 && (change.z > 1000.0 ? fade_far(fade_patch(place.xz), FRAGCOORD.xy) : g) < tile_fade(rel, change.z)) discard;
 	}
+#ifdef LATE
+	int row = int(round(row_of));
+	vec4 tint = texelFetch(table, ivec2(0, row), 0);
+	vec4 numbers = texelFetch(table, ivec2(1, row), 0);
+	vec4 pictures = texelFetch(table, ivec2(2, row), 0);
+	vec4 more = texelFetch(table, ivec2(3, row), 0);
+	vec3 glow = lamps > 0.0 ? texelFetch(table, ivec2(4, row), 0).rgb : vec3(0.0);
+	vec2 uv = UV * more.xy;
+	vec4 vcol = more.z > 0.5 ? vertex_colour_of(COLOR) : vec4(1.0);
+#else
+	vec2 uv = UV;
+#endif
 	bool house = surface >= WALL && surface != CELLS;
 #ifndef BLEND
 #ifdef SCISSOR
 	bool opening = surface == OPENING;
 #else
-	bool opening = surface == CELLS && fract(UV.y) < 442.0 / 4096.0;
+	bool opening = surface == CELLS && fract(uv.y) < 442.0 / 4096.0;
 #endif
 	vec4 relief = vec4(0.5, 0.5, 0.85, 0.25);
 	vec3 tt = TANGENT, bb = BINORMAL;
 #endif
 #ifdef MANY
-	vec2 ddx = dFdx(UV), ddy = dFdy(UV);
 	vec4 c = tint * vcol;
-	if (pictures.x > -0.5) c *= PICTURE(pictures.x, albedo_small, albedo_big, albedo_tex);
+	vec4 p = vec4(1.0);
+	if (pictures.x > -0.5) { PICK(p, pictures.x, albedo_small, albedo_big, albedo_tex) }
+	c *= p;
 #else
-	vec4 c = texture(albedo_tex, UV) * tint * vcol;
+	vec4 c = texture(albedo_tex, uv) * tint * vcol;
 #endif
 #ifndef BLEND
 	if (opening) {
 #ifndef SCISSOR
 		// these meshes may come without tangents
 		vec3 px = dFdx(VERTEX), py = dFdy(VERTEX);
-		vec2 ux = dFdx(UV), uy = dFdy(UV);
+		vec2 ux = dFdx(uv), uy = dFdy(uv);
 		float turn = ux.x * uy.y - ux.y * uy.x < 0.0 ? -1.0 : 1.0;
 		tt = (px * uy.y - py * ux.y) * turn;
 		bb = (px * uy.x - py * ux.x) * turn;
@@ -153,13 +197,13 @@ void fragment() {
 		vec3 eye = normalize(VERTEX);
 		vec3 look = vec3(dot(eye, tt), dot(eye, bb), dot(eye, NORMAL));
 #ifdef SCISSOR
-		vec2 dx = dFdx(UV), dy = dFdy(UV);
-		vec2 at = opening_uv(openings_relief, ATLAS_M, 0.27, UV, look, length(VERTEX), dx, dy);          // from a little behind the wall
-		c *= vec4(textureGrad(openings_colour, at, dx, dy).rgb, texture(openings_colour, UV).a);
+		vec2 dx = dFdx(uv), dy = dFdy(uv);
+		vec2 at = opening_uv(openings_relief, ATLAS_M, 0.27, uv, look, length(VERTEX), dx, dy);          // from a little behind the wall
+		c *= vec4(textureGrad(openings_colour, at, dx, dy).rgb, texture(openings_colour, uv).a);
 		relief = textureGrad(openings_relief, at, dx, dy);
 #else
-		vec2 fit = vec2(1.0, 1.0 / CELLS_V), dx = dFdx(UV) * fit, dy = dFdy(UV) * fit;
-		vec2 at = opening_uv(cells_relief, CELLS_M, 0.40, fract(UV) * fit, look, length(VERTEX), dx, dy);          // from the casement
+		vec2 fit = vec2(1.0, 1.0 / CELLS_V), dx = dFdx(uv) * fit, dy = dFdy(uv) * fit;
+		vec2 at = opening_uv(cells_relief, CELLS_M, 0.40, fract(uv) * fit, look, length(VERTEX), dx, dy);          // from the casement
 		c = tint * vcol * vec4(textureGrad(cells_colour, at, dx, dy).rgb, 1.0);
 		relief = textureGrad(cells_relief, at, dx, dy);
 #endif
@@ -171,18 +215,20 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = cutoff;
 	ALPHA_ANTIALIASING_EDGE = 0.3;
 #ifdef MANY
-	ALPHA_TEXTURE_COORDINATE = UV * (opening ? vec2(4096.0, 2048.0) : pictures.x < 999.5 ? vec2(1024.0) : pictures.x < 1999.5 ? vec2(2048.0) : vec2(textureSize(albedo_tex, 0)));
+	ALPHA_TEXTURE_COORDINATE = uv * (opening ? vec2(4096.0, 2048.0) : pictures.x < 999.5 ? vec2(1024.0) : pictures.x < 1999.5 ? vec2(2048.0) : vec2(textureSize(albedo_tex, 0)));
 #else
-	ALPHA_TEXTURE_COORDINATE = UV * (opening ? vec2(4096.0, 2048.0) : vec2(textureSize(albedo_tex, 0)));
+	ALPHA_TEXTURE_COORDINATE = uv * (opening ? vec2(4096.0, 2048.0) : vec2(textureSize(albedo_tex, 0)));
 #endif
 #endif
 #ifdef BLEND
 	ALPHA = c.a;
 #endif
 #ifdef MANY
-	vec3 orm = has_orm ? PICTURE(pictures.z, orm_small, orm_big, orm_tex).rgb : vec3(1.0);
+	p = vec4(1.0);
+	if (has_orm) { PICK(p, pictures.z, orm_small, orm_big, orm_tex) }
+	vec3 orm = p.rgb;
 #else
-	vec3 orm = has_orm ? texture(orm_tex, UV).rgb : vec3(1.0);
+	vec3 orm = has_orm ? texture(orm_tex, uv).rgb : vec3(1.0);
 #endif
 #ifndef BLEND
 	if (opening) orm = vec3(1.0, relief.b, 0.0);
@@ -218,7 +264,7 @@ void fragment() {
 			colour *= surface == BRICK ? 0.62 : 0.84;              // the mean of the pictures of the packs, linear
 			block_add(surface == BRICK, made, place, vcol.rgb, marks.x, marks.y, length(VERTEX), n, colour, rough);
 		} else {
-			house_add(surface, UV, vcol.rgb, place, (INV_VIEW_MATRIX * vec4(TANGENT, 0.0)).xyz, (INV_VIEW_MATRIX * vec4(BINORMAL, 0.0)).xyz,
+			house_add(surface, uv, vcol.rgb, place, (INV_VIEW_MATRIX * vec4(TANGENT, 0.0)).xyz, (INV_VIEW_MATRIX * vec4(BINORMAL, 0.0)).xyz,
 					length(VERTEX), n, colour, rough);
 		}
 		ALBEDO = colour;
@@ -234,7 +280,7 @@ void fragment() {
 #ifdef BLEND
 		if (surface == EDGE) {
 			float a;
-			edge_add(place, UV.x, length(VERTEX), n, colour, rough, a);
+			edge_add(place, uv.x, length(VERTEX), n, colour, rough, a);
 			ALPHA = a;
 		}
 #else
@@ -262,9 +308,10 @@ void fragment() {
 #endif
 		// what NORMAL_MAP does, written out: the wet road needs the normal
 #ifdef MANY
-		vec2 t = PICTURE(pictures.y, normal_small, normal_big, normal_tex).rg * 2.0 - 1.0;
+		PICK(p, pictures.y, normal_small, normal_big, normal_tex)
+		vec2 t = p.rg * 2.0 - 1.0;
 #else
-		vec2 t = texture(normal_tex, UV).rg * 2.0 - 1.0;
+		vec2 t = texture(normal_tex, uv).rg * 2.0 - 1.0;
 #endif
 		NORMAL = normalize(TANGENT * t.x + BINORMAL * t.y + NORMAL * sqrt(max(0.0, 1.0 - dot(t, t))));
 	}
