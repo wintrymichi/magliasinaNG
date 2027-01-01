@@ -392,6 +392,8 @@ func _process(_dt: float) -> void:
 	_meshes_left -= levels.step(self, _meshes_left)
 	casters.step(self)
 	_add_ready(minf(budget_ms, ADD_BUDGET_MS) if gentle else budget_ms)
+	# one at a time while nearer things are on their way
+	FarWood.more(3 if _running == 0 else 0 if budget_ms > ADD_BUDGET_MS else 1)
 	took = [t1 - t0, t2 - t1, t3 - t2, Time.get_ticks_usec() - t3]
 
 
@@ -416,6 +418,8 @@ func _files(j: Dictionary) -> PackedStringArray:
 			return out
 		"far":
 			if FarWood.singles and j.far == "trees" and j.level == 0:       # FarWood reads them itself, the card never gets them
+				return []
+			if j.zone == "":                     # leads to finer cells only (FarView._lone)
 				return []
 			return [index.path(j.zone, "mesh/far.%s.%d.%d_%d_0.res" % [j.far, j.level, j.cell.x, j.cell.y])]
 	return []
@@ -455,6 +459,7 @@ func _exit_tree() -> void:
 	_jobs.clear()
 	_running = 0
 	levels.finish()
+	FarWood.finish()
 
 
 func _stands() -> bool:
@@ -547,6 +552,7 @@ func _add_ready(limit_ms: float) -> void:
 				if loaded.has(key) and not _want_now.has(key):
 					_drop(key)
 			add_child(n)
+			FarWood.later(n)
 		else:
 			if j.kind == "terrain":
 				_terrain_level(n)
@@ -733,9 +739,12 @@ func _work(j: Dictionary) -> void:
 		"far":
 			if FarWood.singles and j.far == "trees" and j.level == 0:
 				var place := "mesh/far.%%s.0.%d_%d_0.res" % [j.cell.x, j.cell.y]
-				node = FarWood.tile(index.path(j.zone, place % "trees"), index.path(j.zone, place % "ground"))
+				node = FarWood.tile(index.path(j.zone, place % "trees"), index.path(j.zone, place % "ground"),
+						index.path(j.zone, "tiles/%d_%d_r%d.scn" % [j.cell.x, j.cell.y, TREES_R]), j.cell)
 				if node == null:
 					node = MeshInstance3D.new()      # a few bushes: nothing to draw
+			elif j.zone == "":
+				node = MeshInstance3D.new()
 			elif j.res[0]:
 				node = MeshInstance3D.new()
 				node.mesh = j.res[0]
