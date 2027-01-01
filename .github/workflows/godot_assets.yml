@@ -38,5 +38,5 @@ jobs:
             echo "::error::$tag exists and is not one draft"; exit 1
           fi
           # the lists of this round beside those of the first one
-          for f in catalogue downloads; do if [ -f out/$f.json ]; then mv out/$f.json out/${f}_shops.json; fi; done
+          for f in catalogue downloads; do if [ -f out/$f.json ]; then mv out/$f.json out/${f}_shops_2.json; fi; done
           gh release upload "$tag" out/* --clobber
