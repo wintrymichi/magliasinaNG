@@ -958,3 +958,7 @@ exactly that before a push, not `shared/tests` alone.
 All 87 zones with the new houses, pavements, squares, invented brands and the rooms behind the shop windows: 48.6 GB of packs, 2 h 20 min with ten jobs side
 by side (1 h 30 min before; `shopwins.py` reads the signs of every zone). 69.1 million things, 6354 tiles compared across the joints, 0 problems, no picture
 withheld. `ti_1_0` alone takes 40 minutes.
+- After the cloud machine has been restarted the first read of a file comes at 45 MB/s, the second at 1.6 GB/s (1.1.2027). The first exported start with a set
+  of packs then takes over a minute, which looked like a hang (three starts at once, not one in 45 s; 87 good ones after it). Read the packs once
+  (`cat *.pck > /dev/null`) before timing a start.
+- Ticino-Drive gets a copy of the game project with `shared/ticino_drive.py`; change things here, never there.
