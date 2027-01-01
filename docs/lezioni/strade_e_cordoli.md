@@ -450,3 +450,5 @@ michi's two pictures of Viale Cattaneo in Lugano (level 6797, 1678; how it is, h
   ones. Leave out the files `layer_*` and what the old pack has, and call it `textures_1.pck`.
 - Still there: the squares' paving (`mp_piazza_lastre`) keeps the ragged edge it was drawn with, and wide yards (car parks, the paths of a park) stay
   asphalt: a piece of such a path is left between the slabs and the square at level 6797, 1664.
+- `build_pack.gd` keeps what it has converted before and writes only the rest: a new empty output folder beside the old project gave a pack without 56,886
+  files (materials, textures). The game then says "Cannot open file ... .res". Clean the project's `zones/<zone>` too, or use the pack of the workflow.
