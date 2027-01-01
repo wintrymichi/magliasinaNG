@@ -7,7 +7,8 @@ be so that its heads stay over their lanes.
 
     python godot/export/light_feet.py <roads.json> <signals.json> <osm_ticino.json.gz> <zone folder> [<zone folder> ...]
 
-<zone folder>: what a zone's zip unpacks to (levels/<zone>/...); main/, theTerrain.* and art/shapes/roads are enough. Poles of other
+<zone folder>: what a zone's zip unpacks to (levels/<zone>/...), of the same draft the packs are made from; main/, theTerrain.* and the .cdae of
+art/shapes/ are enough. Poles of other
 zones keep what the file has. It prints how many feet were wrong before and after.
 """
 import collections
@@ -21,6 +22,10 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "light_feet.json")
 REACH = 30.0                 # m round an approach whose surfaces are read
+GROUPS = ("roads/", "walls", "tunnels", "railway", "buildings", "props/")      # the hand-made places (props/) bring pavements and lanes of their own
+SMALL = ("roads/markings", "props/traffic_lights", "props/street_l", "props/signs", "props/osm", "props/delineators", "props/direction_signs",
+         "props/entrance_signs", "props/country_poles", "props/radars", "props/motorway", "buildings/details")
+UP, HILL = 0.4, 0.03         # m, and for each m from the approach: nothing higher over the road is a place for a pole (walls, steps)
 STEP_TER = 0.5               # m of the terrain's samples there
 BASE = (0.15, 0.30, 0.30, 0.15)   # m round the foot, by the kind of pole, that must be off the lanes, and level
 LEVEL = 0.25                 # m
@@ -34,7 +39,7 @@ RING = np.arange(8) * np.pi / 4
 class Near:
     """The surfaces round the lights of one zone."""
 
-    def __init__(self, T, mats, axes, ter):
+    def __init__(self, T, mats, axes, ter, roofs):
         from markings_net import CARRIAGE_MATS
         from road_mesh import TriSurface
         n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
@@ -42,19 +47,25 @@ class Near:
         lane = np.isin(mats, CARRIAGE_MATS)
         self.axes, self.ter = axes, ter
         self.lane, self.rest = TriSurface(T[up & lane]), TriSurface(T[up & ~lane])
+        self.roofs = TriSurface(T[up & roofs])
 
     @classmethod
     def of(cls, folder, zone, axes):
+        return cls(*cls.read(folder, zone, axes))
+
+    @staticmethod
+    def read(folder, zone, axes):
         import bng
         from level_shapes import LevelShapes, Terrain
+        from markings_net import CARRIAGE_MATS
         from scipy.spatial import cKDTree
         zi = bng.LevelFiles(folder)
         L = LevelShapes(zi, f"levels/{zone}")
         C = np.array([a[:2] for a in axes])
         tree = cKDTree(C)
-        tris, mats = [np.zeros((0, 3, 3))], []
+        tris, mats, roofs = [np.zeros((0, 3, 3))], [], []
         for s in L.shapes:
-            if not s.group.startswith("roads/") or s.group.startswith("roads/markings"):
+            if not s.group.startswith(GROUPS) or s.group.startswith(SMALL):
                 continue
             b = L.bounds(s)
             if b is None or np.hypot(*(np.clip(C, b[0][:2], b[1][:2]) - C).T).min() > REACH:
@@ -64,9 +75,12 @@ class Near:
                 ok = tree.query((lo + hi) / 2)[0] < REACH + np.hypot(*(hi - lo).T) / 2
                 tris.append(T[ok])
                 mats += [m] * int(ok.sum())
+                roofs += [s.group.startswith(("buildings", "props/"))] * int(ok.sum())
+        if not np.isin(mats, CARRIAGE_MATS).any():
+            raise SystemExit(f"{zone}: no lane near its lights, are the shapes unpacked?")
         t = Terrain(zi, L.lv)
         X, Y = np.meshgrid(*[np.arange(-20, 20.01, STEP_TER)] * 2)
-        return cls(np.concatenate(tris), np.array(mats), axes, [t.at((a[0] + X).ravel(), (a[1] + Y).ravel()).reshape(X.shape) for a in axes])
+        return np.concatenate(tris), np.array(mats), axes, [t.at((a[0] + X).ravel(), (a[1] + Y).ravel()).reshape(X.shape) for a in axes], np.array(roofs, bool)
 
     def at(self, k, x, y, z):
         """(height, 0 ground, 1 pavement, island or yard, 2 lane) of the highest surface within 2 m of the height z, near approach k."""
@@ -83,7 +97,9 @@ class Near:
     def foot(self, k, x, y, z, kind):
         """(height, on a lane, whether a pole may stand there) of one place."""
         h, c = self.at(k, np.r_[x, x + BASE[kind] * np.cos(RING)], np.r_[y, y + BASE[kind] * np.sin(RING)], z)
-        return float(h[0]), c[0] == 2, not (c == 2).any() and np.abs(h - h[0]).max() < LEVEL
+        roof = self.roofs.height(np.array([x]), np.array([y]), "near", np.array([h[0] + 12.0]))[0]
+        free = not (np.isfinite(roof) and 2.0 < roof - h[0] < 30.0) and h[0] - z < UP + HILL * np.hypot(x - self.axes[k][0], y - self.axes[k][1])
+        return float(h[0]), c[0] == 2, not (c == 2).any() and np.abs(h - h[0]).max() < LEVEL and free
 
 
 def find(near, k, post, pole, kind, wide=False):
@@ -103,7 +119,7 @@ def find(near, k, post, pole, kind, wide=False):
     G = np.array(sorted(G))
     X = c[:2] + G[:, 2:] * d + G[:, 1:2] * right
     h, cl = near.at(k, X[:, 0], X[:, 1], c[2])
-    for i in np.flatnonzero((cl != 2) & (np.abs(h - c[2]) < 1.2)):
+    for i in np.flatnonzero((cl != 2) & (h - c[2] < UP + HILL * np.hypot(*(X - c[:2]).T)) & (h - c[2] > -1.2)):
         z, _, good = near.foot(k, *X[i], c[2], kind)
         if good:
             return float(X[i, 0]), float(X[i, 1]), z, float(G[i, 1] - side0) if kind in (1, 2) else 0.0, kind

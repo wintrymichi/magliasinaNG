@@ -397,6 +397,11 @@
   side its half width plus 0.9 m, and the real asphalt is wider. Of 503 poles 354 were more than 5 cm off and 220 on a lane. Anything that stands beside a road
   takes height and place from the finished surfaces (`light_feet.py`: lanes, pavements, islands, terrain), never from the AI roads. Where no place is near
   enough for a longer arm (5 m at most), the mast becomes a pole at the roadside; the small head of the middle is left out without an island.
+- The first count of those feet said 1 of 412 approaches wrong; the PC found another, and measured again build 33 had 17. Two causes: only `roads/` was read, while
+  places made by hand (`props/rampe_lugano`) bring their own pavement and walls and tunnels stand elsewhere, and four zones were measured from an older draft than
+  the packs are made from (ti_1_0: ticino-zones-v41; ti_0_0, ti_0_m1, ti_m1_0: v40). Now all surfaces are read, 0 of 412. Measure on the draft the packs come from.
+- A zone unpacked with only its `.dae` has no shapes at all (they are `.cdae`), and every foot then looked wrong or right against the bare terrain. `light_feet.py`
+  stops when a zone has no lane near its lights.
 - What hangs on a longer arm is marked in the mesh with UV2.x = -9. Below 0 is not enough: the number plates use -2 to -1.
 - After a merge that brings a new `class_name` the game must be imported once (`godot --headless --path game --import`): without it `FarLights` was unknown, the
   picture run printed script errors for ten minutes and 15 MB. `traffic_test.tscn --hit=1` needs `--fixed-fps 60`: without it the soft hit failed once.
