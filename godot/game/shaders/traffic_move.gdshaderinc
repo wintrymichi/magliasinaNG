@@ -3,7 +3,8 @@
 //
 // INSTANCE_CUSTOM: the move of the last step in the scene (xyz) and how far it turned (w).  COLOR: number of the paint, lamps (1 brake,
 // 2 left, 4 right) and 8 times the number of its plate, how far the wheels had turned at the end of the step (rad), and in the step.
-// UV.x: the part (godot/cars/traffic/make_traffic.py), UV2: height and z of a wheel's hub, or the place on a plate.
+// UV.x: the part (godot/cars/traffic/make_traffic.py), UV2: height and z of a wheel's hub, or the place on a plate;
+// -9: a traffic light, what hangs on the arm of a mast, which is COLOR.z longer.
 
 global uniform float traffic_t;
 
@@ -29,6 +30,9 @@ void vertex() {
 		// rolls towards -z
 		VERTEX.yz = UV2 + vec2(q.x * c + q.y * s, -q.x * s + q.y * c);
 		NORMAL.yz = vec2(NORMAL.y * c + NORMAL.z * s, -NORMAL.y * s + NORMAL.z * c);
+	}
+	if (UV2.x < -5.0) {
+		VERTEX.x -= COLOR.z;                            // the far end of a mast's arm and its heads
 	}
 	float t = -INSTANCE_CUSTOM.w * back;
 	float c = cos(t);

@@ -210,7 +210,7 @@ func _face(net: TrafficNet, sim: TrafficSim) -> int:
 
 func _lights(net: TrafficNet, sim: TrafficSim, seconds: float) -> int:
 	var near := {}
-	for i in range(0, net.poles.size(), 7):
+	for i in range(0, net.poles.size(), TrafficNet.POLE):
 		var to := Vector2(net.poles[i + 1] - sim.here.x, net.poles[i + 3] - sim.here.z)
 		if to.length() < 300.0:
 			near[int(net.poles[i])] = [0, 0, 0, 0, 0]           # passed on red, yellow, green, red and yellow; the longest queue

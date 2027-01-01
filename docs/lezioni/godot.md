@@ -342,9 +342,9 @@
 - Lamps at 5 times white turn white at night: 1.3 when the street lamps are on.
 - `--packages` is a folder. A list of files is no error: the game waits for ever with 0 tiles (9 minutes lost).
 - Pictures with a camera of their own: hide CarShade too, it is not a child of the car.
-- Open: at Cappella Agnuzzo a thin dark sheet with soft edges hangs about 5 m over the junction (near BeamNG 3548, 702), by day and night.
-  It is not in the meshes of the lights (drawn alone they are clean), nor one of the shades under the traffic's cars. Hiding nodes one by
-  one did not find it: the moving picture changes more from frame to frame than the sheet is large; freeze traffic and sky first.
+- A thin dark sheet with soft edges hung over the junction in the pictures of Cappella Agnuzzo, by day and night: it was the test, not the map. DrawAhead holds
+  small things before the camera for the first 20 drawn pictures and `--eye` saved after 4 (found by the game thread). `--eye` now waits 30 before the first picture;
+  the same place is clean, also with the camera turned by 12 degrees. Something in the middle of the picture that no mesh explains: turn the camera first.
 - Data: the level's own `ai/roads.json` is enough. `gatedRoad` must be ignored (the zones gate everything near their borders, so Ponte
   Tresa was cut out). Lanes round traffic islands are 2.7 m wide: a minimum of 3 m cut Magliaso from Agno.
 - The first file was 37.5 MB; whole centimetres, bytes, fewer points and no tiny dead ends made it 10.4 MB.
@@ -393,6 +393,13 @@
 - Vehicles from Blender: triangles in a .glb run the other way round than in Godot's arrays (`make_traffic.py` turns them). The number of the plate goes
   in the same number as the lamps (times 8), a float holds 24 bits. The glass is a second surface with its own shader, both with
   `traffic_move.gdshaderinc`, or the glass stays behind when the car moves.
+- Masts of traffic lights hung in the air or stood on the lane (build 31, Cappella Agnuzzo: up to 0.46 m). The height was that of the AI lane's middle, the
+  side its half width plus 0.9 m, and the real asphalt is wider. Of 503 poles 354 were more than 5 cm off and 220 on a lane. Anything that stands beside a road
+  takes height and place from the finished surfaces (`light_feet.py`: lanes, pavements, islands, terrain), never from the AI roads. Where no place is near
+  enough for a longer arm (5 m at most), the mast becomes a pole at the roadside; the small head of the middle is left out without an island.
+- What hangs on a longer arm is marked in the mesh with UV2.x = -9. Below 0 is not enough: the number plates use -2 to -1.
+- After a merge that brings a new `class_name` the game must be imported once (`godot --headless --path game --import`): without it `FarLights` was unknown, the
+  picture run printed script errors for ten minutes and 15 MB. `traffic_test.tscn --hit=1` needs `--fixed-fps 60`: without it the soft hit failed once.
 
 ## The game stops for ever while loading (31.12.2026)
 - `jump_test` froze in 5 of 5 runs after the new trees, and on the PC 6 of 9 starts did, with three copies at once. The tests of the

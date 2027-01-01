@@ -73,7 +73,7 @@ func _process(dt: float) -> void:
 		_search = SEARCH
 		_near.clear()
 		var here := traffic.to_map(traffic.game.car.global_position)
-		for i in range(0, net.poles.size(), 7):
+		for i in range(0, net.poles.size(), TrafficNet.POLE):
 			if Vector2(net.poles[i + 1] - here.x, net.poles[i + 3] - here.z).length_squared() < Traffic.SIGNALS_M * Traffic.SIGNALS_M:
 				_near.append(i)
 	var eye := traffic.game.camera.global_position
@@ -85,6 +85,8 @@ func _process(dt: float) -> void:
 		var foot := Vector3(net.poles[i + 1], net.poles[i + 2], net.poles[i + 3]) - o
 		for h: Array in HEADS[int(net.poles[i + 6])]:
 			var middle := foot + turn * (h[0] as Vector3)
+			if (h[0] as Vector3).x < 0.0:
+				middle -= turn.x * net.poles[i + 7]           # a longer arm (TrafficModels: UV2.x -9)
 			var seen := maxf((eye - middle).normalized().dot(-d), 0.0)
 			for lamp: int in ([0, 1] if state == 3 else [state]):
 				var at := middle + Vector3.UP * (1 - lamp) * 2.9 * (h[1] as float)

@@ -136,7 +136,7 @@ func _run() -> void:
 	if not n.load_file():
 		push_error("traffic: no road network")
 		return
-	for i in range(0, n.poles.size(), 7):
+	for i in range(0, n.poles.size(), TrafficNet.POLE):
 		_poles[int(n.poles[i + 6])].append(i)
 	sim = TrafficSim.new(n)
 	while true:
@@ -264,6 +264,7 @@ func _signals(kind: int) -> Array:
 		b[i + 10] = -d.z
 		b[i + 11] = p.z
 		b[i + 13] = sim.net.lamp(int(at[g]), sim.time)
+		b[i + 14] = at[g + 7]
 		i += FLOATS
 	return [b, all.size()]
 

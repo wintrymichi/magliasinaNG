@@ -144,7 +144,7 @@ static func _make_signals() -> void:
 static func _corner(st: SurfaceTool, at: Vector3, n: Vector3, part: int) -> void:
 	st.set_normal(n)
 	st.set_uv(Vector2(part, 0))
-	st.set_uv2(Vector2.ZERO)
+	st.set_uv2(Vector2(-9, 0) if at.x < -1.5 else Vector2.ZERO)      # moves with the length of the arm (traffic_move.gdshaderinc)
 	st.add_vertex(at)
 
 
