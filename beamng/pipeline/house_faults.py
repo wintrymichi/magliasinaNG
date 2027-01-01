@@ -62,10 +62,8 @@ def shape_work(job):
     f, pos, houses = job
     d = cdae.read(f)
     names = [hl.plain(m["name"]) for m in d["materials"]] + [""]
-    solid, skin = (np.array([n in k for n in names]) for k in (close_walls.SOLID, close_walls.WALLS))
+    solid, skin = (np.array([n.startswith(k) for n in names]) for k in (close_walls.SOLID, close_walls.WALLS))         # as close_walls.close
     is_wall = np.array([n in hl.WALLS or n.startswith(("bld_plaster_", "bld_stone_")) for n in names])
-    skin |= is_wall                                                 # house_looks has given them names of their own
-    solid |= is_wall
     stone = np.array([n.startswith("bld_stone") for n in names])
     glass = np.array([n.startswith("bld_openings") for n in names])
     holy = np.array([n.startswith("bld_landmark") for n in names])

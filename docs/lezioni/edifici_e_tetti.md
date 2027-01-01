@@ -387,6 +387,13 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
 - Thin dark outlines on the walls beside some windows were the narrow sides of case_auto's open shutters: the step took away the fronts
   (found by their cell of the atlas) but the rims lie on another cell. `house_face.rims` takes what lies inside the old leaf's box. A ray
   through the pixel of the picture against the level's triangles names such a leftover in seconds.
+- A counter has its own list of names: `house_faults` counted 8,312 open slits in Lugano where 793 are, because it compared the names of
+  the walls one by one and did not know bld_panel_* and bld_brick_* (close_walls goes by the start of the name). A new material name: grep
+  for every list of wall names, the counters too.
+- `blind_fronts` counts the area of the openings. A painted window counts with its shutters and frame, a real one with its pane only, so
+  the number grew (226 to 303 in Lugano) with the same windows on the walls: about half of the 303 have some. Of the large ones looked at, most
+  are greenhouses and garden terraces; one big house under trees (level 5568, 794) is really blank, its walls stand under the eaves of
+  other roofs where the rule puts no window.
 - Do not compare the draws of two packs before checking that they hold the same tiles: an old trial pack (276 tiles against 393) looked a
   third cheaper.
 - The underside of a window sill is NOT a hidden face: from the street one looks at it from below. It was dropped as hidden and every sill
