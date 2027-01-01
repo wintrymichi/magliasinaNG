@@ -69,13 +69,22 @@ TEX_MEAN = {
     "bld_stone_dry": (124.0, 121.0, 114.0), "bld_roof_coppi_f": (156.5, 146.6, 138.6), "bld_roof_tegole_f": (187.0, 175.7, 167.1),
     "bld_roof_piode_f": (179.7, 172.4, 161.3),
 }
+# the looks of slabs and bricks (citta.LOOKS): the picture is the look's colour over the grey of the vertices
+TEX_MEAN.update({
+    "bld_panel_gneiss": (176.0, 183.0, 187.0), "bld_panel_travertine": (255.0, 255.0, 220.0), "bld_panel_concrete": (255.0, 255.0, 255.0),
+    "bld_panel_pale": (255.0, 255.0, 255.0), "bld_panel_dark": (109.0, 114.0, 116.0), "bld_brick_dark": (254.0, 166.0, 151.0),
+    "bld_brick_red": (255.0, 197.0, 143.0), "bld_brick_yellow": (255.0, 255.0, 206.0), "bld_brick_white": (255.0, 255.0, 255.0),
+    "bld_brick_orange": (204.0, 198.0, 192.0)})
 TEX_FILE = {"bld_roof_coppi": "t_roof_coppi_b", "bld_roof_tegole": "t_roof_tegole_b",
             "bld_roof_piode": "t_roof_piode_b", "bld_roof_flat": "t_roof_flat_b", "bld_roof_metal": "t_roof_metal_b",
             "bld_plaster": "t_bld_plaster_b", "bld_stone": "t_bld_stone_b", "bld_ashlar": "t_bld_ashlar_b",
             "bld_landmark": "t_bld_landmark_b", "bld_landmark_lit": "t_bld_landmark_b"}
 ROOF = re.compile(r"^bld_roof_")
-WALL = re.compile(r"^bld_(plaster|plaster_fine|plaster_trowel|plaster_old|stone|stone_dry|ashlar|landmark|landmark_lit|brick|panel)$")
+WALL = re.compile(r"^bld_(plaster|plaster_fine|plaster_trowel|plaster_old|stone|stone_dry|ashlar|landmark|landmark_lit|brick(_[a-z]+)?|panel(_[a-z]+)?)$")
 WALL_DEFAULT = (0.82, 0.80, 0.76)
+# the walls have no windows, shadows or plinths: the mean light of a front instead, darker at the foot (house_looks.py does the same to
+# the far level of a zone's own houses). Full plaster made a hillside of pale cubes (Monte Bre from Lugano, michi, 2026-12-31).
+WALL_TOP, WALL_FOOT = 0.88, 0.62
 # a far tile's shape: kept under the engine's 16-bit vertex indices
 VERTS_MAX = 65000
 L2_TILES = 4                     # coarse blocks of 4 x 4 tiles (1,536 m), the far trees' blocks (objects.lua far sets)
@@ -423,7 +432,7 @@ def tile_mesh(g, x0, y0):
     nq = len(quads)
     Pw = quads.reshape(-1, 3)
     Nw = np.repeat(qn, 4, axis=0)
-    Cw = np.repeat(qc, 4, axis=0)
+    Cw = np.repeat(qc, 4, axis=0) * np.tile([WALL_TOP, WALL_TOP, WALL_FOOT, WALL_FOOT], nq)[:, None]
     b = len(Pr) + 4 * np.arange(nq)
     # (top a, top b, foot b, foot a) with the outside to the right of a -> b: counter-clockwise from outside is
     # top a, foot a, foot b and top a, foot b, top b
@@ -471,7 +480,7 @@ def box_mesh(c, u, a, b, top, foot, rc, wc):
     d /= np.linalg.norm(d, axis=2, keepdims=True)
     N[:, 4:8, :2] = d
     N[:, 8:12, :2] = d
-    C = np.concatenate([np.repeat(rc[:, None], 4, 1), np.repeat(wc[:, None], 8, 1)], 1)
+    C = np.concatenate([np.repeat(rc[:, None], 4, 1), np.repeat(wc[:, None], 8, 1) * np.repeat([WALL_TOP, WALL_FOOT], 4)[None, :, None]], 1)
     base = 12 * np.arange(n)[:, None]
     tt = [[0, 1, 2], [0, 2, 3]]
     for k in range(4):                                 # wall k: top k, foot k, foot k+1 / top k, foot k+1, top k+1

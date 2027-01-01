@@ -5,6 +5,7 @@ For the next round of the Ticino zones (one set for BeamNG and Godot). The code 
 | Step | What | Where it runs |
 |---|---|---|
 | `house_looks` | generated houses: photo surfaces, calmer colours, rafters, windows | `swap_buildings.py`, after `dirt_roads` (every step that makes, cuts or looks at houses), before `shared_edits` and `textures_dds`; once on a level, a second run stops the swap |
+| `calm_lines` | tops of walls, fins in pavements, edges of yards, ground at fronts and at free edges (docs/lezioni/muri.md, terreno.md, strade_e_cordoli.md) | `swap_buildings.py`, after `house_looks`, before `low_tubes`; before the measure of the ground, so a zone that gets its old ground back keeps this one |
 | `low_tubes` | railway tubes whose mound buried a street or a square: the tube is pressed under the old ground, the mound goes | `swap_buildings.py`, after `house_looks`, before `clean_ground`; again without harm |
 | `clean_ground` | the ground out of roads, tracks, roofs and hand-made floors, no teeth of ground before walls, no lone spikes; only lowered, plants with it | `swap_buildings.py`, after `low_tubes` (every step that moves a road, the ground or a house), before `shared_edits` (michi's edits lie on the final ground); again without harm |
 
@@ -14,7 +15,7 @@ For the next round of the Ticino zones (one set for BeamNG and Godot). The code 
   summary). The measures and the twelve worst places of each kind are in `swap_ground.json` beside the `--report` file, the line `swap: ground before ...
   after ...` and the worst three in the log. Everything else of the swap stays.
 - Time of the two on four workers: 2 to 8 minutes a zone, steep ones longest.
-- Lines: every `ti_` line of `beamng/swap/all_lines.txt` ends with `,house_looks,low_tubes,clean_ground`; the Malcantone line has none (michi keeps its look). `beamng/swap/list.txt` is
+- Lines: every `ti_` line of `beamng/swap/all_lines.txt` holds `,house_looks,calm_lines,low_tubes,clean_ground`; the Malcantone line has none (michi keeps its look). `beamng/swap/list.txt` is
   not changed: copy the whole lines when the round starts. A zone built whole after the merge has the three steps already and
   needs a line without them (`house_looks` stops the swap there).
 - `finish_guard.STEPS`, `zone_steps.ZONE_ONLY` and `build_level.FINISH` know the three steps, so a full build runs them too (without the measure).

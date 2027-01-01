@@ -1,0 +1,149 @@
+// Fine relief, roughness and shade of roads, walls and ground, and what the weather does over many metres. Two pictures for the
+// whole game, drawn by godot/texgen; laid by the place on the map, not by the uv, so nothing in the zone packs has to know.
+// The scene's origin moves by whole tiles of 384 m (world_origin.gd): every size here goes into 384 a whole number of times.
+
+global uniform sampler2DArray surface_tex : filter_linear_mipmap_anisotropic, repeat_enable;   // normal x, y, roughness, shade
+global uniform sampler2D weather_tex : filter_linear_mipmap_anisotropic, repeat_enable;        // clouds, stains, streaks, moss
+global uniform float surface_on;       // 0: none of it (Bassa, and before the pictures are there)
+
+const float RELIEF_M = 55.0;           // beyond it a pixel is wider than the relief, and nothing is read
+
+// in the order of world/surfaces.gd, KINDS: asphalt, concrete, plaster, grass, litter, gravel, rock, soil, (paint, edge,) pavement
+const float SURFACE_M[11] = {2.0, 3.0, 2.0, 3.0, 3.0, 2.0, 6.0, 3.0, 2.0, 2.0, 2.0};
+const float SURFACE_BUMP[11] = {1.6, 1.1, 0.8, 1.2, 1.2, 1.2, 1.1, 1.3, 0.0, 0.0, 1.0};
+// how strong the shade is, and how strong the patches of half a metre to three metres are that still show where the relief is too fine to see
+const float SURFACE_SHADE[11] = {2.1, 1.2, 1.0, 1.5, 1.3, 1.2, 1.2, 1.3, 0.0, 0.0, 1.0};
+const float SURFACE_PATCH[11] = {0.12, 0.12, 0.00, 0.85, 0.75, 0.45, 0.45, 0.60, 0.0, 0.0, 0.04};
+const vec4 SURFACE_WEATHER[11] = {
+	vec4(0.24, 0.42, 0.00, 0.00), vec4(0.30, 0.25, 0.30, 0.30), vec4(0.12, 0.00, 0.18, 0.05), vec4(0.60, 0.00, 0.00, 0.00),
+	vec4(0.36, 0.00, 0.00, 0.30), vec4(0.26, 0.10, 0.00, 0.12), vec4(0.34, 0.00, 0.24, 0.45), vec4(0.36, 0.14, 0.00, 0.10),
+	vec4(0.0), vec4(0.0), vec4(0.08, 0.10, 0.00, 0.00)};
+
+// one kind of surface near by: slope of the normal in the picture's axes (x right, y up), roughness, shade as a factor
+vec4 surface_read(int kind, vec2 at, vec2 dx, vec2 dy) {
+	float k = 1.0 / SURFACE_M[kind];
+	vec4 t = textureGrad(surface_tex, vec3(at * k, float(kind == 10 ? 0 : kind)), dx * k, dy * k);
+	return vec4((t.rg * 2.0 - 1.0) * SURFACE_BUMP[kind], t.b - 0.5, 1.0 + (t.a * 2.0 - 1.0) * SURFACE_SHADE[kind]);
+}
+
+float relief_left(float far_m) {
+	return surface_on * (1.0 - smoothstep(RELIEF_M * 0.5, RELIEF_M, far_m));
+}
+
+// `at`: metres in the picture's plane (x right, y down), `upright`: a wall
+void weather_add(vec4 amount, float patches, vec2 at, bool upright, vec2 dx, vec2 dy, inout vec3 colour, inout float rough) {
+	// two sizes that do not fit into each other soon, so that no pattern shows from a hill
+	vec4 a = textureGrad(weather_tex, at / 24.0, dx / 24.0, dy / 24.0);
+	float wide = textureGrad(weather_tex, at.yx / 128.0, dx.yx / 128.0, dy.yx / 128.0).r;
+	float c = (a.r - 0.5) + 1.2 * (wide - 0.5);
+	colour *= 1.0 + amount.x * c * vec3(1.12, 1.0, 0.86);
+	if (patches > 0.0) {
+		float p = textureGrad(weather_tex, at / 6.0, dx / 6.0, dy / 6.0).r - 0.5;
+		colour *= max(vec3(0.0), 1.0 + patches * p * vec3(1.25, 1.0, 0.8));
+	}
+	float s = a.g * amount.y;
+	colour *= 1.0 - s;
+	rough -= s * 0.5;
+	if (upright && amount.z > 0.0) {
+		colour *= 1.0 + amount.z * 1.6 * (textureGrad(weather_tex, at / 8.0, dx / 8.0, dy / 8.0).b - 0.5);
+	}
+	float m = a.a * amount.w;
+	colour = mix(colour, vec3(0.055, 0.075, 0.022) * (0.6 + 1.6 * dot(colour, vec3(0.33))) + colour * 0.35, m);
+	rough = mix(rough, 0.95, m);
+}
+
+// For a mesh of the map: `place` in the scene's axes, `n` the smooth normal there; changes the normal too.
+void surface_add(int kind, vec3 place, float far_m, inout vec3 n, inout vec3 colour, inout float rough) {
+	vec3 px = dFdx(place), py = dFdy(place);
+	vec3 a = abs(n);
+	vec2 at, dx, dy;
+	vec3 right = vec3(1.0, 0.0, 0.0), up = vec3(0.0, 1.0, 0.0);
+	bool upright = a.y < 0.6;
+	if (!upright) {
+		at = place.xz; dx = px.xz; dy = py.xz;
+		up = vec3(0.0, 0.0, -1.0);
+	} else if (a.x > a.z) {
+		at = vec2(place.z, -place.y); dx = vec2(px.z, -px.y); dy = vec2(py.z, -py.y);
+		right = vec3(0.0, 0.0, 1.0);
+	} else {
+		at = vec2(place.x, -place.y); dx = vec2(px.x, -px.y); dy = vec2(py.x, -py.y);
+	}
+	float near = relief_left(far_m);
+	if (near > 0.0) {
+		vec4 d = surface_read(kind, at, dx, dy);
+		n = normalize(n + (right * d.x + up * d.y) * near);
+		rough += d.z * near;
+		colour *= mix(1.0, d.w, near);
+	}
+	weather_add(SURFACE_WEATHER[kind] * surface_on, SURFACE_PATCH[kind] * surface_on, at, upright, dx, dy, colour, rough);
+	rough = clamp(rough, 0.05, 1.0);
+}
+
+// ---------------------------------------------------------------- roads: paint, edges and verges
+// Kinds of surface that have no layer of their own in surface_tex (world/surfaces.gd, KINDS).
+const int PAINT = 8;
+const int EDGE = 9;
+const vec3 WORN = vec3(0.066, 0.072, 0.082);      // the asphalt under the paint, a little darker than the road (TONES in world/surfaces.gd)
+const vec3 EARTH = vec3(0.098, 0.082, 0.058);
+const vec3 GRIT = vec3(0.180, 0.170, 0.148);
+
+float cloud_at(vec2 at, float size_m, vec2 dx, vec2 dy) {
+	return textureGrad(weather_tex, at / size_m, dx / size_m, dy / size_m).r - 0.5;
+}
+
+// 0 where a pixel is as wide as the mark it should show, 1 near by: a threshold on a picture must soften with it, or it flickers
+float marks_left(vec2 dx, vec2 dy, float mark_m) {
+	return 1.0 - smoothstep(0.35, 1.0, max(length(dx), length(dy)) / mark_m);
+}
+
+// Paint on the road: rubbed off the stones, chipped, and gone for whole patches. What is gone shows asphalt and is no hole,
+// so the edge of a chip costs nothing and stands still in the distance.
+void paint_add(vec3 place, float far_m, inout vec3 n, inout vec3 colour, inout float rough) {
+	vec2 at = place.xz, dx = dFdx(at), dy = dFdy(at);
+	float near = relief_left(far_m);
+	vec4 d = vec4(0.0, 0.0, 0.0, 1.0);
+	if (near > 0.0) d = surface_read(0, at, dx, dy);
+	float old = 0.5 + 1.5 * cloud_at(at.yx, 24.0, dx.yx, dy.yx) + 0.9 * cloud_at(at, 6.0, dx, dy);       // how worn it is here
+	float chip = 1.7 * cloud_at(at, 0.75, dx, dy) + 1.7 * cloud_at(at.yx, 0.375, dx.yx, dy.yx) + 0.9 * cloud_at(at.yx, 3.0, dx.yx, dy.yx) + 0.30 * (d.w - 1.0) * near;
+	float limit = mix(0.55, 0.10, clamp(old, 0.0, 1.0));
+	float sharp = marks_left(dx, dy, 0.03);
+	float gone = mix(0.10 + 0.10 * clamp(old, 0.0, 1.0), smoothstep(limit - 0.03, limit + 0.05, chip), sharp);
+	// thin where it is not gone: the dark of the road comes through between the stones
+	float thin = clamp(0.10 + 0.35 * old + 0.55 * (1.0 - d.w) * near, 0.0, 0.55);
+	vec3 road = WORN * mix(1.0, d.w, near);
+	colour = mix(colour * (1.0 - 0.10 * clamp(old, 0.0, 1.0)), road, max(gone, thin * 0.6));
+	rough = mix(rough + 0.10 * old, 0.9 + d.z * near, gone);
+	n = normalize(n + vec3(d.x, 0.0, -d.y) * near * mix(0.45, 1.0, gone));
+}
+
+// earth with small stones in it: colour, and its relief
+vec3 verge_colour(float stones, float shade) {
+	return mix(EARTH, GRIT, clamp(stones, 0.0, 1.0)) * shade;
+}
+
+// The band along the edge of the asphalt: `u` 0 at the edge, 1 half a metre inside. Crumbled at the edge, with earth and grit in
+// the gaps, dust farther in.
+void edge_add(vec3 place, float u, float far_m, inout vec3 n, out vec3 colour, out float rough, out float alpha) {
+	vec2 at = place.xz, dx = dFdx(at), dy = dFdy(at);
+	float near = relief_left(far_m);
+	vec4 g = vec4(0.0, 0.0, 0.0, 1.0);
+	if (near > 0.0) g = surface_read(5, at, dx, dy);
+	float wide = cloud_at(at, 6.0, dx, dy), fine = cloud_at(at.yx, 0.75, dx.yx, dy.yx), mid = cloud_at(at, 2.0, dx, dy);
+	float reach = 0.13 + 0.55 * wide + 0.45 * mid + 0.35 * fine;          // how far in the asphalt is broken
+	float soft = mix(0.25, 0.035, marks_left(dx, dy, 0.06));
+	float broken = 1.0 - smoothstep(reach - soft, reach + soft, u);
+	float dust = (1.0 - smoothstep(0.0, clamp(0.75 + 1.2 * wide + 0.8 * fine, 0.2, 1.0), u)) * (0.42 + 0.9 * fine);
+	colour = verge_colour(0.45 + 1.6 * mid + 0.6 * (g.w - 1.0), mix(1.0, g.w, near));
+	// the broken side of the asphalt is dark
+	float rim = broken * (1.0 - smoothstep(0.0, 0.07, reach - u)) * marks_left(dx, dy, 0.06);
+	colour *= 1.0 - 0.6 * rim;
+	alpha = clamp(max(broken, dust), 0.0, 1.0) * surface_on;
+	rough = 0.95;
+	n = normalize(n + vec3(g.x, 0.0, -g.y) * near * broken);
+}
+
+// How much earth and grit lies on a verge at this place, 0 to 1; `amount` 0: none anywhere
+float verge_at(float amount, vec2 at, vec2 dx, vec2 dy) {
+	float c = 1.5 * cloud_at(at, 6.0, dx, dy) + 0.9 * cloud_at(at.yx, 1.5, dx.yx, dy.yx) + 0.5 * cloud_at(at, 24.0, dx, dy);
+	return smoothstep(0.42, 0.62, amount + c) * step(0.001, amount);
+}

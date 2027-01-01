@@ -104,7 +104,7 @@ static func _voice(p: Node, volume: float) -> void:
 		if p.playing:
 			p.stop()
 		return
-	p.volume_db = linear_to_db(volume)
+	Sound.loud(p, linear_to_db(volume))
 	if not p.playing:
 		p.play(randf() * 5.0)
 
@@ -186,6 +186,8 @@ func _look_round(ear: Vector3) -> void:
 		if not is_instance_valid(t):
 			continue
 		for e: Dictionary in solids._tiles[t]:
+			if not is_instance_valid(e.chunk):
+				continue                    # a tile leaves in slices
 			var c: Vector3 = t.position + e.chunk.position - ear
 			var d := Vector2(c.x, c.z).length()
 			if d > 130.0:
@@ -212,7 +214,7 @@ func _look_water(ear: Vector3) -> void:
 			continue
 		if not tile.has_meta("water"):
 			tile.set_meta("water", tile.get_children().filter(func(c: Node) -> bool:
-				return c is MeshInstance3D and c.visibility_range_begin == 0.0 and ".water" in c.mesh.resource_path))
+				return c is MeshInstance3D and c.mesh and c.visibility_range_begin == 0.0 and ".water" in c.mesh.resource_path))
 		for c: Variant in tile.get_meta("water"):
 			if not is_instance_valid(c):
 				continue

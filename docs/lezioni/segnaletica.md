@@ -270,3 +270,56 @@ Third reading (2026-12-30), after a look at 139 places of the second one with th
 Known gaps: bicycle signs, words outside of the list, some chevrons and very worn bars, the kerb-side end of guide lines at junctions.
 - Four zones of the north (ti_m1_6, ti_m2_5, ti_m3_2, ti_m3_8) had no yellow line before `lines_orto`, so no material `mp_road_paint_yellow` either: level_check
   stopped their swap (2026-12-31). The step now writes the material beside the white one. A step that lays a material must see to it that the level has it.
+
+## Invented brands on the billboards (step poster_names, 2026-12-31)
+
+- The parodies of the chains (LIDAL, RAIFFBEISEN ...) keep the colours and a mark like the real one: in a driving view they read as the real
+  brand. New names must share neither name, colours nor mark; the test compares them with the real names.
+- Posters keep their number and order (29): the boards of finished levels point to the cells of the picture.
+- In a finished zone the picture and its material carry a hash (zone_names.py), and the region takes a name once for all zones. A picture changed
+  under its old name would show the old one, or the new one, by chance: the step gives picture, material and shapes a new name.
+
+## Invented brands on shops, places by hand and petrol stations (steps sign_names, hand_signs, 2026-12-31)
+
+- `marchi.py` holds every name, colour and mark; `sign_kit.py` draws a sign from it. Modules of places still draw their old parodies of chains
+  and `hand_signs` replaces them, so new and finished levels get the same signs. `signs_before.py` keeps the old drawings: they are how a step
+  recognises what it may replace. Do not tidy it up. Parodies of small local places stay.
+- Recognising an old sign by likeness: bank names on the same ground differ by little (mean difference 1.7 to 3), so a loose limit gave three signs
+  the wrong name. The limit is 1.0 now. A small sign in a big picture is near the old AND the new drawing: compare both, take the nearer
+  (a second run changed one sign for ever).
+- Some places scale their drawings to fit the sheet (Manno 0.96, Via Zurigo 0.92, Airolo): boxes inside a cell must follow the scale.
+- The packing of an atlas depends on the ORDER of the cells. New drawings in another order would put every letter in the wrong place on a finished
+  level; `_gutters` checks that the white lines between the cells are where they should be and stops otherwise.
+- A brand has colour in the vertices too: the canopies of the stations carry it, not only the picture.
+- Letters drawn light for a dark fascia vanish on a white one: letters and fascia change together.
+- Names that are not chains count too: beers on parasols and hanging signs, tool makers on a fascia, a film maker on a photo shop. "Birra Moretta" on
+  the parasols of the lakeside in Lugano was read as the real beer in a picture of the game. One letter changed is not an invented name.
+
+## Blank backs of billboards (2026-12-31)
+
+- A board faces the road its Mapillary point was snapped to. Between two roads (Lugano, 6253, 2098: 4 m above the lower one) the drivers of the
+  other road saw a blank sheet: 80 of 332 boards of ti_1_0. Both sides carry a poster there now, in new levels and, by `poster_names`, in finished ones.
+- Reading boards back from their shapes must join the two sides again, or a board counts twice (`Spot.back`).
+## Lines the survey read that nobody paints (marking_sense, 2026-12-31)
+
+michi's pictures of Lugano: a lane line that runs on past the stop line, a turn arrow half under a lane line, short dashes scattered before a traffic light.
+- `marking_sense.tidy` cleans the reading of the photo before `lines_orto` lays it: lines end at the stop line, lines keep off the arrows, of two lines side by
+  side one stays, a dash without another in its row goes. Counted over all surveyed zones, before and after: past a stop line 169 and 0, on an arrow
+  100 and 0, arrows that cannot be 5 and 0, side by side 2,355 and 0, lone dashes 1,226 and 2. `python marking_sense.py` counts them.
+- The large arrow that points at the viewer at Piazza Indipendenza is right: it belongs to the oncoming lane.
+
+## One picture, several places (hand_signs, 2026-12-31)
+
+- `hand_signs` gave the atlas of via_zurigo a new name and only looked in that folder: via_zurigo_sud and via_zurigo_mezzo use the same picture and lost
+  it. Found by `level_check` on the finished Lugano. A picture that changes its name takes along the materials of the whole level.
+
+## Signs nobody knew, and no fault counted (hand_signs, 2027-01-01)
+
+- `swap_buildings.yml` and `trial_line.yml` did not install Inter. PIL then drew the old signs with another font, `hand_signs` compared them with the
+  ones in the level, called 42 of Lugano's 70 "unknown" and left them; the count looked only at known old signs and said 0. Places made again by a
+  swap also got thin letters. Both workflows install the fonts now, the step stops without Inter, and unknown signs are a fault of their own
+  (`unknown_hand_signs`). A step that recognises pictures has to count the ones it does not recognise.
+- The swap of ti_0_m1 stopped: the lake front of Ponte Tresa takes its shops from OpenStreetMap, the download is only there in a full build and
+  `osm.source` gives a zone no other. `hand_signs` passes the extract of the Malcantone (`osm.POIS_PINNED`).
+- All 87 finished zones can be read for this in two minutes without downloading them (`zipremote`, `hand_signs.redraw` on the atlases only): do that
+  before a round, not after the first zone failed.

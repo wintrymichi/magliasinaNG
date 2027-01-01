@@ -1151,6 +1151,7 @@ FINISH = [
     ("case_auto", "case_auto", "case_auto_step", {"report": True}),   # v3.5: every other house dressed like the hand-made ones (pieces, tones from their palette)
     ("catene", "catene", "catene_step", {"report": True}),   # v3.5: the other chain stores: fascia, name and pylon as the hand-made ones
     ("cartelloni", "cartelloni", "cartelloni_step", {"report": True}),   # v3.5: roadside F12 boards where Mapillary saw ads
+    ("poster_names", "cartelloni", "poster_names_step", {"report": True}),   # 2026-12-31: the posters with invented brands, for finished zones too
     ("benzinai_auto", "benzinai_auto", "benzinai_auto_step", {"report": True}),   # v3.5: the petrol stations no hand step built, from the hand-made kit
     ("vanilla_plants", "vanilla_plants", "vanilla_plants_step", {"report": True}),   # v3.4.1: BeamNG's own hedges, bushes, trees and ferns in place of the drawn ones
     ("vanilla_palms", "palms", "vanilla_palms_step", {"report": True}),   # v3.3.1: Italy's fan palms, not the drawn ones
@@ -1188,6 +1189,8 @@ FINISH = [
     ("game_paths", "game_paths", "game_paths_step", {"report": True}),   # v3.0.40: the game's files where 0.40 keeps them
     ("compile_shapes", "compile_shapes", "compile_shapes_step", {"report": True}),   # v3.2: .cdae (MAGLIASO_CDAE=1 only)
     ("roofs_two_sided", "roofs_two_sided", "roofs_two_sided_step", {"report": True}),   # v3.4: roofs drawn from below too (last: the houses write materials)
+    ("sign_names", "sign_names", "sign_names_step", {"report": True}),   # 2026-12-31: the shop signs with invented chains, their sheets packed; for finished zones too
+    ("hand_signs", "hand_signs", "hand_signs_step", {"report": True}),   # 2026-12-31: the same for the buildings made by hand and the petrol stations (before perf_textures crops)
     # v3.5, the light map: these need the compiled .cdae shapes, in this order
     ("spawn_previews", "spawn_previews", "spawn_previews_step", {"report": True}),   # a picture and a name for every spawn point
     ("perf_clean", "perf_clean", "clean_step", {"report": True}),   # duplicates, things off the map, unused materials
@@ -1221,8 +1224,12 @@ FINISH = [
     ("entrance_signs", "entrance_signs", "entrance_signs_step", {"report": True}),   # Ticino zones only: where each motorway entrance leads, on the roads before it and at the fork
     ("dirt_roads", "dirt_roads", "dirt_roads_step", {"report": True}),   # 2026-12-28: gravel and earth roads with wheel tracks, grass, leaves (on the finished level)
     ("house_looks", "house_looks", "house_looks_step", {"report": True}),   # 2026-12-31, Ticino zones only: the generated houses with photo surfaces (CC0), calmer colours, rafters, dirt, windows on blank fronts (after every step that builds or cuts houses)
+    ("calm_lines", "calm_lines", "calm_lines_step", {"report": True}),   # 2026-12-31, Ticino zones only: tops of walls without waves, pavements without fins, yards with a line for an edge, no ground up the fronts (before clean_ground)
     ("low_tubes", "low_tubes", "low_tubes_step", {"report": True}),   # 2026-12-31, Ticino zones only: no mound over a shallow railway tunnel on a street or a square
     ("clean_ground", "clean_ground", "clean_ground_step", {"report": True}),   # 2026-12-31, Ticino zones only: no ground through roads, tracks, floors and roofs, no blades before walls (after every step that moves the ground)
+    ("street_ground", "street_ground", "street_ground_step", {"report": True}),   # 2026-12-31, Ticino zones only: the paint over the wear, an asphalt of their own for the yards (before stone_kerbs)
+    ("piazze", "piazze", "piazze_step", {"report": True}),   # 2026-12-31, Ticino zones only: the empty squares with a paving, fountains, trees, benches, cafes (after clean_ground: on the final ground)
+    ("stone_kerbs", "stone_kerbs", "stone_kerbs_step", {"report": True}),   # 2026-12-31, Ticino zones only: granite kerb stones and an asphalt of their own for the pavements (after every step that moves a pavement)
     ("shared_edits", "shared_edits", "shared_edits_step", {"report": True}),   # 2026-12-30, Ticino zones only: the changes made in the Godot editor or the World Editor (shared/edits), after every step that places something
     ("zone_names", "zone_names", "zone_names_step", {"report": True}),   # Ticino zones only: what one zone drew itself named by its content
     ("textures_dds", "textures_dds", "textures_dds_step", {"report": True}),   # 2026-12-29, Malcantone only, ALWAYS the last: the level's PNG textures as DDS (no cooking in the first drive)

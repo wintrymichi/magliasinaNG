@@ -75,3 +75,41 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   higher beside it, keeps its top 2 cm under it: 3 stations left. Only in the corridor of the Cantonale (roadheight).
 - Seen only in a render of the finished level. When data is replaced by a rule, compare cross-sections (asphalt, wall top, paint)
   of the old and the new level along the road, not only counts.
+
+## Tops of walls that go up and down (step `calm_lines`, 2026-12-31)
+
+- A wall of the survey took the highest ground within 1.2 m of it. Under a house the survey ground is one flat patch, at the station of Lugano 6 m
+  above the street: the wall rose in a wave up the front of the house (5856, 1744). A height for a wall comes from the ground it holds, never from
+  under a house.
+- `calm_lines.py` repairs it on the finished level: a morphological opening over 7 m takes bumps off the top, then the top may only climb as fast as
+  the foot of the wall does. The top only goes down, never under the paving or the house foot it holds.
+- The opening also cut the high end of walls that climb with their road: where the outline folds back at the end of a wall it leaves the top alone.
+- The foot of a wall on a steep slope has steps of its own. Without smoothing the foot (median 2 m, mean 3 m) the top copies them as saw teeth.
+- Walls less than about 0.45 m over the road beside them are kerbs: `stone_kerbs` has them, after this step.
+- Lowering the ground behind a lowered wall must stop at the wall: some tops of the survey are a plate over a whole terrace, and the first version sank
+  the terrace at 6186, 1396 by 7 m because of it. Only the top within 2 m of the outline counts, and only ground the wall really held.
+- The ground of a real terrace (level at 2.5 and 4.5 m beside the wall, no house over it) keeps the top up; the flat patch under a house does not. What
+  looks like a dug-out terrace in the heights is often such a house: at 9027, 1326 its flat roof lies at the height of the patch. Ask the shapes first.
+
+## Several walls side by side (`calm_lines.doubles`, 2026-12-31)
+
+- michi circled two or three walls about 1 m apart below the red house at the station of Lugano (5858, 1735), each with a coping of its own. The survey
+  has the wall at the road and a second one at the house, partly drawn twice. One 600 m square there had 9 km of walls facing another within 2.5 m; half
+  of the length had a path or a stair between them.
+- Rule: less than 1.7 m of ground between two walls, no way between them, and the upper one holds neither paving nor level ground over the lower one:
+  the one at the road stays and the other goes. A double before a wall that holds a road stays as it is.
+- A wall that goes is pressed flat under the ground instead of being cut out, so no open end is left. The ground behind follows the wall that stays.
+- What did not work: deciding corner by corner (torn ends and slivers, 6570, 2869); cutting a wall where the other one ends (gaps, 4530, 4915, and a torn
+  end, 7892, 2306); making the foot of a wall deeper for a stub before it (smeared texture, 8366, 2083). Now one choice holds for a pair of walls, and a
+  wall goes as a whole or not at all (at most 15 % of it, or 5 m, without a wall beside it).
+- One turn is not enough where three walls stand side by side: the wall that stayed for the first pair is itself one of the next pair, and a wall whose
+  neighbour went has a new calm line. `calm_lines` goes over the walls twice (`TURNS`). Biasca: 83 walls go in the first turn, 8 more in the second, and
+  the walls in waves are 790 before, 237 after the first.
+- The first trial of the second turn took the last wall too (Biasca 5702, 40442): a wall laid under the ground by the first turn still counted as "the one
+  that stays". `buried` leaves such walls out, on both sides of a pair. Better numbers alone (double walls 83, 17, 10) did not show it, a view did.
+- Counted with `calm_lines.py --count` before and after calm_lines + clean_ground (2026-12-31), double walls and walls in waves: ti_1_0 1,102 to 7 and
+  10,718 to 1,398; ti_1_3 356 to 1 and 2,497 to 230; ti_1_5 83 to 1 and 790 to 73; ti_0_3 38 to 0 and 774 to 71; ti_m4_4 51 to 0 and 183 to 13.
+  ground_check says "better" in all of them and in ti_1_m3. For each wall that went another one stands within 2.5 m, but for 1 to 2 % of the points
+  (ends of walls). A camera between two walls looks as if both had gone: look at the tops (8285, 5688) before believing it.
+- Walls that touch have no stone faces between them: with one of them gone the other is open to look through (4542, 1115). They both stay and get one top.
+- One wall can have two outlines (a ring): compare the connected pieces of the tops, not the outlines, or a wall is its own double.

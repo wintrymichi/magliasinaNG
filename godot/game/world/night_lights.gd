@@ -20,6 +20,7 @@ var _in := 0.0
 
 func _ready() -> void:
 	_halo.shader = load("res://shaders/lamp_halo.gdshader")
+	_halo.render_priority = CarShade.ON_GLASS
 	_quad.size = Vector2.ONE
 	_quad.material = _halo
 	Graphics.changed.connect(func(k: String) -> void: if k == "lights": _build())
@@ -76,6 +77,8 @@ func _headlights() -> void:
 			_heads.append(l)
 	for l in _heads:
 		l.visible = on
+	if car is CarBody:
+		(car as CarBody).set_lamps(on)
 
 
 func _process(dt: float) -> void:

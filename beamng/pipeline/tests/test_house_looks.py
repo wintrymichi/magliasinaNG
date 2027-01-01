@@ -57,7 +57,10 @@ def test_every_picture_is_in_the_repository():
 
 
 def test_a_level_that_has_it_is_left_alone(tmp_path):
-    os.makedirs(os.path.join(tmp_path, "levels", hl.LEVEL_NAME, *hl.D.split("/")))
+    folder = os.path.join(tmp_path, "levels", hl.LEVEL_NAME, *hl.D.split("/"))
+    os.makedirs(folder)
+    with open(os.path.join(folder, "version.json"), "w") as f:
+        f.write('{"house_looks": %d}' % hl.VERSION)
     assert hl.house_looks_step(str(tmp_path)) == 0
 
 
@@ -116,7 +119,9 @@ def test_parts_take_the_new_cells_of_the_atlas():
     (P, uv, c, mark), = q.b[(1, hl.ATLAS)]
     assert mark == (10.0, 20.0) and P[..., 1].max() < 20.02 and uv.min() > 0 and uv.max() * 4096 < 3232          # under case_auto's cells
     boxes = [house_parts.cell_box(n) for n in house_parts.CELLS]
-    assert all(max(b) + house_parts.CELL < 3232 for b in boxes) and min(min(b) for b in boxes) > 40
+    size = [house_parts.cell_size(n) for n in house_parts.CELLS]
+    assert all(x + s < 4096 and y + s < 3232 for (x, y), s in zip(boxes, size)) and min(min(b) for b in boxes) > 40
+    assert not any(abs(a[0] - b[0]) < min(s, t) and abs(a[1] - b[1]) < min(s, t) for i, (a, s) in enumerate(zip(boxes, size)) for b, t in list(zip(boxes, size))[:i])
     a = q.arrays(np.zeros(3), [hl.ATLAS])
     assert len(a["tris"]) <= 2 * len(P) and len(a["uvs2"]) == len(a["positions"])
     assert q.arrays(np.zeros(3), [hl.ATLAS], levels=(0, 2)) is None
@@ -195,6 +200,37 @@ def test_small_parts_go_first():
     assert {level for level, _ in q.b} == {0, 1, 2} and hl.DRAW_SMALL < hl.DRAW < hl.DRAW_FAR
     n = [len(q.arrays(np.zeros(3), [hl.ATLAS], levels=v)["tris"]) for v in ((0, 1), (1,), (2,))]
     assert n[0] > n[1] > n[2]
+
+
+def test_the_parts_and_the_panes_of_a_tile_are_two_shapes():
+    q = hl.Quads((10.0, 10.0))
+    at = np.array([10.0, 10.0, 5.0])
+    n = np.array([0.0, -1.0, 0.0])
+    q.block(hl.ATLAS, at + np.array([[(0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1)]]), np.zeros((1, 4, 2)), np.full((1, 4, 4), 255, np.uint8), 3)       # a shutter's front
+    kit().put(q, "awning", at, (1, 0, 0), (0, 1, 0), (0, 0, 1))
+    kit().put(q, "far_head", at, (1, 0, 0), (0, 1, 0), (0, 0, 1), far=True)
+    white = [(0, 0), (1, 0), (1, 1), (0, 1)]
+    face = [tuple(at + p) for p in ((2, 0, 0), (3, 0, 0), (3, 0, 1), (2, 0, 1))]
+    for m in (hl.ATLAS, hl.TRIM, hl.TRIM_SIDE):                                         # a pane, a frame and the frame's outer side
+        q.add(m, face, white)
+    shapes, _ = hl.tile_work(((0, 0), [q.packed()], []))
+    count = lambda d: [sum(len(cdae.mesh_arrays(m)["indices"]) // 3 for m in d["meshes"][k::2]) for k in (0, 1)]
+    awning, head = (len(q.arrays(np.zeros(3), [hl.ATLAS], levels=(v,))["tris"]) - 2 for v in (1, 2))
+    assert set(shapes) == {"", "_far"}
+    assert count(cdae.decode(shapes[""])) == [awning + 4, awning + 2]                   # the side of the frame goes first
+    assert count(cdae.decode(shapes["_far"])) == [4, 4 + head]                          # the plain head only once the parts are gone
+    ends = [0.5 * 1000 * 2 * d["radius"] / d["smallestVisibleSize"] for d in map(cdae.decode, (shapes[""], shapes["_far"]))]
+    assert ends[0] < 1.5 * hl.DRAW < ends[1]
+
+
+def test_a_single_window_in_a_tile_is_seen_as_far_as_the_others():
+    q = hl.Quads((10.0, 10.0))
+    q.add(hl.ATLAS, [(10, 10, 5), (11, 10, 5), (11, 10, 6), (10, 10, 6)], [(0, 0), (1, 0), (1, 1), (0, 1)])
+    shapes, _ = hl.tile_work(((0, 0), [q.packed()], []))
+    d = cdae.decode(shapes["_far"])
+    sizes = np.frombuffer(d["details"][2], "<f4").reshape(-1, 13)[:, 3]
+    ends = d["radius"] * 1000 / sizes
+    assert set(shapes) == {"_far"} and abs(ends[0] / hl.DRAW - 1) < 0.05 and abs(ends[1] / hl.DRAW_FAR - 1) < 0.05
 
 
 def test_the_window_atlas_casts_no_shadow():

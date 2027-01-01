@@ -3,6 +3,7 @@ extends CanvasLayer
 ## The screen while a place is loaded, at the start and when one is chosen in the menu. The sign stands exactly where the
 ## video at the start leaves it, so the game seems to start in one go. Never shown while driving.
 
+const FIRST := "Primo avvio: preparo la grafica. Può durare un minuto"
 const TIPS := [
 	["camera", "%s cambia visuale."],
 	["reset", "%s ti rimette in strada."],
@@ -100,7 +101,7 @@ func begin(place: String, world: TicinoWorld, version := "") -> void:
 		_had_3d = false
 	_world = world
 	_place.text = place
-	_state.text = "Carico la mappa" if place == "" else "Carico strade, case e boschi"
+	_state.text = "Carico strade, case e boschi" if place != "" else FIRST if Settings.first_pictures() else "Carico la mappa"
 	_version.text = version
 	_root.modulate.a = 1.0
 	visible = true
@@ -117,6 +118,13 @@ func _process(_dt: float) -> void:
 func finish(at_once := false) -> void:
 	_world = null
 	_road.value = 1.0
+	if Settings.first_pictures() and not at_once:
+		# the first picture of the world may stand still for long: say so before it comes
+		_state.text = FIRST
+		for i in 2:
+			await get_tree().process_frame
+		if _world:
+			return                          # another place meanwhile
 	get_viewport().disable_3d = not _had_3d
 	if at_once:
 		visible = false

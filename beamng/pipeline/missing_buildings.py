@@ -21,6 +21,7 @@ import shapely
 from config import WORK
 from geo import Grid, ortho_sampler
 import area
+import steep_roofs
 
 MIN_AREA = 12.0
 COVER = 0.3
@@ -187,6 +188,9 @@ def main():
                 z_eave = z_ridge = g_ref + float(np.percentile(top, 60))
         z_eave = max(z_eave, g_ref + 2.2)
         z_ridge = max(z_ridge, z_eave)
+        c = np.asarray(shapely.minimum_rotated_rectangle(g).exterior.coords)
+        half = 0.5 * min(np.linalg.norm(c[1] - c[0]), np.linalg.norm(c[2] - c[1]))
+        z_ridge = steep_roofs.lower_ridge(z_eave, z_ridge, half)          # a tree over the footprint is not a ridge
         walls, roofs, floors = gable(g, zb, z_eave, z_ridge)
         if not len(walls) or not len(roofs):
             continue

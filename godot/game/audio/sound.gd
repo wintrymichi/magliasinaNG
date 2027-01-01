@@ -59,7 +59,7 @@ func _ready() -> void:
 		_volume[k] = clampf(float(cfg.get_value("volume", k, 0.8)), 0.0, 1.0)
 		_apply(k)
 	# everything is read now: a load() later could wait for ever for the map's threads (world.gd)
-	for dir in ["car", "world", "menu"]:
+	for dir in ["car", "world", "menu", "jet"]:
 		for f in ResourceLoader.list_directory("res://audio/" + dir):
 			if f.ends_with(".ogg"):
 				_files[f.get_basename()] = load("res://audio/%s/%s" % [dir, f])
@@ -124,6 +124,13 @@ func place(inside: float, echo: float, dt: float) -> void:
 	_reverb.wet = 0.42 * _echo * (1.0 - 0.6 * inside_now)
 	_reverb.dry = 1.0 - 0.15 * _echo
 	AudioServer.set_bus_effect_enabled(world, 0, _echo > 0.02)
+
+
+## Sets a volume only when one can hear the difference. For each new one Godot makes a list that its audio thread reads without a
+## lock and that is freed two frames later, so the fewer the better.
+static func loud(p: Node, db: float) -> void:
+	if absf(p.volume_db - db) > 0.15:
+		p.volume_db = db
 
 
 ## Fades the world out (menu, loading) or in.

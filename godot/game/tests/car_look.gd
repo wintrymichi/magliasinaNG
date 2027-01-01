@@ -1,40 +1,72 @@
 extends SceneTree
-## Pictures of the car model: xvfb-run godot --path godot/game --script res://tests/car_look.gd -- <out folder>
+## Pictures of a car model, by day in the open: godot --path godot/game --script res://tests/car_look.gd -- <out folder>
+## [--car=0|1|2] [--views=front,rear,...] [--size=1280x720] [--brake=1] [--steer=degrees]
+
+const VIEWS := {
+	"front": [Vector3(-3.9, 1.35, -5.2), Vector3(0, 0.62, -0.1), 34.0], "rear": [Vector3(3.9, 1.6, 5.2), Vector3(0, 0.66, 0.1), 34.0],
+	"side": [Vector3(-9.5, 0.95, 0), Vector3(0, 0.68, 0), 20.0], "nose": [Vector3(0, 0.85, -8), Vector3(0, 0.68, 0), 18.0],
+	"tail": [Vector3(0, 1.0, 8), Vector3(0, 0.68, 0), 18.0], "high": [Vector3(-3.6, 2.6, -4.4), Vector3(0, 0.55, -0.2), 34.0],
+	"lamp": [Vector3(-1.7, 0.95, -3.2), Vector3(-0.55, 0.62, -1.8), 34.0], "rearlamp": [Vector3(1.7, 1.1, 3.3), Vector3(0.5, 0.75, 1.8), 34.0],
+	"wheel": [Vector3(-2.6, 0.55, -1.9), Vector3(-0.8, 0.36, -1.3), 32.0], "door": [Vector3(-3.0, 1.2, -0.6), Vector3(-0.7, 0.85, 0.1), 40.0],
+	"driver": [Vector3(-0.36, 1.065, 0.08), Vector3(-0.36, 1.065, -5), 68.0], "bonnetcam": [Vector3(0, 1.10, -0.98), Vector3(0, 1.10, -5), 68.0],
+	"cabin": [Vector3(0.55, 1.25, 0.75), Vector3(-0.25, 0.85, -0.6), 75.0], "chase": [Vector3(0, 2.7, 5.7), Vector3(0, 1.15, -2), 62.0],
+}
 
 
 func _initialize() -> void:
 	_run.call_deferred()
 
 
+func _option(n: String, fallback: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--%s=" % n):
+			return a.get_slice("=", 1)
+	return fallback
+
+
 func _run() -> void:
-	root.size = Vector2i(1280, 720)
+	var wh := _option("size", "1280x720").split("x")
+	root.size = Vector2i(int(wh[0]), int(wh[1]))
 	# plain light: a --script test must not touch what uses an autoload, as Daylight does
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-42, -140, 0)
 	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 25.0
 	root.add_child(sun)
 	var we := WorldEnvironment.new()
 	we.environment = Environment.new()
 	we.environment.background_mode = Environment.BG_SKY
 	we.environment.sky = Sky.new()
 	we.environment.sky.sky_material = ProceduralSkyMaterial.new()
+	we.environment.tonemap_mode = Environment.TONE_MAPPER_AGX
+	we.environment.ssao_enabled = true
 	root.add_child(we)
 	var floor_mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(60, 60)
+	pm.size = Vector2(300, 300)
 	floor_mi.mesh = pm
 	floor_mi.material_override = CarBody._mat(Color(0.3, 0.3, 0.31), 0.9, 0)
 	root.add_child(floor_mi)
-	root.add_child(CarBody.new())
+	var body := CarBody.new()
+	root.add_child(body)
+	var spec := CarSpec.all()[int(_option("car", "0"))]
+	body.fit(spec)
+	for i in 2:
+		body.wheels[i].rotation_degrees.y = float(_option("steer", "0"))
+	if _option("brake", "") != "":
+		body.brake_lights.emission_energy_multiplier = 3.5
+	if _option("lamps", "") != "":
+		body.set_lamps(true)
 	var cam := Camera3D.new()
-	cam.fov = 32
+	cam.near = 0.12
 	root.add_child(cam)
-	var i := 0
-	for p: Vector3 in [Vector3(-5.2, 2.0, -6.2), Vector3(5.4, 2.2, 6.4), Vector3(-9, 1.0, 0)]:
-		cam.look_at_from_position(p, Vector3(0, 0.65, 0))
-		for f in 6:
+	var out := OS.get_cmdline_user_args()[0]
+	for v: String in _option("views", "front,rear,side").split(","):
+		cam.fov = VIEWS[v][2]
+		cam.look_at_from_position(VIEWS[v][0], VIEWS[v][1])
+		for f in 4:
 			await process_frame
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png("%s/car_%d.png" % [OS.get_cmdline_user_args()[0], i])
-		i += 1
+		root.get_texture().get_image().save_png("%s/%s_%s.png" % [out, body.file, v])
+	print("drawn: %d triangles in the last view" % RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 	quit()

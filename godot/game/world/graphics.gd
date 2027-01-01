@@ -20,12 +20,22 @@ const OPTIONS := {
 	"bounce": ["Luce riflessa dalle superfici", ["No", "Sì"], 1],
 	"view": ["Distanza visiva", ["Breve", "Media", "Lunga"], 2],
 	"detail": ["Dettaglio di case e alberi", ["Basso", "Medio", "Alto"], 1],
-	"grass": ["Erba", ["No", "Vicina", "Lontana"], 2],
+	"grass": ["Erba", ["No", "Poca", "Media", "Tanta", "Massima"], 3],
+	"tall": ["Erba alta fuori dai paesi", ["No", "Rada", "Folta"], 2],
+	"woods": ["Cespugli e sottobosco", ["Pochi", "Tanti", "Foltissimi"], 1],
 	"textures": ["Nitidezza delle superfici", ["Bassa", "Media", "Alta", "Massima"], 2],
+	"relief": ["Rilievo e usura delle superfici", ["No", "Sì"], 1],
 	"clouds": ["Nuvole", ["Basse", "Medie", "Alte", "Ultra"], 2],
 	"lights": ["Luci notturne", ["Poche", "Medie", "Tante", "Massime"], 2],
 	"glow": ["Bagliore delle luci", ["No", "Sì"], 1],
-	"mist": ["Raggi di luce nella foschia", ["No", "Sì"], 0],
+	"mist": ["Raggi di luce nella foschia", ["No", "Leggeri", "Forti"], 0],
+	"lake": ["Lago a specchio", ["Quello che si vede", "Completo (pesante)"], 0],
+	"smoke": ["Fumo, polvere e spruzzi", ["No", "Leggeri", "Densi"], 2],
+	"motion_blur": ["Sfocatura di movimento", ["No", "Leggera", "Forte"], 1],
+	"focus": ["Messa a fuoco", ["Tutto nitido", "Sfondo sfocato nel menu", "Anche alla guida, da lontano"], 1],
+	"exposure": ["Occhio che si abitua alla luce", ["No", "Sì"], 1],
+	"film": ["Colori da film", ["No", "Leggeri", "Forti"], 1],
+	"road": ["Strade", ["Asciutte", "Umide", "Bagnate, con pozzanghere"], 0],
 	"time": ["Ora del giorno", ["Alba", "Mattina", "Mezzogiorno", "Pomeriggio", "Tramonto", "Crepuscolo", "Notte"], 3],
 	"time_flow": ["Il tempo passa", ["No", "Lento (un giorno in 2 ore)", "Veloce (un giorno in 24 minuti)"], 0],
 	"weather": ["Cielo", ["Sereno", "Poco nuvoloso", "Nuvoloso", "Coperto"], 1],
@@ -33,8 +43,10 @@ const OPTIONS := {
 ## What Bassa, Media, Alta and Ultra mean. Ray tracing is never part of them: it is the player's own choice.
 const PRESETS := {
 	"scale": [3, 4, 4, 4], "aa": [1, 3, 4, 4], "shadows": [0, 1, 2, 3], "ao": [0, 1, 1, 2], "reflections": [0, 0, 1, 1],
-	"bounce": [0, 0, 1, 1], "view": [0, 1, 2, 2], "detail": [0, 1, 1, 2], "grass": [1, 2, 2, 2], "textures": [0, 1, 2, 3],
+	"bounce": [0, 0, 1, 1], "view": [0, 1, 2, 2], "detail": [0, 1, 1, 2], "grass": [1, 2, 3, 4], "tall": [0, 1, 2, 2], "woods": [0, 1, 1, 2], "textures": [0, 1, 2, 3], "relief": [0, 1, 1, 1],
 	"clouds": [0, 1, 2, 3], "lights": [0, 1, 2, 3], "glow": [0, 1, 1, 1], "mist": [0, 0, 0, 1],
+	"smoke": [1, 1, 2, 2], "motion_blur": [0, 0, 1, 1], "focus": [0, 1, 1, 1], "exposure": [0, 1, 1, 1],
+	"film": [0, 1, 1, 1],
 }
 
 var _values := {}

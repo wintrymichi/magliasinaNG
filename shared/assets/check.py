@@ -39,7 +39,7 @@ def load(path):
 def map_files(amap):
     """Every file shared/asset_map.json names, except the level's own."""
     out = {v[k] for v in amap["materials"].values() for k in ("albedo", "normal", "orm") if v.get(k)}
-    out |= {v["mesh"] for v in amap["shapes"].values()}
+    out |= {v["mesh"] for v in amap["shapes"].values() if "mesh" in v}
     return {p for p in out if not p.startswith("/")}
 
 

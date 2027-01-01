@@ -10,6 +10,7 @@ import pytest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "..")]
 import axes  # noqa: E402
+import draft_zone  # noqa: E402
 import export_zone  # noqa: E402
 import materials  # noqa: E402
 import tdm  # noqa: E402
@@ -171,3 +172,84 @@ def test_tiles_share_their_corners_at_the_end_of_the_map(missing):
             assert (h[4] == H[(x, y + 1)][0]).all()
     if (0, 0) in H and (1, 1) in H:
         assert H[(0, 0)][4, 4] == H[(1, 1)][0, 0]
+
+
+def test_a_zone_of_a_draft_brings_its_own_materials(tmp_path):
+    assert draft_zone.zips(["ti_1_0.zip", "ti_1_0_part2.zip", "ti_1_0_logs_2.zip", "ti_1_0_live.txt", "ti_1_01.zip"], "ti_1_0") == ["ti_1_0.zip", "ti_1_0_part2.zip"]
+    level = tmp_path / "in"
+    for rel, text in {"art/roads/main.materials.json": '{"a": {"colorMap": "/levels/ti_1_0/art/a.png"}}', "art/a.png": "x",
+                      "art/terrains/main.materials.json": "{}", "art/shapes/a.cdae": "x"}.items():
+        (level / rel).parent.mkdir(parents=True, exist_ok=True)
+        (level / rel).write_text(text)
+    assert draft_zone.overlay(str(level), "ti_1_0", str(tmp_path / "out")) == (1, 1)
+    out = tmp_path / "out" / "levels" / "ticino"
+    assert json.loads((out / "art/roads/main.materials.json").read_text())["a"]["colorMap"] == "/levels/ticino/art/a.png"
+    assert (out / "art/a.png").exists() and not (out / "art/terrains").exists()
+
+
+def test_a_forest_shape_of_our_own_goes_out_without_its_collision(tmp_path, monkeypatch):
+    """A thing of the squares (piazze.py) is a .dae with a collision node: three levels to draw, nothing else; the map clears it."""
+    for v in ("ROOT", "BEAMNG_USER", "DATASET"):                # the pipeline's config wants folders
+        monkeypatch.setenv("MAGLIASO_" + v, str(tmp_path))
+    import piazze
+    import shapes
+    p = str(tmp_path / "prop_piazza_bench_wood.dae")
+    piazze.write_thing(p, piazze.kit(), "bench_wood")
+    lods, off = shapes.convert(export_zone.read_shape(p), lambda m: (m, True))
+    assert len(lods) == 3 and not np.any(off) and [bool(x["end_m"]) for x in lods] == [True] * 3
+    n = [sum(len(s["index"]) for s in x["surfaces"]) // 3 for x in lods]
+    lods, off = shapes.convert(export_zone.read_shape(p), lambda m: (m, True), 9000, 1500.0)
+    assert lods[-1]["end_m"] == 1500 and shapes.convert(export_zone.read_shape(p), lambda m: (m, True), 9000, 0.0)[0][-1]["end_m"] == 0
+    assert n[0] > n[1] > n[2] > 0 and export_zone.material_names(p) == ["mp_piazza_kit"]
+    gate = materials.Gate(export_zone.ASSET_MAP)
+    assert gate.get("shapes", "prop_piazza_bench_wood")["own"]
+
+
+def test_the_border_takes_the_ground_of_the_drafts_that_touch_the_zone():
+    m = 1280 * 1.5
+    stream = {"origin": [0, 0], "block": 1280, "square": 1.5, "zoneCores": {"a": [0, 0, 4 * m, 4 * m], "b": [4 * m, 0, 8 * m, 4 * m], "c": [8 * m, 0, 12 * m, 4 * m]}}
+    assert draft_zone.touching(stream, "a", ["a", "b", "c"]) == ["b"]
+
+
+def test_every_shared_picture_has_one_layer():
+    """layers.json: a place is never given twice, and only pictures that are told by their name are in it."""
+    import layer_list
+    with open(layer_list.OUT) as f:
+        sets = json.load(f)
+    assert tuple(sets) == layer_list.SETS and all(len(v) == len(set(v)) < 1000 for v in sets.values())
+    assert layer_list.stem("textures/t_wall_b__59050728_0c33661c.png") == "t_wall_b__59050728"
+    assert layer_list.stem("textures/asphalt_albedo.jpg") == "asphalt_albedo"
+
+
+def test_a_zone_with_forest_types_the_base_does_not_have(tmp_path):
+    """The trees of a new slice are numbered by the plan; the base of the last ticino_all has the shorter list (Lugano stopped there, 2027-01-01)."""
+    import draft_zone
+    types = json.load(open(os.path.join(draft_zone.REPO, "beamng/ticino/zones/ticino_plan.json")))["forestTypes"]
+    base, level, out = tmp_path / "base/levels/ticino", tmp_path / "z", tmp_path / "out"
+    for d in (base, level):
+        (d / "art/forest").mkdir(parents=True)
+    (base / "stream.json").write_text(json.dumps({"forestTypes": types[:-2], "cell": 1}))
+    (base / "art/forest/managedItemData.json").write_text(json.dumps({types[0]: {"shapeFile": "/art/x.dae"}}))
+    (level / "art/s.cdae").write_bytes(b"x")
+    (level / "art/forest/managedItemData.json").write_text(json.dumps({types[-1]: {"shapeFile": "/levels/ti_9_9/art/s.cdae"}}))
+    assert draft_zone.newer(str(tmp_path / "base"), str(level), "ti_9_9", str(out)) == (2, 1)
+    st = json.loads((out / "levels/ticino/stream.json").read_text())
+    assert st == {"forestTypes": types, "cell": 1} and (out / "levels/ticino/art/s.cdae").exists()
+    assert set(json.loads((out / "levels/ticino/art/forest/managedItemData.json").read_text())) == {types[0], types[-1]}
+
+
+def test_far_pavements_lose_their_kerbs(tmp_path, monkeypatch):
+    """The kerb stones of a whole town were 1.5 million of its far triangles."""
+    for v in ("ROOT", "BEAMNG_USER", "DATASET"):
+        monkeypatch.setenv("MAGLIASO_" + v, str(tmp_path))
+    import shapes
+    def quad(y, z):
+        return dict(positions=np.array([[0, y, z], [200, y, z], [200, y + 1, z], [0, y + 1, z]], float), normals=np.tile([0.0, 0, 1], (4, 1)), uvs=np.zeros((4, 2)))
+    a, b = quad(0, 0.1), quad(1, 0.1)
+    both = {k: np.concatenate([a[k], b[k]]) for k in a}
+    both.update(tris=np.array([[0, 1, 2], [0, 2, 3], [4, 5, 6], [4, 6, 7]]), tri_materials=np.array([0, 0, 1, 1]), colors=np.full((8, 4), 255, np.uint8))
+    p = tmp_path / "s.cdae"
+    p.write_bytes(shapes.cdae.encode_details([(1000, both), (2, both)], ["mp_kerb_stone__0123abcd", "mp_walk_asphalt"]))
+    lods, _ = shapes.convert(export_zone.read_shape(str(p)), lambda m: (m, True), 1500, 1500.0)
+    assert [len(x["surfaces"]) for x in lods] == [2, 2, 1] and lods[2]["surfaces"][0]["material"] == "mp_walk_asphalt"
+    assert lods[0]["end_m"] < lods[1]["end_m"] == shapes.KERB_M < lods[2]["end_m"]

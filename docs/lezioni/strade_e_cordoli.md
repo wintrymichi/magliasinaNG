@@ -161,6 +161,37 @@ nothing changed for good) and the loading by the mod's modScript are still to be
 
 ## Pavements and kerbs (sidewalks)
 
+- Stone kerbs (`stone_kerbs.py`, 2026-12-31): michi found the pavements ugly. They wore the asphalt of the road (`mp_sidewalk`) and their
+  kerb was a flat grey band 12 cm high with a sharp edge, so from the car they could not be told from the road. The step puts a granite
+  stone along every edge at a road (top 15 cm, rounded edge, face with joints every metre that run on round the bends) and an asphalt of
+  its own, finer and darker, on the rest. Both pictures are ours (`kerb_textures.py`). It lays nothing on the road: the pavement
+  gives up the width, so area and height stay.
+- Cost, measured: Biasca (ti_1_5) 219,505 triangles before, 203,162 after near, 165,606 from 90 m on; Lugano (ti_1_0) 1,981,291
+  before, 1,990,133 and 1,634,183. The stones are paid for by the vertices left out on straight edges.
+- A narrow pavement cannot give 16 cm on both sides: vertices are squeezed only as far as no face flips (278 m in Biasca are narrower).
+- Rounding the ends of a run of stones opened a small gap to the lowered kerb: the end stones are square now.
+- First picture of the asphalt: grain too coarse and too much contrast, and as light as the road (mean 121 still was not enough, 104 is). Judge it in the game from the driver's
+  eye, not as a flat picture.
+- The game's relief of CONCRETE (air holes, cracks) looked wrong on the kerb close up: `mp_kerb_stone` has no kind in `surfaces.gd`.
+- A pack made from the new slice and the OLD base showed the stones and the pavement plain white: the slices hold no materials, the base
+  (`region_base.py`) gathers them and their pictures from the zones. After this step the base of `ticino_all.yml` must be made again too
+  (never `[no base]` alone) before BeamNG or the Godot export reads the zones.
+- Driven in the Godot game at one lowered kerb in Biasca (15 and 40 km/h, 20 and 50 degrees): the car climbs as before, the
+  jolt a little smaller (14 instead of 16 m/s2 at the worst).
+- Pavements level with nothing (ti_1_5): `pavements` moves only stretches with a steep face, so a flat one 0.3 m under its road, or 1 m over it, stayed.
+  `stone_kerbs` calls it first with `flat=True`, for those alone (SUNK, TALL, OTHER): 323 m of bad edge became 190 m. The rest is no fault: the
+  pavement is right with one road and touches a second one at another height (6939,41042; 8056,45025), or it is the walkway of a bridge, 0.3-0.4 m high.
+  A plain second run of `pavements` on a finished level moved many right stretches: do not do that.
+- Pale and dark patches with sharp edges on the yellow bars (michi's picture, Agno, ti_0_0 2497,1554; 2026-12-31): the paint lies 20 mm over the asphalt,
+  the wear 3-19 mm, but `road_wear.clear_of` lifts whole triangles of wear over the crests of the road, up to 20 mm OVER the paint. `street_ground` lifts every
+  piece of paint over the wear under it (at most 45 mm; 17,500 m2 in ti_0_0, 23,700 in ti_1_0, 1,400 in ti_0_9). At that cap a second run would lift again, so
+  the step leaves a level alone that has `mp_yard_asphalt`.
+- Forecourts looked like the road (same picture): `mp_hard_asphalt` was Italy's road asphalt. `street_ground` gives the yards in roads/surfaces
+  `mp_yard_asphalt` (`kerb_textures.yard`, 12 m a repeat, lanes along the longest side of the yard). Hand-made shapes keep the old one. At a mean tone of 150 it looked
+  like concrete in the sun; 137 now.
+- Order: clean_ground, street_ground, piazze (it measures the lifted paint), stone_kerbs, shared_edits.
+- Cost: ti_1_0 roads 3,005 to 3,021 MB raw with the new pictures, no triangle more from street_ground; ti_0_9 (a small mountain zone) 5,738 pavement triangles
+  before, 5,688 near and 4,634 far after.
 - v3.6 (2026-12-24, screenshot 5): a pavement between two roads at different heights was right on the side of its own road and
   climbed or fell 2-4 m to the other one (30-70 degrees, 4,900 m2 on the whole map). The first fix (every vertex to its nearest
   road) only moved the teeth: vertices at one place belong to two pieces, and between two roads the nearest one changes from
@@ -331,3 +362,65 @@ road. Runs on a finished level (swap_buildings, last), about 4 minutes a zone (2
   the build.
 - The rails are laid in the stages (build_level.py), not in a finishing step: after a change here "[zone finish]" is
   no use, the zone needs its build from the start.
+
+## Lugano in michi's five pictures: low walls, wear, tones (low_kerbs, stone_kerbs, street_ground, 2026-12-31)
+
+michi: "u see how wrong this looks?", then "migliora dappertutto proceduralmente". Pictures from the Godot game, places in ti_1_0.
+- **The kerb of the island at Piazza Indipendenza was a wall of the survey**: rough blocks with a saw-tooth top. A wall top of which at least
+  35 % of the outline has paving beside it and that stands less than 0.45 m over it is a kerb. `low_kerbs.find` finds them (5,534 in Lugano, 252 km of
+  outline), `stone_kerbs` takes them out of the walls and builds them in granite: 1.02 million triangles become 0.35 million.
+- The top of such a wall saws up and down by 5 to 20 cm. A running median flips from one side of the saw to the other; a plane fitted
+  without its outliers (`even`) gives the clean edge.
+- The gaps up to 0.9 m between a pavement and the wall behind it are closed (`fill`, 857 m2 in Lugano).
+  I first took the ground coming through the pavement for the cause of the grass there. Measured: 2 m2 of 410,000. Measure before naming a cause.
+- **The wear was the heaviest thing of the roads**: 11 of the 13 million marking triangles of ti_1_0 are road_wear and yard_wear. Now drawn from 240 m on.
+- Tones, linear: road 0.20, pavement 0.24, wall tops alike, all white in the sun. Now pavement 0.21, yards 0.165, granite 0.30; the carriageway is
+  darkened in the game (surfaces.gd, about 0.085). Two threads were about to darken the same road: agree on one place for a tone.
+- Slow: `own_street` went through the faces of all pavements once for every AI road (over 6 min in Lugano, now seconds, all roads in one call);
+  `faces_of` built its search tree again for every wall mesh. `find` over all of Lugano at once was killed at 13.7 GB while the slicer ran: by squares of 256 m it takes 3 GB.
+- **The car park under Piazza Castello** looked like an empty grey box from the square: its floor was one flat colour. It is asphalt now;
+  `rampe_lugano` changes it on a level that already has the car park.
+
+### The pavement in front of houses (michi's pin at Magliaso, "it's horrible", 2026-12-31)
+
+- One grey surface with wide soft smears, no structure, no edge at the house. The smears came from the clouds and patches that the game's shader lays
+  over all asphalt (detail.gdshaderinc; pavements have weak ones of their own now), and our first picture of the pavement had soft clouds as
+  well. The new one (`kerb_textures.walk`, 6 m a repeat) has grain, joints, sealed trenches, cracks and no clouds.
+- The joints lie square to the kerb: `turns` turns the picture by the nearest kerb in steps of 15 degrees. Where two steps meet the picture jumps, which on asphalt
+  looks like one joint more. Not on a wide pavement: at the orange house the repairs were cut into rags. Patches under 20 m2 go with their neighbour now.
+- `walled`: an edge of the pavement with a house front or a wall within 0.3 m gets a strip 0.28 m wide with the dirt of the corner, on the
+  same picture as the kerb stones, so no draw call more. 39 km in Lugano. Where such an edge met a plain one in a
+  straight line the band had to run out before the corner, and a front of one long edge got none at all: it runs out on the next edge now. The first pictures of Lugano did
+  not show it, a view straight at a house front did. The pavement gives way for it (`inset`): nothing lies on top of something else.
+- Humps: beside a wall the survey's ground is partly the wall's. At (6274, 2041) the pavement went 0.3 m up and down over a width of 2 m. `pavements.humps`
+  keeps a pavement to the height of its own kerb with 3 % of fall, except beside a yard or path, on walkways of bridges and on streets of their own.
+  43,800 m2 in Lugano (of 410,000), 15,200 m2 in ti_0_0. fault_count of Lugano before and after: senseless paint 402 and 11, rough low walls 5,046 and 154, grey kerb faces 1.17 million and 0.
+- The step stopped on ti_0_0 with "Ring edge missing" (one needle in a wall top): `low_kerbs.union` tries other grids. Lugano had none: try a second zone.
+- The disk of the container was full after five copies of Lugano: `unzip` went on with truncated files. Look at `df` before a copy, delete own old ones first.
+
+## Broken slabs and fins (step `calm_lines`, 2026-12-31)
+
+- "Slabs lying askew on the grass" (Lugano, 5865, 1642) were mostly no slabs but stains: when the steep faces of a yard were taken out, the wear layer
+  (`mp_wear_*`) over them stayed and hung over the meadow. Around the station alone that was about 13,000 m2. Wear with no surface within 0.25 m under it
+  goes. Look at the materials of a strange patch first: the edges of the yard were worked on for long before that was done.
+- The yard under them had been cut out as squares of the 2 m grid, which left a staircase for an edge. The corners of such an edge move onto one smooth
+  line, no more than 1.6 m along and 0.8 m up or down. Pieces of a yard steeper than 0.5, and lone ones under 16 m2 on a slope, go as well.
+- The concrete fin at 6256, 2103 is a pavement between two roads that took the height of the upper one for a few metres. A pavement corner keeps the
+  height of the road right beside it; what stands over that goes down. The first version tilted good corners at 5843, 1645: corners at the height of
+  the road beside them are held.
+- `calm_lines.py LEVELROOT --level NAME --count` counts what is left; `fault_count.py` calls the same function.
+- Biasca had fewer fins after `calm_lines` (93 to 27 m2) and more at the end of the line (74 places): `stone_kerbs` calls `pavements_step`, which puts a
+  pavement down to its road by up to 2.1 m, and next to one that stayed up a new fin stood (77 m2). Now `stone_kerbs` calls `calm_lines.calm_pavements`
+  right after it (77 to 33 m2). A repair of heights belongs after the last step that moves them.
+- The counter took every steep face from 50 cm2 on, also needles 5 cm high that the stones leave. It counts faces that rise 20 cm or more (`FIN_SEEN`).
+- The strips between a pavement and a wall rose by 1 m in Biasca (5652, 40582), where two pavements at different heights share a gap: `fill` leaves out what is steeper than 0.4.
+
+## Stone banks that became pavements (stone_kerbs, 2027-01-01)
+
+- The rule for low walls (`low_kerbs.find`) looks at the height over the paving beside the outline. A bank of stone under a mountain road starts at the
+  height of the road and goes down 6 m: where it has paving beside it, it is low. In ti_2_4 2,400 m2 of such slopes became asphalt pavements
+  hanging down the hill. A top wider than 0.75 m with more than a quarter of it steeper than 35 % stays a wall now (2,400 to 40 m2). Lugano and Biasca
+  have hardly any, so a round has to be tried on a mountain zone too.
+- Found by running `ground_check.py` at the very end of the line: the one in the swap measures right after `clean_ground`, before `stone_kerbs`.
+- The same step gives a low raised square an even top. The old one went up and down with the ground, so the humps of the earth stood on the new one:
+  290 m2 in ti_0_m1, most of it on the car park at 3633, -672. `stone_kerbs.ground_under` takes that earth away, at most 0.7 m, now 1 m2 is left.

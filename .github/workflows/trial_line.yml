@@ -1,0 +1,105 @@
+# A trial of the next round: finished zones take their whole line of beamng/swap/all_lines.txt and go to a draft of the trial, which no build and no
+# player reads. beamng/swap/trial.txt names them, one a line: "<zone> <draft its finished zip comes from>". Started by a change of that file, only on the
+# joint branch. The drafts of the real round (ticino-zones-swap, ticino-completo, ticino-zones-v*) are only read here, never written.
+name: Trial of the next round
+
+on:
+  push:
+    branches: [claude/project-thread-hts1yj]
+    paths: [beamng/swap/trial.txt]
+concurrency:
+  group: trial-line-${{ github.sha }}      # a second list does not wait for the first
+  cancel-in-progress: false
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  OUT_TAG: ticino-trial-next-round
+jobs:
+  setup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      rows: ${{ steps.r.outputs.rows }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: r
+        run: |
+          grep -vE '^ *(#|$)' beamng/swap/trial.txt | jq -Rnc '[inputs | [splits(" +")] | {zone: .[0], from: .[1]}]' | sed 's/^/rows=/' >> "$GITHUB_OUTPUT"
+          gh release view "$OUT_TAG" > /dev/null 2>&1 || gh release create "$OUT_TAG" --draft --target "$GITHUB_SHA" \
+            --title "Ticino: trial of the next round (draft, not for players)" --notes "Finished zones with their whole new line (trial_line.yml). Nothing reads them but the trials of the Godot port."
+          [ "$(gh release view "$OUT_TAG" --json isDraft --jq .isDraft)" = true ]
+  line:
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        row: ${{ fromJson(needs.setup.outputs.rows) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      N: ${{ matrix.row.zone }}
+      FROM: ${{ matrix.row.from }}
+      MAGLIASO_ROOT: ${{ github.workspace }}/../bm
+      MAGLIASO_DATASET: ${{ github.workspace }}
+      MAGLIASO_BEAMNG_USER: ${{ github.workspace }}/../bm/beamng_user
+      MAGLIASO_BEAMNG_GAME: /nonexistent
+      MAGLIASO_ZONE: ${{ github.workspace }}/beamng/ticino/zones/ti/${{ matrix.row.zone }}.json
+      MAGLIASO_CDAE: "1"
+      PYTHONHASHSEED: "0"
+      PYTHONUNBUFFERED: "1"
+      TILE_WORKERS: "4"
+      PATCH_WORKERS: "3"
+    steps:
+      - name: Disk space and swap
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo swapoff -a || true
+          sudo fallocate -l 8G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - uses: actions/checkout@v4
+        timeout-minutes: 10
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Dependencies
+        run: |
+          # the places made by hand draw their signs with these: without Inter they came out thin and hand_signs knew none of the old ones
+          sudo apt-get update -q > /dev/null && sudo apt-get install -y -q fonts-inter fonts-dejavu-core fonts-dejavu-extra fonts-liberation \
+            fonts-freefont-ttf fonts-stix > /dev/null
+          pip install --progress-bar off -r beamng/pipeline/requirements.txt meshoptimizer==0.2.30a0 libigl==2.6.3
+          mkdir -p "$MAGLIASO_ROOT/logs" "$MAGLIASO_ROOT/dist" "$MAGLIASO_BEAMNG_USER" "$RUNNER_TEMP/zip"
+      - name: The finished zone
+        run: |
+          set -euo pipefail
+          gh release download "$FROM" -p "$N.zip" -p "${N}_part*.zip" -D "$RUNNER_TEMP/zip"
+          for z in "$RUNNER_TEMP"/zip/*.zip; do unzip -q -o "$z" -d "$MAGLIASO_BEAMNG_USER"; rm "$z"; done
+          du -sh "$MAGLIASO_BEAMNG_USER"/levels/*
+      - name: Its whole line
+        working-directory: beamng/pipeline
+        run: |
+          set -euo pipefail
+          L=$(grep "^$N " ../swap/all_lines.txt)
+          S=$(sed 's/.*steps=\([^ ]*\).*/\1/; s/,/ /g' <<< "$L"); R=$(sed -n 's/.*redo=\([^ ]*\).*/\1/p' <<< "$L" | tr ',' ' ')
+          python swap_buildings.py "$MAGLIASO_BEAMNG_USER" --steps $S ${R:+--redo $R} --report "$MAGLIASO_ROOT/swap.json" 2>&1 | tee "$MAGLIASO_ROOT/logs/swap.log"
+          grep '^::warning\|^swap: ' "$MAGLIASO_ROOT/logs/swap.log" | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Check
+        working-directory: beamng/pipeline
+        run: python level_check.py "$MAGLIASO_BEAMNG_USER" "$MAGLIASO_ROOT/level_check.json"
+      - name: Package and upload
+        run: |
+          set -euo pipefail
+          (cd beamng/pipeline && python package.py "$N")
+          cd "$MAGLIASO_ROOT/dist"; ls -l
+          for f in *.zip; do [ "$(stat -c %s "$f")" -lt 2147483648 ] || { echo "::error::$f is over 2 GiB"; exit 1; }; done
+          cp "$MAGLIASO_ROOT/level_check.json" "check_$N.json"; cp "$MAGLIASO_ROOT/swap_faults.json" "faults_$N.json"
+          (cd "$MAGLIASO_ROOT" && zip -q -j "dist/reports_$N.zip" swap*.json level_check.json logs/swap.log)
+          up() { for t in 30 120 300; do timeout 900 gh release upload "$OUT_TAG" "$1" --clobber && return 0; sleep $t; done; return 1; }
+          for f in "$N"*.zip reports_*.zip *.json; do up "$f"; done

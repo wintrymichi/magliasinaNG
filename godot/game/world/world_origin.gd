@@ -9,9 +9,13 @@ extends Node
 signal shifted(delta: Vector3)
 
 const TILE_M := 384.0
-## The origin moves when the car is farther than this from the middle of the origin's tile (more than half a tile
-## plus a margin, so that driving along an edge does not move it back and forth).
-const SHIFT_M := 576.0
+## The origin moves when the car is farther than this from the middle of the origin's tile. A move takes 40 to 50 ms, because
+## every node of the scene (30,000) gets a new place in the same frame: so seldom while driving, but always before 2,048 m,
+## up to where a position is exact to 0.12 mm, and earlier when the car stands, where nobody sees the long frame.
+const SHIFT_M := 1800.0
+const SHIFT_INSIDE_M := 830.0            # seen from the seat, half a millimetre is a pixel: below 1,024 m it is half of that
+const SHIFT_FLYING_M := 3800.0           # exact to a quarter of a millimetre up to 4,096 m; 1,800 m would be a long frame every 8 s
+const SHIFT_STANDING_M := 576.0          # more than half a tile plus a margin, so as not to go back and forth along an edge
 
 var tile := Vector2i.ZERO
 var shifts := 0
@@ -38,8 +42,9 @@ func reset(t: Vector2i) -> void:
 
 
 ## Call once per physics step, before anything uses positions, with the car's position. True if the origin moved.
-func follow(p: Vector3) -> bool:
-	if pinned or absf(p.x - TILE_M / 2) < SHIFT_M and absf(p.z + TILE_M / 2) < SHIFT_M:
+func follow(p: Vector3, stands := false, inside := false, flies := false) -> bool:
+	var far := SHIFT_FLYING_M if flies else SHIFT_STANDING_M if stands else (SHIFT_INSIDE_M if inside else SHIFT_M)
+	if pinned or absf(p.x - TILE_M / 2) < far and absf(p.z + TILE_M / 2) < far:
 		return false
 	var t := tile_at(p)
 	var delta := -to_scene(t)

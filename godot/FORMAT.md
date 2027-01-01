@@ -82,7 +82,9 @@ then the raw data. Offsets are bytes from the start of the data.
 ```
 
 `pos` and `normal` float32 x 3, `uv` and `uv2` float32 x 2, `color` uint8 x 4 (RGBA, sRGB), `index` uint32.
-`uv2`, `color` and `normal` may be null. Finest level first; `end_m` is the distance where the level stops being drawn
+`marks`, only on the walls of houses, uint8 x 4: 0, 0, 8 x (metres over the ground + 4), 8 x metres under the top of the wall; the third
+is 0 where it is not known (`export/marks.py`).
+`uv2`, `color`, `marks` and `normal` may be null or missing. Finest level first; `end_m` is the distance where the level stops being drawn
 (0 = no limit). Triangles are **clockwise seen from outside** (as `ArrayMesh` wants and as `.cdae` has them) and UVs have
 V = 0 at the top of the image. The game does not flip anything.
 
@@ -118,3 +120,21 @@ What is drawn beyond the real tiles. A cell `i_j` of level k covers `2^k x 2^k` 
 height 0 of its first tile. A level is split into the next finer one that exists while it is near (`world/far_view.gd`).
 Level 0 gives way to the real terrain within 10 tiles, to the real woods within 4 and the real houses within 6. A cell
 may be in several packages (the first one mounted is used) or all in one package without `tiles`.
+
+## The packs (`tools/build_pack.gd`, from BUILDER 15)
+
+A mesh has one surface for each way of drawing (opaque, cut out, see-through, paint; one- or two-sided) and not for each material. Shader:
+`shaders/world_<alpha>_many[_2s].gdshader`.
+
+- `materials/table.res`: an `ImageTexture` with a row of 5 RGBA pixels for each material. Meta `names`: the material of each row; meta `numbers`: the
+  same numbers, 20 a row: linear tint and alpha; roughness, metallic, cutoff, earth on the slopes (0, from the game); places of albedo, normal, orm, kind of surface (-1, the game fills it
+  in); uv scale x, y, uses vertex colours, -; linear glow, -.
+- A place: -1 no picture, `n` layer n of the 1024 array, `1000 + n` of the 2048 array, 2000 the picture in the surface's own material.
+- `CUSTOM0` of a vertex (RGBA8): low and high byte of its row.
+- Meta `parts` of an `ArrayMesh`: for each surface `[row, first index, number of indices, ...]`, one material after the other; empty for a surface with a
+  material by itself (`free_*`, `tc_*`, `ter_*`, water), which is as it was.
+- `res://common/arrays/<id>_<set>.ctexarray`: the arrays all zones share, in the texture packs. Which picture is which layer is in
+  `godot/game/tools/layers.json` (`export/layer_list.py`); `<id>` is its hash, so packs of two lists can lie side by side.
+- Meta `flat` = true on the node of a road piece in a tile scene: none of it is more than 0.5 m over the ground, so its shadow is not worth a draw. Rare: in central Lugano
+  every tile of `roads/surfaces` has roads that stand 2 to 12 m over the ground somewhere (a tenth of the vertices is over 0.5 m).
+- The pavements of zones made before the map's step `stone_kerbs` get their asphalt (`godot/game/textures/walk_*.png`) here, as `Surfaces.renew` gives it to older packs.
