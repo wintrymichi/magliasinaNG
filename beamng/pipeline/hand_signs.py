@@ -409,17 +409,26 @@ def station_names(zi, lv):
         return {}, {}
     d = json.loads(zi.read(f))
     brand, n = {}, 0
+    # a canopy of benzinai_auto without islands has no pump: its zone, written in the same order, tells which one it is
+    sp = f"{lv}/facilities.sites.json"
+    zones = [z["name"] for z in json.loads(zi.read(sp)).get("zones", [])] if sp in zi.NameToInfo else []
+    with_pumps = {g["pumps"][0][0].rpartition("_pump_area_")[0] for g in d.get("gasStations", []) if g["pumps"]}
+    bare = [z for z in zones if z.startswith("benzinaio_auto_") and z not in with_pumps]
+    if len(bare) != sum(not g["pumps"] for g in d.get("gasStations", [])):
+        raise ValueError(f"hand_signs: {lv}: the stations without pumps are not the zones {bare}")
+    bare = iter(bare)
     for g in d.get("gasStations", []):
+        key = g["pumps"][0][0] if g["pumps"] else next(bare) + "_pump_area_1"
         for o, new, k in titles():
             if g["name"].startswith(o):
                 g["name"] = new + g["name"][len(o):]
                 n += 1
             elif not g["name"].startswith(new):
                 continue
-            brand[g["pumps"][0][0]] = k
+            brand[key] = k
             break
         else:
-            brand[g["pumps"][0][0]] = "local"
+            brand[key] = "local"
     return brand, ({f: json.dumps(d, indent=1).encode("utf-8")} if n else {})
 
 
@@ -470,6 +479,11 @@ def stations(zi, lv, write):
         if not pic:
             continue
         omap = next(f for f in names if f.startswith(d + base + "_atlas_o"))
+        if folder == "benzinai_auto":
+            for f in names:                       # a second station with the name of another one is in no list (benzinai.refuel)
+                g = re.fullmatch(re.escape(d) + r"benzauto_(\d+)_\d+\.cdae", f)
+                if g and f"benzinaio_auto_{g[1]}_pump_area_1" not in brand:
+                    brand[f"benzinaio_auto_{g[1]}_pump_area_1"] = _brand_by_colour(zi, f, sorted(set(brand.values())))
         mine = {k for p, k in brand.items() if p.startswith("benzinaio_auto_")} if folder == "benzinai_auto" else set()
         img = Image.open(io.BytesIO(zi.read(pic[0])))
         files, A = bz.textures(ba.brand_cells(mine) if mine else None)
@@ -499,6 +513,22 @@ def stations(zi, lv, write):
     if out and write:
         ls.write_files(zi, out)
     return n
+
+
+def _brand_by_colour(zi, f, brands):
+    """The one of the brands whose fascia colours, old or new, the shape has."""
+    import benzinai as bz
+    C = np.concatenate([np.frombuffer(m["colors"][2], np.uint8).reshape(m["colors"][:2])[:, :3].astype(int)
+                        for m in cdae.read(zi.path(f))["meshes"] if m["type"] == 0 and m["colors"][0]] or [np.zeros((0, 3), int)])
+    fit = []
+    for k in brands:
+        was, bands = FASCIA_WAS.get(k) or _style_was(k)
+        if any(all((np.abs(C - c) <= 1).all(1).any() for c in colours)
+               for colours in ((was, *bands), bz.fascia_of("migrul" if k == "migrolini" else k))):
+            fit.append(k)
+    if len(fit) != 1:
+        raise ValueError(f"hand_signs: no brand for {f}: {fit or 'no colours'} fit of {brands}")
+    return fit[0]
 
 
 def _style_was(k):
