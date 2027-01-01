@@ -51,6 +51,7 @@ func _run() -> void:
 		var name := "%s_%d" % [Game.option("tag", "look"), n]
 		n += 1
 		var at_once := false
+		var clock := -1.0                     # clock=: seconds of the traffic, to choose what its lights show
 		for part in item.split("/"):
 			if part == "car":
 				g.camera.make_current()
@@ -100,6 +101,8 @@ func _run() -> void:
 				cam.position = WorldOrigin.to_scene(g._safe.tile, Vector3(v[0], v[1], v[2]))
 				cam.rotation_degrees = Vector3(v[4], v[3], 0)
 				cam.make_current()
+			elif part.begins_with("clock="):
+				clock = float(part.substr(6))
 			elif "=" in part:
 				var k := part.get_slice("=", 0)
 				if Graphics.OPTIONS.has(k):
@@ -115,6 +118,8 @@ func _run() -> void:
 			for f in 40:
 				await get_tree().process_frame
 			RenderingServer.render_loop_enabled = true
+		if clock >= 0.0:
+			g.traffic.sim.time = clock
 		for f in 1 if at_once else int(Game.option("frames", "4")):
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw

@@ -59,6 +59,7 @@ player's PC).
 | `world/reflection_effect.gd`, `world/occlusion_effect.gd`, `shaders/rt_*.glsl` | What is traced: mirrors on smooth surfaces, and ambient occlusion within 6 m |
 | `world/shader_warmup.gd` | Draws one thing with every shader before the map loads: a new shader must be in its list |
 | `world/night_lights.gd` | Street lamps (a fixed number of real lights near the car, bright points beyond) and headlights |
+| `traffic/traffic_glow.gd` | At night: the glow of the lit traffic lights, and the red and green that they and waiting cars' brake lights throw on the road |
 | `world/far_lights.gd`, `world/night_points.bin` | Lights of far villages at night, points made from the register of buildings by `godot/export/night_points.py` |
 | `shaders/fog_banks.gdshader` | Banks of volumetric fog near the ground (option `mist`, with the engine's own fog, set by `daylight.gd`) |
 | `shaders/water.gdshader` | Lakes and rivers: depth, mirror, waves |

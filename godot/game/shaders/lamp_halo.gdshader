@@ -6,7 +6,9 @@ render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, cull_disabl
 global uniform float night_haze;       // 0 clear air, 1 damp: glow and cones (daylight.gd)
 global uniform float fog_near;         // 1: the volumetric fog draws the cones of the lamps near the car itself
 
-const float HEAD = 0.26;               // m
+uniform float head = 0.26;             // m
+uniform float cone_part = 1.0;         // 0: a lamp that lights no ground, as a traffic light (traffic/traffic_glow.gd)
+uniform float power = 1.0;
 
 varying vec2 p;
 varying flat float px;
@@ -31,12 +33,13 @@ void vertex() {
 
 void fragment() {
 	float r = length(p);
-	float c = max(HEAD, 2.0 * px);
-	float head = smoothstep(c * 1.25, c * 0.45, r) * 12.0 * mix(1.0, HEAD / c, 0.65);
+	float c = max(head, 2.0 * px);
+	float core = smoothstep(c * 1.25, c * 0.45, r) * 12.0 * mix(1.0, head / c, 0.65);
 	float edge = max(1.0 - r * r / (half_wide * half_wide), 0.0);
 	edge *= edge;
 	float glow = 0.17 / (r * r + 0.10);
 	float down = max(-p.y, 0.0);
 	float cone = smoothstep(1.25, 0.15, abs(p.x) / (down + 0.12)) * smoothstep(0.0, 0.5, down) * 0.42 / (down * 0.55 + 0.45);
-	ALBEDO = (mix(COLOR.rgb, vec3(1.0, 0.95, 0.88), 0.5) * head + COLOR.rgb * (glow + cone) * air * edge) * COLOR.a;
+	vec3 white = mix(COLOR.rgb, vec3(1.0, 0.95, 0.88), 0.5 * cone_part);
+	ALBEDO = (white * core + COLOR.rgb * (glow + cone * cone_part) * air * edge) * COLOR.a * power;
 }

@@ -13,6 +13,7 @@ const EVERY := 0.2                       ## seconds between two choices
 var world: TicinoWorld
 var car: Node3D                          ## the drawn car: the headlights are its children
 var on := false
+var traffic: Traffic                     ## its traffic lights and brake lights shine too
 var _pool: Array[SpotLight3D] = []
 var _signs: Array[OmniLight3D] = []
 var _heads: Array[SpotLight3D] = []
@@ -133,7 +134,9 @@ func _process(dt: float) -> void:
 			continue
 		for i in range(0, a.size(), 7):
 			var p := n.position + Vector3(a[i], a[i + 1], a[i + 2])
-			(signs if a[i + 6] < SIGN_RANGE else near).append([p.distance_squared_to(world.focus), p, tint(a, i), a[i + 6]])
+			(signs if a[i + 6] < SIGN_RANGE else near).append([p.distance_squared_to(world.focus), p, tint(a, i), a[i + 6], 3.5])
+	for s: Array in traffic.glow.shine if traffic else []:
+		signs.append([(s[0] as Vector3).distance_squared_to(world.focus), s[0], s[1], 0.0, s[2]])
 	near.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	signs.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	for i in _signs.size():
@@ -142,7 +145,7 @@ func _process(dt: float) -> void:
 		if l.visible:
 			l.global_position = signs[i][1]
 			l.light_color = signs[i][2]
-			l.light_energy = 3.5 * smoothstep(200.0, 140.0, sqrt(signs[i][0]))
+			l.light_energy = signs[i][4] * smoothstep(200.0, 140.0, sqrt(signs[i][0]))
 	# the last ones are dim, so that nobody sees them change place
 	var edge := sqrt(near[_pool.size()][0]) if near.size() > _pool.size() else 230.0
 	for i in _pool.size():
