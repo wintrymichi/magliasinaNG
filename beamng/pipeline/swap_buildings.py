@@ -1164,6 +1164,17 @@ def stone_kerbs(root, report=None):
     fg.save(lv, reg)
 
 
+def shop_pictures(root, report=None):
+    """The step shop_pictures on the finished level; windows that have their new picture stay as they are."""
+    import finish_guard as fg
+    import shop_pictures as sp
+    lv = os.path.join(root, "levels", LEVEL_NAME)
+    reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
+    sp.shop_pictures_step(root, report)
+    fg.mark(reg, "shop_pictures", "done", note="swapped in on the finished level (swap_buildings.py)")
+    fg.save(lv, reg)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("root")
@@ -1173,7 +1184,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         hand = [n for n in a.steps if n not in ("zebra_photo", "lines_orto", "citta", "under_decks", "mouth_ramps", "lugano_corsie", "acqua", "one_tree", "trees_off_houses",
-                                                "entrance_signs", "dirt_roads", *BRANDS, "house_looks", "calm_lines", "low_tubes", "clean_ground", "street_ground", "piazze", "stone_kerbs", "shared_edits",
+                                                "entrance_signs", "dirt_roads", *BRANDS, "house_looks", "calm_lines", "low_tubes", "clean_ground", "street_ground", "piazze", "stone_kerbs", "shop_pictures", "shared_edits",
                                                 "textures_dds")]      # these after the others, in this order
         import fault_count
         wrong = fault_count.count(a.root)
@@ -1218,6 +1229,8 @@ def main(argv=None):
             apart(piazze, a.root, a.report.replace(".json", "_piazze.json") if a.report else None)
         if "stone_kerbs" in a.steps:                         # after every step that moves a pavement or looks at its materials
             apart(stone_kerbs, a.root, a.report.replace(".json", "_stone_kerbs.json") if a.report else None)
+        if "shop_pictures" in a.steps:                       # after every step that knows an atlas by what is drawn in it
+            apart(shop_pictures, a.root, a.report.replace(".json", "_shop_pictures.json") if a.report else None)
         if "shared_edits" in a.steps:                        # after every step that places something
             apart(shared_edits, a.root, a.report.replace(".json", "_shared_edits.json") if a.report else None)
         if "textures_dds" in a.steps:                        # always the last: from here on the level has no PNG to read

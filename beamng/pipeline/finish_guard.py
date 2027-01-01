@@ -286,6 +286,7 @@ STEPS = {
     "piazze": step(False, after=["*", "perf_race", "citta", "house_looks", "mouth_ramps", "one_tree", "trees_off_houses", "entrance_signs", "dirt_roads", "clean_ground",
                                  "street_ground"]),
     "stone_kerbs": step(True, after=["*", "perf_race", "citta", "mouth_ramps", "lugano_corsie", "lines_orto", "dirt_roads", "clean_ground", "street_ground", "piazze"]),
+    "shop_pictures": step(True, after=["*", "sign_names", "hand_signs", "perf_race", "citta", "house_looks", "piazze", "stone_kerbs"]),
     "shared_edits": step(True, after=["*", "perf_race", "citta", "house_looks", "street_ground", "stone_kerbs", "mouth_ramps", "one_tree", "trees_off_houses", "entrance_signs", "dirt_roads",
                                       "clean_ground", "piazze"]),
     "zone_names": step(True, after=["*", "perf_race", "citta", "house_looks", "piazze", "entrance_signs", "shared_edits"]),

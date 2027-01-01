@@ -23,6 +23,8 @@ from scipy.sparse.csgraph import connected_components
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.append(os.path.join(HERE, "..", "..", "beamng", "pipeline"))
+import shop_flat                                                                 # noqa: E402
 import tdm                                                                       # noqa: E402
 
 NAME = "mp_shop_scene"
@@ -39,6 +41,7 @@ KINDS = {"moda": ("abiti_donna", "abiti_uomo", "boutique", "borse", "scarpe"), "
 # of a shop that says nothing: some are empty, as in any street; what needs a sign (a chemist's, a garage) is not in it
 ANY = ("abiti_donna", "abiti_uomo", "boutique", "scarpe", "borse", "orologi", "libri", "dolci", "fiori", "occhiali", "lampade", "mobili",
        "poltrone", "alimentari", "enoteca", "ufficio", "agenzia", "vuoto", "affittasi", "casalinghi", "giocattoli", "elettronica", "sportive", "pane")
+WRITTEN = ("affittasi",)                # scenes with words in them: never mirrored
 # the first that fits counts
 WORDS = ((r"AUTOSA|GARAGE|CARROZZ|GOMM[EI]|PNEUM|CONCESSION", "auto"), (r"OTTIC", "occhiali"), (r"FARMAC|DROGHER|APOTH", "farmacia"),
          (r"PARRUCCH|COIFF|HAIR|BARBIER|BARBER|ACCONCIAT|ESTETIC|BELLEZZA|BEAUTY|PROFUM|NAIL", "parrucchiere"), (r"LIBR[EAI]|CARTOLER", "libri"),
@@ -122,11 +125,14 @@ class Pictures:
             im = self.image(mat)
             if list(im.size) != size:
                 continue
+            later = None
             for name, (x0, y0, x1, y1, kind, sig) in cells.items():
                 now = np.asarray(im.crop((x0, y0, x1, y1)).resize((3, 3), 4), float).ravel()
                 if np.abs(now - np.frombuffer(bytes.fromhex(sig), np.uint8)).mean() > DIFFERENT:
-                    self.changed.append((plain(mat), name))
-                    continue
+                    later = later or shop_flat.cells_of(cells, shop_flat.place(mat))          # a zone that has beamng/pipeline/shop_pictures.py behind it
+                    if name not in later or np.abs(now - shop_flat.colours(later[name][1])).mean() > DIFFERENT:
+                        self.changed.append((plain(mat), name))
+                        continue
                 k, _, door = kind.partition("+")
                 out.append((x0 / im.size[0], y0 / im.size[1], x1 / im.size[0], y1 / im.size[1], k, bool(door)))
             if out:
@@ -306,7 +312,7 @@ def choose(wins, signs):
         first = {s: j if kind else dice(where, s) for j, s in enumerate(pool)}
         w.scene = min(pool, key=lambda s: (sum(n.scene == s for n in near), first[s]))
         same = [n for n in near if n.scene == w.scene]
-        w.flip = (not same[-1].flip) if same else dice(where, "flip") < 0.5
+        w.flip = w.scene not in WRITTEN and ((not same[-1].flip) if same else dice(where, "flip") < 0.5)
         w.dark = dice(tuple(np.round(w.at / 12).astype(int).tolist()), "dark") < 0.22
 
 

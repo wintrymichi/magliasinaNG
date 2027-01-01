@@ -397,7 +397,7 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
 - **Shop windows (2027-01-01).** michi on the drawn ones: "che merda quelle texture". Flat drawings on a pane stay flat however fine they are. Now 35 rooms are
   built and rendered in Blender (`beamng/blender/shop_scenes.py`, CC0 models), and the Godot packs show them with depth behind the glass
   (`godot/export/shopwins.py` after `marks.py`, `shaders/shopwin.gdshaderinc`). The zones stay as they are: the step finds the drawn cells in the
-  exported package by `shop_cells.json` (place and colours of each cell). BeamNG still has the drawings.
+  exported package by `shop_cells.json` (place and colours of each cell). For BeamNG: `shop_pictures`, below.
   - A changed atlas of a place by hand moves the cells: then the step says "other pictures than in shop_cells.json" and leaves them. Add the new cells there.
     That is why the frieze of `lugano_indipendenza` is no longer placed but still drawn in its atlas.
   - The uv of the new zones carry whole numbers over the place in the atlas: without taking them off, not one window and no sign was found.
@@ -406,6 +406,12 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
   - The same picture three times under one sign (three red cars) looks worse than three drawings: kinds that fill several windows need several scenes.
   - Painted hills on screens and posters were the last thing that looked drawn: they are crops of our own game pictures now (`shop_views/`).
   - After new scenes the textures must be imported again (`godot --headless --import`), or the new layers are black.
+  - Half of the "AFFITTASI" signs were mirrored: a mirrored room is a cheap second one, but not where something is written (`shopwins.WRITTEN`).
+  - **In BeamNG** (step `shop_pictures`, prepared 2027-01-01, in no zone yet) the same renders go as flat pictures into the cells of the atlases
+    (`shop_flat.py`). Tried on ti_0_m1: 68 windows in 17 atlases, 73 shapes changed in nothing but material names, a second run does nothing.
+    There the sign over a window is not read, the cell says what is sold: the chemist's had clocks, so cells got their kind in `shop_cells.json`.
+    The buildings by hand have no emissive picture, so their windows stay dark at night. Not looked at in the game, only in render3d.
+    An overlay of a region slice has no shapes: the step needs a whole zone.
 - Do not compare the draws of two packs before checking that they hold the same tiles: an old trial pack (276 tiles against 393) looked a
   third cheaper.
 - The underside of a window sill is NOT a hidden face: from the street one looks at it from below. It was dropped as hidden and every sill
