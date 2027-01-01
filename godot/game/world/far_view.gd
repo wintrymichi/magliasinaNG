@@ -196,6 +196,8 @@ func _show(key: String, loaded: Dictionary) -> void:
 		_shown[key] = state
 		n.visible = seen
 		n.set_instance_shader_parameter("both", both)
+		for c: GeometryInstance3D in n.get_children():      # the shadows of a tile's wood (FarWood)
+			c.set_instance_shader_parameter("both", both)
 		if real is MeshInstance3D and real.material_override:
 			real.material_override.set_shader_parameter("both", n.visible)
 

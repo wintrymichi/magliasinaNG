@@ -377,6 +377,7 @@ func _apply_shadows(q: int) -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == 0 else \
 			DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = [150.0, 300.0, 500.0, 500.0][q]
+	RenderingServer.global_shader_parameter_set("shadow_to", sun.directional_shadow_max_distance if q > 0 else 1e9)      # from there on FarWood's; the lowest level has none
 	sun.directional_shadow_blend_splits = q >= 2
 	# Edges that widen with the distance (light_angular_distance) cost 1 to 2 ms at 1440p: every pixel first looks for what shades it.
 	# One width for all, set with the hour in _apply_hour, gives leaves their soft spots for nothing.

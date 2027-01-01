@@ -94,6 +94,11 @@ func _ready() -> void:
 		s.get_rid()
 		s.get_shader_uniform_list()
 	TreeLibrary.setup()
+	FarWood.setup()
+	for s: Shader in FarWood.shaders():
+		s.get_rid()
+		s.get_shader_uniform_list()
+		_kept.append(s)
 	Surfaces.setup()
 	for m: ShaderMaterial in TreeLibrary.shaders():
 		m.shader.get_rid()
@@ -113,6 +118,8 @@ func _ready() -> void:
 		_far_materials[kind] = ShaderMaterial.new()
 		_far_materials[kind].shader = preload("res://shaders/far.gdshader")
 		_far_materials[kind].set_shader_parameter("last", 0.0 if kind == "ground" else 384.0 * index.far.near[kind])
+	_far_materials.trees.set_shader_parameter("crowns", load("res://trees/textures/far_wood.webp"))
+	_far_materials.trees.set_shader_parameter("wood", true)
 	RenderingServer.global_shader_parameter_set("view_m", 384.0 * terrain_radius)
 	WorldOrigin.shifted.connect(_on_shifted)
 
@@ -408,6 +415,8 @@ func _files(j: Dictionary) -> PackedStringArray:
 				out.append(index.path(j.zone, "terrain/%d_%d.res" % [j.at.x, j.at.y]))
 			return out
 		"far":
+			if FarWood.singles and j.far == "trees" and j.level == 0:       # FarWood reads them itself, the card never gets them
+				return []
 			return [index.path(j.zone, "mesh/far.%s.%d.%d_%d_0.res" % [j.far, j.level, j.cell.x, j.cell.y])]
 	return []
 
@@ -701,6 +710,7 @@ func _work(j: Dictionary) -> void:
 				node = ps.instantiate()
 				if j.r == TREES_R:
 					TreeLibrary.plant(node, j.at, j.res[1], j.woods)
+					FarWood.shadows(node, node.get_meta("trees", {}), j.res[1])
 				elif j.r == 1:                   # the packages' verge grass: the game grows its own (GrassField)
 					for c in node.get_children():
 						if c.is_in_group("g_cover"):
@@ -721,7 +731,12 @@ func _work(j: Dictionary) -> void:
 						c.set_meta("mesh", c.mesh)
 						c.mesh = null
 		"far":
-			if j.res[0]:
+			if FarWood.singles and j.far == "trees" and j.level == 0:
+				var place := "mesh/far.%%s.0.%d_%d_0.res" % [j.cell.x, j.cell.y]
+				node = FarWood.tile(index.path(j.zone, place % "trees"), index.path(j.zone, place % "ground"))
+				if node == null:
+					node = MeshInstance3D.new()      # a few bushes: nothing to draw
+			elif j.res[0]:
 				node = MeshInstance3D.new()
 				node.mesh = j.res[0]
 				node.material_override = _far_materials[j.far]
