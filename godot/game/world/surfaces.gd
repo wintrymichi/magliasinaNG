@@ -4,7 +4,7 @@ class_name Surfaces
 ## by its name when its zone's ground is loaded.
 
 enum { ASPHALT, CONCRETE, PLASTER, GRASS, LITTER, GRAVEL, ROCK, SOIL, PAINT, EDGE, WALK,
-		WALL, RUBBLE, PIODE, COPPI, TEGOLE, OPENING, PLINTH, CELLS, BRICK, PANEL }                  # from WALL on: shaders/house.gdshaderinc
+		WALL, RUBBLE, PIODE, COPPI, TEGOLE, OPENING, PLINTH, CELLS, BRICK, PANEL, SHOP }                  # from WALL on: shaders/house.gdshaderinc
 
 ## Whole names, or the beginning of one with a * at the end; the first that fits counts. Only things that stand still: the relief
 ## lies on the map, a thing that moves would swim through it. The hand-made houses (mp_<name>_...) keep their own look, and
@@ -30,6 +30,7 @@ const KINDS := {
 	PLINTH: ["bld_plinth"],
 	BRICK: ["bld_brick*"],
 	PANEL: ["bld_panel*"],
+	SHOP: ["mp_shop_scene"],
 	CELLS: ["bld_house_atlas", "bld_house_lit", "mp_auto_atlas", "mp_auto_lit"],
 }
 
@@ -143,7 +144,26 @@ static func renew(mat: ShaderMaterial, material: String) -> void:
 
 
 ## On the main thread, before the first zone is loaded.
+## Only to measure the shader of many materials: --many=early (the table is read for every corner, as up to build 28) or --many=small
+## (one array for all pictures, so they are wrong).
+static func _many() -> void:
+	var how: String = {"early": "TABLE_IN_VERTEX", "small": "ONE_ARRAY"}.get(Game.option("many"), "")
+	if how == "" or _others:
+		return
+	for k in ["opaque_many", "opaque_many_2s", "scissor_many", "scissor_many_2s", "blend_many", "blend_many_2s"]:
+		var path := "res://shaders/world_%s.gdshader" % k
+		if ResourceLoader.exists(path):
+			var sh := load(path) as Shader
+			sh.code = sh.code.replace("#define MANY", "#define MANY\n#define " + how)
+			_others.append(sh)
+	print("shaders of many materials: ", how, " in ", _others.size())
+
+
+static var _others: Array[Shader] = []
+
+
 static func setup() -> void:
+	_many()
 	RenderingServer.global_shader_parameter_set("surface_tex", _pictures()[0])
 	RenderingServer.global_shader_parameter_set("weather_tex", _pictures()[1])
 	for i in HOUSES.size():
@@ -155,7 +175,8 @@ static func apply() -> void:
 	RenderingServer.global_shader_parameter_set("surface_on", float(Graphics.get_option("relief")))
 
 
-const HOUSES := ["house_colour.jpg", "house_relief.jpg", "openings_colour.png", "openings_relief.png", "cells_colour.png", "cells_relief.png"]
+const HOUSES := ["house_colour.jpg", "house_relief.jpg", "openings_colour.png", "openings_relief.png", "cells_colour.png", "cells_relief.png",
+		"shop_room.jpg", "shop_front.webp"]
 
 static var _kept: Array = []
 

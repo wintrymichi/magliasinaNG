@@ -621,6 +621,13 @@ Where things are: `shaders/house.gdshaderinc` (plaster of three ages, slabs, bri
   out so small that only its dark rim showed, like black leaves: it stays below 2 m.
 - `look.tscn`: cam= counts from the tile where the origin stands, not from the one in --place. A car placed at x = -348 of tile (35, 16) moves it to
   (34, 16), and the camera ends a tile off, under a hill, where the ground seems missing. Give --place its own tile and 0 to 384 (0 to -384 in z).
+- Shop windows (`shopwin.gdshaderinc`, 2027-01-01): one quad, two pictures, two reads: the ray goes through the glass to the plane of the things in the
+  window and to the box of the room. The pictures hold what one eye at 4 m sees, so the room shifts right when one walks past. The street in the
+  glass is computed, because the engine's reflections do not know the houses across; it must be added as light, as a colour it vanishes in the shade.
+  A pack made by `shopwins.py` needs a game that has this shader: an older build shows `mp_shop_scene` as plain coloured panes.
+  A local variable of an include with the name of a global uniform (`lamps`) is taken for the uniform, without an error: the windows went black by day.
+  The small test scene does not declare that uniform and showed nothing wrong; only the game's picture did.
+- Two `look.tscn` at once do not fit in 16 GB with Lugano: one is killed without a word. One after the other, several views and hours in one run.
 - A Blender bake of an hour goes with `--keep DIR`, so that a restart of the machine costs one picture and not all.
 
 ## Grass and undergrowth (31.12.2026)
@@ -704,6 +711,10 @@ Where things are: `shaders/house.gdshaderinc` (plaster of three ages, slabs, bri
   times longer than wide when it is made (not in the shader, where the skewed look-up showed as dots), over wide regions, no flakes.
 - A white glare at the horizon: the brighter clouds were multiplied after the haze in front of them was mixed in. Light the cloud
   first, then mix the haze.
+- Dusk after the dark asphalt: build 23 had the road and the shaded side nearly black at sunset, though the exposure there had been
+  raised by a quarter. The road reflects almost three times less than before, and under a low sun only the sky lights it. More exposure
+  only bleaches the sky; `DUSK_LIFT` gives light to the shade itself (ambient colour, no cost). `sky.tscn` now has a wall that hides
+  the low sun: road in its shadow 29 before and 54 now at 20:42, 23 and 41 at 21:36; 16:30 the same, 23:30 16 and 19.
 - `sky.gd` first saved its weather among the player's settings, and the next picture of a place came without clouds: `set_option(.., false)`.
 - `tests/sky.tscn` shows the sky alone in 15 s; the same change judged in a town takes 5 minutes.
 - `look.gd` at a heavy place ran out of time: after the loading screen the 3D view is drawn again, 3 s a frame without a card, 100 frames of
@@ -751,6 +762,52 @@ Where things are: `shaders/house.gdshaderinc` (plaster of three ages, slabs, bri
 - Ray tracing with packs of many materials (found by the textures thread, 31.12.2026): `ray_tracing.gd` typed the picture arrays `Texture2DArray`; arrays from a pack are `CompressedTexture2DArray`,
   whose common base is `TextureLayered`, and none of them has `get_mipmap_count()`: ask `RenderingDevice.texture_get_format()`. 45 array pictures copied in central Lugano (BUILDER 15) without a
   script error; the traced picture itself has not been looked at.
+- 31.12.2026: the licence check of the repository had not been run on the game branch for a day: 112 files without a line in `godot/CREDITS.md`, all of known origin
+  (some lines named a folder, and the check wants a pattern such as `folder/*`). `godot/game/tools/build_windows.sh` runs it before each build and stops.
+
+### Breaking a wall without a long picture (31.12.2026)
+
+- The PC's longest pictures in Lugano came from a test drive that went in a straight line **through houses**. On a lane (`fast_test --carry=1 --box=33,14,37,18 --kmh=90`) no wall
+  breaks and almost no picture is long. Before measuring speed look at "walls broken" in the lines of `--slow=<ms>`; the word `each` there names every script and part that took time.
+- Cutting a mesh copied the whole mesh for every triangle: a packed array that two variables hold is copied at the next write. Take it out (`a[i] = null`), write, put it back, **and let go of the
+  local variable** before calling something that writes to it again (the first repair forgot that).
+- `MeshCut` now asks the box of each of the six prisms and the planes before it takes a triangle apart, cuts a mesh in pieces of 2 ms (after each triangle the arrays are whole), and a body keeps
+  three corners per triangle, so its shape takes the list as it is. The room behind the hole looks its house's triangles up once and is built in a later frame.
+  Counted in the cloud: the rest of a blow 6 to 10 ms a frame before, 2 to 3 ms now. The physics step of the blow is still 8 to 9 ms there, half of it Jolt building the new bodies.
+- Shader of many materials: nested `?:` with `textureGrad` became real branches with `texture()` (the picture's number is flat, so the derivatives are right), and shadows of solid things no
+  longer read the table. Same three groups of houses drawn by both: mean difference 0.1 to 0.2 of 255, only the mip level of single pixels. The gain on the card is not measured yet.
+- A whole Lugano view takes the software renderer more than 7 minutes. To compare a shader load one or two packs and draw single meshes with a lamp: 15 s. Load only the zone that is looked at, or memory runs out.
+
+### New houses: count what is in view, not what is in the zone (31.12.2026)
+
+- The house parts of Lugano grew from 5.9 to 17.7 million triangles, and we expected the card to suffer. That is the sum over the whole zone; the parts have three levels (75, 130 and 600 m).
+  `tests/view_count.tscn` counts what the distances let through at a place: tile (36, 16) 26.3 million triangles before (old zone, surfaces not merged), 26.6 with the new houses; at the place in Lugano with the most new house
+  parts, tile (40, 20), 26.1 and 26.6. A third of it is far trees, 8.7 million. Nothing to simplify for the triangles; the shader of the fronts is what the PC has to measure.
+- Two wrong counts first: moving the car without `jump_to` leaves `world.focus` where it was, so the tiles of another place were counted; and the trial pack of central Lugano was compared with a whole zone.
+
+### Which pass of the card is slower? (31.12.2026)
+
+- BUILDER 15 costs 0.6 ms of card time in central Lugano with a third fewer draws; the lighter shader (branches, no table in shadows) changed nothing on the PC.
+  Counted for the 5,479 meshes that are in view with both: triangles and corners are the same; only the second vertex buffer grows (106 to 141 MB: CUSTOM0, 4 bytes a corner, and
+  colours and tangents that only one of the merged materials needs). So neither culling nor geometry explains it by itself.
+- Godot's own switch `--gpu-profile` (before the `--`, works in the released engine too) prints once a second how long each pass took: depth pre-pass, shadows, opaque, transparent. Its "total" is
+  another frame's: use the lines. Compare two packs with it before changing a shader again.
+- `--slow=<ms>` costs time itself: it says who took it, not how fast the game is. Measure speed without it.
+- Answer from the PC (build 27, pack 14 to 15, card ms): opaque pass 3.0 to 3.6, depth pre-pass 2.4 to 2.8, transparent 1.2 to 1.3, shadows the same, SSAO 0.97 to 0.53. SSAO itself is right with 15: its picture and
+  the normals of three meshes, drawn with both packs, are the same; so the card probably books a part of the depth pass on it (the two together are 3.4 in both), and what is lost is the opaque pass.
+- So now only the row goes from the corners to the pixels, and the pixels read the table (`LATE` in `world.gdshaderinc`). Fifteen numbers a corner less, in the depth pass too. Same picture. On the PC (build 29): opaque pass 3.62 to 3.13 ms, 73 to 77 fps at (36, 16); choosing between the arrays costs nothing.
+  `--many=early` is the old way, `--many=small` takes every picture from one array (wrong pictures) and so shows what the choice between arrays costs.
+
+### Several walls in one picture (31.12.2026)
+
+- The PC showed 77 to 95 ms with 4 to 8 walls in **one** picture: a long picture asks for up to 12 physics steps in the next, and each of them meets another wall. While walls break at most 3 steps a picture are done now
+  (half a second after each wall; the game then runs a little slow below 40 fps).
+- A wall's cost was the collision: cells of 64 m with a thousand triangles that Jolt makes anew after each cut. The worker now takes a cell apart in parts of 16 m (`MeshCut.index_apart`, `Destruction._apart`), what lies flat stays
+  one part, or wheels would feel joints; and a body gets a hole with six planes instead of thirteen. Counted in the cloud, step of the blow: 8.5 to 5.5 ms.
+- On the PC (build 29) the longest picture with walls broken went from 85 and 95 ms to 52 and 45, with at most 4 walls.
+- **The count itself made long pictures** (1.1.2027): the PC's outer clock saw 55 to 84 ms that no `slow:` line named. `SlowFrames` looked through the whole tree for new scripts every 120 pictures, 43 to 65 ms in
+  the cloud, and set its clock anew afterwards, so it left itself out. Now nodes are noted when they come, and its own time is a part of every line (`own`, at most 0.6 ms). A measuring tool must count itself.
+
 
 ## A zone of a draft with more forest types than the base (2027-01-01)
 

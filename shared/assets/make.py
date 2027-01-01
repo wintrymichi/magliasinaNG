@@ -117,7 +117,7 @@ def chainlink(out):
 
 
 with open(os.path.join(HERE, "cc0.json"), encoding="utf-8") as _f:
-    CC0 = json.load(_f)
+    CC0 = {k: v for k, v in json.load(_f).items() if "only" not in v}
 # texture: (asset, repeats across the picture, mean colour sRGB 0..255, contrast kept, what our drawing adds)
 PHOTOS = {
     "asphalt": ("Asphalt031", 2, (132, 132, 133), 0.8, "clouds"), "concrete": ("Concrete034", 1, (158, 155, 148), 1.0, None),
