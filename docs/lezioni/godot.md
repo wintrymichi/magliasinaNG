@@ -747,7 +747,7 @@
 - `--slow=<ms>` costs time itself: it says who took it, not how fast the game is. Measure speed without it.
 - Answer from the PC (build 27, pack 14 to 15, card ms): opaque pass 3.0 to 3.6, depth pre-pass 2.4 to 2.8, transparent 1.2 to 1.3, shadows the same, SSAO 0.97 to 0.53. SSAO itself is right with 15: its picture and
   the normals of three meshes, drawn with both packs, are the same; so the card probably books a part of the depth pass on it (the two together are 3.4 in both), and what is lost is the opaque pass.
-- So now only the row goes from the corners to the pixels, and the pixels read the table (`LATE` in `world.gdshaderinc`). Fifteen numbers a corner less, in the depth pass too. Same picture. Not measured yet:
+- So now only the row goes from the corners to the pixels, and the pixels read the table (`LATE` in `world.gdshaderinc`). Fifteen numbers a corner less, in the depth pass too. Same picture. On the PC (build 29): opaque pass 3.62 to 3.13 ms, 73 to 77 fps at (36, 16); choosing between the arrays costs nothing.
   `--many=early` is the old way, `--many=small` takes every picture from one array (wrong pictures) and so shows what the choice between arrays costs.
 
 ### Several walls in one picture (31.12.2026)
@@ -756,3 +756,6 @@
   (half a second after each wall; the game then runs a little slow below 40 fps).
 - A wall's cost was the collision: cells of 64 m with a thousand triangles that Jolt makes anew after each cut. The worker now takes a cell apart in parts of 16 m (`MeshCut.index_apart`, `Destruction._apart`), what lies flat stays
   one part, or wheels would feel joints; and a body gets a hole with six planes instead of thirteen. Counted in the cloud, step of the blow: 8.5 to 5.5 ms.
+- On the PC (build 29) the longest picture with walls broken went from 85 and 95 ms to 52 and 45, with at most 4 walls.
+- **The count itself made long pictures** (1.1.2027): the PC's outer clock saw 55 to 84 ms that no `slow:` line named. `SlowFrames` looked through the whole tree for new scripts every 120 pictures, 43 to 65 ms in
+  the cloud, and set its clock anew afterwards, so it left itself out. Now nodes are noted when they come, and its own time is a part of every line (`own`, at most 0.6 ms). A measuring tool must count itself.

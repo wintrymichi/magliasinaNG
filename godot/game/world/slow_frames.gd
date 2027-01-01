@@ -5,18 +5,19 @@ extends Node
 ##   steps    scripts of the physics steps         physics  the physics server (Jolt), with the shapes of new bodies
 ##   scripts  every _process                       sync     what waited for the drawing: messages, changes given to the renderer
 ##   draw     culling and recording                rest     waiting for the card, the screen or the frame limit, and input
+##   own      this count and its lines in the log, for the picture before
 ## and `each`: the scripts that took 1 ms or more in that picture, all physics steps together, and what they noted themselves.
 ## Godot's own TIME_PROCESS and TIME_PHYSICS_PROCESS are the worst of the last second, and the first has the drawing in it.
 
-enum { STEPS, PHYSICS, SCRIPTS, SYNC, DRAW, REST }
-const NAMES: PackedStringArray = ["steps", "physics", "scripts", "sync", "draw", "rest"]
+enum { STEPS, PHYSICS, SCRIPTS, SYNC, DRAW, REST, OWN }
+const NAMES: PackedStringArray = ["steps", "physics", "scripts", "sync", "draw", "rest", "own"]
 const TELL_US := 5000000
 
 var world: TicinoWorld
 var limit := 40.0
 var _last := 0                           # us, when the part before ended
-var _now := PackedInt64Array([0, 0, 0, 0, 0, 0])
-var _sum := PackedInt64Array([0, 0, 0, 0, 0, 0])
+var _now := PackedInt64Array([0, 0, 0, 0, 0, 0, 0])
+var _sum := PackedInt64Array([0, 0, 0, 0, 0, 0, 0])
 var _steps := 0
 var _pictures := 0
 var _long := 0
@@ -26,6 +27,8 @@ var _had := {}
 var _marks := {}                         # [node, in the physics steps?] -> its Mark
 var _mark_us := 0
 var _look := 0
+var _scripts := {}                       # nodes with a script of their own for every picture or step
+var _fresh := true
 static var each := {}                    # what -> us in this picture
 static var on := false
 
@@ -55,7 +58,20 @@ func _mark(what: String) -> void:
 	_mark_us = t
 
 
+## Every node with a script, as it comes: looking through the whole tree took 40 to 65 ms every two seconds, and the count did not see it.
+func _comes(n: Node) -> void:
+	if n.get_script() != null and not n is Mark and n != self and (n.has_method("_process") or n.has_method("_physics_process")) and not _scripts.has(n):
+		_scripts[n] = true
+		_fresh = true
+
+
 func _rank() -> void:
+	if not _fresh:
+		return
+	_fresh = false
+	for n: Variant in _scripts.keys():
+		if not is_instance_valid(n):
+			_scripts.erase(n)
 	for k: Array in _marks.keys():
 		if not is_instance_valid(k[0]):
 			_marks[k].queue_free()
@@ -63,8 +79,8 @@ func _rank() -> void:
 	for steps: bool in [false, true]:
 		var list := []
 		var fresh := false
-		for n in get_tree().root.find_children("*", "Node", true, false):
-			if n.get_script() == null or n is Mark or n == self or not n.has_method("_physics_process" if steps else "_process"):
+		for n: Variant in _scripts:
+			if not is_instance_valid(n) or not n.has_method("_physics_process" if steps else "_process"):
 				continue
 			var was: int = n.get_meta("rank_s" if steps else "rank", n.process_physics_priority if steps else n.process_priority)
 			n.set_meta("rank_s" if steps else "rank", was)
@@ -102,6 +118,9 @@ func _init(w: TicinoWorld, ms: float) -> void:
 
 
 func _ready() -> void:
+	for n in get_tree().root.find_children("*", "Node", true, false):
+		_comes(n)
+	get_tree().node_added.connect(_comes)
 	_last = Time.get_ticks_usec()
 	_began = _last
 	get_tree().physics_frame.connect(func() -> void:
@@ -162,7 +181,7 @@ func _process(_dt: float) -> void:
 		_rank()
 	_now.fill(0)
 	_steps = 0
-	_last = Time.get_ticks_usec()
+	_part(OWN)                           # belongs to the next picture's line
 
 
 func _each() -> String:
