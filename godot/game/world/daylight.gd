@@ -4,7 +4,7 @@ extends Node3D
 
 signal lamps_changed(on: bool)           ## street lamps and headlights
 
-const COVERAGE := [0.0, 0.40, 0.56, 0.86]                 ## of the sky, by Graphics' weather
+const COVERAGE := [0.0, 0.33, 0.56, 0.86]                 ## of the sky, by Graphics' weather
 const ICE := [0.25, 0.55, 0.45, 0.0]                       ## clouds of ice high above the others, by the same
 const HOURS := [7.45, 9.1, 13.4, 17.2, 19.0, 19.95, 23.5]   ## by Graphics' time, summer time
 const SPEEDS := [0.0, 12.0, 60.0]
@@ -18,7 +18,7 @@ const EYE_CLOSED := 0.8
 const FILL := 0.16                       ## of the sun's light on level ground that lit things give back to the shadows
 const NIGHT_LIFT := Vector3(0.050, 0.046, 0.050)      ## what the towns' sky gives the dark beyond the lamps: shapes, no more
 const DUSK_LIFT := 3.6                    ## how much light the shade gets with a low sun and in the blue hour
-const DAY_EXPOSURE := 0.72               ## asphalt of 0.12 in the sun is a middle grey, 130 to 145 of 255
+const DAY_EXPOSURE := 1.12               ## asphalt of 0.12 in the sun is a middle grey, 130 to 145 of 255
 const WIND := Vector2(6.5, 2.5)
 
 static var soft_noise: ImageTexture3D    ## also in the smoke (tyre_smoke.gd)
@@ -300,8 +300,10 @@ func _apply_hour() -> void:
 	var light_of_things := (Vector3(given.r, given.g, given.b) * 0.7 * fill + lift * 0.3 * low * (1.0 - night) + NIGHT_LIFT * night) / maxf(of_things, 0.001)
 	env.ambient_light_color = Color(light_of_things.x, light_of_things.y, light_of_things.z).linear_to_srgb()
 	env.tonemap_agx_contrast = lerpf(lerpf(1.25, 1.28, fill), 1.10, low * smoothstep(0.22, 0.02, s.y))
-	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE, 0.80, closed), 1.9, smoothstep(0.25, -0.05, s.y)), 1.9, night)
-	env.fog_density = 0.000045 * haze
+	# a white wall in the sun is nearly white: the curve's own value, 16, kept it at 180 of 255, and the day looked grey
+	env.tonemap_agx_white = lerpf(16.3, 4.5, fill)
+	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE * lerpf(0.64, 1.0, smoothstep(0.30, 0.66, s.y)), 0.80, closed), 1.9, smoothstep(0.25, -0.05, s.y)), 1.9, night)
+	env.fog_density = 0.000045 * haze * lerpf(1.0, lerpf(0.25, 0.6, smoothstep(0.30, 0.66, s.y)), fill)
 	if _attributes:
 		# how bright a street is on average at this hour (measured), and how far the eye may go from it
 		var usual := lerpf(lerpf(0.09, 0.55, smoothstep(0.0, 0.35, s.y)), 0.015, night) * lerpf(1.0, 0.87, smoothstep(0.6, 0.86, cover))
@@ -317,7 +319,7 @@ func _apply_hour() -> void:
 		if e is ReflectionEffect:
 			e.light = _light
 	env.fog_aerial_perspective = 1.0
-	env.fog_sun_scatter = 0.12 * (1.0 - night)
+	env.fog_sun_scatter = lerpf(0.12, 0.04, fill) * (1.0 - night)
 	env.fog_light_color = Color(0.62, 0.70, 0.80)
 	_apply_mist(s.y, haze)
 	var sound := get_node_or_null("/root/Sound")
@@ -338,7 +340,7 @@ func _apply_mist(up: float, haze: float) -> void:
 	# the light level has the engine's fog only by day, for the sunbeams: at night the lamps' own glow and cones (lamp_halo) are enough,
 	# and the fog of the engine costs the same however thin it is
 	env.volumetric_fog_enabled = i > 1 or i == 1 and dark < 1.0
-	env.volumetric_fog_density = [0.0, lerpf(0.0005, 0.0030, thick) * (1.0 - dark), lerpf(0.00018, 0.0034, thick), lerpf(0.0040, 0.0110, thick)][i] * lerpf(haze, 1.0, dark)
+	env.volumetric_fog_density = [0.0, lerpf(0.0005, 0.0030, thick) * (1.0 - dark), lerpf(0.00012, 0.0034, thick), lerpf(0.0040, 0.0110, thick)][i] * lerpf(haze, 1.0, dark)
 	env.volumetric_fog_anisotropy = lerpf(0.72, 0.45, dark)
 	env.volumetric_fog_ambient_inject = lerpf(0.0, 0.6, early * (1.0 - dark)) if i < 3 else 0.8 * (1.0 - dark)
 	env.volumetric_fog_emission = Color(1.0, 0.66, 0.52)

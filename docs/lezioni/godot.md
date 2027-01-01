@@ -943,3 +943,20 @@ only the asphalt of the pavements, 0.6 million. The zones stay as they are.
   out what lies in the car's box.
 - `traffic_test --hit=1` can fail on the soft hit ("1.6 m/s: a body of the physics") when other tests run beside it: the car that is to be hit drove
   off in all four tries. Run it alone before looking for a fault (1.1.2027: failed once among three, then passed 3 of 3 alone).
+
+## Daylight after the owner's target pictures of Lugano (2027-01-01)
+
+Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-82`, hours `time=1` and `time=2`. Compare numbers of the same fields
+(sunlit pavement, white wall, asphalt, hill), not impressions.
+- The flat look had a cause outside the shaders: the day was fixed in June, with the sun 46 to 67 degrees high from morning to afternoon. It is the
+  middle of September now (`Daylight.day`), with long shadows at two of the three day hours.
+- "Everything is grey at noon" was the film curve: AgX keeps white for 16 times the middle, so a white wall in the sun ended at 180 of 255. By day
+  `tonemap_agx_white` is 4.5, and the exposure went up with it. At night it stays, or the lamps burn out.
+- The veil over hills and park trees at noon was the fog option "A banchi": its banks kept a tenth of their density by day.
+- A crown of leaf cards is closed for the sun, its shadow one blob. `sun_gap` in `tree.gdshaderinc` leaves boughs out of the shadow pass, the
+  same rays of the sun for all trees of a 32 m field: with gaps of their own each tree fills those of the other. It draws less, not more.
+- The car had only the sky to mirror. `CarMirror` gives it a reflection probe of its own. With it the paint needs less metal (0.22): with 0.55 it was
+  black beside dark houses, and its flanks looked like chrome. Panel edges narrower than a pixel gave rows of white dots: they get rough there.
+- Glass with `blend_mix` fades its reflection with its alpha: clouds in a rear window got a third of their light. `car_bent_blend` is premultiplied now.
+- FPS of all this is NOT measured (no tests on the PC). Costly parts and their rows: soft shadow edges "Ombre" from "Alte" on, the car's mirror "Case e alberi
+  riflessi sull'auto".

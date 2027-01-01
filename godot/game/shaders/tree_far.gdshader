@@ -7,7 +7,7 @@ render_mode cull_disabled, alpha_to_coverage, skip_vertex_transform;
 
 uniform sampler2DArray albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2DArray normal_tex : filter_linear_mipmap, repeat_disable;
-uniform float through = 1.15;
+uniform float through = 0.95;
 uniform float last = 1536.0;           // m: the woods' tiles are drawn so far
 
 varying flat float layer;

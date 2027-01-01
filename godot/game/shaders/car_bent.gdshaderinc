@@ -223,7 +223,7 @@ void fragment() {
 		float roofs = 0.13 + 0.05 * sin(way * 3.0 + 1.0) + 0.035 * sin(way * 7.0);
 		float open_ = smoothstep(roofs - 0.035, roofs + 0.035, back_.y);
 		open_ = mix(open_, 1.0, car_mirror);            // it has the true roofs then (world/car_mirror.gd)
-		SPECULAR *= mix(0.22, 1.25, open_);
+		SPECULAR *= mix(0.22, mix(1.25, 0.65, car_mirror), open_);
 		METALLIC *= mix(0.55, 1.0, open_);
 		float near = clamp(1.6 - px / 0.0012, 0.0, 1.0);
 		if (near > 0.0) {
@@ -248,8 +248,21 @@ void fragment() {
 #endif
 	CLEARCOAT = clearcoat;
 	CLEARCOAT_ROUGHNESS = clearcoat_roughness;
+	if (clearcoat > 0.0 && car_mirror > 0.0) {
+		// the rounded edge of a panel is narrower than a pixel and mirrors the sky or not by chance: a row of white dots
+		float edge = smoothstep(0.12, 0.55, length(fwidth(normalize(NORMAL))));
+		CLEARCOAT *= 1.0 - edge;
+		SPECULAR *= 1.0 - 0.8 * edge;
+		METALLIC *= 1.0 - edge;
+		ROUGHNESS = mix(ROUGHNESS, 0.5, edge);
+	}
 #ifdef BLEND
+	// What glass mirrors does not fade with how little of it one sees: mixed the usual way the clouds in a rear window got a third
+	// of their light. Seen from inside they stay pale, or they would lie over the road.
 	ALPHA = a.a;
+	ALBEDO *= a.a;
+	EMISSION *= a.a;
+	SPECULAR = FRONT_FACING ? max(SPECULAR, mix(SPECULAR, 0.95, car_mirror)) : SPECULAR * a.a;
 #endif
 	if (dmg_paint > 0.0 && dmg_v.w > 0.01) {
 		// paint chips along the folds, and what scraped past leaves fine lines

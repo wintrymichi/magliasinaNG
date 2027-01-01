@@ -15,7 +15,7 @@ global uniform vec4 day_light : source_color;
 // Against the sun leaves glow: the light comes through them from leaf to leaf, which no shadow map knows. Most at the crown's edge.
 vec3 leaf_glow(vec3 col, vec3 look_at, float outer) {
 	float m = max(dot(look_at, sun_to.xyz), 0.0);
-	return col * vec3(1.25, 1.05, 0.30) * day_light.rgb * (sun_to.w * outer * outer * (0.05 * m * m + 0.30 * pow(m, 10.0)));
+	return col * vec3(1.25, 1.05, 0.30) * day_light.rgb * (sun_to.w * outer * outer * (0.02 * m * m + 0.26 * pow(m, 10.0)));
 }
 
 float shade_hash(vec2 p) {
@@ -35,7 +35,7 @@ float sun_gap(vec3 root, vec3 at) {
 	vec3 up = cross(across, sun_to.xyz);
 	vec3 p = at + vec3(root.x - floor(root.x / 32.0) * 32.0, 0.0, root.z - floor(root.z / 32.0) * 32.0);
 	vec2 q = vec2(dot(p, across), dot(p, up));
-	return step(0.47, shade_noise(q / 1.5) * 0.6 + shade_noise(q / 0.6 + 7.0) * 0.4);
+	return step(0.50, shade_noise(q / 1.7) * 0.6 + shade_noise(q / 0.7 + 7.0) * 0.4);
 }
 
 const float TREE_FULL = 28.0;

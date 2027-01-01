@@ -4,7 +4,7 @@ render_mode cull_disabled, alpha_to_coverage;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_disable;
-uniform float through = 1.15;          // light that comes through the leaves
+uniform float through = 0.95;          // light that comes through the leaves
 uniform vec3 look : source_color = vec3(1.0);   // of a bush that borrows a tree's leaves (TreeLibrary.LOOKS)
 uniform int bake = 0;                  // 1: colour, 2: normal and shade, for the flat pictures (tools/build_trees.gd)
 
@@ -21,7 +21,7 @@ void vertex() {
 		fade = 1.0 - smoothstep(mix(FADE_FROM, FADE_TO, 0.4), FADE_TO, d);      // the flat picture is nearly there by then
 		if (INSTANCE_CUSTOM.w > 0.0) fade = 1.0 - smoothstep(INSTANCE_CUSTOM.w * 0.7, INSTANCE_CUSTOM.w, d);
 		float keep = keep_at(d);
-		float k = smoothstep(CUSTOM0.w - 0.07, CUSTOM0.w, keep) * pow(keep, -0.40) * 1.16;
+		float k = smoothstep(CUSTOM0.w - 0.07, CUSTOM0.w, keep) * pow(keep, -0.30) * 1.06;
 		if (d < INSTANCE_CUSTOM.y || d >= INSTANCE_CUSTOM.z) k = 0.0;
 		if (IN_SHADOW_PASS && sun_to.w > 0.0) k *= sun_gap(root, mat3(MODEL_MATRIX) * CUSTOM0.xyz);
 		VERTEX = mix(CUSTOM0.xyz, VERTEX, k);
