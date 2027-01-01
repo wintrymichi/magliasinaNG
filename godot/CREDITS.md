@@ -83,6 +83,7 @@ holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the p
 | models in the scenes of the shop windows: brass_candleholders | Tina (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/brass_candleholders |
 | models in the scenes of the shop windows: round_wooden_table_01, small_wooden_table_01, steel_frame_shelves_03 | Ulan Cabanilla (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/ and the name; files and hashes in `shared/assets/cc0.json` |
 | `godot/cars/traffic/*.glb`: the vehicles of the traffic before they are packed | MagliasinaNG | CC BY-NC 4.0 | made of curves by `godot/cars/traffic/make_traffic.py`, no model read, no brand |
+| `godot/cars/blend/*.blend`: the three cars as Blender files (only in the repository Ticino-Drive) | MagliasinaNG | CC BY-NC 4.0 | written by `godot/cars/export.py`, `one(car, blend=<folder>)` |
 | `godot/game/textures/surfaces.png`, `godot/game/textures/weather.png` | MagliasinaNG | CC BY-NC 4.0 | drawn by our Rust tool `godot/texgen`, no picture read |
 | `godot/game/textures/walk_*.png`: asphalt of the pavements | MagliasinaNG | CC BY-NC 4.0 | drawn by `beamng/pipeline/kerb_textures.py`, no picture read |
 | `godot/game/air/models/*`: the fighter and its paint | our own work | CC BY-NC 4.0, as the rest of the map | made of curves and painted by `godot/jet/`, no real type, no maker's sign |
