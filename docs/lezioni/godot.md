@@ -766,3 +766,10 @@ with several parts has to take the empty result of the part before.
 `stone_kerbs` writes two levels, and the plain one still has every stone and face: 2.1 million triangles in Lugano, 1.5 million of them kerbs, drawn up
 to 1,500 m (the old pavements had 0.4 million beyond 1,200 m, but 2 million before). `shapes.convert` adds a third level in the export: from 300 m on
 only the asphalt of the pavements, 0.6 million. The zones stay as they are.
+
+## The pages of a new step need a licence line too (2027-01-01)
+
+`sign_names` writes pages of its own (`t_shop_names*`); they had no line in `shared/asset_map.json`, so both trial packs of Lugano lost the pictures of
+all boards of the generated shops. The run was green and the 18 warnings stood in its log, unread. After a pack run read the warnings
+(`no licence entry`, "textures withheld" has to be 0), not only the result. Names in the finished zones without a line can be found beforehand from the
+lists of the zips (zipremote); only `art/shapes` counts, the pictures of the terrain are not used.
