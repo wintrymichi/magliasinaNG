@@ -958,5 +958,14 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - The car had only the sky to mirror. `CarMirror` gives it a reflection probe of its own. With it the paint needs less metal (0.22): with 0.55 it was
   black beside dark houses, and its flanks looked like chrome. Panel edges narrower than a pixel gave rows of white dots: they get rough there.
 - Glass with `blend_mix` fades its reflection with its alpha: clouds in a rear window got a third of their light. `car_bent_blend` is premultiplied now.
+- Leaves like green paper some 20 m away: a card of 1.2 m is 40 pixels wide there, its picture's gaps are averaged away and the whole card shows.
+  Twice as many cards of 0.85 m, of unequal size (0.62 to 1.38) and not all from the same twig end (that made balls), look like a crown. All in
+  `make_trees.py`, which needs no Blender; pictures in half a minute with `tests/tree_gallery.tscn --time=1 --turn=-82 --at=32,60`. The flat pictures
+  for far away need 9 minutes on the software renderer, one species less (`build_trees --only=spruce`).
+- Against the sun even a thin volumetric fog (0.00012 a metre) laid a brown veil over everything beyond 60 m: hill 90 of 255 with it, 36 without.
+  By day it is 0.00005 now. Measure with the option off before touching the shades.
+- Soft shadows with the true width of the sun (0.5 degrees) are all grain at 16 samples. 0.26 and the next quality up look the same without it.
+- `timeout ... xvfb-run godot` in the cloud stops the wrapper, not the game: the next run starts beside it, both take 12 GB and one gets killed. Look for
+  the old process first.
 - FPS of all this is NOT measured (no tests on the PC). Costly parts and their rows: soft shadow edges "Ombre" from "Alte" on, the car's mirror "Case e alberi
   riflessi sull'auto".

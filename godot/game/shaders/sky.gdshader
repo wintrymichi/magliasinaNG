@@ -218,6 +218,9 @@ void sky() {
 			float mu = dot(EYEDIR, sun_dir);
 			// The film curve takes the colour out of bright blue. Only what one sees: the light of the sky stays as it is.
 			col *= mix(vec3(1.0), vec3(0.78, 1.08, 1.75), clear * (1.0 - smoothstep(0.55, 0.97, mu)) * smoothstep(-0.02, 0.25, EYEDIR.y + 0.10));
+			// the glow of a low sun in the damp air of the valleys, wider and warmer than one layer of clean air gives
+			float low = (1.0 - smoothstep(0.25, 0.60, sun_dir.y)) * smoothstep(-0.06, 0.06, sun_dir.y);
+			col += to_sun(sky_clouds.y, sun_dir.y) * vec3(1.0, 0.80, 0.52) * sun_power * low * (0.10 * exp((mu - 1.0) * 60.0) + 0.45 * exp((mu - 1.0) * 700.0));
 			// 0.53 degrees wide, darker at the edge
 			float disc = smoothstep(0.9999890, 0.9999915, mu);
 			col += disc * to_sun(sky_clouds.y, sun_dir.y) * sun_power * 60.0;

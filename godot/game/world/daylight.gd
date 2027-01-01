@@ -6,7 +6,7 @@ signal lamps_changed(on: bool)           ## street lamps and headlights
 
 const COVERAGE := [0.0, 0.33, 0.56, 0.86]                 ## of the sky, by Graphics' weather
 const ICE := [0.25, 0.55, 0.45, 0.0]                       ## clouds of ice high above the others, by the same
-const HOURS := [7.45, 9.1, 13.4, 17.2, 19.0, 19.95, 23.5]   ## by Graphics' time, summer time
+const HOURS := [7.45, 8.65, 13.4, 17.2, 19.0, 19.95, 23.5]   ## by Graphics' time, summer time
 const SPEEDS := [0.0, 12.0, 60.0]
 const LAT := 46.0
 const LON := 8.9
@@ -240,7 +240,7 @@ func _apply_hour() -> void:
 	_shown_hour = hour
 	var s := sun_at(hour, day)
 	var cover: float = COVERAGE[Graphics.get_option("weather")]
-	var haze := 1.0 + 0.9 * cover + 1.2 * smoothstep(8.9, 7.0, hour) * smoothstep(5.0, 6.5, hour)
+	var haze := 1.0 + 0.9 * cover + 1.2 * smoothstep(8.4, 7.0, hour) * smoothstep(5.0, 6.5, hour)
 	night = smoothstep(-0.03, -0.17, s.y)
 	# a moon opposite the sun is always there when it is needed
 	var moon := Vector3(-s.x, maxf(-s.y, 0.0) * 0.8 + 0.25, -s.z).normalized()
@@ -299,10 +299,10 @@ func _apply_hour() -> void:
 	sky_mat.set_shader_parameter("clear", fill)
 	var light_of_things := (Vector3(given.r, given.g, given.b) * 0.7 * fill + lift * 0.3 * low * (1.0 - night) + NIGHT_LIFT * night) / maxf(of_things, 0.001)
 	env.ambient_light_color = Color(light_of_things.x, light_of_things.y, light_of_things.z).linear_to_srgb()
-	env.tonemap_agx_contrast = lerpf(lerpf(1.25, lerpf(1.44, 1.32, smoothstep(0.30, 0.66, s.y)), fill), 1.10, low * smoothstep(0.22, 0.02, s.y))
+	env.tonemap_agx_contrast = lerpf(lerpf(1.25, lerpf(1.38, 1.32, smoothstep(0.30, 0.66, s.y)), fill), 1.10, low * smoothstep(0.22, 0.02, s.y))
 	# a white wall in the sun is nearly white: the curve's own value, 16, kept it at 180 of 255, and the day looked grey
 	env.tonemap_agx_white = lerpf(16.3, 4.5, fill)
-	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE * lerpf(0.64, 1.0, smoothstep(0.30, 0.66, s.y)), 0.80, closed), 1.9, smoothstep(0.25, -0.05, s.y)), 1.9, night)
+	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE * lerpf(0.84, 1.0, smoothstep(0.30, 0.66, s.y)), 0.80, closed), 1.9, smoothstep(0.25, -0.05, s.y)), 1.9, night)
 	env.fog_density = 0.000045 * haze * lerpf(1.0, lerpf(0.25, 0.6, smoothstep(0.30, 0.66, s.y)), fill)
 	if _attributes:
 		# how bright a street is on average at this hour (measured), and how far the eye may go from it
@@ -335,7 +335,7 @@ func _apply_hour() -> void:
 func _apply_mist(up: float, haze: float) -> void:
 	var i := Graphics.get_option("mist")
 	var dark := smoothstep(0.10, -0.10, up)
-	var early := smoothstep(8.9, 7.2, hour) * smoothstep(5.0, 6.5, hour)
+	var early := smoothstep(8.3, 7.3, hour) * smoothstep(5.0, 6.5, hour)
 	var thick := maxf(dark, early)
 	# the light level has the engine's fog only by day, for the sunbeams: at night the lamps' own glow and cones (lamp_halo) are enough,
 	# and the fog of the engine costs the same however thin it is
@@ -372,12 +372,12 @@ func _apply_shadows(q: int) -> void:
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][q], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([
 			RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
-			RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
+			RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == 0 else \
 			DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = [150.0, 300.0, 500.0, 650.0][q]
 	sun.directional_shadow_blend_splits = q >= 2
-	sun.light_angular_distance = 0.5 if q >= 2 else 0.0       # as wide as the true sun: leaves throw soft spots, a kerb a sharp edge
+	sun.light_angular_distance = 0.26 if q >= 2 else 0.0      # leaves throw soft spots, a kerb a sharp edge; as wide as the true sun (0.5) the edges were all grain
 	sun.directional_shadow_split_1 = [0.12, 0.05, 0.035, 0.031][q]
 	sun.directional_shadow_split_2 = [0.3, 0.15, 0.12, 0.11][q]
 	sun.directional_shadow_split_3 = [0.5, 0.4, 0.35, 0.36][q]

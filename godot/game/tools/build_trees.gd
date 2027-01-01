@@ -122,6 +122,8 @@ func _pictures(lib: Array, out: String) -> void:
 	cam.position.z = 200.0
 	vp.add_child(cam)
 	for t: Dictionary in lib:
+		if Game.option("only") != "" and t.species != Game.option("only"):
+			continue                       # --only=spruce: the others' pictures in the folder are still good
 		var mats := TreeLibrary.materials(t.species)
 		var mesh: Mesh = load("res://trees/mesh/%s_0.res" % t.name)
 		var tall: float = t.frame
