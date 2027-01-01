@@ -20,8 +20,8 @@ void vertex() {
 	if (bake == 0) {
 		fade = 1.0 - smoothstep(mix(FADE_FROM, FADE_TO, 0.4), FADE_TO, d);      // the flat picture is nearly there by then
 		if (INSTANCE_CUSTOM.w > 0.0) fade = 1.0 - smoothstep(INSTANCE_CUSTOM.w * 0.7, INSTANCE_CUSTOM.w, d);
-		float keep = keep_at(d);
-		float k = smoothstep(CUSTOM0.w - 0.07, CUSTOM0.w, keep) * pow(keep, -0.30) * 1.06;
+		float keep = IN_SHADOW_PASS ? SHADE_KEEP : keep_at(d);
+		float k = smoothstep(CUSTOM0.w - 0.07, CUSTOM0.w, keep) * pow(keep, IN_SHADOW_PASS ? -0.42 : -0.33) * 1.06;
 		if (d < INSTANCE_CUSTOM.y || d >= INSTANCE_CUSTOM.z) k = 0.0;
 		if (IN_SHADOW_PASS && sun_to.w > 0.0) k *= sun_gap(root, mat3(MODEL_MATRIX) * CUSTOM0.xyz);
 		VERTEX = mix(CUSTOM0.xyz, VERTEX, k);

@@ -132,6 +132,12 @@ func _run() -> void:
 		for f in 1 if at_once else int(Game.option("frames", "4")):
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
+		var vp := get_viewport().get_viewport_rid()
+		print("%s: triangles %.2f M seen, %.2f M in shadows; draws %d, %d" % [name,
+				RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1e6,
+				RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1e6,
+				RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
+				RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)])
 		get_window().get_texture().get_image().save_png("%s/%s.png" % [Game.option("out", "/tmp/shots"), name])
 		if g.ray_tracing:
 			print(name, "  rays: ", g.ray_tracing.stats)

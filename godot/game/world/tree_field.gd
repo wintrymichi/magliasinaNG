@@ -5,7 +5,8 @@ extends Node3D
 ## so the lists may overlap (MARGIN) and nothing is seen of the change. Farther trees: TreeLibrary.plant.
 
 const STEP := 7.0                      ## m the camera moves before the lists are made again
-const MARGIN := 16.0                   ## m that the lists reach over a level's span
+const EACH := (TreeLibrary.LEVELS + 1) * 4      ## lists of a variant: its levels and its shadow, four quarters each
+const MARGIN := 10.0                   ## m that the lists reach over a level's span
 
 const UNDER_TO := 95.0                 ## m to the end of the undergrowth, times the detail
 ## The player's choices (Graphics "woods"): share of the places in a wood that have a bush
@@ -16,7 +17,7 @@ var thick := 0.0
 var _under := {}                       # [tile, square] -> rows of the undergrowth; only the worker touches it while it runs
 var _under_thick := -1.0               # the share they were made with
 var _woods := {}                       # zone -> TreeLibrary.woods_of
-var _nodes := {}                       # variant * 12 + level * 4 + quarter -> MultiMeshInstance3D
+var _nodes := {}                       # variant * EACH + level * 4 + quarter -> MultiMeshInstance3D; the level after the last is the shadow
 var _task := -1
 var _made := {}
 var _at := Vector3.INF                 # of the camera when the lists were made
@@ -149,15 +150,20 @@ func _fill(near: Array, under: Array, eye: Vector3, tile: Vector2i, detail: floa
 				row[3] = p.x
 				row[7] = p.y
 				row[11] = p.z
-				for l in TreeLibrary.LEVELS:
-					if d < spans[l] * detail - MARGIN or d > spans[l + 1] * detail + MARGIN:
+				for l in TreeLibrary.LEVELS + 1:
+					var shade := l == TreeLibrary.SHADE
+					if shade:
+						# the shadows of bushes some way off are lost in those of the trees, and cost as much as the bushes
+						if end > 0.0 and d > spans[1] * detail:
+							continue
+					elif d < spans[l] * detail - MARGIN or d > spans[l + 1] * detail + MARGIN:
 						continue
-					var key := int(rows[a + 13]) * 12 + l * 4 + quarter
+					var key := int(rows[a + 13]) * EACH + l * 4 + quarter
 					if not lists.has(key):
 						lists[key] = [PackedFloat32Array(), p, p]
 					var one: Array = lists[key]
 					one[0].append_array(row)
-					one[0].append_array([spans[l], spans[l + 1] + (1.0 if l == TreeLibrary.LEVELS - 1 else 0.0), end])
+					one[0].append_array([0.0 if shade else spans[l], spans[-1] + 1.0 if l >= TreeLibrary.LEVELS - 1 else spans[l + 1], end])
 					one[1] = p.min(one[1])
 					one[2] = p.max(one[2])
 	var made := {}
@@ -166,7 +172,7 @@ func _fill(near: Array, under: Array, eye: Vector3, tile: Vector2i, detail: floa
 		var m := MultiMesh.new()
 		m.transform_format = MultiMesh.TRANSFORM_3D
 		m.use_custom_data = true
-		m.mesh = TreeLibrary.meshes[key / 12][key / 4 % 3]
+		m.mesh = TreeLibrary.meshes[key / EACH][key % EACH / 4]
 		m.custom_aabb = AABB(one[1] - Vector3(12, 3, 12), one[2] - one[1] + Vector3(24, 45, 24))
 		m.instance_count = one[0].size() / 16
 		m.buffer = one[0]
@@ -188,9 +194,8 @@ func _apply() -> void:
 		if n == null:
 			n = MultiMeshInstance3D.new()
 			n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-			# the shadows of bushes some way off are lost in those of the trees, and cost as much as the bushes
-			if key / 4 % 3 > 0 and TreeLibrary.all[key / 12].species in ["bramble", "hazel", "laurel"]:
-				n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if key % EACH / 4 == TreeLibrary.SHADE else \
+					GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(n)
 			_nodes[key] = n
 		n.multimesh = lists[key]

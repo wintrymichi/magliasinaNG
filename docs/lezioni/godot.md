@@ -1002,3 +1002,12 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - look_around_test failed once in the full set ("driving: it waits a little") and not for its author: it turned the view before the car drove, and a slower start from 3 to 5 m/s, with other tests beside it, gave the view time to swing back. Turn the view only once the speed is reached. The game was right.
 - Build 38 (new light, 30 denser trees) was about 10 fps slower than 37 in central Lugano on the main PC (54 against 63), mostly the Ultra shadows of the denser trees: no cloud test sees that. After a change of the trees measure the shadow pass on the PC before anything else is added.
 - After all shaders changed, the first picture of Lugano on the software renderer took more than 250 s (frames of 46 s while it makes the shaders): give it 900 s in the background, it is not a hang of the loader.
+- Build 38 on the PC (RTX 4070, 1440p, Ultra, central Lugano): 54 fps against 63 of build 37. By shadow level: Ultra 53, Alte 58, Medie 67, Basse 71.
+  Three causes, repaired for build 39:
+  - `light_angular_distance`: every pixel first searches what shades it. Now one `shadow_blur` for all (2.2 to 2.6) and the medium filter also in Ultra,
+    whose map is finer; side by side the pictures look the same.
+  - The new trees went into all four shadow maps whole. Each has a mesh of its own for the shadow now (30 % of the cards, larger), and the visible
+    levels cast none.
+  - Leaf cards bent in four triangles at all distances: two from 50 m on. An extra level of detail alone had saved nothing: count first
+    (`look.tscn` prints triangles seen and in shadows). Same view, morning: 37 5.70 M seen, 3.86 M in shadows; 38 6.52 and 5.09; now 5.71 and 3.80.
+- Fine parallel lines on sunlit asphalt with shadows on "Basse": the ground shaded itself, a texel is as wide as a hand there. More bias for that level.

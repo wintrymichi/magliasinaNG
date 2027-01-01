@@ -5,7 +5,7 @@ extends Node
 ## With --headless only the meshes are made.
 
 ## Where each level is drawn, in metres; the shader's keep_at() says how many ranks are left there.
-const SPANS := [0.0, 42.0, 75.0]
+const SPANS := [0.0, 30.0, 50.0, 80.0]
 const CELL := Vector2i(576, 768)
 const HEIGHTS := [3.0, 27.0, 55.0]
 
@@ -15,7 +15,7 @@ func _ready() -> void:
 
 
 static func keep_at(d: float) -> float:
-	return clampf(28.0 / maxf(d, 1.0), 0.14, 1.0)
+	return clampf(21.0 / maxf(d, 1.0), 0.14, 1.0)
 
 
 func _run() -> void:
@@ -30,12 +30,12 @@ func _run() -> void:
 		var hl := raw.decode_u32(0)
 		var head: Dictionary = JSON.parse_string(raw.slice(4, 4 + hl).get_string_from_utf8())
 		var tris := []
-		for l in SPANS.size():
+		for l in SPANS.size() + 1:             # the last one only throws the shadow: SHADE_KEEP of tree.gdshaderinc
 			var mesh := ArrayMesh.new()
-			var limit := 2.0 if l == 0 else keep_at(SPANS[l]) + 0.075
+			var limit := 2.0 if l == 0 else (0.30 if l == SPANS.size() else keep_at(SPANS[l]) + 0.075)
 			var n := 0
 			for part in ["wood", "green"]:
-				var a := _arrays(raw, 4 + hl, head.parts["wood_far" if l > 0 and part == "wood" else part], limit, part == "green")
+				var a := _arrays(raw, 4 + hl, head.parts[part + "_far" if l > (0 if part == "wood" else 1) else part], limit, part == "green")
 				n += a[Mesh.ARRAY_INDEX].size() / 3
 				mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 			tris.append(n)

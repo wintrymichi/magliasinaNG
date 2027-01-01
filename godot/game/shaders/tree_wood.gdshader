@@ -19,7 +19,7 @@ void vertex() {
 	if (bake == 0) {
 		fade = 1.0 - smoothstep(mix(FADE_FROM, FADE_TO, 0.4), FADE_TO, d);      // the flat picture is nearly there by then
 		if (INSTANCE_CUSTOM.w > 0.0) fade = 1.0 - smoothstep(INSTANCE_CUSTOM.w * 0.7, INSTANCE_CUSTOM.w, d);
-		float k = smoothstep(CUSTOM0.w - 0.07, CUSTOM0.w, keep_at(d));
+		float k = smoothstep(CUSTOM0.w - 0.07, CUSTOM0.w, IN_SHADOW_PASS ? SHADE_KEEP : keep_at(d));
 		if (d < INSTANCE_CUSTOM.y || d >= INSTANCE_CUSTOM.z) {
 			VERTEX = vec3(0.0);
 		} else {
