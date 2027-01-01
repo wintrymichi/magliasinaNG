@@ -506,9 +506,12 @@ func _ask(l: int, row: Array) -> void:
 			return
 		if c.next == -2:
 			_choose(c)
-		if c.asked == l:
-			continue
 		var d := end - c.s
+		if c.asked == l:
+			# the queue beyond held it up and the light is red by now: it stays before the line
+			if net.light[l] >= 0 and c.next >= 0 and net.lamp(net.light[l], time) == 0.0 and d > c.v * c.v / 7.0 + 0.3 and _give_back(c):
+				c.asked = -1
+			continue
 		if d > c.v * c.v / (2.0 * BRAKE) + c.v * 0.8 + 6.0:
 			return
 		if c.next == -1 or not active.has(c.next):
@@ -524,6 +527,16 @@ func _ask(l: int, row: Array) -> void:
 		c.waited = 0.0
 		c.holds.append([c.next, -1.0])
 		held[c.next] = held.get(c.next, 0) + 1
+
+
+## The way across that a car has got is free again.
+func _give_back(c: TrafficAgent) -> bool:
+	for h: Array in c.holds:
+		if h[0] == c.next:
+			c.holds.erase(h)
+			_let_go(c.next)
+			return true
+	return false
 
 
 ## The road ends here, or what is simulated: with a queue beyond, cars leave as slowly as the customs lets them.
@@ -628,7 +641,11 @@ func _gone_by(o: int, past: float) -> bool:
 ## Is somebody with priority on the way to `o` who would be there within `within` seconds?
 func _coming(l: int, o: int, ahead: float, within: float, patient: bool, deep: int) -> bool:
 	var m := net.length(l)
+	# before a red light only who has got the way already comes
+	var red := net.light[l] >= 0 and not _green(l)
 	for x: TrafficAgent in on.get(l, []):
+		if red and x.asked != l:
+			return false
 		var d := ahead + m - x.s
 		if d > within * 36.0:
 			return false
@@ -642,7 +659,7 @@ func _coming(l: int, o: int, ahead: float, within: float, patient: bool, deep: i
 			continue                         # it waits itself, for room or for others
 		if d / maxf(x.v, 1.2) < within:
 			return true
-	if ahead + m < within * 14.0 and deep < 6:
+	if not red and ahead + m < within * 14.0 and deep < 6:
 		for q: int in before.get(l, []):
 			if net.road[q] < 0 and not (held.has(q) or on.has(q)):
 				# a car before that junction that has not got its way yet may still stop there, unless it goes round a ring

@@ -39,6 +39,7 @@ jobs:
             Z=$(printf '%s\n' $L | python3 -c 'import sys, json; print(json.dumps(sys.stdin.read().split()))')
           fi
           TAG=$(grep -v '^\s*#' beamng/ticino/zone_patch_release.txt | awk 'NF {print $1; exit}')
+          bash beamng/ticino/draft_guard.sh "$TAG"      # another branch names a draft of its own
           echo "zones=$Z" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "$TAG $Z"

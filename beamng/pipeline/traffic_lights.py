@@ -39,6 +39,7 @@ from markings_net import CARRIAGE_MATS, TILE, read_items, up_faces
 from road_mesh import TriSurface
 
 ADDED = os.path.join(osm.DATI, "semafori_aggiunti.json")
+PHOTO = os.path.join(osm.DATI, "strisce_orto")      # the paint read in the aerial photo (lines_survey), one file a level
 AI_ITEMS = "main/MissionGroup/AIRoads/items.level.json"
 GROUP = "traffic_lights"
 PAINT = "art/shapes/roads/signal_lines_"
@@ -67,6 +68,9 @@ LINE_AHEAD = 14.0                # m beyond the OSM node a stop line painted by 
 LOOK = 12.0                      # m of road before the stop line that give the driver's direction (the last edge of
                                  # the AI graph is often a kink round an island)
 TIE = 0.1                        # m another road must be further from an instance than its own
+BAR_BACK, BAR_ON = 30.0, 6.0     # m before / beyond the stop point a stop bar of the aerial photo is looked for
+SPLIT = 12.0                     # m along the lanes of an island that show whether the road only splits there
+MIN_ARM = 15.0                   # m before a junction: another one this close (a split, a side road) does not end the approach
 MIN_ROAD = 8.0                   # m of AI road a signal needs
 BACK = 12.0                      # m a point may move back to bind
 RED_YELLOW, YELLOW, ALL_RED = 1.0, 3.0, 2.0        # s (VSS SN 640 837: red+yellow 1 s, yellow 3 s at 50 km/h)
@@ -147,7 +151,7 @@ class Graph:
         lines = [w["line"] for w in ways if w["tags"].get("highway") in osm.DRIVE - {"service", "track"}]
         if not lines:
             return 0
-        tree, near, n = shapely.STRtree(lines), cKDTree([(q["x"], q["y"]) for q in signals]), 0
+        tree, near, n, opened = shapely.STRtree(lines), cKDTree([(q["x"], q["y"]) for q in signals]), 0, set()
         M = self.P[self.E].mean(1)[:, :2]
         for e in np.flatnonzero(self.gated & (near.query(M)[0] < r)):
             pt, d = shapely.Point(M[e]), self.dir(*self.E[e])
@@ -155,9 +159,14 @@ class Graph:
                 s = lines[k].project(pt)
                 u = np.subtract(lines[k].interpolate(s + 1).coords[0], lines[k].interpolate(max(s - 1, 0)).coords[0])
                 if abs(float(unit(u) @ d)) > 0.9:
-                    self.gated[e] = False
-                    n += 1
+                    opened.add(int(e))
                     break
+        # the same road a little further on, where OSM draws it more than 4 m away (Via ai Molini at Cappella Agnuzzo)
+        mine = {int(self.road[e]) for e in opened}
+        for e in np.flatnonzero(self.gated & (near.query(M)[0] < r)):
+            if int(e) in opened or int(self.road[e]) in mine:
+                self.gated[e] = False
+                n += 1
         self._link()
         return n
 
@@ -184,11 +193,24 @@ class Graph:
             two = [q for q in ad if self.D[q[0]] == 0]
             if len(one) == 2 and len(two) == 1:
                 inn = [self.way(e, v) for e, _ in one]
-                d = [self.dir(v, o) for _, o in one]
-                if inn[0] != inn[1] and float(d[0] @ d[1]) > 0.8 and float(d[0] @ self.dir(v, two[0][1])) < -0.6:
-                    res = False
+                for far in (0.0, SPLIT):
+                    d = [self.leaves(v, e, o, far) for e, o in one + two]
+                    if inn[0] != inn[1] and float(d[0] @ d[1]) > 0.8 and max(float(d[0] @ d[2]), float(d[1] @ d[2])) < -0.6:
+                        res = False
         self._j[v] = res
         return res
+
+    def leaves(self, v, e, o, far):
+        """The direction in which the road of edge e leaves node v, taken to the first node `far` m away: the first
+        edge of a lane round an island often stands nearly square to the road."""
+        was, at, run = v, o, float(np.hypot(*(self.P[o, :2] - self.P[v, :2])))
+        while run < far:
+            on = [q for _, q in self.adj[at] if q != was]
+            if len(on) != 1:
+                break
+            run += float(np.hypot(*(self.P[on[0], :2] - self.P[at, :2])))
+            was, at = at, on[0]
+        return self.dir(v, at)
 
     def nearest(self, x, y, r, d=None, traffic=True):
         """[(distance, edge, t)] of the edges within r m, those a car can take along d first by distance."""
@@ -260,14 +282,16 @@ class Path:
         return self.X[i] + (self.X[i + 1] - self.X[i]) * np.clip(t, 0, 1), unit(self.X[i + 1, :2] - self.X[i, :2]), i
 
 
-def walk(g, e, a, b, dist, forward=True, stop=None):
+def walk(g, e, a, b, dist, forward=True, stop=None, least=0.0):
     """From edge e (travel a -> b) on along the road, ahead or back, straight on where it splits round an island, to
-    a junction (or a node of `stop`) or dist m: (nodes, edges, the junction reached or None), in order of travel."""
+    a junction (or a node of `stop`) or dist m: (nodes, edges, the junction reached or None), in order of travel.
+    A junction less than `least` m from b does not end it while the road goes on straight."""
     nodes, edges, run = [a, b], [e], 0.0
     stop = stop or ()
     while True:
         end, prev = (nodes[-1], nodes[-2]) if forward else (nodes[0], nodes[1])
-        if g.is_junction(end) or end in stop:
+        near = not forward and float(np.hypot(*(g.P[end, :2] - g.P[b, :2]))) < least
+        if (g.is_junction(end) or end in stop) and not near:
             return nodes, edges, end
         if run >= dist:
             return nodes, edges, None
@@ -367,7 +391,7 @@ def added_signals(signals, lo, hi, rep, path=None):
 def _approach(g, e, a, b, at, sig, how):
     """The approach travelling edge e from a to b with a signal at the point `at` (plan)."""
     na, ea, target = walk(g, e, a, b, AHEAD)
-    nb, eb, _ = walk(g, e, a, b, 60.0, forward=False)
+    nb, eb, _ = walk(g, e, a, b, 60.0, forward=False, least=MIN_ARM)
     p = Path(g, nb[:-1] + na[1:], eb[:-1] + ea)
     i = len(eb) - 1
     A, B = g.P[a, :2], g.P[b, :2]
@@ -688,6 +712,22 @@ def drop_lights(sig):
     return n - len(sig["instances"])
 
 
+def drop_signs(sig, aps):
+    """The stop / give-way points on the approaches that have a light now go; how many they were."""
+    lamp = [(np.asarray(ap["pos"]), np.asarray(ap["dir"])) for ap in aps]
+    names = {ap["name"] for ap in aps}
+
+    def replaced(i):
+        if i["name"] in names:
+            return False
+        p, d = np.asarray(i["pos"], float), np.asarray(i["dir"], float)[:2]
+        return any(float(d @ q) > 0.8 and abs(float((p - c)[:2] @ q)) < DROP_SIGNS
+                   and abs(float((p - c)[0] * q[1] - (p - c)[1] * q[0])) < 4.0 and abs(p[2] - c[2]) < 3 for c, q in lamp)
+    n = len(sig["instances"])
+    sig["instances"] = [i for i in sig["instances"] if not replaced(i)]
+    return n - len(sig["instances"])
+
+
 # ------------------------------------------------------------------------------------------------ on the ground
 def bind(g, ap):
     """The instance's point and direction such that the game hangs it on the approach (docstring, 3)."""
@@ -871,7 +911,42 @@ def paint_lines(pl, aps, lift=0.02):
 
 
 # ------------------------------------------------------------------------------------------------ the step
-def plan(roads, ways, nodes, rep):
+def photo_bars(levels):
+    """The stop bars of the aerial photo in these levels: [(middle, direction along the bar)]."""
+    out = []
+    for lv in levels:
+        f = os.path.join(PHOTO, lv + ".json.gz")
+        if os.path.exists(f):
+            for p in osm.read(f)["polys"]:
+                if p["t"] == "stop":
+                    q = np.array(p["p"], float)
+                    out.append((q.mean(0), np.linalg.svd(q - q.mean(0))[2][0]))
+    return out
+
+
+def to_bars(js, bars, rep):
+    """The stop point of an approach goes to the stop bar the aerial photo shows across its lane."""
+    rep["bars_of_the_photo"] = 0
+    if not bars:
+        return
+    tree = cKDTree([b[0] for b in bars])
+    for j in js:
+        for ap in j["approaches"]:
+            p, best = ap["path"], None
+            for s in np.arange(max(ap["s"] - BAR_BACK, 1.0), min(ap["s"] + BAR_ON, p.s[-1]), 1.0):
+                c, d, _ = p.at(s)
+                for k in tree.query_ball_point(c[:2], 7.0):
+                    v, u = bars[k][0] - c[:2], bars[k][1]
+                    side = float(v[0] * d[1] - v[1] * d[0])              # to the right of the travel
+                    if abs(float(v @ d)) < 0.6 and abs(float(u @ d)) < 0.5 and -1.5 < side < 6.5:
+                        q = (abs(s - ap["s"]), s + float(v @ d))
+                        best = q if best is None or q < best else best
+            if best is not None:
+                ap["s"] = max(best[1] - 0.8, 0.5)                        # the bar lies in front of the car
+                rep["bars_of_the_photo"] += 1
+
+
+def plan(roads, ways, nodes, rep, bars=()):
     """The signalled junctions of a level on its AI graph, every approach bound: (graph, junctions)."""
     g = Graph(roads)
     signals, rep["osm_skipped"] = osm_signals(ways, nodes)
@@ -883,6 +958,7 @@ def plan(roads, ways, nodes, rep):
         signals = signals + added_signals(signals, lo, hi, rep)
     rep["streets_opened"] = g.open_streets(signals, ways)
     js = junctions(g, signals, rep)
+    to_bars(js, bars, rep)
     rep["not_bound"] = 0
     for j in js:
         ok = [ap for ap in j["approaches"] if bind(g, ap)]
@@ -917,7 +993,7 @@ def traffic_lights_step(root, report=None, level=LEVEL_NAME, osm_data=None):
     rep = {}
     ways, nodes = osm_data if osm_data is not None else (osm.load() if osm.available() else ([], []))
     roads = [o for o in read_items(zi, f"{lv}/{AI_ITEMS}") if o.get("nodes")]
-    g, js = plan(roads, ways, nodes, rep) if roads else (None, [])
+    g, js = plan(roads, ways, nodes, rep, photo_bars([level])) if roads else (None, [])
     sig = read_signals(zi, lv)
     rep["old_lights_removed"] = drop_lights(sig)
 
@@ -977,19 +1053,7 @@ def traffic_lights_step(root, report=None, level=LEVEL_NAME, osm_data=None):
         for ap, _ in lenses:                          # no head of the game beside the hand-made ones
             ap["heads"] = []
     write_signals(sig, js)
-    # the stop / give-way points on the approaches that have a light now
-    lamp = [(np.asarray(ap["pos"]), np.asarray(ap["dir"])) for ap in aps]
-    names = {ap["name"] for ap in aps}
-
-    def replaced(i):
-        if i["name"] in names:
-            return False
-        p, d = np.asarray(i["pos"], float), np.asarray(i["dir"], float)[:2]
-        return any(float(d @ q) > 0.8 and abs(float((p - c)[:2] @ q)) < DROP_SIGNS
-                   and abs(float((p - c)[0] * q[1] - (p - c)[1] * q[0])) < 4.0 and abs(p[2] - c[2]) < 3 for c, q in lamp)
-    n = len(sig["instances"])
-    sig["instances"] = [i for i in sig["instances"] if not replaced(i)]
-    rep["signs_replaced"] = n - len(sig["instances"])
+    rep["signs_replaced"] = drop_signs(sig, aps)
     files[f"{lv}/signals.json"] = json.dumps(sig, indent=1).encode("utf-8")
 
     for ap in aps:
