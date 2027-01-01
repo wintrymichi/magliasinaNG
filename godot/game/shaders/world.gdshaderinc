@@ -309,7 +309,11 @@ void fragment() {
 #ifdef BLEND
 		if (surface == EDGE) {
 			float a;
-			edge_add(place, uv.x, length(VERTEX), n, colour, rough, a);
+			if (made == 1) {
+				gutter_add(place, uv.x, colour, rough, a);
+			} else {
+				edge_add(place, uv.x, length(VERTEX), n, colour, rough, a);
+			}
 			ALPHA = a;
 		}
 #else
@@ -323,7 +327,7 @@ void fragment() {
 				colour = mix(colour, verge_colour(0.45 + 1.6 * cloud_at(place.xz, 2.0, px, py), 1.0), lip);
 			}
 			surface_add(surface, place, length(VERTEX), n, colour, rough);
-			if (surface == 0) SPECULAR = 0.2;          // asphalt: rough down into its pores, or it is white against the sun
+			if (surface == 0) SPECULAR = 0.27;          // asphalt: rough down into its pores, or it is white against the sun
 		}
 #endif
 		ALBEDO = colour;

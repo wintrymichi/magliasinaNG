@@ -420,6 +420,7 @@ func _apply() -> void:
 			n = MultiMeshInstance3D.new()
 			n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.layers = CarMirror.LITTLE
 			n.position = WorldOrigin.to_scene(_tile_of(key[0]))
 			add_child(n)
 			_nodes[key] = n

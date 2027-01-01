@@ -37,6 +37,10 @@ func _run() -> void:
 	print("   loaded at %d s" % (Time.get_ticks_msec() / 1000))
 	if Game.option("lamps") != "":
 		_more_lamps(g, JSON.parse_string(FileAccess.get_file_as_string(Game.option("lamps")))["lamps"])
+	if Game.option("car") != "":
+		for s: CarSpec in CarSpec.all():
+			if s.name.to_lower() == Game.option("car"):
+				await g.use_car(s, s.paint)
 	for i in 60:
 		await get_tree().physics_frame
 	RenderingServer.render_loop_enabled = true

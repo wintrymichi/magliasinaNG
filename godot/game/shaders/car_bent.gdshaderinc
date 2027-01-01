@@ -21,6 +21,7 @@ uniform vec2 uv_offset = vec2(0.0);
 uniform bool vertex_colour = false;
 uniform sampler3D dmg_cage : filter_nearest, repeat_disable;
 uniform float dmg_paint = 0.0;
+global uniform float car_mirror;
 uniform float flake = 0.0;                    // metal grains in the paint
 uniform float thin = 0.0;                     // width in m of the gap between two panels that this material fills
 uniform vec4 beside : source_color = vec4(0.0, 0.0, 0.0, 1.0);        // the paint on both sides of it
@@ -213,14 +214,16 @@ void fragment() {
 		// lit from the front the grains shine, at a slant one looks into the dark between them
 		float face = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
 		ALBEDO *= mix(1.0 - 0.30 * flake, 1.0 + 0.95 * flake, face * face);
-		METALLIC = mix(METALLIC, 0.55, flake);
+		METALLIC = mix(METALLIC, mix(0.55, 0.22, car_mirror), flake);      // the clear coat mirrors: the colour under it must stay
+		ALBEDO *= 1.0 + 0.5 * car_mirror;
 		// The sky is all that the engine mirrors where the screen shows nothing. Below the roofs and hills round the car it would
 		// not be seen: there the paint keeps its own dark colour, and the edge between the two is what makes it look wet.
 		vec3 back_ = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, normalize(NORMAL));
 		float way = atan(back_.z, back_.x);
 		float roofs = 0.13 + 0.05 * sin(way * 3.0 + 1.0) + 0.035 * sin(way * 7.0);
 		float open_ = smoothstep(roofs - 0.035, roofs + 0.035, back_.y);
-		SPECULAR *= mix(0.22, 1.25, open_);
+		open_ = mix(open_, 1.0, car_mirror);            // it has the true roofs then (world/car_mirror.gd)
+		SPECULAR *= mix(0.22, mix(1.25, 0.65, car_mirror), open_);
 		METALLIC *= mix(0.55, 1.0, open_);
 		float near = clamp(1.6 - px / 0.0012, 0.0, 1.0);
 		if (near > 0.0) {
@@ -245,8 +248,21 @@ void fragment() {
 #endif
 	CLEARCOAT = clearcoat;
 	CLEARCOAT_ROUGHNESS = clearcoat_roughness;
+	if (clearcoat > 0.0 && car_mirror > 0.0) {
+		// the rounded edge of a panel is narrower than a pixel and mirrors the sky or not by chance: a row of white dots
+		float edge = smoothstep(0.12, 0.55, length(fwidth(normalize(NORMAL))));
+		CLEARCOAT *= 1.0 - edge;
+		SPECULAR *= 1.0 - 0.8 * edge;
+		METALLIC *= 1.0 - edge;
+		ROUGHNESS = mix(ROUGHNESS, 0.5, edge);
+	}
 #ifdef BLEND
+	// What glass mirrors does not fade with how little of it one sees: mixed the usual way the clouds in a rear window got a third
+	// of their light. Seen from inside they stay pale, or they would lie over the road.
 	ALPHA = a.a;
+	ALBEDO *= a.a;
+	EMISSION *= a.a;
+	SPECULAR = FRONT_FACING ? max(SPECULAR, mix(SPECULAR, 0.95, car_mirror)) : SPECULAR * a.a;
 #endif
 	if (dmg_paint > 0.0 && dmg_v.w > 0.01) {
 		// paint chips along the folds, and what scraped past leaves fine lines
