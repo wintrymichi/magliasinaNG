@@ -1,69 +1,230 @@
 {
- "catalogue": [
+ "catalogue": [],
+ "download": [
   {
-   "key": "shops_furniture",
-   "polyhaven": {
-    "type": "models",
-    "categories": "furniture"
-   },
-   "top": 60
+   "site": "polyhaven",
+   "id": "ArmChair_01",
+   "res": "1k"
   },
   {
-   "key": "shops_decorative",
-   "polyhaven": {
-    "type": "models",
-    "categories": "decorative"
-   },
-   "top": 60
+   "site": "polyhaven",
+   "id": "Sofa_01",
+   "res": "1k"
   },
   {
-   "key": "shops_lighting",
-   "polyhaven": {
-    "type": "models",
-    "categories": "lighting"
-   },
-   "top": 60
+   "site": "polyhaven",
+   "id": "modern_arm_chair_01",
+   "res": "1k"
   },
   {
-   "key": "shops_food",
-   "polyhaven": {
-    "type": "models",
-    "categories": "food"
-   },
-   "top": 60
+   "site": "polyhaven",
+   "id": "mid_century_lounge_chair",
+   "res": "1k"
   },
   {
-   "key": "shops_props",
-   "polyhaven": {
-    "type": "models",
-    "categories": "props"
-   },
-   "top": 60
+   "site": "polyhaven",
+   "id": "coffee_table_round_01",
+   "res": "1k"
   },
   {
-   "key": "shops_plants",
-   "polyhaven": {
-    "type": "models",
-    "categories": "plants"
-   },
-   "top": 60
+   "site": "polyhaven",
+   "id": "side_table_01",
+   "res": "1k"
   },
   {
-   "key": "shops_electronics",
-   "polyhaven": {
-    "type": "models",
-    "categories": "electronics"
-   },
-   "top": 60
+   "site": "polyhaven",
+   "id": "round_wooden_table_01",
+   "res": "1k"
   },
   {
-   "key": "shops_containers",
-   "polyhaven": {
-    "type": "models",
-    "categories": "containers"
-   },
-   "top": 60
+   "site": "polyhaven",
+   "id": "dining_chair_02",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "bar_chair_round_01",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "Chandelier_01",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "desk_lamp_arm_01",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "modern_ceiling_lamp_01",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "potted_plant_01",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "potted_plant_02",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "potted_plant_04",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "ceramic_vase_01",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "ceramic_vase_02",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "ceramic_vase_03",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "brass_vase_01",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "book_encyclopedia_set_01",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "croissant",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "carrot_cake",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "food_apple_01",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "wine_bottles_01",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "wicker_basket_01",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "wooden_crate_01",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "tea_set_01",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "mantel_clock_01",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "Camera_01",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "ornate_mirror_01",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "CashRegister_01",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "flower_gazania",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "anthurium_botany_01",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "calathea_orbifolia_01",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "denim_fabric",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "rough_linen",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "wool_boucle",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "cotton_jersey",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "fabric_leather_02",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "velour_velvet",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "crepe_satin",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "herringbone_parquet",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "oak_veneer_01",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "marble_01",
+   "res": "1k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "beige_wall_001",
+   "res": "1k"
   }
- ],
- "download": []
+ ]
 }
