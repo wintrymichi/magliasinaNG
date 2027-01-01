@@ -9,6 +9,7 @@ global uniform float fog_near;         // 1: the volumetric fog draws the cones 
 uniform float head = 0.26;             // m
 uniform float cone_part = 1.0;         // 0: a lamp that lights no ground, as a traffic light (traffic/traffic_glow.gd)
 uniform float power = 1.0;
+uniform float wide = 9.0;              // m, half the picture
 
 varying vec2 p;
 varying flat float px;
@@ -19,7 +20,7 @@ void vertex() {
 	vec4 mid = MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0);
 	float dist = max(-mid.z, 0.1);
 	px = 2.0 * dist / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);   // metres in a pixel there
-	half_wide = max(mix(1.4, 9.0, night_haze), px * 4.0);
+	half_wide = max(mix(min(1.4, wide), wide * mix(1.0, 0.6 + 0.4 * smoothstep(25.0, 110.0, dist), fog_near), night_haze), px * 4.0);
 	air = mix(0.25, 1.0, night_haze) * mix(1.0, smoothstep(30.0, 170.0, dist) * 0.55 + 0.45, fog_near);
 	p = VERTEX.xy * 2.0 * half_wide;
 	COLOR.a = exp(-dist / mix(6000.0, 2200.0, night_haze));

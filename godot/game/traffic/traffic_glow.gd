@@ -13,6 +13,7 @@ const HEADS := [
 	[[Vector3(-6.0, 5.50, 0.27), 0.150], [Vector3(-2.7, 5.50, 0.27), 0.150], [Vector3(0, 2.75, 0.32), 0.105]],
 	[[Vector3(0, 2.55, 0.26), 0.105]],
 ]
+const SHINE := 0.07                      ## energy of the light of a lamp
 const SLOW := 2.5                        ## m/s: a brake light that moves faster would be seen to jump
 
 var traffic: Traffic
@@ -29,17 +30,9 @@ func _init(t: Traffic) -> void:
 
 func _ready() -> void:
 	WorldOrigin.shifted.connect(func(_d: Vector3) -> void: _in = 0.0)
-	var quad := QuadMesh.new()
-	var look := ShaderMaterial.new()
-	look.shader = load("res://shaders/lamp_halo.gdshader")
-	look.render_priority = CarShade.ON_GLASS
-	look.set_shader_parameter("cone_part", 0.0)
-	look.set_shader_parameter("head", 0.13)
-	look.set_shader_parameter("power", 0.9)
-	quad.material = look
 	_mesh.transform_format = MultiMesh.TRANSFORM_3D
 	_mesh.use_colors = true
-	_mesh.mesh = quad
+	_mesh.mesh = picture()
 	_mesh.instance_count = 512
 	_mesh.visible_instance_count = 0
 	var mi := MultiMeshInstance3D.new()
@@ -47,6 +40,20 @@ func _ready() -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.custom_aabb = AABB(Vector3(-2500, -2000, -2500), Vector3(5000, 6000, 5000))
 	add_child(mi)
+
+
+## The glow of one lamp; its colour comes with the instance.
+static func picture() -> QuadMesh:
+	var quad := QuadMesh.new()
+	var look := ShaderMaterial.new()
+	look.shader = load("res://shaders/lamp_halo.gdshader")
+	look.render_priority = CarShade.ON_GLASS
+	look.set_shader_parameter("cone_part", 0.0)
+	look.set_shader_parameter("head", 0.13)
+	look.set_shader_parameter("power", 0.30)
+	look.set_shader_parameter("wide", 1.3)
+	quad.material = look
+	return quad
 
 
 func _process(dt: float) -> void:
@@ -85,11 +92,11 @@ func _process(dt: float) -> void:
 					_mesh.set_instance_transform(n, Transform3D(Basis(), at))
 					_mesh.set_instance_color(n, COLOURS[lamp] * (smoothstep(0.0, 0.7, seen) * (h[1] as float) / 0.15))
 					n += 1
-				if lamp != 1:
-					shine.append([at - d * 1.2, COLOURS[lamp], 3.0])
+				if lamp != 1 and h == HEADS[int(net.poles[i + 6])][-1]:      # one light a pole, from its lowest head
+					shine.append([at - d * 1.2, COLOURS[lamp], SHINE])
 	_mesh.visible_instance_count = n
 	for q: Array in traffic.near:
 		var c: TrafficAgent = q[0]
 		if c.lamp > 0.5 and (q[3] - q[1]).length() < SLOW * Traffic.STEP:
 			var kind: Dictionary = TrafficKinds.ALL[c.kind]
-			shine.append([traffic.pose(q) * Vector3(0, kind.tail, kind.long * 0.5 + 0.35), COLOURS[0], 1.3])
+			shine.append([traffic.pose(q) * Vector3(0, kind.tail, kind.long * 0.5 + 0.35), COLOURS[0], SHINE * 0.8])

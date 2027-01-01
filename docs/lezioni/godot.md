@@ -855,3 +855,12 @@ paint that throws the headlights back, lit petrol signs, fog in banks that takes
 - With thick fog at night the clouds stood in the sky as dark cut-out holes: the engine's fog brightened the air behind them, not them. The
   sky's `veil` now hides clouds and stars by the level of the fog. Look at every level of an option, not only at the one that is tuned.
 - A value set after it was sent to the shader (`spread` of the tyre smoke) had no effect; the look was tuned without it, so it is gone.
+- **The first run on a real card** (1.1.2027, build 32): what looked right 45 m before a traffic light filled the picture with a red cloud near it.
+  Lights with much volumetric fog energy must be looked at from 10 m too. Traffic lights now put no light into the fog: the glow is a drawn
+  picture of 1.3 m, the road gets a weak light with much `light_specular` (a mirror image and hardly any red on the stones), one a pole.
+- Night cost: the moon cast shadows as the sun does (everything drawn four more times) though nobody sees them; two headlights with shadows drew
+  what is around the car twice. Now the moon has none, and both headlights are one light with a picture of a dipped beam (`NightLights.beam`).
+  A projector picture only shows while the light has shadows.
+- The engine's volumetric fog costs the same however thin it is. The level "Leggera" has it only by day now; at night the painted glow is enough.
+- White discs on a wall just before the car: light grows without end near its source. The light gets weaker with the distance of what a ray
+  ahead hits, and it falls off with 0.7 instead of 1.

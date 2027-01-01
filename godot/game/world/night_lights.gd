@@ -7,16 +7,23 @@ const POOL := [10, 20, 32, 48]           ## real lights, by quality
 const SHADOWS := [0, 0, 1, 3]            ## how many of them, the nearest, throw shadows
 const LAMP_POWER := 13.0
 const SIGNS := [0, 2, 4, 6]              ## lit signs near the car that throw light to all sides, by quality
+const SIGNALS := [0, 1, 2, 3]           ## traffic lights and brake lights that shine on the road, by quality
+const SIGNAL_M := 70.0                   ## m: farther away only their glow is drawn
+const HEADS_POWER := 90.0
 const SIGN_RANGE := 13.5                 ## a lamp of the map that reaches no farther is the one of a sign (road_lamps.py)
 const EVERY := 0.2                       ## seconds between two choices
 
 var world: TicinoWorld
 var car: Node3D                          ## the drawn car: the headlights are its children
 var on := false
+var shine: Array = []                    ## what TrafficGlow.shine holds, for a scene without traffic (tests/night)
 var traffic: Traffic                     ## its traffic lights and brake lights shine too
 var _pool: Array[SpotLight3D] = []
 var _signs: Array[OmniLight3D] = []
-var _heads: Array[SpotLight3D] = []
+var _signals: Array[OmniLight3D] = []
+var _head: SpotLight3D
+var _wall := 1.0                         ## how free the road before the headlights is, 1: nothing near
+var _wall_in := 0.0
 var _halo := ShaderMaterial.new()
 var _quad := QuadMesh.new()
 var _in := 0.0
@@ -32,6 +39,7 @@ func _ready() -> void:
 	_far.top_level = true
 	_far.visible = false
 	add_child(_far)
+	beam()                               # takes a moment: now, not at dusk
 	_build()
 
 
@@ -42,6 +50,9 @@ func _build() -> void:
 	for l in _signs:
 		l.queue_free()
 	_signs.clear()
+	for l in _signals:
+		l.queue_free()
+	_signals.clear()
 	var q := Graphics.get_option("lights")
 	for i in POOL[q]:
 		var l := SpotLight3D.new()
@@ -60,10 +71,21 @@ func _build() -> void:
 		var l := OmniLight3D.new()
 		l.omni_range = 16.0
 		l.omni_attenuation = 1.3
-		l.light_volumetric_fog_energy = 3.0
+		l.light_volumetric_fog_energy = 1.5
 		l.visible = false
 		add_child(l)
 		_signs.append(l)
+	# hardly any light on what stands there, but its mirror image on a damp road; the glow in the air is TrafficGlow's
+	for i in SIGNALS[q]:
+		var l := OmniLight3D.new()
+		l.omni_range = 11.0
+		l.omni_attenuation = 1.0
+		l.light_specular = 7.0
+		l.light_volumetric_fog_energy = 0.0
+		l.visible = false
+		add_child(l)
+		_signals.append(l)
+	_headlights()
 
 
 func set_on(v: bool) -> void:
@@ -75,7 +97,7 @@ func set_on(v: bool) -> void:
 	if not v:
 		for l in _pool:
 			l.visible = false
-		for l in _signs:
+		for l in _signs + _signals:
 			l.visible = false
 		for k: String in world.loaded:
 			var h: Node = world.loaded[k].get_node_or_null("Halos")
@@ -90,26 +112,66 @@ static func tint(a: PackedFloat32Array, i: int) -> Color:
 	return Color(a[i + 3], a[i + 4], a[i + 5])
 
 
+## Both headlights are one light: a few metres ahead their beams are one, and a second one would draw everything around the car a
+## second time for its shadows. Its picture (beam()) is a dipped beam; the engine shows it only together with shadows.
 func _headlights() -> void:
-	if _heads.is_empty() and on:
-		for x in [-0.62, 0.62]:
-			var l := SpotLight3D.new()
-			l.position = Vector3(x, 0.66, -2.08)
-			l.rotation_degrees = Vector3(-3.2, -signf(x) * 1.5, 0)
-			l.light_color = Color(1.0, 0.95, 0.86)
-			l.light_energy = 14.0
-			l.spot_range = 75.0
-			l.spot_angle = 34.0
-			l.spot_angle_attenuation = 1.6
-			l.spot_attenuation = 1.0
-			l.light_volumetric_fog_energy = 0.45
-			l.shadow_enabled = Graphics.get_option("lights") >= 2
-			car.add_child(l)
-			_heads.append(l)
-	for l in _heads:
-		l.visible = on
+	if _head == null and on:
+		_head = SpotLight3D.new()
+		_head.position = Vector3(0, 0.66, -2.08)
+		_head.light_color = Color(1.0, 0.95, 0.86)
+		_head.spot_attenuation = 0.7
+		_head.spot_range = 75.0
+		car.add_child(_head)
+	if _head:
+		_head.visible = on
+		var fine: bool = Graphics.get_option("lights") >= 2
+		_head.shadow_enabled = fine
+		_head.light_projector = beam() if fine else null
+		_head.spot_angle = 48.0 if fine else 36.0
+		_head.spot_angle_attenuation = 0.35 if fine else 1.0
+		_head.rotation_degrees.x = 0.0 if fine else -5.0
+		_head.light_volumetric_fog_energy = 0.025 if fine else 0.05
 	if car is CarBody:
 		(car as CarBody).set_lamps(on)
+
+
+static var _beam: ImageTexture
+
+## A dipped beam as a picture over the 96 degrees of the light: bright under the horizon, weaker to the sides and before the wheels, so
+## that the road is about evenly lit from 3 to 40 m, and next to nothing above it.
+static func beam() -> ImageTexture:
+	if _beam:
+		return _beam
+	const N := 256
+	var wide := tan(deg_to_rad(48.0))
+	var img := Image.create(N, N, false, Image.FORMAT_RGB8)
+	for y in N:
+		var down := (2.0 * (y + 0.5) / N - 1.0) * wide
+		for x in N:
+			var side := (2.0 * (x + 0.5) / N - 1.0) * wide
+			# the side of the road is lit a little higher than the oncoming lane
+			var edge := 0.012 - 0.035 * smoothstep(0.0, 0.35, side)
+			var under := smoothstep(edge - 0.012, edge + 0.03, down)
+			var hot := exp(-pow(side / 0.24, 2.0)) / (1.0 + pow(maxf(down, 0.0) / 0.035, 1.5))
+			var spill := exp(-pow(side / 0.62, 2.0)) * 0.11 * exp(-maxf(down, 0.0) / 0.45)
+			var v := under * (hot + spill) + 0.003 * exp(-pow(side / 0.6, 2.0) - pow(down / 0.25, 2.0))
+			v = clampf(v, 0.0, 1.0)
+			img.set_pixel(x, y, Color(v, v, v).linear_to_srgb())
+	img.generate_mipmaps()
+	_beam = ImageTexture.create_from_image(img)
+	return _beam
+
+
+## The eye (and the beam's own lens) makes no white disc of a wall just before the car: the nearer, the less light.
+func _look_ahead(dt: float) -> void:
+	_wall_in -= dt
+	if _wall_in <= 0.0:
+		_wall_in = 0.1
+		var from := _head.global_position
+		var ray := PhysicsRayQueryParameters3D.create(from, from - _head.global_basis.z * 20.0, Car.GROUND)
+		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+		_wall = clampf(from.distance_to(hit.position) / 20.0, 0.04, 1.0) if hit else 1.0
+	_head.light_energy = lerpf(_head.light_energy, HEADS_POWER * _wall * (1.0 if _head.light_projector else 0.25), minf(dt * 6.0, 1.0))
 
 
 func _process(dt: float) -> void:
@@ -117,6 +179,8 @@ func _process(dt: float) -> void:
 		var f := -car.global_basis.z
 		var beam := Vector2(f.x, f.z).normalized() if on else Vector2.ZERO
 		RenderingServer.global_shader_parameter_set("headlight", Vector4(car.global_position.x, car.global_position.z, beam.x, beam.y))
+	if on and _head and _head.is_inside_tree():
+		_look_ahead(dt)
 	_in -= dt
 	if not on or _in > 0.0:
 		return
@@ -135,8 +199,7 @@ func _process(dt: float) -> void:
 		for i in range(0, a.size(), 7):
 			var p := n.position + Vector3(a[i], a[i + 1], a[i + 2])
 			(signs if a[i + 6] < SIGN_RANGE else near).append([p.distance_squared_to(world.focus), p, tint(a, i), a[i + 6], 3.5])
-	for s: Array in traffic.glow.shine if traffic else []:
-		signs.append([(s[0] as Vector3).distance_squared_to(world.focus), s[0], s[1], 0.0, s[2]])
+	_show_signals(traffic.glow.shine if traffic else shine)
 	near.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	signs.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	for i in _signs.size():
@@ -156,6 +219,18 @@ func _process(dt: float) -> void:
 			l.light_color = near[i][2]
 			l.spot_range = near[i][3] * 0.75
 			l.light_energy = LAMP_POWER * smoothstep(edge, edge * 0.7, sqrt(near[i][0]))
+
+
+func _show_signals(all: Array) -> void:
+	var near := all.map(func(s: Array) -> Array: return [(s[0] as Vector3).distance_to(world.focus), s])
+	near.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	for i in _signals.size():
+		var l := _signals[i]
+		l.visible = i < near.size() and near[i][0] < SIGNAL_M
+		if l.visible:
+			l.global_position = near[i][1][0]
+			l.light_color = near[i][1][1]
+			l.light_energy = near[i][1][2] * smoothstep(SIGNAL_M, SIGNAL_M * 0.7, near[i][0])
 
 
 func _halos(a: PackedFloat32Array) -> MultiMeshInstance3D:

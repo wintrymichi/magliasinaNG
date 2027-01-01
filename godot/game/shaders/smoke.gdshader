@@ -17,6 +17,8 @@ uniform float nearer = 1.0;            // 1: this pass has the puffs nearer than
 varying float seed;
 varying float age;
 varying vec2 turn;
+varying float clear_view;              // less smoke between the eye and the car, so that the car stays a shape in its own cloud
+varying flat int looks;
 
 void vertex() {
 	seed = INSTANCE_CUSTOM.x;
@@ -30,6 +32,14 @@ void vertex() {
 	float puff = (VIEW_MATRIX * MODEL_MATRIX[3]).z;
 	float car = (VIEW_MATRIX * vec4(car_at, 1.0)).z;
 	if ((puff >= car ? 1.0 : -1.0) != nearer) VERTEX = vec3(0.0);
+	vec3 mid = (VIEW_MATRIX * MODEL_MATRIX[3]).xyz;
+	vec3 body = (VIEW_MATRIX * vec4(car_at, 1.0)).xyz;
+	float on_way = clamp(dot(mid, body) / max(dot(body, body), 0.01), 0.0, 1.0);
+	clear_view = nearer > 0.0 ? mix(0.30, 1.0, smoothstep(1.2, 4.5, length(mid - body * on_way))) : 1.0;
+	// a puff that fills much of the picture costs the most and shows the least detail; one right before the eye is not drawn at all
+	float big = s / max(-mid.z, 0.1);
+	looks = max(2, int(float(steps) * clamp(1.15 - big * 0.55, 0.4, 1.0) + 0.5));
+	if (steps > 0 && -mid.z < 1.6) VERTEX = vec3(0.0);
 }
 
 void fragment() {
@@ -44,7 +54,7 @@ void fragment() {
 	vec3 outward = vec3(0.0);
 	if (steps > 0) {
 		float half_way = sqrt(1.0 - r * r);
-		float go = 2.0 * half_way / float(steps);
+		float go = 2.0 * half_way / float(looks);
 		// every pixel begins elsewhere, or the steps show as rings
 		float z0 = half_way - go * fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 		float left = 1.0, lit = 0.0, sum = 0.0;
@@ -52,7 +62,7 @@ void fragment() {
 		float thick = 4.5 * clamp(COLOR.a * 2.2, 0.0, 1.0);
 		// one look at the fine noise for the whole ray: with many puffs over each other, looks are what smoke costs
 		float fine = textureLod(billows, vec3(mat2(turn, vec2(-turn.y, turn.x)) * c, 0.0) * 0.73 + from.zxy, 0.0).r;
-		for (int i = 0; i < steps; i++) {
+		for (int i = 0; i < looks && left > 0.04; i++) {
 			vec3 q = vec3(c, z0 - go * float(i));
 			vec3 s = vec3(mat2(turn, vec2(-turn.y, turn.x)) * q.xy, q.z) * 0.27 + from;
 			float f = textureLod(billows, s, 0.0).r * 0.66 + fine * 0.34;
@@ -83,6 +93,7 @@ void fragment() {
 	if (z > 0.0) a *= clamp((VERTEX.z - p.z / p.w) / 0.5, 0.0, 1.0);
 	// a puff before the eye hides the road and costs the whole picture
 	a *= steps > 0 ? smoothstep(1.5, 6.5, -VERTEX.z) : smoothstep(0.6, 2.2, -VERTEX.z);
+	a *= clear_view;
 	ALBEDO = COLOR.rgb * (steps > 0 ? 0.35 + 0.75 * n : 0.82 + 0.36 * n);
 	ROUGHNESS = 1.0;
 	// round, and half of its light comes from above

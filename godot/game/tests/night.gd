@@ -1,11 +1,14 @@
 extends Node
 ## A road at night without a map: a row of street lamps on a bend, a wall, trees, a hill, the car's headlights. Seconds a picture,
-## to judge lamps and fog. Same words as look.gd; tone=0 white, 1 cold, 2 orange lamps.
+## to judge lamps and fog. Same words as look.gd; tone=0 white, 1 cold, 2 orange, -1 no lamps.
+## signal=0 a red traffic light, 2 green; wall=2 a wall 2 m before the headlights.
 ##   xvfb-run godot --path godot/game res://tests/night.tscn -- --tag=night --list="mist=1;mist=2;mist=2/tone=2;mist=0/hour=12"
 
 const TONES := [Color(1.0, 0.87, 0.70), Color(0.90, 0.95, 1.0), Color(1.0, 0.615, 0.344)]
 var _world := TicinoWorld.new()
 var _lights: NightLights
+var _mm := MultiMesh.new()
+var _wall := MeshInstance3D.new()
 
 
 func _box(at: Vector3, size: Vector3, grey: float, turn := 0.0, rough := 0.9) -> void:
@@ -31,7 +34,7 @@ func _road(s: float) -> Array:
 func _lamps(tone: int) -> void:
 	var tile: Node3D = _world.loaded["a"]
 	var a := PackedFloat32Array()
-	for i in 16:
+	for i in 16 if tone >= 0 else 0:
 		var at: Array = _road(12.0 + 34.0 * i)
 		var p: Vector3 = at[0] + Vector3(-4.6, 10.3, 0).rotated(Vector3.UP, at[1]) - tile.position
 		var c: Color = TONES[tone]
@@ -72,6 +75,23 @@ func _ready() -> void:
 	var car := Node3D.new()
 	car.position = Vector3(1.8, 0, 2.0)
 	add_child(car)
+	# a traffic light 30 m ahead, as TrafficGlow would show it
+	var post: Array = _road(30.0)
+	var lamp: Vector3 = post[0] + Vector3(4.3, 2.75, 0)
+	_box(lamp + Vector3(0, -0.5, -0.3), Vector3(0.35, 4.5, 0.3), 0.02)
+	_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_mm.use_colors = true
+	_mm.mesh = TrafficGlow.picture()
+	_mm.instance_count = 1
+	_mm.set_instance_transform(0, Transform3D(Basis(), lamp))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = _mm
+	add_child(mi)
+	_wall.mesh = BoxMesh.new()
+	_wall.mesh.size = Vector3(12, 5, 0.4)
+	_wall.create_trimesh_collision()
+	_wall.position = Vector3(0, -50, 0)
+	add_child(_wall)
 	_lights = NightLights.new()
 	_lights.world = _world
 	_lights.car = car
@@ -93,6 +113,11 @@ func _ready() -> void:
 				var c := kv[1].split_floats(",")
 				cam.position = Vector3(c[0], c[1], c[2])
 				cam.rotation_degrees = Vector3(c[4], c[3], 0)
+			elif kv[0] == "signal":           # 0 red, 2 green
+				_mm.set_instance_color(0, TrafficGlow.COLOURS[int(kv[1])])
+				_lights.shine = [[lamp + Vector3(0, 0, 1.2), TrafficGlow.COLOURS[int(kv[1])], TrafficGlow.SHINE]]
+			elif kv[0] == "wall":             # a wall so many metres before the headlights
+				_wall.position = Vector3(0, 2.5, -float(kv[1]) - 0.3)
 			elif kv[0] == "hour":
 				day.hour = float(kv[1])
 			elif kv[0] == "tone":
