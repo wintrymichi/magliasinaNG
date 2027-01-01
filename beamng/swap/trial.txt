@@ -1,3 +1,8 @@
-# Zones for trial_line.yml: "<zone> <draft its finished zip comes from>". Never ti_0_3, ti_0_4, ti_2_4, ti_m1_3, ti_m2_3 of ticino-zones-v39.
-ti_1_0 ticino-zones-v40
-ti_1_5 ticino-zones-v39
+# Zones for trial_line.yml: "<zone> <draft its finished zip comes from>".
+ti_0_0 ticino-zones-v40
+ti_0_m1 ticino-zones-v40
+ti_m1_0 ticino-zones-v40
+ti_0_3 ticino-zones-v39
+ti_2_4 ticino-zones-v39
+ti_m1_3 ticino-zones-v39
+ti_m2_3 ticino-zones-v39
