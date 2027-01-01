@@ -27,6 +27,7 @@ var near: Array = []                       ## copies for this step: [agent, p0, 
 var base := Vector2i.ZERO                  ## tile the places of this step are measured from
 var t := 0.0                               ## 0..1 between the last two steps
 var stats := {"cars": 0, "step_ms": 0.0, "worst_ms": 0.0, "late": 0, "frame_ms": 0.0, "tick_ms": 0.0, "worst_frame_ms": 0.0}
+var glow: TrafficGlow
 var _thread := Thread.new()
 var _go := Semaphore.new()
 var _done := false
@@ -58,6 +59,8 @@ func _ready() -> void:
 	WorldOrigin.shifted.connect(_place.unbind(1))
 	bodies = TrafficBodies.new(self)
 	add_child(bodies)
+	glow = TrafficGlow.new(self)
+	add_child(glow)
 	for i in LIGHTS:
 		var l := SpotLight3D.new()
 		l.spot_range = 32.0

@@ -117,6 +117,7 @@ func _ready() -> void:
 	# a test drives on an empty road, unless it asks; --traffic=0 empties the road everywhere
 	traffic.on = option("traffic") != "0" and (get_tree().current_scene == self or option("traffic") != "")
 	add_child(traffic)
+	night_lights.traffic = traffic
 	loading = LoadingScreen.new()
 	add_child(loading)
 	loading.begin("", null)

@@ -49,6 +49,18 @@ common/max_physics_steps_per_frame=12
 
 [shader_globals]
 
+headlight={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+night_haze={
+"type": "float",
+"value": 0.0
+}
+fog_near={
+"type": "float",
+"value": 0.0
+}
 sky_clouds={
 "type": "vec4",
 "value": Vector4(0, 300, 0, 0)

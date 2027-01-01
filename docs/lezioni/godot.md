@@ -825,3 +825,30 @@ Where things are: `shaders/house.gdshaderinc` (plaster of three ages, slabs, bri
   step (now over the next pictures). First try that did not help: to ask every holder once more cheaply made `_what` slower (0.4 to 1.1 ms), because the old loop stopped at the first wall it found.
 - `--slow` headless shows 3 to 5 ms of `rest` in every picture, also with `--max-fps 0`, in a drive without walls too: nothing of ours is in it. The 12 ms on the PC are not found here.
 - `--traffic=0` switched the traffic on (only "is it given" was asked): an option that takes a number must read the number.
+
+## Night after photos of real roads (1.1.2027)
+
+michi sent four night photos (Cappella Agnuzzo twice, Magliaso - Ponte Tresa, Madonna del Piano). What they have and the game had not:
+rows of tall lamps with a cone each in damp air, black beyond the light, a sky brown-red from the towns, a road that shines a little,
+paint that throws the headlights back, lit petrol signs, fog in banks that takes the colour of every lamp.
+
+- The lamps were missing in the map, not in the game: see `road_lamps` in `luci_e_suoni.md`. Look at the map's data first.
+- The old night was blue because of two things: the night colour of the sky (0.010, 0.014, 0.026) and a moon of 0.085. Now brown near
+  the horizon, and a moon of 0.035.
+- A cone for every lamp costs no light and no draw: it is drawn by the halo's own quad (`lamp_halo.gdshader`), in metres round the head.
+  Near the car the engine's volumetric fog draws the real one from the pool of lights, and the painted one steps back (`fog_near`).
+- Volumetric fog in banks: `fog_banks.gdshader`, one FogVolume of the whole world. Density 0.06 inside a bank hid a road at 60 m and made one
+  orange wall of the picture; 0.022 leaves banks. On a test scene without a bank near the camera 0.06 had looked right: judge on the map.
+- By day the fog has no light but the sun's, so it turns far hills grey. Under 0.0006 by day it only shows beams.
+- `Game.option("list")` cuts at the second "=": a list with options in it must be read from the arguments (as sky.gd does).
+- The night test scene without a map (`tests/night.tscn`) takes 20 s for four pictures; a picture of the map of zone ti_0_0 takes 7 minutes here
+  even with everything at its lowest (`--view=0 --detail=0 --reach=420`). Two of them at once do not fit in 15 GB.
+- Lights of far villages: a third of the register's buildings as points, one draw for 9 km (`far_lights.gd`). The register has no
+  heights: the nearest road of the traffic net gives one.
+- Tyre smoke as ray-marched puffs: with an opacity of 9 per puff they were solid white balls; 260 thin puffs a wheel gave a fine cloud in a
+  slide, but in a burnout on the spot they hid the whole car as one flat grey wall, and 500 pictures over each other cost far too much.
+  Now 100 a wheel (half of them when standing), one look at the fine noise a ray, and puffs within 6.5 m of the eye fade out. Judge a slide
+  from the side a second into it, and a burnout after 2.5 s from behind: a picture at the first moment says nothing.
+- The map's sodium colour (1, 0.615, 0.344) is made for BeamNG's lights; Godot reads it as sRGB and it came out salmon. `NightLights.tint`
+  makes it amber, judged beside a photo.
+- Two runs of the map at once were killed for lack of memory again, 7 GB each. One at a time, also when one of them is "small".

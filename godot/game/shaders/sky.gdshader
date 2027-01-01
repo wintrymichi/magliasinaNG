@@ -88,7 +88,8 @@ vec3 air(vec3 d) {
 		vec3 lit = vec3(0.13, 0.135, 0.10) * (to_sun(500.0, sun_dir.y) * up * sun_power * 0.3183 + sun_power * 0.03 * smoothstep(-0.1, 0.3, sun_dir.y));
 		col += lit * exp(-depth) * smoothstep(0.0, 0.05, -dy);
 	}
-	col += vec3(0.010, 0.014, 0.026) * night * (1.0 - 0.45 * clamp(dy, 0.0, 1.0));
+	// the towns light the damp air over them: brown-red low down, nearly black above
+	col += mix(vec3(0.0045, 0.0050, 0.0085), vec3(0.030, 0.0185, 0.0150), exp(-6.0 * max(dy, 0.0))) * night;
 	// the blue hour: light of the high air, long after sunset
 	float dusk = smoothstep(0.09, -0.05, sun_dir.y) * smoothstep(-0.26, -0.10, sun_dir.y);
 	col += vec3(0.034, 0.060, 0.118) * dusk * (0.55 + 0.45 * smoothstep(-0.3, 0.3, dy));
@@ -206,6 +207,8 @@ void sky() {
 			vec4 high = ice(EYEDIR, near, around);
 			c = vec4(c.rgb + high.rgb * c.a, c.a * high.a);
 		}
+		// by night they are seen against the light of the towns, not in that of the moon
+		c.rgb = mix(c.rgb, (1.0 - c.a) * mix(vec3(0.0065, 0.0055, 0.0065), vec3(0.030, 0.019, 0.016), exp(-4.0 * max(EYEDIR.y, 0.0))) * 0.95 + c.rgb * 0.25, night);
 		COLOR = c.rgb;
 		ALPHA = c.a;
 	} else {

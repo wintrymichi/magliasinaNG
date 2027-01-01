@@ -59,6 +59,10 @@ const AGES := {"bld_plaster_fine": 2, "bld_plaster_trowel": 3, "bld_plaster_old"
 
 ## Windows with somebody at home: they shine when the street lamps are on (build_pack.gd does it for bld_openings_lit).
 const LIT := ["bld_house_lit", "mp_auto_lit"]
+## Signs, price boards and the ceilings of petrol stations that are lit from inside. Green 0 tells the shader to take the picture's colours.
+const SIGNS := ["mp_shop_sign*", "mp_shop_board*", "mp_catene_sign", "mp_osp_sign", "mp_benzinai_atlas", "mp_benzinai_ceiling",
+		"mp_distributori_atlas", "mp_distributori_ceiling", "mp_distributori_panel", "mp_tunnel_signs_lit"]
+const SIGN := Color(1.0, 0.0, 0.0)
 const LAMP := Color(1.0, 0.507, 0.147)                              # linear
 
 
@@ -79,11 +83,17 @@ static func kind_of(material: String) -> int:
 	return -1
 
 
+static func shines(material: String) -> bool:
+	if material.begins_with("mp_fuel_") and material.get_slice("_", material.get_slice_count("_") - 1) in ["fascia", "ceiling", "totem"]:
+		return true
+	return SIGNS.any(func(n: String) -> bool: return material == n or n.ends_with("*") and material.begins_with(n.left(-1)))
+
+
 ## The files of the materials of a zone that are not of its ground.
 static func files(zone_folder: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	for f in ResourceLoader.list_directory(zone_folder + "/materials"):
-		if f == "table.res" or not f.begins_with("ter_") and (kind_of(f.get_basename()) >= 0 or TONES.has(_plain(f.get_basename()))):
+		if f == "table.res" or not f.begins_with("ter_") and (kind_of(f.get_basename()) >= 0 or TONES.has(_plain(f.get_basename())) or shines(_plain(f.get_basename()))):
 			out.append(zone_folder + "/materials/" + f)
 	return out
 
@@ -101,6 +111,9 @@ static func fill(table: ImageTexture) -> void:
 		if plain in LIT:
 			for k in 3:
 				nums[i * 20 + 16 + k] = LAMP[k]
+		if shines(plain):
+			for k in 3:
+				nums[i * 20 + 16 + k] = SIGN[k]
 		if TONES.has(plain):
 			var t: Vector3 = TONES[plain]
 			nums[i * 20] = t.x
@@ -124,6 +137,8 @@ static func renew(mat: ShaderMaterial, material: String) -> void:
 		mat.set_shader_parameter("made", AGES[material])
 	if material in LIT:
 		mat.set_shader_parameter("glow", LAMP.linear_to_srgb())
+	if shines(material):
+		mat.set_shader_parameter("glow", SIGN)
 	if material == "mp_road_asphalt":
 		mat.set_shader_parameter("slope_earth", true)
 	if kind_of(material) >= WALL and kind_of(material) != CELLS:                         # the game's own pictures; the pack's need no room on the card then
