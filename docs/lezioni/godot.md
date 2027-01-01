@@ -1031,6 +1031,12 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
   without looking there: wrong). `MeshFile.chunks` reads them without loading the scene, `FarWood._lone` puts them into the same draw as the wood of the tile:
   +0.03 to 0.15 million triangles, no draws more. About 4 in 5 ms a tile are for reading: inside the far view's job that made a jump 4.0 s long instead of 2.4
   (4 cores), so they are read after, a few tiles at once (`later`, `more`): 2.9 s. `--far_lone=0` to compare.
+- Wooded hillsides at 150 m to 1.5 km (michi's target for Melide): lime balls on beige ground. Three causes, none in the tree models: no shadow map reaches there, so
+  the ground between the crowns had full sun; the packs have a tree only every 9 m; all trees had the tint of street trees. Now `layer_wood` darkens the woods' layers
+  with the distance (terrain.gdshader), `TreeLibrary._fill` puts flat crowns into the empty 6 m squares (seen from 170 to 260 m on, +0.07 million triangles, no draw
+  more, `--fill_woods=0`), and trees on woods' layers carry 2 more in their seed (fillers 4), by which `tree_tint` makes them darker and more varied.
+- The tint must ease off near by: where the sun's shadow map works too, the same factor made the edge of the wood almost black. And the trees at the wood's edge stand on
+  other layers (Bank, ForestRock, verges): with the inside layers only, they stayed lime. Mean colour of the slope in the target 58 65 43, before 90 102 49, now about 59 67 42.
 - `render_loop_enabled = false` while the map loads: 460 s instead of 50, the workers wait for the drawing. `disable_3d` is enough.
 - Without VK_ICD_FILENAMES on a software Vulkan, `xvfb-run godot` falls back to OpenGL without a word, with other colours and no sky.
 - The three shaders of the far woods came in DrawAhead and in the kept list, but not in ShaderWarmup.SHADERS, and shaders_test said nothing: it only asks for the `world_*` ones. Every new shader that a loading thread can need goes into that list.
