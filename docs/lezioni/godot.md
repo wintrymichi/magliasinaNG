@@ -871,3 +871,6 @@ paint that throws the headlights back, lit petrol signs, fog in banks that takes
 - The engine's volumetric fog costs the same however thin it is. The level "Leggera" has it only by day now; at night the painted glow is enough.
 - White discs on a wall just before the car: light grows without end near its source. The light gets weaker with the distance of what a ray
   ahead hits, and it falls off with 0.7 instead of 1.
+- A burnout on the spot for 5 s took 25 ms on the PC and hid the car. Now there are fewer, smaller and shorter puffs when the car stands, fewer
+  steps for a puff that fills the picture, none within 1.6 m of the eye, and those between the eye and the car are thinner. A picture of it needs
+  drawn frames all the way (particles stand still in `--blind` ones): `--fixed-fps 12 --frames=66 --blind=3`.
