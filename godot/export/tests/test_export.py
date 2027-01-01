@@ -219,3 +219,20 @@ def test_every_shared_picture_has_one_layer():
     assert tuple(sets) == layer_list.SETS and all(len(v) == len(set(v)) < 1000 for v in sets.values())
     assert layer_list.stem("textures/t_wall_b__59050728_0c33661c.png") == "t_wall_b__59050728"
     assert layer_list.stem("textures/asphalt_albedo.jpg") == "asphalt_albedo"
+
+
+def test_a_zone_with_forest_types_the_base_does_not_have(tmp_path):
+    """The trees of a new slice are numbered by the plan; the base of the last ticino_all has the shorter list (Lugano stopped there, 2027-01-01)."""
+    import draft_zone
+    types = json.load(open(os.path.join(draft_zone.REPO, "beamng/ticino/zones/ticino_plan.json")))["forestTypes"]
+    base, level, out = tmp_path / "base/levels/ticino", tmp_path / "z", tmp_path / "out"
+    for d in (base, level):
+        (d / "art/forest").mkdir(parents=True)
+    (base / "stream.json").write_text(json.dumps({"forestTypes": types[:-2], "cell": 1}))
+    (base / "art/forest/managedItemData.json").write_text(json.dumps({types[0]: {"shapeFile": "/art/x.dae"}}))
+    (level / "art/s.cdae").write_bytes(b"x")
+    (level / "art/forest/managedItemData.json").write_text(json.dumps({types[-1]: {"shapeFile": "/levels/ti_9_9/art/s.cdae"}}))
+    assert draft_zone.newer(str(tmp_path / "base"), str(level), "ti_9_9", str(out)) == (2, 1)
+    st = json.loads((out / "levels/ticino/stream.json").read_text())
+    assert st == {"forestTypes": types, "cell": 1} and (out / "levels/ticino/art/s.cdae").exists()
+    assert set(json.loads((out / "levels/ticino/art/forest/managedItemData.json").read_text())) == {types[0], types[-1]}

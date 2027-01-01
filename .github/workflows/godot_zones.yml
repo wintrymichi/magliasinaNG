@@ -115,7 +115,7 @@ jobs:
           own=$(sed -n "s/^$ZONE *@ *\([^ #]*\).*/\1/p" godot/export/zones.txt)
           if [ -n "$own" ]; then          # a finished zone of another draft, not in the slices of $FROM yet
             pip install --quiet fast_simplification==0.2.0 shapely==2.1.2
-            python godot/export/draft_zone.py "$ZONE" w/own --tag "$own"
+            python godot/export/draft_zone.py "$ZONE" w/own --tag "$own" --base w/base
             python godot/export/fetch_zone.py "$ZONE" w/own/border --tag "$FROM" --base w/base --border-only
             echo "SRC=--src w/own/over --src w/own/zone --src w/own/border --src w/base" >> "$GITHUB_ENV"
             echo "MAP=$own" >> "$GITHUB_ENV"

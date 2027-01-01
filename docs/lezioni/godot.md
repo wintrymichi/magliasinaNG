@@ -751,3 +751,12 @@ Where things are: `shaders/house.gdshaderinc` (plaster of three ages, slabs, bri
 - Ray tracing with packs of many materials (found by the textures thread, 31.12.2026): `ray_tracing.gd` typed the picture arrays `Texture2DArray`; arrays from a pack are `CompressedTexture2DArray`,
   whose common base is `TextureLayered`, and none of them has `get_mipmap_count()`: ask `RenderingDevice.texture_get_format()`. 45 array pictures copied in central Lugano (BUILDER 15) without a
   script error; the traced picture itself has not been looked at.
+
+## A zone of a draft with more forest types than the base (2027-01-01)
+
+`draft_zone.py` cuts a finished zone with the plan of the branch, the base comes from the last `ticino_all`. The squares gave the plan 21 new forest
+types: the trees of the new Lugano had numbers the base's `stream.json` does not have, and the export stopped with an IndexError. The local trials had
+worked because their script wrote the new list by hand. `draft_zone.py --base` writes the list, the item data and the shapes before the base now.
+
+`calm_lines` takes scraps of yards away first; in ti_m2_3 they were all a road shape had, and the next part stopped at a shape without faces. A step
+with several parts has to take the empty result of the part before.

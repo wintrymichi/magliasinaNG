@@ -4,7 +4,8 @@
 
 <folder>/zone   its slice, made with MagliasinaNG's own region_slice.py
 <folder>/over   its materials and pictures at the paths of the level: they go before the base in the list of sources, which has those
-                of the last ticino_all (region_base.py merges them there)
+                of the last ticino_all (region_base.py merges them there). With --base also the forest types, their item data and
+                shapes that the base does not have yet
 
     python draft_zone.py ti_1_1 <folder> --border-of "ti_1_0=ticino-zones-v41 ti_0_0=ticino-zones-v40" --base <base>
 
@@ -57,6 +58,38 @@ def overlay(level, zone, out):
     return tuple(n)
 
 
+def newer(base, level, zone, out):
+    """The forest types the plan got after the last ticino_all (the squares' things of piazze.py): region_slice.py numbers the trees by the plan, the
+    base still has the shorter list. Writes the base's stream.json and item data with them, and the shapes of the new items, under out."""
+    lv = fetch_zone.LEVEL
+    with open(os.path.join(REPO, "beamng", "ticino", "zones", "ticino_plan.json"), encoding="utf-8") as f:
+        types = json.load(f)["forestTypes"]
+    with open(os.path.join(base, lv, "stream.json"), encoding="utf-8") as f:
+        st = json.load(f)
+    old = st["forestTypes"]
+    if types[:len(old)] != old:
+        raise SystemExit("the forest types of the base are not the first ones of the plan: the base needs a ticino_all")
+    items = "art/forest/managedItemData.json"
+    with open(os.path.join(base, lv, items), encoding="utf-8") as f:
+        data = json.load(f)
+    with open(os.path.join(level, items), encoding="utf-8") as f:
+        mine = json.loads(f.read().replace(f"/levels/{zone}/", "/" + lv))
+    new = {t: mine[t] for t in types[len(old):] if t in mine}
+    for t, d in new.items():
+        sh = d.get("shapeFile", "")
+        if sh.startswith("/" + lv):
+            q = os.path.join(out, sh.lstrip("/"))
+            os.makedirs(os.path.dirname(q), exist_ok=True)
+            shutil.copyfile(os.path.join(level, sh[len(lv) + 1:]), q)
+    st["forestTypes"] = types
+    for name, d in (("stream.json", st), (items, {**data, **new})):
+        q = os.path.join(out, lv, name)
+        os.makedirs(os.path.dirname(q), exist_ok=True)
+        with open(q, "w", encoding="utf-8") as f:
+            json.dump(d, f)
+    return len(types) - len(old), len(new)
+
+
 def touching(stream, zone, others):
     """Which of the zones share a border block with the zone."""
     return [z for z in others if z != zone and z in fetch_zone.border_blocks(stream, zone)[0]]
@@ -96,7 +129,7 @@ def main():
     ap.add_argument("folder")
     ap.add_argument("--tag")
     ap.add_argument("--border-of", help="zone=release of finished zones whose ground the border takes")
-    ap.add_argument("--base", help="the unpacked base, for --border-of")
+    ap.add_argument("--base", help="the unpacked base: needed for --border-of, and for the forest types it does not have yet")
     ap.add_argument("--workers", default="4")
     a = ap.parse_args()
     if a.border_of:
@@ -115,6 +148,8 @@ def main():
         return
     level = make_slice(a.zone, a.folder, a.tag, a.workers)
     print("materials and pictures: %d, %d" % overlay(level, a.zone, os.path.join(a.folder, "over")))
+    if a.base:
+        print("forest types the base does not have yet: %d, %d of them in the zone" % newer(a.base, level, a.zone, os.path.join(a.folder, "over")))
     shutil.rmtree(os.path.join(a.folder, "src"))
 
 
