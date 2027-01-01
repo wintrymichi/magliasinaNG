@@ -999,3 +999,4 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
   the old process first.
 - FPS of all this is NOT measured (no tests on the PC). Costly parts and their rows: soft shadow edges "Ombre" from "Alte" on, the car's mirror "Case e alberi
   riflessi sull'auto".
+- look_around_test failed once in the full set ("driving: it waits a little") and not for its author: it turned the view before the car drove, and a slower start from 3 to 5 m/s, with other tests beside it, gave the view time to swing back. Turn the view only once the speed is reached. The game was right.
