@@ -1,197 +1,225 @@
 [
 	{
-		"frame": 24.27,
-		"height": 20.13,
+		"frame": 23.417,
+		"height": 19.51,
 		"layer": 0,
 		"name": "beech_a",
-		"reach": 7.33,
+		"reach": 7.05,
 		"species": "beech",
 		"tris": [
-			19396,
-			10322,
-			6742
+			18784,
+			10416,
+			4582,
+			3500,
+			3236
 		],
 		"width": 13.5
 	},
 	{
-		"frame": 13.728,
-		"height": 11.66,
+		"frame": 13.501,
+		"height": 11.36,
 		"layer": 1,
 		"name": "beech_b",
-		"reach": 4.05,
+		"reach": 4.02,
 		"species": "beech",
 		"tris": [
-			9008,
-			5730,
-			3574
+			8630,
+			5786,
+			2130,
+			1528,
+			1378
 		],
 		"width": 7.0
 	},
 	{
-		"frame": 22.095,
-		"height": 21.45,
+		"frame": 22.412,
+		"height": 21.76,
 		"layer": 2,
 		"name": "beech_f",
-		"reach": 4.8,
+		"reach": 4.73,
 		"species": "beech",
 		"tris": [
-			8822,
-			5154,
-			3262
+			8516,
+			5214,
+			2038,
+			1488,
+			1344
 		],
 		"width": 7.8
 	},
 	{
-		"frame": 18.441,
-		"height": 17.9,
+		"frame": 18.196,
+		"height": 17.67,
 		"layer": 3,
 		"name": "beech_g",
-		"reach": 4.09,
+		"reach": 3.88,
 		"species": "beech",
 		"tris": [
-			6960,
-			4308,
-			2700
+			6780,
+			4400,
+			1654,
+			1182,
+			1070
 		],
 		"width": 6.8
 	},
 	{
-		"frame": 15.486,
-		"height": 14.7,
+		"frame": 15.266,
+		"height": 14.74,
 		"layer": 4,
 		"name": "birch_a",
-		"reach": 4.03,
+		"reach": 3.89,
 		"species": "birch",
 		"tris": [
-			8264,
-			5476,
-			3344
+			7874,
+			5508,
+			1912,
+			1334,
+			1196
 		],
 		"width": 6.8
 	},
 	{
-		"frame": 11.347,
-		"height": 11.02,
+		"frame": 10.984,
+		"height": 10.66,
 		"layer": 5,
 		"name": "birch_b",
-		"reach": 2.69,
+		"reach": 2.53,
 		"species": "birch",
 		"tris": [
-			6040,
-			4100,
-			2504
+			5824,
+			4176,
+			1428,
+			988,
+			892
 		],
 		"width": 5.0
 	},
 	{
-		"frame": 18.384,
-		"height": 17.85,
+		"frame": 18.219,
+		"height": 17.69,
 		"layer": 6,
 		"name": "birch_c",
-		"reach": 3.67,
+		"reach": 3.52,
 		"species": "birch",
 		"tris": [
-			7928,
-			5132,
-			3152
+			7526,
+			5144,
+			1814,
+			1282,
+			1150
 		],
 		"width": 7.0
 	},
 	{
-		"frame": 3.526,
-		"height": 1.23,
+		"frame": 3.341,
+		"height": 1.21,
 		"layer": 7,
 		"name": "bramble_a",
-		"reach": 1.28,
+		"reach": 1.22,
 		"species": "bramble",
 		"tris": [
-			1750,
-			1128,
-			688
+			1606,
+			1112,
+			414,
+			284,
+			242
 		],
 		"width": 2.1
 	},
 	{
-		"frame": 22.938,
-		"height": 17.21,
+		"frame": 22.742,
+		"height": 17.33,
 		"layer": 8,
 		"name": "chestnut_a",
-		"reach": 7.57,
+		"reach": 7.41,
 		"species": "chestnut",
 		"tris": [
-			18340,
-			9840,
-			6414
+			17656,
+			9876,
+			4324,
+			3282,
+			2956
 		],
 		"width": 13.5
 	},
 	{
-		"frame": 19.117,
-		"height": 14.8,
+		"frame": 19.045,
+		"height": 14.63,
 		"layer": 9,
 		"name": "chestnut_b",
-		"reach": 6.15,
+		"reach": 6.16,
 		"species": "chestnut",
 		"tris": [
-			13756,
-			7764,
-			4976
+			13288,
+			7844,
+			3248,
+			2422,
+			2164
 		],
 		"width": 11.0
 	},
 	{
-		"frame": 14.926,
-		"height": 11.92,
+		"frame": 14.828,
+		"height": 11.78,
 		"layer": 10,
 		"name": "chestnut_c",
-		"reach": 4.67,
+		"reach": 4.66,
 		"species": "chestnut",
 		"tris": [
-			11102,
-			6622,
-			4212
+			10760,
+			6718,
+			2708,
+			2000,
+			1830
 		],
 		"width": 8.0
 	},
 	{
-		"frame": 19.517,
-		"height": 18.95,
+		"frame": 19.32,
+		"height": 18.76,
 		"layer": 11,
 		"name": "chestnut_f",
-		"reach": 4.4,
+		"reach": 4.5,
 		"species": "chestnut",
 		"tris": [
-			8032,
-			4838,
-			3048
+			7780,
+			4904,
+			1894,
+			1382,
+			1250
 		],
 		"width": 7.6
 	},
 	{
-		"frame": 16.963,
-		"height": 16.47,
+		"frame": 16.748,
+		"height": 16.26,
 		"layer": 12,
 		"name": "chestnut_g",
-		"reach": 3.97,
+		"reach": 3.82,
 		"species": "chestnut",
 		"tris": [
-			6494,
-			4126,
-			2578
+			6332,
+			4214,
+			1566,
+			1122,
+			1014
 		],
 		"width": 6.6
 	},
 	{
-		"frame": 5.366,
-		"height": 3.71,
+		"frame": 5.369,
+		"height": 3.84,
 		"layer": 13,
 		"name": "hazel_a",
-		"reach": 1.88,
+		"reach": 1.84,
 		"species": "hazel",
 		"tris": [
-			3162,
-			2178,
-			1330
+			3018,
+			2210,
+			738,
+			508,
+			440
 		],
 		"width": 3.3
 	},
@@ -204,8 +232,10 @@
 		"species": "larch",
 		"tris": [
 			11352,
-			7910,
-			4616
+			8246,
+			3160,
+			1988,
+			1750
 		],
 		"width": 7.4
 	},
@@ -218,8 +248,10 @@
 		"species": "larch",
 		"tris": [
 			8712,
-			6132,
-			3644
+			6400,
+			2432,
+			1648,
+			1476
 		],
 		"width": 5.8
 	},
@@ -232,64 +264,74 @@
 		"species": "larch",
 		"tris": [
 			10280,
-			7100,
-			4204
+			7426,
+			2856,
+			1982,
+			1760
 		],
 		"width": 6.4
 	},
 	{
-		"frame": 3.432,
-		"height": 2.38,
+		"frame": 3.31,
+		"height": 2.31,
 		"layer": 17,
 		"name": "laurel_a",
-		"reach": 1.2,
+		"reach": 1.15,
 		"species": "laurel",
 		"tris": [
-			2422,
-			1708,
-			1030
+			2386,
+			1760,
+			592,
+			404,
+			362
 		],
 		"width": 2.0
 	},
 	{
-		"frame": 22.276,
-		"height": 16.24,
+		"frame": 22.256,
+		"height": 16.22,
 		"layer": 18,
 		"name": "oak_a",
-		"reach": 7.52,
+		"reach": 7.51,
 		"species": "oak",
 		"tris": [
-			19738,
-			9990,
-			6534
+			19072,
+			10038,
+			4456,
+			3390,
+			3032
 		],
 		"width": 14.0
 	},
 	{
-		"frame": 16.723,
-		"height": 12.15,
+		"frame": 16.691,
+		"height": 12.32,
 		"layer": 19,
 		"name": "oak_b",
-		"reach": 5.66,
+		"reach": 5.58,
 		"species": "oak",
 		"tris": [
-			13620,
-			7558,
-			4844
+			13098,
+			7586,
+			3192,
+			2342,
+			2132
 		],
 		"width": 10.0
 	},
 	{
-		"frame": 17.362,
-		"height": 16.86,
+		"frame": 17.53,
+		"height": 17.02,
 		"layer": 20,
 		"name": "oak_f",
-		"reach": 4.34,
+		"reach": 4.23,
 		"species": "oak",
 		"tris": [
-			7628,
-			4666,
-			2916
+			7448,
+			4774,
+			1810,
+			1310,
+			1196
 		],
 		"width": 7.4
 	},
@@ -302,6 +344,8 @@
 		"species": "palm",
 		"tris": [
 			358,
+			216,
+			216,
 			216,
 			216
 		],
@@ -317,49 +361,57 @@
 		"tris": [
 			334,
 			192,
+			192,
+			192,
 			192
 		],
 		"width": 2.5
 	},
 	{
-		"frame": 17.19,
-		"height": 15.4,
+		"frame": 17.47,
+		"height": 15.47,
 		"layer": 23,
 		"name": "robinia_a",
-		"reach": 4.79,
+		"reach": 4.94,
 		"species": "robinia",
 		"tris": [
-			8796,
-			5390,
-			3368
+			8418,
+			5414,
+			2042,
+			1456,
+			1324
 		],
 		"width": 8.8
 	},
 	{
-		"frame": 13.479,
-		"height": 11.44,
+		"frame": 13.769,
+		"height": 11.75,
 		"layer": 24,
 		"name": "robinia_b",
-		"reach": 3.98,
+		"reach": 4.05,
 		"species": "robinia",
 		"tris": [
-			7124,
-			4422,
-			2754
+			6836,
+			4462,
+			1660,
+			1184,
+			1070
 		],
 		"width": 7.0
 	},
 	{
-		"frame": 17.112,
-		"height": 16.61,
+		"frame": 17.181,
+		"height": 16.68,
 		"layer": 25,
 		"name": "robinia_f",
-		"reach": 3.99,
+		"reach": 3.68,
 		"species": "robinia",
 		"tris": [
-			5924,
-			3722,
-			2344
+			5834,
+			3842,
+			1452,
+			1048,
+			948
 		],
 		"width": 6.4
 	},
@@ -372,8 +424,10 @@
 		"species": "spruce",
 		"tris": [
 			14816,
-			10444,
-			6224
+			10872,
+			4342,
+			2884,
+			2522
 		],
 		"width": 7.2
 	},
@@ -386,8 +440,10 @@
 		"species": "spruce",
 		"tris": [
 			11544,
-			8232,
-			4796
+			8612,
+			3224,
+			2140,
+			1850
 		],
 		"width": 5.8
 	},
@@ -400,8 +456,10 @@
 		"species": "spruce",
 		"tris": [
 			7486,
-			5524,
-			3264
+			5820,
+			2144,
+			1414,
+			1228
 		],
 		"width": 4.2
 	},
@@ -414,8 +472,10 @@
 		"species": "spruce",
 		"tris": [
 			12586,
-			8778,
-			5174
+			9170,
+			3638,
+			2416,
+			2126
 		],
 		"width": 6.2
 	}

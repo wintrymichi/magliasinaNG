@@ -14,9 +14,9 @@
 After a change of `make_trees.py` run 2, 4, 5 and `godot --headless --import`. `--only=<species>` in step 4 draws only that one's pictures; the others in `<raw>` stay. `<textures>` holds the unpacked downloads named in `../CREDITS.md`.
 
 **Levels of detail.** Every leafy card has a rank. With the distance the shader shrinks the cards of high rank into their twig and makes the
-others bigger, a few at a time, so no step is seen; a coarser mesh holds only the ranks that are still drawn where it begins (42 m,
-75 m). From 112 to 140 m the flat picture takes over. For another engine: take the cards with rank below 0.67, 0.37 and 0.25 and make
-them `keep ** -0.3` times bigger (keep = the share that is drawn).
+others bigger, a few at a time, so no step is seen; a coarser mesh holds only the ranks that are still drawn where it begins (30 m,
+50 m, 80 m), and from 50 m a card is two flat triangles. Mesh `_4` is the shadow: the cards of rank up to 0.30, 1.66 times bigger. From 112 to 140 m the flat picture takes over. For another engine: take the cards with rank up to 21 / distance and make
+them `keep ** -0.33` times bigger (keep = the share that is drawn).
 
 ## Which model stands for which tree of the map
 

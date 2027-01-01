@@ -65,6 +65,7 @@ class Out:
     def __init__(self):
         self.p, self.n, self.t, self.uv, self.c, self.a, self.i = [], [], [], [], [], [], []
         self.count = 0
+        self.far = None                # the same cards flat, two triangles each, for 50 m and more and for the shadow
 
     def add(self, p, n, t, uv, c, anchor, idx):
         k = len(p)
@@ -141,6 +142,10 @@ def card(out, foot, along, face, length, cell, rank, shade, crown_n, bend=0.18, 
     c = np.array([shade[0], shade[1], shade[2], sway])
     anchor = np.tile(np.append(foot, rank), (6, 1))
     out.add(np.array(p), np.array(n), np.array(tg), np.array(uv), c, anchor, [0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5])
+    if out.far:
+        p = [foot + along * length * s - face * length * bend * s * 0.7 + side * k * 0.94 * length for s in (0.0, 1.0) for k in (-0.5, 0.5)]
+        uv = [((cell % 2 + 0.5 + k * 0.94) / 2, 1 - (cell // 2 + s) / 2) for s in (0.0, 1.0) for k in (-0.5, 0.5)]
+        out.far.add(np.array(p), np.array([n[2], n[3], n[2], n[3]]), np.array(tg[:4]), np.array(uv), c, anchor[:4], [0, 2, 1, 1, 2, 3])
 
 
 # ---------------------------------------------------------------- broadleaves
@@ -254,7 +259,7 @@ def broadleaf(name, rng, wood, green):
         P, rr = N[line].copy(), r[line].copy()
         if frm is not None:
             rr[0] = min(rr[1] * 1.15, r[frm] * 0.9)
-        if rr.max() < 0.019 and len(line) < 5:
+        if rr.max() < 0.022 and len(line) < 7:
             continue
         if len(P) > 4:
             Q = P.copy()
@@ -422,7 +427,7 @@ def palm(name, rng, wood, green):
 
 def write(path, name, wood, green, extra):
     blob, head = bytearray(), {"name": name, "species": V[name][0], "height": V[name][1], "width": V[name][2], **extra, "parts": {}}
-    for part, o in (("wood", wood[0]), ("wood_far", wood[1]), ("green", green)):
+    for part, o in (("wood", wood[0]), ("wood_far", wood[1]), ("green", green), ("green_far", green.far or green)):
         arr = {"pos": np.concatenate(o.p), "normal": np.concatenate(o.n), "tangent": np.concatenate(o.t), "uv": np.concatenate(o.uv),
                "color": np.concatenate(o.c), "anchor": np.concatenate(o.a), "index": np.concatenate(o.i)}
         h = {"verts": len(arr["pos"]), "indices": len(arr["index"])}
@@ -443,6 +448,8 @@ if __name__ == "__main__":
     for name in a[1:] or V:
         rng = np.random.default_rng(sum((i + 1) * ord(c) for i, c in enumerate(name)))
         wood, green = (Out(), Out()), Out()
+        if V[name][0] != "palm":                              # its fans are laid out anew after card()
+            green.far = Out()
         f = {"spruce": conifer, "larch": conifer, "palm": palm}.get(V[name][0], broadleaf)
         k = f(name, rng, wood, green)
         P = np.concatenate(wood[0].p + green.p)

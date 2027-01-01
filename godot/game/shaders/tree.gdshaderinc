@@ -38,13 +38,16 @@ float sun_gap(vec3 root, vec3 at) {
 	return step(0.50, shade_noise(q / 1.7) * 0.6 + shade_noise(q / 0.7 + 7.0) * 0.4);
 }
 
-const float TREE_FULL = 28.0;
+const float TREE_FULL = 21.0;
 const float FADE_FROM = 112.0;
 const float FADE_TO = 140.0;
 const float LEAF_LIFT = 0.96;          // the photographs of single leaves are darker than a crown in the light
 
 varying float fade;
 varying float seed;
+
+// The sun sees another tree than the eye (world/tree_field.gd): one mesh at all distances, with this share of the boughs, each bigger.
+const float SHADE_KEEP = 0.30;
 
 float keep_at(float d) {
 	return clamp(TREE_FULL / max(d, 1.0), 0.14, 1.0);

@@ -49,20 +49,22 @@ func _ready() -> void:
 		var made := []
 		for e in spots:
 			var t: Dictionary = TreeLibrary.all[e[0]]
-			for l in TreeLibrary.LEVELS + 1:
+			for l in TreeLibrary.LEVELS + 2:
 				var m := MultiMesh.new()
 				m.transform_format = MultiMesh.TRANSFORM_3D
 				m.use_custom_data = true
-				var far: bool = l == TreeLibrary.LEVELS
+				var far: bool = l == TreeLibrary.LEVELS + 1
+				var shade: bool = l == TreeLibrary.SHADE
 				m.mesh = TreeLibrary._quad_mesh if far else TreeLibrary.meshes[e[0]][l]
 				m.instance_count = 1
 				# every tree stands at the wanted distance from the camera
 				var a: float = (e[1] - x * 0.5) / float(d)
 				m.set_instance_transform(0, Transform3D(Basis(), Vector3(sin(a), 0, -cos(a)) * float(d)))
-				m.set_instance_custom_data(0, Color(0.37, t.layer, t.frame, t.height * 0.5) if far else Color(0.37, TreeLibrary.SPANS[l], TreeLibrary.SPANS[l + 1] + 1.0, 0))
+				m.set_instance_custom_data(0, Color(0.37, t.layer, t.frame, t.height * 0.5) if far else Color(0.37, 0.0 if shade else TreeLibrary.SPANS[l], TreeLibrary.SPANS[-1] + 1.0 if shade else TreeLibrary.SPANS[l + 1] + 1.0, 0))
 				m.custom_aabb = AABB(Vector3(-400, -5, -400), Vector3(800, 60, 800))
 				var n := MultiMeshInstance3D.new()
 				n.multimesh = m
+				n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if shade else (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if far else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 				if far:
 					n.material_override = TreeLibrary.far_material
 				add_child(n)
