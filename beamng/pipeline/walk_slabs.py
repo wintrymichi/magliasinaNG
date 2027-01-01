@@ -342,6 +342,7 @@ def pictures():
 def walk_slabs_step(root, report=None):
     import cdae
     import optimize_level
+    import stone_kerbs
     t0 = time.time()
     lv = f"levels/{LEVEL_NAME}"
     zi = bng.LevelFiles(root)
@@ -489,7 +490,8 @@ def walk_slabs_step(root, report=None):
         out[d + name] = data
     mf = d + "main.materials.json"
     defs = json.loads(zi.read(mf))
-    defs.update({m["name"]: m for m in materials("/" + d)})
+    # the stones and the asphalt too: on a finished level zone_names has given them names of their own, and the shapes say the plain ones again
+    defs.update({m["name"]: m for m in stone_kerbs.materials() + materials("/" + d)})
     out[mf] = json.dumps(defs, indent=1).encode("utf-8")
     write_files(zi, out)
     rep.update(pieces=int(n), legs=nlegs, slab_m2=round(float(ar[town[c]].sum())), asphalt_m2=round(float(ar[~town[c]].sum())),

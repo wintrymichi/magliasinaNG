@@ -92,6 +92,7 @@ jobs:
           src="--src w/own/over --src w/own/zone --src w/own/border --src w/base"
           python godot/export/export_zone.py $src --assets w/free --zone "$N" --out "w/pkg/$N" --map-version "$TAG" --commit "$GITHUB_SHA"
           python shared/assets/check.py "w/pkg/$N"
+          python -c "import json, sys; u = json.load(open(sys.argv[1]))['unknown_materials']; sys.exit('::error::materials without a definition: %s' % u if u else 0)" "w/pkg/$N/manifest.json"
           python godot/export/check_package.py "w/pkg/$N" $src
           python godot/export/marks.py "w/pkg/$N"
           python godot/export/shopwins.py "w/pkg/$N"

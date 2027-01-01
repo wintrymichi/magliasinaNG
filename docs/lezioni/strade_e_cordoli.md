@@ -452,3 +452,8 @@ michi's two pictures of Viale Cattaneo in Lugano (level 6797, 1678; how it is, h
   asphalt: a piece of such a path is left between the slabs and the square at level 6797, 1664.
 - `build_pack.gd` keeps what it has converted before and writes only the rest: a new empty output folder beside the old project gave a pack without 56,886
   files (materials, textures). The game then says "Cannot open file ... .res". Clean the project's `zones/<zone>` too, or use the pack of the workflow.
+- White kerbs in the trial pack: on a finished level `zone_names` has given `mp_kerb_stone` and `mp_walk_asphalt` a name with a hash. A step that draws
+  such shapes again writes the plain names and has to DEFINE them again too (`defs.update(stone_kerbs.materials())`), then `zone_names` runs. The pack made
+  in the container looked right only because its older base still had the plain names. `level_check.py` says "material ... is not defined":
+  run it after a new step on a finished zone; the trial workflow stops now when the package has `unknown_materials`.
+- Look at the very package that goes to the PC, not at one made like it: this fault and the missing files above were only seen there.
