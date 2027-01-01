@@ -48,7 +48,7 @@ void fragment() {
 	vec4 n = textureGrad(normal_tex, at, dx, dy);
 	vec2 px = vec2(textureSize(albedo_tex, 0).xy);
 	float lod = 0.5 * log2(max(dot(dx * px, dx * px), dot(dy * px, dy * px)));
-	c.rgb *= tree_tint(seed, -VERTEX.z);
+	c.rgb *= tree_tint(seed, -VERTEX.z) * among(seed, UV.y, -VERTEX.z);
 	ALBEDO = c.rgb * LEAF_LIFT;
 	ALPHA = c.a * (1.0 + max(lod, 0.0) * 0.25);
 	ALPHA_SCISSOR_THRESHOLD = 0.42;

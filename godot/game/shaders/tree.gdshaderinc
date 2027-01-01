@@ -65,6 +65,12 @@ float grain(vec2 p) {
 	return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
 }
 
+// How much light a tree of a wood has at `down` (0 top, 1 foot of its picture): the lower half stands among its neighbours. The sun's shadow map
+// says so near by, the flat pictures have to know it. It makes the crowns round and the gaps between them deep.
+float among(float s, float down, float away) {
+	return s < 2.0 ? 1.0 : mix(1.0, mix(1.12, 0.22, smoothstep(0.08, 0.62, down)), smoothstep(150.0, 400.0, away));
+}
+
 // brighter, darker, yellower trees; the same formula for the flat picture. Trees of a wood have 2 more as seed (TreeLibrary.IN_WOOD):
 // these stand in each other's shade, which no shadow map has for thousands of them, and differ more from each other. 4 more: one that fills
 // the gaps between them from afar (TreeLibrary._fill), lower and darker.
@@ -72,7 +78,7 @@ float grain(vec2 p) {
 vec3 tree_tint(float s, float away) {
 	if (s >= 2.0) {
 		float d = fract(s * 7.13), e = fract(s * 31.7);
-		return mix(0.27, 0.68, d * d * 0.5 + d * 0.5) * mix(1.5, 1.0, smoothstep(60.0, 500.0, away)) * (s >= 4.0 ? 0.72 : 1.0) * mix(vec3(0.90, 0.95, 1.75), vec3(1.22, 0.97, 1.15), e);
+		return mix(0.27, 0.68, d * d * 0.5 + d * 0.5) * mix(1.5, 1.0, smoothstep(60.0, 500.0, away)) * (s >= 4.0 ? 0.85 : 1.0) * mix(vec3(0.66, 0.84, 2.3), vec3(0.92, 0.94, 1.7), e);
 	}
 	float a = fract(s * 7.13), b = fract(s * 31.7);
 	return mix(0.64, 1.16, a) * mix(vec3(0.84, 0.97, 0.94), vec3(1.07, 1.0, 0.82), b);

@@ -51,7 +51,7 @@ bool far_tree(mat4 at, out FarTree t) {
 	}
 	float high = m.y / max(m.z, 0.01);
 	// trees in a wood per place of the pattern, counted in the packages: 110 a hectare of tall ones, 160 of low ones, the young ones in between included
-	if (m.z < 0.3 || rank > mix(1.0, 0.68, smoothstep(8.0, 22.0, high))) return false;
+	if (m.z < 0.3 || rank > mix(1.0, 0.86, smoothstep(8.0, 22.0, high))) return false;
 	t.seed += 2.0;
 	float one = fract(chance * 57.31), two = fract(chance * 173.7);
 	high *= one < 0.26 ? 0.55 + 1.2 * one : 0.84 + 0.42 * two;

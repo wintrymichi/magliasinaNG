@@ -75,7 +75,7 @@ void fragment() {
 	vec4 n = mix(na, nb, k);
 	vec2 px = vec2(textureSize(albedo_tex, 0).xy) * cell;
 	float lod = 0.5 * log2(max(dot(dx * px, dx * px), dot(dy * px, dy * px)));
-	c *= tree_tint(seed, -VERTEX.z);
+	c *= tree_tint(seed, -VERTEX.z) * among(seed, UV.y, -VERTEX.z);
 	ALBEDO = c * LEAF_LIFT;
 	ALPHA = al * (1.0 + max(lod, 0.0) * 0.25);
 	ALPHA_SCISSOR_THRESHOLD = 0.42;

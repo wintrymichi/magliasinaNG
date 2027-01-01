@@ -16,7 +16,7 @@ const LOOKS := {"hazel": ["beech", Color(1.0, 1.0, 0.92)], "bramble": ["beech", 
 ## Layers of the ground inside the woods, by the beginning of their name. Roads and houses never stand on them (they are on the
 ## verges' layers), so undergrowth and more trees can go there without looking for them.
 const IN_WOOD := 2.0                  ## added to the seed of a tree that stands in a wood (shaders/tree.gdshaderinc, tree_tint)
-const FILLED := 0.85                   ## share of a wood's empty places that get a crown from afar (_fill)
+const FILLED := 0.92                   ## share of a wood's empty places that get a crown from afar (_fill)
 static var filled := Game.option("fill_woods", "1") != "0"                 ## only to measure
 const WOODS := ["ForestFloor", "BankWood"]
 
@@ -172,7 +172,7 @@ static func _more_trees(chunk: InstanceChunk, tile: Vector2i, ground: TerrainTil
 ## showed more ground than leaves. Near by the undergrowth stands there. Nothing bumps into them or breaks them: they are in no cell.
 static func _fill(tile: Vector2i, ground: TerrainTileData, woods: PackedByteArray, cells: Dictionary) -> Dictionary:
 	var out := {}                            # square of FAR_SIDE -> [rows]
-	const SPOTS := 64
+	const SPOTS := 80
 	const SIDE := 384.0 / SPOTS
 	var taken := PackedByteArray()
 	taken.resize(SPOTS * SPOTS)
@@ -195,7 +195,7 @@ static func _fill(tile: Vector2i, ground: TerrainTileData, woods: PackedByteArra
 			if two > FILLED or woods[lay[(int(n / 1.5) + 1) * 258 + int(x / 1.5) + 1]] != 1:
 				continue
 			var up := ground.height_at(x, n)
-			var h := 6.0 + 7.0 * fposmod(one * 37.0, 1.0)
+			var h := 8.0 + 7.5 * fposmod(one * 37.0, 1.0)
 			var stand := _hash(floorf((x + tx * 384.0) / 70.0), floorf((ty * 384.0 + n) / 70.0), 5.0)
 			var v := _variant(species_for("douglasfir" if up > 1100.0 and one < 0.6 else "oak", up, h, true, stand if two < 0.6 else one), h, true, one, two)
 			var b := Basis(Vector3.UP, one * TAU * 13.0).scaled(Vector3.ONE * clampf(h / float(all[v].height), 0.38, 1.55))

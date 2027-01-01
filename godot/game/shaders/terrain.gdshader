@@ -152,7 +152,7 @@ void fragment() {
 	if (under > 0.0) {
 		// the closed crowns over it: from afar the ground between them lies in their shade, and bare rock is grey
 		under *= smoothstep(30.0, 220.0, length(rel));
-		c.rgb = mix(c.rgb, mix(c.rgb, vec3(dot(c.rgb, vec3(0.3, 0.6, 0.1))), 0.45) * 0.33, under);
+		c.rgb = mix(c.rgb, mix(c.rgb, vec3(dot(c.rgb, vec3(0.3, 0.6, 0.1))), 0.45) * 0.22, under);
 	}
 	ALBEDO = c.rgb;
 	ROUGHNESS = c.a;
