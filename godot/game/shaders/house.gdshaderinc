@@ -43,13 +43,14 @@ float hash_at(vec2 c, float s) {
 // The house's own number of years, 0 to 1. `years`: 2 a recent house, 3 a kept one, 4 an old one, else the colour decides
 float wall_age(int years, float h1, float h2) {
 	if (years == 2) return 0.04 + 0.14 * h1;
-	if (years == 3) return 0.34 + 0.20 * h1;
-	if (years == 4) return 0.72 + 0.28 * h1;
-	return clamp(0.18 + 0.50 * h1 * h1 + 0.20 * h2, 0.18, 0.88);
+	if (years == 3) return 0.22 + 0.16 * h1;
+	if (years == 4) return 0.60 + 0.30 * h1;
+	return 0.10 + 0.28 * h1 * h1 + 0.14 * h2;
 }
 
 // Plaster. `own`: the colour of the house (the same over all of it); `foot`, `eave`: metres over the ground and under the top of the wall, -100: not known.
-// What makes a wall read as plaster from across the street are its clouds of 2 to 8 m, so those are strong; the grain is for close by
+// A front is calm: one tone with faint clouds, and fine wear where water runs, under the eaves and at the foot. Clouds strong enough to be
+// seen one by one read as dirt from across the street, and made every house of a town look derelict. Only the old ones (years 4) show more
 void wall_add(bool base, int years, vec3 place, vec3 own, float foot, float eave, float far_m, inout vec3 n, inout vec3 colour, inout float rough) {
 	vec3 px = dFdx(place), py = dFdy(place), a = abs(n);
 	vec2 at, dx, dy;
@@ -66,7 +67,7 @@ void wall_add(bool base, int years, vec3 place, vec3 own, float foot, float eave
 	float age = wall_age(years, h1, h2);
 	if (base) {
 		colour = mix(vec3(dot(colour, vec3(0.30, 0.59, 0.11))), colour, 0.30) * vec3(0.86, 0.84, 0.80);
-		age = 0.45 + 0.4 * age;
+		age = 0.20 + 0.5 * age;
 	} else {
 		// lime and silicate paints are never as pure as the colour in the plan: the strongest tones come down to those of real fronts
 		float most = max(colour.r, max(colour.g, colour.b)), least = min(colour.r, min(colour.g, colour.b));
@@ -75,13 +76,13 @@ void wall_add(bool base, int years, vec3 place, vec3 own, float foot, float eave
 		vec3 soft = most - (most - colour) * kept / max(pure, 0.001);
 		colour = soft * pow(dot(colour, vec3(0.30, 0.59, 0.11)) / max(dot(soft, vec3(0.30, 0.59, 0.11)), 0.001), 0.45);
 	}
-	float layer = age > 0.5 ? 1.0 : 0.0;
+	float layer = years == 4 && !base ? 1.0 : 0.0;
 	vec2 uv = at / WALL_M;
 	vec3 c = textureGrad(house_colour, vec3(uv, layer), dx / WALL_M, dy / WALL_M).rgb / 0.775;          // 1 in the mean
 	vec3 r = textureGrad(house_relief, vec3(uv, layer), dx / WALL_M, dy / WALL_M).rgb;
-	colour *= max(vec3(0.05), 1.0 + (c - 1.0) * mix(0.45, 0.95, age));
+	colour *= max(vec3(0.05), 1.0 + (c - 1.0) * mix(0.35, 0.75, age));
 	rough = clamp(0.90 + (r.b - 0.6) * 0.3, 0.7, 1.0);
-	n = normalize(n + (right * (r.r * 2.0 - 1.0) + up * (r.g * 2.0 - 1.0)) * mix(0.7, 1.3, age) * (1.0 - smoothstep(40.0, 120.0, far_m)));
+	n = normalize(n + (right * (r.r * 2.0 - 1.0) + up * (r.g * 2.0 - 1.0)) * mix(0.5, 1.1, age) * (1.0 - smoothstep(40.0, 120.0, far_m)));
 	if (surface_on <= 0.0) return;
 
 	colour *= 1.0 + 0.10 * (h3 - 0.5) * vec3(1.0, 0.9, 0.7);              // a house's tone is never quite the neighbour's
@@ -105,15 +106,15 @@ void wall_add(bool base, int years, vec3 place, vec3 own, float foot, float eave
 	float grey = dot(colour, vec3(0.30, 0.59, 0.11));
 	vec3 pale = mix(colour, vec3(grey) * vec3(1.10, 1.07, 1.00), 0.55) * 1.16;
 	float sun = clamp(n.z * 0.9 - abs(n.x) * 0.1, 0.0, 1.0), shade = clamp(-n.z, 0.0, 1.0);
-	colour = mix(colour, pale, clamp((0.08 + 0.80 * age) * (0.40 + 0.90 * cloud + 0.35 * sun), 0.0, 0.85));
-	colour *= 1.0 + mix(0.03, 0.30, smoothstep(0.0, 0.9, age)) * (0.65 * w1 + 0.55 * w2) + mix(0.015, 0.08, age) * w3;
-	colour *= 1.0 + mix(0.02, 0.17, age) * run;
+	colour = mix(colour, pale, clamp((0.04 + 0.42 * age) * (0.45 + 0.45 * cloud + 0.30 * sun), 0.0, 0.5));
+	colour *= 1.0 + mix(0.015, 0.11, age) * (0.65 * w1 + 0.55 * w2) + mix(0.010, 0.045, age) * w3;
+	colour *= 1.0 + mix(0.010, 0.070, age) * run;
 	// the north side stays damp and greens
-	colour = mix(colour, colour * vec3(0.74, 0.79, 0.64), shade * smoothstep(0.05, 0.8, 0.8 * w1 + 0.5 * w2 + 0.5 * (age - 0.4)) * (0.10 + 0.50 * age));
+	colour = mix(colour, colour * vec3(0.74, 0.79, 0.64), shade * smoothstep(0.05, 0.8, 0.8 * w1 + 0.5 * w2 + 0.5 * (age - 0.4)) * (0.03 + 0.30 * age * age));
 
 	// pieces mended: cement that nobody painted, or paint that is not quite the same. Half a metre to one and a half, by hand
 	vec2 g = at / vec2(4.8, 3.2), id = floor(g);
-	if (hash_at(id, 1.0) < 0.42 * smoothstep(0.25, 0.9, age)) {
+	if (years == 4 && hash_at(id, 1.0) < 0.16) {
 		vec2 half_m = vec2(0.22 + 0.50 * hash_at(id, 4.0), 0.18 + 0.42 * hash_at(id, 5.0));
 		vec2 mid = vec2(1.0 + 2.8 * hash_at(id, 2.0), 0.9 + 1.4 * hash_at(id, 3.0));
 		vec2 off = fract(g) * vec2(4.8, 3.2) - mid;
@@ -129,23 +130,23 @@ void wall_add(bool base, int years, vec3 place, vec3 own, float foot, float eave
 	if (foot < -50.0) return;
 
 	// damp climbs from the ground: dark and ragged, with a pale rim of salts where it dries
-	float reach = (years == 2 ? 0.25 : mix(0.45, 1.35, age)) * (1.0 + 0.55 * w2 + 0.30 * w3 + 0.35 * w1);
+	float reach = (years == 2 ? 0.20 : mix(0.25, 0.95, age)) * (1.0 + 0.40 * w2 + 0.30 * w3 + 0.20 * w1);
 	float damp = 1.0 - smoothstep(reach * 0.55, reach, foot);
 	float salt = smoothstep(reach * 0.8, reach, foot) * (1.0 - smoothstep(reach, reach * 1.35 + 0.05, foot));
-	colour = mix(colour, colour * vec3(0.60, 0.57, 0.50), damp * (0.40 + 0.60 * age));
+	colour = mix(colour, colour * vec3(0.60, 0.57, 0.50), damp * (0.18 + 0.50 * age));
 	colour *= 1.0 + 0.13 * salt * age;
 	rough -= 0.12 * damp;
 	if (!base) {
 		// under the eaves: soot and dust, that the rain draws down in tongues
-		float tongue = 0.35 + (0.5 + 1.9 * age) * clamp(0.45 + 0.75 * run + 0.35 * w2, 0.0, 1.4);
+		float tongue = 0.25 + (0.5 + 1.5 * age) * clamp(0.40 + 0.80 * run + 0.15 * w3, 0.0, 1.4);
 		float under = 1.0 - smoothstep(0.0, tongue, eave);
-		colour *= 1.0 - under * (0.10 + 0.30 * age) * vec3(0.92, 1.0, 1.08);
+		colour *= 1.0 - under * (0.07 + 0.24 * age) * vec3(0.92, 1.0, 1.08);
 	}
 	// where the plaster of an old house has come off, the wall of field stones shows, low down: higher up the spots were so small
 	// that from across the street only their dark rim was seen, like black leaves
-	if (years >= 3 ? years == 4 : age > 0.62) {
+	if (years == 4) {
 		float fall = 0.65 * w1 + 0.80 * w2 + 0.16 * w3 + 0.85 * (1.0 - smoothstep(0.2, 2.2, foot)) - 1.5 * smoothstep(1.4, 2.2, foot) - 0.25 * step(0.0, eave) * (1.0 - smoothstep(0.0, 1.0, eave));
-		float edge = 1.10 - 0.25 * (age - 0.7);
+		float edge = 1.22 - 0.25 * (age - 0.7);
 		float wide = 0.05 + 0.25 * length(abs(dx) + abs(dy));
 		float gone = smoothstep(edge, edge + wide, fall);
 		if (gone > 0.0) {
