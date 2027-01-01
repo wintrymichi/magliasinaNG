@@ -342,9 +342,9 @@
 - Lamps at 5 times white turn white at night: 1.3 when the street lamps are on.
 - `--packages` is a folder. A list of files is no error: the game waits for ever with 0 tiles (9 minutes lost).
 - Pictures with a camera of their own: hide CarShade too, it is not a child of the car.
-- Open: at Cappella Agnuzzo a thin dark sheet with soft edges hangs about 5 m over the junction (near BeamNG 3548, 702), by day and night.
-  It is not in the meshes of the lights (drawn alone they are clean), nor one of the shades under the traffic's cars. Hiding nodes one by
-  one did not find it: the moving picture changes more from frame to frame than the sheet is large; freeze traffic and sky first.
+- A thin dark sheet with soft edges hung over the junction in the pictures of Cappella Agnuzzo, by day and night: it was the test, not the map. DrawAhead holds
+  small things before the camera for the first 20 drawn pictures and `--eye` saved after 4 (found by the game thread). `--eye` now waits 30 before the first picture;
+  the same place is clean, also with the camera turned by 12 degrees. Something in the middle of the picture that no mesh explains: turn the camera first.
 - Data: the level's own `ai/roads.json` is enough. `gatedRoad` must be ignored (the zones gate everything near their borders, so Ponte
   Tresa was cut out). Lanes round traffic islands are 2.7 m wide: a minimum of 3 m cut Magliaso from Agno.
 - The first file was 37.5 MB; whole centimetres, bytes, fewer points and no tiny dead ends made it 10.4 MB.

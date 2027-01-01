@@ -72,7 +72,7 @@ func _pictures() -> void:
 				var q := t.split_floats(",")
 				return WorldOrigin.to_scene(Vector2i.ZERO) + Vector3(q[0] + 7230.0, q[2], -(q[1] + 4731.0)))
 			g.camera.look_at_from_position(ends[0], ends[1])
-			for i in 4:
+			for i in 4 if k else 30:                  # DrawAhead holds small things before the camera for the first 20 pictures
 				await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("%s/%s_%d.png" % [Game.option("out"), Game.option("tag", "traffic"), k])
 		g.set_process(true)
