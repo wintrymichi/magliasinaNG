@@ -30,6 +30,7 @@ var hour := 16.5:                        ## local summer time, 0-24
 	set(v):
 		hour = fposmod(v, 24.0)
 		_dirty = true
+var _shadow_soft := 1.0
 var day := 258:                          ## of the year: the middle of September. In June the sun stood 46 to 67 degrees high from morning to afternoon: short shadows, flat light
 	set(v):
 		day = v
@@ -263,7 +264,7 @@ func _apply_hour() -> void:
 	# a closed sky: the light comes from everywhere, so shadows are pale with wide edges, and nothing glints
 	var closed := smoothstep(0.55, 0.86, cover)
 	sun.shadow_opacity = lerpf(1.0, 0.6, closed)
-	sun.shadow_blur = lerpf(1.0, 4.0, closed)
+	sun.shadow_blur = lerpf(_shadow_soft, 4.0, closed)
 	sun.light_specular = lerpf(1.0, 0.15, closed)
 	sun.basis = Basis.looking_at(-dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.FORWARD)
 	var level := tone.linear_to_srgb()
@@ -372,15 +373,21 @@ func _apply_shadows(q: int) -> void:
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][q], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([
 			RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
-			RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
+			RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][q])      # Ultra has the finer map: 16 samples on it look like 8
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == 0 else \
 			DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = [150.0, 300.0, 500.0, 650.0][q]
+	sun.directional_shadow_max_distance = [150.0, 300.0, 500.0, 500.0][q]
 	sun.directional_shadow_blend_splits = q >= 2
-	sun.light_angular_distance = 0.26 if q >= 2 else 0.0      # leaves throw soft spots, a kerb a sharp edge; as wide as the true sun (0.5) the edges were all grain
-	sun.directional_shadow_split_1 = [0.12, 0.05, 0.035, 0.031][q]
-	sun.directional_shadow_split_2 = [0.3, 0.15, 0.12, 0.11][q]
-	sun.directional_shadow_split_3 = [0.5, 0.4, 0.35, 0.36][q]
+	# Edges that widen with the distance (light_angular_distance) cost 1 to 2 ms at 1440p: every pixel first looks for what shades it.
+	# One width for all, set with the hour in _apply_hour, gives leaves their soft spots for nothing.
+	_shadow_soft = [1.0, 1.3, 2.2, 2.6][q]
+	# texels as wide as a hand: without more bias level ground shades itself in fine lines
+	sun.shadow_bias = [0.10, 0.05, 0.04, 0.04][q]
+	sun.shadow_normal_bias = [3.0, 1.6, 1.3, 1.3][q]
+	_dirty = true
+	sun.directional_shadow_split_1 = [0.12, 0.05, 0.035, 0.040][q]
+	sun.directional_shadow_split_2 = [0.3, 0.15, 0.12, 0.14][q]
+	sun.directional_shadow_split_3 = [0.5, 0.4, 0.35, 0.40][q]
 
 
 ## The screen space effects of the engine. Traced reflections switch its own off: both would change the same picture.

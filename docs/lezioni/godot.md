@@ -967,5 +967,12 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - Soft shadows with the true width of the sun (0.5 degrees) are all grain at 16 samples. 0.26 and the next quality up look the same without it.
 - `timeout ... xvfb-run godot` in the cloud stops the wrapper, not the game: the next run starts beside it, both take 12 GB and one gets killed. Look for
   the old process first.
-- FPS of all this is NOT measured (no tests on the PC). Costly parts and their rows: soft shadow edges "Ombre" from "Alte" on, the car's mirror "Case e alberi
-  riflessi sull'auto".
+- Build 38 on the PC (RTX 4070, 1440p, Ultra, central Lugano): 54 fps against 63 of build 37. By shadow level: Ultra 53, Alte 58, Medie 67, Basse 71.
+  Three causes, repaired for build 39:
+  - `light_angular_distance`: every pixel first searches what shades it. Now one `shadow_blur` for all (2.2 to 2.6) and the medium filter also in Ultra,
+    whose map is finer; side by side the pictures look the same.
+  - The new trees went into all four shadow maps whole. Each has a mesh of its own for the shadow now (30 % of the cards, larger), and the visible
+    levels cast none.
+  - Leaf cards bent in four triangles at all distances: two from 50 m on. An extra level of detail alone had saved nothing: count first
+    (`look.tscn` prints triangles seen and in shadows). Same view, morning: 37 5.70 M seen, 3.86 M in shadows; 38 6.52 and 5.09; now 5.71 and 3.80.
+- Fine parallel lines on sunlit asphalt with shadows on "Basse": the ground shaded itself, a texel is as wide as a hand there. More bias for that level.

@@ -262,7 +262,7 @@ void fragment() {
 	ALPHA = a.a;
 	ALBEDO *= a.a;
 	EMISSION *= a.a;
-	SPECULAR = FRONT_FACING ? max(SPECULAR, mix(SPECULAR, 0.95, car_mirror)) : SPECULAR * a.a;
+	SPECULAR = FRONT_FACING ? max(SPECULAR, mix(SPECULAR, 0.55, car_mirror)) : SPECULAR * a.a;
 #endif
 	if (dmg_paint > 0.0 && dmg_v.w > 0.01) {
 		// paint chips along the folds, and what scraped past leaves fine lines
