@@ -114,7 +114,8 @@ func _ready() -> void:
 	menu.race_left.connect(trial.stop)
 	menu.cars.show_car(car.spec, car.spec.paint)
 	traffic = Traffic.new(self)
-	traffic.on = get_tree().current_scene == self or option("traffic") != ""     # a test drives on an empty road, unless it asks
+	# a test drives on an empty road, unless it asks; --traffic=0 empties the road everywhere
+	traffic.on = option("traffic") != "0" and (get_tree().current_scene == self or option("traffic") != "")
 	add_child(traffic)
 	loading = LoadingScreen.new()
 	add_child(loading)
