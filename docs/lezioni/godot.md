@@ -800,3 +800,6 @@ Where things are: `shaders/house.gdshaderinc` (plaster of three ages, slabs, bri
 - On the PC (build 29) the longest picture with walls broken went from 85 and 95 ms to 52 and 45, with at most 4 walls.
 - **The count itself made long pictures** (1.1.2027): the PC's outer clock saw 55 to 84 ms that no `slow:` line named. `SlowFrames` looked through the whole tree for new scripts every 120 pictures, 43 to 65 ms in
   the cloud, and set its clock anew afterwards, so it left itself out. Now nodes are noted when they come, and its own time is a part of every line (`own`, at most 0.6 ms). A measuring tool must count itself.
+- Cells in parts (1.1.2027): some parts had only triangles without an area; Jolt leaves those out and then refuses the empty shape with an error, 20 to 50 times in a drive. Such triangles are dropped now
+  (`MeshCut.NO_AREA`). It was found because all `^ERROR:` lines of the test logs were counted, not only `SCRIPT ERROR`: do that after every change of collision. The same count showed 610 complaints about negative boxes
+  of flat signs, which are left out of the squares now (they never broke).

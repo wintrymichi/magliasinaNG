@@ -35,6 +35,7 @@ class Hole:
 class Holder:
 	const PART_M := 16.0
 	const PIECE_M := 16.0
+	const NO_AREA := 2e-12               # Jolt's own limit is 1e-12
 	var node: Node3D                     # MeshInstance3D, or the CollisionShape3D of a body
 	var surfaces: Array[Array] = []      # Mesh arrays; for a body only vertices and indices
 	var mats: Array[Material] = []
@@ -117,6 +118,8 @@ class Holder:
 		var by := {}
 		for i in range(0, v.size(), 3):
 			var n := (v[i + 2] - v[i]).cross(v[i + 1] - v[i])
+			if n.length_squared() < NO_AREA:
+				continue                     # Jolt throws them out, and refuses a shape that has no others
 			var m := (v[i] + v[i + 1] + v[i + 2]) / 3.0
 			var k := Vector2i(floori(m.x / PIECE_M), floori(m.z / PIECE_M)) if absf(n.y) < 0.6 * n.length() else Vector2i(1 << 20, 0)
 			if not by.has(k):
@@ -197,6 +200,8 @@ class Holder:
 		for i in boxes.size():
 			var part := {"box": boxes[i].grow(-0.06), "tris": tris[i]}
 			parts.append(part)
+			if part.box.size.x < 0.0 or part.box.size.y < 0.0 or part.box.size.z < 0.0:
+				continue                         # quite flat: nothing to run into (Breaking._signs), and Godot complains about such a box
 			for k in _squares(part.box):
 				squares.get_or_add(k, []).append(part)
 
@@ -379,7 +384,7 @@ class Holder:
 			var f: PackedVector3Array = surfaces[0][Mesh.ARRAY_VERTEX]
 			var some := false
 			for t in range(0, f.size(), 3):
-				if f[t] != f[t + 1]:
+				if (f[t + 1] - f[t]).cross(f[t + 2] - f[t]).length_squared() > NO_AREA:
 					some = true
 					break
 			if not some:
