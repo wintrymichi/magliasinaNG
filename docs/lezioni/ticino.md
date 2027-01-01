@@ -4132,3 +4132,11 @@ What went wrong on the way:
 - ti_0_4 of ticino-zones-v39 (a copy of the swap of 31.12, with house_looks version 1, low_tubes and clean_ground) went through its new line without a
   fault: house_looks takes version 1 off by itself. The five repaired zones and the three whole builds of 31.12 therefore need no full build, they have a
   short line in `beamng/swap/all_lines.txt`.
+
+## Round of 2027-01-01 (PR 228), all 87 zones
+
+- 80 of 87 zones at the first go, in 2 h; six stopped in the sign steps (docs/lezioni/segnaletica.md, "Six zones stopped"), ti_m3_9 because its checkout did
+  not reach GitHub. A second run of those seven alone took 55 min. While a run goes on, a new stamp waits as the one pending run of its group and starts by
+  itself; a later stamp replaces the pending one, so its list must name every zone still to do. `list.txt` went back to all 87 lines afterwards.
+- "ticino all" read the zones only when all 87 were on the draft: a zone that failed would silently have been the one of the round before.
+- Lugano with the whole line: 1 h 50 min. Slices 25 min, base 45 min.
