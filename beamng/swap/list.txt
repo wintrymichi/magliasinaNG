@@ -11,3 +11,4 @@ ti_2_m2 steps=lines_orto,one_tree,trees_off_houses,dirt_roads,poster_names,sign_
 ti_2_m3 steps=citta,lines_orto,poster_names,sign_names,hand_signs,house_looks,calm_lines,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_1_m3 steps=zebra_photo,under_decks,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads,poster_names,sign_names,hand_signs,house_looks,calm_lines,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
 ti_1_m2 steps=deck_notches,citta,lines_orto,one_tree,trees_off_houses,poster_names,sign_names,hand_signs,house_looks,calm_lines,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
+ti_m3_9 steps=zebra_photo,mouth_ramps,lines_orto,one_tree,trees_off_houses,entrance_signs,dirt_roads,poster_names,sign_names,hand_signs,house_looks,calm_lines,low_tubes,clean_ground,street_ground,piazze,stone_kerbs
