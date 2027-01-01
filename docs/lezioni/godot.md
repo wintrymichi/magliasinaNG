@@ -910,3 +910,9 @@ only the asphalt of the pavements, 0.6 million. The zones stay as they are.
   were red (Lugano, tile (36, 16)). Now it is a narrow light down the road to who comes, and it fades when the camera is beside or behind the lamp
   and within about 25 m: a wet road mirrors what is far ahead, not what stands next to the car.
 - After a merge with new `class_name` scripts run `godot --headless --import` first, or every test hangs on "not declared in the current scope".
+- **The six `world_*_many` shaders of BUILDER 15 and 16 were not kept by `World._kept`** (builds 21 to 34). `DrawAhead` frees them after 20 pictures;
+  who then jumps from a zone without them to one with them loads them anew on a worker. A jump to Lugano stood still for ever, 2 times of 2,
+  "24 running, 17 reading": one loading thread held a shader's lock and waited for its compilation, the other three waited for that lock, and no
+  thread was left to compile. Adding them to `ShaderWarmup` alone did not help, it frees them too. Read with gdb: `x/4dw <mutex>` gives the
+  thread that owns a lock, and the texts the stack of a worker points to (UTF-32) name the file it loads, without symbols of the engine.
+  `shaders_test` now names every `world_` shader that is not both drawn first and kept.

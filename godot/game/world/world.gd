@@ -83,7 +83,7 @@ var stats := {"added": 0, "worst_add_ms": 0.0, "worst_kind": ""}
 func _ready() -> void:
 	# compiled and kept from the start: a worker must never be the first to need them
 	for a in ["opaque", "scissor", "blend"]:
-		for b in ["", "_2s"]:
+		for b in ["", "_2s", "_many", "_many_2s"]:
 			_kept.append(load("res://shaders/world_%s%s.gdshader" % [a, b]))
 	_kept.append(load("res://shaders/water.gdshader"))
 	_kept.append(preload("res://shaders/terrain.gdshader"))
