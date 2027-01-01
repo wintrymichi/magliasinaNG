@@ -943,3 +943,18 @@ only the asphalt of the pavements, 0.6 million. The zones stay as they are.
   out what lies in the car's box.
 - `traffic_test --hit=1` can fail on the soft hit ("1.6 m/s: a body of the physics") when other tests run beside it: the car that is to be hit drove
   off in all four tries. Run it alone before looking for a fault (1.1.2027: failed once among three, then passed 3 of 3 alone).
+
+## The pages of a new step need a licence line too (2027-01-01)
+
+`sign_names` writes pages of its own (`t_shop_names*`); they had no line in `shared/asset_map.json`, so both trial packs of Lugano lost the pictures of
+all boards of the generated shops. The run was green and the 18 warnings stood in its log, unread. After a pack run read the warnings
+(`no licence entry`, "textures withheld" has to be 0), not only the result. Names in the finished zones without a line can be found beforehand from the
+lists of the zips (zipremote); only `art/shapes` counts, the pictures of the terrain are not used.
+A new line there can name a script that `shared/assets/tests` does not know yet (READS): `godot_zones.yml` runs `godot/export/tests shared`, so run
+exactly that before a push, not `shared/tests` alone.
+
+## The round of 2027-01-01 (pack version 16)
+
+All 87 zones with the new houses, pavements, squares, invented brands and the rooms behind the shop windows: 48.6 GB of packs, 2 h 20 min with ten jobs side
+by side (1 h 30 min before; `shopwins.py` reads the signs of every zone). 69.1 million things, 6354 tiles compared across the joints, 0 problems, no picture
+withheld. `ti_1_0` alone takes 40 minutes.

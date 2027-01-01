@@ -64,6 +64,7 @@ def level(tmp_path, old_lights=False):
     os.makedirs(lv / "art" / "shapes" / "roads")
     os.makedirs(lv / "art" / "shapes" / "buildings")
     bng.write_ter(str(lv / "theTerrain.ter"), np.full((n, n), 10.0), 0.0, 100.0, np.zeros((n, n), np.uint8), ["grass"])
+    (lv / "theTerrain.terrain.json").write_text(json.dumps({"materials": ["grass"]}))
     rows("level_objects/terrain", [{"class": "TerrainBlock", "position": [-512, -512, 0], "maxHeight": 100, "squareSize": sq}])
 
     def quad(mb, mat, a, b, c, d):
@@ -119,6 +120,7 @@ def check(lv, carriage=None, max_line=20.0):
     ctrl, seq = {c["id"]: c for c in sig["controllers"]}, {q["id"]: q for q in sig["sequences"]}
     phase = {c: n for q in seq.values() for n, p in enumerate(q["phases"]) for c in p["controllerIds"]}
     g = tl.Graph([o for o in rows_of(lv, "main/MissionGroup/AIRoads") if o.get("nodes")])
+    through = tl.Graph([{**o, "gatedRoad": False, "drivability": 1.0} for o in rows_of(lv, "main/MissionGroup/AIRoads") if o.get("nodes")])   # a gated stub too
     lamps = {i["name"]: i for i in sig["instances"] if i["sequenceId"]}
     heads = collections.defaultdict(list)
     for o in rows_of(lv):
@@ -135,7 +137,7 @@ def check(lv, carriage=None, max_line=20.0):
         e, dist = g.closest(np.array(i["pos"]))
         n1, n2 = g.bound(i["pos"], d)
         assert dist < 6.0 and float(g.dir(n1, n2) @ d) > 0.9 and g.way(e, n1), f"{name} hangs on another road"
-        back = tl.Path(g, *tl.walk(g, e, n1, n2, 40.0, forward=False)[:2])   # the 12 m a driver comes from
+        back = tl.Path(g, *tl.walk(through, e, n1, n2, 40.0, forward=False)[:2])   # the 12 m a driver comes from
         t = float(np.clip((np.array(i["pos"][:2]) - g.P[n1, :2]) @ g.dir(n1, n2), 0, 1e9))
         s = float(back.s[-2] + t)
         come = tl.unit(back.at(s)[0][:2] - back.at(max(s - 12.0, 0))[0][:2]) if s > 3 else d
@@ -341,3 +343,82 @@ def test_the_game_runs_them(lit):
         assert all(len(v) == 1 for v in go.values())
     assert list(S.errors.values()) == []
     assert all(v == {"R--", "RY-", "--G", "-Y-"} for v in seen.values()) and len(seen) == 9
+
+
+def test_signals_of_ticino_kept_in_dati():
+    """What a swap on a finished zone reads: every signal with its roads, and the roads round the lights added by hand."""
+    ways, nodes = tl.osm_of_ticino()
+    got, skipped = tl.osm_signals(ways, nodes)
+    assert len(nodes) > 500 and len(got) > 400 and skipped.get("no road", 0) < 10
+    import shapely
+    tree = shapely.STRtree([w["line"] for w in ways])
+    for q in tl.added_signals([], (-1e9, -1e9), (1e9, 1e9), {}):
+        assert len(tree.query(shapely.Point(q["x"], q["y"]), predicate="dwithin", distance=60.0)), q["id"]
+
+
+def test_a_drivers_way_after_a_turn():
+    """The head looks along the arm, not back into the road the drivers turned out of."""
+    roads = [road("across", [(-60, 0), (0, 0), (60, 0)]), road("arm", [(0, 0), (0, 5), (0, 30)])]
+    g = tl.Graph(roads)
+    a, b, c = (int(np.argmin(np.hypot(*(g.P[:, :2] - q).T))) for q in ((0, 0), (0, 5), (-60, 0)))
+    e = next(k for k, (p, q) in enumerate(g.E) if {int(p), int(q)} == {a, b})
+    first = next(k for k, (p, q) in enumerate(g.E) if {int(p), int(q)} == {a, c})
+    ap = {"path": tl.Path(g, [c, a, b], [first, e]), "s": 64.0}
+    assert tl.bind(g, ap) and ap["look"][1] > 0.99
+
+
+def test_on_a_finished_zone(tmp_path, monkeypatch):
+    """swap_buildings runs the step: twice is once, and a light outside the data kept in dati keeps the zone as it is."""
+    import finish_guard
+    import pensilina
+    import swap_buildings as sb
+    lv = level(tmp_path)
+    monkeypatch.setattr(sb, "ZONE", "ti_x")
+    monkeypatch.setattr(tl, "osm_of_ticino", lambda: (WAYS, NODES))
+    monkeypatch.setattr(pensilina, "lights_step", lambda root: 0)
+    sb.traffic_lights(str(tmp_path))
+    first = rows_of(lv), (lv / "signals.json").read_text()
+    assert check(lv)["lamps"] == 9 and "traffic_lights" in json.dumps(finish_guard.load(str(lv)))
+    sb.traffic_lights(str(tmp_path))
+    now = rows_of(lv), (lv / "signals.json").read_text()
+    bare = lambda rows: sorted(json.dumps({k: v for k, v in o.items() if k != "persistentId" or "signalInstance" in o}, sort_keys=True) for o in rows)
+    assert now[1] == first[1] and bare(now[0]) == bare(first[0])
+    monkeypatch.setattr(tl, "osm_of_ticino", lambda: (WAYS, NODES[:2]))
+    sb.traffic_lights(str(tmp_path))
+    assert (lv / "signals.json").read_text() == first[1]
+
+
+def test_a_pole_stands_on_the_island_not_under_it(tmp_path):
+    """The asphalt and the ground go on under an island: the foot is on the topmost of them."""
+    lv = level(tmp_path)
+    mb = bng.MeshBuilder()
+    V = np.array([(20, -1, 10.17), (30, -1, 10.17), (30, 1, 10.17), (20, -1, 10.17), (30, 1, 10.17), (20, 1, 10.17)], float)
+    mb.add("mp_island_top", V, uvs=V[:, :2], normals=np.repeat([[0, 0, 1.0]], 6, 0))
+    mb.write_dae(str(lv / "art" / "shapes" / "roads" / "island.dae"), name="island", origin=(0, 0, 0))
+    f = lv / "main" / "MissionGroup" / "roads" / "islands" / "items.level.json"
+    f.parent.mkdir(parents=True)
+    f.write_text(json.dumps(bng.tsstatic(f"/levels/{LEVEL_NAME}/art/shapes/roads/island.dae")) + "\n")
+    pl = tl.Place(bng.LevelFiles(str(tmp_path)), f"levels/{LEVEL_NAME}", np.array([[25.0, 0.0, 10.0]]))
+    for z in (9.0, 10.0, 11.3):                            # the height of the stop point, some metres away
+        assert abs(pl.height(25, 0, z) - 10.17) < 1e-6 and abs(pl.height(15, 0, z) - 10.02) < 1e-6
+    assert abs(pl.height(25, 60, 10.0) - 10.0) < 0.01
+
+
+def test_a_pavement_made_by_hand_and_a_long_wall_are_seen(tmp_path):
+    lv = level(tmp_path)
+
+    def add(group, mat, tris):
+        mb, V = bng.MeshBuilder(), np.array(tris, float).reshape(-1, 3)
+        n = np.cross(V[1::3] - V[::3], V[2::3] - V[::3])
+        mb.add(mat, V, uvs=V[:, :2], normals=np.repeat(n / np.linalg.norm(n, axis=1)[:, None], 3, 0))
+        mb.write_dae(str(lv / "art" / "shapes" / "roads" / f"{mat}.dae"), name=mat, origin=(0, 0, 0))
+        f = lv / "main" / "MissionGroup" / group / "items.level.json"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(bng.tsstatic(f"/levels/{LEVEL_NAME}/art/shapes/roads/{mat}.dae")) + "\n")
+    add("props/by_hand", "mp_sidewalk", [(20, -1, 10.5), (30, -1, 10.5), (30, 1, 10.5), (20, -1, 10.5), (30, 1, 10.5), (20, 1, 10.5)])
+    add("walls", "mp_wall_stone", [(0, 30, 10), (40, 30, 10), (40, 30, 11), (0, 30, 10), (40, 30, 11), (0, 30, 11),
+                                   (0, 30, 11), (40, 30, 11), (40, 33, 11), (0, 30, 11), (40, 33, 11), (0, 33, 11)])
+    pl = tl.Place(bng.LevelFiles(str(tmp_path)), f"levels/{LEVEL_NAME}", np.array([[25.0, 15.0, 10.0]]))
+    assert abs(pl.height(25, 0, 10.0) - 10.5) < 1e-6
+    assert max(pl.walls.query((x, 30.0))[0] for x in np.linspace(1, 39, 77)) < 0.15
+    assert pl.in_wall(20, 31.5, 10.0) and not pl.in_wall(20, 28.0, 10.0)

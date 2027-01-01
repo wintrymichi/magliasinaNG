@@ -28,17 +28,19 @@ lamps), go first: idempotent. The STOP and give-way points of the same approach 
 After ai_graph (it needs the final AI roads), before compile_shapes (the paint is a .dae).
     python build_level.py --finish traffic_lights
 """
-import collections, json, math, os, tempfile, time, zipfile
+import collections, json, math, os, tempfile, time, uuid, zipfile
 import numpy as np
 import shapely
 from scipy.spatial import cKDTree
 import bng
 import osm
 from config import LEVEL_NAME, lv95_to_local
+from level_shapes import Terrain, plain
 from markings_net import CARRIAGE_MATS, TILE, read_items, up_faces
 from road_mesh import TriSurface
 
 ADDED = os.path.join(osm.DATI, "semafori_aggiunti.json")
+TICINO = os.path.join(osm.DATI, "osm_semafori.json.gz")     # the signals of all Ticino, for a step on a finished zone
 PHOTO = os.path.join(osm.DATI, "strisce_orto")      # the paint read in the aerial photo (lines_survey), one file a level
 AI_ITEMS = "main/MissionGroup/AIRoads/items.level.json"
 GROUP = "traffic_lights"
@@ -72,6 +74,7 @@ BAR_BACK, BAR_ON = 30.0, 6.0     # m before / beyond the stop point a stop bar o
 SPLIT = 12.0                     # m along the lanes of an island that show whether the road only splits there
 MIN_ARM = 15.0                   # m before a junction: another one this close (a split, a side road) does not end the approach
 MIN_ROAD = 8.0                   # m of AI road a signal needs
+AT_BEND = 0.3                    # m from a node with a sharp bend an instance keeps
 BACK = 12.0                      # m a point may move back to bind
 RED_YELLOW, YELLOW, ALL_RED = 1.0, 3.0, 2.0        # s (VSS SN 640 837: red+yellow 1 s, yellow 3 s at 50 km/h)
 GREEN_MAIN, GREEN_SIDE = 22.0, 12.0
@@ -182,10 +185,10 @@ class Graph:
         r, l = self.lanes[e]
         return r if self.D[e] != 0 or int(self.E[e, 0]) == a else l
 
-    def is_junction(self, v):
-        """Three or more roads of the traffic meet; not where a road only splits round an island."""
-        if v in self._j:
-            return self._j[v]
+    def is_junction(self, v, look=SPLIT):
+        """Three or more roads of the traffic meet; not where a road only splits round an island (seen `look` m along its lanes)."""
+        if (v, look) in self._j:
+            return self._j[v, look]
         ad = self.adj[v]
         res = len(ad) >= 3
         if len(ad) == 3:
@@ -193,11 +196,11 @@ class Graph:
             two = [q for q in ad if self.D[q[0]] == 0]
             if len(one) == 2 and len(two) == 1:
                 inn = [self.way(e, v) for e, _ in one]
-                for far in (0.0, SPLIT):
+                for far in (0.0, look):
                     d = [self.leaves(v, e, o, far) for e, o in one + two]
                     if inn[0] != inn[1] and float(d[0] @ d[1]) > 0.8 and max(float(d[0] @ d[2]), float(d[1] @ d[2])) < -0.6:
                         res = False
-        self._j[v] = res
+        self._j[v, look] = res
         return res
 
     def leaves(self, v, e, o, far):
@@ -282,7 +285,7 @@ class Path:
         return self.X[i] + (self.X[i + 1] - self.X[i]) * np.clip(t, 0, 1), unit(self.X[i + 1, :2] - self.X[i, :2]), i
 
 
-def walk(g, e, a, b, dist, forward=True, stop=None, least=0.0):
+def walk(g, e, a, b, dist, forward=True, stop=None, least=0.0, look=SPLIT):
     """From edge e (travel a -> b) on along the road, ahead or back, straight on where it splits round an island, to
     a junction (or a node of `stop`) or dist m: (nodes, edges, the junction reached or None), in order of travel.
     A junction less than `least` m from b does not end it while the road goes on straight."""
@@ -291,7 +294,7 @@ def walk(g, e, a, b, dist, forward=True, stop=None, least=0.0):
     while True:
         end, prev = (nodes[-1], nodes[-2]) if forward else (nodes[0], nodes[1])
         near = not forward and float(np.hypot(*(g.P[end, :2] - g.P[b, :2]))) < least
-        if (g.is_junction(end) or end in stop) and not near:
+        if (g.is_junction(end, look) or end in stop) and not near:
             return nodes, edges, end
         if run >= dist:
             return nodes, edges, None
@@ -315,6 +318,20 @@ def walk(g, e, a, b, dist, forward=True, stop=None, least=0.0):
 
 
 # ------------------------------------------------------------------------------------------------ the junctions
+def osm_of_ticino(path=None):
+    """(ways, nodes) as osm.load() gives them, of the signals of Ticino and the roads round them (TICINO)."""
+    d = osm.read(path or TICINO)
+    ways = []
+    for i, tags, nodes, c in d["ways"]:
+        xy = np.column_stack(lv95_to_local(*(np.array(c, float).reshape(-1, 2).T / 10)))
+        ways.append({"id": i, "tags": tags, "nodes": nodes, "xy": xy, "line": shapely.LineString(xy)})
+    nodes = []
+    for i, e, n, tags in d["signals"]:
+        x, y = lv95_to_local(e, n)
+        nodes.append({"id": i, "tags": tags, "x": float(x), "y": float(y)})
+    return ways, nodes
+
+
 def osm_signals(ways, nodes):
     """[{id, x, y, ped, at_junction, dirs}] of the signals for cars; dirs: the travel directions they stop, None
     where OSM does not say (both, unless a junction decides)."""
@@ -390,7 +407,8 @@ def added_signals(signals, lo, hi, rep, path=None):
 
 def _approach(g, e, a, b, at, sig, how):
     """The approach travelling edge e from a to b with a signal at the point `at` (plan)."""
-    na, ea, target = walk(g, e, a, b, AHEAD)
+    # the lights of semafori_aggiunti.json (ids below 0) wait before the turning lanes part: their heads were set up by hand there
+    na, ea, target = walk(g, e, a, b, AHEAD, look=0.0 if sig and sig < 0 else SPLIT)
     nb, eb, _ = walk(g, e, a, b, 60.0, forward=False, least=MIN_ARM)
     p = Path(g, nb[:-1] + na[1:], eb[:-1] + ea)
     i = len(eb) - 1
@@ -738,21 +756,30 @@ def bind(g, ap):
         if s < 0.2:
             break
         c, d, i = p.at(s)
+        if any(abs(p.s[k] - s) < AT_BEND and float(unit(p.X[k, :2] - p.X[k - 1, :2]) @ unit(p.X[k + 1, :2] - p.X[k, :2])) < 0.9
+               for k in (i, i + 1) if 0 < k < len(p.s) - 1):
+            continue                                      # on a sharp bend the game may take either edge
         e = p.edges[i]
         w = float(g.hw[p.nodes[i]] + g.hw[p.nodes[i + 1]]) / 2
         right = np.array([d[1], -d[0]])
         off = 0.0 if g.D[e] != 0 else w / 2
         for o in ((off, 0.0) if off else (0.0,)):
-            q = np.r_[c[:2] + right * o, c[2]]
-            if g.bound(q, d) in pairs and g.alone(np.round(q, 3), pairs):
+            q = np.round(np.r_[c[:2] + right * o, c[2]], 3)           # as signals.json has it
+            if g.bound(q, d) in pairs and g.alone(q, pairs):
                 n1, n2 = g.bound(q, d)
                 if float(g.dir(n1, n2) @ d) > 0.9:
-                    look = unit(c[:2] - p.at(max(s - LOOK, 0.0))[0][:2]) if s > 3.0 else d
+                    # the way the drivers come, not from before a turn out of another road
+                    bend = max([p.s[k] for k in range(i + 1) if g.is_junction(p.nodes[k])], default=0.0)
+                    come = max(s - LOOK, bend)
+                    look = unit(c[:2] - p.at(come)[0][:2]) if s - come > 3.0 else d
                     lanes = max(g.lanes_of(e, p.nodes[i]), int(w * (2 if g.D[e] != 0 else 1) / LANE_W))
                     ap.update(s=s, pos=q, dir=d, look=look, axis=c, half=w, oneway=bool(g.D[e] != 0), lanes=lanes,
                               drive=float(g.drive[e]), road=g.names[g.road[e]], bound=(n1, n2), moved=float(back))
                     return True
     return False
+
+
+PAVED = ("sidewalk", "walk", "pav", "asphalt", "kerb", "island")      # in the name of a material: one may stand on it
 
 
 class Place:
@@ -761,12 +788,12 @@ class Place:
     def __init__(self, zi, lv, pts):
         import road_lips
         tree = cKDTree(np.asarray(pts)[:, :2])
-        self.ground = road_lips.Ground(zi, lv)
+        self.terrain = Terrain(zi, lv)                    # on the triangles the game draws
 
         def tris(group, reach):
             out = {}
             for sn, pos in road_lips._shapes(zi, lv, group):
-                far = 640.0 if "/roads/" in sn or sn.rsplit("/", 1)[0].endswith("buildings") else 200.0
+                far = 640.0 if "/roads/" in sn or sn.rsplit("/", 1)[0].endswith("buildings") or group in ("props", "walls") else 200.0
                 if tree.query(pos[:2])[0] > far or PAINT in sn:      # not the lines of an earlier run
                     continue
                 d = road_lips._load(zi, sn)
@@ -777,32 +804,48 @@ class Place:
                     continue
                 c = T.mean(1)[:, :2]                      # a long triangle counts by its corners, not its middle
                 m = tree.query(c)[0] < reach + np.hypot(*np.moveaxis(T[:, :, :2] - c[:, None], 2, 0)).max(1)
-                for mat in set(M[m]):
-                    out.setdefault(mat, []).append(T[m & (M == mat)])
+                for mat in set(M[m]):                     # (a finished zone's names end in a hash)
+                    out.setdefault(plain(mat), []).append(T[m & (M == mat)])
             return {k: np.concatenate(v) for k, v in out.items()}
         S = tris("roads/surfaces", 70.0)
         car = [up_faces(t) for m, t in S.items() if m in CARRIAGE_MATS or m == "mp_far_asphalt"]
         self.carr = TriSurface(np.concatenate(car + [np.zeros((0, 3, 3))]))
-        side = tris("roads/sidewalks", 70.0)
-        self.all = TriSurface(np.concatenate([up_faces(t) for m, t in S.items() if "wall" not in m] +
-                                             [up_faces(t) for t in side.values()] + [np.zeros((0, 3, 3))]))
+        # what a foot stands on: the asphalt goes on under the islands and pavements that lie on it, so each layer by itself
+        raised = [tris(g, 70.0) for g in ("roads/sidewalks", "roads/islands", "roads/roundabouts")]
+        other = {m: t for m, t in S.items() if "wall" not in m and m not in CARRIAGE_MATS and m != "mp_far_asphalt"}
+        self.layers = [self.carr] + [TriSurface(np.concatenate([up_faces(t) for t in g.values()] + [np.zeros((0, 3, 3))])) for g in [other] + raised]
+        # the places made by hand bring pavements of their own (props/rampe_lugano)
+        hand = [(m, up_faces(t)) for g in ("props", "tunnels") for m, t in tris(g, 40.0).items() if m.startswith("mp_")]
+        walk = [any(w in m for w in PAVED) for m, _ in hand]
+        self.layers.append(TriSurface(np.concatenate([t for (_, t), w in zip(hand, walk) if w] + [np.zeros((0, 3, 3))])))
         P = tris("roads/markings", 40.0)
         self.paint = TriSurface(np.concatenate([P[m] for m in P if m == WHITE] + [np.zeros((0, 3, 3))]))
+        self.tops = TriSurface(np.concatenate([up_faces(t) for t in tris("walls", 40.0).values()] +
+                                              [t for (_, t), w in zip(hand, walk) if not w] + [np.zeros((0, 3, 3))]))
         W = [np.zeros((0, 2))]
         for grp in ("buildings", "walls", "landmarks", "railway"):
             for t in tris(grp, 40.0).values():
                 n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
                 v = t[np.abs(n[:, 2]) < 0.3 * np.linalg.norm(n, axis=1) + 1e-9]
                 for a, b in ((0, 1), (1, 2), (2, 0)):
-                    for f in np.linspace(0, 1, 12):
-                        W.append(v[:, a, :2] + (v[:, b, :2] - v[:, a, :2]) * f)
+                    e = v[:, b, :2] - v[:, a, :2]
+                    n = np.maximum(12, np.ceil(np.hypot(*e.T) / 0.25).astype(int) + 1)      # a long edge: every 25 cm
+                    i = np.repeat(np.arange(len(v)), n)
+                    f = (np.arange(len(i)) - np.repeat(np.cumsum(n) - n, n)) / (n[i] - 1)
+                    W.append(v[i, a, :2] + e[i] * f[:, None])
         W = np.unique(np.round(np.concatenate(W), 1), axis=0)
         self.walls = cKDTree(W) if len(W) else None
 
-    def height(self, x, y, z, reach=1.0):
-        """The surface a pole stands on near the height z, else the terrain."""
-        h = self.all.height([x], [y], "near", np.array([z]))[0]
-        return float(h) if np.isfinite(h) and abs(h - z) < reach else float(self.ground.terrain(np.array([x]), np.array([y]))[0])
+    def height(self, x, y, z, reach=2.0):
+        """The highest surface near the height z: what a pole stands on."""
+        t = float(self.terrain.at(np.array([x]), np.array([y]))[0])
+        h = [float(s.height([x], [y], "near", np.array([z + reach]))[0]) for s in self.layers] + [t]      # (from above: the top one)
+        return max([v for v in h if np.isfinite(v) and abs(v - z) < reach], default=t)
+
+    def in_wall(self, x, y, h):
+        """Inside a thick wall or a platform made by hand, far from its faces: its top is over the foot."""
+        t = self.tops.height([x], [y], "near", np.array([h + 1.0]))[0]
+        return bool(np.isfinite(t) and 0.05 < t - h < 6.0)
 
     def on_carriageway(self, x, y, z, r=0.5):
         a = np.arange(8) * np.pi / 4
@@ -834,7 +877,7 @@ def head_at(g, pl, ap, ahead, tight=False, far=False):
                    for dd, e, _ in g.nearest(*q, 12.0)):
                 continue
             h = pl.height(*q, z)
-            if abs(h - z) > 1.2:
+            if abs(h - z) > 1.2 or pl.in_wall(*q, h):
                 continue
             return np.r_[q, h], float(off)
     return None
@@ -885,7 +928,7 @@ def hand_lenses(aps, lenses):
     return out
 
 
-def paint_lines(pl, aps, lift=0.02):
+def paint_lines(pl, aps, lift=0.02, white=WHITE):
     """{tile: MeshBuilder} of the new stop lines, 0.5 m wide (SSV 6.10), on the carriageway."""
     out, n = {}, 0
     for ap in aps:
@@ -905,9 +948,24 @@ def paint_lines(pl, aps, lift=0.02):
         t[down] = t[down][:, ::-1]
         V = t.reshape(-1, 3)
         key = tuple(np.floor(a / TILE).astype(int))
-        out.setdefault(key, bng.MeshBuilder()).add(WHITE, V, uvs=V[:, :2], normals=np.repeat([[0, 0, 1.0]], len(V), 0))
+        out.setdefault(key, bng.MeshBuilder()).add(white, V, uvs=V[:, :2], normals=np.repeat([[0, 0, 1.0]], len(V), 0))
         n += 1
     return out, n
+
+
+def finished_paint(zi, lv):
+    """On a finished zone: (the name its white paint has there, the sight of the aerial photo or None), else None. Where
+    lines_orto has run and the photo shows the road, a stop line that the photo does not show is not drawn."""
+    import cdae
+    f = next((n for n in sorted(zi.NameToInfo) if n.startswith(f"{lv}/art/shapes/roads/markings_net_") and n.endswith(".cdae")
+              and any(plain(m["name"]) == WHITE for m in cdae.decode(zi.read(n))["materials"])), None)
+    if f is None:
+        return None
+    import lines_orto
+    rec = f"{lv}/finish_steps.json"
+    data = lines_orto.load(lv.rsplit("/", 1)[-1]) if rec in zi.NameToInfo and b'"lines_orto"' in zi.read(rec) else None
+    white = next(m["name"] for m in cdae.decode(zi.read(f))["materials"] if plain(m["name"]) == WHITE)
+    return white, lines_orto.Seen(data["seen"]) if data else None
 
 
 # ------------------------------------------------------------------------------------------------ the step
@@ -933,6 +991,8 @@ def to_bars(js, bars, rep):
     for j in js:
         for ap in j["approaches"]:
             p, best = ap["path"], None
+            if ap["osm"] and max(ap["osm"]) < 0:                         # a junction newer than the photo
+                continue
             for s in np.arange(max(ap["s"] - BAR_BACK, 1.0), min(ap["s"] + BAR_ON, p.s[-1]), 1.0):
                 c, d, _ = p.at(s)
                 for k in tree.query_ball_point(c[:2], 7.0):
@@ -1028,7 +1088,14 @@ def traffic_lights_step(root, report=None, level=LEVEL_NAME, osm_data=None):
                     bind(g, ap)
         for j in js:
             j["phases"] = phases(j)
-        painted, n_lines = paint_lines(pl, aps)
+        done = finished_paint(zi, lv)
+        if done and done[1]:
+            import lines_orto
+            out = [ap for ap in aps if "line" in ap and done[1].far(np.mean(ap["line"][:2], 0)[None, :2])[0] < lines_orto.BLIND]
+            rep["lines_not_in_the_photo"] = len(out)
+            for ap in out:
+                ap.pop("line")
+        painted, n_lines = paint_lines(pl, aps, white=done[0] if done else WHITE)
         rep["no_place_for_a_head"] = []
         for j in js:
             for ap in j["approaches"]:
@@ -1070,6 +1137,10 @@ def traffic_lights_step(root, report=None, level=LEVEL_NAME, osm_data=None):
                          signalLamp=LENS_BIT[q["lamp"]])
         o["__parent"] = GROUP
         heads.append(o)
+    count = collections.Counter()
+    for o in heads:                                       # the same ids on every run: a second run changes nothing
+        count[o["signalInstance"]] += 1
+        o["persistentId"] = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{level}/{o['signalInstance']}/{count[o['signalInstance']]}"))
     p_items = f"{lv}/main/MissionGroup/props/items.level.json"
     rows = files[p_items] if p_items in files else read_items(zi, p_items)
     if heads and not any(r.get("name") == GROUP and r.get("class") == "SimGroup" for r in rows):
@@ -1083,11 +1154,15 @@ def traffic_lights_step(root, report=None, level=LEVEL_NAME, osm_data=None):
         parent = next((r["__parent"] for r in rows if "__parent" in r), "markings")
         with tempfile.TemporaryDirectory() as tmp:
             for (tx, ty), mb in sorted(painted.items()):
-                rel = f"{PAINT}{tx:+03d}_{ty:+03d}.dae"
+                rel = f"{PAINT}{tx:+03d}_{ty:+03d}" + (".cdae" if done else ".dae")
                 origin = np.array([(tx + 0.5) * TILE, (ty + 0.5) * TILE, 0.0])
                 f = os.path.join(tmp, "l.dae")
                 mb.write_dae(f, name=f"signal_lines_{tx}_{ty}", origin=origin)
-                files[f"{lv}/{rel}"] = open(f, "rb").read()
+                data = open(f, "rb").read()
+                if done:                                  # compile_shapes ran long ago
+                    import dae2cdae
+                    data = dae2cdae.compile_bytes(data)
+                files[f"{lv}/{rel}"] = data
                 gone.discard(f"{lv}/{rel}")
                 rows.append({**bng.tsstatic(f"/levels/{level}/{rel}", origin, collision=False), "__parent": parent})
         files[mk] = rows

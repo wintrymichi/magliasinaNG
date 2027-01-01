@@ -27,7 +27,7 @@ new shapes stay ordinary objects of the scene.
 
     python swap_buildings.py LEVELROOT --steps lugano_centro [--redo lugano_riforma ...] [--report x.json]
 
---steps: finish steps of build_level.FINISH, run in its order (zebra_photo and lines_orto, the paint of the roads, after them; dirt_roads, the invented brands (BRANDS), house_looks, calm_lines, low_tubes, clean_ground, street_ground, piazze and stone_kerbs, last). --redo: groups (art/shapes/<group> + props/<group>) a step made
+--steps: finish steps of build_level.FINISH, run in its order (zebra_photo and lines_orto, the paint of the roads, after them; dirt_roads, the invented brands (BRANDS), house_looks, calm_lines, low_tubes, clean_ground, street_ground, piazze, stone_kerbs, traffic_lights and road_lamps, last). --redo: groups (art/shapes/<group> + props/<group>) a step made
 before: they are taken out first, so that the step makes them again. LEVELROOT holds levels/; it is changed in place.
 """
 import argparse, glob, importlib, json, os, re, shutil, sys, tempfile, time
@@ -1164,6 +1164,49 @@ def stone_kerbs(root, report=None):
     fg.save(lv, reg)
 
 
+def road_lamps(root, report=None):
+    """The step road_lamps on the finished level; a second run finds a lamp everywhere."""
+    import finish_guard as fg
+    import road_lamps as rl
+    if not ZONE:
+        raise SwapError("road_lamps: Ticino zones only")
+    lv = os.path.join(root, "levels", LEVEL_NAME)
+    reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
+    rl.road_lamps_step(root, report)
+    fg.mark(reg, "road_lamps", "done", note="swapped in on the finished level (swap_buildings.py)")
+    fg.save(lv, reg)
+
+
+OUT_OF_DATA = 120.0      # m from a light of the level to the next signal of dati/osm_semafori.json.gz
+
+
+def traffic_lights(root, report=None):
+    """The step traffic_lights on the finished level, with the OpenStreetMap signals of all Ticino kept in dati; then pensilina_lights.
+    It may run again. A zone with a light outside that data (the step would take it out) stays as it is."""
+    import finish_guard as fg
+    import pensilina
+    import traffic_lights as tl
+    if not ZONE:
+        raise SwapError("traffic_lights: Ticino zones only")
+    lv = os.path.join(root, "levels", LEVEL_NAME)
+    data = tl.osm_of_ticino()
+    added = tl.added_signals([], (-1e9, -1e9), (1e9, 1e9), {})
+    known = np.array([(q["x"], q["y"]) for q in data[1] + added])
+    zi = bng.LevelFiles(root)
+    there = [i["pos"][:2] for i in tl.read_signals(zi, f"levels/{LEVEL_NAME}")["instances"] if i.get("sequenceId")]
+    far = [p for p in there if np.hypot(*(known - p).T).min() > OUT_OF_DATA]
+    if far:
+        print(f"::warning title={LEVEL_NAME} traffic_lights::{len(far)} lights lie outside dati/osm_semafori.json.gz, first at "
+              f"{[round(v) for v in far[0]]}: the zone keeps the lights it has", flush=True)
+        return
+    reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
+    tl.traffic_lights_step(root, report, osm_data=data)
+    pensilina.lights_step(root)
+    for n in ("traffic_lights", "pensilina_lights"):
+        fg.mark(reg, n, "done", note="swapped in on the finished level (swap_buildings.py)")
+    fg.save(lv, reg)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("root")
@@ -1173,7 +1216,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         hand = [n for n in a.steps if n not in ("zebra_photo", "lines_orto", "citta", "under_decks", "mouth_ramps", "lugano_corsie", "acqua", "one_tree", "trees_off_houses",
-                                                "entrance_signs", "dirt_roads", *BRANDS, "house_looks", "calm_lines", "low_tubes", "clean_ground", "street_ground", "piazze", "stone_kerbs", "shared_edits",
+                                                "entrance_signs", "dirt_roads", *BRANDS, "house_looks", "calm_lines", "low_tubes", "clean_ground", "street_ground", "piazze", "stone_kerbs", "traffic_lights", "road_lamps", "shared_edits",
                                                 "textures_dds")]      # these after the others, in this order
         import fault_count
         wrong = fault_count.count(a.root)
@@ -1218,6 +1261,10 @@ def main(argv=None):
             apart(piazze, a.root, a.report.replace(".json", "_piazze.json") if a.report else None)
         if "stone_kerbs" in a.steps:                         # after every step that moves a pavement or looks at its materials
             apart(stone_kerbs, a.root, a.report.replace(".json", "_stone_kerbs.json") if a.report else None)
+        if "traffic_lights" in a.steps:                      # on the final roads, paint and pavements, before the lamps look for free places
+            apart(traffic_lights, a.root, a.report.replace(".json", "_traffic_lights.json") if a.report else None)
+        if "road_lamps" in a.steps:                          # beside the finished pavements and walls
+            apart(road_lamps, a.root, a.report.replace(".json", "_road_lamps.json") if a.report else None)
         if "shared_edits" in a.steps:                        # after every step that places something
             apart(shared_edits, a.root, a.report.replace(".json", "_shared_edits.json") if a.report else None)
         if "textures_dds" in a.steps:                        # always the last: from here on the level has no PNG to read

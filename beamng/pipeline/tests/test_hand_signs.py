@@ -53,3 +53,35 @@ def test_signs_nobody_knows_are_a_fault(monkeypatch):
     monkeypatch.setattr(hand_signs, "stations", lambda *a: 0)
     monkeypatch.setattr(bng, "LevelFiles", lambda root: None)
     assert hand_signs.faults("x") == {"near_brand_hand_signs": 0, "unknown_hand_signs": 2}
+
+
+def _stations(tmp_path, stations, zones):
+    (tmp_path / "levels/z/facilities").mkdir(parents=True)
+    (tmp_path / "levels/z/facilities/facilities.facilities.json").write_text(json.dumps({"gasStations": [
+        {"name": n, "pumps": [[f"{k}_pump_area_1", f"{k}_pump_icon_1"]] if k else []} for n, k in stations]}))
+    (tmp_path / "levels/z/facilities.sites.json").write_text(json.dumps({"zones": [{"name": z} for z in zones]}))
+    return bng.LevelFiles(str(tmp_path))
+
+
+def test_a_station_without_pumps_takes_its_name_from_its_zone(tmp_path):
+    """Four zones of the round of 1.1.2027 stopped on a canopy without islands."""
+    zi = _stations(tmp_path, [("Ene Here", "fuel_1"), ("Avya Here", None), ("Shall Here", "benzinaio_auto_3")],
+                   ["fuel_1", "benzinaio_auto_2", "benzinaio_auto_3"])
+    assert hand_signs.station_names(zi, "levels/z")[0]["benzinaio_auto_2_pump_area_1"] == "avya"
+
+
+def test_stations_without_pumps_and_without_zone_stop_the_step(tmp_path):
+    zi = _stations(tmp_path, [("Avya Here", None)], [])
+    with pytest.raises(ValueError):
+        hand_signs.station_names(zi, "levels/z")
+
+
+def test_a_station_in_no_list_is_known_by_its_colours(monkeypatch):
+    def shape(*colours):
+        rows = bytes(v for c in colours for v in (*c, 255))
+        monkeypatch.setattr(hand_signs.cdae, "read", lambda p: {"meshes": [{"type": 0, "colors": (len(colours), 4, rows)}]})
+        return hand_signs._brand_by_colour(types.SimpleNamespace(path=lambda f: f), "f", ["ene", "sokar"])
+    was, bands = hand_signs.FASCIA_WAS["ene"]
+    assert shape(was, *bands) == "ene"
+    with pytest.raises(ValueError):
+        shape((1, 2, 3))
