@@ -162,6 +162,31 @@ def gone(planned, op, V, UV, T, box):
         js = np.array(sorted(planned))
         d, _ = cKDTree(op.P[js]).query(V[T[i]].mean(1), distance_upper_bound=1.4)
         out[i[~np.isfinite(d)]] = False
+    return out | rims(planned, op, V, T)
+
+
+def rims(planned, op, V, T):
+    """The narrow sides of the leaves that stood open: they are not on the cell of the leaves, and where the new leaf hangs at another angle
+    or the front alone is gone they stay as a dark outline on the wall (Caslano, 2026-12-31)."""
+    out = np.zeros(len(T), bool)
+    js = np.array([j for j in sorted(planned) if planned[j][2]], int)
+    if not len(js):
+        return out
+    c = V[T].mean(1)
+    r = 0.5 * float(np.hypot(op.S[js, 0], op.S[js, 1]).max()) + 0.1
+    near, _ = cKDTree(op.P[js]).query(c, distance_upper_bound=r)
+    i = np.flatnonzero(np.isfinite(near))
+    if not len(i):
+        return out
+    _, k = cKDTree(op.P[js]).query(c[i], k=min(4, len(js)))
+    for m in np.reshape(k, (len(i), -1)).T:
+        j = js[m]
+        d = V[T[i]] - op.P[j][:, None]
+        e = np.stack([-op.N[j][:, 1], op.N[j][:, 0]], 1)
+        across = np.abs(d[..., 0] * e[:, None, 0] + d[..., 1] * e[:, None, 1])
+        depth = (d * op.N[j][:, None]).sum(2)
+        out[i] |= ((across < op.S[j, 0][:, None] / 2 + 0.006) & (np.abs(d[..., 2]) < op.S[j, 1][:, None] / 2 + 0.006)
+                   & (depth > -0.045) & (depth < 0.01)).all(1)
     return out
 
 

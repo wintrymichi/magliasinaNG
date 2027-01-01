@@ -384,6 +384,9 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
   panes and flat shutters at 600 m. Both lie at the same places at every distance, so a part that is let go early leaves no hole.
   A shape of a few panes has a small radius, and with whole pixel sizes the distances go wrong (a lone window was gone at 68 m instead of
   600; found by the exporter thread in ti_0_m2): its bounds are widened to `LEAST` (`cdae.encode_details(least_radius=)`).
+- Thin dark outlines on the walls beside some windows were the narrow sides of case_auto's open shutters: the step took away the fronts
+  (found by their cell of the atlas) but the rims lie on another cell. `house_face.rims` takes what lies inside the old leaf's box. A ray
+  through the pixel of the picture against the level's triangles names such a leftover in seconds.
 - Do not compare the draws of two packs before checking that they hold the same tiles: an old trial pack (276 tiles against 393) looked a
   third cheaper.
 - The underside of a window sill is NOT a hidden face: from the street one looks at it from below. It was dropped as hidden and every sill
