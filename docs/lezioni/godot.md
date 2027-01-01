@@ -852,3 +852,6 @@ paint that throws the headlights back, lit petrol signs, fog in banks that takes
 - The map's sodium colour (1, 0.615, 0.344) is made for BeamNG's lights; Godot reads it as sRGB and it came out salmon. `NightLights.tint`
   makes it amber, judged beside a photo.
 - Two runs of the map at once were killed for lack of memory again, 7 GB each. One at a time, also when one of them is "small".
+- With thick fog at night the clouds stood in the sky as dark cut-out holes: the engine's fog brightened the air behind them, not them. The
+  sky's `veil` now hides clouds and stars by the level of the fog. Look at every level of an option, not only at the one that is tuned.
+- A value set after it was sent to the shader (`spread` of the tyre smoke) had no effect; the look was tuned without it, so it is gone.

@@ -12,6 +12,7 @@ uniform float sun_power = 10.0;              // irradiance above the air
 uniform float haze = 1.0;                    // amount of aerosol, 1 = a clear day
 uniform float clear = 0.0;                   // 1 by day under an open sky: the light scattered many times counts fully
 uniform float night = 0.0;                   // 0 day, 1 night
+uniform float veil = 0.0;                    // how much night fog hides clouds and stars: the engine's fog brightens only the air behind them
 uniform vec3 cloud_light : source_color = vec3(1.0);     // sun or moon at the clouds
 uniform float cloud_light_power = 1.0;
 uniform vec3 cloud_light_dir = vec3(0.0, 1.0, 0.0);
@@ -209,8 +210,8 @@ void sky() {
 		}
 		// by night they are seen against the light of the towns, not in that of the moon
 		c.rgb = mix(c.rgb, (1.0 - c.a) * mix(vec3(0.0065, 0.0055, 0.0065), vec3(0.030, 0.019, 0.016), exp(-4.0 * max(EYEDIR.y, 0.0))) * 0.95 + c.rgb * 0.25, night);
-		COLOR = c.rgb;
-		ALPHA = c.a;
+		COLOR = c.rgb * (1.0 - veil);
+		ALPHA = mix(c.a, 1.0, veil);
 	} else {
 		vec3 col = QUARTER_RES_COLOR.rgb;
 		if (!AT_CUBEMAP_PASS && EYEDIR.y > -0.03) {
@@ -229,7 +230,7 @@ void sky() {
 					vec3 at = cell + 0.3 + 0.4 * vec3(hash(cell + 7.0), hash(cell + 13.0), hash(cell + 29.0));
 					float s = smoothstep(0.17, 0.02, length(cross(at, EYEDIR)) );
 					vec3 tone = mix(vec3(1.0, 0.8, 0.62), vec3(0.72, 0.84, 1.0), hash(cell + 3.0));
-					col += tone * s * pow((r - 0.985) / 0.015, 4.0) * 0.9 * night * (1.0 - moon) * smoothstep(0.02, 0.3, EYEDIR.y);
+					col += tone * s * pow((r - 0.985) / 0.015, 4.0) * 0.9 * night * (1.0 - veil) * (1.0 - moon) * smoothstep(0.02, 0.3, EYEDIR.y);
 				}
 			}
 		}

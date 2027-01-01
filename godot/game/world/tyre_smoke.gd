@@ -140,7 +140,6 @@ func _process(dt: float) -> void:
 		if _hangs() > 1.0:
 			if kind == "smoke":
 				how = Vector4(4.6, 0.16, 1.1, 1.0)
-				spread = 1.3 if speed < 3.0 else 0.8
 			else:
 				how.w /= HANGS                     # dust and spray fall as before
 		m.set_shader_parameter("kind", how)

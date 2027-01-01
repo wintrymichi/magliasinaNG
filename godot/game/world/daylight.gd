@@ -333,6 +333,7 @@ func _apply_mist(up: float, haze: float) -> void:
 	env.volumetric_fog_emission = Color(1.0, 0.66, 0.52)
 	env.volumetric_fog_emission_energy = 0.010 * dark
 	env.volumetric_fog_sky_affect = lerpf([0.0, 0.0, 0.0, 0.4][i], [0.0, 0.0, 0.25, 0.7][i], thick)
+	sky_mat.set_shader_parameter("veil", dark * [0.0, 0.0, 0.3, 1.0][i])
 	_bank_mat.set_shader_parameter("amount", [0.0, 0.0, 0.022, 0.034][i] * lerpf(0.10, 1.0, thick))
 	RenderingServer.global_shader_parameter_set("night_haze", dark * [0.0, 0.7, 1.0, 1.0][i])
 	RenderingServer.global_shader_parameter_set("fog_near", 1.0 if i > 0 else 0.0)
