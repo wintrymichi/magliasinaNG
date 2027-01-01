@@ -45,6 +45,17 @@ def test_a_house_has_one_tone_of_shutters_and_its_leaves_stand_before_the_wall()
     assert len(turned) > 3                                                  # flat on the wall, half open, closed
 
 
+def test_the_rims_of_an_old_leaf_go_and_the_frame_beside_it_stays():
+    op = SimpleNamespace(P=np.array([[0.0, 0.0, 5.0], [0.9, 0.0, 5.0]]), N=np.array([[0.0, -1.0, 0.0]] * 2), S=np.array([[1.0, 1.6], [0.5, 1.6]]))
+    def strip(x):                                            # 3 cm deep from the wall to the front of the leaf, as high as it
+        V = np.array([(x, 0.03, 4.2), (x, 0.0, 4.2), (x, 0.0, 5.8), (x, 0.03, 5.8)], float)
+        return V
+    V = np.concatenate([strip(0.65), strip(1.15), strip(0.55), strip(1.15) + [0, 0.05, 0]])     # its two rims, the window's frame, the wall behind
+    T = np.concatenate([np.array([[0, 1, 2], [0, 2, 3]]) + 4 * k for k in range(4)])
+    assert hf.rims({1: (0, 1, True)}, op, V, T).tolist() == [True] * 4 + [False] * 4
+    assert not hf.rims({1: (0, 1, False)}, op, V, T).any()                              # a closed leaf lies on its window
+
+
 def test_quads_survive_the_way_from_a_worker():
     q = hl.Quads((1.0, 2.0))
     q.add(hl.TRIM, [(0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1)], [(0, 0)] * 4)

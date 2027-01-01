@@ -202,6 +202,37 @@ def test_small_parts_go_first():
     assert n[0] > n[1] > n[2]
 
 
+def test_the_parts_and_the_panes_of_a_tile_are_two_shapes():
+    q = hl.Quads((10.0, 10.0))
+    at = np.array([10.0, 10.0, 5.0])
+    n = np.array([0.0, -1.0, 0.0])
+    q.block(hl.ATLAS, at + np.array([[(0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1)]]), np.zeros((1, 4, 2)), np.full((1, 4, 4), 255, np.uint8), 3)       # a shutter's front
+    kit().put(q, "awning", at, (1, 0, 0), (0, 1, 0), (0, 0, 1))
+    kit().put(q, "far_head", at, (1, 0, 0), (0, 1, 0), (0, 0, 1), far=True)
+    white = [(0, 0), (1, 0), (1, 1), (0, 1)]
+    face = [tuple(at + p) for p in ((2, 0, 0), (3, 0, 0), (3, 0, 1), (2, 0, 1))]
+    for m in (hl.ATLAS, hl.TRIM, hl.TRIM_SIDE):                                         # a pane, a frame and the frame's outer side
+        q.add(m, face, white)
+    shapes, _ = hl.tile_work(((0, 0), [q.packed()], []))
+    count = lambda d: [sum(len(cdae.mesh_arrays(m)["indices"]) // 3 for m in d["meshes"][k::2]) for k in (0, 1)]
+    awning, head = (len(q.arrays(np.zeros(3), [hl.ATLAS], levels=(v,))["tris"]) - 2 for v in (1, 2))
+    assert set(shapes) == {"", "_far"}
+    assert count(cdae.decode(shapes[""])) == [awning + 4, awning + 2]                   # the side of the frame goes first
+    assert count(cdae.decode(shapes["_far"])) == [4, 4 + head]                          # the plain head only once the parts are gone
+    ends = [0.5 * 1000 * 2 * d["radius"] / d["smallestVisibleSize"] for d in map(cdae.decode, (shapes[""], shapes["_far"]))]
+    assert ends[0] < 1.5 * hl.DRAW < ends[1]
+
+
+def test_a_single_window_in_a_tile_is_seen_as_far_as_the_others():
+    q = hl.Quads((10.0, 10.0))
+    q.add(hl.ATLAS, [(10, 10, 5), (11, 10, 5), (11, 10, 6), (10, 10, 6)], [(0, 0), (1, 0), (1, 1), (0, 1)])
+    shapes, _ = hl.tile_work(((0, 0), [q.packed()], []))
+    d = cdae.decode(shapes["_far"])
+    sizes = np.frombuffer(d["details"][2], "<f4").reshape(-1, 13)[:, 3]
+    ends = d["radius"] * 1000 / sizes
+    assert set(shapes) == {"_far"} and abs(ends[0] / hl.DRAW - 1) < 0.05 and abs(ends[1] / hl.DRAW_FAR - 1) < 0.05
+
+
 def test_the_window_atlas_casts_no_shadow():
     m = {x["name"]: x for x in hl.materials()}
     assert not any(m[n].get("castShadows", True) for n in (hl.ATLAS, hl.LIT, hl.GRIME))

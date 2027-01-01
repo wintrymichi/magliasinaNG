@@ -107,5 +107,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   the walls in waves are 790 before, 237 after the first.
 - The first trial of the second turn took the last wall too (Biasca 5702, 40442): a wall laid under the ground by the first turn still counted as "the one
   that stays". `buried` leaves such walls out, on both sides of a pair. Better numbers alone (double walls 83, 17, 10) did not show it, a view did.
+- Counted with `calm_lines.py --count` before and after calm_lines + clean_ground (2026-12-31), double walls and walls in waves: ti_1_0 1,102 to 7 and
+  10,718 to 1,398; ti_1_3 356 to 1 and 2,497 to 230; ti_1_5 83 to 1 and 790 to 73; ti_0_3 38 to 0 and 774 to 71; ti_m4_4 51 to 0 and 183 to 13.
+  ground_check says "better" in all of them and in ti_1_m3. For each wall that went another one stands within 2.5 m, but for 1 to 2 % of the points
+  (ends of walls). A camera between two walls looks as if both had gone: look at the tops (8285, 5688) before believing it.
 - Walls that touch have no stone faces between them: with one of them gone the other is open to look through (4542, 1115). They both stay and get one top.
 - One wall can have two outlines (a ring): compare the connected pieces of the tops, not the outlines, or a wall is its own double.

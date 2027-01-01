@@ -645,6 +645,13 @@ Where things are: `shaders/house.gdshaderinc` (plaster of three ages, slabs, bri
   out so small that only its dark rim showed, like black leaves: it stays below 2 m.
 - `look.tscn`: cam= counts from the tile where the origin stands, not from the one in --place. A car placed at x = -348 of tile (35, 16) moves it to
   (34, 16), and the camera ends a tile off, under a hill, where the ground seems missing. Give --place its own tile and 0 to 384 (0 to -384 in z).
+- Shop windows (`shopwin.gdshaderinc`, 2027-01-01): one quad, two pictures, two reads: the ray goes through the glass to the plane of the things in the
+  window and to the box of the room. The pictures hold what one eye at 4 m sees, so the room shifts right when one walks past. The street in the
+  glass is computed, because the engine's reflections do not know the houses across; it must be added as light, as a colour it vanishes in the shade.
+  A pack made by `shopwins.py` needs a game that has this shader: an older build shows `mp_shop_scene` as plain coloured panes.
+  A local variable of an include with the name of a global uniform (`lamps`) is taken for the uniform, without an error: the windows went black by day.
+  The small test scene does not declare that uniform and showed nothing wrong; only the game's picture did.
+- Two `look.tscn` at once do not fit in 16 GB with Lugano: one is killed without a word. One after the other, several views and hours in one run.
 - A Blender bake of an hour goes with `--keep DIR`, so that a restart of the machine costs one picture and not all.
 
 ## Grass and undergrowth (31.12.2026)
@@ -874,3 +881,19 @@ paint that throws the headlights back, lit petrol signs, fog in banks that takes
 - A burnout on the spot for 5 s took 25 ms on the PC and hid the car. Now there are fewer, smaller and shorter puffs when the car stands, fewer
   steps for a puff that fills the picture, none within 1.6 m of the eye, and those between the eye and the car are thinner. A picture of it needs
   drawn frames all the way (particles stand still in `--blind` ones): `--fixed-fps 12 --frames=66 --blind=3`.
+
+
+## A zone of a draft with more forest types than the base (2027-01-01)
+
+`draft_zone.py` cuts a finished zone with the plan of the branch, the base comes from the last `ticino_all`. The squares gave the plan 21 new forest
+types: the trees of the new Lugano had numbers the base's `stream.json` does not have, and the export stopped with an IndexError. The local trials had
+worked because their script wrote the new list by hand. `draft_zone.py --base` writes the list, the item data and the shapes before the base now.
+
+`calm_lines` takes scraps of yards away first; in ti_m2_3 they were all a road shape had, and the next part stopped at a shape without faces. A step
+with several parts has to take the empty result of the part before.
+
+## Far pavements without kerb stones (2027-01-01)
+
+`stone_kerbs` writes two levels, and the plain one still has every stone and face: 2.1 million triangles in Lugano, 1.5 million of them kerbs, drawn up
+to 1,500 m (the old pavements had 0.4 million beyond 1,200 m, but 2 million before). `shapes.convert` adds a third level in the export: from 300 m on
+only the asphalt of the pavements, 0.6 million. The zones stay as they are.

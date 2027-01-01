@@ -153,6 +153,14 @@ cells_relief={
 "type": "sampler2D",
 "value": ""
 }
+shop_room={
+"type": "sampler2DArray",
+"value": ""
+}
+shop_front={
+"type": "sampler2DArray",
+"value": ""
+}
 surface_on={
 "type": "float",
 "value": 0.0

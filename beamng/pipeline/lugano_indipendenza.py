@@ -130,15 +130,7 @@ def frieze_palace(n, shops, sign=False):
         k = Row(1, 1.15, 0.66, 0.13, frame=0.24, cell="f_scura", panel=(244, 214, 138))
         top = f.z1 - 1.0
         floors(f, z, top, ax, [k._replace(stone=run(0), hat="flat"), k._replace(stone=run(2) if shops else (), hat="flat"), k], YEL, YST)
-        H = (top - z) / 3
-        for i in (1, 2):                                     # the painted bands
-            q = max(1, round(L / 4.0))
-            for j in range(q):
-                f.d.picture(lr.GLASS_CELL, (j + 0.5) * L / q, DEPTH, z + i * H - 0.42, L / q, 0.66, "+v", f.A, "fregio", off=0.02 if i == 1 else 0.021)
         f.quoins(z, top - 0.1, YST, ((0, 1), (L, -1)), w=1.3, h=0.55, out=0.08)
-        if shops:
-            for u in (1.0, L - 1.0):
-                f.d.picture("mp_kit_cut", u, DEPTH + 0.08, z + 2 * H - 0.55, 1.1, 1.1, "+v", f.A, "medaglione", off=0.03)
         f.cornice(top, 1.0, 1.1, YST, dentil=0.6)
         for s in (ax if shops else ()):                      # the dormers
             u = f.x(s)
@@ -403,7 +395,7 @@ def pictures(A, rng):
         d.arc([x - 22, 14, x + 12, 50], 0 if i % 2 else 180, 180 if i % 2 else 360, fill=(74, 100, 132), width=5)
         d.ellipse([x + 8, 24, x + 24, 40], fill=(186, 84, 62))
         d.ellipse([x + 13, 29, x + 19, 35], fill=(236, 206, 120))
-    A.put("fregio", im)
+    A.put("fregio", im)                      # not used any more (flat, michi 2027-01-01); stays so that the other cells keep their places (shop_cells.json)
     im = Image.new("RGBA", (120, 120), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     d.ellipse([2, 2, 118, 118], fill=(178, 82, 60), outline=(206, 200, 188), width=8)

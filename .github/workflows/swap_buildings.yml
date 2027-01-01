@@ -54,7 +54,7 @@ jobs:
   swap:
     needs: setup
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 240      # Lugano with every new step: about 1 h 45 min (2026-12-31)
     strategy:
       fail-fast: false
       max-parallel: 18
@@ -94,6 +94,9 @@ jobs:
 
       - name: Dependencies
         run: |
+          # the places made by hand draw their signs with these: without Inter they came out thin and hand_signs knew none of the old ones
+          sudo apt-get update -q > /dev/null && sudo apt-get install -y -q fonts-inter fonts-dejavu-core fonts-dejavu-extra fonts-liberation \
+            fonts-freefont-ttf fonts-stix > /dev/null
           pip install --progress-bar off -r beamng/pipeline/requirements.txt meshoptimizer==0.2.30a0 libigl==2.6.3
           mkdir -p "$MAGLIASO_ROOT/logs" "$MAGLIASO_ROOT/dist" "$MAGLIASO_BEAMNG_USER" "$RUNNER_TEMP/zip"
 
@@ -126,7 +129,7 @@ jobs:
           touch "$RUNNER_TEMP/marker"; sleep 2
 
       - name: The buildings
-        timeout-minutes: 75
+        timeout-minutes: 180
         working-directory: beamng/pipeline
         env:
           STEPS: ${{ matrix.level.steps }}
@@ -139,7 +142,7 @@ jobs:
 
       # a fault stops it here: nothing is uploaded
       - name: Check
-        timeout-minutes: 20
+        timeout-minutes: 45
         working-directory: beamng/pipeline
         run: python level_check.py "$MAGLIASO_BEAMNG_USER" "$MAGLIASO_ROOT/level_check.json"
 

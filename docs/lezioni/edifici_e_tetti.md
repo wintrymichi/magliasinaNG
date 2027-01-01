@@ -377,6 +377,39 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
   parts now travel and wait packed (`Quads.packed`) and each tile is unpacked, drawn and written by a worker. A killed step leaves a level half
   changed: start again from a fresh copy (a second run on it gave 5,544 "blind" homes and no shutter at all).
 - The search for windows on garage doors compared every window with every garage door: 186 s in Lugano, now a tree.
+- What the house parts cost (2026-12-31): 17.7 million triangles in Lugano, but only 0.4 of 26.6 million in range round the centre in the
+  Godot game, and fewer draws than before: the cost is memory and the arrival of tiles. A Godot tile lets go of its fine levels away from
+  the car (`world/levels.gd`); BeamNG keeps a whole shape as far as its LAST level reaches (`view_dist.py`, `objects.VIEW_K`), so one far
+  level of flat panes kept every pot and lamp 5 tiles out. Hence two shapes a tile (`tile_work`): the parts end at 130 m (2 tiles), the
+  panes and flat shutters at 600 m. Both lie at the same places at every distance, so a part that is let go early leaves no hole.
+  A shape of a few panes has a small radius, and with whole pixel sizes the distances go wrong (a lone window was gone at 68 m instead of
+  600; found by the exporter thread in ti_0_m2): its bounds are widened to `LEAST` (`cdae.encode_details(least_radius=)`).
+- Thin dark outlines on the walls beside some windows were the narrow sides of case_auto's open shutters: the step took away the fronts
+  (found by their cell of the atlas) but the rims lie on another cell. `house_face.rims` takes what lies inside the old leaf's box. A ray
+  through the pixel of the picture against the level's triangles names such a leftover in seconds.
+- A counter has its own list of names: `house_faults` counted 8,312 open slits in Lugano where 793 are, because it compared the names of
+  the walls one by one and did not know bld_panel_* and bld_brick_* (close_walls goes by the start of the name). A new material name: grep
+  for every list of wall names, the counters too.
+- `blind_fronts` counts the area of the openings. A painted window counts with its shutters and frame, a real one with its pane only, so
+  the number grew (226 to 303 in Lugano) with the same windows on the walls: about half of the 303 have some. Of the large ones looked at, most
+  are greenhouses and garden terraces; one big house under trees (level 5568, 794) is really blank, its walls stand under the eaves of
+  other roofs where the rule puts no window.
+- **Shop windows (2027-01-01).** michi on the drawn ones: "che merda quelle texture". Flat drawings on a pane stay flat however fine they are. Now 35 rooms are
+  built and rendered in Blender (`beamng/blender/shop_scenes.py`, CC0 models), and the Godot packs show them with depth behind the glass
+  (`godot/export/shopwins.py` after `marks.py`, `shaders/shopwin.gdshaderinc`). The zones stay as they are: the step finds the drawn cells in the
+  exported package by `shop_cells.json` (place and colours of each cell). BeamNG still has the drawings.
+  - A changed atlas of a place by hand moves the cells: then the step says "other pictures than in shop_cells.json" and leaves them. Add the new cells there.
+    That is why the frieze of `lugano_indipendenza` is no longer placed but still drawn in its atlas.
+  - The uv of the new zones carry whole numbers over the place in the atlas: without taking them off, not one window and no sign was found.
+  - Planes sorted by a rounded distance put the two halves of a window in two planes (1 in 30 windows was left out without a word): group by gaps.
+    Zones are cut by triangles, so half a window can also stand in the next mesh. Count what is left over, do not trust the number of what was found.
+  - The same picture three times under one sign (three red cars) looks worse than three drawings: kinds that fill several windows need several scenes.
+  - Painted hills on screens and posters were the last thing that looked drawn: they are crops of our own game pictures now (`shop_views/`).
+  - After new scenes the textures must be imported again (`godot --headless --import`), or the new layers are black.
+- Do not compare the draws of two packs before checking that they hold the same tiles: an old trial pack (276 tiles against 393) looked a
+  third cheaper.
+- The underside of a window sill is NOT a hidden face: from the street one looks at it from below. It was dropped as hidden and every sill
+  got thinner; found by the difference of two pictures of the same view.
 - With MAGLIASO_ZONE set in the shell two tests that expect the Malcantone fail (test_finish_guard, test_mendrisio_fixes): run pytest without it.
 - One index into a flat box (`box[0]` for `box[:2]`) painted plaster on every dormer window: look at each kind of part from close by
   (a camera per kind, set from the placed parts) before looking at a street.

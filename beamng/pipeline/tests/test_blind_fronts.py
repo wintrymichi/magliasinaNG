@@ -60,7 +60,7 @@ def test_flats_get_windows_on_every_floor_and_a_door_to_the_road():
     assert len({tuple(np.round(n, 1)) for _, n, _, k in new if k.startswith("window")}) == 4
     door = [n for _, n, _, k in new if k == "door_glass"]
     assert len(door) == 1 and door[0] @ [0, -1, 0] > 0.99
-    assert {v for *_, v in q.b} == {0, 1, 2}                             # seen from near, from the street, from afar
+    assert {v for *_, v in q.b} == {0, 1, 2, 4}                             # seen from near, from the street, from afar
 
 
 def test_openings_lie_on_the_walls_and_do_not_overlap():

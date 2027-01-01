@@ -4126,3 +4126,9 @@ What went wrong on the way:
   then its old workflows still write everywhere.
 - Repair (michi's yes, 31.12 23:33Z): `zone_copy.yml` copies the five zips of `ticino-zones-swap` into v39. They hold every step up to clean_ground already, so they have no line in
   all_lines.txt, and a later, better `house_looks` cannot run on them: for that these five need a whole build from `ticino`.
+
+## A zone that has the old house_looks takes the new line (2026-12-31)
+
+- ti_0_4 of ticino-zones-v39 (a copy of the swap of 31.12, with house_looks version 1, low_tubes and clean_ground) went through its new line without a
+  fault: house_looks takes version 1 off by itself. The five repaired zones and the three whole builds of 31.12 therefore need no full build, they have a
+  short line in `beamng/swap/all_lines.txt`.
