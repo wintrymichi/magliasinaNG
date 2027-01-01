@@ -8,7 +8,7 @@ on:
     branches: [claude/project-thread-hts1yj]
     paths: [beamng/swap/trial.txt]
 concurrency:
-  group: trial-line
+  group: trial-line-${{ github.sha }}      # a second list does not wait for the first
   cancel-in-progress: false
 permissions:
   contents: write
@@ -97,5 +97,6 @@ jobs:
           cd "$MAGLIASO_ROOT/dist"; ls -l
           for f in *.zip; do [ "$(stat -c %s "$f")" -lt 2147483648 ] || { echo "::error::$f is over 2 GiB"; exit 1; }; done
           cp "$MAGLIASO_ROOT/level_check.json" "check_$N.json"; cp "$MAGLIASO_ROOT/swap_faults.json" "faults_$N.json"
+          (cd "$MAGLIASO_ROOT" && zip -q -j "dist/reports_$N.zip" swap*.json level_check.json logs/swap.log)
           up() { for t in 30 120 300; do timeout 900 gh release upload "$OUT_TAG" "$1" --clobber && return 0; sleep $t; done; return 1; }
-          for f in "$N"*.zip *.json; do up "$f"; done
+          for f in "$N"*.zip reports_*.zip *.json; do up "$f"; done
