@@ -51,6 +51,7 @@ SHORT = 1.2                       # m: a shorter run of another kind between two
 STRAIGHT = 0.004, 0.005           # m sideways, m in height: a vertex this near the line of its neighbours goes ...
 LONGEST = 8.0                     # ... up to edges this long
 BEND = 0.75                       # cosine between two edges: a sharper corner has two normals
+HUMP = 0.7                        # m of earth over the new top of a low wall that goes
 NEAR = 90.0                       # m: beyond it no rounded edge
 
 
@@ -649,6 +650,23 @@ def low_walls(zi, L, walks):
     return out, pieces, strips, rep
 
 
+def ground_under(ter, low):
+    """The heights of the terrain without the earth that stands over the new tops of the low walls, and figures: the old tops went up and down with the
+    ground, an even one has the humps of the ground on it (the car park of Ponte Tresa). More than HUMP m is a slope, no hump: it stays."""
+    from road_humps import cap_terrain
+    T = [P[F] for wall in low for _, P, N, _, F in wall for F in [F[N[F][:, :, 2].min(1) > 0.7]] if len(F)]
+    q = ter.q.copy()
+    if not T:
+        return q, {"terrain_lowered": 0, "terrain_max": 0.0}
+    T = np.concatenate(T).astype(np.float64)
+    p = np.stack([T[:, 0], T[:, 1], T[:, 2], T.mean(1), (T[:, 0] + T[:, 1]) / 2, (T[:, 1] + T[:, 2]) / 2, (T[:, 2] + T[:, 0]) / 2], 1)
+    over = (ter.at(p[:, :, 0].ravel(), p[:, :, 1].ravel()) - p[:, :, 2].ravel()).reshape(-1, 7).max(1)
+    T = T[over < HUMP]
+    rep = cap_terrain(ter, q, T + [0, 0, 1.0], T)
+    low_ = np.maximum(ter.q.astype(np.int64) - int(HUMP / ter.maxh * 65535), 0)
+    return np.maximum(q, low_).astype(q.dtype), {**rep, "terrain_max": min(rep["terrain_max"], HUMP)}      # no pit beside a stone
+
+
 def faults(root):
     """For fault_count: low walls still built of rough stone, and the faces of kerbs without their granite."""
     zi = bng.LevelFiles(root)
@@ -748,6 +766,10 @@ def stone_kerbs_step(root, report=None):
     defs.update({m["name"]: m for m in materials()})
     out[mf] = json.dumps(defs, indent=1).encode("utf-8")
     out.update(out_walls)
+    ter = Terrain(zi, lv)
+    q, low_rep["ground"] = ground_under(ter, low)
+    if low_rep["ground"]["terrain_lowered"]:
+        out[ter.name] = ter.file(q)
     write_files(zi, out)
     E, st = M["E"], M["stone"]
     ln = np.linalg.norm(M["P"][E[:, 1], :2] - M["P"][E[:, 0], :2], axis=1)

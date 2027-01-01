@@ -422,3 +422,5 @@ michi: "u see how wrong this looks?", then "migliora dappertutto proceduralmente
   hanging down the hill. A top wider than 0.75 m with more than a quarter of it steeper than 35 % stays a wall now (2,400 to 40 m2). Lugano and Biasca
   have hardly any, so a round has to be tried on a mountain zone too.
 - Found by running `ground_check.py` at the very end of the line: the one in the swap measures right after `clean_ground`, before `stone_kerbs`.
+- The same step gives a low raised square an even top. The old one went up and down with the ground, so the humps of the earth stood on the new one:
+  290 m2 in ti_0_m1, most of it on the car park at 3633, -672. `stone_kerbs.ground_under` takes that earth away, at most 0.7 m, now 1 m2 is left.
