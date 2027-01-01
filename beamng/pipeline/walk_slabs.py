@@ -43,6 +43,7 @@ FLOORS = 0.85                     # floor area for ground area, mean over a pave
 YARD_W = {True: 7.0, False: 2.2}  # m, twice its area for its outline: a yard narrower than this goes with the pavement (in the centre, elsewhere)
 TOP_W, TOP_UP = 1.6, 0.45         # m: a wall top at least as wide and at most as high over the pavement is paving
 LEG, OFF = 4.0, 0.15              # m: the shortest straight run of kerb that leads the rows; how far the kerb may leave its line
+STRIP = 400.0                     # m2: a yard of fewer houses up to this size still goes with the slabs beside it, not the paths of a whole park
 OWN = 8.0                         # m2 a leg leads at least
 TOUCH = 0.06                      # m between a yard and its pavement
 KERB_AT = 0.75                    # m from the middle of a face of the earth band to the kerb stone
@@ -405,7 +406,7 @@ def walk_slabs_step(root, report=None):
         Ey, fy = rim(Fy, len(Py))
         r, hit = beyond(Py, Ey, np.concatenate([T, Y[take]]), 0.2 if kd == 0 else TOP_UP)
         # the pavement beside it decides, too: a strip at the edge of a park has few houses round it, but the slabs reach it
-        town |= np.bincount(c[fy][r[hit >= 0]], np.r_[slabby, np.ones(int(take.sum()), bool)][hit[hit >= 0]], n) > 0
+        town |= (A < STRIP) & (np.bincount(c[fy][r[hit >= 0]], np.r_[slabby, np.ones(int(take.sum()), bool)][hit[hit >= 0]], n) > 0)
         ok = np.where(town, w < YARD_W[True], w < YARD_W[False]) if kd == 0 else town & (w > TOP_W) & (A > OWN)
         at = np.bincount(c[fy][r], hit >= 0, n) > 0
         take[k] = (ok & at)[c]
@@ -445,7 +446,8 @@ def walk_slabs_step(root, report=None):
     n, join = connected_components(coo_matrix((np.ones(int(k.sum()), bool), (c[fe][r[k]], c[hit[k]])), shape=(n, n)), directed=False)
     c = join[c]
     ar = area2(P, f) / 2
-    town = np.bincount(c, F.at(T.mean(1)) * ar, n) / np.maximum(np.bincount(c, ar, n), 1e-9) >= FLOORS
+    own = ar * (np.arange(len(T)) < len(walks)) + 1e-9 * ar       # the pavement decides, not what was added to it
+    town = np.bincount(c, F.at(T.mean(1)) * own, n) / np.maximum(np.bincount(c, own, n), 1e-30) >= FLOORS
     # the kerb: edges of the pavement with a stone behind them
     mid = (P[E[:, 0]] + P[E[:, 1]]) / 2
     ln = np.linalg.norm((P[E[:, 1]] - P[E[:, 0]])[:, :2], axis=1)
