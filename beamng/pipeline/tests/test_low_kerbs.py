@@ -77,3 +77,13 @@ def test_a_gap_between_two_heights_is_no_ramp():
     slope = lambda t: max((np.hypot(*np.cross(q[1] - q[0], q[2] - q[0])[:2]) / abs(np.cross(q[1] - q[0], q[2] - q[0])[2]) for q in t), default=0)
     assert lk.flat_area(lk.fill(level, wall, none)).sum() > 4.5
     assert slope(lk.fill(step, wall, none)) <= lk.STEEP
+
+
+def test_a_bank_of_stone_beside_the_road_stays_a_wall():
+    """ti_2_4: the stone slopes under the mountain roads became pavements hanging down the slope."""
+    bank = slab(0, 0, 10, 4, 0.0, 1)
+    bank[..., 2] = 0.1 - 0.8 * bank[..., 1]
+    road = np.concatenate([slab(-50, -50, 50, 0, 0.0)])
+    assert lk.find(bank, road)[1] == 0
+    bank[..., 2] = 0.1 + 0.05 * bank[..., 1]                      # a raised square at the same place
+    assert lk.find(bank, road)[1] == 1

@@ -12,6 +12,7 @@ import cdae  # noqa: E402
 PIX_K = 1000.0      # px of 1 m at 1 m, the camera the detail sizes were made for (optimize_level.PIX_K)
 FARTHER = 2.0       # the game keeps every level longer than planned (view_dist.py); a guess between the plan and what was measured
 NO_END_M = 6000.0   # a last level planned to be drawn this far has no end of its own: the tile's radius decides
+KERB, KERB_M = "mp_kerb_stone", 300.0       # the kerb stones and faces of the pavements (stone_kerbs.py): less than a pixel high and wide from there on
 RECENTRE_M = 1000.0  # vertices farther than this from their origin are moved to it
 
 
@@ -80,6 +81,11 @@ def convert(d, material, view_m=None, last_m=None):
             else:
                 end = 0.0 if last_m == 0 or end > NO_END_M else max(end, (view_m or 0) * FARTHER)
         out.append({"end_m": end, "surfaces": done})
+    kerbs = {material(n)[0] for n in names if n.split("__")[0] == KERB} - {None}
+    if kerbs and out and not 0 < out[-1]["end_m"] <= KERB_M:    # one level more: the pavements alone
+        plain = [s for s in out[-1]["surfaces"] if s["material"] not in kerbs]
+        out.append({"end_m": out[-1]["end_m"], "surfaces": plain})
+        out[-2]["end_m"] = max(KERB_M, out[-3]["end_m"] if len(out) > 2 else 0)
     while out and not out[-1]["surfaces"]:          # drawn up to where the last level with something in it ends
         out.pop()
     return out, axes.vec(off)

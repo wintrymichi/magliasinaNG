@@ -6,6 +6,10 @@
 #include "res://shaders/surface.gdshaderinc"
 #include "res://shaders/detail.gdshaderinc"
 #include "res://shaders/house.gdshaderinc"
+#if defined(MANY) && !defined(BLEND) && !defined(SCISSOR)
+#define SHOPS                          // only the packs of many materials have them
+#include "res://shaders/shopwin.gdshaderinc"
+#endif
 
 #if defined(MANY) && !defined(TABLE_IN_VERTEX)
 #define LATE                           // the pixels read the table, and only the row goes from the corners to them (--many=early: as before, to measure)
@@ -165,7 +169,7 @@ void fragment() {
 #else
 	vec2 uv = UV;
 #endif
-	bool house = surface >= WALL && surface != CELLS;
+	bool house = surface >= WALL && surface != CELLS && surface != SHOP;
 #ifndef BLEND
 #ifdef SCISSOR
 	bool opening = surface == OPENING;
@@ -282,6 +286,19 @@ void fragment() {
 		ROUGHNESS = clamp(rough, 0.05, 1.0);
 		SPECULAR = 0.3;
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	}
+#endif
+#ifdef SHOPS
+	if (surface == SHOP) {
+		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), look = normalize((INV_VIEW_MATRIX * vec4(VERTEX, 0.0)).xyz);
+		vec3 albedo, shine;
+		float rough, spec;
+		shop_add(uv, COLOR * 255.0, vec3(dot(look, normalize(vec3(n.z, 0.0, -n.x))), look.y, dot(look, n)), reflect(look, n), n, place, lamps, albedo, shine, rough, spec);
+		ALBEDO = albedo;
+		EMISSION = shine;
+		ROUGHNESS = rough;
+		SPECULAR = spec;
+		METALLIC = 0.0;
 	}
 #endif
 	if (surface >= 0 && surface < WALL && surface_on > 0.0) {

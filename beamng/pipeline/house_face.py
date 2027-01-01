@@ -110,9 +110,9 @@ def leaf(q, atlas, uv, hinge, ax, n, W, h, turn, tone):
     ends.append((top if left else top[[1, 0, 3, 2]], uv[[0, 1, 1, 0]]))
     c = np.array(tuple(tone) + (255,), np.uint8)
     put = lambda qs, us, level, f=1.0: q.block(atlas, np.array(qs), np.array(us), np.tile(np.clip(np.r_[c[:3] * f, 255], 0, 255).astype(np.uint8), (len(qs), 4, 1)), level)
-    put([front, back], [fu, bu], 1)
+    put([back if turn < 90 else front], [bu if turn < 90 else fu], 1)
     put([e[0] for e in ends], [e[1] for e in ends], 0, 0.8)
-    put([front if turn < 90 else back], [uv], 2)
+    put([front if turn < 90 else back], [fu if turn < 90 else bu], 3)
 
 
 def turn_of(key, was_open):
@@ -162,6 +162,31 @@ def gone(planned, op, V, UV, T, box):
         js = np.array(sorted(planned))
         d, _ = cKDTree(op.P[js]).query(V[T[i]].mean(1), distance_upper_bound=1.4)
         out[i[~np.isfinite(d)]] = False
+    return out | rims(planned, op, V, T)
+
+
+def rims(planned, op, V, T):
+    """The narrow sides of the leaves that stood open: they are not on the cell of the leaves, and where the new leaf hangs at another angle
+    or the front alone is gone they stay as a dark outline on the wall (Caslano, 2026-12-31)."""
+    out = np.zeros(len(T), bool)
+    js = np.array([j for j in sorted(planned) if planned[j][2]], int)
+    if not len(js):
+        return out
+    c = V[T].mean(1)
+    r = 0.5 * float(np.hypot(op.S[js, 0], op.S[js, 1]).max()) + 0.1
+    near, _ = cKDTree(op.P[js]).query(c, distance_upper_bound=r)
+    i = np.flatnonzero(np.isfinite(near))
+    if not len(i):
+        return out
+    _, k = cKDTree(op.P[js]).query(c[i], k=min(4, len(js)))
+    for m in np.reshape(k, (len(i), -1)).T:
+        j = js[m]
+        d = V[T[i]] - op.P[j][:, None]
+        e = np.stack([-op.N[j][:, 1], op.N[j][:, 0]], 1)
+        across = np.abs(d[..., 0] * e[:, None, 0] + d[..., 1] * e[:, None, 1])
+        depth = (d * op.N[j][:, None]).sum(2)
+        out[i] |= ((across < op.S[j, 0][:, None] / 2 + 0.006) & (np.abs(d[..., 2]) < op.S[j, 1][:, None] / 2 + 0.006)
+                   & (depth > -0.045) & (depth < 0.01)).all(1)
     return out
 
 
@@ -186,7 +211,7 @@ class Pieces:
         us = np.linspace(u0, u1, k + 1)
         F = [(p(a, z0, d), p(b, z0, d), p(b, z1, d), p(a, z1, d)) for a, b in zip(us[:-1], us[1:])]
         FU = [((0, 0), (b - a, 0), (b - a, z1 - z0), (0, z1 - z0)) for a, b in zip(us[:-1], us[1:])]
-        for lv in (level, 2) if far else (level,):
+        for lv in (level,) if not far else (3,) if level == 1 else (level, 2):
             self.quads(cell, F, FU, tone, lv)
         if sides:
             S = [(p(a, z1, d), p(b, z1, d), p(b, z1, 0), p(a, z1, 0)) for a, b in zip(us[:-1], us[1:])]

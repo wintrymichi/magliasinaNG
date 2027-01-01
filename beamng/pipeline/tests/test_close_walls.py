@@ -44,3 +44,17 @@ def test_shop_windows_are_not_all_alike():
     import lugano_vetrine as v
     kinds = {v.shop_of(4.0, i) for i in range(12)}
     assert len(kinds) >= 5
+
+
+def test_the_count_knows_walls_of_slabs_and_bricks(tmp_path):
+    import cdae
+    import house_faults
+    def count(side):
+        """A front that ends at a wall of the material side, and a third wall 20 cm behind: one side not known changes the count."""
+        t = np.concatenate([wall((0, 0), (10, 0)), wall((10, 0), (10, 8)), wall((10.2, 0), (10.2, 8))])
+        d = dict(positions=t.reshape(-1, 3), tris=np.arange(18).reshape(-1, 3), tri_materials=np.array([0, 0, 1, 1, 0, 0]))
+        p = tmp_path / f"{side}.cdae"
+        p.write_bytes(cdae.encode_details([(50, d)], ["bld_plaster", side]))
+        return len(house_faults.shape_work((str(p), np.zeros(3), False))[0])
+    known = count("bld_plaster")
+    assert [count(m) for m in ("bld_panel_gneiss", "bld_brick_red", "bld_plaster_old")] == [known] * 3

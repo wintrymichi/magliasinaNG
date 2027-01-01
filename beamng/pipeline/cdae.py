@@ -746,7 +746,7 @@ def split_oversize(d):
     return d
 
 
-def encode_details(details, materials, object_name="mesh", smallest=None):
+def encode_details(details, materials, object_name="mesh", smallest=None, least_radius=0.0):
     """Shape bytes for one object drawn at several detail levels, each at its OWN pixel size (the Collada convention:
     the trailing number of a mesh node, bng.write_dae's '<name>_a<size>'; the game draws the finest detail whose size
     is at most the shape's size on screen, nothing under the smallest). details: [(size_px, dict of positions, tris,
@@ -754,7 +754,8 @@ def encode_details(details, materials, object_name="mesh", smallest=None):
     tri_materials index. The meshes are laid out as encode() lays out one (and as the engine writes them).
     A level with more than MAX_MESH_VERTS vertices is cut into several objects (<name>, <name>_1, ...), each with one
     mesh per level (a null mesh where that level has fewer parts): drawn as ONE mesh, a road tile of 73,124
-    vertices showed raised slabs with vertically stretched textures in the game (opt B test, 2026-12-17)."""
+    vertices showed raised slabs with vertically stretched textures in the game (opt B test, 2026-12-17).
+    least_radius: m, bounds widened to it: the pixel sizes are whole numbers, too coarse for the distances of a small shape."""
     details = sorted(details, key=lambda d: -float(d[0]))
     nmat = len(materials)
     levels, lo, hi = [], None, None
@@ -782,6 +783,9 @@ def encode_details(details, materials, object_name="mesh", smallest=None):
         levels.append((float(size), parts))
     nlev = len(levels)
     nobj = max(len(p) for _, p in levels)
+    if 0.5 * float(np.linalg.norm(hi - lo)) < least_radius:
+        mid, out = (lo + hi) / 2, least_radius / 3 ** 0.5
+        lo, hi = np.minimum(lo, mid - out).astype(np.float32), np.maximum(hi, mid + out).astype(np.float32)
     center = ((lo + hi) * np.float32(0.5)).astype(np.float32)
     half = ((hi - lo) * np.float32(0.5)).astype(np.float32)
     radius = float(np.sqrt(np.float32((half * half).sum(dtype=np.float32))))

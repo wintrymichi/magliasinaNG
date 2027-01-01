@@ -142,13 +142,18 @@ func _process(dt: float) -> void:
 				how = Vector4(4.6, 0.16, 1.1, 1.0)
 			else:
 				how.w /= HANGS                     # dust and spray fall as before
+		# a burnout on the spot: all puffs are at one place before the camera, so fewer, smaller and shorter ones
+		var rolling := smoothstep(2.0, 10.0, speed)
+		if kind == "smoke":
+			how.x *= lerpf(0.68, 1.0, rolling)
+			how.w *= lerpf(0.60, 1.0, rolling)
 		m.set_shader_parameter("kind", how)
 		colour.a *= 0.45 + 0.55 * a
 		if kind == "smoke":
 			colour.a *= lerpf(STANDING if _hangs() == 1.0 else 0.55, 1.0, smoothstep(2.0, 14.0, speed))
 		m.set_shader_parameter("colour", colour)
 		_last[i] = at
-		e.amount_ratio = (0.15 + 0.85 * a) * (1.0 if _hangs() == 1.0 else lerpf(0.5, 1.0, smoothstep(2.0, 10.0, speed)))
+		e.amount_ratio = (0.15 + 0.85 * a) * (lerpf(0.45, 1.0, rolling) if kind == "smoke" else 1.0)
 		e.visibility_aabb = AABB(at - Vector3(120, 20, 120), Vector3(240, 60, 240))
 		e.emitting = true
 
