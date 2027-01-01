@@ -10,7 +10,7 @@ Anno nuovo, cantone rifatto: questa volta abbiamo messo mano a tutte le 87 zone.
 - **Lugano:** Via Zurigo fatta a mano con 82 case, e sistemati ponti, buche e dossi di merda che ci avevate segnalato.
 - **Insegne e cartelloni** con nomi inventati. Alcuni fanno più ridere degli originali.
 
-Si aggiorna dal launcher, scheda «Ticino»: @@SIZE@@. Le immagini sono render, non foto del gioco.
+Si aggiorna dal launcher, scheda «Ticino»: chi ha già la versione 5 scarica circa 2,6 GB. Le immagini sono render, non foto del gioco.
 
 ![Una piazza di Bellinzona](https://raw.githubusercontent.com/wintrymichi/magliasinaNG/ticino/docs/discord/img/ticino-8-bellinzona-piazza.jpg)
 ![Un'altra piazza di Bellinzona](https://raw.githubusercontent.com/wintrymichi/magliasinaNG/ticino/docs/discord/img/ticino-8-bellinzona-piazzale.jpg)
