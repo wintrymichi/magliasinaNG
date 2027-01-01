@@ -49,6 +49,14 @@ common/max_physics_steps_per_frame=12
 
 [shader_globals]
 
+sun_to={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 0)
+}
+car_mirror={
+"type": "float",
+"value": 0.0
+}
 headlight={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

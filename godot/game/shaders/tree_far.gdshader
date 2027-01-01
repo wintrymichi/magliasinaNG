@@ -7,7 +7,7 @@ render_mode cull_disabled, alpha_to_coverage, skip_vertex_transform;
 
 uniform sampler2DArray albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2DArray normal_tex : filter_linear_mipmap, repeat_disable;
-uniform float through = 0.75;
+uniform float through = 1.15;
 uniform float last = 1536.0;           // m: the woods' tiles are drawn so far
 
 varying flat float layer;
@@ -84,4 +84,5 @@ void fragment() {
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.08;
 	BACKLIGHT = c * vec3(0.95, 1.0, 0.45) * through * n.a;
+	EMISSION = leaf_glow(c, -normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), n.a);
 }

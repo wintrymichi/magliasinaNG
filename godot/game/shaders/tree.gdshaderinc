@@ -9,10 +9,39 @@ global uniform float detail;
 global uniform float wave_clock;
 global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disable;
 
+global uniform vec4 sun_to;            // towards the sun, and how strong it is
+global uniform vec4 day_light : source_color;
+
+// Against the sun leaves glow: the light comes through them from leaf to leaf, which no shadow map knows. Most at the crown's edge.
+vec3 leaf_glow(vec3 col, vec3 look_at, float outer) {
+	float m = max(dot(look_at, sun_to.xyz), 0.0);
+	return col * vec3(1.25, 1.05, 0.30) * day_light.rgb * (sun_to.w * outer * outer * (0.05 * m * m + 0.30 * pow(m, 10.0)));
+}
+
+float shade_hash(vec2 p) {
+	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+float shade_noise(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(shade_hash(i), shade_hash(i + vec2(1.0, 0.0)), f.x), mix(shade_hash(i + vec2(0.0, 1.0)), shade_hash(i + 1.0), f.x), f.y);
+}
+
+// The sun finds ways through a real crown; ours is closed, and its shadow was one dark patch. So some boughs throw none: those in
+// the same ray of the sun together, and trees side by side leave out the same rays, or the one behind would fill the gap again.
+float sun_gap(vec3 root, vec3 at) {
+	vec3 across = normalize(cross(sun_to.xyz, vec3(0.0, 1.0, 0.0)) + vec3(1e-4, 0.0, 0.0));
+	vec3 up = cross(across, sun_to.xyz);
+	vec3 p = at + vec3(root.x - floor(root.x / 32.0) * 32.0, 0.0, root.z - floor(root.z / 32.0) * 32.0);
+	vec2 q = vec2(dot(p, across), dot(p, up));
+	return step(0.47, shade_noise(q / 1.5) * 0.6 + shade_noise(q / 0.6 + 7.0) * 0.4);
+}
+
 const float TREE_FULL = 28.0;
 const float FADE_FROM = 112.0;
 const float FADE_TO = 140.0;
-const float LEAF_LIFT = 1.05;          // the photographs of single leaves are darker than a crown in the light
+const float LEAF_LIFT = 0.96;          // the photographs of single leaves are darker than a crown in the light
 
 varying float fade;
 varying float seed;

@@ -216,6 +216,8 @@ void sky() {
 		vec3 col = QUARTER_RES_COLOR.rgb;
 		if (!AT_CUBEMAP_PASS && EYEDIR.y > -0.03) {
 			float mu = dot(EYEDIR, sun_dir);
+			// The film curve takes the colour out of bright blue. Only what one sees: the light of the sky stays as it is.
+			col *= mix(vec3(1.0), vec3(0.86, 1.06, 1.45), clear * (1.0 - smoothstep(0.55, 0.97, mu)) * smoothstep(-0.02, 0.25, EYEDIR.y + 0.10));
 			// 0.53 degrees wide, darker at the edge
 			float disc = smoothstep(0.9999890, 0.9999915, mu);
 			col += disc * to_sun(sky_clouds.y, sun_dir.y) * sun_power * 60.0;

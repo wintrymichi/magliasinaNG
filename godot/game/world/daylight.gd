@@ -6,7 +6,7 @@ signal lamps_changed(on: bool)           ## street lamps and headlights
 
 const COVERAGE := [0.0, 0.40, 0.56, 0.86]                 ## of the sky, by Graphics' weather
 const ICE := [0.25, 0.55, 0.45, 0.0]                       ## clouds of ice high above the others, by the same
-const HOURS := [6.1, 9.0, 13.4, 16.5, 20.7, 21.6, 23.5]   ## by Graphics' time, summer time
+const HOURS := [7.45, 9.1, 13.4, 17.2, 19.0, 19.95, 23.5]   ## by Graphics' time, summer time
 const SPEEDS := [0.0, 12.0, 60.0]
 const LAT := 46.0
 const LON := 8.9
@@ -15,10 +15,10 @@ const PATTERN := 24000.0                 ## the clouds' pattern repeats: the sam
 const SUN_POWER := 11.0                  ## irradiance above the air: the sun at noon is then about 2.6 as a light
 const EYE_OPEN := 1.45                    ## the most and the least that auto exposure makes of the light
 const EYE_CLOSED := 0.8
-const FILL := 0.24                       ## of the sun's light on level ground that lit things give back to the shadows
+const FILL := 0.16                       ## of the sun's light on level ground that lit things give back to the shadows
 const NIGHT_LIFT := Vector3(0.050, 0.046, 0.050)      ## what the towns' sky gives the dark beyond the lamps: shapes, no more
 const DUSK_LIFT := 3.6                    ## how much light the shade gets with a low sun and in the blue hour
-const DAY_EXPOSURE := 0.64               ## asphalt of 0.12 in the sun is a middle grey, 130 to 145 of 255
+const DAY_EXPOSURE := 0.72               ## asphalt of 0.12 in the sun is a middle grey, 130 to 145 of 255
 const WIND := Vector2(6.5, 2.5)
 
 static var soft_noise: ImageTexture3D    ## also in the smoke (tyre_smoke.gd)
@@ -30,7 +30,7 @@ var hour := 16.5:                        ## local summer time, 0-24
 	set(v):
 		hour = fposmod(v, 24.0)
 		_dirty = true
-var day := 160:                          ## of the year
+var day := 258:                          ## of the year: the middle of September. In June the sun stood 46 to 67 degrees high from morning to afternoon: short shadows, flat light
 	set(v):
 		day = v
 		_dirty = true
@@ -240,7 +240,7 @@ func _apply_hour() -> void:
 	_shown_hour = hour
 	var s := sun_at(hour, day)
 	var cover: float = COVERAGE[Graphics.get_option("weather")]
-	var haze := 1.0 + 0.9 * cover + 1.2 * smoothstep(9.0, 6.0, hour) * smoothstep(4.0, 6.0, hour)
+	var haze := 1.0 + 0.9 * cover + 1.2 * smoothstep(8.9, 7.0, hour) * smoothstep(5.0, 6.5, hour)
 	night = smoothstep(-0.03, -0.17, s.y)
 	# a moon opposite the sun is always there when it is needed
 	var moon := Vector3(-s.x, maxf(-s.y, 0.0) * 0.8 + 0.25, -s.z).normalized()
@@ -250,6 +250,9 @@ func _apply_hour() -> void:
 	if light.length() < 0.01:
 		dir = moon
 		light = Vector3(0.55, 0.72, 1.0) * MOON * night
+	# dust and damp over the valleys take more of the blue from a low sun than clean air does
+	var warm := smoothstep(0.75, 0.15, s.y) * (1.0 - night)
+	light *= Vector3.ONE.lerp(Vector3(1.10, 0.97, 0.74), warm) if s.y > -0.03 else Vector3.ONE
 	var top := maxf(maxf(light.x, light.y), maxf(light.z, 1e-5))
 	var tone := Color(light.x / top, light.y / top, light.z / top)
 	sun.light_color = tone.linear_to_srgb()
@@ -266,6 +269,7 @@ func _apply_hour() -> void:
 	var level := tone.linear_to_srgb()
 	level.a = top * dim * maxf(dir.y, 0.0) + 0.35 * smoothstep(-0.1, 0.4, s.y) + 0.01
 	RenderingServer.global_shader_parameter_set("day_light", level)
+	RenderingServer.global_shader_parameter_set("sun_to", Vector4(dir.x, dir.y, dir.z, top * dim if night < 0.5 else 0.0))
 	sky_mat.set_shader_parameter("sun_dir", s)
 	sky_mat.set_shader_parameter("moon_dir", moon)
 	sky_mat.set_shader_parameter("sun_power", SUN_POWER)
@@ -289,12 +293,13 @@ func _apply_hour() -> void:
 	# with a low sun, and in the blue hour, a dark road has only the sky, and was nearly black: what the eye makes of the shade then
 	var low := smoothstep(0.55, 0.15, s.y) * smoothstep(-0.36, -0.14, s.y)
 	var lift := (Vector3(0.20, 0.19, 0.19) * smoothstep(-0.06, 0.20, s.y) + Vector3(0.060, 0.066, 0.085) * smoothstep(-0.36, -0.10, s.y)) * DUSK_LIFT
+	lift *= lerpf(1.0, 0.40, smoothstep(0.04, 0.22, s.y) * (1.0 - closed))      # not while the sun itself gives the contrast
 	var of_things := maxf(maxf(0.7 * fill, 0.3 * low), 0.5 * night)
 	env.ambient_light_sky_contribution = 1.0 - of_things
 	sky_mat.set_shader_parameter("clear", fill)
 	var light_of_things := (Vector3(given.r, given.g, given.b) * 0.7 * fill + lift * 0.3 * low * (1.0 - night) + NIGHT_LIFT * night) / maxf(of_things, 0.001)
 	env.ambient_light_color = Color(light_of_things.x, light_of_things.y, light_of_things.z).linear_to_srgb()
-	env.tonemap_agx_contrast = lerpf(lerpf(1.25, 1.18, fill), 1.10, low)
+	env.tonemap_agx_contrast = lerpf(lerpf(1.25, 1.28, fill), 1.10, low * smoothstep(0.22, 0.02, s.y))
 	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE, 0.80, closed), 1.9, smoothstep(0.25, -0.05, s.y)), 1.9, night)
 	env.fog_density = 0.000045 * haze
 	if _attributes:
@@ -328,19 +333,19 @@ func _apply_hour() -> void:
 func _apply_mist(up: float, haze: float) -> void:
 	var i := Graphics.get_option("mist")
 	var dark := smoothstep(0.10, -0.10, up)
-	var early := smoothstep(9.5, 7.0, hour) * smoothstep(4.0, 6.0, hour)
+	var early := smoothstep(8.9, 7.2, hour) * smoothstep(5.0, 6.5, hour)
 	var thick := maxf(dark, early)
 	# the light level has the engine's fog only by day, for the sunbeams: at night the lamps' own glow and cones (lamp_halo) are enough,
 	# and the fog of the engine costs the same however thin it is
 	env.volumetric_fog_enabled = i > 1 or i == 1 and dark < 1.0
-	env.volumetric_fog_density = [0.0, lerpf(0.0005, 0.0030, thick) * (1.0 - dark), lerpf(0.0006, 0.0034, thick), lerpf(0.0040, 0.0110, thick)][i] * lerpf(haze, 1.0, dark)
+	env.volumetric_fog_density = [0.0, lerpf(0.0005, 0.0030, thick) * (1.0 - dark), lerpf(0.00018, 0.0034, thick), lerpf(0.0040, 0.0110, thick)][i] * lerpf(haze, 1.0, dark)
 	env.volumetric_fog_anisotropy = lerpf(0.72, 0.45, dark)
 	env.volumetric_fog_ambient_inject = lerpf(0.0, 0.6, early * (1.0 - dark)) if i < 3 else 0.8 * (1.0 - dark)
 	env.volumetric_fog_emission = Color(1.0, 0.66, 0.52)
 	env.volumetric_fog_emission_energy = 0.010 * dark
 	env.volumetric_fog_sky_affect = lerpf([0.0, 0.0, 0.0, 0.4][i], [0.0, 0.0, 0.25, 0.7][i], thick)
 	sky_mat.set_shader_parameter("veil", dark * [0.0, 0.0, 0.3, 1.0][i])
-	_bank_mat.set_shader_parameter("amount", [0.0, 0.0, 0.022, 0.034][i] * lerpf(0.10, 1.0, thick))
+	_bank_mat.set_shader_parameter("amount", [0.0, 0.0, 0.022, 0.034][i] * lerpf(0.012, 1.0, thick))
 	RenderingServer.global_shader_parameter_set("night_haze", dark * [0.0, 0.7, 1.0, 1.0][i])
 	RenderingServer.global_shader_parameter_set("fog_near", 1.0 if i > 1 else 0.0)
 	# dew: a road is a little damp in thick fog. Only the look, as the option itself
@@ -370,6 +375,7 @@ func _apply_shadows(q: int) -> void:
 			DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = [150.0, 300.0, 500.0, 650.0][q]
 	sun.directional_shadow_blend_splits = q >= 2
+	sun.light_angular_distance = 0.5 if q >= 2 else 0.0       # as wide as the true sun: leaves throw soft spots, a kerb a sharp edge
 	sun.directional_shadow_split_1 = [0.12, 0.05, 0.035, 0.031][q]
 	sun.directional_shadow_split_2 = [0.3, 0.15, 0.12, 0.11][q]
 	sun.directional_shadow_split_3 = [0.5, 0.4, 0.35, 0.36][q]
@@ -380,9 +386,9 @@ func _apply_shadows(q: int) -> void:
 func _apply_screen_effects() -> void:
 	var ao := Graphics.get_option("ao")
 	env.ssao_enabled = ao != Graphics.AO_OFF
-	env.ssao_radius = 1.2
-	env.ssao_intensity = 2.0
-	env.ssao_light_affect = 0.0
+	env.ssao_radius = 1.5
+	env.ssao_intensity = 2.8
+	env.ssao_light_affect = 0.10
 	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_HIGH if ao == Graphics.AO_HIGH else
 			RenderingServer.ENV_SSAO_QUALITY_MEDIUM, ao != Graphics.AO_HIGH, 0.5, 2, 60.0, 250.0)
 	env.ssr_enabled = Graphics.get_option("reflections") >= Graphics.SCREEN and \

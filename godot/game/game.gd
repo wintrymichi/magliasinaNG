@@ -99,6 +99,7 @@ func _ready() -> void:
 			_on_lake())
 	add_child(TyreSmoke.new(car))
 	add_child(CarShade.new(car))
+	add_child(CarMirror.new(body, daylight))
 	jet = Jet.new(self)
 	add_child(jet)
 	menu.jump.connect(func(place: Dictionary) -> void:
