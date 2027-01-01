@@ -279,6 +279,27 @@ def test_split_round_an_island_is_no_junction():
     assert not g.is_junction(v)
 
 
+def test_junction_in_short_pieces():
+    """Cappella Agnuzzo: two islands split the main road 3 and 5 m from the junction, one node of OpenStreetMap stands on it.
+    Every arm used to be too short for a light, so the junction had none."""
+    one = dict(oneWay=True, drivability=1.0)
+    roads = [road("w", [(-120, 0), (-45, 0)], w=11, drivability=1.0), road("w0", [(-3, 0), (0, 0)], w=10, drivability=1.0),
+             road("w_in", [(-45, 0), (-43, -3), (-8, -4), (-3, 0)], **one), road("w_out", [(-3, 0), (-5, 5), (-38, 6), (-45, 0)], **one),
+             road("e", [(50, 0), (120, 0)], w=11, drivability=1.0), road("e0", [(0, 0), (5, 0)], w=10, drivability=1.0),
+             road("e_in", [(50, 0), (45, 4), (9, 5), (5, 0)], **one), road("e_out", [(5, 0), (8, -5), (45, -4), (50, 0)], **one),
+             road("side", [(0, 0), (1, 7), (6, 30), (8, 120)], w=6.5, gatedRoad=True)]
+    ways = [way(1, [1, 2, 3], [(-120, 0), (0, 0), (120, 0)], highway="secondary"),
+            way(2, [2, 4, 5], [(0, 0), (0, 7), (-3, 120)], highway="tertiary")]
+    rep = {}
+    _, js = tl.plan(roads, ways, [node(2, 0, 0, **SIG)], rep)
+    assert [len(j["approaches"]) for j in js] == [3] and rep["approach_too_short"] == 0
+    assert len(js[0]["phases"]) == 2
+    # the stop bar of the aerial photo says where the cars stop
+    _, js = tl.plan(roads, ways, [node(2, 0, 0, **SIG)], rep, [(np.array([20.0, 5.0]), np.array([0.0, 1.0]))])
+    assert rep["bars_of_the_photo"] == 1
+    assert min(abs(ap["pos"][0] - 20.8) for ap in js[0]["approaches"]) < 1.1
+
+
 @pytest.mark.skipif(not os.environ.get("TRAFFIC_LIGHTS_LEVEL"), reason="needs TRAFFIC_LIGHTS_LEVEL")
 def test_level():
     print(check(os.environ["TRAFFIC_LIGHTS_LEVEL"]))

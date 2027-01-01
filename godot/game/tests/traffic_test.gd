@@ -3,6 +3,7 @@ extends Node
 ##   godot --headless --fixed-fps 60 --path godot/game res://tests/traffic_test.tscn -- --packages=<f> [--at=<x,y in BeamNG metres>: the customs at Ponte Tresa] [--yaw=deg]
 ##       [--seconds=20] [--hit=1]
 ## With xvfb-run and --out=<folder> pictures: [--hour=17.5] [--up=metres above the road] [--side=metres to the right] [--size=960x540] [--near=metres of map] [--views=0: only the one of the hit]
+##       [--eye=x,y,z;... --to=x,y,z;...: pictures from there, BeamNG metres]
 
 var g: Game
 var fails := 0
@@ -60,6 +61,22 @@ func _pictures() -> void:
 	g.daylight.env.background_mode = Environment.BG_SKY
 	g.set_process(false)
 	g.hud.visible = false
+	if Game.option("eye") != "":
+		g.body.visible = false
+		g.car.visible = false
+		for n: Node3D in g.find_children("*", "CarShade", true, false):
+			n.visible = false                          # the dark under the car that is not drawn
+		var eyes := Game.option("eye").split(";")
+		for k in eyes.size():
+			var ends := [eyes[k], Game.option("to").split(";")[k]].map(func(t: String) -> Vector3:
+				var q := t.split_floats(",")
+				return WorldOrigin.to_scene(Vector2i.ZERO) + Vector3(q[0] + 7230.0, q[2], -(q[1] + 4731.0)))
+			g.camera.look_at_from_position(ends[0], ends[1])
+			for i in 4:
+				await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/%s_%d.png" % [Game.option("out"), Game.option("tag", "traffic"), k])
+		g.set_process(true)
+		return
 	# from beside the car that is nearest, along its lane: forwards, back
 	var at := g.car.global_transform
 	if g.traffic.near:

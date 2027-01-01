@@ -72,7 +72,9 @@ def main(path):
 
 def read(log, out):
     rows, on, size = [], False, 0
-    for line in open(log, encoding="utf-8"):
+    with open(log, encoding="utf-8") as f:
+        lines = f.readlines()
+    for line in lines:
         line = re.sub(r"^\ufeff?\S+Z ", "", line.rstrip("\n"))
         if line.startswith(BEGIN):
             on, size = True, int(line.split()[-1])
@@ -83,7 +85,8 @@ def read(log, out):
     b = "".join(rows)
     if not b or len(b) != size:
         raise SystemExit(f"{len(b)} of {size} characters")
-    open(out, "wb").write(base64.b64decode(b))
+    with open(out, "wb") as f:
+        f.write(base64.b64decode(b))
 
 
 if __name__ == "__main__":

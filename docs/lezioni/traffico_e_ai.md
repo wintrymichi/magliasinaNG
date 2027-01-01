@@ -58,6 +58,15 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   must not leave it to the game (lights.lua hides them during setupSignals).
 - The last edge before a junction is often a kink round an island: the direction for poles, stop lines and phases is the
   last 12 m of road, the instance's `dir` is the edge's.
+- Cappella Agnuzzo had no lights though OpenStreetMap has them (2027-01-01): an arm ended at the first junction behind the stop point,
+  and two islands cut the main road 3 and 5 m from the crossing, so every arm was "too short" and dropped in silence. An arm now goes on
+  past a junction less than 15 m away, a split round an island is told by the lanes 12 m on, and a gated side street is opened as a
+  whole road. All Ticino: 391 -> 412 arms, 40 -> 18 too short; 3 junctions had no light at all, 17 more lacked an arm. Read
+  `approach_too_short` in the report: it is not noise.
+- The stop point now goes to the stop bar of the aerial photo (`dati/strisce_orto`), 127 of the 412.
+- A second list to check against: two stop bars of the photo that face each other on one road, without a light within 40 m (level
+  crossings, STOP signs and customs posts come up too). It named Cappella Agnuzzo before OpenStreetMap was asked.
+- All signals, lamps and roads of OpenStreetMap in Ticino: the line `ticino` in `beamng/ticino/osm_look.txt`, then `osm_ticino.py --read`.
 - "Parallel, so together" is wrong for a Y: two streets side by side into one road got green together. Same direction
   counts only side by side on one road (6 m) or one behind the other.
 - OSM often has only the signalled CROSSINGS round a junction, not the lights: two or more on different roads make it one.

@@ -332,6 +332,19 @@
 - A big oak stops a car at 70 km/h, as it should: that case is tested with `--holds=1`. Rails near Mezzovico, not Magliaso.
 
 ## Traffic (31.12.2026)
+- Traffic lights (1.1.2027): the packs hold none, the game draws them from `ticino.net` (`poles`: mast with an arm and one or two heads,
+  pole at the roadside, small head between the carriageways). `traffic_net.py --osm osm_ticino.json.gz` makes them by the rule of the
+  pipeline, so a mended rule is in the game before the zones are built again.
+- A light belongs to the end of a link. With a node of its own only beyond 22 m from a junction, cars stopped up to 14 m past the white
+  line; from 7 m on it is under 3 m for nine of ten. Behind it lies a short link without a light: there only who has got the way counts as
+  coming while the light is red (`_coming`), or the side street waits for cars that stand at red.
+- A car kept the way it had got on green while the queue beyond held it up, and drove off on red: it gives the way back.
+- Lamps at 5 times white turn white at night: 1.3 when the street lamps are on.
+- `--packages` is a folder. A list of files is no error: the game waits for ever with 0 tiles (9 minutes lost).
+- Pictures with a camera of their own: hide CarShade too, it is not a child of the car.
+- Open: at Cappella Agnuzzo a thin dark sheet with soft edges hangs about 5 m over the junction (near BeamNG 3548, 702), by day and night.
+  It is not in the meshes of the lights (drawn alone they are clean), nor one of the shades under the traffic's cars. Hiding nodes one by
+  one did not find it: the moving picture changes more from frame to frame than the sheet is large; freeze traffic and sky first.
 - Data: the level's own `ai/roads.json` is enough. `gatedRoad` must be ignored (the zones gate everything near their borders, so Ponte
   Tresa was cut out). Lanes round traffic islands are 2.7 m wide: a minimum of 3 m cut Magliaso from Agno.
 - The first file was 37.5 MB; whole centimetres, bytes, fewer points and no tiny dead ends made it 10.4 MB.

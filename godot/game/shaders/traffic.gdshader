@@ -107,12 +107,19 @@ void fragment() {
 	} else if (part == 20) {
 		ALBEDO = vec3(0.45, 0.26, 0.18);
 		ROUGHNESS = 0.6;
+	} else if (part == 21) {
+		ALBEDO = vec3(0.33, 0.34, 0.35);                  // zinc of poles
+		METALLIC = 0.35;
+		ROUGHNESS = 0.55;
+	} else if (part == 22) {
+		ALBEDO = vec3(0.86, 0.52, 0.01);                  // the sign of the priority road
+		ROUGHNESS = 0.45;
 	} else if (part >= 14 && part <= 16) {
 		// a traffic light: red, yellow, green
 		vec3 c = part == 14 ? vec3(1.0, 0.03, 0.02) : (part == 15 ? vec3(1.0, 0.45, 0.02) : vec3(0.03, 1.0, 0.35));
 		ALBEDO = c * 0.05;
 		ROUGHNESS = 0.3;
-		EMISSION = c * (bits == part - 14 ? 5.0 : 0.0);
+		EMISSION = c * (bits == part - 14 || bits == 3 && part < 16 ? (on ? 1.3 : 5.0) : 0.0);       // brighter at night they turn white
 	} else {
 		ALBEDO = vec3(0.006);
 		ROUGHNESS = 0.95;
