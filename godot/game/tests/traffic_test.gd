@@ -46,12 +46,30 @@ func _run() -> void:
 	_check(g.traffic.stats.cars > (50 if g.daylight.hour < 20.0 else 10), "%d cars" % g.traffic.stats.cars)
 	var lifts := g.traffic.near.map(func(q: Array) -> float: return absf(q[0].lift))
 	_check(lifts.is_empty() or lifts.max() < 0.6, "the road is where the file says: at most %.2f m off" % (0.0 if lifts.is_empty() else lifts.max()))
+	_feet()
 	if draws and Game.option("views") != "0":
 		await _pictures()
 	if Game.option("hit") != "":
 		await _hits()
 	printerr("FAILED: %d" % fails if fails else "all passed", " at ", Time.get_ticks_msec())
 	get_tree().quit(1 if fails else 0)
+
+
+## The poles of the traffic lights near by stand on what is there (light_feet.py measured it on the map).
+func _feet() -> void:
+	var at := g.traffic.sim.net.poles
+	var o := g.traffic.to_map(Vector3.ZERO)
+	var worst := 0.0
+	var n := 0
+	for i in range(0, at.size(), TrafficNet.POLE):
+		var p := Vector3(at[i + 1], at[i + 2], at[i + 3]) - o
+		if p.distance_to(g.car.global_position) < 90.0:
+			var h := g.get_world_3d().direct_space_state.intersect_ray(
+					PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.5, 0), p - Vector3(0, 1.5, 0), Car.GROUND))
+			n += 1
+			print("foot ", p + o, " ", "no ground" if h.is_empty() else "%.2f" % (p.y - h.position.y))
+			worst = maxf(worst, 9.0 if h.is_empty() else absf(p.y - h.position.y))
+	_check(worst < 0.1, "%d poles of traffic lights, at most %.2f m off the ground" % [n, worst])
 
 
 func _pictures() -> void:

@@ -556,8 +556,17 @@ class Lanes:
         return min(n, 4)
 
 
-def poles(i):
-    """The poles of a light: [(x, y, z, look x, look y, kind)]. 0: a pole with a head, 1 and 2: a mast whose arm holds one or two
+def feet_file():
+    """{pole: [x, y, z, how much longer its arm is, kind] or a word: leave it out}, of light_feet.py."""
+    f = os.path.join(HERE, "light_feet.json")
+    if not os.path.exists(f):
+        return {}
+    with open(f, encoding="utf-8") as h:
+        return json.load(h)
+
+
+def poles(i, feet):
+    """The poles of a light: [(x, y, z, look x, look y, kind, metres its arm is longer)]. 0: a pole with a head, 1 and 2: a mast whose arm holds one or two
     heads over the road, 3: a small head between the carriageways, under the sign of the priority road."""
     p = i.get("post") or {"axis": i["pos"], "look": i["dir"][:2], "half": 2.0, "oneway": False, "lanes": 1, "main": False}
     c, d = np.array(p["axis"], float), np.array(p["look"], float)
@@ -566,7 +575,9 @@ def poles(i):
 
     def add(ahead, side, kind):
         q = c[:2] + d * ahead + right * side
-        out.append((q[0], q[1], c[2], d[0], d[1], kind))
+        at = feet.get(f"{q[0]:.2f} {q[1]:.2f} {kind}", (q[0], q[1], c[2], 0.0, kind))
+        if not isinstance(at, str):
+            out.append((at[0], at[1], at[2], d[0], d[1], int(at[4]), at[3]))
     add(1.6, p["half"] + 0.9, (2 if p["lanes"] > 1 else 1) if p["main"] else 0)
     if p["main"] and p["oneway"]:
         add(1.6, -p["half"] - 0.6, 3)
@@ -634,7 +645,7 @@ def signals(net, ch, arms, ends, sig, node_of_light):
             t += long
         for c, (a, d) in spans.items():
             phase[c] = (t, a, d, float(s.get("startTime") or 0))
-    table, heads, posts = [], [], []
+    table, heads, posts, feet = [], [], [], feet_file()
     found = {"light": 0, "stop": 0, "yield": 0, "lost": 0}
     for i in sig["instances"]:
         kind = con.get(i["controllerId"], {}).get("type")
@@ -670,7 +681,7 @@ def signals(net, ch, arms, ends, sig, node_of_light):
             for m in same:
                 net.f["light"][m] = len(table) - 1
             heads.append(best[1])
-            posts += [(len(table) - 1, *q) for q in poles(i)]
+            posts += [(len(table) - 1, *q) for q in poles(i, feet)]
             found["light"] += 1
         else:
             k = 2 if kind == "signStop" else 1
@@ -1032,7 +1043,7 @@ def write(path, net, frm, dst, con, table, heads, signal_poles, gates, flow, out
         "flow_in": ("h", np.round(in_flow[old])), "way_out": ("i", ref(into)), "to_post": ("i", np.minimum(metres[old], 1e6)),
         "post": ("b", post[old]), "lights": ("f", np.array(table).ravel()), "heads": ("i", new[heads]),
         # each pole of a light: its light, the place in metres, where its drivers look to, the kind (poles)
-        "poles": ("f", np.array([(n, x + 7230.0, z, -(y + 4731.0), dx, -dy, k) for n, x, y, z, dx, dy, k in signal_poles]).ravel()),
+        "poles": ("f", np.array([(n, x + 7230.0, z, -(y + 4731.0), dx, -dy, k, far) for n, x, y, z, dx, dy, k, far in signal_poles]).ravel()),
         "posts": ("f", np.array([[new[g["last"]], new[g["first"]], g["can"], g["want"], g["queue"]] for g in gates]).ravel()),
     }
     kinds = {"f": "<f4", "i": "<i4", "h": "<i2", "b": "<i1"}

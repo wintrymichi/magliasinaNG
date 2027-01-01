@@ -393,6 +393,13 @@
 - Vehicles from Blender: triangles in a .glb run the other way round than in Godot's arrays (`make_traffic.py` turns them). The number of the plate goes
   in the same number as the lamps (times 8), a float holds 24 bits. The glass is a second surface with its own shader, both with
   `traffic_move.gdshaderinc`, or the glass stays behind when the car moves.
+- Masts of traffic lights hung in the air or stood on the lane (build 31, Cappella Agnuzzo: up to 0.46 m). The height was that of the AI lane's middle, the
+  side its half width plus 0.9 m, and the real asphalt is wider. Of 503 poles 354 were more than 5 cm off and 220 on a lane. Anything that stands beside a road
+  takes height and place from the finished surfaces (`light_feet.py`: lanes, pavements, islands, terrain), never from the AI roads. Where no place is near
+  enough for a longer arm (5 m at most), the mast becomes a pole at the roadside; the small head of the middle is left out without an island.
+- What hangs on a longer arm is marked in the mesh with UV2.x = -9. Below 0 is not enough: the number plates use -2 to -1.
+- After a merge that brings a new `class_name` the game must be imported once (`godot --headless --path game --import`): without it `FarLights` was unknown, the
+  picture run printed script errors for ten minutes and 15 MB. `traffic_test.tscn --hit=1` needs `--fixed-fps 60`: without it the soft hit failed once.
 
 ## The game stops for ever while loading (31.12.2026)
 - `jump_test` froze in 5 of 5 runs after the new trees, and on the PC 6 of 9 starts did, with three copies at once. The tests of the

@@ -7,6 +7,7 @@ extends RefCounted
 
 const FILE := "res://traffic/ticino.net"
 const CELL := 256.0
+const POLE := 8                        ## numbers of a pole in `poles`
 enum { RING = 1, FAST = 2, TUNNEL = 4, ACROSS = 8, GATE = 16, OUTSIDE = 32 }
 
 var pt: PackedInt32Array
@@ -37,7 +38,7 @@ var way_out: PackedInt32Array          # the next link on the way to a customs p
 var to_post: PackedInt32Array          # m from the end of the link to it
 var post: PackedInt32Array
 var lights: PackedFloat32Array         # four each: whole round, begin and length of the green, shift
-var poles: PackedFloat32Array          # seven each: the light, x, y, z in metres, where its drivers look to (x, z), the kind
+var poles: PackedFloat32Array          # POLE each: the light, x, y, z in metres, where its drivers look to (x, z), the kind, metres its arm is longer
 var heads: PackedInt32Array            # the lanes that have a light, by its number
 var posts: PackedFloat32Array          # five each: link out, link in, cars an hour that pass, wanted, m of queue
 var post_names: Array = []
