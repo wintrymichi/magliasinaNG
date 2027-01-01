@@ -182,12 +182,33 @@ def slices(x, w):
     return list(zip(out, out[1:] + [x1]))
 
 
+class Ground:
+    """Height of the zone's ground (not of the pavement on it, some 12 cm more)."""
+
+    def __init__(self, folder, man):
+        self.dir, self.man, self.tiles = os.path.join(folder, "terrain"), man, {}
+
+    def __call__(self, p):
+        q, n = self.man["square"], 257                 # the heights come first in the file, then the layers
+        t = (int(p[0] // 384), int(-p[2] // 384))
+        if t not in self.tiles:
+            path = os.path.join(self.dir, "%d_%d.bin" % t)
+            self.tiles[t] = np.fromfile(path, "<u2", n * n).reshape(n, n) if os.path.exists(path) else None
+        a = self.tiles[t]
+        if a is None:
+            return None
+        x, y = (p[0] - t[0] * 384) / q, (-p[2] - t[1] * 384) / q
+        i, j = min(int(x), n - 2), min(int(y), n - 2)
+        u, v = x - i, y - j
+        return self.man["z0"] + self.man["max_height"] / 65535 * ((a[j, i] * (1 - u) + a[j, i + 1] * u) * (1 - v) + (a[j + 1, i] * (1 - u) + a[j + 1, i + 1] * u) * v)
+
+
 class Window:
     """A pane to be: middle of its foot in the zone, the axis to the right and the one towards the street."""
 
     def __init__(self, at, right, out, w, h, kind, door, mesh):
         self.at, self.right, self.out, self.w, self.h, self.kind, self.door, self.mesh = at, right, out, w, h, kind, door, mesh
-        self.scene, self.flip, self.sign = None, False, None
+        self.scene, self.flip, self.sign, self.sunk = None, False, None, 0.0      # sunk: m of it that are under the pavement
 
 
 def find(s, cells, origin, mesh):
@@ -291,7 +312,7 @@ def choose(wins, signs):
 
 def size_of(w):
     """metres of the scene for a metre of the window: low ones show small things, not legs"""
-    return float(np.clip(w.h / 2.45, 0.55, 1.12))
+    return float(np.clip((w.h - w.sunk) / 2.45, 0.55, 1.12))
 
 
 def surface(wins, origin):
@@ -302,10 +323,11 @@ def surface(wins, origin):
         a = w.at - origin
         half = w.right * w.w / 2
         bits = int(w.flip) | 2 * w.door | 4 * w.dark | 8 * int(dice(tuple(np.round(w.at / 10).astype(int).tolist()), "frame") * 4)
-        c = (SCENES.index(w.scene), min(255, round(w.w / s / 0.05)), min(255, round(w.h / s / 0.05)), bits)
+        c = (SCENES.index(w.scene), min(255, round(w.w / s / 0.05)), min(255, round((w.h - w.sunk) / s / 0.05)), bits)
         n = len(pos)
         pos += [a - half, a + half, a + half + up, a - half + up]
-        uv += [(-w.w / 2 / s, 0), (w.w / 2 / s, 0), (w.w / 2 / s, w.h / s), (-w.w / 2 / s, w.h / s)]
+        lo, hi = -w.sunk / s, (w.h - w.sunk) / s                          # the floor of the room is where the pavement is
+        uv += [(-w.w / 2 / s, lo), (w.w / 2 / s, lo), (w.w / 2 / s, hi), (-w.w / 2 / s, hi)]
         nor += [w.out] * 4
         col += [c] * 4
         idx += [n, n + 1, n + 2, n, n + 2, n + 3]
@@ -333,6 +355,24 @@ def write(path, b):
     os.remove(path)
     with open(path, "wb") as f:
         f.write(b)
+
+
+def glow_of(wins):
+    """{tile: [[x, y, z of the foot in the tile, x and z of the direction to the street, width, height, scene]]} of the windows with light.
+    One that stands right behind another throws none."""
+    at = np.array([w.at for w in wins]).reshape(-1, 3)
+    out = {}
+    for w in wins:
+        if w.dark or w.w < 1.0 or w.h < 1.6:
+            continue
+        d = at - w.at
+        ahead = d @ w.out
+        if ((ahead > 0.005) & (ahead < 0.5) & (np.abs(d @ w.right) < w.w / 2) & (np.abs(d[:, 1]) < 1.0)).any():
+            continue
+        t = (int(w.at[0] // 384), int(-w.at[2] // 384))
+        p = w.at - (t[0] * 384.0, -w.sunk, -t[1] * 384.0)
+        out.setdefault(t, []).append([*np.round(p, 2).tolist(), *np.round(w.out[[0, 2]], 3).tolist(), round(float(w.w), 2), round(float(w.h - w.sunk), 2), SCENES.index(w.scene)])
+    return out
 
 
 def first(seen, lod, w):
@@ -394,6 +434,10 @@ def main():
     if pics.keep:
         json.dump(pics._words, open(pics.keep, "w"))
     choose(wins, signs)
+    ground = Ground(folder, man)
+    for w in wins:
+        y = ground(w.at + 0.7 * w.out)
+        w.sunk = float(np.clip(y + 0.12 - w.at[1], 0, 0.4 * w.h)) if y is not None else 0.0
     tree = np.array([w.at for w in wins])
     flat = 0
     for mesh, (path, lods, new, origin) in todo.items():
@@ -401,7 +445,7 @@ def main():
             for w in got:                                                # of a coarser level: the scene of the window that stands there
                 if w.scene is None:
                     o = wins[int(np.linalg.norm(tree - w.at, axis=1).argmin())]
-                    w.scene, w.flip, w.dark = o.scene, o.flip, o.dark
+                    w.scene, w.flip, w.dark, w.sunk = o.scene, o.flip, o.dark, o.sunk
             turn, keep = False, []
             for s in lod["surfaces"]:
                 if isinstance(s, tuple):
@@ -419,6 +463,15 @@ def main():
         write(path, b)
         man["meshes"][mesh] = hashlib.sha256(b).hexdigest()
         flat += 1
+    for t, rows in glow_of(wins).items():                                 # where a lit window throws light on the pavement (world/shop_lights.gd)
+        path = os.path.join(folder, "tiles", "%d_%d.json" % t)
+        if not os.path.exists(path):
+            continue
+        tile = json.load(open(path))
+        tile["shops"] = rows
+        b = json.dumps(tile, separators=(",", ":")).encode()
+        write(path, b)
+        man["tiles"]["%d_%d" % t]["objects"] = hashlib.sha256(b).hexdigest()
     if wins:
         mats[NAME] = {"albedo": None, "normal": None, "orm": None, "alpha": "opaque", "cutoff": 0.5, "color": [1.0] * 4, "roughness": 0.05, "metallic": 0.0,
                       "two_sided": False, "vertex_color": True, "uv_scale": [1, 1], "world_m": None, "decal_order": 0, "ground": "default",

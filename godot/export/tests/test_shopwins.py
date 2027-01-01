@@ -97,3 +97,30 @@ def test_scenes_of_the_exporter_the_renders_and_the_shader_are_the_same():
     import json
     with open(os.path.join(sw.HERE, "shop_names.json"), encoding="utf-8") as f:
         assert {k for k in json.load(f).values()} <= set(sw.SCENES) | set(sw.KINDS)
+
+
+def test_a_window_under_the_pavement_starts_at_its_top():
+    w = sw.Window(np.array([1.0, 0, 5]), np.array([1.0, 0, 0]), np.array([0, 0, 1.0]), 2.3, 3.4, "any", False, "a")
+    w.scene, w.dark, w.sunk = "scarpe", False, 0.4
+    s = sw.surface([w], np.zeros(3))
+    k = sw.size_of(w)
+    assert np.allclose(sorted({*s["uv"][:, 1].round(4)}), np.round([-0.4 / k, 3.0 / k], 4)) and np.allclose(np.ptp(s["pos"][:, 1]), 3.4)
+    assert s["color"][0, 0] == sw.SCENES.index("scarpe") and s["color"][0, 2] == round(3.0 / k / 0.05)
+
+
+def test_the_light_on_the_pavement_comes_from_lit_windows_in_front():
+    def one(z, dark=False):
+        w = sw.Window(np.array([390.0, 10, z]), np.array([1.0, 0, 0]), np.array([0, 0, 1.0]), 2.3, 3.4, "any", False, "a")
+        w.scene, w.dark = "bar", dark
+        return w
+    got = sw.glow_of([one(-5.0), one(-5.1), one(-30.0, dark=True)])
+    assert got == {(1, 0): [[6.0, 10.0, -5.0, 0.0, 1.0, 2.3, 3.4, sw.SCENES.index("bar")]]}
+
+
+def test_the_ground_of_a_tile(tmp_path):
+    (tmp_path / "terrain").mkdir()
+    a = np.zeros((257, 257), "<u2")
+    a[2, 1] = 65535
+    (tmp_path / "terrain" / "0_0.bin").write_bytes(a.tobytes() + b"12345")
+    g = sw.Ground(str(tmp_path), {"square": 1.5, "z0": 100.0, "max_height": 50.0})
+    assert np.isclose(g((1.5, 0, -3.0)), 150) and np.isclose(g((0.75, 0, -3.0)), 125) and np.isclose(g((30, 0, -30)), 100) and g((500, 0, -3)) is None

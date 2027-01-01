@@ -16,6 +16,7 @@ var _heads: Array[SpotLight3D] = []
 var _halo := ShaderMaterial.new()
 var _quad := QuadMesh.new()
 var _in := 0.0
+var _shops := ShopLights.new()
 
 
 func _ready() -> void:
@@ -25,6 +26,8 @@ func _ready() -> void:
 	_quad.material = _halo
 	Graphics.changed.connect(func(k: String) -> void: if k == "lights": _build())
 	_build()
+	_shops.world = world
+	add_child(_shops)
 
 
 func _build() -> void:
@@ -51,6 +54,7 @@ func set_on(v: bool) -> void:
 	_in = 0.0
 	RenderingServer.global_shader_parameter_set("lamps", 1.0 if v else 0.0)
 	_headlights()
+	_shops.set_on(v)
 	if not v:
 		for l in _pool:
 			l.visible = false
