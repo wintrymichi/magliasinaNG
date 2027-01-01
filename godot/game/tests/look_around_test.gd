@@ -142,14 +142,13 @@ func _ready() -> void:
 	await _axis(JOY_AXIS_RIGHT_X, 0.0)
 	Controls.pads = [PAD]
 	await _tap(KEY_C)
-	await _mouse(Vector2(600, 0))
 	var gas := InputEventKey.new()
 	gas.physical_keycode = KEY_W
 	gas.pressed = true
 	Input.parse_input_event(gas)
 	while g.car.linear_velocity.length() < 5.0:
 		await _frames(1)
-	await _mouse(Vector2(20, 0))
+	await _mouse(Vector2(600, 0))               # only now: on the way from 3 to 5 m/s an older look already swings back
 	await _frames(60)
 	_ok("driving: it waits a little", absf(cam.look.x) > 1.0)
 	await _frames(180)
