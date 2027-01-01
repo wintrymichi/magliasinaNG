@@ -280,40 +280,26 @@ void house_add(int kind, vec2 uv, vec3 own, vec3 place, vec3 t, vec3 b, float fa
 // Windows, shutters, doors. The atlas has a depth: near by the eye sees past the reveal onto the bars and panes.
 // `v`: from the eye to the pixel, in the axes t, b, n of the quad (n towards the eye); `start`: the depth at which the look
 // begins, what stands farther out is flat.
-// Bar or pane is decided at the depth of the glass, and curtain and room stay where the pane is: the picture does not hold what is
-// behind the bars, and a search beyond the pane ended between bar and curtain, so that the glass looked smashed.
-const float GLASS = 0.42;               // every casement of the two atlases ends there
-bool is_pane(vec4 relief) {
-	return relief.b < 0.10;
-}
+// Bars, panes and curtains lie in one plane, at the depth of the glass: the bars are not 2 cm in front of it, and the picture does not
+// hold what is behind them. A search for each tore the curtains, and a choice for each pixel gave the bars teeth; in one plane the
+// filter of the picture keeps the edges smooth. Only what stands clearly in front, reveal and shutter box, is searched for.
+const float GLASS = 0.40;               // every casement of the two atlases is there
 
 vec2 opening_uv(sampler2D relief, vec2 size_m, float start, vec2 uv, vec3 v, float far_m, vec2 dx, vec2 dy) {
 	float k = 1.0 - smoothstep(18.0, 30.0, far_m);
 	if (k <= 0.0 || v.z > -0.05) return uv;
 	vec2 slide = v.xy / -v.z * vec2(1.0, -1.0) * DEPTH_M / size_m * k;           // for a depth of 1
-	vec2 glass = uv + slide * (GLASS - start), p = uv;
-	const int N = 8;
-	if (is_pane(textureGrad(relief, glass, dx, dy))) {
-		// a reveal or a bar that stands in front of the pane there
-		for (int i = 0; i < 3; i++) {
-			float at = mix(start, GLASS, float(i) / 3.0);
-			vec2 q = uv + slide * (at - start);
-			vec4 t = textureGrad(relief, q, dx, dy);
-			if (!is_pane(t) && t.a <= at) return q;
-		}
-		return glass;
-	}
-	float step_d = (1.0 - start) / float(N), at = start, before = 0.0;
+	const int N = 5;
+	float step_d = (GLASS - start) / float(N), at = start, before = 0.0;
+	if (step_d <= 0.0) return uv;
+	vec2 p = uv;
 	for (int i = 0; i < N; i++) {
-		vec4 t = textureGrad(relief, p, dx, dy);
-		if (is_pane(t)) return glass;                                           // the side of a bar
-		float d = max(start, t.a);
-		if (d <= at) {
+		float d = max(start, textureGrad(relief, p, dx, dy).a);
+		if (d <= at && d < 0.34) {
 			float over = at - d, under = max(before, 1e-4);
-			p -= slide * step_d * (over / (over + under)) * step(1.0, float(i));
-			return is_pane(textureGrad(relief, p, dx, dy)) ? glass : p;
+			return p - slide * step_d * (over / (over + under)) * step(1.0, float(i));
 		}
-		before = d - at;
+		before = max(d - at, 0.0);
 		at += step_d;
 		p += slide * step_d;
 	}
