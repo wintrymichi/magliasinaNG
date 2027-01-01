@@ -91,8 +91,79 @@ vec3 dmg_turn(mat3 j, vec3 n) {
 	return dot(m, m) > 1e-8 ? normalize(m) : n;
 }
 
+#ifdef NEEDLE
+// The needles of the two large dials turn round the dials' middles (CarBody.DIALS); the small one between them stands still.
+uniform vec3 dial_at = vec3(-0.44, 0.92, -0.5);        // the middle of the left one, in the mesh
+uniform vec3 dial_next = vec3(0.16, 0.05, 0.0);        // how far to the right the other one is, the radius
+uniform vec2 dial_turn = vec2(0.0);                    // radians to the right from where the model has them
+
+vec3 needle_turn(vec3 v, vec3 at, float by) {
+	const vec3 axis = vec3(0.0, 0.2419, 0.9703);       // the dials lean back by 14 degrees
+	vec3 q = v - at;
+	float c = cos(by);
+	float s = -sin(by);
+	return q * c + cross(axis, q) * s + axis * dot(axis, q) * (1.0 - c);
+}
+#endif
+
+#ifdef MIRROR
+// What a mirror shows is drawn here and not the world a second time: the road one comes from, its verges, woods and the sky.
+global uniform vec4 day_light : source_color;
+global uniform float lamps;
+uniform vec3 road = vec3(0.0);                         // m driven, how the road bends behind the car (1/m), the car's heading
+uniform float glass_y = 1.295;                          // the middle of the cabin's mirror
+varying vec2 glass_at;                                 // -1 to 1 over the glass
+
+vec3 behind(vec2 at, float side) {
+	// the door mirrors look a little outwards and see wider
+	vec3 d = normalize(vec3(at.x * (side == 0.0 ? 0.22 : 0.30) + side * 0.16, at.y * (side == 0.0 ? 0.055 : 0.17) - (side == 0.0 ? 0.012 : 0.045), 1.0));
+	// with a low sun nearly all light comes from the sky, which is brighter than what reaches level ground
+	float dusk = smoothstep(0.03, 0.09, day_light.a);
+	vec3 light = day_light.rgb * day_light.a + vec3(0.0045, 0.0050, 0.0060) + vec3(0.13, 0.15, 0.18) * dusk;
+	float way = atan(d.x, d.z) + road.z;
+	float woods = 0.040 + 0.018 * sin(way * 9.0 + 1.0) + 0.012 * sin(way * 23.0) + 0.006 * sin(way * 71.0 + 2.0);
+	float hills = 0.075 + 0.035 * sin(way * 3.0 + 0.5) + 0.012 * sin(way * 11.0);
+	vec3 sky = mix(vec3(0.62, 0.68, 0.74), vec3(0.20, 0.34, 0.60), clamp(d.y * 4.0, 0.0, 1.0)) * (day_light.a * 0.55 + 0.010 + 0.30 * dusk);
+	vec3 far = mix(vec3(0.030, 0.045, 0.028) * light, sky, 0.30);
+	float soft = fwidth(d.y) + 0.002;
+	vec3 c = mix(far, sky, smoothstep(hills - soft, hills + soft, d.y));
+	c = mix(vec3(0.030, 0.045, 0.018) * light, c, smoothstep(woods - soft, woods + soft, d.y));
+	if (d.y < -0.004) {
+		float z = 1.15 / -d.y * d.z;
+		float x = side * 0.95 + d.x / -d.y * 1.15 - road.y * z * min(z, 60.0) * 0.5;
+		float w = fwidth(x) + 0.02;
+		float on = smoothstep(-5.3 - w, -5.3 + w, x) * (1.0 - smoothstep(1.9 - w, 1.9 + w, x));
+		vec3 ground = mix(vec3(0.060, 0.080, 0.032), vec3(0.105, 0.105, 0.108), on);
+		float thin_ = min(1.0, 0.12 / w);
+		float dash_ = mix(smoothstep(0.0, 0.05, 0.33 - abs(fract((z - road.x) / 9.0) - 0.5)), 0.5, smoothstep(40.0, 90.0, z));
+		float lines_ = (1.0 - smoothstep(0.06, 0.06 + w, abs(x + 1.75))) * dash_ + 1.0 - smoothstep(0.06, 0.06 + w, abs(x - 1.65));
+		ground = mix(ground, vec3(0.55), clamp(lines_, 0.0, 1.0) * thin_ * on);
+		// the red of the own rear lamps on the asphalt
+		vec3 lit = light + vec3(0.10, 0.006, 0.004) * lamps * exp(-z / 5.0) * exp(-x * x * 0.25);
+		c = mix(ground * lit, c, smoothstep(60.0, 260.0, z));
+	}
+	return c;
+}
+#endif
+
 void vertex() {
 	UV = UV * uv_scale + uv_offset;
+#ifdef NEEDLE
+	for (float i = 0.0; i < 2.0; i++) {
+		vec3 at = dial_at + vec3(dial_next.x * i, 0.0, 0.0);
+		if (abs(VERTEX.x - at.x) < dial_next.y && distance(VERTEX, at) < dial_next.y) {
+			float by = i == 0.0 ? dial_turn.x : dial_turn.y;
+			VERTEX = at + needle_turn(VERTEX, at, by);
+			NORMAL = needle_turn(NORMAL, vec3(0.0), by);
+			break;
+		}
+	}
+#endif
+#ifdef MIRROR
+	// the glass of the cabin's mirror is 21 cm by 5, those on the doors 16 by 9 with their hinge at the inner end
+	glass_at = dmg_x.w == 0.0 ? vec2(VERTEX.x / 0.106, (VERTEX.y - glass_y) / 0.024)
+			: vec2((VERTEX.x - sign(dmg_x.w) * 0.132) / 0.083, (VERTEX.y - 0.074) / 0.050);
+#endif
 	dmg_v = vec4(0.0);
 	dmg_n = vec3(0.0, 1.0, 0.0);
 	if (flake > 0.0) {
@@ -165,6 +236,13 @@ void fragment() {
 		ROUGHNESS = mix(0.4, ROUGHNESS, clamp(thin / px, 0.0, 1.0));
 	}
 	EMISSION = emission.rgb * texture(emission_map, UV).rgb * emission_energy;
+#ifdef MIRROR
+	ALBEDO = vec3(0.0);
+	METALLIC = 0.0;
+	SPECULAR = 0.0;
+	ROUGHNESS = 1.0;
+	EMISSION = behind(glass_at, sign(dmg_x.w)) * 0.85;
+#endif
 	CLEARCOAT = clearcoat;
 	CLEARCOAT_ROUGHNESS = clearcoat_roughness;
 #ifdef BLEND
