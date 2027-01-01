@@ -170,8 +170,7 @@ def find(s, cells, origin, mesh):
     P, N, UV = (np.asarray(s[k], float) for k in ("pos", "normal", "uv"))
     F = np.asarray(s["index"]).reshape(-1, 3)
     c = UV[F].mean(1)
-    if s["material"].startswith("bld_openings"):
-        c = c % 1                                          # whole numbers stand on top of the place there
+    c -= np.floor(c)                                       # whole numbers stand on top of the place in an atlas
     which = np.full(len(F), -1)
     for i, (u0, v0, u1, v1, _, _) in enumerate(cells):
         which[(c[:, 0] > u0) & (c[:, 0] < u1) & (c[:, 1] > v0) & (c[:, 1] < v1)] = i
@@ -222,7 +221,8 @@ def signs_of(s, words, origin):
     """[(x, y, z of the middle, normal, kind)] of the boards of a surface whose words say what is sold"""
     P, N, UV = (np.asarray(s[k], float) for k in ("pos", "normal", "uv"))
     F = np.asarray(s["index"]).reshape(-1, 3)
-    lo, hi = UV[F].min(1) - 1e-4, UV[F].max(1) + 1e-4
+    T = UV[F] - np.floor(UV[F].mean(1))[:, None]
+    lo, hi = T.min(1) - 1e-4, T.max(1) + 1e-4
     hit = {}
     for u, v, w in words:
         for t in np.flatnonzero((lo[:, 0] < u) & (hi[:, 0] > u) & (lo[:, 1] < v) & (hi[:, 1] > v)):

@@ -120,3 +120,23 @@ def test_the_joints_lie_square_to_the_kerb():
     P = np.array([[0.0, 0, 0], [10 * c, 10 * s, 0], [10 * c - 2 * s, 10 * s + 2 * c, 0], [-2 * s, 2 * c, 0]])
     t = sk.turns(P, np.array([[0, 1, 2], [0, 2, 3]]), np.array([[0, 1], [1, 2]]), np.array([True, False]))
     assert np.allclose(t, np.radians(30))
+
+
+def test_no_earth_over_the_even_top_of_a_raised_square():
+    """ti_0_m1: the old top of the car park went up and down with the ground, the even one had its humps of earth on it."""
+    import types
+    n = 24
+    z = np.zeros((n, n))
+    z[8:14, 8:14] = 0.4                                           # the hump
+    z[2:4, 2:4] = 3.0                                             # a terrace over another corner: no hump
+    maxh = 100.0
+    ter = types.SimpleNamespace(x0=0.0, y0=0.0, z0=0.0, sq=1.0, n=n, maxh=maxh, q=np.rint(z / maxh * 65535).astype("<u2"))
+    ter.at = lambda x, y: z[np.rint(y).astype(int), np.rint(x).astype(int)]
+    g = np.arange(1, 21, 1.0)
+    P = np.array([(x, y, 0.2) for y in g for x in g])
+    i = np.arange(len(P)).reshape(len(g), -1)
+    F = np.concatenate([np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:]], -1).reshape(-1, 3), np.stack([i[:-1, :-1], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 3)])
+    q, rep = sk.ground_under(ter, [[(1, P, np.tile([0.0, 0, 1], (len(P), 1)), P[:, :2], F)]])
+    h = q * maxh / 65535
+    assert h[8:14, 8:14].max() < 0.2 and h[2:4, 2:4].min() > 3 - sk.HUMP and rep["terrain_lowered"] >= 36
+    assert (z - h).max() <= sk.HUMP + 0.01

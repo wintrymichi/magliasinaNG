@@ -312,3 +312,14 @@ michi's pictures of Lugano: a lane line that runs on past the stop line, a turn 
 
 - `hand_signs` gave the atlas of via_zurigo a new name and only looked in that folder: via_zurigo_sud and via_zurigo_mezzo use the same picture and lost
   it. Found by `level_check` on the finished Lugano. A picture that changes its name takes along the materials of the whole level.
+
+## Signs nobody knew, and no fault counted (hand_signs, 2027-01-01)
+
+- `swap_buildings.yml` and `trial_line.yml` did not install Inter. PIL then drew the old signs with another font, `hand_signs` compared them with the
+  ones in the level, called 42 of Lugano's 70 "unknown" and left them; the count looked only at known old signs and said 0. Places made again by a
+  swap also got thin letters. Both workflows install the fonts now, the step stops without Inter, and unknown signs are a fault of their own
+  (`unknown_hand_signs`). A step that recognises pictures has to count the ones it does not recognise.
+- The swap of ti_0_m1 stopped: the lake front of Ponte Tresa takes its shops from OpenStreetMap, the download is only there in a full build and
+  `osm.source` gives a zone no other. `hand_signs` passes the extract of the Malcantone (`osm.POIS_PINNED`).
+- All 87 finished zones can be read for this in two minutes without downloading them (`zipremote`, `hand_signs.redraw` on the atlases only): do that
+  before a round, not after the first zone failed.

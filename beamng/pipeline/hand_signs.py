@@ -18,12 +18,14 @@ from PIL import Image, ImageDraw
 import cdae
 import level_shapes as ls
 import marchi
+import osm
 import shopfronts as sf
 import sign_kit
 import signs_before
 import zone_names
 from config import LEVEL_NAME
 
+INTER = "/usr/share/fonts/opentype/inter/Inter-Bold.otf"
 SAME = 3.0                    # mean difference of the colours of a cell the level has as the module draws it
 AMBER, BLOND, RED = ("AMBRATA", (222, 180, 70), (70, 44, 20)), ("BIONDA", (52, 74, 60), (240, 226, 180)), ("ROSSA", (110, 46, 40), (246, 226, 200))
 WINDOW = (0, 0, 300, 45)      # the name over a shop window of Via Nassa
@@ -284,7 +286,8 @@ def cells(mod, folder):
     """{cell: box in px (x0, y0, x1, y1)}, the module's atlas."""
     m = importlib.import_module(mod)
     if mod == "lungolago_ponte_tresa":
-        A = m.textures(m.places())
+        # on a finished zone the download of the full build is not there, and osm.source gives a zone no other: the extract of the Malcantone
+        A = m.textures(m.places(osm.source(osm.POIS, osm.POIS_PINNED) or osm.POIS_PINNED))
         for c, spec in CELLS[mod][1].items():
             if isinstance(spec, tuple) and c in A.cells:           # the shop boards come from shopfronts.py: as they were
                 u0, _, u1, v1 = A.cells[c]
@@ -556,11 +559,14 @@ def _fuel(zi, lv, brand, fs, write):
 
 
 # ------------------------------------------------------------------ the step
-def hand_signs_step(root, report=None, write=True):
+def hand_signs_step(root, report=None, write=True, rep=None):
     import bng
+    if not os.path.exists(INTER):                  # another font draws other cells: not one old sign would be known, and nothing would say so
+        raise FileNotFoundError(f"hand_signs: {INTER} is missing (apt install fonts-inter)")
     t0 = time.time()
     zi = bng.LevelFiles(root)
-    rep = {"signs": 0, "places": {}, "unknown": [], "stations": 0}
+    rep = {} if rep is None else rep
+    rep.update(signs=0, places={}, unknown=[], stations=0)
     for mod, folder, pic, omap, amap in modules(zi):
         done, odd, img = redraw(zi, mod, folder, pic, omap, amap)
         rep["unknown"] += [f"{folder}:{c}" for c in odd]
@@ -590,8 +596,11 @@ def hand_signs_step(root, report=None, write=True):
 
 
 def faults(root):
-    """{"near_brand_hand_signs": chain signs of the hand-made places still drawn as before}; only reads."""
-    return {"near_brand_hand_signs": hand_signs_step(root, write=False)}
+    """{"near_brand_hand_signs": chain signs of the hand-made places still drawn as before, "unknown_hand_signs": the ones that are neither
+    the old drawing nor the new one: nobody knows what they say}; only reads."""
+    rep = {}
+    n = hand_signs_step(root, write=False, rep=rep)
+    return {"near_brand_hand_signs": n, "unknown_hand_signs": len(rep["unknown"])}
 
 
 if __name__ == "__main__":

@@ -569,6 +569,8 @@ def yard_of(L, s):
     if s.group != "roads/surfaces" or not any(m.startswith(YARD) for m in L.materials(s)):
         return None
     tri = [(m.startswith(YARD), up_faces(T)) for m, T in L.tris(s)]
+    if not tri:                                                  # its scraps were all it had
+        return None
     T = np.concatenate([t for _, t in tri])
     mine = np.repeat([m for m, _ in tri], [len(t) for _, t in tri])
     if not mine.any():
@@ -746,6 +748,8 @@ def scraps_of(L, s):
     if not any(m.startswith("mp_hard_") for m in L.materials(s)):
         return None
     tri = [(m.startswith("mp_hard_"), up_faces(T)) for m, T in L.tris(s)]
+    if not tri:
+        return None
     T = np.concatenate([t for _, t in tri])
     mine = np.repeat([m for m, _ in tri], [len(t) for _, t in tri])
     if not mine.any():

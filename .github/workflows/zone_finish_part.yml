@@ -74,6 +74,7 @@ jobs:
             echo "MAGLIASO_OSM_PINNED=1" >> "$GITHUB_ENV"
             echo "MAGLIASO_STEP_BACK=1" >> "$GITHUB_ENV"      # as a zone: a failed step puts the level back, zips under 2 GiB
           fi
+          bash beamng/ticino/draft_guard.sh "$ZT"
           echo "ZT=$ZT" >> "$GITHUB_ENV"
 
       - uses: actions/setup-python@v5

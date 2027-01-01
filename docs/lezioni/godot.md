@@ -800,3 +800,19 @@ Where things are: `shaders/house.gdshaderinc` (plaster of three ages, slabs, bri
 - On the PC (build 29) the longest picture with walls broken went from 85 and 95 ms to 52 and 45, with at most 4 walls.
 - **The count itself made long pictures** (1.1.2027): the PC's outer clock saw 55 to 84 ms that no `slow:` line named. `SlowFrames` looked through the whole tree for new scripts every 120 pictures, 43 to 65 ms in
   the cloud, and set its clock anew afterwards, so it left itself out. Now nodes are noted when they come, and its own time is a part of every line (`own`, at most 0.6 ms). A measuring tool must count itself.
+
+
+## A zone of a draft with more forest types than the base (2027-01-01)
+
+`draft_zone.py` cuts a finished zone with the plan of the branch, the base comes from the last `ticino_all`. The squares gave the plan 21 new forest
+types: the trees of the new Lugano had numbers the base's `stream.json` does not have, and the export stopped with an IndexError. The local trials had
+worked because their script wrote the new list by hand. `draft_zone.py --base` writes the list, the item data and the shapes before the base now.
+
+`calm_lines` takes scraps of yards away first; in ti_m2_3 they were all a road shape had, and the next part stopped at a shape without faces. A step
+with several parts has to take the empty result of the part before.
+
+## Far pavements without kerb stones (2027-01-01)
+
+`stone_kerbs` writes two levels, and the plain one still has every stone and face: 2.1 million triangles in Lugano, 1.5 million of them kerbs, drawn up
+to 1,500 m (the old pavements had 0.4 million beyond 1,200 m, but 2 million before). `shapes.convert` adds a third level in the export: from 300 m on
+only the asphalt of the pavements, 0.6 million. The zones stay as they are.

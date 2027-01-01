@@ -1,4 +1,6 @@
 """Walls whose top goes on calmly, pavements without fins, yards with a line for an edge (calm_lines.py)."""
+import types
+
 import numpy as np
 import pytest
 
@@ -262,3 +264,10 @@ def test_two_walls_that_touch_get_one_top():
 def test_a_wall_under_the_ground_is_not_the_one_that_stays():
     (n, _, _), (front, back) = two(straight(0.2, 0, -1), straight(1.0, 0.9, -1), {}, lambda x, y: 0 * x + 0.3)
     assert n == 0 and not front.sunk.any() and not back.sunk.any()
+
+
+def test_a_shape_that_lost_all_its_faces_is_no_yard():
+    """The scraps were all a shape of ti_m2_3 had: the next part of the step stopped there."""
+    s = types.SimpleNamespace(group="roads/surfaces")
+    L = types.SimpleNamespace(materials=lambda s: ["mp_hard_asphalt"], tris=lambda s: [])
+    assert cl.yard_of(L, s) is None and cl.scraps_of(L, s) is None

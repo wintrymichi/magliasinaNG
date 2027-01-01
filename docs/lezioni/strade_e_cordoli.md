@@ -414,3 +414,13 @@ michi: "u see how wrong this looks?", then "migliora dappertutto proceduralmente
   right after it (77 to 33 m2). A repair of heights belongs after the last step that moves them.
 - The counter took every steep face from 50 cm2 on, also needles 5 cm high that the stones leave. It counts faces that rise 20 cm or more (`FIN_SEEN`).
 - The strips between a pavement and a wall rose by 1 m in Biasca (5652, 40582), where two pavements at different heights share a gap: `fill` leaves out what is steeper than 0.4.
+
+## Stone banks that became pavements (stone_kerbs, 2027-01-01)
+
+- The rule for low walls (`low_kerbs.find`) looks at the height over the paving beside the outline. A bank of stone under a mountain road starts at the
+  height of the road and goes down 6 m: where it has paving beside it, it is low. In ti_2_4 2,400 m2 of such slopes became asphalt pavements
+  hanging down the hill. A top wider than 0.75 m with more than a quarter of it steeper than 35 % stays a wall now (2,400 to 40 m2). Lugano and Biasca
+  have hardly any, so a round has to be tried on a mountain zone too.
+- Found by running `ground_check.py` at the very end of the line: the one in the swap measures right after `clean_ground`, before `stone_kerbs`.
+- The same step gives a low raised square an even top. The old one went up and down with the ground, so the humps of the earth stood on the new one:
+  290 m2 in ti_0_m1, most of it on the car park at 3633, -672. `stone_kerbs.ground_under` takes that earth away, at most 0.7 m, now 1 m2 is left.

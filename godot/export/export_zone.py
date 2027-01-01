@@ -36,7 +36,7 @@ from shared.grid import Grid  # noqa: E402
 from shared.level import Level  # noqa: E402
 
 FORMAT = 1
-EXPORTER = "2"              # raise when the same source gives another mesh
+EXPORTER = "3"              # raise when the same source gives another mesh
 LEVEL = "levels/ticino/"
 SINGLE_YAW = 1080           # fartrees.py: added to the yaw of a tree that stands alone
 FOREST_RADIUS = 4           # tiles (forest.lua RADIUS)

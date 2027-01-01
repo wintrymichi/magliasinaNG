@@ -4113,3 +4113,22 @@ What went wrong on the way:
 - The same push started "ticino zone build": the merge before it had `[skip ci]`, but the push also held the merged branch's `zone_retry_stamp.txt`, and GitHub looks at the files of the
   whole push and at the message of its LAST commit only. Without "[zone retry]" there it would have built all 87 zones over ticino-zones-v39; cancelled in its setup, nothing written.
   Push a merge alone, with `[skip ci]` in its message, and the stamp in a second push. After a push with a merge look at every run it started.
+
+## A branch wrote into the common drafts (2026-12-31)
+
+- A push of a branch that carried `zone_retry_stamp.txt` / `zone_stamp.txt` changes, without `[skip ci]`, started "ticino zone build" at 17:07Z. The workflow wrote to the first draft of
+  zones_release.txt whatever the branch, so three finished zones of `ticino-zones-v39` were replaced (ti_0_4, ti_2_4, ti_m1_3) and two were left without a zip (ti_0_3, ti_m2_3: the upload
+  deletes the old file first and was cut off when the run was cancelled). GitHub keeps no copy of a replaced asset.
+- What was online did not change: `ticino-completo` and `ticino-next` are copies. But `region_plan.zone_assets` takes the zip with the higher asset id, so the next slices, **and a run of
+  the base alone**, would have used the wrong zips instead of the newer steps in `ticino-zones-swap`. After an accident like this: no "ticino all" and no swap of those zones until it is repaired.
+- Now `beamng/ticino/draft_guard.sh` stops a run of any other branch that names a draft of the list on `ticino`; it must put a draft of its own on the first line of zones_release.txt
+  (zone_patch: zone_patch_release.txt). A swap of another branch writes to `ticino-zones-swap-prova` / `malcantone-swap-prova`. A branch gets this only once it has merged `ticino`: until
+  then its old workflows still write everywhere.
+- Repair (michi's yes, 31.12 23:33Z): `zone_copy.yml` copies the five zips of `ticino-zones-swap` into v39. They hold every step up to clean_ground already, so they have no line in
+  all_lines.txt, and a later, better `house_looks` cannot run on them: for that these five need a whole build from `ticino`.
+
+## A zone that has the old house_looks takes the new line (2026-12-31)
+
+- ti_0_4 of ticino-zones-v39 (a copy of the swap of 31.12, with house_looks version 1, low_tubes and clean_ground) went through its new line without a
+  fault: house_looks takes version 1 off by itself. The five repaired zones and the three whole builds of 31.12 therefore need no full build, they have a
+  short line in `beamng/swap/all_lines.txt`.
