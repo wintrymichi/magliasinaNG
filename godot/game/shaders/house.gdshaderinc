@@ -21,6 +21,7 @@ const int PLINTH = 17;                  // the rendered base of a house: cement,
 const int CELLS = 18;                    // windows and doors of the houses from the plan of the map (bld_house_atlas)
 const int BRICK = 19;                   // walls of the town blocks: the colour of the house also picks the pattern
 const int PANEL = 20;
+const int SHOP = 21;                    // the panes of shops (shopwin.gdshaderinc)
 
 const float WALL_M = 4.8;               // goes into 384 (detail.gdshaderinc)
 const float DEPTH_M = 0.32;             // openings_relief.a: 0 is 8 cm in front of the wall, 1 is 24 cm behind it

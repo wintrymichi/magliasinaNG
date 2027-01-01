@@ -4,7 +4,7 @@ class_name Surfaces
 ## by its name when its zone's ground is loaded.
 
 enum { ASPHALT, CONCRETE, PLASTER, GRASS, LITTER, GRAVEL, ROCK, SOIL, PAINT, EDGE, WALK,
-		WALL, RUBBLE, PIODE, COPPI, TEGOLE, OPENING, PLINTH, CELLS, BRICK, PANEL }                  # from WALL on: shaders/house.gdshaderinc
+		WALL, RUBBLE, PIODE, COPPI, TEGOLE, OPENING, PLINTH, CELLS, BRICK, PANEL, SHOP }                  # from WALL on: shaders/house.gdshaderinc
 
 ## Whole names, or the beginning of one with a * at the end; the first that fits counts. Only things that stand still: the relief
 ## lies on the map, a thing that moves would swim through it. The hand-made houses (mp_<name>_...) keep their own look, and
@@ -30,6 +30,7 @@ const KINDS := {
 	PLINTH: ["bld_plinth"],
 	BRICK: ["bld_brick*"],
 	PANEL: ["bld_panel*"],
+	SHOP: ["mp_shop_scene"],
 	CELLS: ["bld_house_atlas", "bld_house_lit", "mp_auto_atlas", "mp_auto_lit"],
 }
 
@@ -174,7 +175,8 @@ static func apply() -> void:
 	RenderingServer.global_shader_parameter_set("surface_on", float(Graphics.get_option("relief")))
 
 
-const HOUSES := ["house_colour.jpg", "house_relief.jpg", "openings_colour.png", "openings_relief.png", "cells_colour.png", "cells_relief.png"]
+const HOUSES := ["house_colour.jpg", "house_relief.jpg", "openings_colour.png", "openings_relief.png", "cells_colour.png", "cells_relief.png",
+		"shop_room.jpg", "shop_front.webp"]
 
 static var _kept: Array = []
 
