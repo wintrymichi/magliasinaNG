@@ -117,11 +117,13 @@ varying vec2 glass_at;                                 // -1 to 1 over the glass
 vec3 behind(vec2 at, float side) {
 	// the door mirrors look a little outwards and see wider
 	vec3 d = normalize(vec3(at.x * (side == 0.0 ? 0.22 : 0.30) + side * 0.16, at.y * (side == 0.0 ? 0.055 : 0.17) - (side == 0.0 ? 0.012 : 0.045), 1.0));
-	vec3 light = day_light.rgb * day_light.a + vec3(0.0045, 0.0050, 0.0060);
+	// with a low sun nearly all light comes from the sky, which is brighter than what reaches level ground
+	float dusk = smoothstep(0.03, 0.09, day_light.a);
+	vec3 light = day_light.rgb * day_light.a + vec3(0.0045, 0.0050, 0.0060) + vec3(0.13, 0.15, 0.18) * dusk;
 	float way = atan(d.x, d.z) + road.z;
 	float woods = 0.040 + 0.018 * sin(way * 9.0 + 1.0) + 0.012 * sin(way * 23.0) + 0.006 * sin(way * 71.0 + 2.0);
 	float hills = 0.075 + 0.035 * sin(way * 3.0 + 0.5) + 0.012 * sin(way * 11.0);
-	vec3 sky = mix(vec3(0.62, 0.68, 0.74), vec3(0.20, 0.34, 0.60), clamp(d.y * 4.0, 0.0, 1.0)) * (day_light.a * 0.55 + 0.010);
+	vec3 sky = mix(vec3(0.62, 0.68, 0.74), vec3(0.20, 0.34, 0.60), clamp(d.y * 4.0, 0.0, 1.0)) * (day_light.a * 0.55 + 0.010 + 0.30 * dusk);
 	vec3 far = mix(vec3(0.030, 0.045, 0.028) * light, sky, 0.30);
 	float soft = fwidth(d.y) + 0.002;
 	vec3 c = mix(far, sky, smoothstep(hills - soft, hills + soft, d.y));
