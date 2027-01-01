@@ -16,7 +16,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOLDERS = ("godot/", "shared/", "beamng/blender/", "beamng/dati/missions/", "beamng/dati/piazze/", "beamng/dati/case_foto/", "beamng/dati/case_pezzi/",
-           "beamng/ticino/zones/")
+           "beamng/ticino/zones/", "beamng/ticino/dati/")
 ENTRIES = ["beamng/pipeline/tunnel_passages.py", "beamng/pipeline/shared_edits.py"]       # run by a path, not imported
 DATA = ["asset_bounds.json", "foroglio_cascata.jpg", "lamp_places.json", "lavertezzo_gola.jpg", "neggio_bandiera.png", "neggio_stemma.png",
         "registro_ticino.npz", "vanilla_shape_materials.json", "osm_semafori.json.gz", "osm_area.json.gz", "semafori_aggiunti.json"]

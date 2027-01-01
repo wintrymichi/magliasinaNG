@@ -43,6 +43,12 @@ difference); 2: it could not run and wrote nothing. `--dry-run` shows what would
 - `--report x.json` writes the result for a program. `--assets` (or `MNG_ASSETS`) is the folder of `shared/assets/make.py`, for the exporter.
 - **archive** moves the edits the pipeline has taken over to `shared/edits/archive/`.
 
+## The copy in Ticino-Drive
+
+`python shared/ticino_drive.py <clone>` copies the whole game project (godot/, shared/ and the few files of beamng/ they need) into the repository
+`wintrymichi/Ticino-Drive`, without this history. This repository stays the source: change things here, then copy again. `SOURCE.json` there
+names the commit; `--check` lists what differs.
+
 ## The panel in Godot's editor (`godot/game/addons/magliasinang/`)
 
 Open `godot/game` in Godot 4.8: the panel **MagliasinaNG** is on the right. Fill in its settings once (the map folders, the package, where the
