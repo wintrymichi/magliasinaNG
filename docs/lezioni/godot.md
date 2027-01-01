@@ -935,3 +935,5 @@ only the asphalt of the pavements, 0.6 million. The zones stay as they are.
   behind the car stands for what the lit road gives back: a dark car was a black hole.
 - Smoke behind a rear window: a puff is a flat picture through its middle, and one by the wheel went through the seats. The shader now leaves
   out what lies in the car's box.
+- `traffic_test --hit=1` can fail on the soft hit ("1.6 m/s: a body of the physics") when other tests run beside it: the car that is to be hit drove
+  off in all four tries. Run it alone before looking for a fault (1.1.2027: failed once among three, then passed 3 of 3 alone).
