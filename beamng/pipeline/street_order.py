@@ -33,11 +33,13 @@ from config import LEVEL_NAME
 from level_shapes import LevelShapes, on_faces, parts_of, plain, write_files
 from markings_net import CARRIAGE_MATS, ROAD_MATS
 from road_mesh import TriSurface
-from stone_kerbs import GROUP, STONE, WALK, rim, weld
+from stone_kerbs import GROUP, STONE, WALK, area2, rim, weld
 from walk_slabs import SLAB, flat, triangles
 
 BY, BY_MOST = 0.45, 0.70          # m from the line to the kerb stone: the middle value, nine tenths of it
 THIN, LONG = 0.35, 1.5            # m: a strip of paint this narrow and long is a line
+HALF = 2.0                        # m to either side that decide whether a line runs along a kerb here
+RUN, STUB = 5.0, 3.0              # m: a shorter run along a kerb stays; a shorter rest of a line goes with it
 FREE = 1.7                        # m of asphalt between the last bar and the kerb: one more bar fits
 REACH = 11.0                      # m a crossing goes on at most
 STANDS = 0.35, 0.50               # m from the back edge and from the kerb: between them a fence stands in the way
@@ -93,8 +95,29 @@ def kerb_lines(W, stones):
     for lim, v in ((0.5, mid), (0.9, most)):
         k = share >= lim - 1e-9
         np.minimum.at(v, lab[o][k], d[o][k])
-    bad = (width < THIN) & (length > LONG) & (mid < BY) & (most < BY_MOST)
-    return bad[lab], float(length[bad].sum())
+    thin = (width < THIN) & (length > LONG)
+    bad = thin & (mid < BY) & (most < BY_MOST)
+    gone = bad[lab]
+    metres = float(length[bad].sum())
+    # a line that is a kerb on a part of its way only (the stones end at an entrance, two lines run together): that part goes
+    k = np.flatnonzero(thin[lab] & ~gone)
+    if len(k):
+        at = np.c_[W[k].mean(1)[:, :2], lab[k] * 1000.0]                            # only the same strip counts
+        size = area2(W[k].reshape(-1, 3), np.arange(3 * len(k)).reshape(-1, 3)) / 2 + 1e-9
+        pairs = cKDTree(at).query_pairs(HALF, output_type="ndarray")
+        i, j = np.r_[pairs[:, 0], pairs[:, 1], np.arange(len(k))], np.r_[pairs[:, 1], pairs[:, 0], np.arange(len(k))]
+        here = np.bincount(i, size[j] * (d[k][j] < BY), len(k)) / np.bincount(i, size[j], len(k)) > 0.5
+        for want in (True, False):                                                  # the runs along a kerb, then the stubs left between them
+            m = np.flatnonzero(here == want)
+            if len(m):
+                l2, _, _, ln2, _ = sl.strips(W[k[m]])
+                flip = ln2 < (RUN if want else STUB)
+                if not want:                                                        # a stub is what is left of a line, not a short line
+                    flip &= np.bincount(l2, np.isin(lab[k[m]], lab[k[here]]), len(ln2)) > 0
+                here[m[flip[l2]]] = not want
+        gone[k[here]] = True
+        metres += float(size[here].sum() / max(np.median(width[thin]), 0.05))
+    return gone, metres
 
 
 def whole_crossings(Y, on, kerbs):

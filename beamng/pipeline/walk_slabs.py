@@ -388,6 +388,10 @@ def walk_slabs_step(root, report=None):
     n = np.maximum(np.ceil(np.hypot(*(b - a).T) / 0.3), 1).astype(int)
     r = np.repeat(np.arange(len(a)), n)
     stones_xy = a[r] + ((np.arange(len(r)) - np.repeat(np.cumsum(n) - n, n)) / n[r])[:, None] * (b - a)[r]
+    lw, Pw = weld(T.reshape(-1, 3))
+    cw, nw = parts(Pw, lw.reshape(-1, 3))
+    aw = area2(Pw, lw.reshape(-1, 3))
+    slabby = (np.bincount(cw, F.at(walks) * aw, nw) / np.maximum(np.bincount(cw, aw, nw), 1e-9) >= FLOORS)[cw]
     for kd in (1, 0, 0, 0):                                       # a yard behind a yard, too
         k = np.flatnonzero((kind == kd) & ~take)
         if not len(k):
@@ -400,6 +404,8 @@ def walk_slabs_step(root, report=None):
         town = np.bincount(c, F.at(Y[k].mean(1)) * area2(Py, Fy), n) / np.maximum(2 * A, 1e-9) >= FLOORS
         Ey, fy = rim(Fy, len(Py))
         r, hit = beyond(Py, Ey, np.concatenate([T, Y[take]]), 0.2 if kd == 0 else TOP_UP)
+        # the pavement beside it decides, too: a strip at the edge of a park has few houses round it, but the slabs reach it
+        town |= np.bincount(c[fy][r[hit >= 0]], np.r_[slabby, np.ones(int(take.sum()), bool)][hit[hit >= 0]], n) > 0
         ok = np.where(town, w < YARD_W[True], w < YARD_W[False]) if kd == 0 else town & (w > TOP_W) & (A > OWN)
         at = np.bincount(c[fy][r], hit >= 0, n) > 0
         take[k] = (ok & at)[c]

@@ -77,6 +77,14 @@ def test_a_line_along_the_kerb_goes_and_a_line_in_the_road_stays():
     assert (gone == (y < 0.6)).all() and 28 < metres < 32
 
 
+def test_a_line_that_leaves_the_kerb_loses_only_the_part_along_it():
+    stones = sheet(0, 30, -0.16, 0, 0.12)
+    W = line(0, 60, 0.3)
+    gone, metres = so.kerb_lines(W, stones)
+    x = W.mean(1)[:, 0]
+    assert gone[x < 28].all() and not gone[x > 33].any() and 28 < metres < 33
+
+
 def crossing(ys):
     return np.concatenate([sheet(0, 3, y - 0.25, y + 0.25, 0.01, 3.0) for y in ys])
 

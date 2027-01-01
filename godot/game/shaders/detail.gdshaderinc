@@ -148,10 +148,10 @@ void gutter_add(vec3 place, float u, out vec3 colour, out float rough, out float
 	vec2 at = place.xz, dx = dFdx(at), dy = dFdy(at);
 	float m = u * 0.55;
 	float wide = cloud_at(at, 6.0, dx, dy), fine = cloud_at(at.yx, 0.75, dx.yx, dy.yx);
-	float wet = 1.0 - smoothstep(0.15, 0.25, m + 0.06 * wide + 0.03 * fine);
+	float moist = 1.0 - smoothstep(0.15, 0.25, m + 0.06 * wide + 0.03 * fine);
 	float corner = 1.0 - smoothstep(0.008, 0.028, m);
 	colour = mix(vec3(0.021, 0.022, 0.024), vec3(0.035, 0.032, 0.027), corner);
-	alpha = clamp(0.52 * wet * (0.9 + 0.5 * wide) + 0.35 * corner, 0.0, 0.85) * surface_on;
+	alpha = clamp(0.52 * moist * (0.9 + 0.5 * wide) + 0.35 * corner, 0.0, 0.85) * surface_on;
 	rough = 0.82;
 }
 
