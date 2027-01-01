@@ -141,7 +141,6 @@ static func rubble(r: Rubble) -> Array:
 ## those of a drive are in here: `tests/kinds.gd` looks for more. A new shader or vertex format of the exporter belongs here.
 const NTU := Mesh.ARRAY_FORMAT_VERTEX | Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_TANGENT | Mesh.ARRAY_FORMAT_TEX_UV
 const NTCU := NTU | Mesh.ARRAY_FORMAT_COLOR
-const QUAD := Mesh.ARRAY_FORMAT_VERTEX | Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_TEX_UV
 const UV2 := Mesh.ARRAY_FORMAT_TEX_UV2
 const ROW := Mesh.ARRAY_FORMAT_CUSTOM0      # four bytes (type 0)
 const TREE := NTCU | Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
@@ -168,7 +167,7 @@ const WORLD := [
 	["world_blend_many", NTU | ROW, false, true], ["world_blend_many", NTCU | ROW, false, true], ["world_blend_many_2s", NTU | ROW, false, true],
 	["world_blend_many", NTU | ROW, false, false], ["world_blend_many", NTCU | ROW, false, false],
 	["tree_wood", TREE, true, true], ["tree_leaves", TREE, true, true], ["tree_far", NTU, true, true],
-	["far_wood", QUAD, true, false], ["far_wood_shadow", QUAD, true, false], ["tree_shadow", QUAD, true, false],
+	["far_wood", NTU, true, false], ["far_wood_shadow", NTU, true, false], ["tree_shadow", NTU, true, false],
 	["tree_wood", TREE, true, false], ["tree_leaves", TREE, true, false],
 	["grass", (TREE | Mesh.ARRAY_FORMAT_CUSTOM1) & ~Mesh.ARRAY_FORMAT_TEX_UV, true, false],
 ]
