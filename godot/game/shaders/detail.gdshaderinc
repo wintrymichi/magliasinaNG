@@ -4,6 +4,7 @@
 
 global uniform sampler2DArray surface_tex : filter_linear_mipmap_anisotropic, repeat_enable;   // normal x, y, roughness, shade
 global uniform sampler2D weather_tex : filter_linear_mipmap_anisotropic, repeat_enable;        // clouds, stains, streaks, moss
+global uniform float lamps;            // 1 when the street lamps are on
 global uniform float surface_on;       // 0: none of it (Bassa, and before the pictures are there)
 
 const float RELIEF_M = 55.0;           // beyond it a pixel is wider than the relief, and nothing is read
@@ -23,7 +24,10 @@ const vec4 SURFACE_WEATHER[11] = {
 vec4 surface_read(int kind, vec2 at, vec2 dx, vec2 dy) {
 	float k = 1.0 / SURFACE_M[kind];
 	vec4 t = textureGrad(surface_tex, vec3(at * k, float(kind == 10 ? 0 : kind)), dx * k, dy * k);
-	return vec4((t.rg * 2.0 - 1.0) * SURFACE_BUMP[kind], t.b - 0.5, 1.0 + (t.a * 2.0 - 1.0) * SURFACE_SHADE[kind]);
+	// Lamps and headlights come in low, and no light goes from stone to stone here: the relief that suits the sun makes the ground
+	// black flakes at night. The stones of gravel are the steepest. Walls and rock face the light.
+	float low = kind == 2 || kind == 6 ? 1.0 : (kind == 5 ? 0.14 : 0.5);
+	return vec4((t.rg * 2.0 - 1.0) * SURFACE_BUMP[kind] * mix(1.0, low, lamps), t.b - 0.5, 1.0 + (t.a * 2.0 - 1.0) * SURFACE_SHADE[kind]);
 }
 
 float relief_left(float far_m) {
@@ -123,8 +127,7 @@ vec3 verge_colour(float stones, float shade) {
 
 // The band along the edge of the asphalt: `u` 0 at the edge, 1 half a metre inside. Crumbled at the edge, with earth and grit in
 // the gaps, dust farther in.
-// bump: how strong the relief of the grit is; 1 by day
-void edge_add(vec3 place, float u, float far_m, float bump, inout vec3 n, out vec3 colour, out float rough, out float alpha) {
+void edge_add(vec3 place, float u, float far_m, inout vec3 n, out vec3 colour, out float rough, out float alpha) {
 	vec2 at = place.xz, dx = dFdx(at), dy = dFdy(at);
 	float near = relief_left(far_m);
 	vec4 g = vec4(0.0, 0.0, 0.0, 1.0);
@@ -140,7 +143,7 @@ void edge_add(vec3 place, float u, float far_m, float bump, inout vec3 n, out ve
 	colour *= 1.0 - 0.6 * rim;
 	alpha = clamp(max(broken, dust), 0.0, 1.0) * surface_on;
 	rough = 0.95;
-	n = normalize(n + vec3(g.x, 0.0, -g.y) * near * broken * bump);
+	n = normalize(n + vec3(g.x, 0.0, -g.y) * near * broken);
 }
 
 // How much earth and grit lies on a verge at this place, 0 to 1; `amount` 0: none anywhere

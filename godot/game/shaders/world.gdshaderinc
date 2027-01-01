@@ -61,8 +61,6 @@ uniform float roughness_k = 0.9;
 uniform float metallic_k = 0.0;
 uniform float cutoff = 0.5;
 #endif
-// lights behind the glass (the smooth parts of orm_tex) when the street lamps are on
-global uniform float lamps;
 global uniform vec4 headlight;         // the car's place in the scene (x, z) and its heading, 2 long with the high beam; no heading: headlights off
 // ray traced ambient occlusion (world/occlusion_effect.gd), white without it
 global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disable;
@@ -311,8 +309,7 @@ void fragment() {
 #ifdef BLEND
 		if (surface == EDGE) {
 			float a;
-			edge_add(place, uv.x, length(VERTEX), mix(1.0, 0.35, lamps), n,        // lamps and headlights come in low: full relief is black flakes
-					 colour, rough, a);
+			edge_add(place, uv.x, length(VERTEX), n, colour, rough, a);
 			ALPHA = a;
 		}
 #else

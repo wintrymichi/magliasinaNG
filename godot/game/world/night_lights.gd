@@ -140,7 +140,7 @@ func _headlights() -> void:
 		_back.omni_range = 7.0
 		_back.light_color = Color(1.0, 0.90, 0.80)
 		_back.light_energy = 0.45
-		_back.light_specular = 0.3
+		_back.light_specular = 0.0                 # it shone in the dials
 		_back.light_volumetric_fog_energy = 0.0
 		car.add_child(_back)
 	if _head:

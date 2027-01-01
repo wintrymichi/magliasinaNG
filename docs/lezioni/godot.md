@@ -905,8 +905,10 @@ paint that throws the headlights back, lit petrol signs, fog in banks that takes
 - **Red and white bands over a dry road** (PC, build 35, clear night, roads "Asciutte"): the level "A banchi" made every road a third wet, and the
   lights of signals and lamps had a strong mirror image at all times. `Daylight.wet` holds how wet the roads are, the mirror image goes with it,
   and only thick fog makes them damp by itself. Judge a light on the road with each value of the option "Strade".
-- The grit along the kerbs was black folded flakes at night: its relief is made for the high sun, lamps and headlights come in low. `edge_add` takes
-  a third of it while the lamps are on.
+- The grit along the kerbs was black folded flakes at night: its relief is made for the high sun, lamps and headlights come in low. A third of it, for
+  the grit alone, changed nothing one could see on the PC (build 36), and with dry roads (the dew had smoothed them) asphalt and pavement turned as
+  rough. `surface_read` now gives the ground half its relief while the lamps are on, gravel a seventh. Look at the ground from 1 m at night.
+- A light without a lamp to it (`_back`) needs `light_specular` 0: it was a pale spot in the glass of the dials.
 - The grey mirrors are no matter of light: they are polished metal and the engine has only the sky to show in them.
 
 
