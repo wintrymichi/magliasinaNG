@@ -24,6 +24,7 @@ def main():
     names = shopwins.SCENES
     down = -(-len(names) // ACROSS)
     room, front = Image.new("RGB", (SIZE[0] * ACROSS, SIZE[1] * down)), Image.new("RGBA", (SIZE[0] * ACROSS, SIZE[1] * down))
+    light = []
     for i, n in enumerate(names):
         at = (i % ACROSS * SIZE[0], i // ACROSS * SIZE[1])
         room.paste(Image.open(os.path.join(sys.argv[1], n + "_room.png")).convert("RGB").resize(SIZE, Image.LANCZOS), at)
@@ -34,12 +35,16 @@ def main():
         if (al > 0.5).any():                                                     # the colour goes on outside, or far away it gets dark rims
             ix = distance_transform_edt(al < 0.5, return_distances=False, return_indices=True)
             c = np.where(al[..., None] > 0.5, c, c[ix[0], ix[1]])
+        back = np.asarray(Image.open(os.path.join(sys.argv[1], n + "_room.png")).convert("RGB").resize(SIZE, Image.LANCZOS), np.float32) / 255
+        light.append(((back * (1 - al[..., None]) + c * al[..., None]) ** 2.2).mean((0, 1)))
         front.paste(Image.fromarray((np.dstack([c, al]) * 255 + 0.5).astype(np.uint8), "RGBA"), at)
     room.save(os.path.join(GAME, "textures", "shop_room.jpg"), quality=90, subsampling=0)
     front.save(os.path.join(GAME, "textures", "shop_front.webp"), quality=88, alpha_quality=95, method=4, exact=True)
     with open(os.path.join(GAME, "shaders", "shop_scenes.gdshaderinc"), "w", encoding="utf-8", newline="\n") as f:
         f.write("// written by tools/make_shop_textures.py: m from the glass to the things in the window, and to the back wall\n")
         f.write(f"const vec2 SHOP_SCENES[{len(names)}] = {{\n" + ",\n".join(f"\tvec2({deep[n][0]}, {deep[n][1]})" for n in names) + "\n};        // " + ", ".join(names) + "\n")
+        f.write("// the light that comes out of each: the mean of its picture\n")
+        f.write(f"const vec3 SHOP_GLOW[{len(names)}] = {{\n" + ",\n".join("\tvec3(%.3f, %.3f, %.3f)" % tuple(c) for c in light) + "\n};\n")
     print(len(names), "scenes", *(f"{os.path.getsize(os.path.join(GAME, 'textures', t)) / 1e6:.1f} MB" for t in ("shop_room.jpg", "shop_front.webp")))
 
 

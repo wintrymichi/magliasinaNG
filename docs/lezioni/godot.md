@@ -627,6 +627,10 @@ Where things are: `shaders/house.gdshaderinc` (plaster of three ages, slabs, bri
   A pack made by `shopwins.py` needs a game that has this shader: an older build shows `mp_shop_scene` as plain coloured panes.
   A local variable of an include with the name of a global uniform (`lamps`) is taken for the uniform, without an error: the windows went black by day.
   The small test scene does not declare that uniform and showed nothing wrong; only the game's picture did.
+- Light of the shop windows on the pavement (`world/shop_lights.gd`, `shop_light.gdshader`): a box in front of each lit window adds the light of the
+  window's rectangle to the ground behind its pixels, by the depth; one draw a tile, no lamp. The renderer does not tell the ground's colour: keep it weak.
+  At first nothing showed at Piazza Indipendenza: the pavement there lies 0.4 m over the window's foot, outside the box. The same hid the floor of
+  the rooms and cut off wheels and shoes: `shopwins.py` now starts the room at the ground in front of the window.
 - Two `look.tscn` at once do not fit in 16 GB with Lugano: one is killed without a word. One after the other, several views and hours in one run.
 - A Blender bake of an hour goes with `--keep DIR`, so that a restart of the machine costs one picture and not all.
 
