@@ -51,7 +51,10 @@ func _run() -> void:
 	cam.far = 30000
 	add_child(cam)
 	var n := 0
-	for item in _list().split(";"):
+	var todo := _list().split(";")
+	while not todo.is_empty():
+		var item := todo[0]
+		todo.remove_at(0)
 		var name := "%s_%d" % [Game.option("tag", "look"), n]
 		n += 1
 		var at_once := false
@@ -110,6 +113,8 @@ func _run() -> void:
 				cam.position = WorldOrigin.to_scene(g._safe.tile, Vector3(v[0], v[1], v[2]))
 				cam.rotation_degrees = Vector3(v[4], v[3], 0)
 				cam.make_current()
+			elif part.begins_with("shaders="):
+				_take_shaders(part.substr(8).replace("|", "/"))
 			elif part.begins_with("clock="):
 				clock = float(part.substr(6))
 			elif "=" in part:
@@ -142,7 +147,34 @@ func _run() -> void:
 		if g.ray_tracing:
 			print(name, "  rays: ", g.ray_tracing.stats)
 		print(name, " ", item, "  draws %d" % Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		if todo.is_empty() and Game.option("more") != "":
+			todo = await _next_list(Game.option("more"))
 	get_tree().quit()
+
+
+## --more=<file>: the game stays, and every list written to that file is done as soon as it is there; an empty one ends it.
+func _next_list(path: String) -> PackedStringArray:
+	print("waiting for ", path)
+	RenderingServer.render_loop_enabled = false
+	while not FileAccess.file_exists(path):
+		await get_tree().create_timer(0.5).timeout
+	var text := FileAccess.get_file_as_string(path).strip_edges()
+	DirAccess.remove_absolute(path)
+	RenderingServer.render_loop_enabled = true
+	return text.split(";", false)
+
+
+## shaders=<folder>, with | for /: the world's shaders as the .gdshaderinc files of that folder have them, without loading the map again.
+func _take_shaders(folder: String) -> void:
+	for a in ["opaque", "scissor", "blend"]:
+		for b in ["", "_2s", "_many", "_many_2s"]:
+			var sh: Shader = load("res://shaders/world_%s%s.gdshader" % [a, b])
+			if not sh.has_meta("first"):
+				sh.set_meta("first", sh.code)
+			var code: String = sh.get_meta("first")
+			for f in ["world", "house"]:
+				code = code.replace("#include \"res://shaders/%s.gdshaderinc\"" % f, FileAccess.get_file_as_string("%s/%s.gdshaderinc" % [folder, f]))
+			sh.code = code
 
 
 ## Lamps of the report of the map's step road_lamps, [x, y, z, heading] in metres of the level, for packs that came before it.
