@@ -299,7 +299,7 @@ func _apply_hour() -> void:
 	sky_mat.set_shader_parameter("clear", fill)
 	var light_of_things := (Vector3(given.r, given.g, given.b) * 0.7 * fill + lift * 0.3 * low * (1.0 - night) + NIGHT_LIFT * night) / maxf(of_things, 0.001)
 	env.ambient_light_color = Color(light_of_things.x, light_of_things.y, light_of_things.z).linear_to_srgb()
-	env.tonemap_agx_contrast = lerpf(lerpf(1.25, 1.28, fill), 1.10, low * smoothstep(0.22, 0.02, s.y))
+	env.tonemap_agx_contrast = lerpf(lerpf(1.25, lerpf(1.44, 1.32, smoothstep(0.30, 0.66, s.y)), fill), 1.10, low * smoothstep(0.22, 0.02, s.y))
 	# a white wall in the sun is nearly white: the curve's own value, 16, kept it at 180 of 255, and the day looked grey
 	env.tonemap_agx_white = lerpf(16.3, 4.5, fill)
 	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE * lerpf(0.64, 1.0, smoothstep(0.30, 0.66, s.y)), 0.80, closed), 1.9, smoothstep(0.25, -0.05, s.y)), 1.9, night)
@@ -340,14 +340,14 @@ func _apply_mist(up: float, haze: float) -> void:
 	# the light level has the engine's fog only by day, for the sunbeams: at night the lamps' own glow and cones (lamp_halo) are enough,
 	# and the fog of the engine costs the same however thin it is
 	env.volumetric_fog_enabled = i > 1 or i == 1 and dark < 1.0
-	env.volumetric_fog_density = [0.0, lerpf(0.0005, 0.0030, thick) * (1.0 - dark), lerpf(0.00012, 0.0034, thick), lerpf(0.0040, 0.0110, thick)][i] * lerpf(haze, 1.0, dark)
+	env.volumetric_fog_density = [0.0, lerpf(0.0005, 0.0030, thick) * (1.0 - dark), lerpf(0.00005, 0.0034, thick), lerpf(0.0040, 0.0110, thick)][i] * lerpf(haze, 1.0, dark)
 	env.volumetric_fog_anisotropy = lerpf(0.72, 0.45, dark)
 	env.volumetric_fog_ambient_inject = lerpf(0.0, 0.6, early * (1.0 - dark)) if i < 3 else 0.8 * (1.0 - dark)
 	env.volumetric_fog_emission = Color(1.0, 0.66, 0.52)
 	env.volumetric_fog_emission_energy = 0.010 * dark
 	env.volumetric_fog_sky_affect = lerpf([0.0, 0.0, 0.0, 0.4][i], [0.0, 0.0, 0.25, 0.7][i], thick)
 	sky_mat.set_shader_parameter("veil", dark * [0.0, 0.0, 0.3, 1.0][i])
-	_bank_mat.set_shader_parameter("amount", [0.0, 0.0, 0.022, 0.034][i] * lerpf(0.012, 1.0, thick))
+	_bank_mat.set_shader_parameter("amount", [0.0, 0.0, 0.022, 0.034][i] * lerpf(0.004, 1.0, thick))
 	RenderingServer.global_shader_parameter_set("night_haze", dark * [0.0, 0.7, 1.0, 1.0][i])
 	RenderingServer.global_shader_parameter_set("fog_near", 1.0 if i > 1 else 0.0)
 	# dew: a road is a little damp in thick fog. Only the look, as the option itself

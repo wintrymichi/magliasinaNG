@@ -7,7 +7,7 @@ render_mode cull_disabled, alpha_to_coverage, skip_vertex_transform;
 
 uniform sampler2DArray albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2DArray normal_tex : filter_linear_mipmap, repeat_disable;
-uniform float through = 0.95;
+uniform float through = 0.72;
 uniform float last = 1536.0;           // m: the woods' tiles are drawn so far
 
 varying flat float layer;
@@ -79,8 +79,8 @@ void fragment() {
 	ALPHA_ANTIALIASING_EDGE = 0.3;
 	ALPHA_TEXTURE_COORDINATE = UV * px;
 	NORMAL = normalize(turn * (n.rgb * 2.0 - 1.0));
-	AO = mix(0.28, 1.0, n.a) * texture(rt_ao, SCREEN_UV).r;
-	AO_LIGHT_AFFECT = 0.35;
+	AO = mix(0.12, 0.85, n.a) * texture(rt_ao, SCREEN_UV).r;
+	AO_LIGHT_AFFECT = 0.55;
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.08;
 	BACKLIGHT = c * vec3(0.95, 1.0, 0.45) * through * n.a;
