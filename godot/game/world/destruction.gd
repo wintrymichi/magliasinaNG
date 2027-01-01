@@ -15,6 +15,8 @@ const NEAR_M := 45.0
 const WATCH_S := 0.25
 const LATER_US := 2000                 ## for the rest of a blow in one frame
 const SLICE_US := 200                   ## for the search in one step
+const FIELD_M := 32.0
+const ANYWHERE := Vector2i(1 << 20, 0)
 const STEPS_AT_WALLS := 3              ## physics steps in one picture while walls break
 const TASKS := 3                        ## meshes read at a time
 const DOWN := Vector3(0, 40, 0)
@@ -35,6 +37,7 @@ var posts: Array[Dictionary] = []       # signs that are gone: {hole, mesh}
 var stats := {"walls": 0, "worst_ms": 0.0, "step_ms": 0.0}
 var took := [0, 0, 0, 0]                # microseconds of the last step: looking round, preparing, things, walls
 var _holders := {}                      # node of a tile -> Array[MeshCut.Holder]
+var _field := {}                        # node of a tile -> {square of FIELD_M: its holders there, ANYWHERE: those without a box or very wide}
 var _rooms: Array[Dictionary] = []      # {tile, at, side, n, half, holders}
 var signs: Array[MeshCut.Holder] = []   # meshes of many small things round the car, for breaking.gd
 var _wait := 0.0
@@ -179,6 +182,7 @@ func _watch() -> void:
 	for n: Variant in _holders.keys():
 		if not is_instance_valid(n) or n.is_queued_for_deletion():
 			_holders.erase(n)
+			_field.erase(n)
 	var here := WorldOrigin.tile_at(car.global_position)
 	for dy in [-1, 0, 1]:
 		for dx in [-1, 0, 1]:
@@ -238,6 +242,7 @@ func _see_more() -> void:
 func _hold(n: Node3D, c: Node3D, h: MeshCut.Holder) -> void:
 	c.set_meta("held", true)
 	_holders[n].append(h)
+	_enter(n, h)
 	if h.split:
 		n.set_meta("signs", true)
 	_rest = false
@@ -377,6 +382,9 @@ func _apart(h: MeshCut.Holder) -> void:
 	var list: Array[MeshCut.Holder] = _holders[tile]
 	list.remove_at(list.find(h))
 	list.append_array(parts)
+	h.gone = true
+	for q in parts:
+		_enter(tile, q)
 	SlowFrames.note("body in parts", t0)
 	for q in parts:
 		_again(q)
@@ -517,6 +525,39 @@ func _touched(body: Object, impulse: Vector3, at: Vector3) -> void:
 		car._given = was[2]
 
 
+## The holders that a box (scene) may touch. There are thousands near the car: asking each took a millisecond in the step that breaks a wall.
+func _near(box: AABB) -> Array[MeshCut.Holder]:
+	var out: Array[MeshCut.Holder] = []
+	for n: Variant in _holders:
+		if not is_instance_valid(n) or not _field.has(n):
+			continue
+		var at: Vector3 = box.position - n.global_position
+		var some: Array = _field[n].get(ANYWHERE, [])
+		for x in range(floori(at.x / FIELD_M), floori((at.x + box.size.x) / FIELD_M) + 1):
+			for z in range(floori(at.z / FIELD_M), floori((at.z + box.size.z) / FIELD_M) + 1):
+				some = some + _field[n].get(Vector2i(x, z), [])
+		for h: MeshCut.Holder in some:
+			if not h.gone and _meets(h, box) and not h in out:
+				out.append(h)
+	return out
+
+
+## Enters a holder in the squares of its tile.
+func _enter(n: Node3D, h: MeshCut.Holder) -> void:
+	var f: Dictionary = _field.get_or_add(n, {})
+	if h.boxed and h.node.is_inside_tree() and n.is_inside_tree():
+		var a := h.box.position + h.node.global_position - n.global_position
+		var b := a + h.box.size
+		var from := Vector2i(floori(a.x / FIELD_M), floori(a.z / FIELD_M))
+		var to := Vector2i(floori(b.x / FIELD_M), floori(b.z / FIELD_M))
+		if (to.x - from.x + 1) * (to.y - from.y + 1) <= 64:
+			for x in range(from.x, to.x + 1):
+				for z in range(from.y, to.y + 1):
+					f.get_or_add(Vector2i(x, z), []).append(h)
+			return
+	f.get_or_add(ANYWHERE, []).append(h)
+
+
 ## What stands at a place: "wall" (house), "stone" (a wall along a road or garden), "inner", or "" for what does not break.
 func _what(at: Vector3, n: Vector3) -> Dictionary:
 	var box := AABB(at, Vector3.ZERO).grow(0.35)
@@ -524,19 +565,16 @@ func _what(at: Vector3, n: Vector3) -> Dictionary:
 		for h: MeshCut.Holder in r.holders:
 			if not h.solid and _flat_on(h, box, n):
 				return {"kind": "inner", "colour": Color(0.93, 0.91, 0.86)}
-	for t: Variant in _holders:
-		if not is_instance_valid(t):
+	for h in _near(box):
+		if h.solid or h.split:
 			continue
-		for h: MeshCut.Holder in _holders[t]:
-			if h.solid or h.split or not _meets(h, box):
-				continue
-			if not h.ready:
-				_urgent[h] = true                # what the disk has not given yet holds
-				continue
-			var k := _flat_on(h, box, n)
-			if k:
-				var stone: bool = h.node.is_in_group("g_walls")
-				return {"kind": "stone" if stone else "wall", "colour": _colour_of(h, k)}
+		if not h.ready:
+			_urgent[h] = true                    # what the disk has not given yet holds
+			continue
+		var k := _flat_on(h, box, n)
+		if k:
+			var stone: bool = h.node.is_in_group("g_walls")
+			return {"kind": "stone" if stone else "wall", "colour": _colour_of(h, k)}
 	return {}
 
 
@@ -580,7 +618,9 @@ func _ground(p: Vector3, up := 1.2) -> float:
 
 
 func _break_wall(at: Vector3, n: Vector3, v: Vector3, end_on := false) -> bool:
+	var t0 := Time.get_ticks_usec()
 	var what := _what(at, Vector3.ZERO if end_on else n)
+	SlowFrames.note("wall, what", t0)
 	if what.is_empty():
 		return false
 	var side := n.cross(Vector3.UP).normalized()
@@ -601,18 +641,21 @@ func _break_wall(at: Vector3, n: Vector3, v: Vector3, end_on := false) -> bool:
 	var energy: float = J_M2[what.kind] * wide * high * _left(c, side, wide, high)
 	if end_on:
 		energy = J_M2[what.kind] * 1.4 * high
+	t0 = Time.get_ticks_usec()
 	if not strike(at, n, energy, 60.0, what.kind):
 		return false
+	SlowFrames.note("wall, strike", t0)
 	# several walls in a row: a long picture asks for many steps in the next one, and each of them meets another wall. For half a
 	# second the game may rather run a little slow
 	if _slack <= 0.0:
 		_steps = Engine.max_physics_steps_per_frame
 	_slack = 0.5
 	Engine.max_physics_steps_per_frame = mini(_steps, STEPS_AT_WALLS)
-	var t0 := Time.get_ticks_usec()
+	t0 = Time.get_ticks_usec()
 	var took := PackedInt32Array()
 	var hole := _hole(c, side, n, wide, high, 1.4 if end_on else 0.75)
 	took.append(Time.get_ticks_usec() - t0)
+	SlowFrames.note("wall, hole", t0)
 	var bare := {"edges": [], "glass": 0.0}
 	cut(hole, bare)
 	_later.append(_edge.bind(bare, hole.tile, what))
@@ -622,7 +665,14 @@ func _break_wall(at: Vector3, n: Vector3, v: Vector3, end_on := false) -> bool:
 	took.append(Time.get_ticks_usec() - t0)
 	var place := c + Vector3(0, high * 0.5, 0)
 	var many := 0.5 if what.kind == "inner" else 1.0
-	rubble.wall(place, side, n, Vector2(wide, high) * 0.42, v, what.colour, int(9 * many), int(13 * many))
+	var t1 := Time.get_ticks_usec()
+	for i in 3:                              # a third at once, the others in the next pictures, before the dust has gone
+		var some := rubble.wall.bind(place, side, n, Vector2(wide, high) * 0.42, v, what.colour, int(3 * many + 0.5), int(4.4 * many + 0.5))
+		if i == 0:
+			some.call()
+		else:
+			_later.append(some)
+	SlowFrames.note("wall, pieces", t1)
 	rubble.dust(place + n * 0.2, v * 0.25 + n * 1.5, Vector3(1.4, 1.0, 1.4), Color(0.74, 0.70, 0.64, 0.42), 1.2)
 	rubble.dust(place - n * 0.8, v * 0.45, Vector3(1.0, 0.8, 1.0), Color(0.42, 0.40, 0.37, 0.4), 1.1)
 	rubble.flakes(place, v * 0.4 + n * 2.0, Vector3(1.0, 0.9, 1.0), Color(0.60, 0.42, 0.34, 1.0), 0.05)
@@ -712,14 +762,13 @@ func cut(hole: MeshCut.Hole, out: Dictionary) -> void:
 	holes.get_or_add(hole.tile, []).append(hole)
 	var zero := WorldOrigin.to_scene(hole.tile)
 	var box := AABB(hole.box.position + zero, hole.box.size)
-	var all: Array[MeshCut.Holder] = []
-	for t: Variant in _holders:
-		if is_instance_valid(t):
-			all.append_array(_holders[t])
+	var all := _near(box)
 	for r in _rooms:
-		all.append_array(r.holders)
+		for h: MeshCut.Holder in r.holders:
+			if _meets(h, box):
+				all.append(h)
 	for h in all:
-		if h.split or not _meets(h, box):
+		if h.split:
 			continue
 		if h.solid:
 			_cut_one(h, hole, out)
@@ -802,13 +851,12 @@ func cut_box(box: AABB, like: String) -> void:
 			Plane(Vector3.DOWN, -b.position.y), Plane(Vector3.BACK, b.end.z), Plane(Vector3.FORWARD, -b.position.z)])
 	hole.boxes.append(b)
 	posts.append({"hole": hole, "mesh": like})
-	for t: Variant in _holders:
-		for h: MeshCut.Holder in _holders[t] if is_instance_valid(t) else []:
-			if h.solid and _meets(h, box):
-				if not h.ready:
-					_now_ready(h)
-				if not h.cut(hole.moved(zero - h.node.global_position)).is_empty():
-					h.show()
+	for h in _near(box):
+		if h.solid:
+			if not h.ready:
+				_now_ready(h)
+			if not h.cut(hole.moved(zero - h.node.global_position)).is_empty():
+				h.show()
 
 
 static func _area(p: PackedVector3Array) -> float:
@@ -886,16 +934,13 @@ func _in_room(p: Vector3) -> bool:
 ## The triangles of the houses in a box of the scene, three corners each.
 func _house_faces(box: AABB) -> PackedVector3Array:
 	var out := PackedVector3Array()
-	for t: Variant in _holders:
-		if not is_instance_valid(t):
+	for h in _near(box):
+		if h.solid or h.split or not h.ready or not h.node.is_in_group("g_buildings"):
 			continue
-		for h: MeshCut.Holder in _holders[t]:
-			if h.solid or h.split or not h.ready or not _meets(h, box) or not h.node.is_in_group("g_buildings"):
-				continue
-			var zero := h.node.global_position
-			for k: int in h.near(AABB(box.position - zero, box.size)):
-				for p in h.corners(k):
-					out.append(p + zero)
+		var zero := h.node.global_position
+		for k: int in h.near(AABB(box.position - zero, box.size)):
+			for p in h.corners(k):
+				out.append(p + zero)
 	return out
 
 
@@ -1044,6 +1089,7 @@ func forget() -> void:
 	posts.clear()
 	_rooms.clear()
 	_holders.clear()
+	_field.clear()
 	_urgent.clear()
 	rubble.forget()
 	rails.forget()

@@ -820,6 +820,11 @@ Where things are: `shaders/house.gdshaderinc` (plaster of three ages, slabs, bri
 - Cells in parts (1.1.2027): some parts had only triangles without an area; Jolt leaves those out and then refuses the empty shape with an error, 20 to 50 times in a drive. Such triangles are dropped now
   (`MeshCut.NO_AREA`). It was found because all `^ERROR:` lines of the test logs were counted, not only `SCRIPT ERROR`: do that after every change of collision. The same count showed 610 complaints about negative boxes
   of flat signs, which are left out of the squares now (they never broke).
+- A wall breaks (1.1.2027, `--slow=9` with `destruction_test --kmh=90`, in the cloud): the step that breaks one took about 6 ms and now takes 3.5. What it was: starting four Ogg sounds 1.5 ms (0.5 ms each; `Sound` keeps
+  the sounds of blows decoded, 0.01 to 0.08 ms), asking thousands of holders for their box 1 ms twice (`Destruction._near`: squares of 32 m), the lamps and panes that follow the metal and the 22 bodies of the rubble in one
+  step (now over the next pictures). First try that did not help: to ask every holder once more cheaply made `_what` slower (0.4 to 1.1 ms), because the old loop stopped at the first wall it found.
+- `--slow` headless shows 3 to 5 ms of `rest` in every picture, also with `--max-fps 0`, in a drive without walls too: nothing of ours is in it. The 12 ms on the PC are not found here.
+- `--traffic=0` switched the traffic on (only "is it given" was asked): an option that takes a number must read the number.
 
 ## Night after photos of real roads (1.1.2027)
 
