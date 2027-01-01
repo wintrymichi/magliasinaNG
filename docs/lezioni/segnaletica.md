@@ -339,11 +339,15 @@ michi's pictures of Lugano: a lane line that runs on past the stop line, a turn 
 
 ## Kerbs read as white lines, half crossings, fences on the pavement (street_order, 2027-01-01)
 
-- `lines_orto` read pale granite kerbs as white edge lines: 21 km in Lugano, 4.4 km in Biasca. The distance from the kerb stone shows it: a clear peak
-  at 0.1 to 0.4 m, hardly anything from 0.5 m on. Looked at in the aerial photo at seven places in Lugano: no line at any.
+- `lines_orto` read pale granite kerbs as white edge lines in the centre of Lugano: 6 km, in the aerial photo 17 places of 19 are a kerb and no line,
+  the other two were an arrow and letters (kept since: a line is under 0.21 m wide, straight and at least 6 m long).
+- First wrong rule: every line within 0.45 m of a kerb stone, anywhere (21 km in Lugano, 4.4 km in Biasca, 2.3 km in ti_2_4). In Biasca four places of
+  four were REAL edge lines: outside the centres a road has one 0.2 m from its kerb. Only the lines along the slabs of a centre go. Having checked a rule
+  in one town says nothing about the villages and the mountain roads: look at the photo of each kind of place before counting a success.
+- The height was weighed so weakly that lines on the motorway went because of stones on a bridge: less than 0.5 m apart in height.
 - Distance in 3D missed most of them, as the top of the stone is 0.12 m higher: measure on the plan.
 - Judging a whole line by its median and its 90 % left the line in michi's picture where it was (31 m, the last part without stones beside it) and found
-  only 9 of the 21 km. It is judged piece by piece now, every 4 m; runs from 5 m on go, rests under 3 m go with them.
+  less than half of them. It is judged piece by piece now, every 4 m; runs from 5 m on go, rests under 3 m go with them.
 - A second run found lines that the first had left: the count (`fault_count`) is made on the finished level, not taken from the step's own report.
 - Half a crossing was a car on it in the photo. Bars go on at the same distance up to the other kerb (62 in Lugano, 3 in Biasca).
 - A fence of OSM stands where its line was drawn, in the middle of our pavement. In the aerial photo of Parco Ciani it stands on the granite edge of

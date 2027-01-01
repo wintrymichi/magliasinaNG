@@ -3,8 +3,8 @@ the finished level:
 
 - kerb_lines: lines_orto reads the white lines in the aerial photo, and a pale granite kerb in the sun is a white line there, too. It laid
   them on the road beside the kerb, wavering by what the survey and the photo differ. A white line that runs within BY m of a kerb stone goes.
-  Looked at in the photo at seven places of Lugano: none of them had a line there. They are a class of their own: 19 km within 0.4 m of a kerb
-  (even from 0.1 to 0.4), hardly any from there to 0.5;
+  Only along the slabs of a centre: looked at in the photo at seven places of Lugano, none of them had a line there. Outside the centres a road
+  does have an edge line 0.2 m from its kerb (Biasca, four places of four), and the distance alone can't tell one from the other;
 - whole_crossings: the photo shows a crossing half hidden under a car or a tree, and only the other half was laid. A row of yellow bars that ends in
   the middle of the carriageway goes on with the same step to the pavement;
 - fences: OpenStreetMap's fences are up to some metres off. One that stood in the middle of a pavement, where people walk, goes to
@@ -34,10 +34,11 @@ from level_shapes import LevelShapes, on_faces, parts_of, plain, write_files
 from markings_net import CARRIAGE_MATS, ROAD_MATS
 from road_mesh import TriSurface
 from stone_kerbs import GROUP, STONE, WALK, area2, rim, weld
-from walk_slabs import SLAB, flat, triangles
+from walk_slabs import FLOORS, SLAB, Floors, flat, triangles
 
 BY, BY_MOST = 0.45, 0.70          # m from the line to the kerb stone: the middle value, nine tenths of it
-THIN, LONG = 0.35, 1.5            # m: a strip of paint this narrow and long is a line
+BESIDE = 0.6                      # m from a kerb stone to the slabs behind it
+THIN, LONG = 0.21, 6.0            # m: a strip of paint this narrow and long is a line (an arrow is shorter)
 HALF = 2.0                        # m to either side that decide whether a line runs along a kerb here
 RUN, STUB = 5.0, 3.0              # m: a shorter run along a kerb stays; a shorter rest of a line goes with it
 FREE = 1.7                        # m of asphalt between the last bar and the kerb: one more bar fits
@@ -60,8 +61,8 @@ def stone_points(stones):
 
 
 def pavements(zi, L):
-    """(faces of the pavements, faces of the tops of their kerb stones)."""
-    W, S = [np.zeros((0, 3, 3))], [np.zeros((0, 3, 3))]
+    """(faces of the pavements, faces of the tops of their kerb stones, those of the pavements that are slabs)."""
+    W, S, B = [np.zeros((0, 3, 3))], [np.zeros((0, 3, 3))], [np.zeros((0, 3, 3))]
     for s in L.shapes:
         if s.group != GROUP or not s.file.endswith(".cdae"):
             continue
@@ -73,7 +74,19 @@ def pavements(zi, L):
                         S.append(t[k])
                     else:
                         W.append(t)
-    return np.concatenate(W), np.concatenate(S)
+                        if m == SLAB:
+                            B.append(t)
+    return np.concatenate(W), np.concatenate(S), np.concatenate(B)
+
+
+def in_centre(L, walk, slabs, stones):
+    """The kerb stones along the slabs of a centre (before walk_slabs has laid any: where it will, as far as the houses tell)."""
+    if not len(stones):
+        return stones
+    if not len(slabs):
+        return stones[Floors(L, walk.mean(1)).at(stones.mean(1)) >= FLOORS] if len(walk) else stones[:0]
+    q, _ = sampled(slabs.reshape(-1, 3), slabs[:, [1, 2, 0]].reshape(-1, 3))
+    return stones[np.isfinite(cKDTree(q).query(stones.mean(1), distance_upper_bound=BESIDE)[0])]
 
 
 def kerb_lines(W, stones):
@@ -81,10 +94,13 @@ def kerb_lines(W, stones):
     gone = np.zeros(len(W), bool)
     if not len(W) or not len(stones):
         return gone, 0.0
-    lab, _, width, length, _ = sl.strips(W)
+    lab, _, width, length, reach = sl.strips(W)
     q, _ = sampled(stones.reshape(-1, 3), stones[:, [1, 2, 0]].reshape(-1, 3))
-    d, _ = cKDTree(q * [1, 1, 0.2]).query(W.mean(1) * [1, 1, 0.2], distance_upper_bound=3.0)          # (a kerb of a bridge above is none)
-    d = np.where(np.isfinite(d), d, 3.0)
+    c = W.mean(1)
+    d, i = cKDTree(q * [1, 1, 0.2]).query(c * [1, 1, 0.2], distance_upper_bound=3.0)
+    there = np.isfinite(d)
+    there[there] = np.abs(q[i[there], 2] - c[there, 2]) < 0.5                       # a kerb of a bridge above is none
+    d = np.where(there, d, 3.0)
     o = np.lexsort((d, lab))
     w = (sl.area_of(W) if hasattr(sl, "area_of") else np.ones(len(W)))[o]
     n = int(lab.max()) + 1
@@ -95,7 +111,7 @@ def kerb_lines(W, stones):
     for lim, v in ((0.5, mid), (0.9, most)):
         k = share >= lim - 1e-9
         np.minimum.at(v, lab[o][k], d[o][k])
-    thin = (width < THIN) & (length > LONG)
+    thin = (width < THIN) & (length > LONG) & (reach > 0.8 * np.minimum(length, 20.0))      # no arrow, no letter
     bad = thin & (mid < BY) & (most < BY_MOST)
     gone = bad[lab]
     metres = float(length[bad].sum())
@@ -250,7 +266,7 @@ def fences(zi, L, walk, stones, out):
     return rep
 
 
-def paint(zi, L, stones, walk, out):
+def paint(zi, L, stones, centre, out):
     mine, net, names = [], {}, {}
     for s in L.shapes:
         if s.group == sl.GROUP and sl.NET_SHAPE.search(s.file):
@@ -261,7 +277,7 @@ def paint(zi, L, stones, walk, out):
     net = {m: np.concatenate(T) for m, T in net.items()}
     none = np.zeros((0, 3, 3))
     W, Y = net.get(sl.WHITE, none), net.get(sl.YELLOW, none)
-    gone, metres = kerb_lines(W, stones)
+    gone, metres = kerb_lines(W, centre)
     rep = {"kerb_lines_m": round(metres), "crossings_whole": 0, "bars": 0}
     W = W[~gone]
     faces = {}
@@ -295,7 +311,7 @@ def paint(zi, L, stones, walk, out):
         rep["places"] = [[round(float(v), 1) for v in np.mean([(a + b) / 2 for a, b in t["bars"]], 0)] for t in todo][:400]
     if not gone.any() and not todo:
         return rep
-    gone, metres = kerb_lines(W, stones)                          # what the new bars cut short or made longer
+    gone, metres = kerb_lines(W, centre)                          # what the new bars cut short or made longer
     W = W[~gone]
     rep["kerb_lines_m"] += round(metres)
     net.update({k: v for k, v in ((sl.WHITE, W), (sl.YELLOW, Y)) if len(v)})
@@ -322,26 +338,26 @@ def faults(root):
     """For fault_count: metres of white line that are a kerb, crossings that end in the middle of the road."""
     zi = bng.LevelFiles(root)
     L = LevelShapes(zi, f"levels/{LEVEL_NAME}")
-    _, stones = pavements(zi, L)
+    walk, stones, slabs = pavements(zi, L)
     if not len(stones):
         return {"kerbs_as_lines_m": 0, "half_crossings": 0}
     T = {m: np.concatenate([np.zeros((0, 3, 3))] + [t for s in L.shapes if s.group == sl.GROUP and sl.NET_SHAPE.search(s.file) for _, t in L.tris(s, lambda k, m=m: k == m)])
          for m in (sl.WHITE, sl.YELLOW)}
     on = [sl.flat_faces(t) for s in L.shapes if s.group == "roads/surfaces" for _, t in L.tris(s, lambda m: m in CARRIAGE_MATS)]
     half = len(whole_crossings(T[sl.YELLOW], TriSurface(np.concatenate(on)), stone_points(stones))) if on and len(T[sl.YELLOW]) else 0
-    return {"kerbs_as_lines_m": kerb_lines(T[sl.WHITE], stones)[1], "half_crossings": half}
+    return {"kerbs_as_lines_m": kerb_lines(T[sl.WHITE], in_centre(L, walk, slabs, stones))[1], "half_crossings": half}
 
 
 def street_order_step(root, report=None):
     t0 = time.time()
     zi = bng.LevelFiles(root)
     L = LevelShapes(zi, f"levels/{LEVEL_NAME}")
-    walk, stones = pavements(zi, L)
+    walk, stones, slabs = pavements(zi, L)
     if not len(walk) or not len(stones):
         print("street_order: no pavement with kerb stones in the level, nothing done", flush=True)
         return 0
     out = {}
-    rep = paint(zi, L, stones, walk, out)
+    rep = paint(zi, L, stones, in_centre(L, walk, slabs, stones), out)
     rep.update(fences(zi, L, walk, stones, out))
     if out:
         write_files(zi, out)

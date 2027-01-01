@@ -29,7 +29,7 @@ def corner():
 
 
 def test_two_legs_meet_in_a_mitre_and_nothing_is_lost():
-    T, N, U, src, n = corner()
+    T, N, U, _, n = corner()
     assert n == 2
     assert np.isclose(m2(T).sum(), 144) and (m2(T) > 0).all()
     assert np.allclose(N, [0, 0, 1])
@@ -54,7 +54,7 @@ def test_a_short_leg_gives_way():
     T = sheet(0, 20, 0, 3)
     N = np.broadcast_to([0, 0, 1.0], T.shape).copy()
     A, B = np.array([[0.0, 0], [20, 0]]), np.array([[20.0, 0], [20, 0.5]])
-    _, _, U, _, n = ws.lay(T, N, np.zeros(len(T), int), A, B, np.zeros(2, int))
+    _, _, _, _, n = ws.lay(T, N, np.zeros(len(T), int), A, B, np.zeros(2, int))
     assert n == 1
 
 
@@ -75,6 +75,18 @@ def test_a_line_along_the_kerb_goes_and_a_line_in_the_road_stays():
     gone, metres = so.kerb_lines(W, stones)
     y = W.mean(1)[:, 1]
     assert (gone == (y < 0.6)).all() and 28 < metres < 32
+
+
+def test_an_arrow_beside_the_kerb_stays():
+    stones = sheet(0, 40, -0.16, 0, 0.12)
+    shaft = line(0, 3, 0.35)
+    head = np.array([[[3, 0.35 - 0.075, 0.01], [3.9, 0.35, 0.01], [3, 0.35 + 0.075, 0.01]], [[3, 0.35 + 0.075, 0.01], [3.9, 0.35, 0.01], [3, 0.8, 0.01]],
+                     [[3, 0.35 - 0.075, 0.01], [3, 0.05, 0.01], [3.9, 0.35, 0.01]]])
+    assert not so.kerb_lines(np.concatenate([shaft, head]), stones)[0].any()
+
+
+def test_a_kerb_of_a_bridge_above_is_none():
+    assert not so.kerb_lines(line(0, 30, 0.3), sheet(0, 40, -0.16, 0, 1.5))[0].any()
 
 
 def test_a_line_that_leaves_the_kerb_loses_only_the_part_along_it():

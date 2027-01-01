@@ -71,7 +71,7 @@ def flat(T):
 
 def parts(P, F):
     """(number of its connected piece for every face, how many)."""
-    n, c = connected_components(coo_matrix((np.ones(2 * len(F), bool), (F[:, [0, 1]].ravel(), F[:, [1, 2]].ravel())), shape=(len(P),) * 2), directed=False)
+    _, c = connected_components(coo_matrix((np.ones(2 * len(F), bool), (F[:, [0, 1]].ravel(), F[:, [1, 2]].ravel())), shape=(len(P),) * 2), directed=False)
     u, c = np.unique(c[F[:, 0]], return_inverse=True)
     return c, len(u)
 
@@ -479,7 +479,7 @@ def walk_slabs_step(root, report=None):
             _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
             tri = inv.ravel().reshape(-1, 3)
             ok = (tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 0] != tri[:, 2])
-            det.append(dict(positions=V[first], normals=no[first], uvs=uv[first], tris=tri[ok], tri_materials=m[ok]))
+            det.append({"positions": V[first], "normals": no[first], "uvs": uv[first], "tris": tri[ok], "tri_materials": m[ok]})
         r = 0.5 * float(np.linalg.norm(np.ptp(det[0]["positions"], axis=0))) * optimize_level.PIX_K
         out[s.file] = cdae.encode_details([(max(4, round(r / NEAR)), det[0]), (2, det[1])], [STONE, WALK, SLAB], "sidewalks_a")
         now += len(det[0]["tris"])
