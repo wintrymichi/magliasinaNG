@@ -4,6 +4,7 @@
 
 #include "res://shaders/fade.gdshaderinc"
 #include "res://shaders/surface.gdshaderinc"
+#include "res://shaders/headlight.gdshaderinc"
 #include "res://shaders/detail.gdshaderinc"
 #include "res://shaders/house.gdshaderinc"
 #if defined(MANY) && !defined(BLEND) && !defined(SCISSOR)
@@ -356,4 +357,7 @@ void fragment() {
 		ALBEDO = al; ROUGHNESS = ro; NORMAL = n; SPECULAR = sp;
 	}
 #endif
+	float glare = in_beam(place, normalize((INV_VIEW_MATRIX * vec4(flat_n, 0.0)).xyz));
+	ALBEDO *= glare;
+	SPECULAR *= glare;
 }

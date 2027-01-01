@@ -48,7 +48,7 @@ func _ready() -> void:
 	_far.visible = false
 	add_child(_far)
 	beam()                               # takes a moment: now, not at dusk
-	beam(true)
+	RenderingServer.global_shader_parameter_set("headlight_map", beam(true))
 	_build()
 	_shops.world = world
 	add_child(_shops)
@@ -145,6 +145,8 @@ func _headlights() -> void:
 		car.add_child(_back)
 	if _head:
 		_head.visible = on
+		if not on:
+			RenderingServer.global_shader_parameter_set("headlight_at", Vector4.ZERO)
 		_back.visible = on
 		var fine: bool = Graphics.get_option("lights") >= 2
 		_head.shadow_enabled = fine
@@ -209,6 +211,11 @@ func _process(dt: float) -> void:
 		RenderingServer.global_shader_parameter_set("headlight", Vector4(car.global_position.x, car.global_position.z, beam.x, beam.y))
 	if on and _head and _head.is_inside_tree():
 		_look_ahead(dt)
+		var at := _head.global_position
+		var to := -_head.global_basis.z
+		var strong := _head.light_energy if high and _head.light_projector else 0.0
+		RenderingServer.global_shader_parameter_set("headlight_at", Vector4(at.x, at.y, at.z, strong))
+		RenderingServer.global_shader_parameter_set("headlight_to", Vector4(to.x, to.y, to.z, _head.spot_range))
 	_in -= dt
 	if not on or _in > 0.0:
 		return
@@ -230,7 +237,7 @@ func _process(dt: float) -> void:
 	# only a wet road mirrors the lamps in long bands; on a dry one there is hardly a hint of them
 	var mirrors := smoothstep(0.05, 0.50, Daylight.wet)
 	for l in _pool:
-		l.light_specular = lerpf(0.12, 0.9, mirrors)
+		l.light_specular = lerpf(0.03, 0.9, mirrors)
 	for l in _signals:
 		l.light_specular = lerpf(0.35, 4.0, mirrors)
 	_show_signals(traffic.glow.shine if traffic else shine)

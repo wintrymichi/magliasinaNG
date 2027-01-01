@@ -895,6 +895,10 @@ paint that throws the headlights back, lit petrol signs, fog in banks that takes
 - High beam (L, right stick up): the same light with a second picture, 170 m instead of 75. Near the car the road must stay as with the dipped beam,
   so the picture is divided by the higher power there. An axis as a switch needs its own latch (`Game._stick`), and the pedals of a steering wheel
   rest at the end of such an axis: only known gamepads count.
+- **A white house in the high beam was a glowing shape without windows** (PC, build 36). The road at 100 m gets the light at less than one degree, a
+  wall at 50 m gets sixty times as much, so no strength and no picture of the beam suits both. `headlight.gdshaderinc` works out how much light of the
+  high beam a place gets and lowers the colour of what stands upright there (walls, poles, trunks); the ground stays as it was. It must follow the
+  light's own numbers (range, both fall-offs): without the fall-off to the edge of the cone the kerbs got too dark.
 - From the driver's seat the left windscreen pillar was the brightest thing at night. Neither the engine's sky light nor the moon without shadows
   nor the light behind the car knows that there is a roof: the pale lining got all of it. `CarBody.INSIDE` darkens what lies in the cabin while
   the lamps are on. Look at every light change from the driver's seat too (`tests/look`, `eye=2`).
