@@ -823,6 +823,10 @@ paint that throws the headlights back, lit petrol signs, fog in banks that takes
   even with everything at its lowest (`--view=0 --detail=0 --reach=420`). Two of them at once do not fit in 15 GB.
 - Lights of far villages: a third of the register's buildings as points, one draw for 9 km (`far_lights.gd`). The register has no
   heights: the nearest road of the traffic net gives one.
-- Tyre smoke as ray-marched puffs: with an opacity of 9 per puff they were solid white balls, with 3.4 and a high threshold
-  the smoke was gone. 6 with a soft edge and about 260 overlapping puffs gives one cloud. Judge it from the side, a second
-  into the slide: from behind the car, the young puffs by the wheel say nothing about the cloud.
+- Tyre smoke as ray-marched puffs: with an opacity of 9 per puff they were solid white balls; 260 thin puffs a wheel gave a fine cloud in a
+  slide, but in a burnout on the spot they hid the whole car as one flat grey wall, and 500 pictures over each other cost far too much.
+  Now 100 a wheel (half of them when standing), one look at the fine noise a ray, and puffs within 6.5 m of the eye fade out. Judge a slide
+  from the side a second into it, and a burnout after 2.5 s from behind: a picture at the first moment says nothing.
+- The map's sodium colour (1, 0.615, 0.344) is made for BeamNG's lights; Godot reads it as sRGB and it came out salmon. `NightLights.tint`
+  makes it amber, judged beside a photo.
+- Two runs of the map at once were killed for lack of memory again, 7 GB each. One at a time, also when one of them is "small".
