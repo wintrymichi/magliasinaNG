@@ -24,6 +24,7 @@ var _near := 0                           # wanted and not there, near the car, s
 var missing := 0                         ## the same for the last whole round
 var rounds := 0
 var _counts := false                     # a whole round has been looked at since again()
+static var no_far_roads := Game.option("far_roads") == "0"      # to measure what the coarser levels of the roads cost the card
 static var off := Game.option("levels") == "all"      # tests: everything is there, as before
 
 
@@ -35,6 +36,8 @@ static func sort_out(kids: Array[Node], here: Vector3) -> Array:
 	for c in kids:
 		if not c is MeshInstance3D or c.get_child_count() > 0:
 			continue
+		if no_far_roads and c.is_in_group("g_roads") and c.visibility_range_begin > 0.0:
+			c.hide()
 		var path: String = c.get_meta("away", c.mesh.resource_path if c.mesh else "")
 		var cut := path.rfind("_")
 		var i := path.substr(cut + 1).to_int()

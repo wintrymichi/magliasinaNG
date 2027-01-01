@@ -35,6 +35,8 @@ func _run() -> void:
 	get_viewport().disable_3d = true          # the loading screen has switched it on again
 	await g.world.load_now(float(Game.option("reach", "1500")))
 	print("   loaded at %d s" % (Time.get_ticks_msec() / 1000))
+	if Game.option("lamps") != "":
+		_more_lamps(g, JSON.parse_string(FileAccess.get_file_as_string(Game.option("lamps")))["lamps"])
 	for i in 60:
 		await get_tree().physics_frame
 	RenderingServer.render_loop_enabled = true
@@ -49,6 +51,7 @@ func _run() -> void:
 		var name := "%s_%d" % [Game.option("tag", "look"), n]
 		n += 1
 		var at_once := false
+		var clock := -1.0                     # clock=: seconds of the traffic, to choose what its lights show
 		for part in item.split("/"):
 			if part == "car":
 				g.camera.make_current()
@@ -98,6 +101,8 @@ func _run() -> void:
 				cam.position = WorldOrigin.to_scene(g._safe.tile, Vector3(v[0], v[1], v[2]))
 				cam.rotation_degrees = Vector3(v[4], v[3], 0)
 				cam.make_current()
+			elif part.begins_with("clock="):
+				clock = float(part.substr(6))
 			elif "=" in part:
 				var k := part.get_slice("=", 0)
 				if Graphics.OPTIONS.has(k):
@@ -113,6 +118,8 @@ func _run() -> void:
 			for f in 40:
 				await get_tree().process_frame
 			RenderingServer.render_loop_enabled = true
+		if clock >= 0.0:
+			g.traffic.sim.time = clock
 		for f in 1 if at_once else int(Game.option("frames", "4")):
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
@@ -121,6 +128,38 @@ func _run() -> void:
 			print(name, "  rays: ", g.ray_tracing.stats)
 		print(name, " ", item, "  draws %d" % Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	get_tree().quit()
+
+
+## Lamps of the report of the map's step road_lamps, [x, y, z, heading] in metres of the level, for packs that came before it.
+func _more_lamps(g: Game, lamps: Array) -> void:
+	var mast := CylinderMesh.new()
+	mast.height = 10.4
+	mast.top_radius = 0.06
+	mast.bottom_radius = 0.11
+	mast.material = StandardMaterial3D.new()
+	mast.material.albedo_color = Color(0.42, 0.43, 0.42)
+	for k: String in g.world.loaded:
+		var n: Node3D = g.world.loaded[k]
+		if not n.has_meta("lights"):
+			continue
+		var tile := Vector2i(int(k.get_slice("_", 1)), int(k.get_slice("_", 2)))
+		var a: PackedFloat32Array = n.get_meta("lights")
+		for l: Array in lamps:
+			var at := Vector3(l[0] + 7230.0 - tile.x * 384.0, l[2], -(l[1] + 4731.0 - tile.y * 384.0))
+			if at.x < 0 or at.x >= 384 or at.z > 0 or at.z <= -384:
+				continue
+			var turn := deg_to_rad(l[3])
+			var head := at + Vector3(cos(turn) * 1.44, 10.15, -sin(turn) * 1.44)
+			# Madonna del Piano has sodium lamps (beamng/dati/lamp_places.json); the step writes the colours, this is only its picture.
+			var c := Color(1.0, 0.615, 0.344) if l[0] < -2000.0 else Color(1.0, 0.87, 0.70)
+			a.append_array([head.x, head.y, head.z, c.r, c.g, c.b, 40.0])
+			var mi := MeshInstance3D.new()
+			mi.mesh = mast
+			mi.position = at + Vector3.UP * 5.2
+			n.add_child(mi)
+		n.set_meta("lights", a)
+		if n.has_node("Halos"):
+			n.get_node("Halos").free()
 
 
 func _plate(g: Game, at: Vector3, size: Vector3, grey: float) -> void:

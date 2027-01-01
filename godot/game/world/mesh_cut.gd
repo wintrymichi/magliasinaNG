@@ -52,6 +52,7 @@ class Holder:
 	var squares := {}                    # with `split`: square of PART_M -> its parts; one that flew off has "gone"
 	var split := false
 	var pieces: Array[Holder] = []       # of a body: itself in small parts, made by the worker (Destruction._apart)
+	var gone := false                    # a body that its parts have taken the place of
 	var drawn := false                   # the node has our mesh, with the holes
 
 	## Levels has taken its mesh off the graphics card. It comes back when the car is near, see Destruction._came.

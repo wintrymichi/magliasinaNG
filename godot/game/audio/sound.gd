@@ -18,6 +18,7 @@ var VOLUMES := {}
 ## Hour of the day (0-24), for birds or crickets: whoever moves the sun sets it.
 var hour := 14.0
 var _files := {}
+var _counts := {}
 var _volume := {}
 var _ui := AudioStreamPlayer.new()
 var inside_now := 0.0                    ## 0 outside the car, 1 in it
@@ -62,7 +63,8 @@ func _ready() -> void:
 	for dir in ["car", "world", "menu", "jet"]:
 		for f in ResourceLoader.list_directory("res://audio/" + dir):
 			if f.ends_with(".ogg"):
-				_files[f.get_basename()] = load("res://audio/%s/%s" % [dir, f])
+				var s: AudioStreamOggVorbis = load("res://audio/%s/%s" % [dir, f])
+				_files[f.get_basename()] = _unpacked(s) if f.begins_with("hit_") else s
 	_ui.bus = "Menu"
 	add_child(_ui)
 
@@ -97,7 +99,7 @@ func ui(kind: String) -> void:
 
 
 func stream(file: String, loop := false) -> AudioStream:
-	var s: AudioStreamOggVorbis = _files.get(file)
+	var s: AudioStream = _files.get(file)
 	if s == null:
 		push_error("no sound " + file)
 	elif loop:
@@ -106,12 +108,33 @@ func stream(file: String, loop := false) -> AudioStream:
 	return s
 
 
+## The sound of a blow, decoded (one channel). To start an Ogg file takes half a millisecond, a blow starts four at once, and that in the
+## physics step in which a wall breaks; this starts in some hundredths of one. All 33 together take 1.2 MB.
+static func _unpacked(s: AudioStreamOggVorbis) -> AudioStream:
+	var p := s.instantiate_playback()
+	p.start(0.0)
+	var a: PackedVector2Array = p.mix_audio(1.0, int(s.get_length() * AudioServer.get_mix_rate()))
+	if a.is_empty():
+		return s
+	var data := PackedByteArray()
+	data.resize(a.size() * 2)
+	for i in a.size():
+		data.encode_s16(i * 2, int(clampf(a[i].x, -1.0, 1.0) * 32767.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = int(AudioServer.get_mix_rate())
+	w.data = data
+	return w
+
+
 ## How many files are called `name`_0, _1...
 func count(file: String) -> int:
-	var n := 0
-	while _files.has("%s_%d" % [file, n]):
-		n += 1
-	return n
+	if not _counts.has(file):
+		var n := 0
+		while _files.has("%s_%d" % [file, n]):
+			n += 1
+		_counts[file] = n
+	return _counts[file]
 
 
 ## Where the listener is: `inside` the car (0 or 1), `echo` 0 in the open ... 1 in a tunnel.

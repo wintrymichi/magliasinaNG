@@ -10,8 +10,10 @@ const LOOSE := {
 }
 const SLIDES := 3.0                      ## m/s of the rubber over the road from which it smokes
 const LIFE := 3.0
+const HANGS := 2.0                       ## so many times longer volumetric smoke hangs in the air
+const STEPS := 5                         ## places a ray looks at inside a puff
 const STANDING := 0.3                    ## how thick the smoke is when the car stands: all puffs are at one place then
-const AMOUNT := [0, 50, 130]             ## puffs a wheel, by Graphics' smoke
+const AMOUNT := [0, 50, 130, 100]             ## puffs a wheel, by Graphics' smoke
 
 var car: Car
 var amounts := PackedFloat32Array([0, 0, 0, 0])      ## 0-1, what each wheel gives now
@@ -48,6 +50,9 @@ func _build() -> void:
 	var look := ShaderMaterial.new()
 	look.shader = load("res://shaders/smoke.gdshader")
 	look.render_priority = CarShade.SMOKE_BEFORE
+	if Graphics.get_option("smoke") == 3:
+		look.set_shader_parameter("steps", STEPS)
+		look.set_shader_parameter("billows", Daylight.soft_noise)
 	var behind: ShaderMaterial = look.duplicate()
 	behind.render_priority = CarShade.SMOKE_BEHIND
 	behind.set_shader_parameter("nearer", -1.0)
@@ -57,7 +62,7 @@ func _build() -> void:
 	for i in 4:
 		var e := GPUParticles3D.new()
 		e.amount = n
-		e.lifetime = LIFE
+		e.lifetime = LIFE * _hangs()
 		e.fixed_fps = 0                  # as often as a picture: from and to are those of the picture
 		e.local_coords = true
 		e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -70,6 +75,10 @@ func _build() -> void:
 		add_child(e)
 		_emitters.append(e)
 		_last.append(Vector3.INF)
+
+
+func _hangs() -> float:
+	return HANGS if Graphics.get_option("smoke") == 3 else 1.0
 
 
 func _process(dt: float) -> void:
@@ -128,17 +137,22 @@ func _process(dt: float) -> void:
 		m.set_shader_parameter("to", at)
 		m.set_shader_parameter("push", push)
 		m.set_shader_parameter("spread", spread)
+		if _hangs() > 1.0:
+			if kind == "smoke":
+				how = Vector4(4.6, 0.16, 1.1, 1.0)
+			else:
+				how.w /= HANGS                     # dust and spray fall as before
 		m.set_shader_parameter("kind", how)
 		colour.a *= 0.45 + 0.55 * a
 		if kind == "smoke":
-			colour.a *= lerpf(STANDING, 1.0, smoothstep(2.0, 14.0, speed))
+			colour.a *= lerpf(STANDING if _hangs() == 1.0 else 0.55, 1.0, smoothstep(2.0, 14.0, speed))
 		m.set_shader_parameter("colour", colour)
 		_last[i] = at
-		e.amount_ratio = 0.15 + 0.85 * a
+		e.amount_ratio = (0.15 + 0.85 * a) * (1.0 if _hangs() == 1.0 else lerpf(0.5, 1.0, smoothstep(2.0, 10.0, speed)))
 		e.visibility_aabb = AABB(at - Vector3(120, 20, 120), Vector3(240, 60, 240))
 		e.emitting = true
 
 	# nothing flies any more: the emitters may move, so that their numbers stay small
 	_quiet = 0.0 if amounts[0] + amounts[1] + amounts[2] + amounts[3] > 0.0 else _quiet + dt
-	if _quiet > LIFE * 1.3 and position.distance_to(car.global_position) > 500.0:
+	if _quiet > LIFE * _hangs() * 1.3 and position.distance_to(car.global_position) > 500.0:
 		position = car.global_position

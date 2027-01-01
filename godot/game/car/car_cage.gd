@@ -101,8 +101,7 @@ func push(a: Vector3, b: Vector3, way: Vector3, deep: float, fresh := true) -> v
 		_speed[i] += (to - rest[i]) * 9.0
 		now[i] += (to - rest[i]) * 0.8
 		rest[i] = to
-	_swing = 0.7
-	_upload()
+	_swing = 0.7                         # update() sends it to the card, once a picture and not for every blow
 	_tell(1.0)
 
 

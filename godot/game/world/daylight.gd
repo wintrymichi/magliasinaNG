@@ -10,6 +10,7 @@ const HOURS := [6.1, 9.0, 13.4, 16.5, 20.7, 21.6, 23.5]   ## by Graphics' time, 
 const SPEEDS := [0.0, 12.0, 60.0]
 const LAT := 46.0
 const LON := 8.9
+const MOON := 0.035                      ## the moon's light at the ground: beyond the lamps and headlights it is dark
 const PATTERN := 24000.0                 ## the clouds' pattern repeats: the same number as in sky.gdshader
 const SUN_POWER := 11.0                  ## irradiance above the air: the sun at noon is then about 2.6 as a light
 const EYE_OPEN := 1.45                    ## the most and the least that auto exposure makes of the light
@@ -19,6 +20,11 @@ const DUSK_LIFT := 3.6                    ## how much light the shade gets with 
 const DAY_EXPOSURE := 0.64               ## asphalt of 0.12 in the sun is a middle grey, 130 to 145 of 255
 const WIND := Vector2(6.5, 2.5)
 
+static var soft_noise: ImageTexture3D    ## also in the smoke (tyre_smoke.gd)
+var _banks := FogVolume.new()
+var _bank_mat := ShaderMaterial.new()
+var _bank_drift := Vector3.ZERO
+var _road := 0.0                         ## about the height of the road under the camera
 var hour := 16.5:                        ## local summer time, 0-24
 	set(v):
 		hour = fposmod(v, 24.0)
@@ -72,6 +78,10 @@ func _ready() -> void:
 	_env_node = WorldEnvironment.new()
 	_env_node.environment = env
 	add_child(_env_node)
+	_bank_mat.shader = load("res://shaders/fog_banks.gdshader")
+	_banks.material = _bank_mat
+	_banks.shape = RenderingServer.FOG_VOLUME_SHAPE_WORLD
+	add_child(_banks)
 	_noise()
 	for k: String in Graphics.OPTIONS:
 		_on_option(k)
@@ -102,12 +112,10 @@ func _on_option(key: String) -> void:
 		"mist":
 			env.volumetric_fog_enabled = i > 0
 			_dirty = true
-			env.volumetric_fog_length = 220.0
-			env.volumetric_fog_anisotropy = 0.72
-			env.volumetric_fog_ambient_inject = 0.0
-			env.volumetric_fog_sky_affect = 0.0
+			env.volumetric_fog_length = 200.0
+			_banks.visible = i >= 2
 		"road":
-			RenderingServer.global_shader_parameter_set("wet", i / 2.0)
+			_dirty = true
 		"clouds":
 			sky_mat.set_shader_parameter("cloud_steps", [12, 20, 32, 48][i])
 			sky_mat.set_shader_parameter("air_steps", [8, 10, 12, 16][i])
@@ -136,6 +144,10 @@ func _noise() -> void:
 	var m := FastNoiseLite.new()
 	m.seed = 5
 	m.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	m.fractal_octaves = 3
+	m.frequency = 0.07
+	soft_noise = _volume(m, 32)
+	_bank_mat.set_shader_parameter("banks", soft_noise)
 	m.fractal_octaves = 4
 	m.frequency = 0.028
 	sky_mat.set_shader_parameter("cloud_map", ImageTexture.create_from_image(m.get_seamless_image(256, 256)))
@@ -236,7 +248,7 @@ func _apply_hour() -> void:
 	var dim := lerpf(1.0, 0.16, smoothstep(0.55, 0.86, cover))    # under a closed sky
 	if light.length() < 0.01:
 		dir = moon
-		light = Vector3(0.55, 0.72, 1.0) * 0.085 * night
+		light = Vector3(0.55, 0.72, 1.0) * MOON * night
 	var top := maxf(maxf(light.x, light.y), maxf(light.z, 1e-5))
 	var tone := Color(light.x / top, light.y / top, light.z / top)
 	sun.light_color = tone.linear_to_srgb()
@@ -299,7 +311,7 @@ func _apply_hour() -> void:
 	env.fog_aerial_perspective = 1.0
 	env.fog_sun_scatter = 0.12 * (1.0 - night)
 	env.fog_light_color = Color(0.62, 0.70, 0.80)
-	env.volumetric_fog_density = (0.0036 if Graphics.get_option("mist") == 2 else 0.0013) * haze
+	_apply_mist(s.y, haze)
 	var sound := get_node_or_null("/root/Sound")
 	if sound:
 		sound.set("hour", hour)
@@ -307,6 +319,26 @@ func _apply_hour() -> void:
 	if on != lamps_on:
 		lamps_on = on
 		lamps_changed.emit(on)
+
+
+## The fog by hour: thin beams by day, thick in the early morning and by night, when it also glows a little from the towns' lights.
+func _apply_mist(up: float, haze: float) -> void:
+	var i := Graphics.get_option("mist")
+	var dark := smoothstep(0.10, -0.10, up)
+	var early := smoothstep(9.5, 7.0, hour) * smoothstep(4.0, 6.0, hour)
+	var thick := maxf(dark, early)
+	env.volumetric_fog_density = [0.0, lerpf(0.0005, 0.0030, thick), lerpf(0.0006, 0.0034, thick), lerpf(0.0040, 0.0110, thick)][i] * lerpf(haze, 1.0, dark)
+	env.volumetric_fog_anisotropy = lerpf(0.72, 0.45, dark)
+	env.volumetric_fog_ambient_inject = lerpf(0.0, 0.6, early * (1.0 - dark)) if i < 3 else 0.8 * (1.0 - dark)
+	env.volumetric_fog_emission = Color(1.0, 0.66, 0.52)
+	env.volumetric_fog_emission_energy = 0.010 * dark
+	env.volumetric_fog_sky_affect = lerpf([0.0, 0.0, 0.0, 0.4][i], [0.0, 0.0, 0.25, 0.7][i], thick)
+	sky_mat.set_shader_parameter("veil", dark * [0.0, 0.0, 0.3, 1.0][i])
+	_bank_mat.set_shader_parameter("amount", [0.0, 0.0, 0.022, 0.034][i] * lerpf(0.10, 1.0, thick))
+	RenderingServer.global_shader_parameter_set("night_haze", dark * [0.0, 0.7, 1.0, 1.0][i])
+	RenderingServer.global_shader_parameter_set("fog_near", 1.0 if i > 0 else 0.0)
+	# dew: a road shines a little where the air is damp. Only the look, as the option itself
+	RenderingServer.global_shader_parameter_set("wet", maxf(Graphics.get_option("road") / 2.0, 0.34 * thick if i > 0 else 0.0))
 
 
 # ---------------------------------------------------------------- quality
@@ -398,6 +430,11 @@ func _process(dt: float) -> void:
 	if cam == null:
 		return
 	var p := cam.global_position
+	_road = p.y - 1.5 if absf(p.y - 1.5 - _road) > 40.0 else lerpf(_road, p.y - 1.5, minf(dt * 0.4, 1.0))
+	if _banks.visible:
+		_bank_drift = Vector3(fposmod(_bank_drift.x + 1.1 * dt, PATTERN), 0.0, fposmod(_bank_drift.z + 0.5 * dt, PATTERN))
+		_bank_mat.set_shader_parameter("ground", _road)
+		_bank_mat.set_shader_parameter("at", Vector3(fposmod(WorldOrigin.tile.x * 384.0, PATTERN), 0.0, fposmod(-WorldOrigin.tile.y * 384.0, PATTERN)) + _bank_drift)
 	# the true place on the map, wrapped by whole tiles first: no large number in single precision
 	var tx := fposmod(WorldOrigin.tile.x * 384.0, PATTERN)
 	var tz := fposmod(-WorldOrigin.tile.y * 384.0, PATTERN)
