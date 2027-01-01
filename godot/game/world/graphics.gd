@@ -28,7 +28,7 @@ const OPTIONS := {
 	"clouds": ["Nuvole", ["Basse", "Medie", "Alte", "Ultra"], 2],
 	"lights": ["Luci notturne", ["Poche", "Medie", "Tante", "Massime"], 2],
 	"glow": ["Bagliore delle luci", ["No", "Sì"], 1],
-	"mist": ["Nebbia volumetrica", ["No", "Leggera", "A banchi", "Fitta"], 1],
+	"mist": ["Nebbia volumetrica", ["No", "Leggera", "A banchi", "Fitta"], 2],
 	"lake": ["Lago a specchio", ["Quello che si vede", "Completo (pesante)"], 0],
 	"smoke": ["Fumo, polvere e spruzzi", ["No", "Leggeri", "Densi", "Volumetrici"], 3],
 	"motion_blur": ["Sfocatura di movimento", ["No", "Leggera", "Forte"], 1],
