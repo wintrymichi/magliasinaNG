@@ -1,1 +1,251 @@
-{"stations": [], "songs": {}}
+{
+ "stations": [
+  {
+   "key": "boccalino",
+   "name": "Radio Boccalino",
+   "slogan": "Si sente bene fino alla galleria",
+   "bed": "sottofondo",
+   "songs": [
+    "porta_romana",
+    "gigogin",
+    "tarantella_bushwick",
+    "baviera",
+    "quattro_birre",
+    "no_spam",
+    "duet_musette",
+    "cattails",
+    "piuma",
+    "barbarie",
+    "fiaba_alpina",
+    "st_louis"
+   ]
+  },
+  {
+   "key": "grammofono",
+   "name": "Radio Grammofono",
+   "slogan": "Solo dischi più vecchi del Delio",
+   "bed": "sottofondo",
+   "songs": [
+    "ritorno_pietro",
+    "ciribiribin",
+    "tesoro_mio",
+    "bersaglieri",
+    "verona",
+    "capriccio",
+    "carnevale",
+    "estudiantina",
+    "luegit",
+    "luzern"
+   ]
+  }
+ ],
+ "songs": {
+  "porta_romana": {
+   "file": "porta_romana.ogg",
+   "title": "Porta Romana bella",
+   "artist": "Canto popolare milanese",
+   "composer": "Anonymous, Milanese popular song",
+   "licence": "Public domain: released by its maker (Wikimedia Commons, PD-user)",
+   "licence_url": "https://commons.wikimedia.org/wiki/Template:PD-user",
+   "source": "https://commons.wikimedia.org/wiki/File:Anonimo_-_Porta_Romana_bella.ogg"
+  },
+  "gigogin": {
+   "file": "gigogin.ogg",
+   "title": "La bella Gigogin",
+   "artist": "Canto popolare lombardo",
+   "composer": "Paolo Giorza (1832-1914), on Lombard folk tunes",
+   "licence": "Public domain: released by its maker (Wikimedia Commons, PD-user)",
+   "licence_url": "https://commons.wikimedia.org/wiki/Template:PD-user",
+   "source": "https://commons.wikimedia.org/wiki/File:Paolo_Giorza_-_La_bella_Gigogin.ogg"
+  },
+  "tarantella_bushwick": {
+   "file": "tarantella_bushwick.ogg",
+   "title": "Bushwick Tarantella",
+   "artist": "Kevin MacLeod",
+   "composer": "Kevin MacLeod (living)",
+   "licence": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+   "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300002"
+  },
+  "baviera": {
+   "file": "baviera.ogg",
+   "title": "Meanwhile in Bavaria",
+   "artist": "Kevin MacLeod",
+   "composer": "Kevin MacLeod (living)",
+   "licence": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+   "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500057"
+  },
+  "quattro_birre": {
+   "file": "quattro_birre.ogg",
+   "title": "Four Beers' Polka",
+   "artist": "Kevin MacLeod",
+   "composer": "Kevin MacLeod (living)",
+   "licence": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+   "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100225"
+  },
+  "no_spam": {
+   "file": "no_spam.ogg",
+   "title": "No Spam Polka",
+   "artist": "Kevin MacLeod",
+   "composer": "Kevin MacLeod (living)",
+   "licence": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+   "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100132"
+  },
+  "duet_musette": {
+   "file": "duet_musette.ogg",
+   "title": "Duet Musette",
+   "artist": "Kevin MacLeod",
+   "composer": "Kevin MacLeod (living)",
+   "licence": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+   "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100250"
+  },
+  "cattails": {
+   "file": "cattails.ogg",
+   "title": "Cattails",
+   "artist": "Kevin MacLeod",
+   "composer": "Kevin MacLeod (living)",
+   "licence": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+   "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100743"
+  },
+  "piuma": {
+   "file": "piuma.ogg",
+   "title": "Like a Feather",
+   "artist": "noaccordion",
+   "composer": "noaccordion (not stated separately)",
+   "licence": "Creative Commons Attribution 3.0 (CC BY 3.0)",
+   "licence_url": "https://creativecommons.org/licenses/by/3.0/",
+   "source": "https://archive.org/details/jamendo-142457"
+  },
+  "barbarie": {
+   "file": "barbarie.ogg",
+   "title": "Barbarie musette",
+   "artist": "Pascal Regnaudin",
+   "composer": "Pascal Regnaudin (not stated separately)",
+   "licence": "Creative Commons Attribution 3.0 (CC BY 3.0)",
+   "licence_url": "https://creativecommons.org/licenses/by/3.0/",
+   "source": "https://archive.org/details/jamendo-343210"
+  },
+  "fiaba_alpina": {
+   "file": "fiaba_alpina.ogg",
+   "title": "Alpine Fairytale",
+   "artist": "DeNagua",
+   "composer": "DeNagua (not stated separately)",
+   "licence": "Creative Commons Attribution 3.0 (CC BY 3.0)",
+   "licence_url": "https://creativecommons.org/licenses/by/3.0/",
+   "source": "https://archive.org/details/jamendo-246815"
+  },
+  "st_louis": {
+   "file": "st_louis.ogg",
+   "title": "St Louis Waltz",
+   "artist": "Lucas Gonze",
+   "composer": "Traditional, US Civil War era (Bruce & Emmett guide, 1862)",
+   "licence": "CC0 1.0",
+   "licence_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "https://archive.org/details/StLouisWaltz"
+  },
+  "ritorno_pietro": {
+   "file": "ritorno_pietro.ogg",
+   "title": "Pietro's Return",
+   "artist": "Pietro Deiro, 1913",
+   "composer": "Pietro Deiro (1888-1954)",
+   "licence": "Public domain",
+   "licence_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+   "source": "https://archive.org/details/loc-jukebox-133967-pietro-s-return"
+  },
+  "ciribiribin": {
+   "file": "ciribiribin.ogg",
+   "title": "Ciribiribin",
+   "artist": "Guido Deiro, 1911",
+   "composer": "Alberto Pestalozza (1851-1934)",
+   "licence": "Public domain",
+   "licence_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+   "source": "https://archive.org/details/78_ciribiribin-waltz_guido-deiro_gbia0477319b"
+  },
+  "tesoro_mio": {
+   "file": "tesoro_mio.ogg",
+   "title": "Tesoro mio",
+   "artist": "Guido Deiro, 1911",
+   "composer": "Ernesto Becucci (1845-1905)",
+   "licence": "Public domain",
+   "licence_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+   "source": "https://archive.org/details/loc-jukebox-748143-my-treasure-tesoro-mio-tesoro-mio-vals"
+  },
+  "bersaglieri": {
+   "file": "bersaglieri.ogg",
+   "title": "I bersaglieri",
+   "artist": "Guido Deiro, 1911",
+   "composer": "Richard Eilenberg (1848-1925 or 1927)",
+   "licence": "Public domain",
+   "licence_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+   "source": "https://archive.org/details/loc-jukebox-748216-sharpshooters-march-i-bersaglieri-polka-marcia-sch-tzenmarsc"
+  },
+  "verona": {
+   "file": "verona.ogg",
+   "title": "Verona Waltz",
+   "artist": "Pietro Deiro, 1914",
+   "composer": "Pietro Deiro (1888-1954)",
+   "licence": "Public domain",
+   "licence_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+   "source": "https://archive.org/details/loc-jukebox-11801-verona-waltz"
+  },
+  "capriccio": {
+   "file": "capriccio.ogg",
+   "title": "Valse Caprice n. 1",
+   "artist": "Pietro Frosini, 1920",
+   "composer": "Pietro Frosini (1885-1951)",
+   "licence": "Public domain",
+   "licence_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+   "source": "https://archive.org/details/edison-50872_01_7398"
+  },
+  "carnevale": {
+   "file": "carnevale.ogg",
+   "title": "Il carnevale di Venezia",
+   "artist": "Pietro Frosini, 1922",
+   "composer": "Traditional Italian tune; variations presumably by Frosini (1885-1951)",
+   "licence": "Public domain",
+   "licence_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+   "source": "https://archive.org/details/78_carnival-of-venice-variations_frosini_gbia0083226a"
+  },
+  "estudiantina": {
+   "file": "estudiantina.ogg",
+   "title": "Estudiantina",
+   "artist": "Quartetto Alessios-De Filippis, 1915",
+   "composer": "Carlo Graziani-Walter (1851-1927)",
+   "licence": "Public domain",
+   "licence_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+   "source": "https://archive.org/details/edison-51447_01_4324"
+  },
+  "luegit": {
+   "file": "luegit.ogg",
+   "title": "Luegit vo Bärg und Tal",
+   "artist": "Fritz Zimmermann, 1918",
+   "composer": "Ferdinand Fürchtegott Huber (1791-1863)",
+   "licence": "Public domain",
+   "licence_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+   "source": "https://archive.org/details/78_luegit-vo-berg-und-tal-evening-prayer_fritz-zimmerman-f-huber_gbia0527169b"
+  },
+  "luzern": {
+   "file": "luzern.ogg",
+   "title": "Vo Luzern gäge Wäggis zue",
+   "artist": "Jakob Jost, 1917",
+   "composer": "Traditional Swiss folk song (usually credited to Johann Lüthi, 19th century)",
+   "licence": "Public domain",
+   "licence_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+   "source": "https://archive.org/details/loc-jukebox-186165-von-luzern-nach-waggis"
+  },
+  "sottofondo": {
+   "file": "sottofondo.ogg",
+   "title": "Valzer in la bemolle (Brahms)",
+   "artist": "Mark Bodino",
+   "composer": "Johannes Brahms (1833-1897)",
+   "licence": "Creative Commons Attribution 3.0 (CC BY 3.0)",
+   "licence_url": "https://creativecommons.org/licenses/by/3.0/",
+   "source": "https://archive.org/details/jamendo-170782"
+  }
+ }
+}

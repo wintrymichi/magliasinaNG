@@ -78,6 +78,8 @@ player's PC).
 | `audio/sound.gd` | Autoload `Sound`: volumes (kept in `user://sound.cfg`), buses, menu sounds, `Sound.hour` (birds or crickets) |
 | `audio/car_sound.gd`, `audio/world_sound.gd` | What is heard of the car, and round it: woods, towns, water, mountains, tunnels, from what the map has loaded |
 | `audio/make_sounds.py`, `audio/recordings.py` | Cut every sound file out of free recordings (needs numpy and ffmpeg): the list of what comes from where, and the tools |
+| `audio/radio.gd`, `audio/radio/` | Autoload `Radio`: the car radio. `songs.json`: stations and songs with licence and source of each; `programme.json`: all that is said between them. K changes the station (after the last one off), J the song. `Radio.run(on)` each picture, `Radio.duck(true/false)` while somebody else speaks. `make_script.py` writes the sheet for ElevenLabs, `docs/radio_script.md`. `--radio=0`: none |
+| `audio/voices.gd` | Autoload `Voices`: recorded lines by their id, from `voci` beside the exe, `user://voci` or `audio/voices` (`--voices=<folder>`), read by a thread of its own; how long a subtitle stands in for a line that has no file yet |
 | `bin/engine_sim.*` | The engine's sound, simulated while you drive: GDExtension made from `godot/engine_sim` (firing-order, MIT). The `.dll` must lie beside the exe; the Windows export puts it there |
 | `audio/CREDITS.md`, `audio/source/` | Authors and licences; `fetch.py` downloads the recordings on GitHub (`godot_sounds.yml`) into the draft release `godot-recordings` |
 | `tools/pack_textures.gd` | The textures all zones share, in packs of their own (`build_pack.gd --textures-apart`) |
@@ -118,6 +120,7 @@ godot --headless --fixed-fps 120 --path godot/game res://tests/drive_test.tscn -
 godot --headless --fixed-fps 60 --path godot/game res://tests/solids_test.tscn -- --packages=<f>     # tree, lamp, bin
 godot --headless --fixed-fps 60 --path godot/game res://tests/destruction_test.tscn -- --packages=<f> --spawn=magliaso_paese --what=house --kmh=70   # also rail, tree, light, sign, hedge, wall; --again=1: leaves and comes back; with a window --out=<folder>: pictures
 godot --headless --path godot/game --script res://tests/mesh_file_test.gd -- <pack> <pack>          # our reader of packed meshes against Godot's
+godot --headless --path godot/game res://tests/radio_test.tscn                                          # songs, talk, subtitles, a dropped-in recording; 30 s
 godot --headless --path godot/game res://tests/sound_test.tscn -- --car=0 --out=<wav>                # records a drive, 32 s
 xvfb-run godot --path godot/game res://tests/around_test.tscn -- --packages=<f>                    # what the ambience finds
 xvfb-run godot --path godot/game res://tests/jump_test.tscn -- --packages=<f>                        # loading never hangs
@@ -130,7 +133,7 @@ godot --headless --fixed-fps 60 --path godot/game res://tests/far_test.tscn -- -
 xvfb-run godot --path godot/game res://tests/flicker.tscn -- --packages=<f> --step=0.002                # pixels that flicker; --order
 godot --headless --path godot/game res://tests/holes_test.tscn -- --packages=<f>                     # collision of tiles with holes
 xvfb-run godot --rendering-method gl_compatibility --fixed-fps 60 --path godot/game res://tests/look_around_test.tscn -- --packages=<f> --spawn=magliaso_paese --jet=1   # mouse and right stick move the view; without the rendering method and with --out=<folder>: pictures
-godot --headless --path godot/game res://tests/menu_test.tscn -- --packages=<f>                      # menu and controls (needs Magliaso)
+godot --headless --path godot/game res://tests/menu_test.tscn -- --packages=<f>                      # menu and controls (needs Magliaso); --radio=1: the radio too
 xvfb-run godot --path godot/game res://tests/intro_test.tscn -- --packages=<f> --intro=<v.ogv> --mode=play   # the video at the start; also --mode=skip, and --mode=none --intro=0
 godot --path godot/game --disable-vsync res://tests/bench.tscn -- --packages=<f> --spawn=x --road=<j>  # speed on a recorded road, pictures, flicker (its header)
 godot --path godot/game --disable-vsync res://tests/jet_tour.tscn -- --packages=<f> --spawn=agno --traffic=1  # the jet flies by itself: Agno, low rounds over Lugano, full power, landing; fps and card memory of each part (its header; --car=1: the car there)

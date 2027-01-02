@@ -12,7 +12,7 @@ extends Node
 const DIR := "res://audio/radio/"
 const FILE := "user://radio.cfg"
 const OFF := -1
-const LOUD := -4.0                       ## dB of a song at the volume the player has chosen
+const LOUD := 0.0                        ## dB of a song at the volume the player chose: a bit under the engine at full throttle
 const BED := -17.0                       ## of the music under a voice, compared with a song
 const DUCKED := -14.0                    ## while somebody in the game speaks
 const CARD := 6.0                        ## seconds that the title stays

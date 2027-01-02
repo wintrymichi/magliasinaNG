@@ -127,3 +127,37 @@ him is not asked for but welcome.
 - [tawny-owl-3-s3459](https://bigsoundbank.com/tawny-owl-3-s3459.html)
 - [trash-can-rolling-on-a-road-1-s1287](https://bigsoundbank.com/trash-can-rolling-on-a-road-1-s1287.html)
 - [village-city-center-1-s1346](https://bigsoundbank.com/village-city-center-1-s1346.html)
+
+## The radio
+
+Songs in `radio/music/`, made equally loud by `radio/make_music.py`; the old records also cleaned of clicks and hiss. All may be used commercially; those
+under CC BY must be named, which this page does (the credits page of the game shows it). Old records are free by age: published before 1927, composer dead for more than 70 years or unknown.
+
+- "Porta Romana bella", Canto popolare milanese. Composer: Anonymous, Milanese popular song. Licence: Public domain, https://commons.wikimedia.org/wiki/Template:PD-user. Source: https://commons.wikimedia.org/wiki/File:Anonimo_-_Porta_Romana_bella.ogg
+- "La bella Gigogin", Canto popolare lombardo. Composer: Paolo Giorza (1832-1914), on Lombard folk tunes. Licence: Public domain, https://commons.wikimedia.org/wiki/Template:PD-user. Source: https://commons.wikimedia.org/wiki/File:Paolo_Giorza_-_La_bella_Gigogin.ogg
+- "Bushwick Tarantella", Kevin MacLeod. Composer: Kevin MacLeod (living). Licence: Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/. Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300002
+- "Meanwhile in Bavaria", Kevin MacLeod. Composer: Kevin MacLeod (living). Licence: Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/. Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500057
+- "Four Beers' Polka", Kevin MacLeod. Composer: Kevin MacLeod (living). Licence: Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/. Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100225
+- "No Spam Polka", Kevin MacLeod. Composer: Kevin MacLeod (living). Licence: Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/. Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100132
+- "Duet Musette", Kevin MacLeod. Composer: Kevin MacLeod (living). Licence: Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/. Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100250
+- "Cattails", Kevin MacLeod. Composer: Kevin MacLeod (living). Licence: Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/. Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100743
+- "Like a Feather", noaccordion. Composer: noaccordion (not stated separately). Licence: Creative Commons Attribution 3.0 (CC BY 3.0), https://creativecommons.org/licenses/by/3.0/. Source: https://archive.org/details/jamendo-142457
+- "Barbarie musette", Pascal Regnaudin. Composer: Pascal Regnaudin (not stated separately). Licence: Creative Commons Attribution 3.0 (CC BY 3.0), https://creativecommons.org/licenses/by/3.0/. Source: https://archive.org/details/jamendo-343210
+- "Alpine Fairytale", DeNagua. Composer: DeNagua (not stated separately). Licence: Creative Commons Attribution 3.0 (CC BY 3.0), https://creativecommons.org/licenses/by/3.0/. Source: https://archive.org/details/jamendo-246815
+- "St Louis Waltz", Lucas Gonze. Composer: Traditional, US Civil War era (Bruce & Emmett guide, 1862). Licence: CC0 1.0, http://creativecommons.org/publicdomain/zero/1.0/. Source: https://archive.org/details/StLouisWaltz
+- "Pietro's Return", Pietro Deiro, 1913. Composer: Pietro Deiro (1888-1954). Licence: Public domain, https://creativecommons.org/publicdomain/mark/1.0/. Source: https://archive.org/details/loc-jukebox-133967-pietro-s-return
+- "Ciribiribin", Guido Deiro, 1911. Composer: Alberto Pestalozza (1851-1934). Licence: Public domain, https://creativecommons.org/publicdomain/mark/1.0/. Source: https://archive.org/details/78_ciribiribin-waltz_guido-deiro_gbia0477319b
+- "Tesoro mio", Guido Deiro, 1911. Composer: Ernesto Becucci (1845-1905). Licence: Public domain, https://creativecommons.org/publicdomain/mark/1.0/. Source: https://archive.org/details/loc-jukebox-748143-my-treasure-tesoro-mio-tesoro-mio-vals
+- "I bersaglieri", Guido Deiro, 1911. Composer: Richard Eilenberg (1848-1925 or 1927). Licence: Public domain, https://creativecommons.org/publicdomain/mark/1.0/. Source: https://archive.org/details/loc-jukebox-748216-sharpshooters-march-i-bersaglieri-polka-marcia-sch-tzenmarsc
+- "Verona Waltz", Pietro Deiro, 1914. Composer: Pietro Deiro (1888-1954). Licence: Public domain, https://creativecommons.org/publicdomain/mark/1.0/. Source: https://archive.org/details/loc-jukebox-11801-verona-waltz
+- "Valse Caprice n. 1", Pietro Frosini, 1920. Composer: Pietro Frosini (1885-1951). Licence: Public domain, https://creativecommons.org/publicdomain/mark/1.0/. Source: https://archive.org/details/edison-50872_01_7398
+- "Il carnevale di Venezia", Pietro Frosini, 1922. Composer: Traditional Italian tune; variations presumably by Frosini (1885-1951). Licence: Public domain, https://creativecommons.org/publicdomain/mark/1.0/. Source: https://archive.org/details/78_carnival-of-venice-variations_frosini_gbia0083226a
+- "Estudiantina", Quartetto Alessios-De Filippis, 1915. Composer: Carlo Graziani-Walter (1851-1927). Licence: Public domain, https://creativecommons.org/publicdomain/mark/1.0/. Source: https://archive.org/details/edison-51447_01_4324
+- "Luegit vo Bärg und Tal", Fritz Zimmermann, 1918. Composer: Ferdinand Fürchtegott Huber (1791-1863). Licence: Public domain, https://creativecommons.org/publicdomain/mark/1.0/. Source: https://archive.org/details/78_luegit-vo-berg-und-tal-evening-prayer_fritz-zimmerman-f-huber_gbia0527169b
+- "Vo Luzern gäge Wäggis zue", Jakob Jost, 1917. Composer: Traditional Swiss folk song (usually credited to Johann Lüthi, 19th century). Licence: Public domain, https://creativecommons.org/publicdomain/mark/1.0/. Source: https://archive.org/details/loc-jukebox-186165-von-luzern-nach-waggis
+- "Valzer in la bemolle (Brahms)", Mark Bodino. Composer: Johannes Brahms (1833-1897). Licence: Creative Commons Attribution 3.0 (CC BY 3.0), https://creativecommons.org/licenses/by/3.0/. Source: https://archive.org/details/jamendo-170782
+
+Left out of the 27 recordings found (2027-01-02), because something about them was not certain: De Gemsjäger (author of the words unknown), L'uva fogarina (whose arrangement is not
+stated), Tarantella di S. Michele (composer not named), Cicerenella (licence of the guitar sounds not stated). All 27 with their files: branch `claude/radio-candidates-s6vea7`.
+
+The voices of the radio are to be recorded by the owner with ElevenLabs: only a paid plan allows commercial use.

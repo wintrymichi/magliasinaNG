@@ -64,6 +64,22 @@ func _ready() -> void:
 	_ok("L is the high beam", g.night_lights.high and g.night_lights._head.spot_range > 100.0 and g.hud.high_beam)
 	await _press(_key(KEY_L))
 	_ok("and the low beam again", not g.night_lights.high and g.night_lights._head.spot_range < 100.0 and not g.hud.high_beam)
+	if Game.option("radio") == "1" and not Radio._dead:
+		Radio.station = Radio.OFF
+		await _press(_key(KEY_K))
+		await get_tree().create_timer(3.0).timeout
+		_ok("K switches the radio on", Radio.station == 0 and Radio._song.playing and not Radio._song.stream_paused)
+		await _press(_key(KEY_ESCAPE))
+		await get_tree().create_timer(1.0).timeout
+		_ok("the menu holds the radio", Radio._song.stream_paused and not Radio._layer.visible)
+		g.menu._show_page("sound")
+		if DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(Game.option("out", "/tmp/shots") + "/audio.png")
+		await _press(_key(KEY_ESCAPE))
+		await _press(_key(KEY_ESCAPE))
+		await get_tree().create_timer(0.5).timeout
+		_ok("and it goes on", not Radio._song.stream_paused)
 	_ok("a stick counts once each time it is pushed out", [0.2, 0.8, 0.6, 0.9, 0.1, 0.9].map(g._stick) == [false, true, false, false, false, true])
 	var owner_of := {}
 	for a: String in Controls.ACTIONS:
