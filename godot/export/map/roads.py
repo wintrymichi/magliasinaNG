@@ -3,7 +3,8 @@
 
     python godot/export/map/roads.py <roads.json> <osm_ticino.json.gz> [--out godot/game/ui/map/roads.bin]
 
-roads.json is the level's `ai/roads.json` (in ticino_base_1.zip), the OpenStreetMap file gives the names of the streets. Needs numpy, scipy, numba.
+roads.json is the level's `ai/roads.json` (in ticino_base_1.zip), the OpenStreetMap file gives the names of the streets, and the addresses
+(addresses_ticino.csv.gz) those of the others. Needs numpy, scipy, numba.
 
 File: uint32 size, then gzip of "MRDS", int32 version, int32 parts, and for each part: 16 bytes name, 1 byte kind (i, h, b), 3 empty, int32 numbers,
 the numbers. A piece of road is straight and at most LONGEST m; pieces are sorted by the cell (CELL m) their middle is in.
@@ -14,7 +15,7 @@ the numbers. A piece of road is straight and at most LONGEST m; pieces are sorte
   cell, first              int32: (row * 4096 + column) of a cell, in rising order, and its first piece; `first` has one more at the end
 After the parts: int32 size and the names, one a line, UTF-8.
 """
-import argparse, gzip, json, os, struct, time
+import argparse, csv, gzip, json, os, struct, time
 import numpy as np
 from numba import njit
 from scipy.spatial import cKDTree
@@ -25,6 +26,7 @@ E0, N0, K = 2710830.0, 1094360.0, 1.0001374973449562
 CELL, LONGEST = 128.0, 60.0
 LOOSE = 0.2                           # m: how far the straight pieces may leave the road
 BANNED = 0.25                         # drivability below: foot paths and closed roads
+DOOR_M = 38.0                         # m from a road to the addresses that name it
 NAME_M = 11.0                         # m from a road to the named street of OpenStreetMap
 
 
@@ -120,6 +122,19 @@ def name_them(A, B, osm):
     return out, names
 
 
+def name_by_doors(A, B, name, names):
+    """A road without a name in OpenStreetMap is called as the houses along it: when the addresses next to it are of one street."""
+    with gzip.open(os.path.join(HERE, "addresses_ticino.csv.gz"), "rt", encoding="utf-8") as f:
+        rows = [(r["street"].strip(), float(r["x"]), float(r["y"])) for r in csv.DictReader(f, delimiter=";") if r["number"] and r["street"].strip()]
+    num = {n: i for i, n in enumerate(names)}
+    who = np.array([num.setdefault(r[0], len(num)) for r in rows])
+    names = list(num)
+    far, j = cKDTree(np.array([r[1:] for r in rows])).query((A + B)[:, :2] / 2, k=3, distance_upper_bound=DOOR_M)
+    w = np.where(np.isfinite(far), np.append(who, -1)[np.minimum(j, len(who))], -1)
+    one = (w[:, 1] >= 0) & (w[:, 0] == w[:, 1]) & ((w[:, 2] == w[:, 0]) | (w[:, 2] < 0)) & (name == 0)
+    return np.where(one, w[:, 0], name), names
+
+
 def write(path, parts, names):
     b = b"MRDS" + struct.pack("<ii", 1, len(parts))
     for name, kind, v in parts:
@@ -149,6 +164,7 @@ def main():
     t0 = time.time()
     A, B, W, F = pieces(a.roads)
     name, names = name_them(A, B, a.osm)
+    name, names = name_by_doors(A, B, name, names)
     used = np.unique(name[name > 0])
     new = np.zeros(len(names), int)
     new[used] = np.arange(1, len(used) + 1)

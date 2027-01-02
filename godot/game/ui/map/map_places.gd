@@ -11,6 +11,7 @@ var _streets := PackedStringArray()
 var _towns := PackedStringArray()        # "6983 Magliaso"
 var _numbers := PackedStringArray()
 var _names := PackedStringArray()        # of villages and the like
+var _kinds := PackedStringArray()
 var _keys := PackedStringArray()         # of each street, as it is compared: " via cantonale 6983 magliaso"
 var _name_keys := PackedStringArray()
 var _bare_streets := PackedStringArray()
@@ -41,6 +42,7 @@ func load_file() -> bool:
 	towns = text.slice(c[0], c[0] + c[1])
 	_numbers = text.slice(c[0] + c[1], c[0] + c[1] + c[2])
 	_names = text.slice(c[0] + c[1] + c[2], c[0] + c[1] + c[2] + c[3])
+	_kinds = text.slice(c[0] + c[1] + c[2] + c[3], c[0] + c[1] + c[2] + c[3] + c[4])
 	var bare_towns := PackedStringArray()
 	for t in towns:
 		_towns.append(t.get_slice("\t", 0))
@@ -69,7 +71,7 @@ func spots() -> Array[Dictionary]:
 func search(text: String, here: Vector2, most := 8) -> Array[Dictionary]:
 	var words := PackedStringArray()
 	var number := ""
-	for w in MapRoads.bare(text).split(" ", false):
+	for w in MapRoads.bare(text.to_lower().replace("p.zza", "piazza").replace("p.za", "piazza")).split(" ", false):
 		if number == "" and words and w[0].is_valid_int() and (w.length() < 4 or not w.is_valid_int()):
 			number = w
 		elif number and w.length() == 1 and number.is_valid_int() and not w.is_valid_int():
@@ -100,7 +102,7 @@ func search(text: String, here: Vector2, most := 8) -> Array[Dictionary]:
 	if number == "":
 		for i in _names.size():
 			if _all_in(words, _name_keys[i]):
-				var cost := minf(_place_at(i).distance_to(here) / 1000.0, 60.0) * 0.5 - float(_a.rank[i]) * 12.0
+				var cost := minf(_place_at(i).distance_to(here) / 1000.0, 60.0) * 0.5 - float(_a.rank[i]) * 12.0 + 20.0
 				if _name_keys[i].strip_edges() == " ".join(words):
 					cost -= 60.0
 				found.append([cost, 1, i])
@@ -132,7 +134,7 @@ func _result(kind: int, i: int, number: String) -> Dictionary:
 	if kind == 2:
 		return {"title": _spots[i].title, "sub": "Punto di partenza", "at": _spots[i].at, "m": 2.5, "place": _spots[i].place}
 	if kind == 1:
-		return {"title": _names[i], "sub": KINDS[_a.kind[i]], "at": _place_at(i), "m": [5.0, 5.0, 2.5, 10.0, 5.0, 20.0, 5.0][_a.kind[i]]}
+		return {"title": _names[i], "sub": _kinds[_a.kind[i]], "at": _place_at(i), "m": WIDE.get(_kinds[_a.kind[i]], 2.5)}
 	var r := {"title": _streets[i], "sub": _towns[_a.town[i]], "street": _streets[i], "at": _middle(i), "m": 2.5, "line": i}
 	if number:
 		var n := _find_number(i, number)
@@ -146,7 +148,8 @@ func _result(kind: int, i: int, number: String) -> Dictionary:
 	return r
 
 
-const KINDS := ["Località", "Comune o paese", "Quartiere", "Passo", "Montagna", "Lago", "Luogo"]
+## How wide the map shows a large thing, metres a pixel.
+const WIDE := {"Lago": 15.0, "Valle": 10.0, "Regione": 20.0, "Montagna": 5.0, "Ghiacciaio": 5.0, "Zona": 5.0, "Passo": 5.0, "Paese": 4.0}
 
 
 func _place_at(i: int) -> Vector2:
@@ -166,6 +169,9 @@ func _find_number(i: int, number: String) -> int:
 	for n in range(_a.first[i], _a.first[i + 1]):
 		if _numbers[n].to_lower() == number:
 			return n
+	for n in range(_a.first[i], _a.first[i + 1]):
+		if number.is_valid_int() and _numbers[n].begins_with(number) and not _numbers[n].substr(number.length(), 1).is_valid_int():
+			return n                         # 12 is looked for, and there are 12a and 12b
 	return -1
 
 
@@ -191,10 +197,6 @@ func numbers_in(r: Rect2, most := 400) -> Array:
 					if out.size() >= most:
 						return out
 	return out
-
-
-func street_of(n: int) -> String:
-	return _streets[n]
 
 
 func ready() -> bool:

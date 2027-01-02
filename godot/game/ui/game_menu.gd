@@ -11,6 +11,7 @@ signal closed
 signal race_chosen(race: Dictionary)
 signal race_left
 signal car_chosen(spec: CarSpec, paint: Color)
+signal map_asked                         ## the game says where the car is, then calls open_map
 
 const KEYS_IT := {"Up": "Freccia su", "Down": "Freccia giù", "Left": "Freccia sinistra", "Right": "Freccia destra",
 	"Space": "Spazio", "Escape": "Esc", "Enter": "Invio", "Shift": "Maiusc", "Backspace": "Cancella"}
@@ -31,6 +32,8 @@ var _rows := {}                  # action -> [keyboard Button, gamepad Button]
 var _waiting := ""               # the action that waits for a key
 var _hint := UiTheme.label("", 16, 500, UiTheme.MUTED)
 var cars := CarsPage.new(_hook)
+var map := MapPage.new()
+var _only_map := false           # it was opened while driving: back means back to the drive
 var _turned := 0.0               # how far the player turned the view of the car, not taken yet
 
 
@@ -81,6 +84,13 @@ func _ready() -> void:
 	around.add_child(_frame)
 	all.add_child(around)
 
+	var to_map := Button.new()
+	to_map.text = "Mappa"
+	to_map.theme_type_variation = "Entry"
+	to_map.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	to_map.pressed.connect(func() -> void: map_asked.emit())
+	left.add_child(to_map)
+	_hook(to_map)
 	_add_page(left, "places", "Luoghi", _places_page())
 	_add_page(left, "races", "Cronoscalate", races)
 	races.chosen.connect(func(r: Dictionary) -> void:
@@ -110,6 +120,30 @@ func _ready() -> void:
 	left.add_child(_version)
 	Controls.changed.connect(_show_keys)
 	_show_keys()
+	add_child(map)
+	map.go.connect(func(place: Dictionary) -> void:
+		_root.visible = true
+		close()
+		jump.emit(place))
+	map.left.connect(func() -> void:
+		_root.visible = true
+		if _only_map:
+			close()
+		else:
+			to_map.grab_focus())
+
+
+## The map over the whole screen, out of the menu or while driving.
+func open_map() -> void:
+	_only_map = not visible
+	if _only_map:
+		at_start = false
+		_show_page("")
+		visible = true
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_root.visible = false
+	map.open()
+
 
 
 ## Godot's own actions of the interface have the stick and the cross; the button to choose is not in all versions.
@@ -146,6 +180,8 @@ func open(start := false) -> void:
 
 func close() -> void:
 	_waiting = ""
+	map.close()
+	_root.visible = true
 	visible = false
 	at_start = false
 	Settings.hide_mouse()
@@ -312,6 +348,8 @@ static func _bare(s: String) -> String:
 
 ## "ti_0_0_spawn_magliaso_paese" -> "Magliaso Paese"
 static func pretty(n: String) -> String:
+	if "_" not in n:                     # a name as it is, chosen on the map
+		return n
 	for mark: String in ["_spawn_", "spot_"]:
 		if mark in n:
 			n = n.get_slice(mark, 1)
@@ -412,7 +450,7 @@ func _input(e: InputEvent) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if not visible:
+	if not visible or map.visible:
 		return
 	if e.is_action_pressed("menu") or e.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()

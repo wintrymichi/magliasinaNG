@@ -371,10 +371,10 @@ func _choose(f: Dictionary) -> void:
 		return
 	var road := _map.roads.nearest(f.at, REACH, NAN, Vector2.ZERO, f.get("street", ""))
 	if road.is_empty():
-		_search.text += "  "
+		_hint.text = "Lì non arriva nessuna strada"
 		return
 	_show(MapRoads.place(road, "%s, %s" % [f.title, str(f.sub).get_slice(",", 0)] if f.has("street") else f.title), road.at, f.at, f.title,
-			str(f.sub).get_slice(",", 0) if f.has("street") else "")
+			"la strada finisce a %s" % far_text(road.dist) if road.dist > 80.0 else str(f.sub).get_slice(",", 0) if f.has("street") else "")
 
 
 ## A click on the map: the nearest road.
@@ -481,7 +481,7 @@ func _draw_map() -> void:
 	_view.draw_rect(Rect2(Vector2.ZERO, _view.size), MapStyle.PAPER)
 	_view.draw_set_transform(_view.size / 2.0, 0.0, Vector2.ONE / m)
 	_map.tiles.draw(_view, mid, _view.size / 2.0 * m, m)
-	var fine := _map.tiles.levels.is_empty() or _map.tiles.levels[-1].m > 8.0
+	var fine: bool = _map.tiles.levels.is_empty() or _map.tiles.levels[-1].m > 8.0
 	if fine and m < 9.0:
 		draw_roads(_view, _map.roads, mid, Rect2(to_map(Vector2(0, _view.size.y)), _view.size * m), m)
 	_view.draw_set_transform(Vector2.ZERO)

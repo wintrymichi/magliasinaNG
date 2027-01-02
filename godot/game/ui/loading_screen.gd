@@ -6,9 +6,10 @@ extends CanvasLayer
 const FIRST := "Primo avvio: preparo la grafica. Può durare un minuto"
 const TIPS := [
 	["camera", "%s cambia visuale."],
-	["reset", "%s ti rimette in strada."],
+	["reset", "%s ti porta sulla strada più vicina."],
 	["gearbox", "%s passa dal cambio automatico al manuale."],
 	["menu", "%s apre il menu: luoghi, comandi e impostazioni."],
+	["map", "%s apre la mappa: cerca una via e vacci."],
 	["look_back", "%s guarda dietro."],
 	["", "Con il mouse o la levetta destra ti guardi attorno."],
 ]

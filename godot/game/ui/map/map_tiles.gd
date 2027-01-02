@@ -165,8 +165,8 @@ func picture(mid: Vector2, px: Vector2i, m: float) -> Image:
 	var whole := Vector2i(ceili(px.x * m / l.m), ceili(px.y * m / l.m))
 	var out := Image.create_empty(whole.x, whole.y, false, Image.FORMAT_RGB8)
 	out.fill(MapStyle.PAPER)
-	var west := mid.x - whole.x * l.m / 2.0
-	var north := mid.y + whole.y * l.m / 2.0
+	var west: float = mid.x - whole.x * l.m / 2.0
+	var north: float = mid.y + whole.y * l.m / 2.0
 	var f := FileAccess.open(l.file, FileAccess.READ)
 	for r in range(maxi(0, floori((l.y0 - north) / side)), mini(l.rows - 1, floori((l.y0 - north + whole.y * l.m) / side)) + 1):
 		for c in range(maxi(0, floori((west - l.x0) / side)), mini(l.cols - 1, floori((west - l.x0 + whole.x * l.m) / side)) + 1):
