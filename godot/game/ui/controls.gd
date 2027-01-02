@@ -46,8 +46,9 @@ const ACTIONS := {
 	"jet_rudder_left": ["Caccia: timone a sinistra", ["k:Q", "b:9"]],
 	"jet_rudder_right": ["Caccia: timone a destra", ["k:E", "b:10"]],
 	"jet_brake": ["Caccia: freno", ["k:Space", "b:1"]],
+	"jet_fire": ["Caccia: cannone (o tasto sinistro del mouse)", ["k:Ctrl", "m:1", "b:2"]],
 	"jet_gear": ["Caccia: carrello", ["k:G", "b:11"]],
-	"jet_smoke": ["Caccia: fumo", ["k:F", "b:2"]],
+	"jet_smoke": ["Caccia: fumo", ["k:F", "b:14"]],
 	"jet_assist": ["Caccia: aiuto al volo sì / no", ["k:T", "b:12"]],
 }
 ## These work in the car and in the jet; the others only in one of the two, so a key can have a meaning in each.
@@ -167,8 +168,8 @@ func rebind(action: String, event: InputEvent) -> String:
 		if a != action and code in codes(a) and _same_time(a, action):
 			lost = ACTIONS[a][0]
 			_set_events(a, codes(a).filter(func(c: String) -> bool: return c != code))
-	var pad := not code.begins_with("k:")
-	var rest := codes(action).filter(func(c: String) -> bool: return pad == c.begins_with("k:"))
+	var pad := not code.left(2) in ["k:", "m:"]
+	var rest := codes(action).filter(func(c: String) -> bool: return c.left(2) in ["k:", "m:"] if pad else c.left(2) != code.left(2))
 	_set_events(action, ([code] + rest) if not pad else (rest + [code]))
 	var cfg := ConfigFile.new()
 	for a: String in ACTIONS:
@@ -184,6 +185,8 @@ static func to_code(e: InputEvent) -> String:
 		return "k:" + OS.get_keycode_string(k)
 	if e is InputEventJoypadButton:
 		return "b:%d" % e.button_index
+	if e is InputEventMouseButton:
+		return "m:%d" % e.button_index
 	if e is InputEventJoypadMotion:
 		return "a:%d%s" % [e.axis, "+" if e.axis_value >= 0.0 else "-"]
 	return ""
@@ -195,6 +198,11 @@ static func from_code(c: String) -> InputEvent:
 		"k:":
 			var e := InputEventKey.new()
 			e.physical_keycode = OS.find_keycode_from_string(v)
+			return e
+		"m:":
+			var e := InputEventMouseButton.new()
+			e.button_index = int(v) as MouseButton
+			e.device = -1
 			return e
 		"b:":
 			var e := InputEventJoypadButton.new()
@@ -221,6 +229,8 @@ static func label(c: String) -> String:
 				return v
 			var k := DisplayServer.keyboard_get_label_from_physical(OS.find_keycode_from_string(v))
 			return OS.get_keycode_string(k) if k != KEY_NONE else v
+		"m:":
+			return ["", "Mouse sinistro", "Mouse destro", "Rotella"][int(v)] if int(v) < 4 else "Mouse " + v
 		"b:":
 			return PAD[int(v)] if int(v) < PAD.size() else "Tasto " + v
 		"a:":

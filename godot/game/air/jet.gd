@@ -26,6 +26,7 @@ var body: JetBody
 var hud: JetHud
 var sound: JetSound
 var blast: JetBlast
+var gun: JetGun
 var above := 0.0                       ## m over the ground
 var over := 0.0                        ## s left of the picture of a crash
 var flown := false                     ## it has moved since it was chosen
@@ -81,6 +82,8 @@ func fetch() -> void:
 	body.add_child(sound)
 	blast = JetBlast.new()
 	add_child(blast)
+	gun = JetGun.new(self)
+	add_child(gun)
 	for i in 2:
 		var t := JetTrail.new(Color(1, 1, 1, 0.34), 1.1, Vector2(0.12, 0.7))
 		add_child(t)
@@ -112,6 +115,7 @@ func board() -> void:
 	game.body.visible = false
 	body.set_lamps(game.night_lights.on)
 	flight.reset(0.0)
+	gun.ready_to_fire(true)
 
 
 ## The car again. Returns the place where it must be put, {} if it can stand where the jet stood.
@@ -122,6 +126,7 @@ func leave() -> Dictionary:
 	on = false
 	over = 0.0
 	smoke = false
+	gun.ready_to_fire(false)
 	game.car.fly(null)
 	game.world.flight = false
 	game.world.above = 0.0
@@ -199,6 +204,8 @@ func put(at: Vector3, place: Dictionary) -> Array:
 
 
 func _clear() -> void:
+	if gun:
+		gun.clear()
 	for t in _vapour:
 		t.clear()
 	if _smoke:
@@ -223,6 +230,7 @@ func tick(dt: float) -> void:
 	above = p.y - _ground
 	flight.height = above
 	game.world.above = above
+	gun.tick(dt)
 	flown = flown or flight.speed > 5.0
 	if flight.on_wheels > 0:
 		_auto_gear = true
@@ -317,6 +325,7 @@ func show_at(t: Transform3D, dt: float) -> void:
 		_vapour[i].update(t * JetBody.PODS[i], dt if playing else 0.0)
 	_smoke.amount = 1.0 if smoke and over <= 0.0 and flight.speed > 30.0 else 0.0
 	_smoke.update(t * (JetBody.NOZZLE + Vector3(0, -0.2, 3.5)), dt if playing else 0.0)
+	gun.show_at(t, dt, playing)
 	hud.visible = playing
 	sound.update(dt, playing)
 	if playing:
@@ -342,6 +351,7 @@ func hands(dt: float) -> void:
 	else:
 		_was = [signf(x) * pow(absf(x), 1.5), signf(y) * pow(absf(y), 1.4)]
 	f.stick = Vector2(_was[0], _was[1])
+	gun.trigger = Input.is_action_pressed("jet_fire")
 
 
 ## The pressed keys that are the jet's. True if it took the event.

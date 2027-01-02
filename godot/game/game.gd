@@ -22,6 +22,7 @@ var traffic: Traffic
 var trial: TimeTrial                     # the hill climbs
 var ray_tracing: RayTracing              # only while it is switched on and the card can do it
 var hud: Hud
+var explosions: Explosions
 var jet: Jet
 var testing := false                    # the inputs come from a test
 var menu: GameMenu
@@ -100,6 +101,8 @@ func _ready() -> void:
 	add_child(TyreSmoke.new(car))
 	add_child(CarShade.new(car))
 	add_child(CarMirror.new(body, daylight))
+	explosions = Explosions.new(self)
+	add_child(explosions)
 	jet = Jet.new(self)
 	add_child(jet)
 	menu.jump.connect(func(place: Dictionary) -> void:

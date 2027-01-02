@@ -380,7 +380,7 @@ func _show_keys() -> void:
 	for a: String in _rows:
 		var by := [PackedStringArray(), PackedStringArray()]
 		for c: String in Controls.codes(a):
-			by[0 if c.begins_with("k:") else 1].append(key_name(c))
+			by[0 if c.left(2) in ["k:", "m:"] else 1].append(key_name(c))
 		for i in 2:
 			_rows[a][i].text = "  o  ".join(by[i]) if by[i] else "Nessuno"
 	if _waiting == "":

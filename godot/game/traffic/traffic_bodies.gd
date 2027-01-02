@@ -6,6 +6,8 @@ extends Node3D
 
 const WRECKS := 24
 const AWAY_M := 130.0
+const WRECKS_FLYING := 44
+const AWAY_FLYING_M := 1500.0
 const GENTLE := 1.6                        ## m/s of push after which a car just drives on
 
 var traffic: Traffic
@@ -26,6 +28,10 @@ class Wreck:
 	var now := Transform3D.IDENTITY
 	var dents: Array = []                  ## [place, direction x depth]
 	var bending := false
+	var hurt := 0.0                        ## by explosions; over tough() it goes up
+	var fuse := -1.0                       ## s until then
+	var burnt := false
+	var hangs: Array = []                  ## its speeds, while the ground under it is not loaded
 
 
 func _init(t: Traffic) -> void:
@@ -175,6 +181,7 @@ func _physics_process(dt: float) -> void:
 			_near.erase(a)
 	if taken:
 		traffic.near = traffic.near.filter(func(q: Array) -> bool: return not taken.has(q[0]))
+		traffic.all = traffic.all.filter(func(q: Array) -> bool: return not taken.has(q[0]))
 	traffic.stats.tick_ms = lerpf(traffic.stats.tick_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.02)
 
 
@@ -191,7 +198,7 @@ static func one_of(mesh: Mesh, paint: float, signs: float, roll: float) -> Multi
 
 
 ## From now on the physics moves it.
-func _let_loose(q: Array, b: RigidBody3D, v: Vector3) -> void:
+func _let_loose(q: Array, b: RigidBody3D, v: Vector3) -> Wreck:
 	var a: TrafficAgent = q[0]
 	taken[a] = true
 	b.freeze = false
@@ -207,8 +214,9 @@ func _let_loose(q: Array, b: RigidBody3D, v: Vector3) -> void:
 	w.skin.global_transform = w.now
 	wrecks.append(w)
 	traffic.hide_one(q)
-	if wrecks.size() > WRECKS:
+	if wrecks.size() > (WRECKS_FLYING if traffic.everyone else WRECKS):
 		_scrap(wrecks[0])
+	return w
 
 
 func _process(_dt: float) -> void:
@@ -219,12 +227,17 @@ func _process(_dt: float) -> void:
 
 func _age(w: Wreck, dt: float) -> void:
 	w.age += dt
+	_ground_under(w)
+	if w.fuse >= 0.0:
+		w.fuse -= dt
+		if w.fuse < 0.0:
+			_go_up(w)
 	w.still = w.still + dt if w.body.linear_velocity.length_squared() < 0.02 else 0.0
-	if w.still > 2.5 and w.pushed < GENTLE and w.now.basis.y.y > 0.97 and not w in _back:
+	if w.still > 2.5 and w.pushed < GENTLE and not w.burnt and w.now.basis.y.y > 0.97 and not w in _back:
 		_back.append(w)
 	var cam := traffic.game.camera
 	var d := w.now.origin - cam.global_position
-	if d.length() > AWAY_M or w.age > 60.0 and d.length() > 35.0 and d.dot(-cam.global_basis.z) < 0.0:
+	if d.length() > (AWAY_FLYING_M if traffic.everyone else AWAY_M) or w.age > 60.0 and d.length() > 35.0 and d.dot(-cam.global_basis.z) < 0.0:
 		_scrap.call_deferred(w)
 
 
@@ -234,6 +247,98 @@ func _scrap(w: Wreck) -> void:
 		_back.erase(w)
 		w.body.queue_free()
 		w.skin.queue_free()
+
+
+# ---------------------------------------------------------------- explosions
+## An explosion at `at`: it throws what is within `radius`, and what gets enough of it goes up itself, a moment later.
+func blow(at: Vector3, radius: float, force: float) -> void:
+	for q: Array in (traffic.all if traffic.all else traffic.near).duplicate():
+		var a: TrafficAgent = q[0]
+		if taken.has(a):
+			continue
+		var x := traffic.pose(q)
+		var k: Dictionary = TrafficKinds.ALL[a.kind]
+		if x.origin.distance_squared_to(at) > pow(radius + k.long, 2.0) or _from_it(x, k, at) > radius:
+			continue
+		var b: RigidBody3D = _near.get(a)
+		if b == null:
+			b = _make(a)
+			x.origin.y += 0.15                       # far off the road's height is known to a hand only
+			b.global_transform = x
+		_near.erase(a)
+		var v: Vector3 = (q[3] - q[1]) / Traffic.STEP if traffic.t < 1.0 else Vector3.ZERO
+		_ground_under(_let_loose(q, b, v))
+	for w: Wreck in wrecks:
+		var k: Dictionary = TrafficKinds.ALL[w.agent.kind]
+		var x := w.body.global_transform
+		var d := _from_it(x, k, at)
+		if d > radius:
+			continue
+		var f := force * (1.0 - 0.75 * d / radius)
+		var mid := x * Vector3(0, k.high * 0.5, 0)
+		var out := (mid - at)
+		out = (out / maxf(out.length(), 0.5) + Vector3(0, 0.9, 0)).normalized()
+		_throw(w, out * f * 7.5 * clampf(1400.0 / k.kg, 0.1, 1.2), f * 2.2)
+		w.hurt += f
+		if not w.burnt:
+			if d < 1.5:
+				var to := x.affine_inverse()
+				w.dents.append([to * at, (to.basis * out).normalized() * clampf(0.3 * f, 0.1, 0.5)])
+				_bend(w)
+			if w.fuse < 0.0 and w.hurt >= clampf(k.kg / 2600.0, 0.35, 3.0):
+				w.fuse = randf_range(0.02, 0.35)
+
+
+## Metres from a place to the box of a car.
+func _from_it(x: Transform3D, k: Dictionary, at: Vector3) -> float:
+	var p := x.affine_inverse() * at
+	var half := Vector3(k.wide, k.high, k.long) / 2.0
+	return ((p - Vector3(0, half.y, 0)).abs() - half).max(Vector3.ZERO).length()
+
+
+func _throw(w: Wreck, v: Vector3, spin: float) -> void:
+	w.pushed += v.length()
+	var turn := Vector3(randfn(0, 1), randfn(0, 0.5), randfn(0, 1)) * spin * clampf(1400.0 / w.body.mass, 0.1, 1.2)
+	if w.hangs:
+		w.hangs[0] += v
+		w.hangs[1] += turn
+		return
+	w.body.sleeping = false
+	w.body.linear_velocity = (w.body.linear_velocity + v).limit_length(38.0)
+	w.body.angular_velocity = (w.body.angular_velocity + turn).limit_length(9.0)
+
+
+## The tank: it goes up, burns out, and takes those beside it along.
+func _go_up(w: Wreck) -> void:
+	if w.burnt:
+		return
+	w.burnt = true
+	var k: Dictionary = TrafficKinds.ALL[w.agent.kind]
+	_back.erase(w)
+	w.dents.clear()
+	for i in 7:
+		var p := Vector3(randf_range(-0.5, 0.5) * k.wide, randf_range(0.35, 1.0) * k.high, randf_range(-0.5, 0.5) * k.long)
+		var out := (p - Vector3(0, k.high * 0.45, 0)).normalized()
+		w.dents.append([p, out * randf_range(0.10, 0.28) if i % 3 == 0 else -out * randf_range(0.12, 0.34)])
+	_bend(w)
+	_throw(w, Vector3(randfn(0, 1.2), randf_range(4.5, 8.0) * clampf(1500.0 / k.kg, 0.15, 1.1), randfn(0, 1.2)), 2.2)
+	var all: Explosions = traffic.game.explosions
+	all.stats.cars += 1
+	all.burn(w.skin, k.high * 0.55)
+	all.blow(w.body.global_position + Vector3(0, k.high * 0.5, 0), 6.5 + k.long * 0.15, 0.8, Vector3.ZERO, true)
+
+
+## Far from the player a car may be thrown where no ground is loaded: it waits there instead of falling through the map.
+func _ground_under(w: Wreck) -> void:
+	var there := traffic.game.world.ready_at(w.body.global_position)
+	if not there and w.hangs.is_empty():
+		w.hangs = [w.body.linear_velocity, w.body.angular_velocity]
+		w.body.freeze = true
+	elif there and w.hangs:
+		w.body.freeze = false
+		w.body.linear_velocity = w.hangs[0]
+		w.body.angular_velocity = w.hangs[1]
+		w.hangs = []
 
 
 # ---------------------------------------------------------------- dents
@@ -257,10 +362,10 @@ func _bend(w: Wreck) -> void:
 	w.bending = true
 	var d := w.dents.duplicate()
 	WorkerThreadPool.add_task(func() -> void:
-		var m := TrafficModels.dented(w.agent.kind, d)
+		var m := TrafficModels.wrecked(w.agent.kind, d) if w.burnt else TrafficModels.dented(w.agent.kind, d)
 		(func() -> void:
 			w.bending = false
 			if is_instance_valid(w.skin):
 				w.skin.multimesh.mesh = m
-				if w.dents.size() > d.size():
+				if w.dents.size() != d.size():
 					_bend(w)).call_deferred())
