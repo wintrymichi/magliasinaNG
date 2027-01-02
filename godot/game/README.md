@@ -172,6 +172,7 @@ godot --headless --path godot/game res://tests/slow_watch_test.tscn -- --package
 godot --headless --path godot/game res://tests/chunk_range_test.tscn -- --packages=<f> --spawn=lugano_lungolago --quality=3   # repeated things are on the card only near where they are drawn
 godot --headless --path godot/game res://tests/card_lost_test.tscn   # a reset graphics card ends the game
 godot --headless --path godot/game res://tests/card_limit_test.tscn -- --packages=<f> --spawn=lugano_lungolago --quality=3   # stays below the memory of the card; --card_mb=8192 in the game: as if the card had so much
+godot --headless --path godot/game --fixed-fps 120 res://tests/hanging_test.tscn -- --packages=<f> --spawn=magliaso_paese   # no rubble on floors that were blown away
 godot --headless --path godot/game --script res://tests/mesh_file_test.gd -- <pack> <pack>          # our reader of packed meshes against Godot's
 godot --headless --path godot/game res://tests/radio_test.tscn                                          # songs, talk, subtitles, a dropped-in recording; 30 s
 godot --headless --path godot/game res://tests/sound_test.tscn -- --car=0 --out=<wav>                # records a drive, 32 s

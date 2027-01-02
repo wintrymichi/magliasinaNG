@@ -1488,3 +1488,8 @@ michi, build 41: 13 to 17 fps at 170 to 200 km/h in Lugano, 70 standing. Not rep
   over 1.5 km from (40,16) to (39,18) at 100 km/h no frame was above 41 ms and physics stayed at 0.3 ms, but that drive stopped before (39,19). Cause open.
 - "RID allocations of InstanceE leaked" at exit came already in tests of 1 January, before build 42, and not in every run (0 in five tries at quitting during and after a jump, 97 in one older run
   of `jump_test`). It is written after the game has ended; cause not found.
+- Rubble hung in the air although `Rubble._held_up` looked under it (build 42, a house after five blasts): it lay on floors of rooms made behind a hole, whose picture a later blast had cut while the
+  floor's box stays for the wheels. `_floor_cut` compares the two. 7 such pieces before, 0 after (`tests/hanging_test.tscn`). A check that asks the physics only cannot see this: ask what is drawn.
+- A piece with one corner over an edge counted as held: now two of its five places must be. `get_meta(name, null)` prints an error when the mark is missing, 5,325 times in one test: ask `has_meta` first.
+- Panels and railings blown off had no "lies" mark and were never looked at again when they jammed, such as the white plate at the cornice. They have it now.
+- 42 is not slower than 41d: paired runs on the PC gave 65 / 67.6 / 63.6 fps, and single runs differ by 2 to 3 fps. Compare builds in pairs of runs only.
