@@ -36,6 +36,19 @@ vec3 livery(int k) {
 	return faces.y > max(n.x, n.z) ? top : (n.x > n.z ? side : end);
 }
 
+// From some way off a bus has no inside: rows of seats, dark below and between them, somebody here and there, light under the roof.
+float behind_panes() {
+	float sill = inst.x < 18.5 ? 1.16 : 1.62;
+	float row = spot.z / 0.88;
+	float gap = abs(fract(row) - 0.5);
+	float soft = fwidth(row);
+	float seat = sill + 0.38 - 0.5 * smoothstep(0.33 - soft, 0.33 + soft, gap);
+	float who = fract(sin(floor(row) * 12.9898 + floor(inst.y / 8.0) * 0.37) * 43758.5453);
+	float head = who < 0.35 ? 1.0 - smoothstep(0.10, 0.13 + soft, length(vec2((fract(row) - 0.5) * 0.88, spot.y - sill - 0.50))) : 0.0;
+	float high = smoothstep(seat - 0.03, seat + 0.05, spot.y);
+	return mix(0.10, 0.45 + 0.75 * smoothstep(sill + 0.5, sill + 1.25, spot.y), high) * (1.0 - 0.85 * head);
+}
+
 // Which sign stands at place k. Swiss: arms TI.123456 arms, in front without the arms. Italian: AB 123 CD.
 int sign_at(int k, int number, bool italian, bool rear) {
 	if (italian) {
@@ -182,7 +195,7 @@ void fragment() {
 	}
 	if (on && burnt <= 0.0 && inst.x > 17.5 && (part == 1 || part >= 18 && part <= 20)) {
 		// light inside the buses; from far away their panes are not see-through
-		EMISSION = part == 1 ? vec3(0.060, 0.052, 0.040) * smoothstep(1.0, 1.4, spot.y) * smoothstep(0.5, 0.9, abs(faces.x)) : (part == 20 ? ALBEDO * 0.25 : vec3(0.085, 0.074, 0.058) * (0.6 + 0.4 * faces.y));
+		EMISSION = part == 1 ? vec3(0.042, 0.036, 0.028) * smoothstep(0.5, 0.9, abs(faces.x)) * behind_panes() : (part == 20 ? ALBEDO * 0.25 : vec3(0.085, 0.074, 0.058) * (0.6 + 0.4 * faces.y) * smoothstep(0.95, 1.25, spot.y));
 	}
 	if (burnt > 0.0) {
 		// soot, bare metal that has gone brown, and a little glow in the folds
