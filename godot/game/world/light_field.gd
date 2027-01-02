@@ -154,6 +154,8 @@ func clear() -> void:
 func done() -> bool:
 	if not on:
 		return true
+	if _here != WorldOrigin.tile_at(world.focus):
+		return false                        # just switched on, or a jump: not looked at this place yet
 	for y in range(-M / 2, M / 2 + 1):
 		for x in range(-M / 2, M / 2 + 1):
 			if world.index.tiles.has(_here + Vector2i(x, y)) and not _there.has(_here + Vector2i(x, y)):
