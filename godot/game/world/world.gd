@@ -76,7 +76,6 @@ var _look_again := false                 # the far view has changed: tiles that 
 var _rest := 0
 var card_full := false                   ## CardLimit: no more room on the graphics card
 var _frame_ms := 0.0                     ## of late
-var gentle := false                      ## load_now takes no more of a frame than driving: a video plays
 var _near_all := 0                       # pieces load_now waits for
 var _near_m := 0.0
 var _longest := 0                        # ms, of the frames of load_now
@@ -469,8 +468,8 @@ func _process(dt: float) -> void:
 	_start_jobs()
 	var t3 := Time.get_ticks_usec()
 	_meshes_left = 1 << 30
-	if gentle or budget_ms <= ADD_BUDGET_MS:
-		_meshes_left = MESHES_STANDING if not gentle and _stands() else MESHES_A_FRAME
+	if budget_ms <= ADD_BUDGET_MS:
+		_meshes_left = MESHES_STANDING if _stands() else MESHES_A_FRAME
 	_meshes_left -= levels.step(self, _meshes_left)
 	casters.step(self)
 	chunks.step(self)
@@ -478,7 +477,7 @@ func _process(dt: float) -> void:
 		_far_casts = Daylight.mountains
 		for k: String in index.far.nodes:
 			_far_cast(k, index.far.nodes[k])
-	_add_ready(minf(budget_ms, ADD_BUDGET_MS) if gentle else budget_ms)
+	_add_ready(budget_ms)
 	# one at a time while nearer things are on their way
 	FarWood.more(3 if _running == 0 else 0 if budget_ms > ADD_BUDGET_MS else 1)
 	FarWood.thin(focus)
@@ -604,7 +603,7 @@ func _start_jobs() -> void:
 func _add_ready(limit_ms: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	var later: Array[Dictionary] = []
-	_free_slowly(t0 + (1000 if gentle or budget_ms <= ADD_BUDGET_MS else 20000))      # behind the loading screen its room is needed first
+	_free_slowly(t0 + (1000 if budget_ms <= ADD_BUDGET_MS else 20000))      # behind the loading screen its room is needed first
 	while (Time.get_ticks_usec() - t0) / 1000.0 <= limit_ms:
 		var j := {}
 		_lock.lock()
@@ -728,9 +727,15 @@ func load_now(dist := 500.0) -> void:
 	var since := began
 	var last := began
 	_longest = 0
+	var old := not _leaving.is_empty()
+	if old:
+		_tell_card("before the old map went")
 	while not index.zones.is_empty() and (not _leaving.is_empty() or _near(_near_queue, dist) or _near(_queue, dist) or _near(index.far.queue, dist) or _near(_jobs.values(), dist)):
 		await get_tree().process_frame
 		_longest = maxi(_longest, Time.get_ticks_msec() - last)
+		if old and _leaving.is_empty():
+			old = false
+			_tell_card("without the old map")
 		last = Time.get_ticks_msec()
 		if loaded.size() + index.far.nodes.size() != there:
 			there = loaded.size() + index.far.nodes.size()
@@ -744,7 +749,15 @@ func load_now(dist := 500.0) -> void:
 	while not index.zones.is_empty() and (levels.missing if dist > Levels.WAIT_M else levels.missing_here) > 0 and Time.get_ticks_msec() - since < STUCK_MS:
 		await get_tree().process_frame
 	budget_ms = ADD_BUDGET_MS
+	_tell_card("what is near is loaded")
 	stats = {"added": 0, "worst_add_ms": 0.0, "worst_kind": ""}
+
+
+## For the log: what a jump leaves on the card. The first number is what the engine's blocks take, holes included; the others are what is in them.
+func _tell_card(when: String) -> void:
+	var mb := func(what: int) -> float: return RenderingServer.get_rendering_info(what) / 1048576.0
+	print("card: %s: %.0f MB (pictures %.0f, buffers %.0f), detail %.2f" % [when, mb.call(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED),
+			mb.call(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED), mb.call(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED), InstanceChunk.detail])
 
 
 ## Nothing came for a long time: what the loading waits for goes to the log (user://logs), to tell a slow disk from a lock.

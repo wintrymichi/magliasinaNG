@@ -2,6 +2,7 @@ extends Node
 ## What the game holds on the card, worked out from the sizes of pictures and meshes: needs no card, and knows no buffers of the engine
 ## itself (shadow maps, the picture's own). By folder, then the largest ones.
 ##   godot --headless --path godot/game res://tests/card_memory.tscn -- --packages=<f> --spawn=<name> [--jet=1]
+## --way_km=10: then the free camera goes so far west and back to the car, and what is there more or less than before is told.
 
 var sums := {}
 var all: Array = []
@@ -119,8 +120,51 @@ func _run() -> void:
 	g.testing = true
 	add_child(g)
 	await g.ready_to_drive
+	await _settle(g)
+	_measure(g)
+	var km := Game.option("way_km").to_float()
+	if km > 0.0:
+		var was := sums.duplicate()
+		g.free.begin()
+		g.free.at += Vector3(0, 900, 0)
+		var gone := 0.0
+		while gone < km * 1000.0:
+			await get_tree().process_frame
+			var d := 200.0 * get_process_delta_time()
+			g.free.at += Vector3(-1, 0, 0.25).normalized() * d
+			gone += d
+		g.free.leave()
+		await get_tree().process_frame
+		while g.is_moving():
+			await get_tree().process_frame
+		await _settle(g)
+		for d: Dictionary in [sums, buffers, seen]:
+			d.clear()
+		all.clear()
+		for k: String in parts:
+			parts[k] = [0, 0.0]
+		print("---------------- after the way back")
+		_measure(g)
+		for k: String in sums:
+			was[k] = sums[k] - was.get(k, 0.0)
+		for k: String in was:
+			if not sums.has(k):
+				was[k] = -was[k]
+			if absf(was[k]) > 1e6:
+				print("MORE %8.1f MB  %s" % [was[k] / 1048576.0, k])
+	get_tree().quit()
+
+
+func _settle(g: Game) -> void:
 	for i in 120:
 		await get_tree().process_frame
+	while g.world._running > 0 or not g.world._queue.is_empty() or not g.world._leaving.is_empty() or not g.world.levels.settled():
+		await get_tree().process_frame
+	for i in 240:
+		await get_tree().process_frame
+
+
+func _measure(g: Game) -> void:
 	var nodes := [g]
 	while nodes:
 		var n: Node = nodes.pop_back()
@@ -163,4 +207,3 @@ func _run() -> void:
 		print("BUFFERS of %s: %d in %.0f MB" % [k, parts[k][0], parts[k][1] / 1048576.0])
 	print("BUFFERS in all %d meshes, %d buffers, %.0f MB in %.0f MB" % [sum[0], sum[1], sum[2] / 1048576.0, sum[3] / 1048576.0])
 	print("in all %.0f MB" % (whole / 1048576.0))
-	get_tree().quit()

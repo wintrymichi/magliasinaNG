@@ -4,8 +4,8 @@ extends CanvasLayer
 ## plays by itself). Any key, button or click skips it. Without the file, or with the video off in
 ## the settings, the start is the loading screen.
 ##
-## Until `play` it shows the plain ground on which the video begins, the same as Godot's boot picture, while the game does what would make a video stutter. The map loads under the
-## video, and what comes next (loading screen or menu) appears when the last picture fades.
+## Until `play` it shows the plain ground on which the video begins, the same as Godot's boot picture, while the game does what would make a video stutter. The map loads after the
+## video; the loading screen appears when the last picture fades.
 ## It ends on the sheet of all Ticino as the loading screen draws it (LoadingScreen.hold).
 ##
 ## Command line (after --): --intro=0 no video, --intro=<file.ogv> another one, to try it.

@@ -214,9 +214,6 @@ func _ready() -> void:
 	var t1 := Time.get_ticks_msec()
 	menu.set_version(map_version())
 	TicinoMap.one().places.set_spots(world.index.spawns)
-	var ahead := ReadAhead.new()
-	ahead.world = world
-	add_child(ahead)
 	await ShaderWarmup.run(self)
 	print("start: packages open at %d ms, first shaders in %d ms" % [t1, Time.get_ticks_msec() - t1])
 	ready_to_drive.connect(_tell_first_picture, CONNECT_ONE_SHOT)
@@ -229,9 +226,10 @@ func _ready() -> void:
 	if start:
 		ready_to_drive.connect(menu.open.bind(true), CONNECT_ONE_SHOT)
 	if is_instance_valid(intro) and not intro.over:
-		world.gentle = true                  # the map loads under the video, in small steps
-		intro.done.connect(func() -> void: world.gentle = false)
-		_play_intro()
+		await _watch_intro()
+	var ahead := ReadAhead.new()
+	ahead.world = world
+	add_child(ahead)
 	var first := trial.book.find(option("race")) if option("race") != "" else {}
 	if first and trial.book.playable(first, world.index):
 		trial.start.call_deferred(first)
@@ -249,12 +247,17 @@ func _ready() -> void:
 		get_tree().quit()
 
 
-## Not before the jump to the place has begun: that takes 0.2 s in one piece, and the video would start with a hitch.
-func _play_intro() -> void:
-	for i in 4:
-		await get_tree().process_frame
-	if is_instance_valid(intro):
+## Nothing loads under the video: on a hard disk its first second and a half had pictures of up to 4.6 s, and 6.5 s of video took 18.
+func _watch_intro() -> void:
+	world.set_process(false)
+	car.freeze = true                        # no ground yet
+	for i in 2:
+		await get_tree().process_frame       # what was done in one piece before it is over
+	if is_instance_valid(intro) and not intro.over:
 		intro.play()
+		if not intro.over:
+			await intro.done
+	world.set_process(true)
 
 
 func _on_lake() -> void:
@@ -359,9 +362,6 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	await world.load_now()
 	if not flies:
 		await light_field.wait_here()
-	var under := is_instance_valid(intro) and not intro.over
-	if under:
-		await intro.done
 	# the physics server has the new ground from the next step on
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -370,7 +370,7 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	if flies:
 		_speeds = ride.put(at, place)
 		car.set_physics_process(false)
-		_land(place, under)
+		_land(place)
 		return
 	if place.has("aside") and not ride:
 		at = _room_near(at, place.yaw, place.aside)
@@ -385,7 +385,7 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	else:
 		car.place(at, place.yaw, up)
 	_safe = {"tile": WorldOrigin.tile_at(at), "p": WorldOrigin.local_at(at), "yaw": place.yaw}
-	_land(place, under)
+	_land(place)
 
 
 ## Beside a narrow road a wall can stand in the lane: the place on the road nearest to `at` where the car touches nothing, its middle
@@ -406,14 +406,14 @@ func _room_near(at: Vector3, yaw: float, aside: float) -> Vector3:
 
 
 ## The end of a jump: the car, or the jet, is there.
-func _land(_place: Dictionary, under: bool) -> void:
+func _land(_place: Dictionary) -> void:
 	_now = car.global_transform
 	_before = _now
 	camera.snap(_now)
 	_moving = false
 	car_sound.start()
 	if loading.visible:
-		loading.finish(under)
+		loading.finish()
 	ready_to_drive.emit()
 
 

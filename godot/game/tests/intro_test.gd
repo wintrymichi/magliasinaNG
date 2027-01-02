@@ -57,6 +57,7 @@ func _run() -> void:
 			_ok("the menu waits", false) if g.menu.visible and not intro.over else null
 		printerr("         video %.1f s, longest frame %.0f ms, loaded %.0f %%" % [(Time.get_ticks_msec() - t0) / 1000.0, slow,
 				g.world.progress() * 100.0])
+		var began_empty: bool = g.world.loaded.is_empty() and g.world._jobs.is_empty()
 		_ok("a key ends it, or its end does", mode != "skip" or Time.get_ticks_msec() - t0 < 4000)
 		if mode == "play":
 			Engine.time_scale = 0.12         # the frames are slow here: not to miss the fade
@@ -73,7 +74,7 @@ func _run() -> void:
 				if g.loading.visible:
 					_ok("then the place", g.loading._place.text != "Ticino")
 					await _shot("play_place")
-		_ok("full speed again", not g.world.gentle)
+		_ok("the map loads only after it", began_empty and g.world.is_processing())
 	while not g.menu.visible:
 		await get_tree().process_frame
 	_ok("the menu comes", g.menu.at_start)

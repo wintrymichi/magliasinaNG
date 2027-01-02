@@ -11,7 +11,7 @@ extends Node
 ## The engine tells what its blocks take, not what is in them: what is let go leaves holes that the next tiles fill, and the
 ## number hardly falls. That is why it goes one step further only at the next, higher mark.
 
-const MARKS: Array[float] = [0.89, 0.92, 0.94]          ## parts of the card's memory
+const MARKS: Array[float] = [0.89, 0.91, 0.925]        ## parts of the card's memory
 const KEEP: Array[float] = [1.0, 0.8, 0.62, 0.45]       ## what is left of the distances of the detail levels
 ## So far below its mark a step is taken back. With 0.07 it never was: after some jumps the card stays at 87 %, for the blocks that are half
 ## empty count as full, and the details stayed at 45 %. Against a swing there is AGAIN_S.
@@ -22,8 +22,8 @@ const DOWN_S := 6.0                                     ## after a step the next
 const UP_S := 20.0
 const AGAIN_S := 120.0                                  ## back at the mark this soon after a step was taken back: the next time it waits twice as long
 const UP_MOST_S := 480.0
-const FULL := 0.95                                      ## from here on only what is near is loaded, until it is below ROOM
-const ROOM := 0.91
+const FULL := 0.93                                      ## from here on only what is near is loaded, until it is below ROOM
+const ROOM := 0.90
 const UNKNOWN_MB := 12288.0
 const KEY := "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}"
 
@@ -97,7 +97,8 @@ func look(s: float) -> void:
 		_room = 0.0
 	else:
 		_calm -= s
-	if _calm > 0.0 and part <= 1.0:
+	# not above FULL: what Windows once moved off the card stays slow. Build 45b after two ways back: 99 % at the peak, then 53 pictures a second instead of 64
+	if _calm > 0.0 and part <= FULL:
 		return
 	if step < MARKS.size() and part > MARKS[step]:
 		_room = 0.0

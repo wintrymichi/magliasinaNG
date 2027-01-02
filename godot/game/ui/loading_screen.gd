@@ -36,6 +36,7 @@ var hold := false:
 	set(v):
 		hold = v
 		_root.visible = not v
+var _stays := false                      # the sheet of all Ticino, a moment longer than the video
 var _held: Array = []                    # the place to show after it
 
 
@@ -135,7 +136,7 @@ static func _grid(m: float) -> String:
 ## `place` is "" while it is not known yet; `world` tells how far it is, `spot` ({tile, p}) what the map shows.
 func begin(place: String, world: TicinoWorld, version := "", spot := {}) -> void:
 	_held = []
-	if hold and spot:
+	if (hold or _stays) and spot:
 		_held = [place, world, version, spot]
 		_world = world
 		return
@@ -174,8 +175,10 @@ func begin(place: String, world: TicinoWorld, version := "", spot := {}) -> void
 
 ## The video is over: its last picture is still fading, then the place comes, unless it is loaded by then.
 func let_go() -> void:
+	_stays = true
 	hold = false
 	await get_tree().create_timer(1.2).timeout
+	_stays = false
 	if _held and visible and _world:
 		begin.callv(_held)
 
@@ -185,11 +188,10 @@ func _process(_dt: float) -> void:
 		_bar.value = maxf(_bar.value, _world.progress())
 
 
-## `at_once`: something else covers it and fades.
-func finish(at_once := false) -> void:
+func finish() -> void:
 	_world = null
 	_bar.value = 1.0
-	if Settings.first_pictures() and not at_once:
+	if Settings.first_pictures():
 		# the first picture of the world may stand still for long: say so before it comes
 		_state.text = FIRST
 		for i in 2:
@@ -197,9 +199,6 @@ func finish(at_once := false) -> void:
 		if _world:
 			return                          # another place meanwhile
 	get_viewport().disable_3d = not _had_3d
-	if at_once:
-		visible = false
-		return
 	_fade = create_tween()
 	_fade.tween_interval(0.15)               # the first pictures of a new place are the slow ones
 	_fade.tween_property(_root, "modulate:a", 0.0, 0.45)
