@@ -161,7 +161,7 @@ func _light_gates() -> void:
 
 
 func _physics_process(dt: float) -> void:
-	if game.menu.visible or game.is_moving():
+	if game.menu.visible or game.is_moving() or game.free.on:
 		return
 	match state:
 		OFF:

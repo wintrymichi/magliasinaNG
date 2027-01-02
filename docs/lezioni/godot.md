@@ -1382,3 +1382,11 @@ sunlit ground and walls throw back.
   Still open: a house should go as a whole, with one value per house. Only `house_looks` carries the centre of its house (second uv); the other parts need it from the exporter. The second
   kind of dots, on nearer blocks, is the change between two detail levels (`change.x`, `change.y`); a hard change has to be tried while driving.
 - `destruction_test --what=rail` has to start at `--spawn=spawn_mezzovico`: near the villages no rail can be reached.
+
+## The free camera (2027-01-02)
+
+- `car/free_camera.gd` moves the game's own camera after everybody else has placed it, so whatever reads `game.camera` goes on working. What lives round the
+  player (map, traffic, people) asks `Game.around()` and `Game.pace()`, not the car; a new thing of that kind must do so too, or it stays behind with the car.
+- A ride's `takes()` swallows every key that is not its own: a key for all vehicles has to be read before it (P did nothing in the jet at first).
+- Back from farther than 800 m the map is cleared and loaded round the car (`load_round_car`); its place and speed are kept.
+- In a test with `--fixed-fps` the game's clock outruns the loading, which needs real time: wait for the ground, not for a number of pictures.

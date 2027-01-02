@@ -36,6 +36,7 @@ var _coat := Color.WHITE                 # the paint of what is driven
 var testing := false                    # the inputs come from a test
 var menu: GameMenu
 var minimap: MiniMap
+var free := FreeCamera.new(self)          # the camera that leaves the car
 var loading: LoadingScreen
 var intro: Intro                         # only while the video at the start is there
 var _turn := 0.7                         # of the camera round the car, in the menu at the start
@@ -110,6 +111,8 @@ func _ready() -> void:
 	menu.map_asked.connect(_open_map)
 	minimap = MiniMap.new(self)
 	add_child(minimap)
+	add_child(free)
+	menu.free_asked.connect(free.begin)
 	add_child(Film.new(self))
 	_on_lake()
 	Graphics.changed.connect(func(key: String) -> void:
@@ -290,6 +293,7 @@ func _find_spawn(part: String) -> Dictionary:
 
 ## Loads what is round the place and puts the car there. With `screen` the loading screen covers it.
 func jump_to(place: Dictionary, screen := false) -> void:
+	free.drop()
 	_jump += 1
 	var mine := _jump
 	if screen:
@@ -421,6 +425,45 @@ func is_moving() -> bool:
 	return _moving
 
 
+## Where the player is: the map loads round it, traffic and people live there.
+func around() -> Vector3:
+	return free.at if free.on else _now.origin
+
+
+func pace() -> Vector3:
+	return free.velocity if free.on else car.linear_velocity
+
+
+func _toggle_free() -> void:
+	if free.on:
+		free.leave()
+	else:
+		free.begin()
+
+
+## The map round the car again, after the free camera was far away. The car keeps its place and its speed.
+func load_round_car() -> void:
+	_jump += 1
+	var mine := _jump
+	_moving = true
+	loading.begin("Ritorno all'auto" if ride == null else "Ritorno", world, "Mappa " + map_version())
+	await get_tree().process_frame
+	if mine != _jump:
+		return
+	world.clear()
+	WorldOrigin.follow(car.global_position, true)
+	world.focus = car.global_position
+	world.velocity = Vector3.ZERO
+	traffic.restart(car.global_position, true)
+	await world.load_now()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if mine != _jump:
+		return
+	_moving = false
+	loading.finish()
+
+
 ## Out of the woods or off its roof: onto the nearest road, the way the car looks; in a race to its last checkpoint.
 func _rescue() -> void:
 	if ride:
@@ -471,6 +514,10 @@ func _physics_process(dt: float) -> void:
 	_before = _now
 	_now = car.global_transform
 	if _moving:
+		return
+	if free.on:
+		WorldOrigin.follow(free.at, free.velocity == Vector3.ZERO, false, free.velocity.length() > 60.0)
+		_hold(true)
 		return
 	WorldOrigin.follow(_now.origin, car.linear_velocity.length_squared() < 0.1, camera.mode == 2, ride != null and ride.airborne())
 	# no ground there yet: wait for it instead of falling through
@@ -526,31 +573,33 @@ func _process(dt: float) -> void:
 		body.pose(car)
 		world.grass.press(t, Vector2(car.half.x + 0.11, car.half.z))
 		damage.update(dt)
-	hud.visible = not menu.visible
+	hud.visible = not (menu.visible or free.on)
 	var quiet := _moving or menu.visible or loading.visible
 	if quiet != Settings._calm:
 		Settings.calm(quiet)
 	_lamp.light_energy = daylight.night * 0.6
 	_lamp.visible = menu.shows_car() and daylight.night > 0.0
 	var turned := Controls.take_look(dt)             # also when nobody wants it: the mouse must not save it up
-	if not (quiet or testing):
+	if not (quiet or testing or free.on):
 		camera.turn_look(turned, car.linear_velocity.length(), dt)
 	if menu.at_start or menu.shows_car():
 		_turn += dt * 0.07 + menu.take_turn(dt)
 		camera.circle(t, _turn, get_world_3d().direct_space_state, car.get_rid(), menu.shows_car())
+	elif free.on:
+		free.run(dt, turned)
 	elif not ride:
 		camera.follow(t, car.linear_velocity, dt, Input.is_action_pressed("look_back"),
 				get_world_3d().direct_space_state, car.get_rid())
 	if not _moving:
-		world.focus = _now.origin
+		world.focus = around()
 	if world.flight and dt > 0.0:
 		var was := Vector2(world.velocity.x, -world.velocity.z)
-		var v := Vector2(car.linear_velocity.x, -car.linear_velocity.z)
+		var v := Vector2(pace().x, -pace().z)
 		if was.length() > 30.0 and v.length() > 30.0:
 			world.turning = lerpf(world.turning, was.angle_to(v) / dt, 1.0 - exp(-dt * 8.0))
 	else:
 		world.turning = 0.0
-	world.velocity = car.linear_velocity
+	world.velocity = pace()
 	hud.high_beam = night_lights.on and night_lights.high
 	hud.update(car, world)
 	minimap.update(t, car.linear_velocity.length(), dt)
@@ -564,6 +613,10 @@ func _process(dt: float) -> void:
 		car.brake = 0.7 if car.speed > 2.0 else 0.0
 		car.handbrake = 0.0 if car.speed > 2.0 else 1.0
 		car.steer = 0.0
+	elif free.on:
+		car.gas = 0.0
+		car.brake = 0.0
+		car_sound.horn(false)
 	elif testing:
 		pass
 	elif ride:
@@ -583,6 +636,15 @@ func _process(dt: float) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if menu.visible or _moving:
 		_held = -1.0
+		return
+	if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_STICK, JOY_BUTTON_RIGHT_STICK] \
+			and Input.is_joy_button_pressed(e.device, JOY_BUTTON_LEFT_STICK) and Input.is_joy_button_pressed(e.device, JOY_BUTTON_RIGHT_STICK):
+		_toggle_free()
+		return
+	if free.on and free.takes(e):
+		return
+	if e.is_action_pressed("free_camera"):   # before a ride, which takes every key that is not its own
+		_toggle_free()
 		return
 	if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_Y and not e.has_meta("short"):
 		_on_y(e)
@@ -710,6 +772,8 @@ func next_car() -> void:
 
 ## Changes the car where it stands or drives, and keeps the choice for the next start. What is not a car begins at its home.
 func use_car(s: CarSpec, paint: Color) -> void:
+	if free.on:
+		await free.leave()
 	_wanted = s
 	if s.kind != "car":
 		await _use_ride(s, paint)

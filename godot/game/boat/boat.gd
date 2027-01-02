@@ -286,7 +286,7 @@ func show_at(t: Transform3D, dt: float) -> void:
 	body.pose(physics, dt)
 	game.car_sound.global_transform = t
 	waves.update(lake, physics, t, v, level, dt)
-	var playing := not game.menu.visible and not game._moving
+	var playing := not game.menu.visible and not game._moving and not game.free.on
 	if still:
 		spray.stop()
 	else:
