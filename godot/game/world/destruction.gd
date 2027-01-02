@@ -91,6 +91,7 @@ func _ready() -> void:
 	world.levels.came.connect(_came)
 	process_physics_priority = -5            # before the car's step, and before sounds and vibration look at its blows
 	rubble = Rubble.new(car)
+	rubble.is_cut = _floor_cut
 	add_child(rubble)
 	rails = Rails.new(self)
 	add_child(rails)
@@ -256,7 +257,7 @@ func _watch() -> void:
 	SlowFrames.note("new tiles seen", t0)
 	t0 = Time.get_ticks_usec()
 	signs.clear()
-	var me := AABB(car.global_position, Vector3.ZERO).grow(6.0 + car.linear_velocity.length() * WATCH_S * 2.0)
+	var me := AABB(car.global_position, Vector3.ZERO).grow(6.0 + minf(car.linear_velocity.length() * WATCH_S * 2.0, 40.0))
 	for h in _near(me, true):                # asking all of them took up to 35 ms on the PC
 		if not h.coarse:
 			signs.append(h)
@@ -1141,6 +1142,7 @@ func _fly_one(h: MeshCut.Holder, bits: Array, box: AABB, out: Dictionary, size: 
 	var rb := rubble.body(mesh, shape, clampf(size * 9.0, 3.0, 150.0), Transform3D(Basis.IDENTITY, at), v)
 	rb.angular_velocity = Vector3(randf_range(-3, 3), randf_range(-3, 3), randf_range(-3, 3))
 	rb.set_meta("stuff", "stone" if stuff == "roof" else stuff)
+	rb.set_meta("size", box.size[box.size.min_axis_index()])
 	rubble.add(rb, maxf(box.size.x, maxf(box.size.y, box.size.z)) < 1.2)
 
 
@@ -1866,7 +1868,25 @@ func _build_room(tile: Vector2i, c: Vector3, p: Vector3, side: Vector3, n: Vecto
 		# the hole it was made for goes through its front wall too
 		if not ho.cut(hole.moved(WorldOrigin.to_scene(hole.tile) - WorldOrigin.to_scene(tile))).is_empty():
 			ho.show()
+	fb.set_meta("seen", room.holders[0])
 	_rooms.append(room)
+
+
+## The floor of a room carries the wheels also where a later hole has taken what is seen of it. Rubble must not lie there.
+func _floor_cut(body: Object, at: Vector3) -> bool:
+	if not body.has_meta("seen"):
+		return false
+	var h: MeshCut.Holder = body.get_meta("seen")
+	if not is_instance_valid(h.node):
+		return false
+	var p := at - h.node.global_position
+	var flat := Vector2(p.x, p.z)
+	for k: int in h.near(AABB(p, Vector3.ZERO).grow(0.2)):
+		var c := h.corners(k)
+		if absf(c[0].y - p.y) < 0.1 and absf(c[1].y - p.y) < 0.1 and absf(c[2].y - p.y) < 0.1 \
+				and Geometry2D.point_is_inside_triangle(flat, Vector2(c[0].x, c[0].z), Vector2(c[1].x, c[1].z), Vector2(c[2].x, c[2].z)):
+			return false
+	return true
 
 
 ## A quad that is seen from `eye`.

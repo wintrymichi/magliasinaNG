@@ -59,6 +59,13 @@ func _ready() -> void:
 	l.look(1.0)
 	l.look(1.0)
 	_ok("nearly full: the last step", l.step == 3)
+	_ok("and far things wait", g.world.card_full)
+	g.world._queue.assign([{"kind": "objects", "prio": 900.0}, {"kind": "terrain", "prio": 1200.0}])
+	_ok("but not the ground", g.world._next() == 1)
+	g.world._queue.assign([{"kind": "objects", "prio": 900.0}])
+	_ok("nothing else may come", g.world._next() == -1)
+	g.world._queue.clear()                   # made up, and the world asks anew
+	g.world._last_focus = Vector3.INF
 	for i in 900:
 		await get_tree().process_frame
 	var after := _meshes(g)
@@ -72,6 +79,16 @@ func _ready() -> void:
 	for i in 95:
 		l.look(1.0)
 	_ok("room for long: back to what was chosen", l.step == 0 and is_equal_approx(InstanceChunk.detail, 1.0))
+	_ok("and far things come again", not g.world.card_full)
+	mb[0] = 10500.0
+	l.look(1.0)
+	mb[0] = 9000.0
+	for i in 40:
+		l.look(1.0)
+	_ok("full again soon after: now it waits longer", l.step == 1)
+	for i in 30:
+		l.look(1.0)
+	_ok("and then comes back", l.step == 0)
 	print("card_limit_test: ", "FAILED %d" % bad if bad else "all ok")
 	get_tree().quit(mini(bad, 1))
 

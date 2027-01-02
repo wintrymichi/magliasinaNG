@@ -55,6 +55,7 @@ bool far_tree(mat4 at, vec3 eye, out FarTree t) {
 		t.root.y += (up_by - 256.0) / 8.0;
 		return true;
 	}
+	if (m.x > 2250.0) return false;                              // TreeLibrary.TREES_END
 	float high = m.y / max(m.z, 0.01);
 	// trees in a wood per place of the pattern, counted in the packages: 110 a hectare of tall ones, 160 of low ones, the young ones in between included
 	float keep = far_keep(distance(t.root, eye));
@@ -68,7 +69,7 @@ bool far_tree(mat4 at, vec3 eye, out FarTree t) {
 	float up = m.x;
 	int s;
 	if (one < m.w / max(m.z, 0.01)) s = pick < smoothstep(1250.0, 1800.0, up) * 0.8 + 0.04 ? LARCH : SPRUCE;
-	else if (pick < smoothstep(1500.0, 1900.0, up)) s = pick < 0.5 ? LARCH : BIRCH;
+	else if (pick < smoothstep(1500.0, 1900.0, up)) s = pick < 0.5 ? LARCH : SPRUCE;
 	else if (up < 850.0) s = pick < 0.48 ? CHESTNUT : (pick < 0.74 ? OAK : (pick < 0.88 ? ROBINIA : BEECH));
 	else s = pick < 0.72 ? BEECH : (pick < 0.87 ? BIRCH : CHESTNUT);
 	t.kind = kinds[s * 3 + int(fract(chance * 911.3) * 2.999)];
