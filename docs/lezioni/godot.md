@@ -1042,3 +1042,11 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - The three shaders of the far woods came in DrawAhead and in the kept list, but not in ShaderWarmup.SHADERS, and shaders_test said nothing: it only asks for the `world_*` ones. Every new shader that a loading thread can need goes into that list.
 - tests/kinds.gd after the far woods: the flat tree's quad has tangents (format 0x17), DrawAhead had been told a quad without (0x13). Copy the format that kinds.gd prints, don't guess it.
 - The crowns that fill a wood from afar (TreeLibrary._fill) were only in the flat pictures. NearSolids makes these anew from the lists of the near trees when one breaks, so one felled tree took the fillers of 192 x 192 m with it. destruction_test found it ("906 trees near, 1029 far"): whatever is put into the flat pictures must also go to _far_again (meta "fill").
+
+## A zone packed twice in one checkout (2027-01-02)
+
+- build_pack.gd keeps what it made in `godot/game/zones/<zone>` and makes only what changed. A second trial of ti_1_m1 with other houses, packed over the
+  first one's folder, gave a pack without some materials ("Cannot open file ... materials/scissor_many_2s_....res", "could not load objects_31_3_3"):
+  Melide was drawn with ground and trees and not one house, and the run still ended well. With the folder moved away the same package gave a whole pack
+  (2,846 files made). Why the material files were missing was not looked into. For a trial: move `godot/game/zones/<zone>` away first, and search the log
+  of the picture for "Cannot open file" before you trust it.
