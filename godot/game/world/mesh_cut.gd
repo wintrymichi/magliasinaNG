@@ -35,6 +35,7 @@ class Hole:
 
 ## The arrays of one mesh, or the faces of one collision body.
 class Holder:
+	const GROUND := ["mp_island", "mp_island_top", "mp_island_kerb"]
 	const PART_M := 16.0
 	const PIECE_M := 16.0
 	const NO_AREA := 2e-12               # Jolt's own limit is 1e-12
@@ -185,6 +186,10 @@ class Holder:
 		var boxes: Array[AABB] = []
 		var tris: Array[Array] = []
 		for s in surfaces.size():
+			if kinds[s] in GROUND:                # the island itself: it joined its posts to one thing, and it stays
+				for t in surfaces[s][Mesh.ARRAY_INDEX].size() / 3:
+					small[s << 24 | t] = true
+				continue
 			for t in surfaces[s][Mesh.ARRAY_INDEX].size() / 3:
 				var c := corners(s << 24 | t)
 				var b := AABB(c[0], Vector3.ZERO).expand(c[1]).expand(c[2]).grow(0.06)
