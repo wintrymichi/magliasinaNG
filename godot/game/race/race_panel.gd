@@ -216,7 +216,7 @@ func split(i: int, all: int, t: float, gap: float) -> void:
 
 
 func update(t: TimeTrial, dt: float) -> void:
-	_root.visible = not t.game.menu.visible
+	_root.visible = not (t.game.menu.visible or t.game.free.on)
 	_left -= dt
 	if _left < 0.0:
 		_flash.text = ""
