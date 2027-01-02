@@ -12,6 +12,7 @@ global uniform float dark;                     // daylight.gd: 1 by night
 uniform bool both = false;                                       // the far view has this tile too: change over to it
 uniform sampler2D heights : filter_nearest, repeat_disable;      // 257 x 257, metres, row 0 = south
 uniform sampler2D normals : filter_linear, repeat_disable;       // 257 x 257, x and z
+uniform sampler2D soft_normals : filter_linear_mipmap, repeat_disable;   // the same picture with its small copies
 uniform sampler2D layers : filter_nearest, repeat_disable;       // 258 x 258, one square of border; 255 = hole
 uniform sampler2DArray albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 layer_tint[32] : source_color;
@@ -23,6 +24,7 @@ uniform float layer_dry[32];                                    // 1: a meadow, 
 uniform float layer_wood[32];                                   // 1: under trees, which shade it where no shadow map reaches
 uniform float layer_crag[32];                                   // 1: the map's bare rock, 0.85: its gravel, which is scree in the mountains
 uniform float layer_alp[32];                                    // 1: rock or meadow, which up in the mountains run into each other
+uniform int bed = -1;                                           // the layer under the lakes, Mud
 uniform bool mountains = false;                                       // the tile reaches into the mountains or has bare rock: without it none of that is worked out
 uniform float step_here = 1.0;                                   // samples between two vertices of this level
 uniform sampler2D drops : filter_nearest, repeat_disable;        // how far down the vertices of steps 2, 4... go
@@ -127,6 +129,7 @@ void fragment() {
 	vec4 weather;
 	float patches;
 	vec2 at = uv * 384.0, mx = dx * 384.0, my = dy * 384.0;     // metres in the tile
+	vec2 map = on_the_map(place);
 	float near = relief_left(length(VERTEX));
 	float bare = 0.0;
 	if (surface_on > 0.0) {
@@ -135,7 +138,7 @@ void fragment() {
 	}
 	bool alps = mountains && up_m > 1700.0 && min(min(layer_alp[l00], layer_alp[l10]), min(layer_alp[l01], layer_alp[l11])) > 0.5;
 	if (alps) {
-		// rock and meadow cover the map's own pictures here: none is read, only the grain
+		// rock and meadow cover the map's own pictures here: none is read, only the grain (the colour stands below once more)
 		c = vec4(vec3(0.085 * (1.0 + 1.1 * cloud_at(at, 1.5, mx, my))), 0.95);
 		weather = vec4(0.0);
 		patches = 0.0;
@@ -153,10 +156,18 @@ void fragment() {
 		c = mix(mix(layer_colour(l00, uv, dx, dy, bare), layer_colour(l10, uv, dx, dy, bare), f.x),
 				mix(layer_colour(l01, uv, dx, dy, bare), layer_colour(l11, uv, dx, dy, bare), f.x), f.y);
 	}
+	if (mountains && !alps && up_m > 1500.0) {
+		// towards 1700 m the map's own pictures go over into that grain: where the branch above began, a line ran along the slope at one height
+		float over = smoothstep(1500.0, 1700.0, up_m) * mix(mix(layer_alp[l00], layer_alp[l10], f.x), mix(layer_alp[l01], layer_alp[l11], f.x), f.y);
+		c = mix(c, vec4(vec3(0.085 * (1.0 + 1.1 * cloud_at(at, 1.5, mx, my))), 0.95), over);
+		weather *= 1.0 - over;
+		patches *= 1.0 - over;
+		d.w = mix(d.w, 1.0, over);
+	}
 	if (surface_on > 0.0 && !alps) {
 		c.rgb *= mix(1.0, d.w, near);
 		c.a += d.z * near;
-		weather_add(weather * surface_on, patches * surface_on, at, false, mx, my, c.rgb, c.a);
+		weather_add(weather * surface_on, patches * surface_on, turned_a(map), false, mx, my, c.rgb, c.a);
 		c.a = clamp(c.a, 0.05, 1.0);
 	}
 	vec2 n = texture(normals, (smp + 0.5) / 257.0).rg;
@@ -170,14 +181,8 @@ void fragment() {
 	}
 	if (alp > 0.0 || low > 0.0) {
 		// The heights of the mountains come from a grid of 2 m laid on ours of 1.5: every 6 m the slope swings, and far slopes had stripes like cloth.
-		// Two samples, two squares apart, take out a swing of four squares; farther away, where a pixel is wider than a square, six apart too.
-		vec2 o = vec2(1.0, -1.0) / 257.0, m = (smp + 0.5) / 257.0;
-		vec2 s1 = 0.25 * (texture(normals, m + o.xx).rg + texture(normals, m + o.xy).rg + texture(normals, m + o.yx).rg + texture(normals, m + o.yy).rg);
-		float wide = smoothstep(0.7, 2.5, pixel);
-		if (wide > 0.0) {
-			o *= 3.0;
-			s1 = mix(s1, 0.25 * (texture(normals, m + o.xx).rg + texture(normals, m + o.xy).rg + texture(normals, m + o.yx).rg + texture(normals, m + o.yy).rg), 0.5 * wide);
-		}
+		// One reading of the small copies of the picture takes the swing of four squares out, and more of it where a pixel is wider than a square.
+		vec2 s1 = textureLod(soft_normals, (smp + 0.5) / 257.0, mix(1.5, 2.6, smoothstep(0.05, 1.5, pixel))).rg;
 		n = mix(n, s1, max(alp, low));
 	}
 	float meadow = (1.0 - alp) * mix(mix(layer_dry[l00], layer_dry[l10], f.x), mix(layer_dry[l01], layer_dry[l11], f.x), f.y);
@@ -205,14 +210,16 @@ void fragment() {
 		float bare = 1.0;
 		if (alp > 0.0) {
 			// the share of rock some metres round: the border of the map's squares gets wide, and outcrops and tufts cross it
-			float round_it = crags * 0.28;
-			for (int k = 0; k < 6; k++) {
+			// (not from afar: there the border is a pixel or two)
+			float round_it = 0.0, close = smoothstep(0.7, 0.35, pixel);
+			for (int k = 0; k < 6 && close > 0.0; k++) {
 				float a = float(k) * 2.4, r = 1.6 + float(k) * 0.9;
 				int l = int(texelFetch(layers, clamp(ivec2(floor(smp + r * vec2(cos(a), sin(a)))) + 1, ivec2(0), ivec2(257)), 0).r * 255.0 + 0.5);
 				round_it += l < 32 ? layer_crag[l] * 0.12 : 0.0;
 			}
-			bare = mix(1.0, bare_rock(round_it, nn.y, at, up_m, lod), alp);
-			vec3 g = bare < 1.0 ? alp_meadow(at, n.y, lod) : vec3(0.0);
+			round_it = mix(crags, crags * 0.28 + round_it, close);
+			bare = mix(1.0, bare_rock(round_it, nn.y, map, up_m, lod), alp);
+			vec3 g = bare < 1.0 ? alp_meadow(map, up_m, n.y, lod) : vec3(0.0);
 			// the grain of the map's picture, in the colour of the alp; darker between the blades
 			float grain = clamp(dot(c.rgb, vec3(0.3, 0.6, 0.1)) / 0.085, 0.55, 1.5);
 			c = mix(c, vec4(g * mix(1.0, grain, 0.7), 0.95), hill * alp * (1.0 - bare));
@@ -220,9 +227,20 @@ void fragment() {
 		rock = hill * bare;
 		if (rock > 0.0) {
 			vec3 p = vec3(at.x, up_m, -at.y);
-			vec3 col = crag(p, vec3(mx.x, dFdx(up_m), -mx.y), vec3(my.x, dFdy(up_m), -my.y), nn, up_m, rock_n);
+			vec3 col = crag(p, map, vec3(mx.x, dFdx(up_m), -mx.y), vec3(my.x, dFdy(up_m), -my.y), nn, up_m, rock_n);
 			c = mix(c, vec4(col, 0.92), rock);
 		}
+	}
+	float pool = 0.0;
+	if (mountains && up_m > 1300.0 && bed >= 0 && (l00 == bed || l01 == bed || l10 == bed || l11 == bed)) {
+		// the small lakes of the mountains have no water of their own in the packages, only their bed as flat as the water was: still water, a dull mirror
+		pool = mix(mix(float(l00 == bed), float(l10 == bed), f.x), mix(float(l01 == bed), float(l11 == bed), f.x), f.y);
+		pool = smoothstep(0.35, 0.65, pool) * smoothstep(0.0100, 0.0030, 1.0 - nn.y) * smoothstep(1300.0, 1320.0, up_m);
+		c = mix(c, vec4(0.010, 0.026, 0.028, 0.06), pool);
+		rock *= 1.0 - pool;
+		rock_n = mix(rock_n, vec3(0.0, 1.0, 0.0), pool);
+		nn = mix(nn, vec3(0.0, 1.0, 0.0), pool);
+		near *= 1.0 - pool;
 	}
 	ALBEDO = c.rgb;
 	ROUGHNESS = c.a;

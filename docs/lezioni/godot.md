@@ -1538,6 +1538,14 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
   - Each vertex of each blade read heights, layers and noise, also the blades that its rank hides at that distance. Now the rank is looked at first; that helps in the valleys too.
   - In town every pixel of the ground asked four layers whether they are rock, and every pixel of a road read two noises for its sloping side. Now a tile knows (`mountains`) whether it has any of that,
     and the noises are read on the slope only.
+- Seen from the air (michi, build 45) the meadow repeated in rows, every 48 m: its noise was read at 12, 24 and 48 m, laid by the tile. Sizes that go into 384 a whole number of times make no seam, but they
+  always come back together. Now everything seen from afar lies on the whole map (`origin_m`, set by WorldOrigin, and `on_the_map`), turned by two unrelated angles, in sizes that don't fit each other.
+  Turning alone was not enough: the 19 m patches still looked like a weave as long as they were equally strong everywhere. The large forms now say where there are patches, and they fade from afar.
+- The thin curved line across the same meadow was taken for a border of the sun's shadow maps. Five pictures with other bias, splits, reach and no shadow: the line stayed. It was a contour: the shortcut for
+  cheap ground (`alps`) began at 1,700 m with another brightness. A shortcut needs a transition before it, and a curved line on a slope is first to be compared with the heights.
+- The alps' blades cost more triangles than the valleys': grass grows on rock and gravel too, on every slope. Their levels change at 55 % of the distance high up (`reach` in grass_field.gd): San Bernardino
+  6.6 to 4.6 and 14.2 to 12.0 million triangles. The slope's normal comes from the small copies of the picture (`soft_normals`) instead of four to eight reads.
+- Brown flat fields near the pass: small lakes that have no water in the packages, only their bed (the layer Mud). The pass's own lake has water. `bed` in terrain.gdshader paints flat Mud above 1,300 m as still water.
 
 ## The sun behind the mountains (2027-01-02, build 41d)
 

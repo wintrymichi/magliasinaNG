@@ -42,6 +42,9 @@ func _run() -> void:
 				break
 		var item: String = items.pop_front()
 		var v := item.split(",")
+		if v[0] == "sun":                          # a property of the sun for the pictures after it: sun,shadow_normal_bias,3
+			day.sun.set(v[1], float(v[2]))
+			continue
 		WorldOrigin.pinned = true
 		var tile := Vector2i(int(v[1]), int(v[2]))
 		if WorldOrigin.tile != tile:

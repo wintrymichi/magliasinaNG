@@ -8,9 +8,25 @@ const float CRAG_M = 12.0;                                       // and four and
 const float CRAG_SLOPE = 1.15;
 const vec3 ROCK_COLD = vec3(0.128, 0.131, 0.134);
 const vec3 ROCK_WARM = vec3(0.146, 0.126, 0.097);
-const vec3 ALP_GREEN = vec3(0.052, 0.078, 0.018);
+const vec3 ALP_GREEN = vec3(0.044, 0.078, 0.017);
 const vec3 ALP_DRY = vec3(0.112, 0.096, 0.036);
 const float TREES_END = 2250.0;                                  // m above the sea, as TreeLibrary.TREES_END
+
+global uniform vec2 origin_m;                                    // the scene's zero on the whole map, metres east and north (world_origin.gd)
+
+// The place on the whole map, m east and north, of a place in the scene. Everything seen from afar is laid by it: laid by the tile, or in sizes
+// that go into a tile, it came again in rows all over a slope.
+vec2 on_the_map(vec2 scene_xz) {
+	return origin_m + vec2(scene_xz.x, -scene_xz.y);
+}
+
+// Turned by angles that have nothing to do with each other: two pictures laid so, in sizes that don't fit either, never meet again the same way.
+vec2 turned_a(vec2 p) {
+	return vec2(0.8480 * p.x - 0.5299 * p.y, 0.5299 * p.x + 0.8480 * p.y);
+}
+vec2 turned_b(vec2 p) {
+	return vec2(0.3420 * p.x + 0.9397 * p.y, -0.9397 * p.x + 0.3420 * p.y);
+}
 
 // The map's layer as rock: 1 its rock, 0.85 its scree, which is rock only up here and a gravel yard below
 float crag_low(float layer) {
@@ -27,17 +43,20 @@ float alpine(float up) {
 float bare_rock(float rocky, float ny, vec2 at, float up, float lod) {
 	float s = rocky - 0.90 + 1.05 * smoothstep(0.93, 0.70, ny) + 0.45 * smoothstep(2250.0, 2650.0, up);
 	if (abs(s) > 0.95) return step(0.0, s);                      // the noise can't turn it round: no reading
-	s += 1.15 * (textureLod(weather_tex, at / 24.0, lod).r - 0.5) + 1.0 * (textureLod(weather_tex, at.yx / 96.0, max(lod - 2.0, 0.0)).r - 0.5)
-			+ 0.55 * (textureLod(weather_tex, at / 6.0, lod + 2.0).r - 0.5);
+	s += 1.15 * (textureLod(weather_tex, turned_a(at) / 27.0, lod).r - 0.5) + 1.0 * (textureLod(weather_tex, turned_b(at) / 131.0, max(lod - 2.4, 0.0)).r - 0.5)
+			+ 0.55 * (textureLod(weather_tex, turned_b(at) / 7.0, lod + 2.0).r - 0.5);
 	return smoothstep(-0.05, 0.07, s);
 }
 
-// one meadow: green with dry patches, whatever layer the map has there
-vec3 alp_meadow(vec2 at, float south, float lod) {
-	float wide = textureLod(weather_tex, at.yx / 48.0, lod).r - 0.5, small = textureLod(weather_tex, at / 12.0, lod).r - 0.5;
-	// low shrubs, moss and hollows: without them a slope a kilometre off is one plain colour
-	float deep = 1.3 * (textureLod(weather_tex, at.yx / 24.0, lod).r - 0.5) + 0.8 * small - 0.5 * wide;
-	return mix(ALP_GREEN, ALP_DRY, clamp(0.30 + 1.5 * wide + 1.3 * small + 0.55 * south, 0.0, 1.0)) * clamp(1.0 + deep, 0.45, 1.5);
+// One meadow: green with dry patches, whatever layer the map has there. What is seen from the air are forms of some hundred metres, dry crests and
+// the slopes that look south; the small patches are for who stands there, and from afar hardly any is left of them.
+vec3 alp_meadow(vec2 at, float up, float south, float lod) {
+	float wide = textureLod(weather_tex, turned_b(at) / 173.0, max(lod - 2.5, 0.0)).r - 0.5;
+	float land = textureLod(weather_tex, (turned_a(at) + 0.35 * up) / 1310.0, max(lod - 5.5, 0.0)).r - 0.5;
+	// patches here, hardly any there: the same everywhere they were a cloth with its weave
+	float small = (textureLod(weather_tex, turned_a(at) / 23.0 + 0.6 * wide, lod + 1.0).r - 0.5) * clamp(0.5 + 2.2 * wide + 1.5 * land, 0.15, 1.1) * mix(1.0, 0.3, smoothstep(1.0, 4.0, lod));
+	float dry = 0.10 + 1.1 * small + 0.9 * wide + 1.0 * land + 0.45 * south + 0.14 * smoothstep(1600.0, 2400.0, up);
+	return mix(ALP_GREEN, ALP_DRY, clamp(dry, 0.0, 0.8)) * clamp(1.0 + 1.0 * small - 0.7 * wide - 0.5 * land, 0.5, 1.5);
 }
 
 // four sizes: 12, 48, 192 and 384 m, the smoothing a little less than a pixel asks for
@@ -66,8 +85,8 @@ vec4 crag_read(vec2 q, vec2 dx, vec2 dy, vec4 share, float small) {
 }
 
 // Rock at `p` (east, up, north in metres), laid from three sides, so that nothing is drawn long on a cliff. `n` in the same axes as the
-// scene (north is -z); changes it too.
-vec3 crag(vec3 p, vec3 dx, vec3 dy, vec3 flat_n, float up, inout vec3 n) {
+// scene (north is -z); changes it too. `map`: the place on the whole map.
+vec3 crag(vec3 p, vec2 map, vec3 dx, vec3 dy, vec3 flat_n, float up, inout vec3 n) {
 	vec3 w = abs(flat_n);
 	w = pow(w, vec3(14.0));                                  // narrow borders: two rocks over each other look like a net
 	w *= step(0.06 * max(w.x, max(w.y, w.z)), w);              // nearly everywhere one side is enough
@@ -98,9 +117,8 @@ vec3 crag(vec3 p, vec3 dx, vec3 dy, vec3 flat_n, float up, inout vec3 n) {
 	light = mix(light, 0.2 + 0.8 * light, away);
 	number *= 1.0 - 0.35 * away;
 	n = normalize(n + add * CRAG_SLOPE);
-	vec2 at = vec2(p.x, -p.z);
 	float lod = clamp(log2(max(pixel, 1e-4) * 20.0), 0.0, 8.0);
-	float wide = textureLod(weather_tex, at / 96.0, max(lod - 2.0, 0.0)).r - 0.5, small = textureLod(weather_tex, (at + p.y) / 12.0, lod).r - 0.5;
+	float wide = textureLod(weather_tex, turned_b(map) / 211.0, max(lod - 2.9, 0.0)).r - 0.5, small = textureLod(weather_tex, (turned_a(map) + p.y) / 13.0, lod).r - 0.5;
 	vec3 c = mix(ROCK_WARM, ROCK_COLD, clamp(0.22 + 1.6 * wide + 0.9 * small + 0.55 * smoothstep(2100.0, 2400.0, up), 0.0, 1.0));
 	return c * (1.0 + 0.80 * number) * (1.0 + 0.7 * small) * clamp(light, 0.10, 1.7);
 }

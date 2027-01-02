@@ -106,6 +106,7 @@ void vertex() {
 
 	// the mountains: one meadow of middling height, and no blade on the bare rock (terrain.gdshader has the same rule)
 	float ground_up = texelFetch(heights, i, 0).r;
+	vec2 map = on_the_map((MODEL_MATRIX * vec4(foot.x - at.x, 0.0, at.y - foot.y, 1.0)).xz);
 	float near_rock = 0.0;
 	float alp = here && !closed && plant.y > 0.0 ? alpine(ground_up) * layer_alp[l] : 0.0;
 	if (l < 32 && layer_crag[l] > 0.0) plant.y *= alp;
@@ -120,7 +121,7 @@ void vertex() {
 		}
 		near_rock = clamp(rocky * 1.5, 0.0, 1.0);
 		vec2 lean = texture(normals, (s + 0.5) / 257.0).rg;
-		plant.y *= 1.0 - alp * bare_rock(rocky, sqrt(max(0.0, 1.0 - dot(lean, lean))), vec2(foot.x, 384.0 - foot.y), ground_up, 0.0);
+		plant.y *= 1.0 - alp * bare_rock(rocky, sqrt(max(0.0, 1.0 - dot(lean, lean))), map, ground_up, 0.0);
 	}
 
 	// few stones on the open meadow, more by the rocks; most are small
@@ -174,7 +175,7 @@ void vertex() {
 			// the patches and clouds that the ground has here (terrain.gdshader)
 			int k = layer_kind[l];
 			float rough = 0.0;
-			weather_add(SURFACE_WEATHER[k] * surface_on, SURFACE_PATCH[k] * surface_on, uv * 384.0, false, vec2(0.2, 0.0), vec2(0.0, 0.2), g, rough);
+			weather_add(SURFACE_WEATHER[k] * surface_on, SURFACE_PATCH[k] * surface_on, turned_a(map), false, vec2(0.2, 0.0), vec2(0.0, 0.2), g, rough);
 		}
 		vec2 gn = texture(normals, (s + 0.5) / 257.0).rg;
 		// green in the valley, straw on the slopes that look south, and in patches
@@ -186,7 +187,7 @@ void vertex() {
 		green *= mix(vec3(0.82, 0.92, 0.80), vec3(1.22, 1.08, 0.82), fract(CUSTOM0.w * 7.3)) * mix(0.88, 1.12, wild);
 		green = mix(green, vec3(0.30, 0.235, 0.105) * mix(0.75, 1.25, fract(CUSTOM0.w * 13.7)), clamp(dry * 1.5 - fract(CUSTOM0.w * 5.1) * 0.5, 0.0, tall ? 0.9 : 0.7));
 		if (alp > 0.0) {
-			vec3 a = alp_meadow(vec2(foot.x, 384.0 - foot.y), gn.y, 0.0);
+			vec3 a = alp_meadow(map, ground_up, gn.y, 0.0);
 			g = mix(g, a, alp);
 			a *= mix(vec3(0.72, 0.84, 0.72), vec3(1.34, 1.20, 1.05), fract(CUSTOM0.w * 7.3)) * mix(0.85, 1.15, wild);
 			green = mix(green, mix(a, ALP_DRY * 1.35, tall ? 0.30 : 0.0) * 1.1, alp);
