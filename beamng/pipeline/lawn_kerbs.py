@@ -23,9 +23,9 @@ from scipy import ndimage, signal
 from scipy.spatial import cKDTree
 
 import bng
-import kerb_textures as kt
 import false_kerbs as fk
 import kerb_grain as kg
+import kerb_textures as kt
 import low_kerbs as lk
 import stone_kerbs as sk
 import walk_slabs as ws
@@ -217,13 +217,38 @@ def raise_ground(ter, lines, solid):
     want = {}
     for r, c, h in f[:, [0, 1, 5]].tolist():
         want[int(r), int(c)] = min(want.get((int(r), int(c)), np.inf), h)            # the lower of two
-    n = 0
+    before = ter.q
     for (r, c), h in want.items():
-        v = int(np.floor((h - ter.z0) / unit))
-        if v > q[r, c]:
-            q[r, c] = v
-            n += 1
-    return q, n
+        q[r, c] = max(q[r, c], int(np.floor((h - ter.z0) / unit)))
+    spill(ter, q, before, lines)
+    return q, int((q > before).sum())
+
+
+def spill(ter, q, before, lines):
+    """A corner of the ground close behind a stone draws a triangle of grass onto the asphalt before it (Melide, 2027-01-02: 15 % of the places looked
+    at). Where the ground stands over the road now, its corners go down again, by halves and then to the height before."""
+    at, z = [], []
+    for line in lines:
+        d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line[:, :2], axis=0), axis=1))]
+        s = np.arange(0.1, d[-1], 0.25)
+        p = np.stack([np.interp(s, d, line[:, k]) for k in range(3)], 1)
+        t = np.stack([np.interp(s + 0.05, d, line[:, k]) - np.interp(s - 0.05, d, line[:, k]) for k in (0, 1)], 1)
+        t /= np.maximum(np.linalg.norm(t, axis=1), 1e-9)[:, None]
+        for e in (0.03, 0.15, 0.3, 0.5, 0.8):
+            at.append(p[:, :2] - np.c_[t[:, 1], -t[:, 0]] * e), z.append(p[:, 2])
+    at, z = np.concatenate(at), np.concatenate(z)
+    c, r = ((at - [ter.x0, ter.y0]) // ter.sq).astype(np.int64).T
+    ok = (c >= 0) & (r >= 0) & (c < ter.n - 1) & (r < ter.n - 1)
+    at, z, c, r = at[ok], z[ok], c[ok], r[ok]
+    ter.q = q
+    for share in (0.5, 0.5, 0.0):
+        high = ter.at(at[:, 0], at[:, 1]) > z - 0.005
+        cells = np.unique(np.concatenate([(r[high] + i) * ter.n + c[high] + j for i in (0, 1) for j in (0, 1)]))
+        y, x = cells // ter.n, cells % ter.n
+        up = q[y, x] > before[y, x]
+        y, x = y[up], x[up]
+        q[y, x] = before[y, x] + ((q[y, x] - before[y, x]) * share).astype(q.dtype)
+    ter.q = before
 
 
 def lawn_kerbs_step(root, report=None):
