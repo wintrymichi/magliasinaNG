@@ -28,3 +28,5 @@ beamng/verifica/ponte_magliaso/rif/
 beamng/verifica/street/devpack/
 # crash sounds whose licence allows them in the finished game only (godot/game/audio/CREDITS.md)
 godot/game/audio/blows/
+# recorded lines: in the finished game and in the private repository, not handed out as files here (godot/voices/README.md)
+godot/game/audio/voices/
