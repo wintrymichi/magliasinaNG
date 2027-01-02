@@ -1,0 +1,13 @@
+// What the steps share that build a search tree on the graphics card (world/ray_builder.gd). First the things are sorted along a curve through
+// space, then the tree follows from the sorted numbers (Karras 2012), then the boxes are filled in from the leaves up. One tree at a time.
+
+layout(push_constant, std430) uniform Push {
+	uint count;
+	uint first_node;
+	uint first_tri;
+	uint top;                            // 1: the tree of things, its raw entries are boxes
+	uint mode;
+	uint h;
+	uint slots;                          // the next power of two
+	uint pad;
+} p;

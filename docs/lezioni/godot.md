@@ -1220,6 +1220,14 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - The spawns `_spawn_pura` and `_spawn_magliaso` count only in ti_0_0. To start a test in another zone: `--spawn=<column>,<row>,<x>,<y>,<z>,<degrees>`;
   `--packages=` wants the folder, not the `.pck`. A wrong one waits for ever without a word.
 
+- The level's starting places are no place names: "race_101_monte_bre", "mid", and a `ti_1_0_spawn_magliaso` that stands in Lugano. Maps and the search
+  take swisstopo's names, and of the starting places only the `spot_` ones, with Italian names in `MapPlaces.SPOTS`.
+- R and the signpost put the car into the right lane, a quarter of the road's width from its middle. On a road of 5.4 m in Paradiso a wall stands 1.5 m
+  from there: the car started in contact with it and was pushed 0.7 m aside, now and then with two wheels in the air. `Game._room_near` now asks
+  `Car.fits` and takes the nearest free spot on the same road (its middle, or up to 9 m along). "On asphalt, upright" did not find it: a test that puts
+  a car down must also ask whether anything touches it (`tests/map_play.tscn --part=rescue`, 45 spots in Magliaso, Airolo and Paradiso).
+- In the finest scales of `ticino.tmap` the south is white beyond the border: the 1:25 000 map ends there, it is no missing sheet.
+
 ## The people on the street and the player on foot (2027-01-02)
 
 - Cloth under cloth came through as soon as a figure bent: what lies under another piece for good is cut out at the export (`covered` in `godot/people/export.py`),
@@ -1399,13 +1407,36 @@ sunlit ground and walls throw back.
   switches the 3D view off meanwhile: 57 s. An unknown name in `--list` (`graphics=indirect:0`) is taken silently: the option is `indirect=0`.
 - After a change in a shader the software renderer needs 5 to 8 minutes for the first picture, then it has the shaders in its cache. Two places in one run
   need more than 15 GB.
-- The level's starting places are no place names: "race_101_monte_bre", "mid", and a `ti_1_0_spawn_magliaso` that stands in Lugano. Maps and the search
-  take swisstopo's names, and of the starting places only the `spot_` ones, with Italian names in `MapPlaces.SPOTS`.
-- R and the signpost put the car into the right lane, a quarter of the road's width from its middle. On a road of 5.4 m in Paradiso a wall stands 1.5 m
-  from there: the car started in contact with it and was pushed 0.7 m aside, now and then with two wheels in the air. `Game._room_near` now asks
-  `Car.fits` and takes the nearest free spot on the same road (its middle, or up to 9 m along). "On asphalt, upright" did not find it: a test that puts
-  a car down must also ask whether anything touches it (`tests/map_play.tscn --part=rescue`, 45 spots in Magliaso, Airolo and Paradiso).
-- In the finest scales of `ticino.tmap` the south is white beyond the border: the 1:25 000 map ends there, it is no missing sheet.
+- Ray tracing does not exist under Direct3D 12 in Godot 4.8: `rendering_device_driver_d3d12.cpp` of 4.8-stable answers every ray tracing call with
+  "not currently supported by the D3D12 driver" and `has_feature(SUPPORTS_RAY_QUERY)` is false there. `--rays=1` cannot change that.
+- A start that waits in the queue of `gioco.py` reads the working tree when it begins, not when it was asked for: changes made meanwhile are in it.
+- Away from the sunlit ground the Environment's light is too grey for a shade: by day about 70 % of it is one colour that stands for lit ground. With
+  only less of it the road in the shade was 46 48 50 where 48 52 58 was right.
+
+## Rays of our own (2027-01-02)
+
+Menu row `rays` (off at first): `world/ray_tracing.gd` says what is near, `ray_builder.gd` has the card build search trees, `ray_light.gd` traces. All compute shaders.
+
+- Godot 4.8 refuses every ray tracing call with Direct3D 12 (its driver says "not supported"), and Vulkan is not run on the main PC. So the trees are built and searched in
+  GLSL; `tests/rays_test.tscn` compares them with a search through all triangles (must say WRONG: 0).
+- Our compositor effect before the opaque pass runs BEFORE the engine makes SSAO and SSIL, so their pictures can't be replaced. Our surfaces read ours from a global shader
+  parameter instead, with the distance in alpha: what is not the surface it was traced for (glass, other viewports) doesn't take it.
+- `RenderingServer.texture_get_rd_texture` between `compute_list_begin` and `_end` makes the engine do waiting work: "Updating buffers is forbidden during creation of a
+  compute list". Ask for all pictures before the list begins.
+- Full means full: forgetting everything and beginning again when no room was left never ended (0 meshes after two minutes). Now what is nearest stays, and it begins
+  anew only when the camera is 90 m further.
+- A mesh of a pack can have the meta "parts" and no table in its material: the game had given it its own (`PotPlants`).
+- By day the Environment's one colour stands for sunlit ground and walls. Rays find those themselves, so it is left out, or all shade is brown.
+- The centre of Lugano within 260 m: 420 meshes, 1.6 million triangles, 200 pictures.
+- In the cloud the shader warm-up takes 6 GB of memory, and the picture with rays was killed for it: `--warm=0` compiles without drawing (tests only). A look at Lugano there:
+  `--textures=0 --warm=0 --loaders=4`, a folder with the one zone, no `far.pck`.
+- The import of a `.glsl` does not see that a file it includes has changed: after a new field in `rt_frame.glslinc` three of four steps read the old layout and the light
+  was silently missing. Change the number in the comment before the `#include` in every file that includes it (a comment behind it on the same line breaks the
+  include). `tests/rays_test.tscn` asks every file whether it compiled: the import says nothing.
+- First run on the card (2.1.2027): the rays took 28.6 ms a picture at the Pensilina, estimated were 5 to 15. A ray visited 350 nodes, 25 meshes each: the boxes of whole
+  tiles' meshes overlap, and with these even the best tree needs 250. Each large mesh now goes into the tree of things as 16 pieces (225 nodes). The card says only
+  how long it takes: count the nodes (`probe` in a list of look.tscn) before guessing a time. `raydump=` writes the triangles, to try other trees outside the game.
+- `debug=rt` in a list of look.tscn stays on: write `debug=0` in the next item.
 
 ## Build 40 was 5 to 8 % slower than 39 everywhere, with 1 GB more on the card (2027-01-02)
 

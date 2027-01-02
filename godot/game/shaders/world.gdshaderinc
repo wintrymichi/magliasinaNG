@@ -70,8 +70,6 @@ uniform float metallic_k = 0.0;
 uniform float cutoff = 0.5;
 #endif
 global uniform vec4 headlight;         // the car's place in the scene (x, z) and its heading, 2 long with the high beam; no heading: headlights off
-// ray traced ambient occlusion (world/occlusion_effect.gd), white without it
-global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disable;
 #ifndef MANY
 uniform vec3 glow : source_color = vec3(0.0);
 uniform float burns = 0.0;             // shines by day and night (Surfaces.BURNS)
@@ -301,7 +299,7 @@ void fragment() {
 #ifndef BLEND
 	if (opening) orm = vec3(1.0, relief.b, 0.0);
 #endif
-	AO = orm.r * texture(rt_ao, SCREEN_UV).r;
+	AO = orm.r;
 	ROUGHNESS = orm.g * roughness_k;
 	METALLIC = orm.b * metallic_k;
 	SPECULAR = 0.4;

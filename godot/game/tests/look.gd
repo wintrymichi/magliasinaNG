@@ -6,7 +6,7 @@ extends Node
 ## --more=<file>: afterwards it waits for that file, whose first line is a further list, draws it and waits again ("quit" ends): the map stays loaded.
 ## A file <out>/<tag>.list takes the place of --list: a start that waits in a queue can still be given another list.
 ## shader=sky and script=daylight take the changed file of shaders/ or world/ on the way.
-## debug=N a Viewport.DebugDraw view, debug=rt the traced occlusion alone, shift=x,y moves the origin. place=tx,ty,x,y,z,yaw goes to another place on the way (as --place), body=0 hides the car. eye=2 the driver's seat, high=1 the high beam. `car` goes back to the car's camera.
+## debug=N a Viewport.DebugDraw view, debug=rt the traced light alone, shift=x,y moves the origin. place=tx,ty,x,y,z,yaw goes to another place on the way (as --place), body=0 hides the car. eye=2 the driver's seat, high=1 the high beam. `car` goes back to the car's camera.
 
 
 func _ready() -> void:
@@ -104,6 +104,37 @@ func _run() -> void:
 			elif part.begins_with("tune="):       # light_tune of the indirect light: thrown back, least sky, mirrors, lift
 				var l := part.substr(5).split_floats(",")
 				RenderingServer.global_shader_parameter_set("light_tune", Vector4(l[0], l[1], l[2], l[3]))
+			elif part.begins_with("raytune="):    # of the sky, of what things throw back
+				var l := part.substr(8).split_floats(",")
+				RayLight.sky_gain = l[0]
+				RayLight.bounce_gain = l[1]
+			elif part.begins_with("raydump="):    # the triangles and places of the rays' trees into a folder, to try other trees on them outside
+				var rt: RayTracing = g.ray_tracing
+				var rd := RenderingServer.get_rendering_device()
+				for w: Array in [["tris", rt.builder.tris, rt.builder.used * 64], ["nodes", rt.builder.nodes, rt.builder.used * 64], ["things", rt.builder.things, int(rt.stats.things) * 64], ["tops", rt.builder.tops, int(rt.stats.things) * 64]]:
+					FileAccess.open("%s/%s.bin" % [part.substr(8).replace("|", "/"), w[0]], FileAccess.WRITE).store_buffer(rd.buffer_get_data(w[1], 0, w[2]))
+				FileAccess.open("%s/eye.bin" % part.substr(8).replace("|", "/"), FileAccess.WRITE).store_buffer(PackedFloat32Array([g.car.global_position.x, g.car.global_position.y, g.car.global_position.z, g.daylight._light.sun_dir.x, g.daylight._light.sun_dir.y, g.daylight._light.sun_dir.z]).to_byte_array())
+			elif part == "probe":                 # how many nodes light's rays visit here: from 1.5 m round the car, upwards and to the sun
+				var eye: Vector3 = g.car.global_position
+				seed(3)
+				for most: float in [260.0, 120.0, 60.0]:
+					var rays := PackedFloat32Array()
+					for i in 4096:
+						var at := eye + Vector3(randf_range(-40, 40), 1.5, randf_range(-40, 40))
+						var d := Vector3(randfn(0, 1), absf(randfn(0, 1)) * 1.3, randfn(0, 1)).normalized()
+						if most < 100.0:
+							d = g.daylight._light.sun_dir
+						rays.append_array([at.x, at.y, at.z, most if most > 100.0 else 400.0, d.x, d.y, d.z, 0.0])
+					var rt: RayTracing = g.ray_tracing
+					var got := (load("res://tests/rays_test.gd") as GDScript).call("probe", RenderingServer.get_rendering_device(), rt.builder, rays, rt._surfaces, rt._pictures, rt._sampler, rt._ground_repeats) as PackedFloat32Array
+					var nodes := 0.0
+					var top := 0.0
+					var hit := 0
+					for i in 4096:
+						nodes += got[i * 8 + 1]
+						top = maxf(top, got[i * 8 + 1])
+						hit += int(got[i * 8] >= 0.0)
+					print("rays up to %s: %.0f nodes each, at most %.0f, %d %% hit" % ["the sun" if most < 100.0 else str(most), nodes / 4096, top, hit * 100 / 4096])
 			elif part.begins_with("body="):
 				g.body.visible = part != "body=0"
 			elif part.begins_with("eye="):        # 0 behind, 1 bonnet, 2 driver
@@ -121,7 +152,7 @@ func _run() -> void:
 				WorldOrigin.shifted.emit(d)
 				at_once = true
 			elif part.begins_with("debug="):
-				# a Viewport.DebugDraw number; rt: only the traced occlusion
+				# a Viewport.DebugDraw number; rt: only the traced light
 				var only := part.substr(6)
 				get_viewport().debug_draw = (int(only) if only != "rt" else 0) as Viewport.DebugDraw
 				if _flat:
@@ -129,7 +160,7 @@ func _run() -> void:
 					_flat = null
 				if only == "rt":
 					_flat = TextureRect.new()
-					_flat.texture = g.ray_tracing.occlusion.picture
+					_flat.texture = g.ray_tracing.light._picture
 					_flat.size = get_viewport().get_visible_rect().size
 					_flat.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 					add_child(_flat)
@@ -196,6 +227,18 @@ func _run() -> void:
 			get_viewport().disable_3d = false
 			g.light_field.hurry = false
 			print("   light of the place after %d s" % ((Time.get_ticks_msec() - t0) / 1000))
+		if g.ray_tracing and not at_once:
+			var t1 := Time.get_ticks_msec()
+			g.ray_tracing.hurry = true
+			get_viewport().disable_3d = true
+			for f in 40:
+				await get_tree().process_frame
+			while not g.ray_tracing.done() and Time.get_ticks_msec() - t1 < 120000:
+				await get_tree().process_frame
+			get_viewport().disable_3d = false
+			print("   things for the rays after %.1f s: %s" % [(Time.get_ticks_msec() - t1) / 1000.0, g.ray_tracing.stats])
+			for f in int(Game.option("ray_frames", "8")):       # more than one picture goes into the traced light
+				await get_tree().process_frame
 		if clock >= 0.0:
 			g.traffic.sim.time = clock
 		for f in 1 if at_once else int(Game.option("frames", "4")):

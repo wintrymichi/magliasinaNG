@@ -7,7 +7,6 @@
 
 global uniform float detail;
 global uniform float wave_clock;
-global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disable;
 
 global uniform vec4 sun_to;            // towards the sun, and how strong it is
 global uniform vec4 day_light : source_color;

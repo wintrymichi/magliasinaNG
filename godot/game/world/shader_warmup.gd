@@ -14,9 +14,16 @@ const SHADERS := ["world_opaque", "world_opaque_2s", "world_scissor", "world_sci
 		"world_blend_many_2s", "spray", "boat_flag", "person", "rain_drops", "bolt", "blast_fire"]
 
 
+static var _kept: Array[Shader] = []
+
+
 static func run(host: Node) -> void:
 	if DisplayServer.get_name() == "headless":
 		return                               # nothing is drawn there: frame_post_draw never comes
+	if Game.option("warm") == "0":           # tests without a graphics card: compiled, but not drawn, which takes 6 GB of memory there
+		for n: String in SHADERS:
+			_kept.append(load("res://shaders/%s.gdshader" % n))
+		return
 	var vp := SubViewport.new()
 	vp.size = Vector2i(64, 64)
 	vp.own_world_3d = true

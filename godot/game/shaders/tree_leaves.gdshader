@@ -63,7 +63,7 @@ void fragment() {
 	vec3 n = normalize(soft);
 	vec3 t = normalize(across - n * dot(across, n));
 	NORMAL = normalize(n + (t * m.x + cross(n, t) * m.y) * 0.95);
-	AO = mix(0.12, 0.85, COLOR.r) * texture(rt_ao, SCREEN_UV).r;
+	AO = mix(0.12, 0.85, COLOR.r);
 	AO_LIGHT_AFFECT = 0.55;
 	ROUGHNESS = 0.62;
 	SPECULAR = 0.10;

@@ -1,0 +1,10 @@
+// A node of a search tree, and how its children are written.
+struct Node {                            // a node holds the boxes of its two children
+	vec3 amin; uint a;                   // child: number of a node, or LEAF + number of a triangle (in the tree of things: of a thing)
+	vec3 amax; uint b;
+	vec3 bmin; uint pad0;
+	vec3 bmax; uint pad1;
+};
+const uint LEAF = 0x80000000u;
+const uint NONE = 0xFFFFFFFFu;
+

@@ -68,8 +68,9 @@ player's PC).
 | `shaders/surface.gdshaderinc` | The wet road and its puddles (menu row "Strade"), called last in the world's and the terrain's shader. The grip is `Tyre.wet`, set by `world/weather.gd` (row "Strada bagnata più scivolosa" in "Cambio e aiuti") |
 | `world/lake_mirror.gd` | The lake as a true mirror (menu row "Lago a specchio", off at first): the scene once more from under the water at half the size, only while a lake is in the picture |
 | `world/graphics.gd` | Autoload Graphics: the player's choices for the picture (`OPTIONS`, `get_option`, `set_option`), kept in `user://graphics.cfg`. The four levels are `PRESETS`; changing a single row makes it "Personalizzata" |
-| `world/ray_tracing.gd`, `shaders/rt_world.glslinc` | Experimental, off at the start: gives houses, roads, ground and trees near the car to the card as a structure for ray queries. Needs Vulkan and a card with ray queries, of any maker |
-| `world/reflection_effect.gd`, `world/occlusion_effect.gd`, `shaders/rt_*.glsl` | What is traced: mirrors on smooth surfaces, and ambient occlusion within 6 m |
+| `world/ray_tracing.gd`, `world/ray_builder.gd`, `shaders/bvh_*` | Rays of our own (menu row "Illuminazione a raggi", off at first, and the reflections' "Ray tracing"): gives houses, roads, ground and trees near the camera to the card a second time, as search trees that compute shaders build and search (`shaders/rt_trace.glslinc`). No ray tracing units, no Vulkan needed |
+| `world/ray_light.gd`, `shaders/rt_light*.glsl` | The light thrown about: one bounce for every second pixel each way, mixed over pictures and neighbours; as path tracing for every pixel with three bounces, which gets cleaner for as long as the camera stands still |
+| `world/reflection_effect.gd`, `shaders/rt_reflections.glsl` | Traced mirrors on smooth surfaces |
 | `world/shader_warmup.gd` | Draws one thing with every shader before the map loads: a new shader must be in its list |
 | `world/night_lights.gd` | Street lamps (a fixed number of real lights near the car, bright points beyond) and headlights |
 | `traffic/traffic_glow.gd` | At night: the glow of the lit traffic lights, and the red and green that they and waiting cars' brake lights throw on the road |
@@ -151,6 +152,9 @@ New vehicles (cars, boats, motorbikes, on foot) and getting in and out: [garage/
 ## Tests
 
 ```
+xvfb-run godot --path godot/game res://tests/sky_mean.tscn    # the light of the baked sky on level ground by the hour
+godot --path godot/game res://tests/rays_show.tscn -- --packages=<f> --spawn=35,16,258,274.5,-280.5,48 --size=2560x1440   # to look at: Lugano without and with rays, the fps in the picture, a minute and a half
+xvfb-run godot --path godot/game res://tests/rays_test.tscn   # our search trees for rays against a search through all triangles; must say WRONG: 0
 godot --headless --fixed-fps 120 --path godot/game --script res://tests/flat_test.gd -- --car=0      # a car (0, 1, 2, or a file of garage/: fuoristrada) on a plane
 godot --headless --fixed-fps 120 --path godot/game --script res://tests/bank_test.gd -- --car=fuoristrada  # a car of the garage up a bank of 2 m
 godot --headless --fixed-fps 120 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno   # the fighter (needs ti_0_0); --only=start, turn, crash, land, car, gun (with --traffic=1)

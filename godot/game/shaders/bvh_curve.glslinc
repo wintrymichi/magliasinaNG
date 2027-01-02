@@ -1,0 +1,12 @@
+// The place along the curve (Morton) of a point in the unit cube, 30 bits.
+uint spread(uint v) {
+	v = (v * 0x00010001u) & 0xFF0000FFu;
+	v = (v * 0x00000101u) & 0x0F00F00Fu;
+	v = (v * 0x00000011u) & 0xC30C30C3u;
+	return (v * 0x00000005u) & 0x49249249u;
+}
+
+uint curve(vec3 q) {
+	uvec3 u = uvec3(clamp(q * 1024.0, 0.0, 1023.0));
+	return spread(u.x) * 4u + spread(u.y) * 2u + spread(u.z);
+}

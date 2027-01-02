@@ -6,11 +6,21 @@ global uniform vec4 light_middle;                    // x, z of the middle in th
 global uniform vec4 light_all;                       // the Environment's one colour times its share, rgb; w: the sky's share
 global uniform int light_there;                       // a bit for each of the 5 x 5 places: its tile has its light
 global uniform vec3 light_new;                       // the place whose light has just come, and how far it has faded in
-global uniform vec4 light_tune;                      // x: of what is thrown back, y: of the sky that is always there, z: of the mirrors in the shade, w: lifts half open places
+global uniform vec4 light_tune;                      // x: of what is thrown back, y: what is left where no sky is seen, z: how blue the shade is, w: lifts half open places
 global uniform sampler2D light_ground : filter_linear, repeat_enable, hint_default_black;
 global uniform sampler3D light_a : filter_linear, repeat_enable;
 global uniform sampler3D light_b : filter_linear, repeat_enable;
 global uniform sampler3D light_c : filter_linear, repeat_enable;
+
+global uniform sampler2D rt_light : filter_nearest, repeat_disable, hint_default_transparent;       // traced (world/ray_light.gd); a: how far away the surface is for which it was made
+
+// The traced light instead of all that, where this pixel has some.
+vec4 traced_light(vec4 li, vec2 uv, float away) {
+	vec4 rt_here = textureLod(rt_light, uv, 0.0);
+	if (rt_here.a <= 0.0 || abs(rt_here.a - away) > 0.05 + away * 0.02) return li;
+	float rt_share = smoothstep(220.0, 180.0, away), rt_all = 1.0 - (1.0 - rt_share) * (1.0 - li.a);
+	return vec4(((1.0 - rt_share) * li.rgb * li.a + rt_share * rt_here.rgb) / max(rt_all, 1e-4), rt_all);
+}
 
 // `at`, `n` and `mirror` (where a mirror would look) in the scene. Gives what IRRADIANCE and RADIANCE are to be.
 void field_light(vec3 at, vec3 n, vec3 mirror, inout vec4 irradiance, inout vec4 radiance) {
@@ -41,25 +51,33 @@ void field_light(vec3 at, vec3 n, vec3 mirror, inout vec4 irradiance, inout vec4
 	}
 	float known = smoothstep(0.0, 0.05, c.w), k = 1.0 / max(c.w, 0.01);
 	a = mix(vec4(0.2, 0.5, 0.5, 0.5), a * k, known);                                 // nothing known there either: a dim corner, not the open sky
-	b *= k * known;
+	// A tunnel: metres below the ground. The grid begins at the ground and would give it the light of the meadow over it.
+	float deep = smoothstep(3.0, 6.0, -up * 48.0);
+	a = mix(a, vec4(0.08, 0.5, 0.5, 0.5), deep);
+	b *= k * known * (1.0 - deep);
 	vec3 to_sky = (a.yzw - 0.5) * 2.0, from = (c.xyz * k * 2.0 - 1.0) * 2.0 * known;
 	vec3 e = vec3(n.x, -n.z, n.y), m = vec3(mirror.x, -mirror.z, mirror.y);         // the grid's axes: east, north, up
 	// How much of what is thrown back reaches this side: level ground gets nothing of the ground round it.
 	float side = max(1.0 + dot(from, e), 0.0);
 	vec3 back = light_tune.x * b.rgb * side;
-	// The Environment's light is made for a level spot in the open, so there it stays as it is; elsewhere the part of it that the place sees.
-	// The eye and the sunlit town further off lift places that are half open; what sees no sky stays dark.
-	float sky = clamp(a.x + dot(to_sky, e), 0.0, 1.0);
-	sky *= (1.0 + light_tune.w) / (1.0 + light_tune.w * sky);
-	float keep = min(max(sky, light_tune.y) + b.a * light_tune.x * side, 0.998);
-	// The engine does mix(its light, IRRADIANCE.rgb, IRRADIANCE.a) and the same with RADIANCE: this gives its light * keep + back.
-	irradiance = vec4(back / (1.0 - keep), (1.0 - keep) * in_it);
+	// The Environment's light is made for a level spot in the open, and there it stays as it is. Places that are half open are lifted (the eye,
+	// the sunlit town further off), what sees no sky keeps a little.
+	float raw = clamp(a.x + dot(to_sky, e), 0.0, 1.0);
+	float sky = min(mix(light_tune.y, 1.0, raw * (1.0 + light_tune.w) / (1.0 + light_tune.w * raw)) + b.a * light_tune.x * side, 1.0);
+	// By day a large part of that light is one colour that stands for lit ground and walls (light_all). In the shade the grid knows those
+	// itself: there the sky, which is blue, takes that colour's place; not where hardly any is seen.
+	float blue = light_tune.z * 4.0 * raw * (1.0 - raw), share = max(light_all.w, 0.25);
+	float keep = sky * (1.0 - blue + blue / share);
+	// The engine does mix(its light, IRRADIANCE.rgb, IRRADIANCE.a), also with an alpha below 0: this gives its light * keep + add.
+	vec3 add = back - light_all.rgb * sky * blue / share;
+	float alpha = abs(1.0 - keep) < 0.002 ? 0.002 : 1.0 - keep;
+	irradiance = vec4(add / alpha, alpha * in_it);
 	// A mirror in the shade shows sky only as far as it is open there, else the walls: what they throw back, of the sun and of the sky.
 	float open = clamp(a.x * 2.0 * clamp(0.5 + m.z, 0.0, 1.0) + 1.5 * dot(to_sky, m) * 0.5 + 0.1, 0.0, 1.0);
-	radiance = vec4(light_tune.x * (b.rgb + b.a * light_all.rgb), (1.0 - open) * in_it * light_tune.z);
+	radiance = vec4(light_tune.x * (b.rgb + b.a * light_all.rgb), (1.0 - open) * in_it);
 }
 
 // At the end of fragment(): NORMAL is the last one. Each on one line: a clone with Windows line ends breaks a "\" at the end of one.
-#define LIGHT_OF_THE_PLACE(at) { vec4 li = vec4(0.0), lr = vec4(0.0); vec3 ln = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; field_light(at, ln, reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, ln), li, lr); IRRADIANCE = li; RADIANCE = lr; }
+#define LIGHT_OF_THE_PLACE(at) { vec4 li = vec4(0.0), lr = vec4(0.0); vec3 ln = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; field_light(at, ln, reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, ln), li, lr); IRRADIANCE = traced_light(li, SCREEN_UV, -VERTEX.z); RADIANCE = lr; }
 // The same for what mirrors more than the sky (the player's car with its CarMirror).
-#define LIGHT_OF_THE_PLACE_DULL(at) { vec4 li = vec4(0.0), lr = vec4(0.0); vec3 ln = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; field_light(at, ln, ln, li, lr); IRRADIANCE = li; }
+#define LIGHT_OF_THE_PLACE_DULL(at) { vec4 li = vec4(0.0), lr = vec4(0.0); vec3 ln = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; field_light(at, ln, ln, li, lr); IRRADIANCE = traced_light(li, SCREEN_UV, -VERTEX.z); }

@@ -113,8 +113,8 @@ void main() {
 	float lum = dot(back, vec3(0.3, 0.6, 0.1));
 	vec4 cv = vec4(lum > 1e-6 ? back_to / lum * 0.5 + 0.5 : vec3(0.5), 1.0);
 	// Every value is kept times its weight w, so the mixing of the card between cells leaves out those that do not count: inside a wall
-	// not at all, in the dark inside of a house (or a tunnel) hardly.
-	float sure = solid_at(o.xy, (float(c.z) + 0.5) * CELL) % uint(FOLIAGE) > 0u ? 0.0 : mix(0.12, 1.0, smoothstep(0.02, 0.09, sky * one));
+	// not at all, in the closed inside of a house hardly. Under a roof with open sides they count, or the shade there ends in a hard line.
+	float sure = solid_at(o.xy, (float(c.z) + 0.5) * CELL) % uint(FOLIAGE) > 0u ? 0.0 : mix(0.06, 1.0, smoothstep(0.0, 0.045, sky * one));
 	av *= sure;
 	bv *= sure;
 	cv *= sure;

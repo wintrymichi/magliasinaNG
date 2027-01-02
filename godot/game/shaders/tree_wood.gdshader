@@ -41,7 +41,7 @@ void fragment() {
 	if (bake == 0) ALBEDO *= in_beam((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
 	NORMAL_MAP_DEPTH = 1.3;
-	AO = mix(0.6, 1.0, smoothstep(-0.1, 0.6, up)) * texture(rt_ao, SCREEN_UV).r;
+	AO = mix(0.6, 1.0, smoothstep(-0.1, 0.6, up));
 	ROUGHNESS = 0.88;
 	SPECULAR = 0.25;
 	if (bake == 1) {
