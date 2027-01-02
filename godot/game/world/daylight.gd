@@ -5,7 +5,7 @@ extends Node3D
 signal lamps_changed(on: bool)           ## street lamps and headlights
 
 const COVERAGE := [0.0, 0.33, 0.56, 0.86]                 ## of the sky, by Graphics' weather
-const ICE := [0.25, 0.55, 0.45, 0.0]                       ## clouds of ice high above the others, by the same
+const ICE := [0.25, 0.40, 0.45, 0.0]                       ## clouds of ice high above the others, by the same
 const HOURS := [7.45, 8.65, 13.4, 17.2, 19.0, 19.95, 23.5]   ## by Graphics' time, summer time
 const SPEEDS := [0.0, 12.0, 60.0]
 const LAT := 46.0
@@ -18,7 +18,7 @@ const EYE_CLOSED := 0.8
 const FILL := 0.16                       ## of the sun's light on level ground that lit things give back to the shadows
 const NIGHT_LIFT := Vector3(0.050, 0.046, 0.050)      ## what the towns' sky gives the dark beyond the lamps: shapes, no more
 const DUSK_LIFT := 3.6                    ## how much light the shade gets with a low sun and in the blue hour
-const DAY_EXPOSURE := 1.12               ## asphalt of 0.12 in the sun is a middle grey, 130 to 145 of 255
+const DAY_EXPOSURE := 0.95               ## asphalt of 0.12 in the sun is a middle grey, 130 to 145 of 255
 const WIND := Vector2(6.5, 2.5)
 
 static var soft_noise: ImageTexture3D    ## also in the smoke (tyre_smoke.gd)
@@ -309,11 +309,13 @@ func _apply_hour() -> void:
 	var light_of_things := (Vector3(given.r, given.g, given.b) * 0.7 * fill + lift * 0.3 * low * (1.0 - night) + NIGHT_LIFT * night) / maxf(of_things, 0.001)
 	env.ambient_light_energy = lerpf(1.0, 0.64, smoothstep(0.25, 0.09, s.y) * smoothstep(-0.17, -0.03, s.y))
 	env.ambient_light_color = Color(light_of_things.x, light_of_things.y, light_of_things.z).linear_to_srgb()
-	env.tonemap_agx_contrast = lerpf(lerpf(1.25, lerpf(1.38, 1.32, smoothstep(0.30, 0.66, s.y)), fill), 1.10, low * smoothstep(0.22, 0.02, s.y))
+	env.tonemap_agx_contrast = lerpf(lerpf(1.25, lerpf(1.34, 1.24, smoothstep(0.30, 0.66, s.y)), fill), 1.10, low * smoothstep(0.22, 0.02, s.y))
 	# a white wall in the sun is nearly white: the curve's own value, 16, kept it at 180 of 255, and the day looked grey
 	env.tonemap_agx_white = lerpf(16.3, 4.5, fill)
 	# opened late: with the sun behind the mountain white houses in the shade shone as if lit from within
 	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE * lerpf(0.84, 1.0, smoothstep(0.30, 0.66, s.y)), 0.80, closed), 1.9, smoothstep(0.12, -0.12, s.y)), 1.9, night)
+	# by day only the sun itself and what it glints on glow: white walls in the sun laid a milky veil over the street
+	env.glow_hdr_threshold = lerpf(1.6, 6.0, fill)
 	env.fog_density = 0.000045 * haze * lerpf(1.0, lerpf(0.25, 0.6, smoothstep(0.30, 0.66, s.y)), fill)
 	if _attributes:
 		# how bright a street is on average at this hour (measured), and how far the eye may go from it

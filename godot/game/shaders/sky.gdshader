@@ -129,15 +129,16 @@ float density(vec3 p, bool fine) {
 	float c = smoothstep(1.0 - coverage - 0.10, 1.0 - coverage + 0.25, place);
 	if (c <= 0.01) return 0.0;
 	// flat below, tall where the map says there is much
-	float tall = mix(0.18, 1.0, c * c);
-	float prof = smoothstep(0.0, 0.05, hgt) * (1.0 - smoothstep(tall * 0.3, tall, hgt));
+	float tall = 0.16 + 0.74 * pow(c, 0.55);           // round shoulders: with c squared every cloud was a cone
+	float up = clamp(hgt / tall, 0.0, 1.0);
+	float prof = smoothstep(0.0, 0.07, hgt) * sqrt(max(1.0 - up * up, 0.0));
 	float s = textureLod(cloud_shape, p / 4800.0, 0.0).r;
 	float d = s - (1.0 - sqrt(c) * prof) * 0.80;
 	if (fine && d > 0.0) {
 		float small = textureLod(cloud_detail, p / 1200.0, 0.0).r * 0.65 + textureLod(cloud_detail, p.zxy / 375.0, 0.0).r * 0.35;
 		d -= (1.0 - small) * mix(0.42, 0.62, clear) * (1.0 - d);
 	}
-	return clamp(d * 3.0, 0.0, 1.0);
+	return smoothstep(0.0, 0.42, d);
 }
 
 /// rgb: light, a: how much of the sky behind is left
@@ -246,7 +247,7 @@ void sky() {
 		if (!AT_CUBEMAP_PASS && EYEDIR.y > -0.03) {
 			float mu = dot(EYEDIR, sun_dir);
 			// The film curve takes the colour out of bright blue. Only what one sees: the light of the sky stays as it is.
-			col *= mix(vec3(1.0), vec3(0.78, 1.08, 1.75), clear * (1.0 - smoothstep(0.55, 0.97, mu)) * smoothstep(-0.02, 0.25, EYEDIR.y + 0.10));
+			col *= mix(vec3(1.0), vec3(0.40, 0.80, 1.72), clear * (1.0 - smoothstep(0.55, 0.97, mu)) * smoothstep(-0.02, 0.25, EYEDIR.y + 0.10));
 			// the glow of a low sun in the damp air of the valleys, wider and warmer than one layer of clean air gives
 			float low = (1.0 - smoothstep(0.25, 0.60, sun_dir.y)) * smoothstep(-0.06, 0.06, sun_dir.y);
 			col += to_sun(sky_clouds.y, sun_dir.y) * vec3(1.0, 0.80, 0.52) * sun_power * low * (0.10 * exp((mu - 1.0) * 60.0) + 0.45 * exp((mu - 1.0) * 700.0));
