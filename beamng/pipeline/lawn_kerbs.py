@@ -272,8 +272,10 @@ def lawn_kerbs_step(root, report=None):
     rep = {"runs": len(lines), "stone_m": round(float(sum(np.linalg.norm(np.diff(v[:, :2], axis=0), axis=1).sum() for v in lines)))}
     redo, cut = fk.false_kerbs(L, road)
     rep.update(cut)
+    twice, rep["doubled_at"] = fk.doubled(L)
+    twins = cKDTree(twice) if len(twice) else None
     out = fk.bridge_foot(zi, L)
-    if not lines and not redo:
+    if not lines and not redo and twins is None:
         rep.update(kg.lay(zi, L, sk.GROUP, out))
         write_files(zi, out)
         print("lawn_kerbs:", json.dumps(rep), flush=True)
@@ -291,8 +293,10 @@ def lawn_kerbs_step(root, report=None):
     names = (sk.STONE, sk.WALK, ws.SLAB)
     bounds = [shapely.box(*b[0][:2], *b[1][:2]) if b is not None else shapely.Polygon() for b in box]
     hit = {i for i, b in enumerate(bounds) for g in old if b.intersects(g)}
+    hit_two = {i for i, b in enumerate(box) if twins is not None and b is not None
+               and ((twice > b[0] - 0.01) & (twice < b[1] + 0.01)).all(1).any()}
     wide = shapely.union_all([g.buffer(0.03) for g in old]) if old else None
-    for i in sorted({*of.tolist(), *hit}):
+    for i in sorted({*of.tolist(), *hit, *hit_two}):
         s, det = shapes[i], []
         new = sk.Soup()
         for j in np.flatnonzero(of == i):
@@ -305,6 +309,9 @@ def lawn_kerbs_step(root, report=None):
                 for t, n, u in g.get((fine, m), []):
                     if m == sk.STONE and i in hit:                    # the stones that are made again
                         k_ = ~shapely.contains_xy(wide, *t.reshape(-1, 3)[:, :2].T).reshape(-1, 3).all(1)
+                        t, n, u = t[k_], n[k_], u[k_]
+                    if m == sk.STONE and i in hit_two:
+                        k_ = ~np.isfinite(twins.query(t.reshape(-1, 3), distance_upper_bound=0.01)[0]).reshape(-1, 3).all(1)
                         t, n, u = t[k_], n[k_], u[k_]
                     soup.add(k, t.reshape(-1, 3), n.reshape(-1, 3), u.reshape(-1, 2), np.arange(3 * len(t)).reshape(-1, 3))
             for p, n, u, t, m in zip(new.p, new.n, new.u, new.t, new.m):

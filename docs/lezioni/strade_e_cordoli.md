@@ -501,5 +501,8 @@ michi's two pictures of Viale Cattaneo in Lugano (level 6797, 1678; how it is, h
 - **Triangles of grass on the asphalt in front of the new lawn kerbs (Melide, 2027-01-02).** The ground has a corner every metre; one raised 6 cm behind the front of the stone
   pulls the ground up over the road for a third of a metre. 15 % of the places 3 to 50 cm in front of the stones had it; only the picture showed it, no count did. `spill()` lowers
   such corners again: 0.02 %, and the lawn starts 7 cm (median) under the road behind the stone instead of 1. After a change of the ground measure it between its corners too, with `Terrain.at`.
+- **Two more faults at the ends of low walls (2027-01-02).** Melide, supermarket: the survey has the edge of the pavement as a low wall too, so a wedge of stone lay over the kerb.
+  `false_kerbs.doubled` takes out low walls that lie partly on a pavement, otherwise over road, not more than 0.12 m above it (10 in Melide, 1 in Magliaso). A wall wholly on a pavement or partly over a lawn stays.
+  Hill road to Pura: where the false second kerb ended, the stone jumped from 0.85 m to 0.3 m; `split` lets it get narrow by 0.15 m in a metre. Look at both ends of what a rule cuts.
 - Open: a border between asphalt and setts stays as it was in a shape that has only one of the two materials (`no_model` in the report of sett_edges: 31 shapes in
   Lugano, 2 in Melide, 3 in ti_m3_9); a mesh can only be given a material it has (level_shapes.mended).
