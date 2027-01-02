@@ -25,7 +25,7 @@ float random() {
 vec3 sky(vec3 d) {
 	vec2 uv = vec2(atan(-d.x, -d.z) / 6.2831853, acos(clamp(d.y, -1.0, 1.0)) / 3.1415927);
 	vec3 c = min(textureLod(sky_tex, uv, 0.0).rgb, f.sun.w);       // without the sun's disc, whose light the engine gives
-	c = f.fill.rgb + c * f.fill.w * f.tint.rgb;
+	c = f.fill.rgb * 0.5 + c * f.fill.w * f.tint.rgb;
 	return d.y > 0.0 ? c : mix(c, f.down.rgb, smoothstep(0.0, -0.12, d.y));
 }
 
@@ -89,7 +89,8 @@ void main() {
 	// the first direction: even over the picture and over the frames, which the later steps mix
 	vec2 u = fract(vec2(fract(52.9829189 * fract(dot(vec2(cell), vec2(0.06711056, 0.00583715)))), fract(52.9829189 * fract(dot(vec2(cell) + 47.0, vec2(0.00583715, 0.06711056)))))
 			+ float(f.size.w % 4096) * vec2(0.7548776662, 0.5698402910));
-	vec3 sum = vec3(0.0), keep = vec3(1.0), dir = around(n, u);
+	// half of the one colour is everywhere: at night it is what the eye makes of the dark (by day it is 0), and under a roof was nothing but black
+	vec3 sum = f.fill.rgb * 0.5, keep = vec3(1.0), dir = around(n, u);
 	float first = f.sun_dir.w;
 	for (int b = 0; b < f.opts.x; b++) {
 		Hit h = trace(at, dir, f.sun_dir.w, false);
