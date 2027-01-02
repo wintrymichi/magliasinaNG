@@ -18,9 +18,9 @@ const PATTERN := 24000.0                 ## the clouds' pattern repeats: the sam
 const SUN_POWER := 11.0                  ## irradiance above the air: the sun at noon is then about 2.6 as a light
 const EYE_OPEN := 1.45                    ## the most and the least that auto exposure makes of the light
 const EYE_CLOSED := 0.8
-const FILL := 0.26                       ## of the sun's light on level ground that lit things give back to the shadows
+const FILL := 0.42                       ## of the sun's light on level ground that lit things give back to the shadows
 const NIGHT_LIFT := Vector3(0.050, 0.046, 0.050)      ## what the towns' sky gives the dark beyond the lamps: shapes, no more
-const DUSK_LIFT := 3.6                    ## how much light the shade gets with a low sun and in the blue hour
+const DUSK_LIFT := 4.5                    ## how much light the shade gets with a low sun and in the blue hour
 const DAY_EXPOSURE := 0.83               ## asphalt of 0.12 in the sun is a middle grey, 130 to 145 of 255
 const TAA := 6                            ## the first of Graphics' edge smoothings that works over time
 const WIND := Vector2(6.5, 2.5)
@@ -280,7 +280,7 @@ func _apply_hour() -> void:
 	var tone := Color(light.x / top, light.y / top, light.z / top)
 	sun.light_color = tone.linear_to_srgb()
 	# a high sun a little weaker than it really is, for what FILL adds to road and plaster in the sun
-	sun.light_energy = top * dim * lerpf(1.0, 0.94, smoothstep(0.35, 0.60, s.y) * (1.0 - smoothstep(0.55, 0.86, cover)))
+	sun.light_energy = top * dim * lerpf(1.0, 0.90, smoothstep(0.35, 0.60, s.y) * (1.0 - smoothstep(0.55, 0.86, cover)))
 	sun.visible = top > 0.002
 	# nobody sees the shadows of the moon, and they cost as much as the sun's: everything drawn four more times
 	sun.shadow_enabled = top * dim > 0.05
@@ -319,18 +319,18 @@ func _apply_hour() -> void:
 	# with a low sun, and in the blue hour, a dark road has only the sky, and was nearly black: what the eye makes of the shade then
 	var low := smoothstep(0.55, 0.15, s.y) * smoothstep(-0.36, -0.14, s.y)
 	var lift := (Vector3(0.100, 0.115, 0.140) * smoothstep(-0.06, 0.20, s.y) + Vector3(0.060, 0.066, 0.085) * smoothstep(-0.36, -0.10, s.y)) * DUSK_LIFT
-	lift *= lerpf(1.0, 0.65, smoothstep(0.04, 0.22, s.y) * (1.0 - closed))      # not while the sun itself gives the contrast
+	lift *= lerpf(1.0, 0.90, smoothstep(0.04, 0.22, s.y) * (1.0 - closed))      # not while the sun itself gives the contrast
 	var of_things := maxf(maxf(0.7 * fill, 0.3 * low), 0.5 * night)
 	env.ambient_light_sky_contribution = 1.0 - of_things
 	sky_mat.set_shader_parameter("clear", fill)
 	var light_of_things := (Vector3(given.r, given.g, given.b) * 0.7 * fill + lift * 0.3 * low * (1.0 - night) + NIGHT_LIFT * night) / maxf(of_things, 0.001)
 	env.ambient_light_energy = lerpf(1.0, 0.64, smoothstep(0.25, 0.09, s.y) * smoothstep(-0.17, -0.03, s.y))
 	env.ambient_light_color = Color(light_of_things.x, light_of_things.y, light_of_things.z).linear_to_srgb()
-	env.tonemap_agx_contrast = lerpf(lerpf(1.25, lerpf(1.28, 1.15, smoothstep(0.30, 0.66, s.y)), fill), 1.10, low * smoothstep(0.22, 0.02, s.y))
+	env.tonemap_agx_contrast = lerpf(lerpf(1.25, lerpf(1.18, 1.14, smoothstep(0.30, 0.66, s.y)), fill), 1.10, low * smoothstep(0.22, 0.02, s.y))
 	# a white wall in the sun is nearly white: the curve's own value, 16, kept it at 180 of 255, and the day looked grey
 	env.tonemap_agx_white = lerpf(16.3, 4.5, fill)
 	# opened late: with the sun behind the mountain white houses in the shade shone as if lit from within
-	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE * lerpf(0.94, 1.0, smoothstep(0.30, 0.66, s.y)), 0.80, closed), 1.9, smoothstep(0.12, -0.12, s.y)), 1.9, night)
+	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE * lerpf(1.15, 1.0, smoothstep(0.30, 0.66, s.y)), 0.80, closed), 1.9, smoothstep(0.12, -0.12, s.y)), 1.9, night)
 	env.tonemap_exposure *= 1.0 + 0.50 * gloom * (1.0 - night)
 	env.fog_density = 0.0011 * RAIN[Graphics.get_option("weather")] + 0.000045 * haze * lerpf(1.0, lerpf(0.25, 0.6, smoothstep(0.30, 0.66, s.y)), fill)
 	# by day only the sun itself and what it glints on glow: white walls in the sun laid a milky veil over the street

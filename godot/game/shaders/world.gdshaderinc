@@ -98,6 +98,7 @@ varying vec2 marks;                    // of a wall: metres over the ground and 
 
 // sRGB, as the exporter writes them
 vec4 vertex_colour_of(vec4 c) {
+	c = clamp(c, 0.0, 1.0);                    // at the edge of a tiny triangle a pixel reads beyond its corners (MSAA), and the power makes thousands of it
 	return vec4(mix(pow((c.rgb + 0.055) / 1.055, vec3(2.4)), c.rgb / 12.92, lessThan(c.rgb, vec3(0.04045))), c.a);
 }
 
@@ -160,7 +161,7 @@ void vertex() {
 void fragment() {
 	if (change.x < 1.0 || change.y > 0.0 || change.z > 0.0) {
 		float g = fade_grain(FRAGCOORD.xy);
-		if (g < change.y || g >= change.x || change.z > 0.0 && (change.z > 700.0 ? fade_far(fade_patch(place.xz), FRAGCOORD.xy) : g) < tile_fade(rel, change.z)) discard;
+		if (g < change.y || g >= change.x || change.z > 0.0 && (change.z > 1000.0 ? fade_far(fade_patch(place.xz), FRAGCOORD.xy) : g) < tile_fade(rel, change.z)) discard;
 	}
 #ifdef LATE
 	int row = int(round(row_of));

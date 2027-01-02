@@ -9,6 +9,7 @@ const SNAP := 8.0                      ## it moves by whole meshes of its coarse
 static var _net: ArrayMesh
 
 var wake := BoatWake.new()
+var off := false                       ## tests: the flat lake, to compare
 var _mat := ShaderMaterial.new()
 var _look := 0.0
 
@@ -112,7 +113,7 @@ func set_hull(line: Dictionary) -> void:
 
 ## Once a picture: the boat `t` on the lake of this level.
 func update(lake: Lake, p: BoatPhysics, t: Transform3D, v: Vector3, level: float, dt: float) -> void:
-	if is_nan(level):
+	if is_nan(level) or off:
 		hide_all()
 		return
 	visible = true

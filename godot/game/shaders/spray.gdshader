@@ -27,7 +27,7 @@ void fragment() {
 	vec2 w = mat2(turn, vec2(-turn.y, turn.x)) * c;
 	vec2 o = vec2(seed * 7.3, seed * 3.1);
 	float mist = texture(surface_noise, w * vec2(0.34, 0.16) + o).a;
-	float drops = texture(surface_noise, w * vec2(1.3, 0.6) + o.yx).a * 0.55 + texture(surface_noise, w * 2.9 + o).a * 0.45;
+	float drops = texture(surface_noise, w * vec2(1.6, 0.7) + o.yx).a * 0.45 + texture(surface_noise, w * 4.3 + o, 0.7).a * 0.55;
 	float soft = smoothstep(1.0, 0.0, r + (mist - 0.5) * 1.8) * smoothstep(1.0, 0.7, r);
 	// the older, the more it falls apart into drops
 	float torn = smoothstep(0.40 + age * 0.22, 0.52 + age * 0.22, drops);

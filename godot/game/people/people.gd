@@ -27,6 +27,7 @@ const HABITS := {"ermes": ["hips", "drink", "", "crossed"], "marisa": ["hips", "
 		"urs": ["", "think", "point", "hips"], "salvatore": ["", "crossed", ""], "bernasconi": ["radar", "radar", "hips"], "cantoniere": ["drink", "hips", "crossed"],
 		"giulia": ["phone", "phone", "crossed", ""], "contessa": ["", "hips", "think"], "ornella": ["hips", "crossed", ""], "nello": ["hips", "think", ""]}
 
+const NO_PAVEMENT := ["GRASS", "LEAVES_STRONG", "LEAVES_THIN", "WATER", "ROCK", "METAL", "GLASS", "DIRT"]
 enum { PASS, GREET, TALK, HORN, NEAR, HIT }
 
 class One:
@@ -35,6 +36,8 @@ class One:
 	var link := -1
 	var s := 0.0
 	var off := 0.0
+	var edge := 0.0                       # where the pavement begins
+	var spot := Vector3.INF               # where who does not walk belongs, INF: here
 	var way := 1.0                        # along the lane or against it
 	var walks := false
 	var pace := 1.3
@@ -79,6 +82,16 @@ var _by := {}                             # who -> when -> lines
 var _scenes: Array = []
 var _net: TrafficNet
 var _models := {}                         # name -> PackedScene
+var _pool := {}                           # name -> figures that nobody is; making one takes as long as many pictures of it
+var _made := {}                           # name -> how many there are
+var _showing: Person                      # one of them, tiny before the camera: its memory on the card is made now
+var _shown := 0
+var _looking := false                     # _spawn_some() is at it, over several pictures
+var _slice := 0                           # us, when its part in this picture began
+var _slices := 0                          # us of it since the last entry in stats.log
+var _epoch := 0                           # counts what makes a place found meanwhile wrong
+var _misses := 0
+var _here := Vector2i(1 << 30, 0)
 var _asked := false
 var _try_in := 0.0
 var _fresh := 0.0                         # s in which people may appear in sight: the loading screen is there
@@ -114,9 +127,15 @@ func _ready() -> void:
 	_voice.finished.connect(func() -> void: _left = minf(_left, 0.3))
 	add_child(_voice)
 	add_child(ui)
+	# the letters of the subtitles are drawn now, not at the first word
+	for f: Array in [[500, 23], [800, 16], [800, 18], [500, 18]]:
+		ui.warm(f[0], f[1])
 	WorldOrigin.shifted.connect(func(by: Vector3) -> void:
+		_epoch += 1
 		for o in all:
 			o.at += by
+			if o.spot != Vector3.INF:
+				o.spot += by
 			o.ground += by.y
 			o.person.global_position += by
 			if o.body:
@@ -141,19 +160,25 @@ func amount() -> int:
 func restart(anew: bool) -> void:
 	_fresh = 5.0
 	_stood = -3.0
+	_epoch += 1
+	_misses = 0
+	_here = Vector2i(1 << 30, 0)
 	if anew:
 		for o in all.duplicate():
 			_remove(o)
 
 
 func _remove(o: One) -> void:
+	if o not in all:
+		return
 	if speaking == o:
 		_hush()
 	if o.with_:
 		o.with_.with_ = null
 		o.with_.scene = {}
 	all.erase(o)
-	o.person.queue_free()
+	o.person.visible = false
+	_pool[o.person.who].append(o.person)
 	if o.body:
 		o.body.queue_free()
 
@@ -194,7 +219,58 @@ func _have() -> bool:
 				# the card's programs for them are made now, not when the first one comes round a corner
 				add_child(DrawAhead.new(func() -> Array: return [Person.new("ermes", _models.ermes)]))
 			return false                         # one a picture
+	_stock()
 	return true
+
+
+## The figures are made ahead, one at a time: behind the loading screen, later with long pauses.
+func _stock() -> void:
+	if _showing:
+		_shown += 1
+		var cam := get_viewport().get_camera_3d()
+		if cam:
+			_showing.global_position = cam.global_position - cam.global_basis.z * 3.0
+		if _shown < 3:
+			return
+		_showing.visible = false
+		_showing.scale = Vector3.ONE * _showing.tall
+		_pool[_showing.who].append(_showing)
+		_showing = null
+	if not game.loading.visible and (Engine.get_process_frames() % 20 or _fresh > 0.0):
+		return
+	var each := ceili(amount() / float(Person.NAMES.size()))
+	for n: String in Person.NAMES:
+		if _made.get(n, 0) < each:
+			_showing = _make(n)
+			_showing.visible = true
+			_showing.scale = Vector3.ONE * 0.001
+			_shown = 0
+			return
+
+
+func _make(who: String) -> Person:
+	var p := Person.new(who, _models[who])
+	p.visible = false
+	p.mesh.visibility_range_end = GONE_M + 15.0
+	_made[who] = _made.get(who, 0) + 1
+	_pool.get_or_add(who, [])
+	add_child(p)
+	return p
+
+
+func _free(who: String) -> bool:
+	return not _pool.get(who, []).is_empty()
+
+
+## To be awaited between two looks into the world: goes on in the next picture when this one has given enough. False: start again, all has moved.
+func _breath() -> bool:
+	if Time.get_ticks_usec() - _slice < (2000 if _fresh > 0.0 or game.loading.visible else 110):
+		return true
+	var was := _epoch
+	_slices += Time.get_ticks_usec() - _slice
+	await get_tree().process_frame
+	_slice = Time.get_ticks_usec()
+	return was == _epoch and on and all.size() < amount()
 
 
 # ---------------------------------------------------------------- where they stand
@@ -231,27 +307,33 @@ func _lane_way(l: int, s: float) -> Vector3:
 
 ## Metres from `p` to the middle of the nearest lane, up to 6.
 func _off_road(p: Vector3) -> float:
+	var c := _cell(p)
+	var best := 6.0
+	for i in range(-1, 2):
+		for k in range(-1, 2):
+			best = _off_cell(c + Vector2i(i, k), p, best)
+	return best
+
+
+func _cell(p: Vector3) -> Vector2i:
+	return Vector2i(floori((p.x + WorldOrigin.tile.x * 384.0) / TrafficNet.CELL), floori((p.z - WorldOrigin.tile.y * 384.0) / TrafficNet.CELL))
+
+
+func _off_cell(c: Vector2i, p: Vector3, best: float) -> float:
 	var ox := WorldOrigin.tile.x * 38400
 	var oz := -WorldOrigin.tile.y * 38400
 	var m := Vector2(p.x, p.z)
-	var c := Vector2i(floori((p.x + ox * 0.01) / TrafficNet.CELL), floori((p.z + oz * 0.01) / TrafficNet.CELL))
-	var best := 6.0
-	var done := {}
-	for i in range(-1, 2):
-		for k in range(-1, 2):
-			for l: int in _net.cells.get(c + Vector2i(i, k), []):
-				if done.has(l):
-					continue
-				done[l] = true
-				var a := _net.first_pt[l]
-				var b := _net.first_pt[l + 1] - 1
-				var near := Vector2((_net.pt[a * 3] - ox) * 0.01, (_net.pt[a * 3 + 2] - oz) * 0.01)
-				if near.distance_to(m) > _net.pt_s[b] + 8.0 or absf(_net.pt[a * 3 + 1] * 0.01 - p.y) > 60.0:
-					continue
-				for n in range(a + 1, b + 1):
-					var to := Vector2((_net.pt[n * 3] - ox) * 0.01, (_net.pt[n * 3 + 2] - oz) * 0.01)
-					best = minf(best, Geometry2D.get_closest_point_to_segment(m, near, to).distance_to(m))
-					near = to
+	var pt := _net.pt
+	for l: int in _net.cells.get(c, []):
+		var a := _net.first_pt[l]
+		var b := _net.first_pt[l + 1] - 1
+		var near := Vector2((pt[a * 3] - ox) * 0.01, (pt[a * 3 + 2] - oz) * 0.01)
+		if near.distance_to(m) > _net.pt_s[b] + 8.0 or absf(pt[a * 3 + 1] * 0.01 - p.y) > 60.0:
+			continue
+		for n in range(a + 1, b + 1):
+			var to := Vector2((pt[n * 3] - ox) * 0.01, (pt[n * 3 + 2] - oz) * 0.01)
+			best = minf(best, Geometry2D.get_closest_point_to_segment(m, near, to).distance_to(m))
+			near = to
 	return best
 
 
@@ -291,11 +373,69 @@ func _find() -> Dictionary:
 		return {}
 	var way := _lane_way(best, best_s)
 	var right := Vector3(-way.z, 0, way.x)
-	for off: float in [2.5, 3.0, 3.6, 4.4, 5.6]:
+	_misses += 1
+	var edge := await _kerb(p, right)
+	if edge < 0.0:
+		return {}
+	for more: float in [0.75, 1.15, 1.6]:
+		if not await _breath():
+			return {}
+		var off := edge + more
+		if not _on_pavement(best, best_s, off, edge, p.y):
+			return {}
 		var at := _stand(p + right * off, p.y)
-		if at != Vector3.INF and _off_road(at) > 2.3:
-			return {"at": at, "link": best, "s": best_s, "off": off, "street": -right, "way": way}
+		if at == Vector3.INF:
+			continue
+		var free := 6.0
+		for i in 9:
+			if free > 1.8:
+				if not await _breath():
+					return {}
+				free = _off_cell(_cell(at) + Vector2i(i % 3 - 1, i / 3 - 1), at, free)
+		if free > 1.8:
+			return {"at": at, "link": best, "s": best_s, "off": off, "edge": edge, "street": -right, "way": way}
 	return {}
+
+
+## Metres from the lane's middle to where the pavement begins behind its kerb, -1: there is none. The pavements are of asphalt as the road or of stone: what
+## tells them apart is the kerb, a strip of CONCRETE or a small step up.
+func _kerb(p: Vector3, right: Vector3) -> float:
+	var road := ""
+	var was := 0.0
+	for i in 24:
+		if not await _breath():
+			return -1.0
+		var off := 0.75 + i * 0.25
+		var g := _ground(p + right * off)
+		if g.is_empty():
+			return -1.0
+		var h: float = g.position.y
+		var on_ := game.world.ground_name(g.collider, g.position)
+		if road == "":
+			road = on_
+			was = h
+			if road not in ["ASPHALT", "ASPHALT_OLD", "COBBLESTONE", "CONCRETE"]:
+				return -1.0
+			continue
+		if h - was > 0.3 or h - was < -0.15 or on_ in NO_PAVEMENT:
+			return -1.0
+		if on_ == "CONCRETE" and road != "CONCRETE" or on_ == "COBBLESTONE" and road != "COBBLESTONE" or h - was > 0.05:
+			return off
+		was = h
+	return -1.0
+
+
+## Is `off` still on the pavement at this place of the lane? It lies higher than the road just before the kerb.
+func _on_pavement(link: int, s: float, off: float, edge: float, y: float) -> bool:
+	var p := _lane_point(link, s)
+	var w := _lane_way(link, s)
+	var right := Vector3(-w.z, 0, w.x)
+	var road := _ground(Vector3(p.x, y, p.z) + right * (edge - 0.4))
+	var walk := _ground(Vector3(p.x, y, p.z) + right * off)
+	if road.is_empty() or walk.is_empty():
+		return false
+	var up: float = walk.position.y - road.position.y
+	return up > 0.025 and up < 0.45 and game.world.ground_name(walk.collider, walk.position) not in NO_PAVEMENT
 
 
 ## Can one stand there? Returns the place on the ground, or INF.
@@ -304,7 +444,7 @@ func _stand(p: Vector3, near_y: float) -> Vector3:
 	if hit.is_empty() or hit.normal.y < 0.94 or absf(hit.position.y - near_y) > 1.1:
 		return Vector3.INF
 	var ground: String = game.world.ground_name(hit.collider, hit.position)
-	if ground in ["GRASS", "LEAVES_STRONG", "LEAVES_THIN", "WATER", "ROCK", "METAL", "GLASS"]:
+	if ground in NO_PAVEMENT:
 		return Vector3.INF
 	return hit.position if _room(hit.position) else Vector3.INF
 
@@ -315,12 +455,14 @@ func _stretch(f: Dictionary) -> float:
 	for way: float in [-1.0, 1.0]:
 		var y: float = f.at.y
 		for i in range(1, 9):
+			if not await _breath():
+				return 0.0
 			var s: float = f.s + way * i * 1.5
 			if s < 2.0 or s > _net.length(f.link) - 2.0:
 				break
 			var w := _lane_way(f.link, s)
 			var at := _ahead(_lane_point(f.link, s) + Vector3(-w.z, 0, w.x) * f.off, y)
-			if at == Vector3.INF:
+			if at == Vector3.INF or not _on_pavement(f.link, s, f.off, f.edge, at.y):
 				break
 			y = at.y
 			out += 1.5
@@ -358,18 +500,32 @@ func _pick(not_ := "") -> String:
 	w.erase(not_)
 	var sum := 0.0
 	for n: String in w:
+		if not _free(n):
+			w[n] = 0.0
 		sum += w[n]
+	if sum <= 0.0:
+		return ""
 	var r := randf() * sum
 	for n: String in w:
 		r -= w[n]
-		if r <= 0.0:
+		if r <= 0.0 and w[n] > 0.0:
 			return n
-	return "marisa"
+	return ""
 
 
 func _spawn_some() -> void:
+	_looking = true
+	_slice = Time.get_ticks_usec()
 	stats.tried += 1
-	var f := _find()
+	var was := _misses
+	await _spawn_at(await _find())
+	if _misses == was:
+		_try_in = 0.0                          # only the map of the roads was asked, that costs next to nothing
+	_slices += Time.get_ticks_usec() - _slice
+	_looking = false
+
+
+func _spawn_at(f: Dictionary) -> void:
 	if f.is_empty() or not _hidden(f.at):
 		return
 	for o in all:
@@ -380,11 +536,12 @@ func _spawn_some() -> void:
 	if room >= 2 and pairs < ceili(amount() / 6.0) and randf() < 0.5:
 		# two who stand together and have something to say to each other
 		var some := _scenes.filter(func(s: Dictionary) -> bool:
-			return not all.any(func(o: One) -> bool: return o.scene == s or o.person.who in s.who))
+			return not all.any(func(o: One) -> bool: return o.scene == s or o.person.who in s.who) and s.who.all(_free))
 		if some:
 			var sc: Dictionary = some.pick_random()
 			var b: Vector3 = _stand(f.at + f.way * 1.15, f.at.y)
-			if b != Vector3.INF:
+			if b != Vector3.INF and _on_pavement(f.link, minf(f.s + 1.15, _net.length(f.link)), f.off, f.edge, f.at.y):
+				_misses = 0
 				var one := _new(sc.who[0], f.at, f)
 				var two := _new(sc.who[1], b, f)
 				for o: One in [one, two]:
@@ -397,7 +554,13 @@ func _spawn_some() -> void:
 				one.person.rotation.y = one.home_yaw
 				two.person.rotation.y = two.home_yaw
 				return
-	add(_pick(), f, randf() < 0.75 and _stretch(f) > 9.0)
+	var walks := randf() < 0.75 and await _stretch(f) > 9.0
+	if not await _breath() or not _hidden(f.at):
+		return
+	var who := _pick()
+	if who:
+		_misses = 0
+		add(who, f, walks)
 
 
 ## One more at a place of _find(); tests call it too.
@@ -417,18 +580,21 @@ func add(who: String, f: Dictionary, walks: bool) -> One:
 
 func _new(who: String, at: Vector3, f: Dictionary) -> One:
 	var o := One.new()
-	o.person = Person.new(who, _models[who])
+	o.person = _pool[who].pop_back() if _free(who) else _make(who)
+	o.person.fresh()
+	o.person.visible = true
 	o.at = at
 	o.ground = at.y
 	o.link = f.get("link", -1)
 	o.s = f.get("s", 0.0)
 	o.off = f.get("off", 0.0)
+	o.edge = f.get("edge", 0.0)
+	o.spot = at
 	o.probe = randf() * 0.1
+	o.wait = randf() * 0.05
 	o.habit = HABITS[who].pick_random()
 	o.habit_in = randf_range(6.0, 18.0)
 	o.person.heat = 1.0 if who == "nello" else 0.0
-	add_child(o.person)
-	o.person.mesh.visibility_range_end = GONE_M + 15.0
 	o.person.global_position = at
 	o.person.update(0.02)
 	all.append(o)
@@ -456,6 +622,8 @@ func _process(dt: float) -> void:
 	_fresh = maxf(_fresh - dt, 0.0)
 	if amount() > 0 and _have():
 		_fill(dt)
+	if stats.has("fills"):
+		stats.fills.append((Time.get_ticks_usec() - t0 + _slices) / 1000.0)
 	_region_in -= dt
 	if _region_in < 0.0:
 		_region_in = 3.0
@@ -470,17 +638,23 @@ func _process(dt: float) -> void:
 			if speaking != o:
 				_remove(o)
 				continue
-		_live(o, dt, foot, me, far)
-		# who is far or behind the player's back moves in fewer, longer steps
+		# who is far or behind the player's back thinks and moves in fewer, longer steps, and glides on between them
 		o.wait += dt
-		var every := 0.0 if far < 18.0 else (0.03 if far < 40.0 else 0.062)
-		if not cam.is_position_in_frustum(o.at + Vector3(0, 1, 0)) and far > 6.0:
+		var every := 0.0 if far < 12.0 or o.in_air or o.down >= 0.0 or o.away_s > 0.0 else (0.03 if far < 28.0 else 0.062)
+		if far > 6.0 and o.wait < 0.2 and o.wait >= every and not cam.is_position_in_frustum(o.at + Vector3(0, 1, 0)):
 			every = 0.2
 		if o.wait >= every:
-			_draw(o, o.wait)
+			_live(o, o.wait, foot, me, far)
+			_draw(o, o.wait, far < 22.0)
 			o.wait = 0.0
+			o.person.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if far < 38.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif o.person.velocity != Vector3.ZERO:
+			o.person.position += o.person.velocity * dt
 	_speak(dt, me)
 	_hint(foot, me)
+	if stats.has("log"):
+		stats.log.append((Time.get_ticks_usec() - t0 + _slices) / 1000.0)
+	_slices = 0
 	stats.frame_ms = lerpf(stats.frame_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
 
 
@@ -490,14 +664,17 @@ func on_foot() -> bool:
 
 func _fill(dt: float) -> void:
 	_try_in -= dt
-	if all.size() >= amount() or _try_in > 0.0:
+	if _looking or all.size() >= amount() or _try_in > 0.0:
 		return
-	_try_in = 0.02 if _fresh > 0.0 else 0.07
+	_try_in = 0.02 if _fresh > 0.0 else 0.02 + minf(_misses, 60) * 0.001      # where there is no place for them it need not hurry
 	_spawn_some()
 
 
 func _look_where() -> void:
 	var me := WorldOrigin.tile_at(game.car.global_position)
+	if me == _here:
+		return
+	_here = me
 	var best := 1e9
 	region = ""
 	for s: Dictionary in game.world.index.spawns:
@@ -633,7 +810,16 @@ func _live(o: One, dt: float, foot: bool, me: Vector3, far: float) -> void:
 		if not _room(o.at + v.normalized() * 0.55, Car.GROUND | Car.LOOSE | Car.FIXED):
 			v = Vector3.ZERO
 		o.at += v * dt
-	elif o.mind > 0.0 or p.talking or o.scene:
+	elif o.mind > 0.0 or p.talking:
+		pass
+	elif not o.walks and o.link >= 0 and Vector2(o.at.x - o.spot.x, o.at.z - o.spot.z).length() > 0.3:
+		v = Vector3(o.spot.x - o.at.x, 0, o.spot.z - o.at.z).normalized() * 1.2      # back from the road, where the fright has taken it
+		if _room(o.at + v * 0.45, Car.GROUND | Car.LOOSE | Car.FIXED):
+			o.at += v * dt
+		else:
+			v = Vector3.ZERO
+			o.spot = o.at
+	elif o.scene:
 		pass
 	elif o.pause > 0.0:
 		o.pause -= dt
@@ -649,8 +835,10 @@ func _live(o: One, dt: float, foot: bool, me: Vector3, far: float) -> void:
 		if v == Vector3.ZERO and far < 40.0 and not _room(o.at, Car.LOOSE | Car.FIXED):
 			for a in 8:
 				var to := o.at + Vector3.FORWARD.rotated(Vector3.UP, a * TAU / 8.0) * 0.8
-				if _room(to):
+				var under := _ground(to)
+				if under and absf(under.position.y - o.ground) < 0.05 and _room(to):      # and not down from the pavement
 					o.at = to
+					o.spot = to
 					break
 	o.at.y = lerpf(o.at.y, o.ground, 1.0 - exp(-dt * 14.0))
 	p.velocity = v
@@ -724,7 +912,7 @@ func _walk(o: One, dt: float) -> Vector3:
 	if o.probe - dt < 0.0:
 		# a look ahead
 		var ahead := to + way * o.way * 0.8
-		if _ahead(ahead, o.at.y) == Vector3.INF:
+		if _ahead(ahead, o.at.y) == Vector3.INF or not _on_pavement(o.link, clampf(s + o.way * 0.8, 0.0, _net.length(o.link)), o.off, o.edge, o.at.y):
 			_turn_round(o)
 			return Vector3.ZERO
 		for b in all:
@@ -744,10 +932,10 @@ func _turn_round(o: One) -> void:
 	o.home_yaw = o.person.rotation.y
 
 
-func _draw(o: One, dt: float) -> void:
+func _draw(o: One, dt: float, near: bool) -> void:
 	var p := o.person
 	p.still = 1.0
-	p.update(dt)
+	p.update(dt, near)
 	if o.in_air or o.down >= 0.0:
 		# it turns about its middle
 		p.rotation.x = o.tilt

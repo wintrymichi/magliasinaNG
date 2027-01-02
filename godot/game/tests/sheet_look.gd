@@ -4,6 +4,7 @@ extends Node
 
 
 func _ready() -> void:
+	TicinoMap.one().start([])
 	var w := TicinoWorld.new()
 	w.index.load_from([Game.option("packages")])
 	var s: Dictionary = w.index.spawns[0]
@@ -16,7 +17,7 @@ func _ready() -> void:
 	await get_tree().create_timer(3.0).timeout
 	await _shot("sheet_0")
 	var t := Time.get_ticks_msec()
-	l.begin(GameMenu.pretty(s.name), w, "Mappa di prova", s)
+	l.begin(Game.option("title", GameMenu.pretty(s.name)), w, "Mappa di prova", s)
 	l._world = null
 	l._bar.value = 0.63
 	while not l._map._ground.visible:

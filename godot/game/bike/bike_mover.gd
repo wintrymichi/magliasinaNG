@@ -71,6 +71,7 @@ var _last_hit := 0.0
 var _steady := 0.0                       ## s since it was put down: no fall in the first moments
 var _rpm_was := 0.0
 var _trick_wait := 0.0
+var _high := 0.0                         ## how far up the front was a moment ago, for the word about a fall
 
 
 func _init(s: BikeSpec) -> void:
@@ -149,7 +150,7 @@ func _lay_down(car: Car, down: bool) -> void:
 func reset() -> void:
 	state = RIDES
 	rolls = true
-	for v: String in ["lean", "lean_rate", "want", "nose", "nose_rate", "bars", "tuck", "up_s", "air_s", "pegs_touch", "wobble", "clutch_trick", "_want_rate", "_wobble_v", "_last_hit", "_steady"]:
+	for v: String in ["lean", "lean_rate", "want", "nose", "nose_rate", "bars", "tuck", "up_s", "air_s", "pegs_touch", "wobble", "clutch_trick", "_want_rate", "_wobble_v", "_last_hit", "_steady", "_high"]:
 		set(v, 0.0)
 	rider = Vector3.ZERO
 	_rider_v = Vector3.ZERO
@@ -208,6 +209,7 @@ func step(car: Car, dt: float) -> void:
 	nose = asin(clampf(-b.z.dot(_slope), -1.0, 1.0))
 	nose_rate = w.dot(b.x)
 	_tricks(dt, f, r, car)
+	_high = maxf(nose, _high - dt * 0.6)
 	_move_rider(car, dt, ahead)
 
 	var com := b * car.center_of_mass
@@ -505,7 +507,7 @@ func _hands(car: Car, dt: float, f: BikeTyre, r: BikeTyre, com: Vector3, high: f
 		gas = minf(gas, _spare(r, _side_r) * r.radius / strong)
 	# weight at the back holds the front down
 	if r.contact and (brake < 0.05 or gas > 0.1 and nose > 0.03):
-		var to := 0.10 + (WHEELIE - 0.10) * clampf(tilt, 0.0, 1.0)
+		var to := 0.10 + (WHEELIE - 0.10) * clampf(tilt, 0.0, 1.0) * (1.0 - smoothstep(0.16, 0.38, absf(lean)))      # down before it leans too far
 		var arm := (com - r.point).dot(ahead)
 		var tall := maxf((com - r.point).y, 0.3)
 		var spin_up := 26.0 * (to - nose) - 8.5 * nose_rate
@@ -573,7 +575,7 @@ func _balance(car: Car, dt: float, f: BikeTyre, r: BikeTyre, turn_over: float, r
 	if not f.contact:
 		# on one wheel it follows its lean, and the hips hold it straight
 		var goes := G * tan(clampf(lean, -0.5, 0.5)) / maxf(v, 4.0)
-		out += Vector3.UP * clampf((-goes - car.angular_velocity.y) * 190.0, -260.0, 260.0)
+		out += Vector3.UP * clampf((-goes - car.angular_velocity.y) * (900.0 if aid else 190.0), -420.0 if aid else -260.0, 420.0 if aid else 260.0)
 	elif not r.contact:
 		out += Vector3.UP * clampf(-car.angular_velocity.y * (260.0 if aid else 120.0), -400.0 if aid else -200.0, 400.0 if aid else 200.0)
 	return out
@@ -591,7 +593,9 @@ func _watch(car: Car, dt: float, _ahead: Vector3) -> void:
 		fall(car, "Botta: sei volato dalla moto.", was)
 	elif over > LIES:
 		var why := "Ti sei appoggiato a terra."
-		if car.speed > 4.0:
+		if _high > 0.55:
+			why = "Ti sei ribaltato all'indietro: meno gas, o freno dietro."
+		elif car.speed > 4.0:
 			why = "L'anteriore ha perso aderenza." if front().slip > rear().slip else "Il posteriore è partito."
 			if absf(lean_rate) > 5.0:
 				why = "Il posteriore ha ripreso aderenza di colpo e ti ha lanciato."

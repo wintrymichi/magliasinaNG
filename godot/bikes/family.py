@@ -33,7 +33,7 @@ def mudguard(p, axle, r, half, a0, a1, mat="paint", point=.5, arms=.0, arm_mat="
 
 def tail_plate(frame, at, arm, tilt=.45):
     q.plate_holder(frame, at, tilt, arm)
-    q.indicator(frame, (.045, at[1] + .095, at[2] + .078), back=True)
+    q.indicator(frame, (.040, at[1] + .080 * math.sin(tilt) + .004, at[2] + .080 * math.cos(tilt)), back=True)
 
 
 def inline(p, n, wide, y=.085, lean=.45, mat="engine", pipes=True):
@@ -355,8 +355,8 @@ def motard():
             frame.box((.098, .004, .005), (s * .088, .300 - .002 - (k - 4) * .005, .560 + k * .026), "black", .001, Matrix.Rotation(.5, 3, "X"), seg=1)
     # rear mudguard, lamp, plate
     frame.loft([(-.560, .890, .085, .010, .020, 2.6, 2.6), (-.720, .915, .075, .010, .016, 2.6, 2.6), (-.880, .945, .050, .008, .010, 2.6, 2.6), (-.920, .952, .030, .004, .006, 2.4, 2.4)], "paint", 32, 6)
-    frame.box((.070, .014, .024), (0, -.905, .922), "lamp_rear", .005, seg=3)
-    tail_plate(frame, (0, -.960, .760), (0, -.840, .915))
+    frame.box((.070, .014, .024), (0, -.905, .938), "lamp_rear", .005, seg=3)
+    tail_plate(frame, (0, -.960, .760), (0, -.840, .932))
     frame.turn([(.030, -.06), (.034, -.055), (.034, .055), (.030, .06)], "satin", f.head(.755), f.up, 24)
     # engine: slim crankcase, one plain cylinder, the chamber
     case = [(.145, .430), (.180, .370), (.160, .295), (.060, .255), (-.060, .262), (-.110, .330), (-.100, .440), (-.030, .490), (.060, .495)]

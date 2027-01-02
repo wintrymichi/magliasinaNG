@@ -57,6 +57,7 @@ vec3 sines(vec2 p) {
 
 bool in_boat(vec3 p) {
 	vec3 q = (boat_in * vec4(p, 1.0)).xyz;
+	if (abs(q.x) > 3.0) return false;
 	float i = (q.z - hull_z.x) / (hull_z.y - hull_z.x) * 13.0;
 	if (i <= 0.0 || i >= 13.0) return false;
 	int k = int(i);
@@ -118,8 +119,18 @@ void fragment() {
 	vec2 s = river ?
 			slope(p * 96.0 + vec2(29.0, 41.0) * t) * 0.6 + slope(p.yx * 61.0 - vec2(37.0, 17.0) * t) * 0.6 :
 			slope(p * 13.0 + vec2(7.0, 4.0) * t) * 0.40 + slope(p.yx * 41.0 - vec2(17.0, 11.0) * t) * 0.35
-			+ slope((p + p.yx * vec2(1.0, -1.0)) * 90.0 + vec2(31.0, -23.0) * t) * 0.30;
+			+ (texture(wave_normals, (p + p.yx * vec2(1.0, -1.0)) * 90.0 + vec2(31.0, -23.0) * t, patch_on ? 1.2 : 0.0).rg * 2.0 - 1.0) * 0.30;
 	float dist = length(VERTEX);
+	// seen from a boat the water is near: the small ripples too, until they are finer than a pixel
+	// (a little blurred: a slope that changes from pixel to pixel makes the mirror grainy)
+	vec2 px = dFdx(p), py = dFdy(p);
+	if (patch_on && dist < 60.0) {
+		vec2 gx = px * 2.5, gy = py * 2.5;
+		vec2 q1 = p * 410.0 + vec2(-61.0, 47.0) * t, q2 = (p.yx * vec2(1.0, -1.0) + p) * 690.0 + vec2(83.0, 59.0) * t;
+		vec2 fine = (textureGrad(wave_normals, q1, gx * 410.0, gy * 410.0).rg * 2.0 - 1.0) * 0.55
+				+ (textureGrad(wave_normals, q2, (gx.yx * vec2(1.0, -1.0) + gx) * 690.0, (gy.yx * vec2(1.0, -1.0) + gy) * 690.0).rg * 2.0 - 1.0) * 0.35;
+		s += fine * (1.0 - smoothstep(8.0, 60.0, dist));
+	}
 	// calm and rough patches, as the wind makes them
 	float gust = 0.45 + 0.9 * texture(wave_normals, p * 3.0 + vec2(1.0, 0.0) * t).r;
 	s *= wave * gust * 0.16;
@@ -152,6 +163,7 @@ void fragment() {
 	float stride = max(0.25, dist * 0.02);
 	vec3 q = VERTEX;
 	float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+	if (patch_on) jitter = 0.85 + 0.15 * jitter;          // on moving waves the steps do not show, the grain does
 	float len = stride * (0.3 + 0.7 * jitter);
 	bool whole = lake_mirror.y > 0.0 && !river && abs(at.y - lake_mirror.x) < 0.5;
 	if (whole) {
@@ -187,13 +199,15 @@ void fragment() {
 	// a thin line of foam where the water ends
 	float foam = river ? 0.0 : smoothstep(0.10, 0.0, thick * abs(dot(v, up)) + abs(s.x) * 0.3) * 0.25;
 	float fizz = 0.0;
-	if (wake_on) {
+	if (wake_on && trail.w > 0.015) {
 		// foam in flakes and threads: where there is less of it only the thickest places stay white
-		float f1 = texture(wave_normals, at.xz / 384.0 * 110.0).r, f2 = texture(wave_normals, at.zx / 384.0 * 37.0 + 0.3).g;
+		float f1 = textureGrad(wave_normals, p * 110.0, px * 110.0, py * 110.0).r, f2 = textureGrad(wave_normals, p.yx * 37.0 + 0.3, px.yx * 37.0, py.yx * 37.0).g;
 		float n1 = clamp((f1 * 0.6 + f2 * 0.4 - 0.5) * 2.2 + 0.5, 0.0, 1.0);
-		float much = clamp(trail.w, 0.0, 1.0);
+		float f3 = textureGrad(wave_normals, p * 410.0 + 0.7, px * 700.0, py * 700.0).r;
+		n1 = clamp(n1 * 0.72 + clamp((f3 - 0.5) * 2.4 + 0.5, 0.0, 1.0) * 0.28, 0.0, 1.0);
+		float much = clamp(trail.w, 0.0, 1.0) * 0.84;
 		fizz = smoothstep(1.0 - much, 1.35 - much * 0.9, n1 + 0.12) * smoothstep(0.02, 0.25, much);
-		foam = max(foam, fizz * 0.92);
+		foam = max(foam, fizz * mix(0.40, 0.95, smoothstep(0.22, 0.72, n1)));        // thick and thin places
 		milk = much * much * (1.0 - foam);
 	}
 	// light goes sideways under water: a shadow on it is only half a shadow

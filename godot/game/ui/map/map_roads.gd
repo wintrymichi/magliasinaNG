@@ -125,7 +125,7 @@ func _place_on(i: int, t: float, p: Vector2, heading: Vector2) -> Dictionary:
 			dir = -dir
 		if wide >= 4.4:
 			aside = wide / 4.0
-	return {"piece": i, "at": mid + Vector2(dir.y, -dir.x) * aside, "high": lerpf(_a.ay[i], _a.by[i], t) * 0.01, "dir": dir,
+	return {"piece": i, "at": mid + Vector2(dir.y, -dir.x) * aside, "high": lerpf(_a.ay[i], _a.by[i], t) * 0.01, "dir": dir, "aside": aside,
 			"dist": mid.distance_to(p), "name": name_of(i)}
 
 
@@ -188,4 +188,4 @@ static func place(road: Dictionary, called: String) -> Dictionary:
 	var at: Vector2 = road.at
 	var tile := Vector2i(floori(at.x / 384.0), floori(at.y / 384.0))
 	return {"name": called, "tile": tile, "p": Vector3(at.x - tile.x * 384.0, road.high + 0.3, -(at.y - tile.y * 384.0)),
-			"yaw": atan2(-road.dir.x, road.dir.y)}
+			"yaw": atan2(-road.dir.x, road.dir.y), "aside": road.aside}

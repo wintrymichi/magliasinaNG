@@ -98,15 +98,19 @@ func _speed(b: Boat, size: PackedStringArray) -> void:
 	for what: String in ["at rest", "at rest, flat lake", "full gas"]:
 		if what == "full gas":
 			b.physics.gas = 1.0
-			b.physics.wheel = 0.35
-			await get_tree().create_timer(4.0).timeout
+			for i in 50:
+				_steer(b)
+				await get_tree().create_timer(0.1).timeout
+		b.waves.off = what.ends_with("flat lake")
+		await get_tree().create_timer(0.5).timeout
+		var slowest := INF
 		var times := PackedFloat32Array()
 		var end := Time.get_ticks_msec() + int(float(Game.option("fps")) * 1000)
 		var last := Time.get_ticks_usec()
 		while Time.get_ticks_msec() < end:
 			await get_tree().process_frame
-			if what.ends_with("flat lake"):
-				b.waves.hide_all()
+			slowest = minf(slowest, b.physics.speed)
+			_steer(b)
 			var now := Time.get_ticks_usec()
 			times.append((now - last) / 1000.0)
 			last = now
@@ -118,5 +122,32 @@ func _speed(b: Boat, size: PackedStringArray) -> void:
 		var slow := 0.0
 		for x in bad:
 			slow += x
-		print("fps %s, %s: %.1f mean, %.1f slowest 1 %%, longest %.1f ms, %.0f km/h, %d draws, %.1f GB" % [b.kind.id, what, 1000.0 * times.size() / sum, 1000.0 * bad.size() / slow,
-				times[-1], b.physics.speed * 3.6, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e9])
+		print("fps %s, %s: %.1f mean, %.1f slowest 1 %%, longest %.1f ms, %.0f km/h (never under %.0f), %d draws, %.1f GB" % [b.kind.id, what, 1000.0 * times.size() / sum, 1000.0 * bad.size() / slow,
+				times[-1], b.physics.speed * 3.6, slowest * 3.6, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e9])
+
+
+var _hard := 0.0                       # a hard turn goes on to the same side until the way is free
+
+
+## In a wide circle, and hard to the side with more water where the lake ends.
+func _steer(b: Boat) -> void:
+	if b.physics.gas <= 0.0:
+		return
+	var need := maxf(b.physics.speed * 5.0, 40.0)
+	if _free(b, 0.0, need) >= need:
+		_hard = 0.0
+	elif _hard == 0.0:
+		_hard = 1.0 if _free(b, -0.7, 300.0) + _free(b, -1.4, 300.0) > _free(b, 0.7, 300.0) + _free(b, 1.4, 300.0) else -1.0
+	b.physics.wheel = _hard if _hard != 0.0 else 0.25
+
+
+## Metres of water more than 1.8 m deep from the boat, turned by `yaw` from its bow.
+func _free(b: Boat, yaw: float, most: float) -> float:
+	var f := Basis(Vector3.UP, yaw) * (-g.car.global_basis.z * Vector3(1, 0, 1)).normalized()
+	var d := 0.0
+	while d < most:
+		d += 8.0
+		var p := g.car.global_position + f * d
+		if is_nan(b.lake.level_at(p)) or is_nan(g.world.height_at(p)) or b.lake.depth_at(p) < 1.8:
+			return d
+	return most

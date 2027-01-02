@@ -3,12 +3,14 @@ extends Node3D
 ## Water in the air: two sheets that the bow throws aside, the propeller's fountain, and a burst when the hull comes down hard.
 ## The emitters stand still and the boat's place is a number (as TyreSmoke), so a move of the origin moves the drops too.
 
-const AMOUNT := [180, 180, 160, 90]
+const AMOUNT := [240, 240, 180, 90]
 const SPEEDS := 16.0
 
 var _e: Array[GPUParticles3D] = []
 var _last: Array[Vector3] = []
 var _slam := 0.0
+var _bow := NAN                        # where the sheets start and how much they throw, without the jumps from wave to wave
+var _much := 0.0
 
 
 func _ready() -> void:
@@ -38,20 +40,25 @@ func stop() -> void:
 	for i in _e.size():
 		_e[i].emitting = false
 		_last[i] = Vector3.INF
+	_bow = NAN
+	_much = 0.0
 
 
 func update(p: BoatPhysics, t: Transform3D, v: Vector3, level: float, dt: float) -> void:
 	if is_nan(level):
 		stop()
 		return
-	var fast := smoothstep(5.0, 17.0, p.speed) * minf(p.wet * 4.0, 1.0)
+	var k := 1.0 - exp(-dt * 4.0)
+	_much = lerpf(_much, smoothstep(5.0, 17.0, p.speed) * minf(p.wet * 4.0, 1.0), k)
+	_bow = p.wet_bow if is_nan(_bow) else lerpf(_bow, p.wet_bow, k)
+	var fast := _much
 	_slam = maxf(_slam - dt * 2.5, clampf((p.slam - 2.0) / 5.0, 0.0, 1.0))
 	var b := t.basis
 	var heel := -b.x.y                                     # right side low: more from there
-	var wide := p._at("chine_x", p.wet_bow + 0.5)
+	var wide := p._at("chine_x", _bow + 0.5)
 	for i in 2:
 		var side := 1.0 if i == 0 else -1.0
-		var at := t * Vector3(side * maxf(wide, 0.25), 0.0, p.wet_bow + 0.5)
+		var at := t * Vector3(side * maxf(wide, 0.25), 0.0, _bow + 0.5)
 		at.y = level + Lake.wave(at.x, at.z) + 0.03
 		var a := clampf(fast * (0.75 + 1.6 * side * heel) + _slam, 0.0, 1.0) * p.kind.spray
 		var out := b.x * side * (1.6 + p.speed * 0.13 + 3.0 * _slam) + Vector3.UP * (0.9 + p.speed * 0.065 + 2.4 * _slam) + v * 0.42
