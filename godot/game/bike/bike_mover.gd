@@ -163,6 +163,15 @@ func axle(a: int) -> Vector3:
 	return _tops[a] + _struts[a] * wheels[a * 2].length
 
 
+## The road's normal under it.
+func slope() -> Vector3:
+	return _slope
+
+
+func speed_now(car: Car) -> float:
+	return car.linear_velocity.length()
+
+
 func front() -> BikeTyre:
 	return wheels[0]
 

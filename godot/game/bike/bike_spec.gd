@@ -17,6 +17,7 @@ var roll_rate := 2.0                   ## rad/s with which the rider throws it o
 var seat := Vector3(0, 0.80, 0.22)     ## where the rider sits, holds on and has the feet (right side), at rest
 var grips := Vector3(0.34, 1.02, -0.42)
 var pegs := Vector3(0.20, 0.34, 0.20)
+var second := Color(0, 0, 0, 0)         ## linear, the colour beside the paint; left alone it is the model's black
 var pull := 300.0                      ## Nm of the arms and legs that help the front up
 var back := 0.25                       ## rad, how far the rider's back leans forward
 var drag_tucked := 0.85                ## part of the drag that is left behind the screen

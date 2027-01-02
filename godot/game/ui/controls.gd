@@ -50,6 +50,9 @@ const ACTIONS := {
 	"jet_gear": ["Caccia: carrello", ["k:G", "b:11"]],
 	"jet_smoke": ["Caccia: fumo", ["k:F", "b:2"]],
 	"jet_assist": ["Caccia: aiuto al volo sì / no", ["k:T", "b:12"]],
+	"bike_back": ["Moto: peso indietro (impennata)", ["k:Shift", "a:1+"]],
+	"bike_front": ["Moto: peso avanti (stoppie)", ["k:Ctrl", "a:1-"]],
+	"bike_aid": ["Moto: aiuto alla guida sì / no", ["k:F", "b:2"]],
 }
 ## What an action of a Ride begins with (garage/README.md); the others are the car's. A key can have a meaning in each.
 const GROUPS := ["jet_", "boat_", "bike_", "foot_"]
