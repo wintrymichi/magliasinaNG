@@ -23,7 +23,8 @@ uniform float layer_alp[32];
 uniform sampler2D mask : filter_nearest, repeat_disable;         // 128 x 128 of half a metre, row 0 = south; 1 = nothing grows
 uniform vec2 mask_from;                                          // the cell's corner in the tile
 uniform vec2 plants[32];                                         // of a layer: height in metres, share of the blades
-uniform vec4 spans = vec4(0.0, 14.0, 38.0, 75.0);                // where the levels change, and the end
+const int LEVELS = 5;
+uniform float spans[6];                                          // where the levels change, and the end (GrassField.CHOICES)
 uniform float share = 1.0;                                       // the player's choice
 uniform sampler2D mown : filter_linear, repeat_disable;          // over the cell: 1 = by the houses, where the grass is kept short
 uniform bool tall = false;                                       // the grass that nobody mows, above the meadow's
@@ -53,13 +54,14 @@ vec2 turned(vec2 v, float q) {
 
 void vertex() {
 	float turn = INSTANCE_CUSTOM.z;
-	int level = int(INSTANCE_CUSTOM.w + 0.5) % 3;                        // 3: the first, drawn with the second's mesh
+	int level = int(INSTANCE_CUSTOM.w + 0.5) % LEVELS;                   // LEVELS: the first, drawn with the second's mesh
 	vec2 at = INSTANCE_CUSTOM.xy;
 	vec2 foot = at + turned(CUSTOM0.xy, turn);
 	vec3 eye = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
 	// one level for the whole patch
 	float far = distance(MODEL_MATRIX[3].xz, eye.xz);
-	bool here = far >= spans[level] && far < (level == 2 ? spans.w + 6.0 : spans[level + 1]);
+	bool here = far >= spans[level] && far < spans[level + 1] + (level == LEVELS - 1 ? 6.0 : 0.0);
+	float end = spans[LEVELS];
 
 	vec2 s = clamp(foot / 1.5, vec2(0.0), vec2(255.999));
 	ivec2 i = ivec2(s);
@@ -116,10 +118,11 @@ void vertex() {
 		float d = distance(root, eye);
 
 		// fewer and wider blades with the distance; the last quarter grows out of the ground
-		float keep = clamp(spans.y * 0.5 / max(d, 1.0), 0.09, 1.0);
-		float p = smoothstep(CUSTOM0.z, CUSTOM0.z + 0.06, plant.y * share * keep);
+		float keep = min(spans[1] * 0.5 / max(d, 1.0), 1.0) * pow(min(spans[2] / max(d, 1.0), 1.0), 0.6);
+		float some = plant.y * share * keep;
+		float p = smoothstep(CUSTOM0.z, CUSTOM0.z + min(0.06, some * 0.3), some);
 		float wild = soft_noise(foot * 0.35);
-		float high = plant.x * mix(0.62, 1.25, wild) * mix(0.8, 1.15, CUSTOM0.w) * p * (1.0 - smoothstep(spans.w * 0.72, spans.w, d));
+		float high = plant.x * mix(0.62, 1.25, wild) * mix(0.8, 1.15, CUSTOM0.w) * p * (1.0 - smoothstep(end * 0.72, end, d));
 		float wide = pow(keep, -0.75) * min(p * 1.5, 1.0) * clamp(plant.x * 5.0, 0.55, 1.0);
 
 		// below the car it lies flat
@@ -167,7 +170,7 @@ void vertex() {
 			a *= mix(vec3(0.72, 0.84, 0.72), vec3(1.34, 1.20, 1.05), fract(CUSTOM0.w * 7.3)) * mix(0.85, 1.15, wild);
 			green = mix(green, mix(a, ALP_DRY * 1.35, tall ? 0.30 : 0.0) * 1.1, alp);
 		}
-		float gone = smoothstep(spans.w * 0.45, spans.w * 0.9, d);
+		float gone = smoothstep(end * 0.45, end * 0.9, d);
 		tone = mix(mix(green * mix(0.55, 1.38, CUSTOM1.w), g, gone), mix(COLOR.rgb, COLOR.g < 0.3 ? vec3(0.78, 0.76, 0.66) : COLOR.rgb, alp * step(0.9, COLOR.a) * step(0.2, fract(CUSTOM0.w * 51.3))), COLOR.a * (1.0 - gone));
 		up = mix(CUSTOM1.w, 1.0, gone);
 

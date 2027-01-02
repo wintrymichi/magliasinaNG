@@ -3,7 +3,7 @@ extends Node3D
 ## Grass, flowers and ferns near the camera, everywhere the ground's layers say so: nothing of it is in the packages.
 ##
 ## Every 64 m cell (those of the collision) gets a mask of what stands or lies on its ground: roads, houses, walls, made from the
-## collision's triangles. The patches of 4 m that have a free piece of the right ground are drawn, in three levels of detail; which
+## collision's triangles. The patches of 4 m that have a free piece of the right ground are drawn, in five levels of detail; which
 ## blades really stand there is decided in shaders/grass.gdshader. A worker makes the masks and the lists.
 
 const CELL := 64.0
@@ -14,8 +14,10 @@ const STEP := 3.0                      ## m the camera moves before the lists ar
 const MARGIN := 6.0                    ## m that the lists reach over a level's span: half a patch's diagonal and the step
 const THIN := 0.56                     ## share of the blades up to which the second level's mesh is enough from the start (KEPT in make_grass.py)
 const CELLS_AT_ONCE := 4               ## new masks before what is there is shown
-## The player's choices (Graphics "grass"): share of the blades, m where the levels change, m where it ends
-const CHOICES := [[0.0, 0.0, 0.0, 0.0], [0.5, 8.0, 18.0, 32.0], [0.7, 11.0, 28.0, 50.0], [1.0, 14.0, 38.0, 75.0], [1.0, 16.0, 42.0, 95.0]]
+const LEVELS := 5
+## The player's choices (Graphics "grass"): share of the blades, m where the levels change, m where it ends. KEPT in make_grass.py fits these.
+const CHOICES := [[0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [0.5, 8.0, 18.0, 25.0, 40.0, 60.0], [0.7, 11.0, 28.0, 40.0, 65.0, 95.0],
+		[1.0, 14.0, 38.0, 55.0, 95.0, 145.0], [1.0, 16.0, 42.0, 60.0, 110.0, 180.0]]
 ## What grows on a layer, by the beginning of its name: height in metres, share of the blades. The first that fits.
 const MEADOW := [["GardenGrassVerge", 0.17, 0.95], ["GardenGrass", 0.12, 1.0], ["GrassVerge", 0.42, 0.95], ["Grass", 0.42, 1.0], ["Moss", 0.12, 0.8], ["Rock", 0.28, 1.0], ["Gravel", 0.28, 1.0],
 		["ForestFloorVerge", 0.26, 0.5], ["ForestFloor2Verge", 0.26, 0.5], ["BankWood", 0.24, 0.3], ["Bank", 0.26, 0.55]]
@@ -51,11 +53,11 @@ func _init(w: TicinoWorld) -> void:
 	WorldOrigin.shifted.connect(_on_shifted)
 	for k: String in KINDS:
 		var levels := []
-		for l in 3:
+		for l in LEVELS:
 			var f := "res://trees/grass/%s_%d.res" % [k, l]
 			if ResourceLoader.exists(f):
 				levels.append(load(f))
-		if levels.size() == 3:
+		if levels.size() == LEVELS:
 			_meshes.append(levels)
 
 
@@ -83,7 +85,7 @@ func changed() -> void:
 
 ## How far (m) the ground's data is needed.
 func reach() -> float:
-	return CHOICES[choice][3] if choice > 0 and _meshes.size() == KINDS.size() else 0.0
+	return CHOICES[choice][LEVELS] if choice > 0 and _meshes.size() == KINDS.size() else 0.0
 
 
 func _exit_tree() -> void:
@@ -174,7 +176,7 @@ static func _plants_of(names: Array) -> Array:
 # ---------------------------------------------------------------- worker thread
 func _fill(want: Array, which: int, talls: int) -> void:
 	var c: Array = CHOICES[which]
-	var ends := [0.0, c[1], c[2], c[3]]
+	var ends := PackedFloat32Array([0.0]) + PackedFloat32Array(c.slice(1))
 	var lists := {}
 	var used := {}
 	var fresh := 0
@@ -189,30 +191,44 @@ func _fill(want: Array, which: int, talls: int) -> void:
 		used[w.cell] = true
 		var one: Dictionary = _cells[w.cell]
 		var eye: Vector2 = w.eye - w.corner
+		# all of the cell in one level, as it was the last time: nothing to count
+		var least := eye.distance_to(eye.clamp(Vector2.ZERO, Vector2(CELL, CELL)))
+		var most := maxf(eye.distance_to(Vector2.ZERO), maxf(eye.distance_to(Vector2(CELL, 0)), maxf(eye.distance_to(Vector2(0, CELL)), eye.distance_to(Vector2(CELL, CELL)))))
+		var whole := -1
+		for l in range(1, LEVELS):
+			if least >= ends[l] + MARGIN and most < ends[l + 1] - MARGIN:
+				whole = l
+		var as_was: bool = whole >= 0 and one.whole == whole and one.which == which * 10 + talls
+		one.whole = whole
 		for kind in KINDS.size():
 			var list: PackedFloat32Array = one.patches[kind]       # east, north in the cell, 1 = few blades
 			if list.is_empty() or kind == 2 and talls == 0:
 				continue
 			var m: ShaderMaterial = one.looks[kind]
 			if one.which != which * 10 + talls:
-				m.set_shader_parameter("spans", Vector4(0.0, c[1], c[2], c[3]))
+				m.set_shader_parameter("spans", ends)
 				m.set_shader_parameter("share", c[0] * (TALLS[talls] if kind == 2 else 1.0))
-			var bufs := [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
+			if as_was and _kept.has([w.cell, kind, whole]):
+				lists[[w.cell, kind, whole]] = [_kept[[w.cell, kind, whole]][1], m]
+				continue
+			var bufs := []
+			for l in LEVELS:
+				bufs.append(PackedFloat32Array())
 			for a in range(0, list.size(), 3):
 				var dx := list[a] - eye.x
 				var dy := list[a + 1] - eye.y
 				var d := sqrt(dx * dx + dy * dy)
-				if d > ends[3] + MARGIN:
+				if d > ends[LEVELS] + MARGIN:
 					continue
 				var x: float = list[a] + w.corner.x
 				var y: float = list[a + 1] + w.corner.y
 				var turn := float((int(list[a] * 7.0) ^ int(list[a + 1] * 3.0)) % 4)
-				for l in 3:
+				for l in LEVELS:
 					if d >= ends[l] - MARGIN and d < ends[l + 1] + MARGIN:
 						# where few blades grow, the second level's mesh has them all
 						var thin: bool = l == 0 and (list[a + 2] > 0.0 or kind == 2 and TALLS[talls] <= THIN)
-						bufs[1 if thin else l].append_array([1.0, 0.0, 0.0, x, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, -y, x, y, turn, 3.0 if thin else float(l)])
-			for l in 3:
+						bufs[1 if thin else l].append_array([1.0, 0.0, 0.0, x, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, -y, x, y, turn, float(LEVELS) if thin else float(l)])
+			for l in LEVELS:
 				if bufs[l].is_empty():
 					continue
 				# most cells are as they were: only what changed goes to the graphics card
@@ -259,7 +275,7 @@ func _make_cell(w: Dictionary) -> Dictionary:
 				_read(n)
 			var by := Vector3(n[0].x - w.cell.x, 0.0, w.cell.y - n[0].y) * CELL
 			cover(bits, Transform3D(Basis.IDENTITY, by) * (_walls[n[0]][1] as PackedVector3Array), d, corner)
-	var out := {"patches": [], "looks": [], "low": INF, "high": -INF, "which": -1}
+	var out := {"patches": [], "looks": [], "low": INF, "high": -INF, "which": -1, "whole": -1}
 	var lay := d.layers.get_data()
 	var crag: PackedFloat32Array = w.look.get_shader_parameter("layer_crag")
 	var alps: bool = d.high > 1300.0               # below, nothing grows on rock and gravel (shaders/mountain.gdshaderinc)
