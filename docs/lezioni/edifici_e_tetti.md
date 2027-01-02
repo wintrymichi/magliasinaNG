@@ -443,3 +443,7 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
     gives another colour to all that follow. My copy had only `ti_1_0.zip`: the collision shapes and walls are in `ti_1_0_part2.zip`. A swap starts
     from the FIRST tag of zones_release.txt (ticino-zones-v40 now): only there the dice fall as in the coming round (3,039 houses, the same number as in
     the log of the swap). Compare before and after only on a copy of the same zone; an hour went into a brown tower that was white in the game.
+  - **house_looks is not made again over versions 2 and 3** (they take the flat windows away and cut the wall open): tried on a zone of the swap, Melide had black
+    holes for windows. The step refuses such a level now; a swap is not touched by this, it starts from the last full build.
+  - Plaster that has come off and mended pieces are gone from the game's shader altogether: kept for the oldest houses only, they were still the first thing
+    one saw on the tall house at Melide, which michi's picture shows clean.
