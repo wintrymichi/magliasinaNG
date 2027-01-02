@@ -3,6 +3,7 @@ class_name FarWood
 ## the far view). It is not drawn: what is read from it is where a wood is, how high, and its conifers. The trees stand in a pattern of places
 ## that is the same in every tile, and the card works out which grow there (shaders/far_wood.gdshaderinc). Farther out, where the far view has
 ## only its coarse cells, a tree is a pixel or two: that surface is drawn with a picture of crowns (far.gdshader).
+## Trees in gardens, meadows and thin strips, which that surface leaves out, are read from the tile's own objects.
 ##
 ## Their shadows, and those of the real trees from the end of the sun's shadow map on, are flat pictures too (shaders/tree_shadow.gdshaderinc).
 
@@ -11,14 +12,22 @@ const BLOCK := 48.0                      ## m: places of a square without a wood
 const BLOCKS := 8
 const SPECIES := ["chestnut", "oak", "robinia", "beech", "birch", "spruce", "larch"]      ## the order of far_wood.gdshaderinc
 const SHADOW_END := 4600.0               ## m, as in tree_shadow.gdshaderinc
+const LONE_FROM_M := 3.0                 ## lower trees outside the woods are left out
 const SHADOW_FROM_M := 4.0               ## lower trees and bushes throw none out there
 
-## Only to measure: --far_trees=0 draws the surface as it was, --far_shadows=0 leaves out the shadows.
+## Only to measure: --far_trees=0 draws the surface as it was, --far_shadows=0 leaves out the shadows,
+## --far_lone=0 the trees outside the woods.
 static var singles := Game.option("far_trees", "1") != "0"
+static var lone := Game.option("far_lone", "1") != "0"
 static var shaded := Game.option("far_shadows", "1") != "0"
 
 static var _places: Array[PackedFloat32Array] = []      # of each block: 8 numbers a tree
 static var _kinds: Array[Vector4] = []
+static var _every: Array[Vector4] = []
+static var _tall := {}                   # mesh of a packaged tree -> its height
+static var _lock := Mutex.new()
+static var _late: Array[Dictionary] = []                # tiles whose trees outside the woods are still to be read
+static var _late_now: Array[Dictionary] = []            # being read
 static var _quad: ArrayMesh
 static var _trees: Shader
 static var _shade: Shader
@@ -41,6 +50,8 @@ static func setup() -> void:
 		for k in 3:
 			var t: Dictionary = TreeLibrary.all[list[k % list.size()]]
 			_kinds.append(Vector4(t.layer, t.frame, t.height * 0.5, t.height))
+	for t: Dictionary in TreeLibrary.all:
+		_every.append(Vector4(t.layer, t.frame, t.height * 0.5, t.height))
 	_quad = TreeLibrary._quad_mesh
 	_trees = load("res://shaders/far_wood.gdshader")
 	_shade = load("res://shaders/far_wood_shadow.gdshader")
@@ -55,13 +66,18 @@ static func shaders() -> Array[Shader]:
 
 
 # ---------------------------------------------------------------- on worker threads
-## A tile's wood from the files of its two surfaces, the wood's and the ground's. Null if there is none.
-static func tile(wood_file: String, ground_file: String) -> Node3D:
+## A tile's trees: the wood from the files of its two surfaces, the wood's and the ground's, and those that stand in no wood from its
+## objects, at their own places: these come a moment later (later(), more()), reading them takes five times as long as the wood. Null if
+## there are none.
+static func tile(wood_file: String, ground_file: String, objects_file: String, at: Vector2i) -> Node3D:
 	var wood := _corners(wood_file)
-	if wood[0].is_empty():
+	var ground := _corners(ground_file)
+	if wood[0].is_empty() and ground[0].is_empty():
 		return null
-	var ground := _corners(ground_file) if FileAccess.file_exists(ground_file) else [PackedFloat32Array(), PackedByteArray()]
 	var w: PackedFloat32Array = wood[0]
+	if w.is_empty():
+		w.resize(SIDE * SIDE)
+		w.fill(-INF)
 	var g: PackedFloat32Array = ground[0]
 	var c: PackedByteArray = wood[1]
 	var pix := PackedFloat32Array()
@@ -91,10 +107,8 @@ static func tile(wood_file: String, ground_file: String) -> Node3D:
 			for y in range(maxi((j - 1) / 4, 0), mini(j / 4, BLOCKS - 1) + 1):
 				for x in range(maxi((i - 1) / 4, 0), mini(i / 4, BLOCKS - 1) + 1):
 					thick[y * BLOCKS + x] = 1
-	if high == -INF:
-		return null
 	# a corner without ground beside one of the wood: the trees between them stand on that one's height
-	if g.is_empty():
+	if g.is_empty() and low < INF:
 		for k in SIDE * SIDE:
 			if w[k] == -INF:
 				pix[k * 4] = low
@@ -102,15 +116,24 @@ static func tile(wood_file: String, ground_file: String) -> Node3D:
 	for b in BLOCKS * BLOCKS:
 		if thick[b]:
 			buf.append_array(_places[b])
+	var late := lone and FileAccess.file_exists(objects_file)
+	if buf.is_empty() and not late:
+		return null
+	if high == -INF:
+		low = 0.0
+		high = 0.0
 	var m := MultiMesh.new()
 	m.transform_format = MultiMesh.TRANSFORM_2D
 	m.mesh = _quad
 	var box := AABB(Vector3(-10, low - 25, -394), Vector3(404, high - low + 45, 404))
 	m.custom_aabb = box
 	m.instance_count = buf.size() / 8
-	m.buffer = buf
+	if not buf.is_empty():
+		m.buffer = buf
 	var tex := ImageTexture.create_from_image(Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RGBAF, pix.to_byte_array()))
 	var out := _node(m, box, _trees, tex)
+	if late:
+		out.set_meta("late", {"thick": thick, "pix": pix, "file": objects_file, "at": at, "box": box})
 	if not shaded:
 		return out
 	var shade := _node(m, box, _shade, tex)
@@ -119,11 +142,125 @@ static func tile(wood_file: String, ground_file: String) -> Node3D:
 	return out
 
 
+## On the main thread: the tile's node is in the scene.
+static func later(n: Node3D) -> void:
+	if n.has_meta("late"):
+		var j: Dictionary = n.get_meta("late")
+		n.remove_meta("late")
+		j.node = weakref(n)
+		_late.append(j)
+
+
+## On the main thread, every frame: reads the trees outside the woods for the next tiles, `most` at once.
+static func more(most: int) -> void:
+	for j: Dictionary in _late_now.duplicate():
+		if not WorkerThreadPool.is_task_completed(j.task):
+			continue
+		Pool.wait(j.task)
+		_late_now.erase(j)
+		var n: MultiMeshInstance3D = j.node.get_ref()
+		if n == null or not j.has("made"):
+			continue
+		n.multimesh = j.made
+		n.custom_aabb = j.made.custom_aabb
+		for c: MultiMeshInstance3D in n.get_children():
+			c.multimesh = j.made
+			c.custom_aabb = j.made.custom_aabb
+	while _late_now.size() < most and not _late.is_empty():
+		var j: Dictionary = _late.pop_front()
+		if j.node.get_ref() == null:
+			continue
+		j.task = WorkerThreadPool.add_task(_read_late.bind(j))
+		_late_now.append(j)
+
+
+static func waiting() -> int:
+	return _late.size() + _late_now.size()
+
+
+## Quitting.
+static func finish() -> void:
+	_late.clear()
+	for j: Dictionary in _late_now:
+		Pool.wait(j.task)
+	_late_now.clear()
+
+
+static func _read_late(j: Dictionary) -> void:
+	var buf := PackedFloat32Array()
+	var reach := _lone(buf, j.pix, j.file, j.at)
+	if buf.is_empty():
+		return
+	for b in BLOCKS * BLOCKS:
+		if j.thick[b]:
+			buf.append_array(_places[b])
+	var box := AABB(Vector3(-10, reach.x - 25, -394), Vector3(404, reach.y - reach.x + 45, 404))
+	var m := MultiMesh.new()
+	m.transform_format = MultiMesh.TRANSFORM_2D
+	m.mesh = _quad
+	m.custom_aabb = box if j.box.size.y <= 45.0 else box.merge(j.box)
+	m.instance_count = buf.size() / 8
+	m.buffer = buf
+	j.made = m
+
+
+## Adds a tile's trees outside its woods, as the real tile will have them, to `buf` (numbers: far_wood.gdshaderinc). Returns the lowest
+## foot and the highest top.
+static func _lone(buf: PackedFloat32Array, pix: PackedFloat32Array, file: String, at: Vector2i) -> Vector2:
+	var out := Vector2(INF, -INF)
+	for c: Array in MeshFile.chunks(file, TreeLibrary._kind):
+		var hit := TreeLibrary._kind.search((c[0] as String).get_file())
+		if hit.get_string(5) != "":
+			continue                             # a bush
+		var tall := _height(c[0])
+		var xf: PackedFloat32Array = c[2]
+		for i in range(0, xf.size(), 12):
+			var h := tall * Vector3(xf[i + 1], xf[i + 5], xf[i + 9]).length()
+			if h < LONE_FROM_M:
+				continue
+			var p: Vector3 = c[1] + Vector3(xf[i + 3], xf[i + 7], xf[i + 11])
+			var x := clampf(p.x, 0.0, 383.9)
+			var n := clampf(-p.z, 0.0, 383.9)
+			var k := int(n / 12.0) * SIDE + int(x / 12.0)
+			var fx := fmod(x, 12.0) / 12.0
+			var fy := fmod(n, 12.0) / 12.0
+			if _between(pix, k, 2, fx, fy) >= 0.3:                # the same in the shader: there the pattern grows
+				continue
+			var which := TreeLibrary._which(hit, at, p, h)
+			var v := int(which.x)
+			var size := clampf(h / float(TreeLibrary.all[v].height), 0.38, 1.55)
+			var up := clampi(roundi((p.y - _between(pix, k, 0, fx, fy)) * 8.0) + 256, 0, 511)
+			buf.append_array([x, -1.0 - v - size * 0.5, 0.0, 0.0, roundf(n * 16.0) / 16.0 + 512.0 * up,
+					which.y + (TreeLibrary.IN_WOOD if hit.get_string(2) == "forest" else 0.0), 0.0, 0.0])
+			out = Vector2(minf(out.x, p.y), maxf(out.y, p.y + h))
+	return out
+
+
+static func _between(pix: PackedFloat32Array, k: int, part: int, fx: float, fy: float) -> float:
+	var a := k * 4 + part
+	return lerpf(lerpf(pix[a], pix[a + 4], fx), lerpf(pix[a + SIDE * 4], pix[a + SIDE * 4 + 4], fx), fy)
+
+
+static func _height(mesh: String) -> float:
+	_lock.lock()
+	var h: float = _tall.get(mesh, 0.0)
+	_lock.unlock()
+	if h == 0.0:
+		for s: Array in MeshFile.read(mesh):
+			for v: Vector3 in s[Mesh.ARRAY_VERTEX]:
+				h = maxf(h, v.y)
+		_lock.lock()
+		_tall[mesh] = h
+		_lock.unlock()
+	return h
+
+
 static func _node(m: MultiMesh, box: AABB, shader: Shader, tex: Texture2D) -> MultiMeshInstance3D:
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
 	mat.set_shader_parameter("ground", tex)
 	mat.set_shader_parameter("kinds", _kinds)
+	mat.set_shader_parameter("every", _every)
 	mat.set_shader_parameter("albedo_tex", TreeLibrary.far_material.get_shader_parameter("albedo_tex"))
 	if shader == _trees:
 		mat.set_shader_parameter("normal_tex", TreeLibrary.far_material.get_shader_parameter("normal_tex"))
@@ -142,7 +279,7 @@ static func _dress(n: MultiMeshInstance3D, m: MultiMesh, box: AABB, mat: ShaderM
 
 ## Heights and colours at the 33 x 33 corners of a surface of the far view; -INF where it has none. Its skirts lie lower.
 static func _corners(file: String) -> Array:
-	var all := MeshFile.raw(file)
+	var all := MeshFile.raw(file) if FileAccess.file_exists(file) else []
 	if all.is_empty():
 		return [PackedFloat32Array(), PackedByteArray()]
 	var s: Dictionary = all[0]

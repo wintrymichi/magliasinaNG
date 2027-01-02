@@ -45,7 +45,8 @@ player's PC).
 | `world/terrain_mesh.gd`, `shaders/terrain.gdshader` | Terrain: six flat grids shared by all tiles, heights from a texture, edges that match the coarser neighbour. Collision: height field, triangles where there are holes |
 | `world/col_cell.gd` | Reads BeamNG's collision cells (`TCC1`, `TCC2`), one body per ground type |
 | `world/far_view.gd`, `shaders/far.gdshader` | What is seen beyond the real tiles, out to the whole canton: a quadtree of coarse ground, woods and houses that gives way to the real tiles without holes |
-| `world/far_wood.gd`, `shaders/far_wood*`, `tree_shadow*`, `trees/far_wood.json` | The woods beyond the real trees (1,536 m) tree by tree, out to some 6 km: read from the far view's closed surface, which is no longer drawn there; beyond, that surface wears a picture of crowns. And the shadows of all trees from the end of the sun's shadow map to 4.6 km: each tree's flat picture as the sun sees it, laid on the slope. `--far_trees=0`, `--far_shadows=0`: without, to measure |
+| `world/far_wood.gd`, `shaders/far_wood*`, `tree_shadow*`, `trees/far_wood.json` | The woods beyond the real trees (1,536 m) tree by tree, out to some 6 km: read from the far view's closed surface, which is no longer drawn there; beyond, that surface wears a picture of crowns. And the shadows of all trees from the end of the sun's shadow map to 4.6 km: each tree's flat picture as the sun sees it, laid on the slope. Trees outside the woods come from the tiles' own object files, a moment later. `--far_trees=0`, `--far_shadows=0`, `--far_lone=0`: without, to measure |
+| `world/tree_library.gd` `_fill`, `shaders/tree.gdshaderinc` `tree_tint`, `world/surfaces.gd` `under_trees` | Closed, dark woods on the slopes: crowns in the gaps from 170 m on, darker and more varied trees in woods, ground in their shade from afar. `--fill_woods=0`: without the crowns, to measure |
 | `world/instance_chunk.gd` | Trees, grass, rails: many in one draw, each with its own detail level by its distance (in `shaders/world.gdshaderinc`) |
 | `world/tree_library.gd`, `world/tree_field.gd`, `trees/`, `shaders/tree*` | The trees: made by `../trees` ([README](../trees/README.md)), put in the place of the packages' simple ones when a tile loads; near ones as models that thin out with the distance, far ones as flat pictures |
 | `shaders/fade.gdshaderinc` | Soft changes: on the last ring of tiles the real thing and the far one are both drawn and share the pixels |
@@ -102,12 +103,15 @@ player's PC).
 | `tools/build_pack.gd` | Exported zone to Godot resources and `.pck`; stops at a material without a licence or from BeamNG |
 | `tools/make_synth.py` | A small made-up zone, to work without the map |
 
+New vehicles (cars, boats, motorbikes, on foot) and getting in and out: [garage/README.md](garage/README.md).
+
 ## Tests
 
 ```
 godot --headless --fixed-fps 120 --path godot/game --script res://tests/flat_test.gd -- --car=0      # a car (0, 1, 2) on a plane
 godot --headless --fixed-fps 120 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno   # the fighter (needs ti_0_0); --only=start, turn, crash, land, car
 godot --headless --max-fps 100 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno --only=fast   # does the map keep up at 900 km/h
+godot --headless --fixed-fps 120 --path godot/game res://tests/garage_test.tscn -- --packages=<f> --spawn=agno --traffic=1   # every vehicle fits its sizes; getting out, in, from one into another
 xvfb-run godot --fixed-fps 30 --path godot/game res://tests/jet_look.tscn -- --packages=<f> --spawn=agno --list="runway;air,350,140"   # pictures of it
 godot --headless --fixed-fps 120 --path godot/game --script res://tests/drift_test.gd -- --part=gears  # gearbox, clutch, aids; --part=drift: the drift mode
 xvfb-run godot --fixed-fps 60 --path godot/game res://tests/driving_test.tscn -- --packages=<f>          # the keys of all that in the game
@@ -144,6 +148,9 @@ xvfb-run godot --path godot/game res://tests/shots.tscn -- --packages=<f> --spaw
 xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=magliaso "--list=day;hour=20.7/evening;hour=23/night"
 godot --headless --fixed-fps 120 --path godot/game res://tests/race_test.tscn -- --packages=<f> --race=105 --times=<empty folder> --runs=2 --recover=1   # a car drives a race
 xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=carabietta --place=27,5,297.65,532.6,-75.1,164 --list="a/cam=297.29,532.95,-65.86,-14,1,65"   # any place: tile, position, yaw
+# --more=<file>: the game stays, and every list written to that file is drawn as soon as it is there (an empty one ends it); in a list
+#   shaders=<folder with | for /> takes world.gdshaderinc and house.gdshaderinc of that folder: a look is tried in 1 minute, not 6
+xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=lugano --place=35,16,255,277,-262,80 --reach=500 --more=/tmp/more "--list=hour=12/now/cam=269.14,276.30,-286.98,120.64,-7.38,61.9"   # the Pensilina in Lugano, michi's target view
 xvfb-run godot --path godot/game res://tests/sky.tscn -- "--list=weather=1/cam=0,18,75;hour=20.5"     # the sky alone, no map
 xvfb-run godot --path godot/game res://tests/night.tscn -- "--list=mist=1;mist=2/tone=2;mist=3/hour=7"     # lamps and fog on a road of boxes, no map
 xvfb-run godot --path godot/game --fixed-fps 30 res://tests/race_look.tscn -- --packages=<f> --race=101 --times=<folder> --menu=1 --at=280,1650      # its pictures

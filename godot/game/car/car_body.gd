@@ -18,6 +18,8 @@ var wheels: Array[Node3D] = []          ## front left, front right, rear left, r
 var brake_lights: StandardMaterial3D
 var model: Node3D                       ## the parts, by name
 var file := ""
+var dials := []                         ## of the model that is shown, [] if it has none that move
+var _eyes := []
 var _mats := {}
 var _steering: Node3D
 var _steering_rest := Basis.IDENTITY
@@ -87,15 +89,17 @@ static func _made(n: String) -> StandardMaterial3D:
 
 ## Shows the model of this car, in its paint.
 func fit(s: CarSpec) -> void:
-	var f: String = FILES.get(s.name, "compatta")
+	var f: String = s.file if s.file else FILES.get(s.name, "compatta")
 	if not ResourceLoader.exists(FOLDER + f + ".glb"):
 		f = "compatta"
+	dials = s.dials if s.file else DIALS.get(f, DIALS.compatta)
+	_eyes = s.eyes if s.eyes else EYES.get(f, EYES.compatta)
 	if f != file:
-		_build(f)
+		_build(f, s)
 	repaint(s.paint)
 
 
-func _build(f: String) -> void:
+func _build(f: String, s: CarSpec) -> void:
 	file = f
 	if not _scenes.has(f):
 		_scenes[f] = load(FOLDER + f + ".glb")
@@ -105,7 +109,7 @@ func _build(f: String) -> void:
 	model = _scenes[f].instantiate()
 	model.name = "Model"
 	var t: Array = CarMaterials.TABLE.rim
-	_mats.rim.albedo_color = (RIMS.get(f, Color(t[0], t[1], t[2])) as Color).linear_to_srgb()
+	_mats.rim.albedo_color = (s.rim_colour if s.rim_colour.a > 0.0 else RIMS.get(f, Color(t[0], t[1], t[2])) as Color).linear_to_srgb()
 	for part: String in ["paint", "rim"]:
 		# the map holds the true curve of the surface: small differences, drawn larger than they are
 		var map := "%s%s_%s_n.png" % [FOLDER, f, part]
@@ -134,8 +138,8 @@ func _build(f: String) -> void:
 	var rubber := ShaderMaterial.new()
 	rubber.shader = load("res://shaders/car_tyre.gdshader")
 	rubber.set_shader_parameter("radius", wheel.mesh.get_aabb().size.y / 2.0)
-	rubber.set_shader_parameter("rim", {"sportiva": 0.236, "rally": 0.214}.get(f, 0.228))
-	rubber.set_shader_parameter("blocks", f == "rally")
+	rubber.set_shader_parameter("rim", {"sportiva": 0.236, "rally": 0.214}.get(f, s.rim))
+	rubber.set_shader_parameter("blocks", f == "rally" or s.blocks)
 	for i in wheel.mesh.get_surface_count():
 		if wheel.get_surface_override_material(i) == _mats.tyre:
 			wheel.set_surface_override_material(i, rubber)
@@ -160,7 +164,7 @@ func _build(f: String) -> void:
 
 ## Places of the two inner cameras: bonnet, driver.
 func eyes() -> Array:
-	return EYES.get(file, EYES.compatta)
+	return _eyes
 
 
 func repaint(c: Color) -> void:
@@ -193,7 +197,7 @@ func pose(car: Car) -> void:
 	if _steering:
 		_steering.basis = _steering_rest * Basis(Vector3.BACK, -(car.wheels[0].steer + car.wheels[1].steer) * 0.5 * WHEEL_TURNS)
 	var dt := get_process_delta_time()
-	var to := Vector2(absf(car.speed) * 3.6 / DIALS.get(file, DIALS.compatta)[2], car.engine.rpm / 8000.0) * 2.0 - Vector2.ONE
+	var to := Vector2(absf(car.speed) * 3.6 / (dials[2] if dials else 240.0), car.engine.rpm / 8000.0) * 2.0 - Vector2.ONE
 	needles = needles.lerp(to.clampf(-1.0, 1.03), 1.0 - exp(-dt * 18.0))
 	var bend := clampf(car.angular_velocity.y / car.speed, -0.03, 0.03) if car.speed > 3.0 else 0.0
 	behind = Vector3(fposmod(behind.x + car.speed * dt, 9.0), lerpf(behind.y, -bend, 1.0 - exp(-dt * 2.5)), global_rotation.y)

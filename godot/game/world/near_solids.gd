@@ -226,12 +226,12 @@ func _thin_far() -> void:
 	for n: Variant in _thinner:
 		if is_instance_valid(n):
 			for k: Vector2i in _thinner[n]:
-				WorkerThreadPool.add_task(_far_again.bind(n.get_instance_id(), n.get_meta("trees"), k))
+				WorkerThreadPool.add_task(_far_again.bind(n.get_instance_id(), n.get_meta("trees"), k, n.get_meta("fill", {}).get(k, [PackedFloat32Array()])[0]))
 	_thinner.clear()
 
 
 ## Worker: the flat pictures of a square, without the trees that are gone.
-func _far_again(id: int, all: Dictionary, k: Vector2i) -> void:
+func _far_again(id: int, all: Dictionary, k: Vector2i, fill: PackedFloat32Array) -> void:
 	var far: float = library().FAR_SIDE
 	var rows := PackedFloat32Array()
 	var w: int = library().FLOATS
@@ -240,6 +240,7 @@ func _far_again(id: int, all: Dictionary, k: Vector2i) -> void:
 		for a in range(0, r.size(), w):
 			if floori(r[a + 3] / far) == k.x and floori(r[a + 11] / far) == k.y:
 				rows.append_array(r.slice(a, a + w))
+	rows.append_array(fill)                  # the crowns that only fill the wood from afar stay
 	_far_there.call_deferred(id, k, library()._far_node([rows]) if rows else null)
 
 

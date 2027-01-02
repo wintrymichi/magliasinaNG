@@ -75,6 +75,7 @@ var trees: TreeField
 var grass: GrassField
 var levels := Levels.new()
 var casters := Casters.new()
+var _far_casts := false
 var _last_focus := Vector3.INF
 var _last_cell := Vector2i(1 << 30, 0)
 var stats := {"added": 0, "worst_add_ms": 0.0, "worst_kind": ""}
@@ -391,7 +392,13 @@ func _process(_dt: float) -> void:
 		_meshes_left = MESHES_STANDING if not gentle and _stands() else MESHES_A_FRAME
 	_meshes_left -= levels.step(self, _meshes_left)
 	casters.step(self)
+	if _far_casts != Daylight.mountains:         # with a low sun the mountains throw their shadow over the valleys
+		_far_casts = Daylight.mountains
+		for k: String in index.far.nodes:
+			_far_cast(k, index.far.nodes[k])
 	_add_ready(minf(budget_ms, ADD_BUDGET_MS) if gentle else budget_ms)
+	# one at a time while nearer things are on their way
+	FarWood.more(3 if _running == 0 else 0 if budget_ms > ADD_BUDGET_MS else 1)
 	took = [t1 - t0, t2 - t1, t3 - t2, Time.get_ticks_usec() - t3]
 
 
@@ -416,6 +423,8 @@ func _files(j: Dictionary) -> PackedStringArray:
 			return out
 		"far":
 			if FarWood.singles and j.far == "trees" and j.level == 0:       # FarWood reads them itself, the card never gets them
+				return []
+			if j.zone == "":                     # leads to finer cells only (FarView._lone)
 				return []
 			return [index.path(j.zone, "mesh/far.%s.%d.%d_%d_0.res" % [j.far, j.level, j.cell.x, j.cell.y])]
 	return []
@@ -455,6 +464,7 @@ func _exit_tree() -> void:
 	_jobs.clear()
 	_running = 0
 	levels.finish()
+	FarWood.finish()
 
 
 func _stands() -> bool:
@@ -543,10 +553,12 @@ func _add_ready(limit_ms: float) -> void:
 			if not index.far.add(j, n, loaded):
 				n.free()
 				continue
+			_far_cast(j.key, n)
 			for key: String in j.frees:
 				if loaded.has(key) and not _want_now.has(key):
 					_drop(key)
 			add_child(n)
+			FarWood.later(n)
 		else:
 			if j.kind == "terrain":
 				_terrain_level(n)
@@ -733,9 +745,12 @@ func _work(j: Dictionary) -> void:
 		"far":
 			if FarWood.singles and j.far == "trees" and j.level == 0:
 				var place := "mesh/far.%%s.0.%d_%d_0.res" % [j.cell.x, j.cell.y]
-				node = FarWood.tile(index.path(j.zone, place % "trees"), index.path(j.zone, place % "ground"))
+				node = FarWood.tile(index.path(j.zone, place % "trees"), index.path(j.zone, place % "ground"),
+						index.path(j.zone, "tiles/%d_%d_r%d.scn" % [j.cell.x, j.cell.y, TREES_R]), j.cell)
 				if node == null:
 					node = MeshInstance3D.new()      # a few bushes: nothing to draw
+			elif j.zone == "":
+				node = MeshInstance3D.new()
 			elif j.res[0]:
 				node = MeshInstance3D.new()
 				node.mesh = j.res[0]
@@ -758,6 +773,11 @@ func _work(j: Dictionary) -> void:
 	else:
 		_ready_list.append(j)
 	_lock.unlock()
+
+
+func _far_cast(key: String, n: Node3D) -> void:
+	if key.begins_with("far_ground") and n is GeometryInstance3D:
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _far_casts else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _terrain_node(d: TerrainTileData, par: Dictionary) -> Node3D:
@@ -808,6 +828,8 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	var dry := PackedFloat32Array()
 	dry.resize(32)
 	var kinds := PackedInt32Array()
+	var shade := PackedFloat32Array()
+	shade.resize(32)
 	kinds.resize(32)
 	kinds.fill(-1)
 	for i in mini(m.layers.size(), 32):
@@ -820,6 +842,7 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 		tint[i] = mat.get_shader_parameter("tint")
 		verge[i] = float(Surfaces.VERGES.get(str(m.layers[i].material), 0.0))
 		kinds[i] = Surfaces.kind_of(str(m.layers[i].material))
+		shade[i] = Surfaces.under_trees(str(m.layers[i].name))
 		dry[i] = 1.0 if str(m.layers[i].material).begins_with("ter_grass") else 0.0
 		rough[i] = mat.get_shader_parameter("roughness_k")
 		# a whole number of repeats in a tile: no seam and no global coordinate
@@ -841,7 +864,7 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	var arr := Texture2DArray.new()
 	arr.create_from_images((res[1] as TerrainLayers).images)
 	_shaders[zone] = {"albedo": arr, "layer_tint": tint,
-			"layer_repeat": rep, "layer_rough": rough, "layer_kind": kinds, "layer_verge": verge, "layer_dry": dry}
+			"layer_repeat": rep, "layer_rough": rough, "layer_kind": kinds, "layer_verge": verge, "layer_dry": dry, "layer_wood": shade}
 
 
 func _step_for(t: Vector2i) -> int:

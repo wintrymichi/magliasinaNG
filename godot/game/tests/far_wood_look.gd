@@ -44,6 +44,8 @@ func _run() -> void:
 		w.focus = cam.position
 		var t0 := Time.get_ticks_msec()
 		await w.load_now(1e9)
+		while FarWood.waiting() > 0:
+			await get_tree().process_frame
 		for i in 30:
 			await get_tree().process_frame
 		get_viewport().disable_3d = false

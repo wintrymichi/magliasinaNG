@@ -1,5 +1,5 @@
 class_name Jet
-extends Node3D
+extends Ride
 ## The fighter that the player flies: hands, views, start and landing, crash. The flying itself is JetFlight, which moves the
 ## game's one body (Car.wings); the map, the origin and the sounds of the place go on following that body.
 ##
@@ -17,9 +17,9 @@ const SAFE_S := 7.0                    ## after a crash in the air it goes on wh
 const OVER_S := 3.2                    ## the picture of the crash
 const BLOW := 3.0                      ## m/s
 const LOST_S := 8.0
+## What collides: [size, place].
+const BOXES := [[Vector3(1.5, 1.2, 12.6), Vector3(0, 1.95, -0.6)], [Vector3(9.0, 0.22, 3.0), Vector3(0, 1.9, 2.9)], [Vector3(3.0, 1.6, 1.6), Vector3(0, 3.0, 5.0)]]
 
-var game: Game
-var on := false
 var ready_to_show := false             ## its files are read
 var flight := JetFlight.new()
 var body: JetBody
@@ -49,7 +49,8 @@ var _reading := PackedStringArray()
 
 
 func _init(g: Game) -> void:
-	game = g
+	super(g)
+	spec = CarSpec.jet()
 	name = "Jet"
 
 
@@ -95,21 +96,16 @@ func fetch() -> void:
 func board() -> void:
 	if on:
 		return
-	on = true
+	super()
 	flown = false
 	_home = game._safe.duplicate()
 	if _home:
 		_home.name = Settings.last_place if Settings.last_place else "magliaso_paese"
 	over = 0.0
 	flight.assist = Driving.get_option("jet_assist") == 1
-	game.car.fly(flight, CarSpec.jet())
+	game.car.fly(flight, spec, BOXES)
 	game.world.flight = true
-	game.destruction.on = false
-	game.damage.set_mode(CarDamage.OFF)
-	game.car_sound.away = true
-	game.camera.mode = 0
 	body.visible = true
-	game.body.visible = false
 	body.set_lamps(game.night_lights.on)
 	flight.reset(0.0)
 
@@ -119,19 +115,13 @@ func leave() -> Dictionary:
 	if not on:
 		return {}
 	var stays := flown and flight.on_wheels > 0 and flight.speed < 3.0 and over <= 0.0
-	on = false
+	super()
 	over = 0.0
 	smoke = false
-	game.car.fly(null)
 	game.world.flight = false
 	game.world.above = 0.0
-	game.destruction.on = Driving.get_option("breaking") == 1
-	game.damage.set_mode(Driving.get_option("damage"))
-	game.car_sound.away = false
-	game.camera.mode = 0
 	body.visible = false
 	hud.visible = false
-	game.body.visible = true
 	_clear()
 	if stays:
 		return {}
@@ -140,6 +130,18 @@ func leave() -> Dictionary:
 
 func airborne() -> bool:
 	return on and flight.on_wheels == 0
+
+
+func home() -> Dictionary:
+	return runway()
+
+
+func may_leave() -> bool:
+	return flight.on_wheels > 0 and flight.speed < 3.0 and over <= 0.0
+
+
+func blur_box() -> Dictionary:
+	return {"car": body.global_transform * Transform3D(Basis(), Vector3(0, 2.0, 3.0)), "half": JetBody.HALF}
 
 
 func runway() -> Dictionary:
@@ -377,7 +379,7 @@ func takes(e: InputEvent) -> bool:
 			game.next_car()
 		else:
 			game.hud.message("Per cambiare mezzo, atterra e fermati, oppure usa il menu.")
-	elif not e.is_action_pressed("menu"):
+	elif not e.is_action_pressed("menu") and not e.is_action_pressed("enter"):
 		return true                         # the car's own keys do nothing here
 	else:
 		return false
