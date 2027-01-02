@@ -261,4 +261,6 @@ under CC BY must be named, which this page does (the credits page of the game sh
 Left out of the 27 recordings found (2027-01-02), because something about them was not certain: De Gemsjäger (author of the words unknown), L'uva fogarina (whose arrangement is not
 stated), Tarantella di S. Michele (composer not named), Cicerenella (licence of the guitar sounds not stated). All 27 with their files: branch `claude/radio-candidates-s6vea7`.
 
-The voices of the radio are to be recorded by the owner with ElevenLabs: only a paid plan allows commercial use.
+The voices of the radio and of the people on the street (`voices/`, 466 lines) were generated with ElevenLabs (model eleven_v4) on the owner's paid plan (Creator, January 2027),
+which allows commercial use. Texts: our own. Voices: from the ElevenLabs library or designed for the character from a description (`godot/voices/cast.json`); none copies a real person.
+The files are not in the public git; `tools/put_voices.sh <tar>` lays them in `voices/` before a build. Without them the lines are subtitles.
