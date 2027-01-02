@@ -1121,6 +1121,8 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
   place now has 0.5 m to spare, and one may get out in water up to 1.5 m.
 - First picture on the real lake (build 40): the spray came in separate puffs, because its start jumped from wave to wave with the hull's first wet place. That
   place and the amount are smoothed now. Near the boat the water was blurred: the lake's ripples are made for the shore's distance, the net has two finer ones.
+- First speed run of the boats on the real card: at "full gas" they lay on the shore (0 km/h), and "flat lake" had its waves, because the game showed them again after the
+  test hid them. A measure prints what it measured (speed, lowest speed), and a switch belongs into the thing itself (LakeWaves.off).
 - Zones in two parts (`.part1.pck`): with only one of them the middle of Lake Lugano was dry for the search of the moorings.
 
 - far_test said "1 twice" in 3 of about 14 runs. First explanation, wrong: "`load_now` can end in a picture with a cell still double by design"; waiting 120 more
