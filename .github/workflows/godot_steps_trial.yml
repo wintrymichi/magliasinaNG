@@ -63,6 +63,7 @@ jobs:
           gh release download "$FROM" -p "$N.zip" -p "${N}_part*.zip" -D w/zip
           for z in w/zip/*.zip; do unzip -q -o "$z" -d w/src; rm "$z"; done
           cd beamng/pipeline
+          [ "$STEPS" != - ] || STEPS=""          # -: the zip has every step already (trial_line.yml)
           for s in ${STEPS//,/ }; do
             MAGLIASO_ROOT="$GITHUB_WORKSPACE/w/root" MAGLIASO_LEVEL_NAME="$N" MAGLIASO_ZONE="$GITHUB_WORKSPACE/beamng/ticino/zones/ti/$N.json" \
               python -c "import importlib, sys; n = sys.argv[1]; getattr(importlib.import_module(n), n + '_step')(sys.argv[2])" "$s" "$GITHUB_WORKSPACE/w/src"
