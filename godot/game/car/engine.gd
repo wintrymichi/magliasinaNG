@@ -128,17 +128,17 @@ func update(dt: float, shaft: float, grip_ok: bool, braking := 0.0) -> void:
 	if not automatic or gear < 1:
 		return
 	var r := rpm_in(gear, shaft)
-	var red := spec.limit - 250.0
+	var red := spec.limit - spec.shift_before
 	# lazy with a light foot, up to the limiter with a heavy one
 	var foot := maxf(throttle, 0.85) if eager else throttle
-	var up := lerpf(2300.0, red, pow(foot, 1.3))
+	var up := lerpf(spec.lazy_rpm.y, red, pow(foot, 1.3))
 	if gear < spec.gears.size() and r > up and braking < 0.05 and (grip_ok or r > red) and _since > 0.45:
 		shift_to(gear + 1)
 	elif gear > 1 and not keep and not (eager and gear == 2 and shaft > 12.0) and _since > (0.45 if throttle < KICKDOWN else 0.15):
 		# after the shift down the revs must stay well below those of the next shift up
-		var most := lerpf(1650.0, spec.limit * 0.74, pow(foot, 1.3))
+		var most := lerpf(spec.lazy_rpm.x, spec.limit * 0.74, pow(foot, 1.3))
 		if braking > 0.25:
-			most = maxf(most, lerpf(2400.0, spec.limit * 0.62, braking))
+			most = maxf(most, lerpf(spec.lazy_rpm.x * 1.45, spec.limit * 0.62, braking))
 		if rpm_in(gear - 1, shaft) < most and (grip_ok or braking > 0.0):
 			var g := gear - 1
 			while g > 1 and throttle > KICKDOWN and rpm_in(g - 1, shaft) < most:
@@ -162,10 +162,10 @@ func step(dt: float, shaft: float, give: float) -> float:
 	t -= (spec.friction.x + rpm * spec.friction.y) * (1.0 - throttle * (0.0 if cut else 1.0))
 	if rpm < spec.idle:
 		# with a clutch pedal the idle control is only as strong as a real one, so the engine can be stalled
-		t += (spec.idle - rpm) * 0.9 if not own_clutch else minf((spec.idle - rpm) * 0.4, 50.0)
+		t += (spec.idle - rpm) * spec.idle_hold if not own_clutch else minf((spec.idle - rpm) * minf(spec.idle_hold, 0.4), 50.0)
 	if stalled or starting > 0.0:
 		t = 0.0
-	load = lerpf(load, clampf(t / maxf(full, 60.0), -1.0, 1.0), minf(dt * 25.0, 1.0))
+	load = lerpf(load, clampf(t / maxf(full, 20.0 if spec.kind == "bike" else 60.0), -1.0, 1.0), minf(dt * 25.0, 1.0))
 	var w := rpm * PI / 30.0
 	var out := 0.0
 	var k := ratio()
@@ -193,4 +193,4 @@ func step(dt: float, shaft: float, give: float) -> float:
 	rpm = maxf(w * 30.0 / PI, 0.0 if own_clutch or stalled else 300.0)
 	if own_clutch and k != 0.0 and rpm < spec.idle * 0.4 and not stalled and starting <= 0.0 and clutch < 0.6 and not open:
 		stalled = true
-	return out * k * 0.94
+	return out * k * spec.driveline
