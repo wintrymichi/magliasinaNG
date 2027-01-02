@@ -1617,3 +1617,6 @@ Headless with `--slow=60` and the exported order of the start: under the video t
 180 ms (`World._start_jobs`, where the first tiles of two zones are ready). The suspect is `_zone_shader`, which makes the look of
 a whole zone in one piece on the main thread; not measured line by line yet. `world.gentle` does not reach it, it only limits what is
 added. The same piece of work would also be a hitch when driving into a new zone. Next step: time its parts, then spread them.
+- michi found the shade too light (2.1.2027, build 45). Measured on the card in five places with a dial between today's values and those of f5792a2f: seven tenths of the way it is (FILL 0.33,
+  share 0.72, sky light by day 0.725, AgX contrast 1.25 with a low sun). Lawn in the shade at 8:39 in Bioggio 44 54 22 to 32 42 16 (target 28 36 14 to 34 40 16), road in the shade at the
+  Pensilina 49 57 67 to 39 48 60. All the way would be 34 44 57 there. Sunlit roads (102 to 127, target 75 to 95) hardly move with it: that is the asphalt, not the shade.
