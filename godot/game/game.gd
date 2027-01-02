@@ -12,6 +12,7 @@ var camera := ChaseCamera.new()
 var daylight := Daylight.new()
 var night_lights := NightLights.new()
 var _stick_out := false            # the stick of the high beam is pushed
+var _held := -1.0                  # s since the gamepad's Y went down, -1: it is up
 var _lamp := OmniLight3D.new()       # lights the car at night while it is being chosen in the menu
 var solids: NearSolids
 var destruction: Destruction
@@ -427,6 +428,7 @@ func _remember(dt: float) -> void:
 
 
 func _process(dt: float) -> void:
+	_hold_y(dt)
 	# drawn between the last two physics steps, so any frame rate looks smooth
 	var t := _before.interpolate_with(_now, Engine.get_physics_interpolation_fraction())
 	if ride:
@@ -464,7 +466,7 @@ func _process(dt: float) -> void:
 	hud.high_beam = night_lights.on and night_lights.high
 	hud.update(car, world)
 	Sound.hush(_moving or menu.visible)
-	Radio.run(not quiet and (get_tree().current_scene == self or option("radio") == "1"))
+	Radio.run(not quiet and not (ride and ride.spec.kind == "foot") and (get_tree().current_scene == self or option("radio") == "1"))
 	Sound.place(1.0 if camera.mode == 2 else 0.0, world_sound.update(camera.global_position, car.linear_velocity.length(), dt), dt)
 	if trial.holds():
 		# at the lights and after the finish; the foot leaves the brake before the gearbox takes it for reverse
@@ -489,7 +491,13 @@ func _process(dt: float) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if menu.visible or _moving or ride and ride.takes(e) or not ride and _gears(e):
+	if menu.visible or _moving:
+		_held = -1.0
+		return
+	if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_Y and not e.has_meta("short"):
+		_on_y(e)
+		return
+	if ride and ride.takes(e) or not ride and _gears(e):
 		return
 	if e.is_action_pressed("menu"):
 		menu.open()
@@ -525,6 +533,37 @@ func _unhandled_input(e: InputEvent) -> void:
 		Radio.turn()
 	elif e.is_action_pressed("radio_next"):
 		Radio.next_song()
+
+
+const HOLD_S := 0.4
+
+
+## The gamepad's Y: held it is "get out / in", a short press is what the button has in the list of keys (the view). On foot beside a vehicle a short
+## press gets in too.
+func _on_y(e: InputEventJoypadButton) -> void:
+	if e.pressed:
+		_held = 0.0
+		return
+	var short := _held >= 0.0
+	_held = -1.0
+	if not short:
+		return
+	if ride and ride.spec.kind == "foot" and nearest_to_enter():
+		enter()
+		return
+	var tap: InputEventJoypadButton = e.duplicate()
+	tap.pressed = true
+	tap.set_meta("short", true)
+	_unhandled_input(tap)
+
+
+func _hold_y(dt: float) -> void:
+	if _held < 0.0:
+		return
+	_held += dt
+	if _held > HOLD_S:
+		_held = -1.0
+		enter()
 
 
 ## The switch of the high beam. A stick counts once each time it is pushed well out, and the pedals of a steering wheel do not count.
@@ -699,6 +738,7 @@ func step_out() -> bool:
 		return false
 	var left := Parked.new(car.spec, _coat, car.boxes(), _standing())
 	left.transform = car.global_transform
+	left.player = car.get_rid()
 	add_child(left)
 	_forget_parked()
 	var out := Transform3D(Basis(Vector3.UP, car.global_rotation.y), left.door())
