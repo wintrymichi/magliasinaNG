@@ -418,10 +418,14 @@ def roof(parts):
         c.slab("accent2", (s * .503, y, z + .030), (.006, .041, .031), .004, None, S, 1)
 
 
+def door_x(z, y):
+    """How far out the door's sheet lies."""
+    return .670 + .032 * (z + .62) / 1.18 + .025 * (y - .47) / .6 + .010 * (1 - ((z + .03) / .6) ** 2)
+
+
 def sides(parts):
     D, W, M = parts["door_fr"], parts["wing_fr"], parts["mirror_r"]
-    out = .030
-    X = lambda z, y: out + .640 + .032 * (z + .62) / 1.18 + .025 * (y - .47) / .6 + .010 * (1 - ((z + .03) / .6) ** 2)
+    X = door_x
     f = lambda P: (P[:, 0] - X(P[:, 2], P[:, 1]))
     line = poly([(-.605, .485), (.520, .485), (.535, 1.045), (.330, 1.035), (.100, .935), (-.300, .935), (-.575, 1.045)], .035)
     sheet(D, "paint", f, (.58, .44, -.66), (.78, 1.09, .58), lambda P: line(P[:, 2], P[:, 1]), h=.02)
@@ -563,7 +567,7 @@ def cabin(parts):
         h = c.box(P, (gx, gy + .005, gz - .03), (.165, .068, .085), .04)
         s = smin(s, h, .03)
         return smax(s, -c.box(P, (gx, gy, gz + .050), (.140, .052, .052), .03), .008)
-    c.solid("dash", dash, (-.68, .86, -1.00), (.68, 1.18, -.36), .0165, m, turn=12)
+    c.solid("dash", dash, (-.68, .86, -1.00), (.68, 1.18, -.36), .0165, m, turn=6, longest=.10)
     for x, n in ((-.068, -.55), (.068, -.8)):
         kit.gauge(m, (gx + x, gy, gz), .050, -14, needle=n)
     kit.gauge(m, (gx, gy + .020, gz - .002), .022, -14, 5, .1)
@@ -659,6 +663,7 @@ def mirrored(m):
         zc = (P[:, 2].min() + P[:, 2].max()) / 2
         Q = P * (-1, 1, 1)
         Q[:, 2] = 2 * zc - Q[:, 2]
+        Q[:, 0] = -door_x(Q[:, 2], Q[:, 1]) - .0045          # only the doors have letters
         n = N * (-1, 1, 1)
         left.add(mat, Q, n, c.orient(Q, n, T))
     return left

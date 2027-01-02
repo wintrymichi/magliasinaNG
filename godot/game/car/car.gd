@@ -191,6 +191,7 @@ func _tune() -> void:
 		w.bump = s.bump[a]
 		w.rebound = s.rebound[a]
 		w.grip = grip.x if i < 2 else grip.y
+		w.loose = s.loose
 		_shaft_give += w.share * w.share / w.inertia
 
 

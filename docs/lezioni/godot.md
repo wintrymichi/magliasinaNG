@@ -199,6 +199,18 @@
 - drive_test's driver follows the asphalt blindly: after any change of the car it may hit a wall that it missed before (Magliaso,
   29 s). It now prints what it hits; look there before blaming the physics.
 
+### The off-road buggy (2.1.2027)
+
+- `carlib.to_object(at=...)` subtracts `at` from the points: parts drawn in their own axes (the links) must go in with `at` zero and get their
+  place afterwards. The dampers first hung in the air beside the car.
+- A cross tube of the frame came through the bonnet as two dark wedges that looked like wrong normals: look for what lies under a surface first.
+- Letters of the left side are not a mirror image; turned round on a sheet that is not flat, they must be laid on it anew, or half of them sink into it.
+- `Garage` names the whole game and so needs the autoloads: a `--script` test loads `garage/<id>.gd` itself. `tests/car_look.gd` was a `--script` too and
+  drew every car without wheels since the body has a mirror; it is a scene now.
+- Long soft springs: the wheel rests 18 cm above its lowest point and 26 cm under its highest. With 0.86 of the grip and the centre of mass at 0.70 m the
+  car slides before it tips over (half the track over the height: 1.3 g, the tyres give 0.94 g).
+- `Tyre.loose` counts on ground whose curve needs much slip (third number of `GROUND` over 1.4), so a new loose ground needs no other list.
+
 ## Sky, light and water (godot/game/world/daylight.gd, graphics.gd, night_lights.gd, shaders/sky, water)
 
 - A sky shader that uses `TIME` or `POSITION`, or a sky material whose parameter changes, makes the engine draw the

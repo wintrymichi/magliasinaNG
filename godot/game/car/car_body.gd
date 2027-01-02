@@ -17,6 +17,7 @@ const TAIL := 0.30                      ## and of the rear ones, the brakes let 
 var wheels: Array[Node3D] = []          ## front left, front right, rear left, rear right: steer (this) > spin (child 0)
 var brake_lights: StandardMaterial3D
 var model: Node3D                       ## the parts, by name
+var links: CarLinks                     ## arms and dampers that move with the wheels, null if the model has none
 var file := ""
 var dials := []                         ## of the model that is shown, [] if it has none that move
 var _eyes := []
@@ -123,6 +124,12 @@ func _build(f: String, s: CarSpec) -> void:
 			var was := mi.mesh.surface_get_material(i)
 			mi.set_surface_override_material(i, _mats.get(was.resource_name if was else "", _mats.black))
 		mi.lod_bias = LOD_BIAS
+	if links:
+		remove_child(links)
+		links.queue_free()
+	links = CarLinks.of(model, s.radius)
+	if links:
+		add_child(links)
 	add_child(model)
 	CarMirror.dress.call_deferred(self)
 	_steering = model.get_node_or_null("steering_wheel")
@@ -140,6 +147,7 @@ func _build(f: String, s: CarSpec) -> void:
 	var caliper: MeshInstance3D = model.get_node("caliper")
 	for i in 4:
 		var steer := wheels[i]
+		steer.position = Vector3(s.track / 2 * (-1 if i % 2 == 0 else 1), s.radius, s.wheelbase / 2 * (-1 if i < 2 else 1))
 		var spin := steer.get_child(0)
 		for old in spin.get_children() + steer.get_children().slice(1):
 			old.get_parent().remove_child(old)
@@ -154,6 +162,8 @@ func _build(f: String, s: CarSpec) -> void:
 	for n: Node in [wheel, caliper]:
 		model.remove_child(n)
 		n.free()
+	if links:
+		links.pose(wheels)
 
 
 ## Places of the two inner cameras: bonnet, driver.
@@ -188,6 +198,8 @@ func pose(car: Car) -> void:
 		wheels[i].position = Vector3(w.hub.x, w.hub.y - w.length, w.hub.z)
 		wheels[i].rotation.y = -w.steer
 		wheels[i].get_child(0).rotation.x = -w.angle
+	if links:
+		links.pose(wheels)
 	if _steering:
 		_steering.basis = _steering_rest * Basis(Vector3.BACK, -(car.wheels[0].steer + car.wheels[1].steer) * 0.5 * WHEEL_TURNS)
 	var dt := get_process_delta_time()

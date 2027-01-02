@@ -81,7 +81,7 @@ player's PC).
 | `bin/engine_sim.*` | The engine's sound, simulated while you drive: GDExtension made from `godot/engine_sim` (firing-order, MIT). The `.dll` must lie beside the exe; the Windows export puts it there |
 | `audio/CREDITS.md`, `audio/source/` | Authors and licences; `fetch.py` downloads the recordings on GitHub (`godot_sounds.yml`) into the draft release `godot-recordings` |
 | `tools/pack_textures.gd` | The textures all zones share, in packs of their own (`build_pack.gd --textures-apart`) |
-| `car/models/`, `car/car_materials.gd` | The cars' models, made by the scripts in `godot/cars` (ours, no brand, no foreign textures): never edit them by hand. Part names are those of the damage; every material name is a row of the table in `car_materials.gd`. The normal maps hold what the triangles leave out of the true surface, so keep their scale. `tests/car_look.gd` and `tests/car_place.tscn` take pictures |
+| `car/models/`, `car/car_materials.gd` | The cars' models, made by the scripts in `godot/cars` (ours, no brand, no foreign textures): never edit them by hand. Part names are those of the damage; every material name is a row of the table in `car_materials.gd`. The normal maps hold what the triangles leave out of the true surface, so keep their scale. `tests/car_look.tscn`, `tests/car_place.tscn` and `tests/offroad_look.tscn` take pictures |
 | `car/car_damage.gd`, `car/car_cage.gd`, `shaders/car_bent*` | Damage: a cage of 9 x 6 x 17 points round the car takes the blows and bends every mesh in the vertex shader; parts with known names (`bonnet`, `door_fl`, `headlight_l`...: `PARTS`, `LAMPS`, `PANES`) get loose, fall off or break; steering, tyres and engine suffer. `Car.struck` tells what was hit, `Car.give_back()` is for things that break. A reset repairs all |
 | `car/driving.gd` | The player's choices for gearbox, clutch, each aid and the drift mode (autoload `Driving`, saved in `user://driving.cfg`). `Driving.apply(car)` puts them on a car |
 | `ui/game_menu.gd` | The menu, at the start and in a pause; mouse, keyboard and gamepad. Its pages are made from the autoloads: `Controls.ACTIONS`, `Settings.OPTIONS`, and `Sound.VOLUMES`, `Graphics.OPTIONS` and `Driving.OPTIONS` (gearbox and assists; a 4th entry of a row is its explanation) when there |
@@ -108,7 +108,7 @@ New vehicles (cars, boats, motorbikes, on foot) and getting in and out: [garage/
 ## Tests
 
 ```
-godot --headless --fixed-fps 120 --path godot/game --script res://tests/flat_test.gd -- --car=0      # a car (0, 1, 2) on a plane
+godot --headless --fixed-fps 120 --path godot/game --script res://tests/flat_test.gd -- --car=0      # a car (0, 1, 2, or a file of garage/: fuoristrada) on a plane
 godot --headless --fixed-fps 120 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno   # the fighter (needs ti_0_0); --only=start, turn, crash, land, car
 godot --headless --max-fps 100 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno --only=fast   # does the map keep up at 900 km/h
 godot --headless --fixed-fps 120 --path godot/game res://tests/garage_test.tscn -- --packages=<f> --spawn=agno --traffic=1   # every vehicle fits its sizes; getting out, in, from one into another

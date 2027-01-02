@@ -1,12 +1,16 @@
 extends SceneTree
 ## Measures the car on a flat asphalt plane, without a map: rest, 0-100, braking, grip in a bend, a slope, a slide,
 ## gravel, a hit.
-##   godot --headless --fixed-fps 120 --path godot/game --script res://tests/flat_test.gd -- [--car=0]
+##   godot --headless --fixed-fps 120 --path godot/game --script res://tests/flat_test.gd -- [--car=0|1|2|fuoristrada]
 
 var car: Car
 var fails := 0
 var which := 0
+var want_2 := []
+var file := "0"
 var ground := "ASPHALT"
+## Cars of the garage, by file (--car=fuoristrada): what WANT and WANT_2 have for the first three, and the most roll.
+const MORE := {"fuoristrada": [[4.3, 7.0, 36.0, 50.0, 165.0, 205.0, 6.8, 9.5], [3, 5, 1.5, 6.5, 4.5, 9.5], 9.0]}
 ## The gear at 80 km/h, 80-120 km/h (s) and the braking on gravel: least and most.
 const WANT_2 := [[4, 6, 2.0, 7.0, 4.0, 7.5], [3, 6, 0.9, 3.0, 4.0, 8.2], [4, 6, 2.0, 7.0, 4.0, 7.5]]
 ## By car: 0-100 km/h, 100-0 km/h, top speed, sideways grip: least and most.
@@ -44,18 +48,26 @@ func _new_car() -> void:
 		car.free()
 	car = Car.new()
 	car.ground_of = func(_b: Object, _p: Vector3) -> String: return ground
-	car.spec = CarSpec.all()[which]
+	car.spec = _spec()
 	root.add_child(car)
 	car.place(Vector3(0, 0.1, 0), 0.0)
 	await _steps(240)
 
 
+## Not through Garage: it knows the whole game, and that needs the autoloads, which a --script test has not.
+func _spec() -> CarSpec:
+	return CarSpec.all()[which] if which < 3 else load("res://garage/%s.gd" % file).spec()
+
+
 func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--car="):
-			which = int(a.get_slice("=", 1))
-	var want: Array = WANT[which]
-	print("== ", CarSpec.all()[which].name)
+			file = a.get_slice("=", 1)
+			which = int(file) if file.is_valid_int() else 3
+	var more: Array = MORE.get(file, [])
+	var want: Array = more[0] if more else WANT[which]
+	want_2 = more[1] if more else WANT_2[which]
+	print("== ", _spec().name)
 	_ground(0.0)
 	await _new_car()
 	_check("height at rest (m)", car.position.y, -0.04, 0.04)
@@ -101,7 +113,7 @@ func _run() -> void:
 			most = maxf(most, absf(car.speed * car.angular_velocity.y))
 			roll = maxf(roll, absf(rad_to_deg(car.rotation.z)))
 	_check("sideways grip (m/s2)", most, want[6], want[7])
-	_check("roll in the bend (deg)", roll, 1.0, 6.0)
+	_check("roll in the bend (deg)", roll, 1.0, more[2] if more else 6.0)
 	_check("wheels on the ground", car.wheels.filter(func(w: Tyre) -> bool: return w.contact).size(), 3, 4)
 
 	await _new_car()
@@ -199,13 +211,13 @@ func _kickdown() -> void:
 	for i in 120 * 24:
 		car.gas = clampf((80 / 3.6 - car.speed) * 0.4, 0.0, 0.5)
 		await physics_frame
-	_check("gear at a steady 80 km/h", car.engine.gear, WANT_2[which][0], WANT_2[which][1])
+	_check("gear at a steady 80 km/h", car.engine.gear, want_2[0], want_2[1])
 	car.gas = 1.0
 	var t := 0
 	while car.speed < 120 / 3.6 and t < 2400:
 		await physics_frame
 		t += 1
-	_check("80-120 km/h with the gas down (s)", t / 120.0, WANT_2[which][2], WANT_2[which][3])
+	_check("80-120 km/h with the gas down (s)", t / 120.0, want_2[2], want_2[3])
 
 
 func _gravel() -> void:
@@ -224,7 +236,7 @@ func _gravel() -> void:
 	var v0 := car.speed
 	while car.speed > 0.3:
 		await physics_frame
-	_check("braking on gravel (m/s2)", v0 * v0 / 2.0 / car.position.distance_to(at), WANT_2[which][4], WANT_2[which][5])
+	_check("braking on gravel (m/s2)", v0 * v0 / 2.0 / car.position.distance_to(at), want_2[4], want_2[5])
 	ground = "ASPHALT"
 
 
