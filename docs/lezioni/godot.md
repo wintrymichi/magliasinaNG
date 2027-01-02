@@ -1107,6 +1107,11 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - `MeshFile.raw` leaves the key `aabb` out. A mesh built from changed arrays needs its box computed from the points, otherwise the tile is never drawn, without a message.
 - Single trees over pale speckles high up: beyond the real terrain (3.8 km) the far ground kept its meadow and rock colours under the wood. FarWood.ground_mesh darkens its points where the wood's surface stands over them; meadows have no such surface and stay as they are.
 - A switch that is read while the world's index is built (`FarWood.singles`) cannot be turned at run time to measure its cost: tiles without files were asked for, and the long frames of that run were the errors'. Measure it with the option at the start.
+- Build 42 had blue-green trees beside the road to Pura: the cold tint made for the slope of Melide (blue x 3.7) held for a wood's trees at every distance, and only Melide had been looked at
+  from the PC and the cloud. `tree_tint` now has a tint of its own near by and goes over to the far one from 120 to 480 m. After each change of it look at a road in a wood too (Terrani: tile 18,12).
+- The same slope is darker on the card than in the cloud (28 40 30 against 46 58 45 of 255): the cloud pictures have no indirect light. Compare numbers only with pictures of the same kind.
+- A mountain in the air west of Pura: the far ground ends at the map's border, which has a bay (cells x < -4, y < 6), and behind it stood the cut side of the land beyond. Not a fault of
+  loading. `world/far_border.res` (tools/build_far_border.gd) goes on from the edge's heights and sinks into the plain within 6 km: one mesh, one draw, 58,000 triangles.
 - The painted shadows of the far woods cost more than their triangles say: 0.9 ms of the card with all of them, in a closed wood nobody sees them beyond 2 km. Trees outside the woods keep theirs to 3.3 km.
 - `alpha_to_coverage` with ALPHA_ANTIALIASING_EDGE on the far woods' trees cost 0.6 of their 2.0 ms in flight (they are drawn a second time), and pictures and a gliding camera show no difference. On the nearer flat trees (tree_far) the ridge against the sky gets jagged without it: it stays there.
 

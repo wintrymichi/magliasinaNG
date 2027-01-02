@@ -77,6 +77,7 @@ const SHIFT_US := 1000
 var _shifting := []                     # nodes that still need the distances of another choice of detail
 var _shift_round := 0                   # 1: getting those of both choices, 2: losing the old ones, 0: done
 var _far_materials := {}                # kind -> material
+var _border := MeshInstance3D.new()     # the land beyond the map's edge (tools/build_far_border.gd)
 var trees: TreeField
 var grass: GrassField
 var levels := Levels.new()
@@ -131,6 +132,12 @@ func _ready() -> void:
 	_far_materials.trees.set_shader_parameter("crowns", load("res://trees/textures/far_wood.webp"))
 	_far_materials.trees.set_shader_parameter("wood", true)
 	RenderingServer.global_shader_parameter_set("view_m", 384.0 * terrain_radius)
+	_border.mesh = preload("res://world/far_border.res")
+	_border.material_override = _far_materials.ground
+	_border.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_border.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	_border.visible = false
+	add_child(_border)
 	WorldOrigin.shifted.connect(_on_shifted)
 
 
@@ -422,6 +429,8 @@ func _keep(j: Dictionary) -> bool:
 func _process(_dt: float) -> void:
 	if index.zones.is_empty():
 		return
+	_border.visible = index.zones.has("far")
+	_border.position = WorldOrigin.to_scene(Vector2i.ZERO)      # a jump sets the origin without a word
 	_shift(SHIFT_US)
 	if focus.distance_squared_to(_last_focus) > (64.0 * 64.0 if flight and above > LOW_M else 16.0 * 16.0) or _cell_at(focus) != _last_cell or aim.is_finite() and _cell_at(aim) != _last_aim:
 		_last_focus = focus

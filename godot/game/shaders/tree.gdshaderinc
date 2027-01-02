@@ -42,10 +42,12 @@ const float TREE_FULL = 21.0;
 const float FADE_FROM = 112.0;
 const float FADE_TO = 140.0;
 // the woods from afar, after the owner's picture of Melide: the tint of cold and warm trees, of dark and light ones, top and foot of a crown
-const vec3 WOOD_COLD = vec3(0.66, 0.84, 3.7);
-const vec3 WOOD_WARM = vec3(0.92, 0.94, 2.9);
-const float WOOD_DARK = 0.19;
-const float WOOD_LIGHT = 0.60;
+const vec3 WOOD_COLD = vec3(0.78, 0.84, 3.5);
+const vec3 WOOD_WARM = vec3(1.06, 0.94, 2.75);
+const float WOOD_DARK = 0.35;
+const float WOOD_LIGHT = 1.10;
+const float WOOD_FROM = 120.0;       // m: here the colour of the woods from afar begins
+const float WOOD_TO = 480.0;
 const float WOOD_TOP = 1.12;
 const float WOOD_FOOT = 0.16;
 const float WOOD_SMALLER = 0.94;
@@ -106,7 +108,11 @@ vec3 wood_round(float s, vec2 uv, float away, vec3 n) {
 vec3 tree_tint(float s, float away) {
 	if (s >= 2.0) {
 		float d = fract(s * 7.13), e = fract(s * 31.7);
-		return mix(WOOD_DARK, WOOD_LIGHT, d * d * 0.5 + d * 0.5) * mix(1.5, 1.0, smoothstep(60.0, 500.0, away)) * (s >= 4.0 ? 0.85 : 1.0) * mix(WOOD_COLD, WOOD_WARM, e);
+		float light = d * d * 0.5 + d * 0.5;
+		// beside the road they are trees like others: with the colour of the woods from afar they were blue-green there
+		vec3 near = mix(0.40, 1.02, light) * mix(vec3(0.90, 0.95, 1.10), vec3(1.12, 0.97, 0.90), e);
+		vec3 afar = mix(WOOD_DARK, WOOD_LIGHT, light) * mix(WOOD_COLD, WOOD_WARM, e);
+		return mix(near, afar, smoothstep(WOOD_FROM, WOOD_TO, away)) * (s >= 4.0 ? 0.85 : 1.0);
 	}
 	float a = fract(s * 7.13), b = fract(s * 31.7);
 	// from afar a garden's tree beside dark woods was a lime dot
