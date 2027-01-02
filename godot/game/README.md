@@ -70,6 +70,9 @@ player's PC).
 | `shaders/fog_banks.gdshader` | Banks of volumetric fog near the ground (option `mist`, with the engine's own fog, set by `daylight.gd`) |
 | `shaders/water.gdshader` | Lakes and rivers: depth, mirror, waves |
 | `car/` | Ray suspension with six rays a wheel, brush tyres with a relaxation length, small bumps by ground type, engine with turbo lag, clutch, gearbox, stability control, gamepad vibration (`rumble.gd`), and `car_body.gd`, which shows the model. The numbers of the three cars are in `car_spec.gd` |
+| `people/person.gd`, `shaders/person.gdshader`, `people/models/` | One figure: walk, run, gestures, face and the wind in its clothes, all worked out, no recorded movement. The models come from [`../people`](../people/README.md) |
+| `people/people.gd`, `people/said.gd`, `people/lines.json` | The people on the street: where they stand and walk, what they do when the player honks, comes too close, stops or walks up, their talk and its subtitles. The lines are written in `../people/script.py`; recordings `<id>.mp3` go into the folder `voci`. Menu row "Gente per strada" (`Driving`, `people`); `--people=0`: nobody |
+| `garage/foot.gd` | The player on foot: walks, runs, jumps, climbs steps up to 0.36 m; its own camera with three views |
 | `world/casters.gd` | Which things throw a shadow: nothing that lies on the ground, small things only near the car. `--casters=all`: everything, as before |
 | `world/near_solids.gd` | Collision of trees, lamps, rails and rocks round the car; bins, chairs and the like can be thrown about |
 | `world/destruction.gd`, `breaking.gd`, `rails.gd`, `rubble.gd`, `mesh_cut.gd`, `mesh_file.gd` | What the car breaks, all at run time, nothing in the zone packs. Every step looks a little ahead and breaks a thing before the physics touches it, if the car's energy is enough; what that takes is taken from the car (`Destruction.strike`). Houses: a hole cut into meshes and collision, a room behind it. Trees and poles: `breaking.gd`. Guard rails: a beam that bends, holds and parts (`rails.gd`; layer `Car.RAILS`). At most 110 loose pieces move. Damage is kept for the drive, also when a tile is let go. Signal `broke(what, at, lost)`; switch: "Distruzione" in the driving options |
@@ -116,6 +119,8 @@ godot --headless --fixed-fps 120 --path godot/game --script res://tests/flat_tes
 godot --headless --fixed-fps 120 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno   # the fighter (needs ti_0_0); --only=start, turn, crash, land, car
 godot --headless --max-fps 100 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno --only=fast   # does the map keep up at 900 km/h
 godot --headless --fixed-fps 120 --path godot/game res://tests/garage_test.tscn -- --packages=<f> --spawn=agno --traffic=1   # every vehicle fits its sizes; getting out, in, from one into another
+godot --headless --fixed-fps 60 --path godot/game res://tests/people_test.tscn -- --packages=<f> --spawn=magliaso_paese --people=1   # the people: appear, walk, horn, dodge, hit, talk; the player on foot: step, jump
+godot --path godot/game res://tests/people_look.tscn -- --packages=<f> --spawn=magliaso_paese --people=1 --out=<folder>               # pictures of them (a graphics card; without one some minutes each)
 xvfb-run godot --fixed-fps 30 --path godot/game res://tests/jet_look.tscn -- --packages=<f> --spawn=agno --list="runway;air,350,140"   # pictures of it
 godot --headless --fixed-fps 120 --path godot/game --script res://tests/drift_test.gd -- --part=gears  # gearbox, clutch, aids; --part=drift: the drift mode
 xvfb-run godot --fixed-fps 60 --path godot/game res://tests/driving_test.tscn -- --packages=<f>          # the keys of all that in the game
