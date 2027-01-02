@@ -33,6 +33,8 @@ func _run() -> void:
 	g.light_field.steps_a_frame = 0       # without a graphics card each step takes long
 	await g.ready_to_drive
 	RenderingServer.render_loop_enabled = false      # nothing is drawn while things only load or need time
+	g.daylight.env.background_mode = Environment.BG_COLOR
+	get_viewport().disable_3d = true          # a jump that is drawn here waits for the software renderer and never ends
 	if Game.option("place") != "":
 		# tile x, tile y, x, y, z, yaw in degrees: the car stands there, and cam= counts from that tile
 		var at := Game.option("place").split_floats(",")

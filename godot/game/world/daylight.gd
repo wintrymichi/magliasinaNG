@@ -5,7 +5,7 @@ extends Node3D
 signal lamps_changed(on: bool)           ## street lamps and headlights
 
 const COVERAGE := [0.0, 0.33, 0.56, 0.86]                 ## of the sky, by Graphics' weather
-const ICE := [0.25, 0.40, 0.45, 0.0]                       ## clouds of ice high above the others, by the same
+const ICE := [0.25, 0.14, 0.30, 0.0]                       ## clouds of ice high above the others, by the same
 const HOURS := [7.45, 8.65, 13.4, 17.2, 19.0, 19.95, 23.5]   ## by Graphics' time, summer time
 const SPEEDS := [0.0, 12.0, 60.0]
 const LAT := 46.0
@@ -18,7 +18,7 @@ const EYE_CLOSED := 0.8
 const FILL := 0.16                       ## of the sun's light on level ground that lit things give back to the shadows
 const NIGHT_LIFT := Vector3(0.050, 0.046, 0.050)      ## what the towns' sky gives the dark beyond the lamps: shapes, no more
 const DUSK_LIFT := 3.6                    ## how much light the shade gets with a low sun and in the blue hour
-const DAY_EXPOSURE := 0.95               ## asphalt of 0.12 in the sun is a middle grey, 130 to 145 of 255
+const DAY_EXPOSURE := 0.83               ## asphalt of 0.12 in the sun is a middle grey, 130 to 145 of 255
 const TAA := 6                            ## the first of Graphics' edge smoothings that works over time
 const WIND := Vector2(6.5, 2.5)
 
