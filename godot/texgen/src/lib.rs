@@ -3,6 +3,7 @@
 pub mod field;
 pub mod noise;
 pub mod surfaces;
+pub mod walls;
 
 use field::Field;
 use surfaces::Kind;
@@ -49,6 +50,25 @@ pub fn layer(k: &Kind, n: usize) -> Picture {
     Picture { w: n, h: n, rgba }
 }
 
+/// A layer of a wall: R, G the normal, B the tone (0.5 changes nothing, the hollows in it), A the stone's number, 0 in a joint.
+pub fn wall(k: &walls::Kind, n: usize) -> Picture {
+    let px = walls::SIZE_M / n as f32;
+    let s = (k.draw)(n, k.variant);
+    let (sx, sy) = s.height.slope(px);
+    let hollow = s.height.hollows((n as i64 / 170).max(1), k.deep);
+    let shade = centred(&s.shade.zip(&hollow, |t, d| 0.5 * (1.0 + t) * (0.30 + 0.70 * d)));
+    let mut rgba = vec![0; n * n * 4];
+    for i in 0..n * n {
+        let (x, y) = (-sx.v[i], sy.v[i]);
+        let l = (x * x + y * y + 1.0).sqrt();
+        rgba[i * 4] = byte(0.5 + 0.5 * x / l);
+        rgba[i * 4 + 1] = byte(0.5 + 0.5 * y / l);
+        rgba[i * 4 + 2] = byte(0.5 + shade.v[i]);
+        rgba[i * 4 + 3] = byte(s.stone.v[i]);
+    }
+    Picture { w: n, h: n, rgba }
+}
+
 pub fn weather(n: usize) -> Picture {
     let f = surfaces::weather(n);
     let f = [centred(&f[0]).map(|x| x + 0.5), f[1].clone(), centred(&f[2]).map(|x| x + 0.5), f[3].clone()];
@@ -63,14 +83,20 @@ pub fn stack(p: &[Picture]) -> Picture {
 
 /// A layer as it looks in low sun from the upper left, in the colour given (sRGB 0..1), for the eye only.
 pub fn lit(p: &Picture, colour: [f32; 3]) -> Picture {
+    lit_by(p, |c| (colour, c[3]))
+}
+
+/// `look`: the colour of a pixel and its shade byte
+pub fn lit_by(p: &Picture, look: impl Fn(&[u8]) -> ([f32; 3], u8)) -> Picture {
     let sun = [-0.55f32, 0.55, 0.63];
     let mut rgba = vec![255; p.rgba.len()];
     for (o, c) in rgba.chunks_mut(4).zip(p.rgba.chunks(4)) {
         let (x, y) = (c[0] as f32 / 127.5 - 1.0, c[1] as f32 / 127.5 - 1.0);
         let z = (1.0 - x * x - y * y).max(0.0).sqrt();
+        let (colour, shade) = look(c);
         let l = 0.30 + 1.10 * (x * sun[0] + y * sun[1] + z * sun[2]).max(0.0);
         for k in 0..3 {
-            o[k] = byte((colour[k].powf(2.2) * l * 2.0 * c[3] as f32 / 255.0).max(0.0).powf(1.0 / 2.2));
+            o[k] = byte((colour[k].powf(2.2) * l * 2.0 * shade as f32 / 255.0).max(0.0).powf(1.0 / 2.2));
         }
     }
     Picture { w: p.w, h: p.h, rgba }
