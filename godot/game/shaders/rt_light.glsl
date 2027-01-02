@@ -3,7 +3,8 @@
 // The light that is thrown about, by rays (world/ray_light.gd), step 1: from every pixel (or every second one) a path into the map. What it meets is lit by the sun, a
 // lamp and the sky; with `bounces` > 1 it goes on from there. The sun on the pixel itself stays the engine's work.
 #include "rt_trace.glslinc"
-#include "rt_frame.glslinc"                // frame 2, see rt_light_mix.glsl
+// frame 2: the import does not see that an included file has changed, this number has to
+#include "rt_frame.glslinc"
 
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 0, binding = 0, rgba16f) uniform writeonly image2D result;            // light, metres to what was met first

@@ -5,6 +5,11 @@ extends Node
 
 
 func _ready() -> void:
+	for f in ResourceLoader.list_directory("res://shaders"):
+		if f.get_extension() == "glsl":
+			var file := load("res://shaders/" + f) as RDShaderFile
+			if file.base_error != "" or file.get_version_list().is_empty() or file.get_spirv().compile_error_compute != "":
+				print("rays: NOT COMPILED %s: %s" % [f, file.base_error])
 	var rd := RenderingServer.get_rendering_device()
 	var b := RayBuilder.new(rd, 200000, 4096)
 	seed(5)

@@ -1422,7 +1422,8 @@ Menu row `rays` (off at first): `world/ray_tracing.gd` says what is near, `ray_b
 - In the cloud the shader warm-up takes 6 GB of memory, and the picture with rays was killed for it: `--warm=0` compiles without drawing (tests only). A look at Lugano there:
   `--textures=0 --warm=0 --loaders=4`, a folder with the one zone, no `far.pck`.
 - The import of a `.glsl` does not see that a file it includes has changed: after a new field in `rt_frame.glslinc` three of four steps read the old layout and the light
-  was silently missing. Change the number behind the `#include` in every file that includes it.
+  was silently missing. Change the number in the comment before the `#include` in every file that includes it (a comment behind it on the same line breaks the
+  include). `tests/rays_test.tscn` asks every file whether it compiled: the import says nothing.
 - `debug=rt` in a list of look.tscn stays on: write `debug=0` in the next item.
 
 ## Build 40 was 5 to 8 % slower than 39 everywhere, with 1 GB more on the card (2027-01-02)
