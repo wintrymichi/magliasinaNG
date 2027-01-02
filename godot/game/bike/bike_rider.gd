@@ -74,9 +74,12 @@ func pose(m: BikeMover, body: BikeBody, dt: float) -> void:
 	var s := m.spec
 	var up := absf(m.tilt) * clampf(absf(m.rider.z) / 0.15, 0.0, 1.0)          # off the seat
 	_down = move_toward(_down, m.feet, dt * 4.0)
-	var hips := s.seat + Vector3(m.rider.x * 0.85, 0.095 + 0.10 * up, 0) + Vector3(0, m.rider.y * 0.25, m.rider.z * 1.0)
+	var low := smoothstep(0.45, 0.70, s.back)       # bars down at the fork: the arms leave less room to the back, the back lies lower
+	var behind := maxf(m.rider.z, 0.0) * lerpf(1.0, 0.30, low) + minf(m.rider.z, 0.0) * lerpf(1.0, 0.7, low)
+	var hips := s.seat + Vector3(m.rider.x * 0.85, 0.095 + 0.10 * up * (1.0 - 0.6 * low), 0) + Vector3(0, m.rider.y * 0.25, behind)
+	hips.z += 0.07 * low * m.tuck
 	hips.x -= 0.03 * _down
-	var bow := s.back + 0.55 * m.tuck * (0.95 - s.back) + 0.30 * clampf(-m.rider.z / 0.23, 0.0, 1.0) - 0.10 * clampf(m.rider.z / 0.23, 0.0, 1.0)
+	var bow := s.back + m.tuck * lerpf(0.55 * (0.95 - s.back), 1.24 - s.back, low) + 0.30 * clampf(-m.rider.z / 0.23, 0.0, 1.0) - lerpf(0.10, 0.25, low) * clampf(m.rider.z / 0.23, 0.0, 1.0)
 	var aside := clampf(-m.rider.x * 1.6, -0.3, 0.3)
 	parts.hips.transform = Transform3D(Basis(Vector3.BACK, aside * 0.5) * Basis(Vector3.RIGHT, -bow * 0.45), hips)
 	# the grips say how far the chest must come forward
