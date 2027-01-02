@@ -470,3 +470,21 @@ michi's two pictures of Viale Cattaneo in Lugano (level 6797, 1678; how it is, h
 - A grid along the axes shows as rows of leaves along a straight kerb: it is turned by the triangle 3, 4, 5, which still closes after 384 m.
 - An output folder that does not exist costs the whole render (`save_png` only prints an error): `mkdir -p` first. And `done; wait` after a piped
   while loop does not wait for its downloads: the game started on half a pack.
+
+## Lawns, double kerbs, setts, slits (lawn_kerbs, false_kerbs, sett_edges, paving_gaps, 2027-01-02)
+
+- **The broad brown strip along roads was a fault of the game's shader, not of the map.** The bands of earth (`mp_wear_edge`, `mp_wear_gutter`) go across
+  from u = k to k + 1, and k is -6 to -1 for a fifth (ti_1_m1) to a third (ti_0_m1) of their area. BeamNG repeats the picture and sees no difference;
+  `edge_add` took every u below 0 as the broken edge and filled all 55 cm with earth. The shader takes `fract(uv.x)` now. A texture coordinate that
+  a shader reads as a number: look at its range in a whole zone first, not at one place.
+- **Paint under a stone is no proof that the stone is wrong.** The first rule of false_kerbs cut every low-wall stone with an edge line under it and took 39
+  right kerbs in ti_0_m1 and 55 in Lugano: there the light concrete edge had been read as a line. Only a stone round a narrow lens of asphalt with the line in it goes:
+  one place in ti_0_m1 (michi's), one in ti_1_0.
+- **One question for all lines.** raise_ground asked `on_faces` once per run of kerb and took most of an hour; one call for all points takes seconds. The same
+  with `area_of` inside a comprehension in sett_edges (324 s, then 38 s) and with the union of all asphalt near setts: small unions round each meeting place.
+- **A piece dropped for its size is a hole in the road.** `low_kerbs.polygons` leaves out what is under 0.05 m2; when faces are cut, every piece has to stay.
+- Slits between yards: the first version took heights from walls too, and every slit beside a wall looked like a step of a metre (510 closed of 1,208).
+- Setts in the game repeated every metre (the picture holds the photo twice). Rows of stones have nearly the same height in the picture, so every row of the map
+  takes any row of it, moved along at random (`stones_uv`): no blending, no ghost stones, one read of each picture.
+- The place in Melide of michi's picture is level (6225, -3918), coming from the east towards the roundabout at (6190, -3920); the first guess, the roundabout at
+  (6375, -4010), was wrong. Ask for the street name on the picture's map before drawing anything.

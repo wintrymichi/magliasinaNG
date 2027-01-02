@@ -46,6 +46,8 @@ LEG, OFF = 4.0, 0.15              # m: the shortest straight run of kerb that le
 STRIP = 400.0                     # m2: a yard of fewer houses up to this size still goes with the slabs beside it, not the paths of a whole park
 OWN = 8.0                         # m2 a leg leads at least
 TOUCH = 0.06                      # m between a yard and its pavement
+SQUARES = "props/piazze"
+CLOSE, LIFT = 2.6, 0.012          # m: half the width of a gap of yard between a square and the slabs that is paved; over the yard
 KERB_AT = 0.75                    # m from the middle of a face of the earth band to the kerb stone
 
 
@@ -324,6 +326,44 @@ def gutters(zi, L, stones, paved, out):
     return rep
 
 
+def fills(L, slabs, yards):
+    """(faces, normals) of slabs for the yard that is left in small pieces between the paving of a square (piazze.py) and the slabs of a pavement: the
+    square keeps off what stands on it by a raster, and its edge towards a pavement is a flight of small steps. They lie LIFT m over the yard."""
+    import shapely
+    import low_kerbs as lk
+    Z = [np.zeros((0, 3, 3))]
+    for s in L.shapes:
+        if s.group == SQUARES:
+            Z += [t[flat(t)] for _, t in L.tris(s, lambda m: m.startswith("mp_piazza_"))]
+    Z = np.concatenate(Z)
+    none = np.zeros((0, 3, 3))
+    if not len(Z) or not len(slabs) or not len(yards):
+        return none, none
+    near = lambda t, to, r: t[np.isfinite(cKDTree(to.mean(1)[:, :2]).query(t.mean(1)[:, :2], distance_upper_bound=r)[0])]
+    slabs = near(slabs, Z, 15.0)
+    yards = near(yards, Z, 15.0)
+    if not len(slabs) or not len(yards):
+        return none, none
+    area = lambda t: lk.union(shapely.polygons(np.round(t[:, :, :2], 3)))
+    paved = area(np.concatenate([Z, slabs]))
+    gap = paved.buffer(CLOSE, join_style="mitre").buffer(-CLOSE, join_style="mitre").difference(paved.buffer(0.01))
+    slab = area(slabs).buffer(0.1)
+    gap = [p for p in shapely.get_parts(gap) if p.geom_type == "Polygon" and p.area > 0.3 and p.intersects(slab)]
+    if not gap:
+        return none, none
+    gap = shapely.union_all(gap).buffer(0.02)
+    shapely.prepare(gap)
+    T = []
+    for P in yards[shapely.intersects(gap, shapely.polygons(yards[:, :, :2]))]:
+        plane = np.linalg.solve(np.c_[P[:, :2], np.ones(3)], P[:, 2])
+        for p in shapely.get_parts(gap.intersection(shapely.Polygon(P[:, :2]))):
+            if p.geom_type == "Polygon" and p.area > 1e-4:
+                q = lk.cut_up(p, 0)
+                T.append(np.concatenate([q, (q @ plane[:2] + plane[2] + LIFT)[:, :, None]], 2))
+    T = np.concatenate(T) if T else none
+    return T, np.broadcast_to([0.0, 0.0, 1.0], T.shape).copy()
+
+
 def materials(d):
     gut = bng.material(GUTTER, d + "t_wear_gutter_b.color.png", roughness=0.9, extra=italy_mats.OVERLAY)
     gut["Stages"][0]["opacityMap"] = d + "t_wear_gutter_o.data.png"
@@ -436,6 +476,11 @@ def walk_slabs_step(root, report=None):
                 out[s.file] = data
         to = cKDTree(walks[:, :2]).query(gone.mean(1)[:, :2])[1]
         T, N, of = np.concatenate([T, gone]), np.concatenate([N, yN[take]]), np.concatenate([of, of[to]])
+
+    fT, fN = fills(L, np.concatenate([walks[slabby], Y[take]]), Y[(kind == 0) & ~take])
+    rep["fills_m2"] = m2(fT)
+    if len(fT):
+        T, N, of = np.concatenate([T, fT]), np.concatenate([N, fN]), np.concatenate([of, of[cKDTree(walks[:, :2]).query(fT.mean(1)[:, :2])[1]]])
 
     # the pieces: pavement and what was added to it count as one
     lab, P = weld(T.reshape(-1, 3))

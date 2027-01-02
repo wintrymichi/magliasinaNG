@@ -5,6 +5,7 @@ The survey cuts its road polygons where the surface changes as OpenStreetMap has
 ends his rows at a straight edge. Here, on the finished level, every border between the two that runs across a road gets its chord: what lies between
 the border and the chord changes its surface, in every detail level. Heights, outlines and collision stay as they are.
 White lines along the road on the stones go (centre and edge lines, dashes); crossings, stop lines, arrows and letters stay.
+Then the slits in the paving are closed (paving_gaps.py).
 
 Runs on .cdae shapes and as often as one likes: a straight border stays.
     python sett_edges.py <folder that holds levels/> [report.json]
@@ -18,9 +19,11 @@ import numpy as np
 import shapely
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
+from scipy.spatial import cKDTree
 
 import bng
 import low_kerbs as lk
+import paving_gaps
 import walk_slabs as ws
 from config import LEVEL_NAME
 from level_shapes import LevelShapes, New, mended, places, write_files
@@ -31,6 +34,7 @@ WHITE = "mp_road_paint"
 WIDE = (2.0, 22.0)         # m, the chord of a border that is straightened
 OFF = (0.12, 6.0)          # m, how far the border leaves it
 ROAD = 0.9                 # of the chord lies on the road
+REACH = 12.0               # m round a place where the two meet
 LEAST = 1e-5               # m2, a piece of a face
 LINE = (0.35, 1.2)         # m: a piece of paint at most as wide and at least as long is a line
 
@@ -91,6 +95,24 @@ def straighten(stone, asphalt):
     # a little more, so that no needle stays along the old border; the two don't meet but at the chord's ends
     gone, come = (shapely.union_all(g).buffer(0.03, join_style="mitre") for g in to)
     return gone.difference(come), come, lines
+
+
+def meetings(S, A):
+    """For every place where stones and asphalt meet: both areas within REACH m. Small unions: one of a whole town takes minutes."""
+    q = S[:, [0, 1, 2, 0, 1, 2], :2].reshape(-1, 3, 2, 2).mean(2).reshape(-1, 2)              # the middles of the edges and the corners
+    q = np.concatenate([q, S[:, :, :2].reshape(-1, 2)])
+    if not len(A) or not len(q):
+        return
+    i = shapely.STRtree(shapely.polygons(A[:, :, :2])).query(shapely.points(q), predicate="dwithin", distance=0.05)[0]
+    q = q[np.unique(i)]
+    if not len(q):
+        return
+    pairs = cKDTree(q).query_pairs(3.0, output_type="ndarray")
+    n, c = connected_components(coo_matrix((np.ones(len(pairs), bool), pairs.T), shape=(len(q),) * 2), directed=False)
+    tree = [shapely.STRtree(shapely.polygons(t[:, :, :2])) for t in (S, A)]
+    for k in range(n):
+        box = shapely.box(*(q[c == k].min(0) - REACH), *(q[c == k].max(0) + REACH))
+        yield tuple(area_of(t[tr.query(box)]) for t, tr in zip((S, A), tree))
 
 
 def affine(P, V):
@@ -182,21 +204,25 @@ def sett_edges_step(root, report=None):
     rep = {"borders": 0, "m2_to_asphalt": 0.0, "m2_to_stone": 0.0, "no_model": 0, "lines_gone_m2": 0.0}
     out = {}
     if len(S):
-        # only the asphalt near the stones
         A = np.concatenate([F[m] for m in ASPHALT])
-        near = shapely.STRtree(shapely.points(S.mean(1)[:, :2])).query(shapely.points(A.mean(1)[:, :2]), predicate="dwithin", distance=40.0)[0]
-        asphalt = area_of(A[np.unique(near)])
-        stone = area_of(S)
-        gone, come, chords = straighten(stone, asphalt)
+        gone, come, chords = [], [], []
+        for stone, asphalt in meetings(S, A):
+            g, c, lines = straighten(stone, asphalt)
+            gone.append(g), come.append(c)
+            # two places near each other see each other's border
+            chords += [c for c in lines if not any(c.distance(o) < 0.5 and abs(c.length - o.length) < 0.5 for o in chords)]
+        gone, come = shapely.union_all(gone), shapely.union_all(come)
+        stone = shapely.union_all(shapely.buffer(shapely.polygons(S[:, :, :2]), 0.003, quad_segs=1, join_style="mitre"))
         rep["borders"] = len(chords)
         rep["at"] = [[round(v, 1) for v in c.centroid.coords[0]] for c in chords]
         jobs = []
         if not gone.is_empty:
             jobs.append((STONES, gone, ASPHALT[0]))
-        for m in STONES:
-            mine = shapely.union_all([p for p in pieces(come) if p.distance(area_of(F[m])) < 0.05 and (m == STONES[0] or p.distance(area_of(F[STONES[0]])) > 0.05)]) if len(F[m]) else None
-            if mine is not None and not mine.is_empty:
-                jobs.append((ASPHALT, mine, m))
+        # what becomes stone: the kind that lies beside it
+        kind = np.repeat(np.arange(len(STONES)), [len(F[m]) for m in STONES])
+        new = np.array(pieces(come), object)
+        mine = kind[shapely.STRtree(shapely.polygons(S[:, :, :2])).nearest(new)] if len(new) else np.zeros(0, int)
+        jobs += [(ASPHALT, shapely.union_all(new[mine == k]), m) for k, m in enumerate(STONES) if (mine == k).any()]
         stone = stone.difference(gone).union(come)
         for s in L.shapes:
             mats = L.materials(s)
@@ -218,6 +244,12 @@ def sett_edges_step(root, report=None):
                 data = mended(zi, s, change)
                 if data:
                     out[s.file] = data
+    if out:
+        write_files(zi, out)
+        zi = bng.LevelFiles(root)
+        L = LevelShapes(zi, f"levels/{LEVEL_NAME}")
+        out = {}
+    paving_gaps.close(zi, L, out, rep)
     if out:
         write_files(zi, out)
     rep = {k: round(v, 1) if isinstance(v, float) else v for k, v in rep.items()}

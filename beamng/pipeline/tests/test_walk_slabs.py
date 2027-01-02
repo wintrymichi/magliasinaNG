@@ -125,3 +125,17 @@ def test_a_fence_in_the_way_goes_to_the_back_edge():
     assert np.allclose(v[:, 1], 1.62, atol=0.02) and np.abs(v[:, 0]).max() < 0.2
     assert not so.fence_shift(at(2.8), walk, kerb, back).any()          # at the back edge already
     assert not so.fence_shift(at(0.2), walk, kerb, back).any()          # a railing at the kerb
+
+
+def test_a_gap_between_a_square_and_the_slabs_is_paved():
+    class Shape:
+        group = ws.SQUARES
+
+    class Level:
+        shapes = [Shape()]
+
+        def tris(self, s, keep):
+            return [("mp_piazza_x", sheet(0, 10, 3, 9))]
+    T, N = ws.fills(Level(), sheet(0, 10, 0, 2), np.concatenate([sheet(0, 10, 2, 3), sheet(0, 10, 9, 20)]))
+    assert 9.5 < m2(T).sum() < 11 and T[:, :, 1].max() < 3.1 and np.allclose(T[:, :, 2], ws.LIFT)
+    assert not len(ws.fills(Level(), sheet(0, 10, -9, -6), sheet(0, 10, -6, 3))[0])            # too wide
