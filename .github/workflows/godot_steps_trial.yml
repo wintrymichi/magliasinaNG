@@ -1,6 +1,7 @@
 # One finished zone with a few more finish steps, as a package for the Godot game on a draft of its own, to try it on a PC before a round of zones.
 # godot/export/steps_trial.txt says which: "<zone> <draft its finished zip comes from> <draft of the package> <step,step>". The drafts of the zones and
-# of the other packages are only read. textures_1.pck holds only the textures that the full set (FULL) does not have: it goes beside its textures_0.pck.
+# of the other packages are only read. textures_<zone>.pck holds only the textures that the full set (FULL)
+# does not have: it goes beside its textures_0.pck. The game opens one file of each name, so every trial zone has a name of its own.
 name: Godot package of a zone with trial steps
 
 on:
@@ -8,7 +9,7 @@ on:
     branches: [claude/project-thread-hts1yj]
     paths: [godot/export/steps_trial.txt]
 concurrency:
-  group: godot-steps-trial
+  group: godot-steps-trial-${{ github.sha }}   # one push, one zone, one draft: GitHub keeps only one waiting run of a group
   cancel-in-progress: false
 permissions:
   contents: write          # drafts can be read and written only with it
@@ -111,7 +112,7 @@ jobs:
           cat w/full/*.pck | grep -aoE '[0-9a-f]{24}\.res' | sort -u > w/have.txt; test -s w/have.txt; rm -r w/full
           ls w/out/textures | grep -v '^layer_' | sort | comm -23 - w/have.txt | while read -r f; do mv "w/out/textures/$f" w/new/; done
           mkdir w/one; "$G" --headless --path godot/game --script res://tools/pack_textures.gd -- "$PWD/w/one/" "$PWD/w/new" 2>&1 | tail -2
-          mv w/one/textures_0.pck w/out/textures_1.pck; rm -r w/out/textures
+          mv w/one/textures_0.pck "w/out/textures_$N.pck"; rm -r w/out/textures
           (cd w/out && sha1sum * | tee "$RUNNER_TEMP/sha1.txt"); mv "$RUNNER_TEMP/sha1.txt" w/out/; ls -l w/out
           for f in w/out/*; do [ "$(stat -c %s "$f")" -lt 2147483648 ] || { echo "::error::$f is over the 2 GiB of a release file"; exit 1; }; done
       - name: To the draft release
