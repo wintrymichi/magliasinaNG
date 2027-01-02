@@ -10,7 +10,7 @@ const PAINTS := [["Rosso", Color(0.55, 0.045, 0.04)], ["Arancione", Color(0.80, 
 		["Verde", Color(0.03, 0.20, 0.09)], ["Azzurro", Color(0.10, 0.36, 0.62)], ["Blu", Color(0.03, 0.10, 0.30)],
 		["Bianco", Color(0.82, 0.83, 0.82)], ["Grigio", Color(0.26, 0.28, 0.30)], ["Nero", Color(0.015, 0.015, 0.018)]]
 
-const KINDS := {"car": "Auto", "bike": "Moto", "boat": "Barche", "jet": "In volo"}
+const KINDS := {"car": "Auto", "bike": "Moto", "boat": "Barche", "tank": "Cingolati", "jet": "In volo"}
 
 var spec: CarSpec
 var paint := Color.WHITE

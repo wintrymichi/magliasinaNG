@@ -63,6 +63,8 @@ const ACTIONS := {
 	"boat_left": ["Barca: timone a sinistra", ["k:A", "k:Left", "a:0-"]],
 	"boat_right": ["Barca: timone a destra", ["k:D", "k:Right", "a:0+"]],
 	"boat_horn": ["Barca: sirena", ["k:H", "b:7"]],
+	"tank_fire": ["Carro armato: spara (o tasto sinistro del mouse)", ["k:Ctrl", "m:1", "b:10"]],
+	"tank_scope": ["Carro armato: mirino", ["k:Shift", "m:2", "b:9"]],
 	"foot_forward": ["A piedi: avanti", ["k:W", "k:Up", "a:1-"]],
 	"foot_back": ["A piedi: indietro", ["k:S", "k:Down", "a:1+"]],
 	"foot_left": ["A piedi: a sinistra", ["k:A", "k:Left", "a:0-"]],
@@ -95,7 +97,7 @@ const BEFORE := {
 	"jet_smoke": [["k:F", "b:2"], ["k:F"]],
 	"jet_fire": [["k:Ctrl", "m:1"]],
 }
-const GROUPS := ["jet_", "boat_", "bike_", "foot_", "free_"]
+const GROUPS := ["jet_", "boat_", "bike_", "tank_", "foot_", "free_"]
 ## These work in all of them.
 const BOTH := ["free_camera", "enter", "camera", "next_car", "look_back", "reset", "map", "menu", "look_left", "look_right", "look_up", "look_down", "radio", "radio_next"]
 const DEADZONE := 0.08

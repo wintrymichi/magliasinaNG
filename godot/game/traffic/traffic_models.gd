@@ -68,14 +68,15 @@ static func _mesh(parts: Array) -> ArrayMesh:
 
 
 ## A model with dents: [[place, direction times depth]]. For a worker thread, it takes some ms.
-static func dented(kind: int, dents: Array) -> ArrayMesh:
-	return _mesh(_arrays[kind].map(func(a: Array) -> Array: return _dent(a, dents)))
+## flat: from and to along the car (m), what a tank has been over.
+static func dented(kind: int, dents: Array, flat := NOT_FLAT) -> ArrayMesh:
+	return _mesh(_arrays[kind].map(func(a: Array) -> Array: return _press(_dent(a, dents), flat)))
 
 
 ## What is left of a car that went up: bent all over, burnt out, without its windows. For a worker thread.
-static func wrecked(kind: int, dents: Array) -> ArrayMesh:
+static func wrecked(kind: int, dents: Array, flat := NOT_FLAT) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _dent(_arrays[kind][0], dents))
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _press(_dent(_arrays[kind][0], dents), flat))
 	mesh.surface_set_material(0, burnt)
 	return mesh
 
@@ -109,6 +110,31 @@ static func _dent(from: Array, dents: Array) -> Array:
 			v[i] = here
 			if w > 0.55 and int(part[i].x + 0.5) in [3, 4, 5, 6]:
 				part[i].x = 2.0                  # a broken lamp
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_TEX_UV] = part
+	return a
+
+
+const NOT_FLAT := Vector2(INF, -INF)
+
+## Presses what lies between flat.x and flat.y down to a crumpled sheet, with a slope at both ends. `a` is a copy already.
+static func _press(a: Array, flat: Vector2) -> Array:
+	if flat.x > flat.y:
+		return a
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var part: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	for i in v.size():
+		var p := v[i]
+		var k := smoothstep(flat.x - 0.75, flat.x - 0.05, p.z) * (1.0 - smoothstep(flat.y + 0.05, flat.y + 0.75, p.z))
+		if k <= 0.0:
+			continue
+		var fold := CarCage.fold(p) - 0.5
+		v[i] = Vector3(p.x * (1.0 + 0.07 * k) + 0.05 * k * fold, lerpf(p.y, 0.07 + p.y * 0.25 + 0.09 * fold * minf(p.y, 1.0), k), p.z + 0.07 * k * fold)
+		n[i] = Vector3(n[i].x + 0.5 * k * fold, n[i].y * (1.0 + 2.0 * k) + 0.1, n[i].z - 0.5 * k * fold).normalized()
+		if k > 0.5 and int(part[i].x + 0.5) in [3, 4, 5, 6]:
+			part[i].x = 2.0
 	a[Mesh.ARRAY_VERTEX] = v
 	a[Mesh.ARRAY_NORMAL] = n
 	a[Mesh.ARRAY_TEX_UV] = part
