@@ -85,7 +85,7 @@ void fragment() {
 	ALPHA_ANTIALIASING_EDGE = 0.3;
 	ALPHA_TEXTURE_COORDINATE = UV * px;
 	NORMAL = wood_round(seed, UV, -VERTEX.z, normalize(turn * (n.rgb * 2.0 - 1.0)));
-	AO = mix(0.12, 0.85, n.a) * texture(rt_ao, SCREEN_UV).r;
+	AO = mix(0.12, 0.85, n.a);
 	AO_LIGHT_AFFECT = 0.55;
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.08;

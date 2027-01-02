@@ -1,0 +1,19 @@
+// What every step of the traced light knows of the picture (RayLight._frame_bytes).
+layout(set = 0, binding = 4, std140) uniform Frame {
+	mat4 view_from_clip;
+	mat4 world_from_view;
+	mat4 old_clip_from_world;            // of the picture before, for places of this one
+	vec4 sun_dir;                        // w: longest ray
+	vec4 sun;                            // what it gives a white wall that faces it; w: the brightest the sky may be
+	vec4 up;                             // light of the sky from above; w: gain of what things throw back
+	vec4 down;                           // and from the ground
+	vec4 fill;                           // the Environment's one colour; w: of the sky
+	vec4 fill2;                          // m to where it is traced; the brightest path; how many pictures are mixed; 1: the camera stands still
+	ivec4 size;                          // of the whole picture, pixels a step, number of the picture
+	ivec4 opts;                          // bounces, -, lamps, 1: windows are lit
+} f;
+
+vec3 view_at(ivec2 px, float d) {
+	vec4 p = f.view_from_clip * vec4((vec2(px) + 0.5) / vec2(f.size.xy) * 2.0 - 1.0, max(d, 1e-7), 1.0);
+	return p.xyz / p.w;
+}

@@ -124,7 +124,7 @@ func _on_option(key: String) -> void:
 		"ao", "reflections":
 			_apply_screen_effects()
 		"bounce":
-			env.ssil_enabled = i == 1
+			_apply_screen_effects()
 			env.ssil_radius = 5.0
 			env.ssil_intensity = 1.0
 		"glow":
@@ -357,7 +357,7 @@ func _apply_hour() -> void:
 			"down": Vector3(tone.r, tone.g, tone.b) * top * dim * maxf(dir.y, 0.0) * 0.14 + up_light * 0.25,
 			"fog": up_light * 1.2, "fog_density": env.fog_density, "lamps": s.y < 0.02}
 	for e in _effects:
-		if e is ReflectionEffect:
+		if e is ReflectionEffect or e is RayLight:
 			e.light = _light
 	_scatter = lerpf(0.12, 0.04, fill) * (1.0 - night) * (1.0 if gloom == 0.0 else 0.0)
 	_to_sun = s
@@ -480,10 +480,12 @@ func _apply_reach(q: int) -> void:
 
 
 ## The screen space effects of the engine. Traced reflections switch its own off: both would change the same picture.
-## Traced occlusion keeps SSAO, whose radius is small: it has what is not traced, such as the car and the grass.
+## Traced light has its own shade and its own light from surfaces.
 func _apply_screen_effects() -> void:
 	var ao := Graphics.get_option("ao")
-	env.ssao_enabled = ao != Graphics.AO_OFF
+	var rays := _effects.any(func(e: CompositorEffect) -> bool: return e is RayLight)
+	env.ssao_enabled = ao != Graphics.AO_OFF and not rays
+	env.ssil_enabled = Graphics.get_option("bounce") == 1 and not rays
 	env.ssao_radius = 1.5
 	env.ssao_intensity = 2.8
 	env.ssao_light_affect = 0.10
@@ -508,7 +510,7 @@ func set_eye(on: bool) -> void:
 
 func add_effect(e: CompositorEffect) -> void:
 	_effects.append(e)
-	if e is ReflectionEffect:
+	if e is ReflectionEffect or e is RayLight:
 		e.light = _light
 	_set_effects()
 

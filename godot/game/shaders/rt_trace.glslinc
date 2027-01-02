@@ -1,0 +1,155 @@
+// Rays through the map in our own compute shaders, with any driver: the trees of world/ray_builder.gd and what a place that was hit looks like.
+
+struct Node {                            // as in bvh_node.glslinc
+	vec3 amin; uint a;
+	vec3 amax; uint b;
+	vec3 bmin; uint pad0;
+	vec3 bmax; uint pad1;
+};
+const uint LEAF = 0x80000000u;
+const uint NONE = 0xFFFFFFFFu;
+
+struct Surface {
+	vec4 tint;                           // linear
+	vec2 uv_scale;
+	float cutoff;                        // 0: not see-through
+	uint picture;                        // layer of `pictures`, 65535 = none
+	uint flags;                          // 2: colour in the corners, 4: ground (its layer in the colour), 8: lit at night, 16: has UV
+	uint pad0, pad1, pad2;
+};
+
+layout(set = 1, binding = 0, std430) restrict readonly buffer Nodes { Node nodes[]; };
+layout(set = 1, binding = 1, std430) restrict readonly buffer Tris { vec4 tris[]; };
+layout(set = 1, binding = 2, std430) restrict readonly buffer Tops { Node tops[]; };
+layout(set = 1, binding = 3, std430) restrict readonly buffer Things { vec4 things[]; };
+layout(set = 1, binding = 4, std430) restrict readonly buffer Surfaces { Surface surfaces[]; };
+layout(set = 1, binding = 5) uniform sampler2DArray pictures;
+layout(set = 1, binding = 6, std140) uniform Repeats { vec4 repeats[8]; } ground;      // of the ground's pictures in a tile, 32 numbers
+
+struct Hit {
+	float t;
+	uint tri;                            // NONE: nothing
+	uint thing;
+	vec2 bary;
+};
+
+vec2 uv_of(uint tri, vec2 w) {
+	vec2 a = unpackHalf2x16(floatBitsToUint(tris[tri * 4u + 2u].w));
+	vec2 b = unpackHalf2x16(floatBitsToUint(tris[tri * 4u + 3u].x)), c = unpackHalf2x16(floatBitsToUint(tris[tri * 4u + 3u].y));
+	return a * (1.0 - w.x - w.y) + b * w.x + c * w.y;
+}
+
+vec3 linear(vec3 c) {
+	return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045)));
+}
+
+float near_box(vec3 lo, vec3 hi, vec3 o, vec3 inv, float most) {
+	vec3 a = (lo - o) * inv, b = (hi - o) * inv, n = min(a, b), f = max(a, b);
+	float t0 = max(max(n.x, n.y), max(n.z, 0.0)), t1 = min(min(f.x, f.y), min(f.z, most));
+	return t0 <= t1 ? t0 : 1e30;
+}
+
+vec3 safe(vec3 d) {
+	return mix(d, vec3(1e-9), lessThan(abs(d), vec3(1e-9)));
+}
+
+int steps_ = 0;                          // nodes visited, for the tests
+
+// The nearest thing in the way within `most` metres, or any (`any_`, for shadows).
+Hit trace(vec3 from, vec3 dir, float most, bool any_) {
+	const uint BACK = 0xFFFFFFFEu;       // on the pile: the mesh is done, back to the tree of things
+	Hit h = Hit(most, NONE, 0u, vec2(0.0));
+	uint pile[48];
+	int sp = 0;
+	vec3 o = from, d = dir, inv = 1.0 / safe(dir);
+	bool low = false;
+	uint at = 0u, thing = 0u;
+	while (true) {
+		steps_++;
+		bool pop = true;
+		if ((at & LEAF) == 0u) {
+			Node n;
+			if (low) n = nodes[at]; else n = tops[at];
+			float ta = near_box(n.amin, n.amax, o, inv, h.t), tb = n.b == NONE ? 1e30 : near_box(n.bmin, n.bmax, o, inv, h.t);
+			if (ta < 1e30 || tb < 1e30) {
+				bool first = ta <= tb;
+				if (max(ta, tb) < 1e30 && sp < 47) pile[sp++] = first ? n.b : n.a;
+				at = first ? n.a : n.b;
+				pop = false;
+			}
+		} else if (!low) {
+			thing = at & ~LEAF;
+			vec4 x = things[thing * 4u], y = things[thing * 4u + 1u], z = things[thing * 4u + 2u];
+			o = vec3(dot(x.xyz, from) + x.w, dot(y.xyz, from) + y.w, dot(z.xyz, from) + z.w);
+			d = vec3(dot(x.xyz, dir), dot(y.xyz, dir), dot(z.xyz, dir));
+			inv = 1.0 / safe(d);
+			at = floatBitsToUint(things[thing * 4u + 3u].x);
+			low = true;
+			if (sp < 48) pile[sp++] = BACK;
+			pop = false;
+		} else {
+			uint k = at & ~LEAF;
+			vec4 v = tris[k * 4u];
+			vec3 e = tris[k * 4u + 1u].xyz, f = tris[k * 4u + 2u].xyz;
+			vec3 q = cross(d, f);
+			float det = dot(e, q);
+			if (abs(det) > 1e-12) {
+				vec3 s = o - v.xyz, r = cross(s, e);
+				vec3 w = vec3(dot(s, q), dot(d, r), dot(f, r)) / det;
+				if (w.x >= 0.0 && w.y >= 0.0 && w.x + w.y <= 1.0 && w.z > 0.0 && w.z < h.t) {
+					uint si = floatBitsToUint(v.w);
+					float cut = surfaces[si].cutoff;
+					bool there = true;
+					if (cut > 0.0 && surfaces[si].picture != 65535u)
+						there = textureLod(pictures, vec3(uv_of(k, w.xy) * surfaces[si].uv_scale, float(surfaces[si].picture)), 0.0).a >= cut;
+					// the ground's grid is coarse: from below it is not there
+					if ((surfaces[si].flags & 4u) != 0u && dot(cross(e, f), d) > 0.0) there = false;
+					if (there) {
+						h = Hit(w.z, k, thing, w.xy);
+						if (any_) return h;
+					}
+				}
+			}
+		}
+		if (pop) {
+			do {
+				if (sp == 0) return h;
+				at = pile[--sp];
+				if (at == BACK) {
+					low = false;
+					o = from;
+					d = dir;
+					inv = 1.0 / safe(dir);
+				}
+			} while (at == BACK);
+		}
+		if (steps_ > 2000) return h;
+	}
+	return h;
+}
+
+// Normal (towards where the ray came from) and colour of the place that was hit. `glow`: what a lit window gives.
+void look(Hit h, vec3 dir, out vec3 n, out vec3 colour, out float glow) {
+	vec4 e = tris[h.tri * 4u + 1u], f = tris[h.tri * 4u + 2u], v = tris[h.tri * 4u];
+	vec3 m = cross(e.xyz, f.xyz);
+	vec3 x = things[h.thing * 4u].xyz, y = things[h.thing * 4u + 1u].xyz, z = things[h.thing * 4u + 2u].xyz;
+	n = normalize(x * m.x + y * m.y + z * m.z);
+	if (dot(n, dir) > 0.0) n = -n;
+	Surface s = surfaces[floatBitsToUint(v.w)];
+	vec4 c = unpackUnorm4x8(floatBitsToUint(e.w));
+	colour = s.tint.rgb;
+	glow = 0.0;
+	if ((s.flags & 4u) != 0u) {
+		int l = int(c.r * 255.0 + 0.5);
+		vec3 at = v.xyz + e.xyz * h.bary.x + f.xyz * h.bary.y;
+		vec3 t = textureLod(pictures, vec3(at.xz / 384.0 * ground.repeats[l >> 2][l & 3], float(l)), 3.0).rgb;
+		colour = t * t;
+		return;
+	}
+	if ((s.flags & 2u) != 0u) colour *= linear(c.rgb);
+	if (s.picture != 65535u && (s.flags & 16u) != 0u) {
+		vec3 t = textureLod(pictures, vec3(uv_of(h.tri, h.bary) * s.uv_scale, float(s.picture)), 0.0).rgb;
+		colour *= t * t;
+	}
+	if ((s.flags & 8u) != 0u) glow = smoothstep(0.12, 0.03, max(colour.r, colour.b));
+}

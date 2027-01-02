@@ -30,7 +30,6 @@ uniform vec4 step_edges = vec4(1.0);                             // the same of 
 const float WOOD_SHADE = 0.13;                                   // light that is left under the crowns, from afar
 const vec3 WOOD_GAPS = vec3(0.60, 1.0, 0.85);                    // farther still it is low leaves rather than litter: brown showed wherever a tree is missing
 
-global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disable;   // see occlusion_effect.gd
 
 varying vec2 rel;
 varying vec2 place;                      // east and north in the scene
@@ -210,7 +209,6 @@ void fragment() {
 	ALBEDO = c.rgb;
 	ROUGHNESS = c.a;
 	SPECULAR = 0.25;
-	AO = texture(rt_ao, SCREEN_UV).r;
 	nn += vec3(d.x, 0.0, -d.y) * near;
 	nn = mix(nn, rock_n, rock);
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(nn, 0.0)).xyz);

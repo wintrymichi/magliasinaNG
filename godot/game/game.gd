@@ -216,7 +216,7 @@ func _ready() -> void:
 	print("start: packages open at %d ms, first shaders in %d ms" % [t1, Time.get_ticks_msec() - t1])
 	ready_to_drive.connect(_tell_first_picture, CONNECT_ONE_SHOT)
 	Graphics.changed.connect(_on_graphics)
-	for k: String in ["ao", "view", "detail", "indirect"]:
+	for k: String in ["rays", "view", "detail", "indirect"]:
 		_on_graphics(k)
 	var where := option("spawn", "magliaso_paese")
 	if start and Settings.last_place != "":
@@ -264,21 +264,18 @@ func _on_graphics(key: String) -> void:
 		"detail", "grass", "tall", "woods":
 			world.set_detail(_detail())
 			world.set_plants(Graphics.get_option("grass"), Graphics.get_option("woods"), Graphics.get_option("tall"))
-		"ao", "reflections":
-			var ao := Graphics.get_option("ao") == Graphics.AO_RAYS
+		"rays", "reflections":
+			var rays := Graphics.get_option("rays")
 			var reflections := Graphics.get_option("reflections") == Graphics.RAYS
-			if (ao or reflections) and not RayTracing.possible():
-				if Graphics.get_option(key) == (Graphics.AO_RAYS if key == "ao" else Graphics.RAYS):
-					hud.message(RayTracing.why_not())
-				return
-			if (ao or reflections) and ray_tracing == null:
+			if (rays > 0 or reflections) and ray_tracing == null and RayTracing.possible():
 				ray_tracing = RayTracing.new()
 				ray_tracing.world = world
 				ray_tracing.daylight = daylight
+				ray_tracing.night = night_lights
 				add_child(ray_tracing)
 			if ray_tracing:
-				ray_tracing.show_effects(reflections, ao, 4)
-			if ray_tracing and not ao and not reflections:
+				ray_tracing.show_effects(reflections, rays > 0, rays == 2)
+			if ray_tracing and rays == 0 and not reflections:
 				ray_tracing.queue_free()
 				ray_tracing = null
 

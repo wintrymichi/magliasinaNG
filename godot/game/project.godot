@@ -140,7 +140,7 @@ day_light={
 "type": "color",
 "value": Color(1, 1, 1, 1)
 }
-rt_ao={
+rt_light={
 "type": "sampler2D",
 "value": ""
 }

@@ -12,6 +12,16 @@ global uniform sampler3D light_a : filter_linear, repeat_enable;
 global uniform sampler3D light_b : filter_linear, repeat_enable;
 global uniform sampler3D light_c : filter_linear, repeat_enable;
 
+global uniform sampler2D rt_light : filter_nearest, repeat_disable, hint_default_transparent;       // traced (world/ray_light.gd); a: how far away the surface is for which it was made
+
+// The traced light instead of all that, where this pixel has some.
+vec4 traced_light(vec4 li, vec2 uv, float away) {
+	vec4 rt_here = textureLod(rt_light, uv, 0.0);
+	if (rt_here.a <= 0.0 || abs(rt_here.a - away) > 0.05 + away * 0.02) return li;
+	float rt_share = smoothstep(220.0, 180.0, away), rt_all = 1.0 - (1.0 - rt_share) * (1.0 - li.a);
+	return vec4(((1.0 - rt_share) * li.rgb * li.a + rt_share * rt_here.rgb) / max(rt_all, 1e-4), rt_all);
+}
+
 // `at`, `n` and `mirror` (where a mirror would look) in the scene. Gives what IRRADIANCE and RADIANCE are to be.
 void field_light(vec3 at, vec3 n, vec3 mirror, inout vec4 irradiance, inout vec4 radiance) {
 	if (light_at.w <= 0.0) return;
@@ -68,6 +78,6 @@ void field_light(vec3 at, vec3 n, vec3 mirror, inout vec4 irradiance, inout vec4
 }
 
 // At the end of fragment(): NORMAL is the last one. Each on one line: a clone with Windows line ends breaks a "\" at the end of one.
-#define LIGHT_OF_THE_PLACE(at) { vec4 li = vec4(0.0), lr = vec4(0.0); vec3 ln = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; field_light(at, ln, reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, ln), li, lr); IRRADIANCE = li; RADIANCE = lr; }
+#define LIGHT_OF_THE_PLACE(at) { vec4 li = vec4(0.0), lr = vec4(0.0); vec3 ln = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; field_light(at, ln, reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, ln), li, lr); IRRADIANCE = traced_light(li, SCREEN_UV, -VERTEX.z); RADIANCE = lr; }
 // The same for what mirrors more than the sky (the player's car with its CarMirror).
-#define LIGHT_OF_THE_PLACE_DULL(at) { vec4 li = vec4(0.0), lr = vec4(0.0); vec3 ln = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; field_light(at, ln, ln, li, lr); IRRADIANCE = li; }
+#define LIGHT_OF_THE_PLACE_DULL(at) { vec4 li = vec4(0.0), lr = vec4(0.0); vec3 ln = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; field_light(at, ln, ln, li, lr); IRRADIANCE = traced_light(li, SCREEN_UV, -VERTEX.z); }

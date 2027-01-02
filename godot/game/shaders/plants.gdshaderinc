@@ -118,7 +118,7 @@ void fragment() {
 		BACKLIGHT = col * (c.r > c.g * 1.3 ? vec3(0.45) : vec3(0.95, 1.0, 0.45)) * through * COLOR.r;     // not through flowers: they stay pink
 	}
 	NORMAL = n;
-	AO = mix(0.15, 0.9, COLOR.r) * texture(rt_ao, SCREEN_UV).r;
+	AO = mix(0.15, 0.9, COLOR.r);
 	AO_LIGHT_AFFECT = 0.45;
 	ROUGHNESS = 0.55;
 	SPECULAR = 0.14;

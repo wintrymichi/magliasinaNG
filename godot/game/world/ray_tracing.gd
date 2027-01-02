@@ -1,85 +1,82 @@
 class_name RayTracing
 extends Node
-## Ray tracing, for reflections (ReflectionEffect) and ambient occlusion (OcclusionEffect): what stands round the car (houses, walls, roads, ground, trees) is given to the graphics card
-## a second time, as a structure that rays can search, and the effects ask it what every smooth surface mirrors and how open every place is to the sky.
+## Ray tracing: what stands round the camera (houses, walls, roads, ground, trees) is given to the graphics card a second time, as trees that rays can search
+## (RayBuilder), for the light that is thrown about (RayLight) and the reflections (ReflectionEffect).
 ##
-## Godot 4.8 has the functions for it in RenderingDevice (experimental) but no effect of its own. It needs Vulkan and a card
-## with ray queries: see `possible()`. Everything here happens on the main thread, a few meshes a frame.
+## All of it is our own compute shaders, so it runs with Direct3D 12 and on any card of Forward+. Godot 4.8 has functions for the ray tracing units of the card, but only with
+## Vulkan, which can lose michi's card (docs/lezioni/godot.md). Everything here happens on the main thread, a few meshes a frame.
 
 const RADIUS := 260.0                    ## m round the camera: how far away things can be mirrored
 const TREES := 110.0
 const MAX_SURFACES := 16384
-const MAX_INSTANCES := 4096
+const MAX_INSTANCES := 32768
 const PICTURES := 384                    ## layers, the ground's 32 included
 const SIDE := 256                        ## pixels of a layer
-const POSITIONS := 5_000_000             ## vertices that fit
-const WORDS := 20_000_000                ## of colours and UVs, 4 bytes each
-const INDICES := 12_000_000
+const TRIANGLES := 2_500_000             ## that fit, 128 bytes each
+const AT_ONCE := 60_000                  ## triangles of new meshes in a frame
 const MS_A_FRAME := 1.5
 const EVERY := 0.35
-const STORAGE := RenderingDevice.BUFFER_CREATION_AS_STORAGE_BIT
-const AS_INPUT := RenderingDevice.BUFFER_CREATION_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT \
-		| RenderingDevice.BUFFER_CREATION_DEVICE_ADDRESS_BIT
+const AGAIN := 90.0                      ## m
 
 var world: TicinoWorld
 var daylight: Daylight
+var night: NightLights
 var effect: ReflectionEffect              ## null: switched off
-var occlusion: OcclusionEffect
-var _repeats := PackedFloat32Array()
+var light: RayLight                       ## the same
 var _parts := {}
 var stats := {"meshes": 0, "instances": 0, "surfaces": 0, "vertices": 0}
 
 var _rd: RenderingDevice
-var _positions: RID
-var _words: RID
-var _index16: RID
-var _index32: RID
+var builder: RayBuilder
 var _surfaces: RID
+var _ground_repeats: RID
 var _pictures: RID
 var _sampler: RID
 var _copy: RID
 var _copy_pipe: RID
-var _tlas: RID
-var _used := {"v": 0, "w": 0, "i16": 0, "i32": 0, "s": 0, "p": 32}
+var _used := {"s": 0, "p": 32}
+var _last := []                          # the groups of things the last tree was made of
 var _full := false
+var _full_at := Vector3.ZERO
+var _last_eye := Vector3.ZERO
 var _wanted := []                        # meshes to add, the nearest last
-var _meshes := {}                        # Mesh -> [blas, first surface] ([] = nothing to trace)
+var _meshes := {}                        # Mesh -> the root of its tree (-1: nothing to trace)
 var _picture_of := {}                    # Texture2D -> layer
 var _tiles := {}                         # key of world.loaded -> {node, list}
-var _ground := {}                        # key -> blas entry
+var _ground := {}                        # key -> root
 var _ground_layers := ""
 var _in := 0.0
 var _sky_in := 0.0
 var _sky_seen := -1
+var _sky_of := -1                        # Daylight.changed_at of _sky
+var _drawn := 0                          # frames since the light changed
+var hurry := false                       ## tests and photos: all at once
 var _sky: ImageTexture
 
 
-## Only with Vulkan: with Direct3D 12 it was never tried, and a fault there can stop the graphics card. `--rays=1` tries it.
 static func possible() -> bool:
-	if RenderingServer.get_current_rendering_driver_name() != "vulkan" and Game.option("rays") == "":
-		return false
-	var rd := RenderingServer.get_rendering_device()
-	return rd != null and rd.has_feature(RenderingDevice.SUPPORTS_RAY_QUERY)
+	return RenderingServer.get_rendering_device() != null
 
 
 func _level_came(tile: Node3D, _n: MeshInstance3D) -> void:
 	_tiles.erase(tile.get_meta("job").key)
 
 
-static func why_not() -> String:
-	if RenderingServer.get_current_rendering_driver_name() != "vulkan":
-		return "Il ray tracing c'è solo con Vulkan: restano i riflessi e le ombre normali."
-	return "Questa scheda grafica non può usare il ray tracing."
+## What shaders/rt_trace.glslinc declares, as set 1.
+static func trace_uniforms(r: Dictionary) -> Array[RDUniform]:
+	const BUF := RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
+	return [ReflectionEffect._uniform(BUF, 0, [r.nodes]), ReflectionEffect._uniform(BUF, 1, [r.tris]), ReflectionEffect._uniform(BUF, 2, [r.tops]),
+			ReflectionEffect._uniform(BUF, 3, [r.things]), ReflectionEffect._uniform(BUF, 4, [r.surfaces]),
+			ReflectionEffect._uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 5, [r.sampler, r.pictures]),
+			ReflectionEffect._uniform(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 6, [r.repeats])]
 
 
 func _ready() -> void:
 	world.levels.came.connect(_level_came)
 	_rd = RenderingServer.get_rendering_device()
-	_positions = _rd.vertex_buffer_create(POSITIONS * 12, PackedByteArray(), STORAGE | AS_INPUT)
-	_index16 = _rd.index_buffer_create(INDICES, RenderingDevice.INDEX_BUFFER_FORMAT_UINT16, PackedByteArray(), false, STORAGE | AS_INPUT)
-	_index32 = _rd.index_buffer_create(INDICES, RenderingDevice.INDEX_BUFFER_FORMAT_UINT32, PackedByteArray(), false, STORAGE | AS_INPUT)
-	_words = _rd.storage_buffer_create(WORDS * 4)
-	_surfaces = _rd.storage_buffer_create(MAX_SURFACES * 64)
+	builder = RayBuilder.new(_rd, int(Game.option("ray_triangles", str(TRIANGLES))), MAX_INSTANCES)
+	_surfaces = _rd.storage_buffer_create(MAX_SURFACES * 48)
+	_ground_repeats = _rd.uniform_buffer_create(128)
 	var f := RDTextureFormat.new()
 	f.texture_type = RenderingDevice.TEXTURE_TYPE_2D_ARRAY
 	f.format = RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM
@@ -97,97 +94,156 @@ func _ready() -> void:
 	_sampler = _rd.sampler_create(ss)
 	_copy = _rd.shader_create_from_spirv((load("res://shaders/rt_picture.glsl") as RDShaderFile).get_spirv())
 	_copy_pipe = _rd.compute_pipeline_create(_copy)
-	_tlas = _rd.tlas_create(MAX_INSTANCES, RenderingDevice.ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT)
-	_parts = {"tlas": _tlas, "pictures": _pictures, "positions": _positions, "words": _words, "i16": _index16,
-			"i32": _index32, "surfaces": _surfaces, "sampler": _sampler}
+	_parts = {"nodes": builder.nodes, "tris": builder.tris, "tops": builder.tops, "things": builder.things, "surfaces": _surfaces, "pictures": _pictures,
+			"sampler": _sampler, "repeats": _ground_repeats}
 	WorldOrigin.shifted.connect(_on_shifted)
 
 
-## Which effects are wanted. After the node is in the scene.
-func show_effects(reflections: bool, ambient: bool, rays: int) -> void:
+## What is wanted. After the node is in the scene.
+func show_effects(reflections: bool, lights: bool, paths: bool) -> void:
 	if reflections and effect == null:
 		effect = ReflectionEffect.new()
 		effect.setup(_parts)
-		effect.repeats = _repeats
-		_sky_in = 0.0
 		daylight.add_effect(effect)
 	elif not reflections and effect:
 		daylight.remove_effect(effect)
 		effect.free_all()
 		effect = null
-	if ambient and occlusion == null:
-		occlusion = OcclusionEffect.new()
-		occlusion.setup(_parts)
-		occlusion.repeats = _repeats
-		daylight.add_effect(occlusion)
-	elif not ambient and occlusion:
-		daylight.remove_effect(occlusion)
-		occlusion.free_all()
-		occlusion = null
-	if occlusion:
-		occlusion.rays = rays
+	if lights and light == null:
+		light = RayLight.new()
+		light.setup(_parts)
+		daylight.add_effect(light)
+	elif not lights and light:
+		daylight.remove_effect(light)
+		light.free_all()
+		light = null
+	if light:
+		light.paths = paths
+	_sky_in = 0.0
+	_sky_seen = -1
 	_in = 0.0
+	_last = []
 
 
 func _exit_tree() -> void:
-	show_effects(false, false, 0)
+	show_effects(false, false, false)
 	_forget()
-	for r: RID in [_tlas, _positions, _index16, _index32, _words, _surfaces, _pictures, _sampler, _copy]:
-		if r.is_valid():
-			_rd.free_rid(r)
+	builder.free_all()
+	for r: RID in [_surfaces, _ground_repeats, _pictures, _sampler, _copy]:
+		_rd.free_rid(r)
 
 
 ## Not at once: the camera has not moved yet, and everything would seem too far away. _process comes after it, before the picture.
-func _on_shifted(_d: Vector3) -> void:
+func _on_shifted(d: Vector3) -> void:
 	_in = 0.0
+	_last = []
+	if light:
+		light.moved += d
 
 
 func _forget() -> void:
-	for e: Array in _meshes.values() + _ground.values():
-		if not e.is_empty():
-			_rd.free_rid(e[0])
+	builder.used = 0
+	_last = []
 	_meshes.clear()
 	_wanted.clear()
 	_ground.clear()
 	_picture_of.clear()
 	_ground_layers = ""
-	_used = {"v": 0, "w": 0, "i16": 0, "i32": 0, "s": 0, "p": 32}
+	_used = {"s": 0, "p": 32}
 	_full = false
 
 
 func _process(dt: float) -> void:
 	_sky_in -= dt
-	if effect:
-		if daylight.changed_at != _sky_seen:
-			_sky_seen = daylight.changed_at
-			effect.drawn = 0
-		# the engine takes some frames to draw its reflected sky anew; reading it back is slow, so not all the time
-		if _sky_seen != effect.sky_of and _sky_in <= 0.0 and (effect.drawn > 8 or effect.sky and daylight.time_speed > 0.0):
-			_sky_in = 3.0
-			_bake_sky()
+	_drawn += 1
+	if daylight.changed_at != _sky_seen:
+		_sky_seen = daylight.changed_at
+		_drawn = 0
+	# the engine takes some frames to draw its reflected sky anew; reading it back is slow, so not all the time
+	if _sky_seen != _sky_of and _sky_in <= 0.0 and (_drawn > 8 or _sky and daylight.time_speed > 0.0):
+		_sky_in = 3.0
+		_bake_sky()
+	if light:
+		var e := daylight.env
+		var c := e.ambient_light_color.srgb_to_linear() * (1.0 - e.ambient_light_sky_contribution) * e.ambient_light_energy
+		# By day that colour stands for sunlit ground and walls, which the rays find themselves; the sky then counts in full.
+		var day: float = daylight.sky_mat.get_shader_parameter("clear")
+		c *= 1.0 - day
+		light.fill = Color(c.r, c.g, c.b, lerpf(e.ambient_light_sky_contribution, RayLight.sky_gain, day) * e.ambient_light_energy)
 	_in -= dt
 	if _in <= 0.0:
 		_in = EVERY
+		if light:
+			light.lamps = _lamps()
 		_build()
 		return
-	# new meshes, the nearest first; they are drawn from the next _build on
+	# new meshes, the nearest first; they are seen from the next _build on
 	var until := Time.get_ticks_usec() + int(MS_A_FRAME * 1000.0)
+	var before := builder.used
 	while not _wanted.is_empty() and not _full:
 		var m: Mesh = _wanted.pop_back()
 		if not _meshes.has(m):
 			_meshes[m] = _add_mesh(m)
-		if Time.get_ticks_usec() > until:
+			_last = []
+			if _full:
+				_full_at = get_viewport().get_camera_3d().global_position
+				print("rays: full at %d triangles, %d surfaces, %d pictures; %d meshes, %d left out" % [builder.used, _used.s, _used.p, _meshes.size(), _wanted.size()])
+				_meshes.erase(m)
+				_wanted.clear()
+		if not hurry and Time.get_ticks_usec() > until or builder.used - before > AT_ONCE * (4 if hurry else 1):
 			break
 
 
-## The sky as the engine mirrors it, as sharp as that is: the shader exchanges this light for that of what stands in front.
+## The street lamps near the camera, for light that the engine's own do not give: [place, reach, colour, 0].
+func _lamps() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or not night.on:
+		return out
+	var near := []
+	for k: String in world.loaded:
+		var n: Node3D = world.loaded[k]
+		if not n.has_meta("lights") or _box(n.position, cam.global_position) > 120.0:
+			continue
+		var a: PackedFloat32Array = n.get_meta("lights")
+		for i in range(0, a.size(), 7):
+			if a[i + 6] < NightLights.SIGN_RANGE:
+				continue
+			var p := n.position + Vector3(a[i], a[i + 1] - 0.3, a[i + 2])
+			near.append([p.distance_squared_to(cam.global_position), p, NightLights.tint(a, i), a[i + 6]])
+	near.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	for l: Array in near.slice(0, RayLight.MAX_LAMPS):
+		var c: Color = l[2].srgb_to_linear() * NightLights.LAMP_POWER
+		out.append_array([l[1].x, l[1].y, l[1].z, l[3], c.r, c.g, c.b, 0.0])
+	return out
+
+
+## True when everything near is known to the rays.
+func done() -> bool:
+	return not _last.is_empty() and _wanted.is_empty()
+
+
+## The sky as the engine mirrors it: what a ray sees that meets nothing.
 func _bake_sky() -> void:
 	var img := RenderingServer.environment_bake_panorama(daylight.env.get_rid(), false, Vector2i(512, 256))
 	if img == null or img.is_empty():
 		return
 	_sky = ImageTexture.create_from_image(img)
-	effect.sky = _sky
-	effect.sky_of = daylight.changed_at
+	if OS.is_debug_build() and hurry:
+		var sum := Vector3.ZERO
+		var all := 0.0
+		for y in range(0, 128, 4):
+			for x in range(0, 512, 8):
+				var a := (y + 0.5) / 256.0 * PI
+				var p := img.get_pixel(x, y)
+				var w := cos(a) * sin(a)
+				sum += Vector3(minf(p.r, 4.0), minf(p.g, 4.0), minf(p.b, 4.0)) * w
+				all += w
+		print("rays: the sky gives level ground %s, sun %s" % [sum / all, daylight._light.sun])
+	_sky_of = daylight.changed_at
+	for e: CompositorEffect in [effect, light]:
+		if e:
+			e.sky = _sky
 
 
 # ---------------------------------------------------------------- what is near
@@ -196,7 +252,8 @@ func _build() -> void:
 	if cam == null:
 		return
 	var eye := cam.global_position
-	if _full:
+	# no room for more: what is nearest is in it (they came in that order). Begun anew only once the camera is elsewhere, or it would never end
+	if _full and eye.distance_to(_full_at) > AGAIN:
 		_forget()
 	var t0 := Time.get_ticks_usec()
 	for k: String in _tiles.keys():
@@ -204,11 +261,10 @@ func _build() -> void:
 			_tiles.erase(k)
 	for k: String in _ground.keys():
 		if not world.loaded.has(k):
-			_rd.free_rid(_ground[k][0])
 			_ground.erase(k)
-	var out: Array[RDAccelerationStructureInstance] = []
 	var late := false
 	var new := {}                        # Mesh -> distance
+	var what := []                       # the tree is only made anew when this has changed
 	for k: String in world.loaded:
 		var n: Node3D = world.loaded[k]
 		var kind: String = n.get_meta("job").kind
@@ -219,46 +275,89 @@ func _build() -> void:
 				if late:
 					continue
 				var e := _add_ground(n)
-				if e.is_empty():
+				if e < 0:
 					continue
 				_ground[k] = e
-			_put(out, _ground[k], Transform3D(Basis(), n.position))
-			late = late or Time.get_ticks_usec() - t0 > MS_A_FRAME * 1000.0
+				late = Time.get_ticks_usec() - t0 > MS_A_FRAME * 1000.0 and not hurry
+			what.append([n.position, _ground[k], null, null])
 			continue
 		if not _tiles.has(k):
 			if late:
 				continue
 			_tiles[k] = {"node": n, "list": _things(n)}
+			late = Time.get_ticks_usec() - t0 > MS_A_FRAME * 1000.0 and not hurry
 		for a: Array in _tiles[k].list:
 			var at: Vector3 = n.position + a[2]
-			if at.distance_to(eye) - a[3] > RADIUS:
+			var far: float = at.distance_to(eye) - a[3]
+			if far > (RADIUS if a[4] == null else TREES):
 				continue
 			if not _meshes.has(a[0]):
-				var d: float = at.distance_to(eye) - a[3]
-				if d < new.get(a[0], INF):
-					new[a[0]] = d
+				if far < new.get(a[0], INF):
+					new[a[0]] = far
 				continue
-			var e: Array = _meshes[a[0]]
-			if e.is_empty():
-				continue
-			if a[4] == null:
-				_put(out, e, Transform3D(a[1].basis, n.position + a[1].origin))
-			else:
-				_put_many(out, e, n.position + a[1].origin, a[4], eye)
-	_wanted = new.keys()
+			if _meshes[a[0]] >= 0:
+				what.append([n.position, _meshes[a[0]], a[1], a[4]])
+	_wanted = [] if _full else new.keys()
 	_wanted.sort_custom(func(a: Mesh, b: Mesh) -> bool: return new[a] > new[b])
-	if out.is_empty():
+	if OS.is_debug_build() and hurry and not new.is_empty():
+		_count(new)
+	if late:
+		_in = 0.0                        # more is waiting: go on in the next frame
+	if what.is_empty():
 		_ready_to_trace(false)
 		return
-	_rd.tlas_build(_tlas, out)
+	if what.size() == _last.size() and eye.distance_to(_last_eye) < 12.0 and what.hash() == _last.hash():
+		return
+	_last = what
+	_last_eye = eye
+	var places := PackedFloat32Array()
+	var roots := PackedInt32Array()
+	var groups := []
+	for w: Array in what:
+		var n := 1
+		if w[3] == null:
+			var xf: Transform3D = w[2] if w[2] != null else Transform3D.IDENTITY
+			places.append_array([xf.basis.x.x, xf.basis.y.x, xf.basis.z.x, xf.origin.x, xf.basis.x.y, xf.basis.y.y, xf.basis.z.y, xf.origin.y,
+					xf.basis.x.z, xf.basis.y.z, xf.basis.z.z, xf.origin.z])
+			roots.append(w[1])
+			if not groups.is_empty() and groups[-1][3] > 1e8 and groups[-1][0] == w[0]:
+				groups[-1][2] += 1
+			else:
+				groups.append([w[0], roots.size() - 1, 1, 1e9])
+		else:
+			n = w[3].size() / 12
+			if roots.size() + n > MAX_INSTANCES:
+				continue
+			groups.append([w[0] + (w[2] as Transform3D).origin, roots.size(), n, TREES])
+			places.append_array(w[3])
+			var r := PackedInt32Array()
+			r.resize(n)
+			r.fill(w[1])
+			roots.append_array(r)
+		if roots.size() >= MAX_INSTANCES:
+			break
+	builder.all_things(places, roots, groups, eye, RADIUS + 200.0)
 	_ready_to_trace(true)
-	stats = {"meshes": _meshes.size(), "instances": out.size(), "surfaces": _used.s, "vertices": _used.v}
-	if late:
-		_in = 0.0                        # more ground is waiting: go on in the next frame
+	stats = {"meshes": _meshes.size(), "things": roots.size(), "groups": groups.size(), "surfaces": _used.s, "triangles": builder.used, "pictures": _used.p,
+			"ms": (Time.get_ticks_usec() - t0) / 1000.0}
+
+
+## For tests: what the missing meshes would need, by distance.
+func _count(new: Dictionary) -> void:
+	var by := PackedInt32Array([0, 0, 0, 0, 0, 0])
+	var top := []
+	for m: Mesh in new:
+		var n := 0
+		for i in m.get_surface_count():
+			n += (m as ArrayMesh).surface_get_array_index_len(i) / 3
+		by[clampi(int(maxf(new[m], 0.0) / 50.0), 0, 5)] += n
+		top.append([n, m.resource_path.get_file()])
+	top.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	print("rays: %d meshes to add, triangles by 50 m: %s, largest %s" % [new.size(), by, top.slice(0, 8)])
 
 
 func _ready_to_trace(yes: bool) -> void:
-	for e: CompositorEffect in [effect, occlusion]:
+	for e: CompositorEffect in [effect, light]:
 		if e:
 			e.ready_to_trace = yes
 
@@ -267,28 +366,6 @@ static func _box(corner: Vector3, eye: Vector3) -> float:
 	var dx := maxf(maxf(corner.x - eye.x, eye.x - corner.x - 384.0), 0.0)
 	var dz := maxf(maxf(eye.z - corner.z, corner.z - 384.0 - eye.z), 0.0)
 	return sqrt(dx * dx + dz * dz)
-
-
-func _put(out: Array[RDAccelerationStructureInstance], e: Array, xf: Transform3D) -> void:
-	if out.size() >= MAX_INSTANCES:
-		return
-	var i := RDAccelerationStructureInstance.new()
-	i.blas = e[0]
-	i.id = e[1]
-	i.hit_sbt_range = -1                 # rays asked from a compute shader need no hit shaders
-	i.transform = xf
-	i.flags = RenderingDevice.ACCELERATION_STRUCTURE_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT
-	out.append(i)
-
-
-func _put_many(out: Array[RDAccelerationStructureInstance], e: Array, at: Vector3, xf: PackedFloat32Array, eye: Vector3) -> void:
-	for i in range(0, xf.size(), 12):
-		if NearSolids.nothing(xf, i / 12):
-			continue
-		var p := at + Vector3(xf[i + 3], xf[i + 7], xf[i + 11])
-		if p.distance_squared_to(eye) < TREES * TREES:
-			_put(out, e, Transform3D(Basis(Vector3(xf[i], xf[i + 4], xf[i + 8]), Vector3(xf[i + 1], xf[i + 5], xf[i + 9]),
-					Vector3(xf[i + 2], xf[i + 6], xf[i + 10])), p))
 
 
 ## The things of a tile's node: [mesh, transform, middle, radius, transforms of the repeated ones or null].
@@ -303,29 +380,37 @@ func _things(n: Node3D) -> Array:
 		elif c is MeshInstance3D and c.mesh and c.visibility_range_begin <= 0.0 and not c.has_meta("cells"):
 			var b: AABB = c.transform * c.mesh.get_aabb()
 			out.append([c.mesh, c.transform, b.get_center(), b.size.length() * 0.5, null])
+	# the trees, by square and model, as the sun sees them
+	var cells: Dictionary = n.get_meta("trees", {})
+	for at: Vector2i in cells:
+		var rows: PackedFloat32Array = cells[at][0]
+		var by := {}
+		var mid := Vector3.ZERO
+		for a in range(0, rows.size(), TreeLibrary.FLOATS):
+			var kind := int(rows[a + 13])
+			if not by.has(kind):
+				by[kind] = PackedFloat32Array()
+			by[kind].append_array(rows.slice(a, a + 12))
+			mid += Vector3(rows[a + 3], rows[a + 7], rows[a + 11])
+		mid /= maxf(rows.size() / TreeLibrary.FLOATS, 1.0)
+		for kind: int in by:
+			out.append([TreeLibrary.meshes[kind][TreeLibrary.SHADE], Transform3D.IDENTITY, mid, 40.0, by[kind]])
 	return out
 
 
 # ---------------------------------------------------------------- copies on the graphics card
-func _room(what: String, n: int, most: int) -> int:
-	var at: int = _used[what]
-	if at + n > most:
-		_full = true
-		return -1
-	_used[what] = at + n
-	return at
-
-
-func _add_mesh(mesh: Mesh) -> Array:
+func _add_mesh(mesh: Mesh) -> int:
 	if not mesh is ArrayMesh:
-		return []
-	var geo: Array[RDAccelerationStructureGeometry] = []
+		return -1
+	var parts := []
 	var table := PackedByteArray()
 	var rid := mesh.get_rid()
 	var many: Array = mesh.get_meta("parts", [])       # surfaces of many materials (tools/build_pack.gd)
+	var take := []
+	var size := Vector3i.ZERO                          # bytes of corners, words, indices
 	for i in mesh.get_surface_count():
 		var mat := mesh.surface_get_material(i) as ShaderMaterial
-		if mat == null or mat.shader == null or not "world_" in mat.shader.resource_path or "blend" in mat.shader.resource_path:
+		if mat == null or mat.shader == null or not ("world_" in mat.shader.resource_path or "tree_" in mat.shader.resource_path) or "blend" in mat.shader.resource_path:
 			continue                           # paint on the road and water are not traced
 		var verts: int = mesh.surface_get_array_len(i)
 		var count: int = mesh.surface_get_array_index_len(i)
@@ -333,86 +418,76 @@ func _add_mesh(mesh: Mesh) -> Array:
 		if count == 0 or fmt & RenderingServer.ARRAY_FLAG_COMPRESS_ATTRIBUTES:
 			continue
 		var stride := RenderingServer.mesh_surface_get_format_attribute_stride(fmt, verts)
-		var wide := verts > 65535
-		var v := _room("v", verts, POSITIONS)
-		var w := _room("w", verts * stride / 4, WORDS)
-		var x := _room("i32", count, INDICES) if wide else _room("i16", count + count % 2, INDICES)
-		if v < 0 or w < 0 or x < 0 or _used.s + geo.size() >= MAX_SURFACES:
-			_full = true
-			return []
-		_rd.buffer_copy(RenderingServer.mesh_surface_get_vertex_buffer_rd_rid(rid, i), _positions, 0, v * 12, verts * 12)
+		var wide := 4 if verts > 65535 else 2
+		take.append([i, mat, verts, count, fmt, stride, wide, size])
+		size += Vector3i(verts * 12, verts * stride, (count * wide + 3) / 4 * 4)
+	if take.is_empty():
+		return -1
+	var pos := builder.scratch("positions", size.x)
+	var words := builder.scratch("words", size.y)
+	var indices := builder.scratch("indices", size.z)
+	for t: Array in take:
+		var i: int = t[0]
+		var mat: ShaderMaterial = t[1]
+		var verts: int = t[2]
+		var count: int = t[3]
+		var fmt: int = t[4]
+		var stride: int = t[5]
+		var wide: int = t[6]
+		var at: Vector3i = t[7]
+		_rd.buffer_copy(RenderingServer.mesh_surface_get_vertex_buffer_rd_rid(rid, i), pos, 0, at.x, verts * 12)
 		if stride > 0:
-			_rd.buffer_copy(RenderingServer.mesh_surface_get_attribute_buffer_rd_rid(rid, i), _words, 0, w * 4, verts * stride)
-		_rd.buffer_copy(RenderingServer.mesh_surface_get_index_buffer_rd_rid(rid, i), _index32 if wide else _index16, 0,
-				x * (4 if wide else 2), count * (4 if wide else 2))
-		var cutout := "scissor" in mat.shader.resource_path
-		geo.append(_geometry(v, verts, x, count, wide, not cutout))
-		var flags := 1 if wide else 0
-		if mat.get_shader_parameter("vertex_colour") and fmt & Mesh.ARRAY_FORMAT_COLOR:
-			flags |= 2
-		if i < many.size() and not many[i].is_empty():
-			var numbers: PackedFloat32Array = (mat.get_shader_parameter("table") as Texture2D).get_meta("numbers")
-			geo.pop_back()
+			_rd.buffer_copy(RenderingServer.mesh_surface_get_attribute_buffer_rd_rid(rid, i), words, 0, at.y, verts * stride)
+		_rd.buffer_copy(RenderingServer.mesh_surface_get_index_buffer_rd_rid(rid, i), indices, 0, at.z, count * wide)
+		var path := mat.shader.resource_path
+		var cutout := "scissor" in path or "leaves" in path or "far" in path
+		var uv := RenderingServer.mesh_surface_get_format_offset(fmt, verts, Mesh.ARRAY_TEX_UV) / 4 if fmt & Mesh.ARRAY_FORMAT_TEX_UV else 255
+		var wide_flag := 1 if wide == 4 else 0
+		if _used.s + take.size() + (many[i].size() / 3 if i < many.size() else 0) >= MAX_SURFACES:
+			_full = true
+			return -1
+		var rows := mat.get_shader_parameter("table") as Texture2D         # none: the game has given the mesh its own material (PotPlants)
+		if i < many.size() and not many[i].is_empty() and rows:
+			var numbers: PackedFloat32Array = rows.get_meta("numbers")
 			for q in range(0, many[i].size(), 3):
 				var k: int = many[i][q] * 20
-				if _used.s + geo.size() >= MAX_SURFACES:
-					_full = true
-					return []
-				geo.append(_geometry(v, verts, x + many[i][q + 1], many[i][q + 2], wide, not cutout))
-				var f := (1 if wide else 0) | (16 if fmt & Mesh.ARRAY_FORMAT_TEX_UV else 0) | (8 if numbers[k + 16] > 0.0 else 0) \
-						| (2 if numbers[k + 14] > 0.5 and fmt & Mesh.ARRAY_FORMAT_COLOR else 0)
-				table.append_array(_surface(v, w, stride / 4,
-						RenderingServer.mesh_surface_get_format_offset(fmt, verts, Mesh.ARRAY_TEX_UV) / 4 if f & 16 else 0, x + many[i][q + 1], f,
-						_picture_at(mat, int(numbers[k + 8])), numbers[k + 6] if cutout else 0.0,
+				var f := (16 if uv != 255 else 0) | (8 if numbers[k + 16] > 0.0 else 0) | (2 if numbers[k + 14] > 0.5 and fmt & Mesh.ARRAY_FORMAT_COLOR else 0)
+				parts.append([at.x / 4, at.y / 4, stride / 4, uv, at.z / wide + many[i][q + 1], many[i][q + 2] / 3, _used.s + table.size() / 48, f | wide_flag])
+				table.append_array(_surface(f, _picture_at(mat, int(numbers[k + 8])), numbers[k + 6] if cutout else 0.0,
 						Color(numbers[k], numbers[k + 1], numbers[k + 2], numbers[k + 3]).linear_to_srgb(), Vector2(numbers[k + 12], numbers[k + 13])))
 			continue
+		var f := 16 if uv != 255 else 0
+		if mat.get_shader_parameter("vertex_colour") and fmt & Mesh.ARRAY_FORMAT_COLOR:
+			f |= 2
 		var glow: Variant = mat.get_shader_parameter("glow")
 		if glow is Color and glow.r > 0.0:
-			flags |= 8
-		var uv := 0
-		if fmt & Mesh.ARRAY_FORMAT_TEX_UV:
-			flags |= 16
-			uv = RenderingServer.mesh_surface_get_format_offset(fmt, verts, Mesh.ARRAY_TEX_UV) / 4
+			f |= 8
 		var tex: Variant = mat.get_shader_parameter("albedo_tex")
 		var tint: Variant = mat.get_shader_parameter("tint")
 		var cut: Variant = mat.get_shader_parameter("cutoff")
 		var scale: Variant = mat.get_shader_parameter("uv_scale")
-		table.append_array(_surface(v, w, stride / 4, uv, x, flags, _picture(tex) if tex is Texture2D else 65535,
-				(cut if cut != null else 0.5) if cutout else 0.0, tint if tint != null else Color.WHITE,
-				scale if scale != null else Vector2.ONE))
-	return _structure(geo, table)
+		parts.append([at.x / 4, at.y / 4, stride / 4, uv, at.z / wide, count / 3, _used.s + table.size() / 48, f | wide_flag])
+		table.append_array(_surface(f, _picture(tex) if tex is Texture2D else 65535, (cut if cut != null else 0.5) if cutout else 0.0,
+				tint if tint is Color else Color.WHITE, scale if scale is Vector2 else Vector2.ONE))
+	return _tree_of(parts, table, mesh.get_aabb())
 
 
-func _geometry(v: int, verts: int, x: int, count: int, wide: bool, opaque: bool) -> RDAccelerationStructureGeometry:
-	var g := RDAccelerationStructureGeometry.new()
-	g.vertex_buffer = _positions
-	g.vertex_format = RenderingDevice.DATA_FORMAT_R32G32B32_SFLOAT
-	g.vertex_stride = 12
-	g.vertex_offset = v * 12
-	g.vertex_count = verts
-	g.index_buffer = _index32 if wide else _index16
-	g.index_offset = x * (4 if wide else 2)
-	g.index_count = count
-	g.flags = RenderingDevice.ACCELERATION_STRUCTURE_GEOMETRY_OPAQUE_BIT if opaque else 0
-	return g
+func _tree_of(parts: Array, table: PackedByteArray, box: AABB) -> int:
+	if parts.is_empty():
+		return -1
+	var root := builder.mesh(parts, box)
+	if root < 0:
+		_full = true
+		return -1
+	_rd.buffer_update(_surfaces, _used.s * 48, table.size(), table)
+	_used.s += table.size() / 48
+	return root
 
 
-## 64 bytes, as `Surface` in the shader.
-static func _surface(v: int, w: int, stride: int, uv: int, x: int, flags: int, picture: int, cutoff: float, tint: Color,
-		scale: Vector2) -> PackedByteArray:
+## 48 bytes, as `Surface` in shaders/rt_trace.glslinc.
+static func _surface(flags: int, picture: int, cutoff: float, tint: Color, scale: Vector2) -> PackedByteArray:
 	var t := tint.srgb_to_linear()
-	return PackedInt32Array([v, w, stride, uv, x, flags, picture]).to_byte_array() \
-			+ PackedFloat32Array([cutoff, t.r, t.g, t.b, t.a, scale.x, scale.y, 0.0, 0.0]).to_byte_array()
-
-
-func _structure(geo: Array[RDAccelerationStructureGeometry], table: PackedByteArray) -> Array:
-	if geo.is_empty():
-		return []
-	var first := _room("s", geo.size(), MAX_SURFACES)
-	_rd.buffer_update(_surfaces, first * 64, table.size(), table)
-	var blas := _rd.blas_create(geo, RenderingDevice.ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT)
-	_rd.blas_build(blas)
-	return [blas, first]
+	return PackedFloat32Array([t.r, t.g, t.b, t.a, scale.x, scale.y, cutoff]).to_byte_array() + PackedInt32Array([picture, flags, 0, 0, 0]).to_byte_array()
 
 
 ## The same for a picture that lies at `place` (the table of materials, godot/FORMAT.md).
@@ -472,46 +547,50 @@ func _copy_picture(from: RID, layer: int, size: int) -> void:
 	_rd.free_rid(set_)
 
 
-## The ground of a tile, a vertex every 6 m, with the number of its layer as colour.
-func _add_ground(n: Node3D) -> Array:
+## The ground of a tile, a vertex every 6 m, with the number of its layer as colour. Its tree's root, -1: none.
+func _add_ground(n: Node3D) -> int:
 	const STEP := 4
 	const SIDE_V := 65
 	var d: TerrainTileData = n.get_meta("terrain", null)
-	if d == null or d.has_holes:
-		return []
+	if d == null:
+		return -1
 	_ground_pictures(n.get_meta("job").zone)
 	var pos := PackedFloat32Array()
 	pos.resize(SIDE_V * SIDE_V * 3)
 	var col := PackedByteArray()
 	col.resize(SIDE_V * SIDE_V * 4)
 	var lay := d.layers.get_data()
+	var heights := d.heights
 	var k := 0
+	var low := INF
+	var top := -INF
 	for j in SIDE_V:
 		for i in SIDE_V:
+			var h := heights[j * STEP * 257 + i * STEP] - 0.25      # below the roads that lie on it
+			low = minf(low, h)
+			top = maxf(top, h)
 			pos[k * 3] = i * STEP * 1.5
-			pos[k * 3 + 1] = d.heights[j * STEP * 257 + i * STEP] - 0.25      # below the roads that lie on it
+			pos[k * 3 + 1] = h
 			pos[k * 3 + 2] = -j * STEP * 1.5
 			col[k * 4] = mini(lay[(mini(j * STEP + 2, 255) + 1) * 258 + mini(i * STEP + 2, 255) + 1], 31)
 			k += 1
-	var idx := PackedByteArray()
-	idx.resize((SIDE_V - 1) * (SIDE_V - 1) * 12)
-	k = 0
+	var idx := PackedInt32Array()
 	for j in SIDE_V - 1:
 		for i in SIDE_V - 1:
+			if d.has_holes:
+				var hole := false                # a tunnel's mouth: 255 in any of its 4 x 4 squares
+				for y in STEP:
+					for x in STEP:
+						hole = hole or lay[(j * STEP + y + 1) * 258 + i * STEP + x + 1] == 255
+				if hole:
+					continue
 			var a := j * SIDE_V + i
-			for q: int in [a, a + SIDE_V, a + SIDE_V + 1, a, a + SIDE_V + 1, a + 1]:
-				idx.encode_u16(k, q)
-				k += 2
-	var v := _room("v", SIDE_V * SIDE_V, POSITIONS)
-	var w := _room("w", SIDE_V * SIDE_V, WORDS)
-	var x := _room("i16", idx.size() / 2, INDICES)
-	if v < 0 or w < 0 or x < 0:
-		return []
-	_rd.buffer_update(_positions, v * 12, pos.size() * 4, pos.to_byte_array())
-	_rd.buffer_update(_words, w * 4, col.size(), col)
-	_rd.buffer_update(_index16, x * 2, idx.size(), idx)
-	return _structure([_geometry(v, SIDE_V * SIDE_V, x, idx.size() / 2, false, true)],
-			_surface(v, w, 1, 0, x, 4, 65535, 0.0, Color.WHITE, Vector2.ONE))
+			idx.append_array([a, a + SIDE_V, a + SIDE_V + 1, a, a + SIDE_V + 1, a + 1])
+	_rd.buffer_update(builder.scratch("positions", pos.size() * 4), 0, pos.size() * 4, pos.to_byte_array())
+	_rd.buffer_update(builder.scratch("words", col.size()), 0, col.size(), col)
+	_rd.buffer_update(builder.scratch("indices", idx.size() * 4), 0, idx.size() * 4, idx.to_byte_array())
+	return _tree_of([[0, 0, 1, 255, 0, idx.size() / 3, _used.s, 1 | 4]], _surface(4, 65535, 0.0, Color.WHITE, Vector2.ONE),
+			AABB(Vector3(0, low, -384), Vector3(384, top - low, 384)))
 
 
 ## The first 32 layers of the pictures are the ground's.
@@ -526,7 +605,6 @@ func _ground_pictures(zone: String) -> void:
 		var one := _rd.texture_create_shared_from_slice(RDTextureView.new(), from, i, 0, 1)
 		_copy_picture(one, i, SIDE)
 		_rd.free_rid(one)
-	_repeats = par.layer_repeat
-	for e: CompositorEffect in [effect, occlusion]:
-		if e:
-			e.repeats = _repeats
+	var rep: PackedFloat32Array = par.layer_repeat.duplicate()
+	rep.resize(32)
+	_rd.buffer_update(_ground_repeats, 0, 128, rep.to_byte_array())

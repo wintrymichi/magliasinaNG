@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://c3xnk4r87nxfw"
+path="res://.godot/imported/bvh_sort.glsl-392833e3c37ce3db4e35da53afb3c987.res"
+
+[deps]
+
+source_file="res://shaders/bvh_sort.glsl"
+dest_files=["res://.godot/imported/bvh_sort.glsl-392833e3c37ce3db4e35da53afb3c987.res"]
+
+[params]
+

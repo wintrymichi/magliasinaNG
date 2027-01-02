@@ -31,7 +31,6 @@ uniform bool tall = false;                                       // the grass th
 global uniform float wave_clock;
 global uniform vec4 grass_car;                                   // the car's middle in the scene; w: half its width
 global uniform vec4 grass_way;                                   // its direction (x, z), half its length
-global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disable;
 
 varying vec3 tone;
 varying float up;
@@ -201,7 +200,7 @@ void fragment() {
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.2;
 	BACKLIGHT = colour * (tall ? vec3(0.85, 0.80, 0.50) : vec3(0.55, 0.60, 0.25)) * high * (1.0 - stone);
-	AO = mix(0.45, 1.0, clamp(high * 1.6, 0.0, 1.0)) * texture(rt_ao, SCREEN_UV).r;
+	AO = mix(0.45, 1.0, clamp(high * 1.6, 0.0, 1.0));
 	AO_LIGHT_AFFECT = 0.25;
 	LIGHT_OF_THE_PLACE((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)
 }
