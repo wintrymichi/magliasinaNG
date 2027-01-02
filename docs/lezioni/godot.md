@@ -1439,3 +1439,17 @@ michi, build 41: 13 to 17 fps at 170 to 200 km/h in Lugano, 70 standing. Not rep
 - A script added to a running test series (class_name not yet in the class cache) broke a test that started at that moment: it printed the same error 778,000 times for ten minutes. Commit, import, then start tests.
 - The first step of a picture also holds what a test does after `await physics_frame`: 430 ms of "step game" were the test's own loading of the road net.
 - Still open: the first wall broken where the collision cell was not read yet (40 to 390 ms, now "body not ready" in the log of --slow).
+
+## Far levels in one mesh a tile, one value a house (2027-01-02, pack format 2, BUILDER 17)
+
+- 100 tiles round central Lugano, Ultra, `tests/card_memory.tscn`: 41,347 buffers in 2,976 MB before, 28,234 in 2,387 MB after: 589 MB less. Draw calls 20 % fewer, triangles 8 % more (a joined
+  mesh is not culled piece by piece). On the 25 innermost tiles alone it was only 163 MB: the fine levels stay there. Measure such a change with the outer tiles in.
+- What is left: the fine levels of houses have 5 to 7 surfaces in two levels, because pictures outside the shared arrays need a surface of their own.
+- White dots on far houses: the dissolve took its grain from the pixel, wall, roof and window parts each for themselves. Now from the house's place in the plan (`uv2.x`), the same in all its parts.
+  Parts without a wall near count as a house of their own only from 30 m on; before that 20,925 "houses" came out of 3,649.
+- `ivec4[index]` with a changing index in a shader: "OpVectorExtractDynamic is not supported yet", Godot's shader optimizer gives up on the whole shader. Write the choice out. The line is in the log only
+  with a renderer (xvfb-run), never headless: look for it after each change of a shader.
+- "Children name does not match parent name in hashtable" and "already has a parent" when jumping: the packs held the engine's own names ("@MeshInstance3D@4729"), and the running game gives the same
+  number again. The builder now names every node. Packs up to BUILDER 16 still have them.
+- `card_limit_test` needs `--quality=3` (4 checks fail otherwise); `destruction_test --what=wall` finds no free wall at spot_lugano_terminale, take ti_1_0_spawn_ligiaun.
+- A trial of some tiles without the package `far` prints SCRIPT ERRORs from far_view.gd: not a fault of the change.

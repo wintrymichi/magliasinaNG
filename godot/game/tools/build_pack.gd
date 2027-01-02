@@ -980,6 +980,7 @@ func _tile_scene(file: String, objects: Array, instances: Array, lights: Array, 
 				mi.set_meta("soft", InstanceChunk.own_shaders(mi))
 				mi.set_meta("away", mi.mesh.resource_path)
 				mi.mesh = null
+			mi.name = "o%d" % root.get_child_count()      # the engine's own "@MeshInstance3D@4729" is given again in the running game
 			root.add_child(mi)
 			mi.owner = root
 	for g: Dictionary in instances:
@@ -1051,6 +1052,7 @@ func _instances(root: Node3D, g: Dictionary) -> void:
 			if l == 0:
 				node.set_meta("ids", ids)
 			node.add_to_group("g_" + str(g.group).get_slice("/", 0), true)
+			node.name = "o%d" % root.get_child_count()      # the engine's own "@MeshInstance3D@4729" is given again in the running game
 			root.add_child(node)
 			node.owner = root
 

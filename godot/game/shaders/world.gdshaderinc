@@ -151,7 +151,8 @@ void vertex() {
 			mid = vec3(float(piece & 63), float(piece >> 6 & 63), float(piece >> 12 & 63)) * 8.0 + vec3(-60.0, 0.0, -444.0);
 			whole_from = float(piece >> 18) * 24.0 * detail;
 			int n = (code >> 16) - 1;
-			stands_in = (stand_in[n >> 5] >> (n & 31) & 1) != 0;
+			int bits = n < 64 ? (n < 32 ? stand_in.x : stand_in.y) : (n < 96 ? stand_in.z : stand_in.w);		// not stand_in[n >> 5]: Godot's shader optimizer gives up on it
+			stands_in = (bits >> (n & 31) & 1) != 0;
 		}
 	}
 	if (INSTANCE_CUSTOM.x + INSTANCE_CUSTOM.y > 0.0) {
