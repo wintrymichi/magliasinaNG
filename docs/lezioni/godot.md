@@ -1050,6 +1050,24 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - GDScript: `breaking.gd` has no `car` of its own in every function; a replace by script over several files needs the import run at once, which names each such place.
 - A person on foot is the game's one body too (`Mover`), and the car left behind is a `Parked`. The other way round (car stays the body, person a second one) would have
   asked map, origin, breaking, traffic and sound to follow two things.
+
+## The boats (2.1.2027)
+
+- One function gives the waves (`Lake.wave`), for the physics and, with the same numbers, for the shader. Wave lengths and times go whole times into 384 m and 384 s, as
+  the water's small ripples do: else a move of the origin or the clock's new start is a jolt under the hull.
+- Steering had the wrong sign twice at once (force at the stern and lean), so the boat leaned outwards and ran straight. Check the circle and the lean by numbers
+  (tests/boat_pool) before looking at pictures.
+- Planing lift as a plain force shakes at 120 Hz: it needs its damping worked out within the step (implicit), as a tyre's spring does.
+- Without gas the sports boat ran on for 215 m: a propeller that is not driven is a brake and has to be in the model.
+- Blender merges equal material slots in a boolean cut, and the numbers of the faces' materials then mean others: give the materials once, after the cuts.
+- `_set` is a method of every Object: a helper with that name and other arguments is a parse error, and then the whole vehicle is missing from the menu while
+  garage_test still says "all passed". Look for SCRIPT ERROR too.
+- Particles do not move while `disable_3d` is on, and the wake's compute steps do. A test that saves time so has to draw the last second in a small window.
+- The map in the software renderer takes minutes for one picture of the lake. tests/boat_water.gd shows sky, water and boat without the map in 30 s.
+- What the player left last is "the car's place" only on land: a boat boarded from foot stored a place in the water, and the car would have come back in the lake (Boat._in_lake).
+- `height_at` and the lake's rectangles are missing for a moment after a jump. "No ground known" is not "shallow": tests must ask for both before they call a place a shore.
+- Zones in two parts (`.part1.pck`): with only one of them the middle of Lake Lugano was dry for the search of the moorings.
+
 - far_test said "1 twice" in two full runs of the tests (three games at once) and never in six runs of its own. While driving, a coarse cell always stays until what
   takes its place is there, so cells lie double for some pictures by design; `load_now` can end in such a picture. The test now gives it up to 120 pictures, then counts.
 

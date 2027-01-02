@@ -88,6 +88,8 @@ holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the p
 | `godot/game/textures/walk_*.png`: asphalt of the pavements | MagliasinaNG | CC BY-NC 4.0 | drawn by `beamng/pipeline/kerb_textures.py`, no picture read |
 | `godot/game/air/models/*`: the fighter and its paint | our own work | CC BY-NC 4.0, as the rest of the map | made of curves and painted by `godot/jet/`, no real type, no maker's sign |
 | `godot/game/audio/jet/`: its sounds | Work With Sounds / Torsten Nilsson; Joseph Sardin (BigSoundBank) | CC BY 4.0; free | cut and changed, see `godot/game/audio/CREDITS.md` |
+| `godot/game/boat/models/*`: three motor boats and their painted wood | our own work | CC BY-NC 4.0, as the rest of the map | made by `godot/boats/`, no real type, no maker's sign |
+| the letters on the boats | font Inter, The Inter Project Authors | SIL Open Font License 1.1 | only as meshes, the font itself is not in the game |
 | `godot/game/traffic/ticino.net`: lanes, junctions, lights and flows | MagliasinaNG | CC BY-NC 4.0 | made by `godot/export/traffic_net.py` from the level's own `ai/roads.json` and `ai/signals.json`; lights from OpenStreetMap (ODbL 1.0), roads as in the map (see its sources) |
 | `godot/game/audio/*/*.ogg` (tyres, blows, birds, bells, water) | Joseph Sardin, BigSoundBank.com, cut by `godot/game/audio/make_sounds.py` | free of rights, commercial use allowed | every recording and its page in `godot/game/audio/CREDITS.md` |
 | `godot/game/bin/engine_sim.*`: engine sound simulation firing-order, linked with godot-cpp | Meenic; Godot Engine contributors | MIT, both texts in `godot/game/audio/CREDITS.md` (they must ship with the game) | https://github.com/Meenic/firing-order, https://github.com/godotengine/godot-cpp |
