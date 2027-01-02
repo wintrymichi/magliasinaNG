@@ -63,6 +63,27 @@ func _ready() -> void:
 	for i in 4:
 		_dust.append(_emitter(true, 26))
 		_flakes.append(_emitter(false, 60))
+	_warm()
+
+
+## Everything is used once while the map loads: the first body and the first material of their kind took 20 to 160 ms, in the picture of
+## the first blow.
+func _warm() -> void:
+	var at := Node3D.new()
+	at.position = Vector3(0, -900, 0)
+	add_child(at)
+	for m: Material in [brick, tinted(Color(0.9, 0.85, 0.8)), heap, floor_mat, wood]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _lumps[0].mesh
+		mi.material_override = m
+		at.add_child(mi)
+	for d: Dictionary in _lumps + _bricks:
+		var b := body(d.mesh, d.shape, 1.0, Transform3D(Basis.IDENTITY, Vector3(at.get_child_count() * 2.0, 0, 0)), Vector3.ZERO)
+		b.collision_layer = 0
+		b.collision_mask = 0
+		b.gravity_scale = 0.0
+		at.add_child(b)
+	get_tree().create_timer(1.0).timeout.connect(at.queue_free)
 
 
 static func _material(s: Shader, file: String, rough: float) -> ShaderMaterial:
