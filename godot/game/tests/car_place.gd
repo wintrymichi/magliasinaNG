@@ -4,7 +4,8 @@ extends Node
 ##       --hours=16.5,23 --size=1920x1080
 
 const VIEWS := {"front": [Vector3(-3.6, 1.15, -4.9), Vector3(0, 0.62, -0.1), 36.0], "rear": [Vector3(3.6, 1.5, 4.9), Vector3(0, 0.66, 0.1), 36.0],
-	"side": [Vector3(-6.4, 0.95, 0), Vector3(0, 0.68, 0), 32.0]}
+	"side": [Vector3(-6.4, 0.95, 0), Vector3(0, 0.68, 0), 32.0],
+	"high": [Vector3(4.6, 2.5, 4.0), Vector3(0, 0.55, 0.0), 46.0], "lamp": [Vector3(2.0, 1.25, 3.6), Vector3(0.45, 0.72, 1.7), 34.0]}
 
 
 func _ready() -> void:

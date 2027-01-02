@@ -205,13 +205,18 @@ func bend(from: StandardMaterial3D, painted: bool, both := false) -> ShaderMater
 	if from.resource_name == "paint":
 		m.set_shader_parameter("flake", 1.0)
 	if from.resource_name == "gap":
-		m.set_shader_parameter("thin", 0.0045)
+		m.set_shader_parameter("thin", 0.0)       # the lines are in the paint's picture
 	_mats.append(m)
 	follow(from, m)
 	return m
 
 
 static func follow(from: StandardMaterial3D, to: ShaderMaterial) -> void:
+	# another car has its own pictures: with those of the one before, the light ran over the panels in ragged spots
+	if from.normal_texture and to.get_shader_parameter("normal_map") != from.normal_texture:
+		to.set_shader_parameter("normal_map", from.normal_texture)
+	if from.albedo_texture and to.get_shader_parameter("albedo_map") != from.albedo_texture:
+		to.set_shader_parameter("albedo_map", from.albedo_texture)
 	if to.get_shader_parameter("albedo") != from.albedo_color:
 		to.set_shader_parameter("albedo", from.albedo_color)
 	var glow := from.emission_energy_multiplier if from.emission_enabled else 0.0
