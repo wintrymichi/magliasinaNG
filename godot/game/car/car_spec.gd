@@ -32,6 +32,8 @@ var dials := []                        ## as CarBody.DIALS; [] if the model has 
 var rim := 0.228                       ## m, radius of the rim inside the tyre
 var blocks := false                    ## tyres for loose ground
 var rim_colour := Color(0, 0, 0, 0)    ## linear
+var pipes: Array[Vector3] = []         ## ends of the tail pipes; [] as in Exhaust.PIPES; pops = 0 for none
+var tread := 0.185                     ## m, width of the tyre marks
 var chase := Vector2(5.9, 1.15)        ## camera: m behind, height of what it looks at
 var circle := Vector2(6.6, 0.75)       ## the same round the car in the menu
 var drag := 0.40                       ## N per (m/s)2
@@ -49,6 +51,7 @@ var reverse := -3.4
 var final_drive := 3.9
 var clutch_nm := 420.0
 var shift_s := 0.22
+var pops := 0.35                       ## how much the exhaust bangs, 0 to 1 (car/exhaust.gd)
 
 var front_drive := 1.0                 ## part of the torque that goes to the front axle
 var lock_front := 40.0                 ## Nm per rad/s between the wheels of an axle, and the most it holds
@@ -137,6 +140,7 @@ static func sport() -> CarSpec:
 	s.final_drive = 3.1
 	s.clutch_nm = 1500.0
 	s.shift_s = 0.10
+	s.pops = 1.0
 	s.front_drive = 0.0
 	s.lock_front = 0.0
 	s.lock_rear = 90.0
@@ -174,6 +178,7 @@ static func rally() -> CarSpec:
 	s.final_drive = 4.1
 	s.clutch_nm = 640.0
 	s.shift_s = 0.13
+	s.pops = 0.85
 	s.front_drive = 0.42
 	s.lock_front = 35.0
 	s.lock_rear = 60.0

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cuts every sound of the game except the engine (godot/engine_sim) out of the free recordings named in source/sources.json.
 
-    python3 godot/game/audio/make_sounds.py RECORDINGS [OUT] [--only car|world|menu|jet]
+    python3 godot/game/audio/make_sounds.py RECORDINGS [OUT] [--only car|world|menu|jet|exhaust]
 
 RECORDINGS: the folder with the files of the draft release godot-recordings (source/fetch.py). Needs numpy and ffmpeg. The tools are in recordings.py.
 """
@@ -165,14 +165,42 @@ def jet(rec, out):
     R.save(out, "jet", "jet_blast", R.fade(x * 0.95 / np.abs(x).max(), 0.002, 0.8), q=5)
 
 
+def exhaust(rec, out):
+    """Pops of the tail pipe (car/exhaust.gd). The sports exhaust of a Golf on the overrun, one pop after the other with the engine far below
+    them, from the draft release godot-recordings; the body of the big bangs is an explosion of godot-recordings-jet."""
+    cuts = []
+    for a, b, n in ((3.6, 4.4, 5), (5.95, 6.6, 3), (9.2, 9.7, 2), (11.1, 11.5, 2), (13.1, 13.7, 4), (17.95, 18.45, 3)):
+        x = R.high(R.load(rec, "Golf_Mk7_with_Armytrix", a, b), 70)
+        for i in R.onsets(x, n, 0.07, True, lead=0.001):
+            # the next pop must not be in it
+            y = x[i:i + int(0.085 * R.FS)]
+            if len(y) > 0.08 * R.FS:
+                cuts.append(R.fade(y / np.abs(y).max(), 0.0005, 0.045))
+    # the sharpest first: most of their strength in the first hundredth of a second
+    cuts.sort(key=lambda y: -(y[:R.FS // 50] ** 2).sum() / (y ** 2).sum())
+    for k, y in enumerate(cuts[:8]):
+        R.save(out, "car", f"pop_{k}", y * 0.85, q=5)
+    low = R.load(rec, "explosion-1-s1807")
+    low = R.tint(R.speed(low[R.onsets(low, 1)[0]:], 0.62), -5.0 * np.maximum(np.log2(R.MID / 400), 0))
+    low = low / np.abs(low).max()
+    for k, y in enumerate(cuts[:5]):
+        y = R.speed(np.pad(y, (0, int(0.01 * R.FS))), 0.62)
+        x = np.zeros(max(len(y), len(low)))
+        x[:len(y)] += y
+        x[:len(low)] += 0.75 * low
+        x = np.tanh(1.6 * x / np.abs(x).max())
+        R.save(out, "car", f"bang_{k}", R.fade(x * 0.95 / np.abs(x).max(), 0.0005, 0.08), q=5)
+    print(f"   {len(cuts)} pops found")
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("recordings")
     a.add_argument("out", nargs="?", default=HERE)
-    a.add_argument("--only", choices=["car", "world", "menu", "jet"])
+    a.add_argument("--only", choices=["car", "world", "menu", "jet", "exhaust"])
     a = a.parse_args()
-    for k, f in (("car", car), ("world", world), ("menu", menu), ("jet", jet)):
-        if a.only == k or a.only is None and k != "jet":
+    for k, f in (("car", car), ("world", world), ("menu", menu), ("jet", jet), ("exhaust", exhaust)):
+        if a.only == k or a.only is None and k not in ("jet", "exhaust"):
             print(k)
             f(a.recordings, a.out)
 
