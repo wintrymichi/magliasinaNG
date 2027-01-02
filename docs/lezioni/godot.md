@@ -1688,3 +1688,20 @@ not drawn or standing with the old parent. So it came by chance, later in a long
 3 of 1,707 things lost before, 0 of 13,308 after.
 
 Island posts stayed in the air because their solid box still stood in the island's ground (40 cm stay there); the box now begins above it (from 4daad4e6, without the tank).
+
+## The tank (2027-01-02)
+
+- It is a `Ride` with a `Mover` on the game's own body (56,000 kg): `Destruction` reads mass, speed and size of `game.car` and needs no second way in. `Ride.board()` switches
+  the breaking of houses off, as the jet needs it; the tank switches it on again after `super()`.
+- A test that runs with `--script` is compiled before the autoloads exist: anything that reaches `Driving` or `Graphics` (every `Ride`) fails with "Identifier not found: Driving".
+  Such a test needs a scene (`tank_test.tscn`).
+- The idlers must see an edge before the hull's box meets it. With rays straight down from their axles a step of 0.9 m stopped the tank dead. Now they also look 0.2 and 0.35 m ahead,
+  from 0.35 m above the axle, and the lower box of the hull is shorter than the tracks.
+- Tracks that turn slide sideways: the tank turns with about 60 % of the speed that the two belts differ by, so `SPIN` asks for more than is wanted.
+- `np.convolve` with a window of 26,000 samples takes minutes for a few seconds of sound: `recordings.steady` goes by the spectrum now, same result, 2 s for all of the tank's sounds.
+- A car of the traffic that was only touched drives on after 2.5 s and its body is freed: a test that holds on to one must set `pushed`.
+- bpy: a turned part whose outline does not close at the axis was capped; rings (tyres) need `ring=True` in `lathe`, or the wheels are black discs.
+- The gun's smoke was made of puffs at first: outside the game, without `surface_noise`, they were round balls, and the star of the jet's cannon looked drawn. It is one volume now
+  (`muzzle_blast.gdshader`): a box, 32 to 44 steps, shapes that grow with the age, the noise carried along with the gas. `LIGHT_VERTEX` must be set to the cloud's depth, or the light is that
+  of the box's far side. Not measured on the card yet.
+- `ps aux | grep "[G]odot_v4.8"` kills its own shell when the same command line holds the path of Godot further on.

@@ -19,6 +19,8 @@ class Fire:
 	var flame: GPUParticles3D
 	var smoke: GPUParticles3D
 
+var billows: Billows
+var _shells: Array[ShellBlast] = []
 var game: Game
 var stats := {"blown": 0, "cars": 0, "worst_ms": 0.0}
 var _bursts: Array[JetBlast] = []
@@ -41,6 +43,14 @@ func _init(g: Game) -> void:
 
 func _ready() -> void:
 	WorldOrigin.shifted.connect(_on_shifted)
+	billows = Billows.new(game.car)
+	add_child(billows)
+	game.destruction.billows = billows
+	Graphics.changed.connect(func(k: String) -> void:
+		if k == "smoke":
+			for s in _shells:
+				s.queue_free()
+			_shells.clear())
 	for i in VOICES:
 		var p := AudioStreamPlayer3D.new()
 		p.bus = "Strada"
@@ -147,6 +157,54 @@ func blow(at: Vector3, radius := 4.5, force := 1.0, normal := Vector3.ZERO, fuel
 	if Driving.get_option("breaking") == 1 and game.destruction.has_method("explode"):
 		game.destruction.call("explode", at, radius, force, normal)
 	stats.worst_ms = maxf(stats.worst_ms, (Time.get_ticks_usec() - t0) / 1000.0)
+
+
+## A tank shell that hits at `at` (scene), flying along `way`, with `joules` (about 8e6). normal: of the surface, ZERO when not known.
+func shell(at: Vector3, way: Vector3, joules: float, normal := Vector3.ZERO) -> void:
+	arm_shells()
+	var t0 := Time.get_ticks_usec()
+	stats.blown += 1
+	var k := clampf(pow(joules / 8.0e6, 1.0 / 3.0), 0.3, 2.5)
+	way = way.normalized()
+	var out := normal if normal != Vector3.ZERO else -way
+	if out.dot(way) > 0.0:
+		out = -out
+	var b := _shells[0]
+	for s in _shells:
+		if s._age > b._age:
+			b = s
+	b.start(at + out * 0.5, out, 4.6 * k, _shells.filter(func(s: ShellBlast) -> bool: return s._light.visible).size() < 2)
+	var ground := out.y > 0.7
+	# dust of the wall first, then the dark smoke, which rises and drifts away
+	billows.cloud(at + out * 0.8, 5.5 * k, Color(0.60, 0.55, 0.48, 0.72), 5.0 * k, 0.06, 0.8, out * 7.0, 16.0 * k if ground else 9.0 * k)
+	billows.cloud(at + out * 1.0 + Vector3(0, 0.6, 0), 7.0 * k, Color(0.15, 0.14, 0.13, 0.85), 2.6 * k, 0.22, 1.0, out * 3.0 + Vector3(0, 2.5, 0))
+	if ground:
+		_soot_at(at, 6.0 * k)
+	_heard.append([at.distance_to(game.camera.global_position) / SOUND, at, true])
+	game.traffic.bodies.blow(at, 8.0 * k, 2.0, null)
+	if Driving.get_option("breaking") == 1:
+		game.destruction.explode(at, 6.0 * k, 0.8, normal)
+		if not ground:                       # it goes off inside: the far wall of the room gets its part
+			var d := WorldOrigin.tile_at(at)
+			var p := at + way * 3.0 - WorldOrigin.to_scene(d)
+			get_tree().create_timer(0.06).timeout.connect(func() -> void:
+				game.destruction.explode(p + WorldOrigin.to_scene(d), 4.5 * k, 0.6))
+	stats.worst_ms = maxf(stats.worst_ms, (Time.get_ticks_usec() - t0) / 1000.0)
+
+
+## Made when a gun like that is taken up, so that the first shot costs nothing. It may be called again and again.
+func arm_shells() -> void:
+	arm()
+	billows.arm()
+	if _shells.is_empty():
+		for i in 3:
+			var s := ShellBlast.new()
+			add_child(s)
+			_shells.append(s)
+		if not has_node("ShellAhead"):
+			var a := DrawAhead.new(func() -> Array: return DrawAhead.shell(self) if _shells else [])
+			a.name = "ShellAhead"
+			add_child(a)
 
 
 func _seen(at: Vector3, radius: float, normal: Vector3, fuel: bool) -> void:

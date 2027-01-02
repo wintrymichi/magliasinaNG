@@ -15,6 +15,9 @@ signal exploded(at: Vector3, radius: float, force: float)
 const J_M2 := {"wall": 13000.0, "stone": 21000.0, "inner": 3500.0, "metal": 2500.0, "wood": 2800.0, "glass": 700.0}   ## to break a square metre
 const STRONG := ["glass", "metal", "wood", "stone", "wall"]       ## of several things at one place the last of these holds the car
 const STOREY := 2.9
+const HEAVY_KG := 9000.0
+const HEAVY_SLOW := 0.6                 ## m/s
+const HEAVY_COST := 0.12                ## share of a wall's energy
 const BLASTS := 24                      ## explosions that may wait for their turn
 const BLAST_S := 4.0                    ## so long one waits for the meshes round it
 const SHOW_MS := 90                     ## a mesh gets its new holes at most so often
@@ -49,6 +52,11 @@ var stats := {"walls": 0, "worst_ms": 0.0, "step_ms": 0.0}
 var took := [0, 0, 0, 0]                # microseconds of the last step: looking round, preparing, things, walls
 var _holders := {}                      # node of a tile -> Array[MeshCut.Holder]
 var _field := {}                        # node of a tile -> {square of FIELD_M: its holders there, ANYWHERE: those without a box or very wide}
+var collapse: Collapse
+var billows: Billows                    # clouds that stay, game.explosions' own
+var telling := false                    # a test wants to know what holds the tank
+var _ploughed := [0, Vector3.INF, Vector3.ZERO]      # how many rooms there were, where, which way
+var _attics: Array[Dictionary] = []     # {node, tile, at}
 var _rooms: Array[Dictionary] = []      # {tile, at, side, n, half, holders}
 var signs: Array[MeshCut.Holder] = []   # meshes of many small things round the car, for breaking.gd
 var _wait := 0.0
@@ -97,6 +105,8 @@ func _ready() -> void:
 	add_child(rails)
 	breaking = Breaking.new(self)
 	add_child(breaking)
+	collapse = Collapse.new(self)
+	add_child(collapse)
 
 
 func _physics_process(dt: float) -> void:
@@ -124,8 +134,10 @@ func _physics_process(dt: float) -> void:
 		breaking.look(dt)
 	_blast_step(dt)
 	t.append(Time.get_ticks_usec())
-	if drives and car.linear_velocity.length_squared() > 9.0:
+	if drives and (car.linear_velocity.length_squared() > 9.0 or heavy() and (car.linear_velocity.length() > HEAVY_SLOW or absf(car.shove) > 0.1)):
 		_walls(dt)
+		if heavy():
+			_plough()
 	t.append(Time.get_ticks_usec())
 	for i in 4:
 		took[i] = t[i + 1] - t[i]
@@ -185,6 +197,11 @@ func _took(what: String, since: int) -> void:
 	q[0] += 1
 	q[1] += ms
 	q[2] = maxf(q[2], ms)
+
+
+## A tank. Its tracks go on pushing, so a wall costs it less than one blow would, and it breaks one at a walking pace too.
+func heavy() -> bool:
+	return car.mass > HEAVY_KG
 
 
 # ---------------------------------------------------------------- the blow
@@ -617,12 +634,13 @@ func _walls(dt: float) -> void:
 	var xf := car.global_transform
 	var com := xf * car.center_of_mass
 	var s := car.half
+	var least := HEAVY_SLOW if heavy() else 3.0
 	for c: Vector3 in [Vector3(0, 0.55, -s.z), Vector3(-s.x, 0.55, -s.z), Vector3(s.x, 0.55, -s.z), Vector3(-s.x, 0.55, 0), Vector3(s.x, 0.55, 0),
 			Vector3(0, 0.55, s.z), Vector3(-s.x, 0.55, s.z), Vector3(s.x, 0.55, s.z), Vector3(0, 1.2, -0.6)]:
 		var p := xf * c
 		var v := car.linear_velocity + car.angular_velocity.cross(p - com)
 		var out := xf.basis * Vector3(c.x, 0, c.z)
-		if v.dot(out) <= 0.0 or v.length_squared() < 9.0:
+		if v.dot(out) <= 0.0 or v.length_squared() < least * least:
 			continue
 		var dir := v.normalized()
 		var q := PhysicsRayQueryParameters3D.create(p - dir * 0.5, p + v * dt * 2.0 + dir * 0.12, Car.GROUND)
@@ -633,17 +651,113 @@ func _walls(dt: float) -> void:
 		var n: Vector3 = Vector3(h.normal.x, 0, h.normal.z).normalized()
 		if n.dot(v) > 0.0:
 			n = -n
-		if -n.dot(v) < 3.0:
+		if -n.dot(v) < least:
 			continue
 		if _break_wall(h.position, n, v):
 			return
+	# something holds the tank between the rays, or stopped it before they saw it; its tracks still push
+	if heavy() and absf(car.shove) > 0.1:
+		var on := -xf.basis.z * signf(car.shove)
+		var fast := maxf(car.linear_velocity.dot(on), 0.0)
+		var q := PhysicsShapeQueryParameters3D.new()
+		var b := BoxShape3D.new()
+		b.size = Vector3(s.x * 2.0, 1.4, s.z * 2.0)
+		q.shape = b
+		q.transform = Transform3D(xf.basis, xf * Vector3(0, 1.1, 0) + on * (0.25 + fast * dt * 2.0))
+		q.collision_mask = Car.GROUND
+		q.exclude = [car.get_rid()]
+		for i in 4:
+			var h := space.get_rest_info(q)
+			if h.is_empty():
+				return
+			q.exclude = q.exclude + [h.rid]
+			if instance_from_id(h.collider_id).has_meta("terrain"):
+				continue
+			var n: Vector3 = (h.normal as Vector3).slide(Vector3.UP)
+			n = n.normalized() if n.length() > 0.5 else -on
+			if n.dot(on) > 0.0:
+				n = -n
+			if n.dot(on) > -0.3:
+				continue                         # it rubs along the side
+			if _break_wall(h.point, n, on * maxf(fast, 2.5)):
+				return
+			if telling:
+				stats.held = _tell_held(h, n)
+
+
+func _tell_held(h: Dictionary, n: Vector3) -> String:
+	var near := []
+	for q in _near(AABB(h.point, Vector3.ZERO).grow(0.6)):
+		near.append("%s%s %s" % [q.path.get_file() if q.path else String(q.node.name), "" if q.ready else " NOT READY", q.kinds.slice(0, 3)])
+	return "%s %s at %s, normal %s, along %s; what %s, beside %s; earth %s; near %s" % [instance_from_id(h.collider_id).get_path(), instance_from_id(h.collider_id).get_groups(), h.point, h.normal, n,
+			_what(h.point, n), _what_beside(h.point, n), _earth(h.point - n * 0.9, _ground(h.point + n * 0.6)), near]
+
+
+## What was made behind the walls, rooms and the inner walls of a part that fell, does not hold a tank: its outline is cut out of them before
+## it is there, also where they run along its way.
+func _plough() -> void:
+	var xf := car.global_transform
+	var v := car.linear_velocity.slide(Vector3.UP)
+	if _rooms.is_empty():
+		return
+	if v.length() < HEAVY_SLOW:
+		if absf(car.shove) < 0.1:
+			return
+		v = -xf.basis.z * signf(car.shove)
+	var place := xf.origin - WorldOrigin.to_scene(Vector2i.ZERO)
+	if _ploughed[0] == _rooms.size() and place.distance_to(_ploughed[1]) < 0.5 and xf.basis.z.dot(_ploughed[2]) > 0.998:
+		return
+	_ploughed = [_rooms.size(), place, xf.basis.z]
+	var t0 := Time.get_ticks_usec()
+	var half := Vector3(car.half.x + 0.3, 1.5, car.half.z + 0.5)
+	var mid := xf.origin + Vector3(0, 0.35 + half.y, 0) + v.normalized() * 1.0
+	var flat := Basis(Vector3.UP, atan2(xf.basis.z.x, xf.basis.z.z))
+	var box := Transform3D(flat, mid) * AABB(-half, half * 2.0)
+	var hole: MeshCut.Hole = null
+	var some := false
+	for r in _rooms:
+		if r.has("fb") and is_instance_valid(r.fb) and r.fb.collision_layer != 0 and r.fb.global_position.y > xf.origin.y + 0.7 \
+				and r.fb.global_position.distance_squared_to(mid) < 80.0:
+			r.fb.collision_layer = 0             # the floor of an upper storey
+		for h: MeshCut.Holder in r.holders:
+			if not h.ready or not is_instance_valid(h.node) or not _meets(h, box):
+				continue
+			if hole == null:
+				hole = MeshCut.Hole.new()
+				hole.tile = WorldOrigin.tile_at(mid)
+				var zero := WorldOrigin.to_scene(hole.tile)
+				var planes := []
+				for a in 3:
+					for s: float in [-1.0, 1.0]:
+						planes.append(Plane(flat[a] * s, (flat[a] * s).dot(mid - zero) + half[a]))
+				hole.prisms.append(planes)
+				hole.way = planes
+				hole.box = AABB(box.position - zero, box.size)
+				hole.boxes.append(hole.box)
+				hole.floor_y = xf.origin.y - zero.y + 0.3
+			if h.solid:
+				var bits := h.cut(hole.moved(WorldOrigin.to_scene(hole.tile) - h.node.global_position))
+				if not bits.is_empty():
+					h.show()
+					some = true
+			else:
+				_later.append(_cut_one.bind(h, hole, {"edges": [], "glass": 0.0, "walls": []}))
+	if some:
+		var front := xf.origin + v.normalized() * (car.half.z + 0.6) + Vector3(0, 1.3, 0)
+		var n := -v.normalized()
+		rubble.wall(front, n.cross(Vector3.UP), n, Vector2(car.half.x, 1.0), v, Color(0.90, 0.87, 0.80), 2, 3)
+		rubble.dust(front, v * 0.3, Vector3(1.8, 1.0, 1.0), Color(0.74, 0.70, 0.64, 0.42), 1.6)
+		broke.emit("inner", front, 0.0)
+		sound_at("stone", front, 1.5)
+		collapse.weaken(Vector3(front.x, xf.origin.y, front.z), n, 1.0, 0.8, Color(0.90, 0.87, 0.80))
+	_took("plough", t0)
 
 
 ## The rays look for walls that stand across the way. The end of a wall that runs along it is met only when the car
 ## touches it: then the car gets its speed back and the wall breaks.
 func _touched(body: Object, impulse: Vector3, at: Vector3) -> void:
 	var push := Vector3(impulse.x, 0, impulse.z)
-	if not on or not (body.has_meta("ground") or body.has_meta("room")) or push.length() < 3.0 * car.mass or push.length() < absf(impulse.y):
+	if not on or not (body.has_meta("ground") or body.has_meta("room")) or push.length() < (0.25 if heavy() else 3.0) * car.mass or push.length() < absf(impulse.y):
 		return
 	var was := [car.linear_velocity, car.angular_velocity, car._given]
 	car.give_back(1.0)
@@ -711,6 +825,27 @@ func _what(at: Vector3, n: Vector3) -> Dictionary:
 			if STRONG.find(kind) > best:
 				best = STRONG.find(kind)
 				out = {"kind": kind, "colour": _colour_of(h, k + 1)}
+	return out
+
+
+## For a tank: what it touches has no wall to be seen just there, but one of a house or a garden is within a metre (collision is simpler than
+## the picture). Bridges, tunnels and the land have none and go on holding.
+func _what_beside(at: Vector3, n: Vector3) -> Dictionary:
+	var box := AABB(at, Vector3.ZERO).grow(1.0)
+	var out := {}
+	var best := 1.2
+	for h in _near(box):
+		if h.solid or h.coarse or not h.ready or not (h.node.is_in_group("g_buildings") or h.node.is_in_group("g_walls")):
+			continue
+		var p := at - h.node.global_position
+		for k: int in h.near(AABB(box.position - h.node.global_position, box.size)):
+			var c := h.corners(k)
+			var m := (c[2] - c[0]).cross(c[1] - c[0]).normalized()
+			var off := absf(m.dot(p - c[0]))
+			if absf(m.y) < 0.3 and absf(m.dot(n)) > 0.5 and off < best:
+				best = off
+				var kind := "stone" if h.node.is_in_group("g_walls") else stuff_of(h.kinds[k >> 24])
+				out = {"kind": "wall" if kind in ["roof", "metal", "wood", "glass"] else kind, "colour": _colour_of(h, k + 1)}
 	return out
 
 
@@ -796,7 +931,7 @@ func _may_ask(at: Vector3, n: Vector3, v: Vector3) -> bool:
 		return false
 	var step := Engine.get_physics_frames()
 	return not _held.any(func(q: Array) -> bool:
-			return step - q[2] < HELD_STEPS and q[0].distance_squared_to(at) < 1.0 and -v.dot(n) < q[1] * 1.1)
+			return step - q[2] < (6 if heavy() else HELD_STEPS) and q[0].distance_squared_to(at) < 1.0 and -v.dot(n) < q[1] * 1.1)
 
 
 func _break_wall(at: Vector3, n: Vector3, v: Vector3, end_on := false) -> bool:
@@ -820,6 +955,8 @@ func _try_wall(at: Vector3, n: Vector3, v: Vector3, end_on: bool) -> bool:
 	var what := _what(at, Vector3.ZERO if end_on else n)
 	SlowFrames.note("wall, what", t0)
 	_took("wall, what", t0)
+	if what.is_empty() and heavy():
+		what = _what_beside(at, n)
 	if what.is_empty():
 		return false
 	var side := n.cross(Vector3.UP).normalized()
@@ -827,13 +964,17 @@ func _try_wall(at: Vector3, n: Vector3, v: Vector3, end_on: bool) -> bool:
 	# a car that comes at an angle needs a wider hole
 	var wide := 2.5 + clampf(absf(v.dot(side)) / maxf(fast, 1.0), 0.0, 1.2) + clampf(fast / 40.0, 0.0, 0.7)
 	var high := randf_range(1.95, 2.35) + clampf(fast / 60.0, 0.0, 0.5)
+	if heavy():
+		wide = maxf(wide, car.half.x * 2.0 + randf_range(0.9, 1.5))
+		high = randf_range(2.9, 3.4)
 	var ground := _ground(at + n * 0.6)
 	if ground == -INF:
 		ground = car.global_position.y
 	# where the middle of the car goes through the wall, not where its corner touches
 	var mid := car.global_position + v * ((car.global_position - at).dot(n) / fast)
 	var c := Vector3(mid.x, ground, mid.z)
-	c = at + side * clampf((c - at).dot(side), -1.3, 1.3)
+	var aside := maxf(1.3, car.half.x)
+	c = at + side * clampf((c - at).dot(side), -aside, aside)
 	c.y = ground
 	var thin: bool = what.kind in ["metal", "wood", "glass"]
 	if what.kind != "inner" and not thin and _earth(c - n * 0.9, ground):
@@ -841,8 +982,10 @@ func _try_wall(at: Vector3, n: Vector3, v: Vector3, end_on: bool) -> bool:
 	var energy: float = J_M2[what.kind] * wide * high * _left(c, side, wide, high)
 	if end_on:
 		energy = J_M2[what.kind] * 1.4 * high
+	if heavy():
+		energy *= HEAVY_COST
 	t0 = Time.get_ticks_usec()
-	if not strike(at, n, energy, 60.0, what.kind):
+	if not strike(at, n, energy, 60.0, what.kind) and not (heavy() and absf(car.shove) > 0.1):
 		return false
 	SlowFrames.note("wall, strike", t0)
 	_took("wall, strike", t0)
@@ -859,6 +1002,7 @@ func _try_wall(at: Vector3, n: Vector3, v: Vector3, end_on: bool) -> bool:
 		_whole_pole(hole, at, high)
 	took.append(Time.get_ticks_usec() - t0)
 	SlowFrames.note("wall, hole", t0)
+	_took("wall, hole", t0)
 	var bare := _bare(v * 0.7 + Vector3(0, 1.2, 0), Vector3.INF)
 	cut(hole, bare)
 	if thin:
@@ -866,6 +1010,8 @@ func _try_wall(at: Vector3, n: Vector3, v: Vector3, end_on: bool) -> bool:
 		rubble.flakes(c + Vector3(0, 0.8, 0), v * 0.5 + Vector3(0, 1.5, 0), Vector3(0.9, 0.6, 0.9), _chips(what), 0.05)
 		stats.walls += 1
 		return true
+	if what.kind != "stone":                 # a tank takes away what carries the house, a car a part of it
+		collapse.weaken(c, n, 1.0 if heavy() else 0.27 if what.kind == "wall" else 0.0, clampf(car.half.z / maxf(fast, 1.0), 0.5, 1.4), what.colour)
 	_later.append(_edge.bind(bare, hole.tile, what))
 	if what.kind != "stone" and not _in_room(c - n * 1.0 + Vector3(0, 1.0, 0)):
 		_later.append(_room.bind(hole.tile, c - WorldOrigin.to_scene(hole.tile), side, n, what, hole, bare))
@@ -1053,10 +1199,12 @@ func _cut_one(h: MeshCut.Holder, hole: MeshCut.Hole, out: Dictionary) -> void:
 	if h.solid:
 		bits = h.cut(hole.moved(d))
 		SlowFrames.note("cut, body", t0)
+		_took("cut, body", t0)
 		if not bits.is_empty():
 			t0 = Time.get_ticks_usec()
 			h.show()
 			SlowFrames.note("show, body", t0)
+			_took("show, body of %d" % [(h.surfaces[0][Mesh.ARRAY_VERTEX].size() / 3000) * 1000], t0)
 		return
 	var here := hole.moved(d)
 	_cut_some(h, here, d, h.near(here.box).keys(), bits, out)
@@ -1079,6 +1227,9 @@ func _cut_some(h: MeshCut.Holder, here: MeshCut.Hole, d: Vector3, keys: Array, b
 		return
 	_dirty[h] = true
 	if h.coarse:
+		return
+	if out.has("fall"):
+		collapse.pieces(h, bits, d, out.fall)
 		return
 	_fly(h, bits, d, out)
 	for b in bits:
@@ -1161,6 +1312,7 @@ func _now_ready(h: MeshCut.Holder) -> bool:
 		h.read()
 		h.index()
 	SlowFrames.note("body not ready", t0)
+	_took("body not ready", t0)
 	return true
 
 
@@ -1506,6 +1658,8 @@ func _blast_wall(b: Dictionary, w: Dictionary) -> void:
 	if not thin and not roof:
 		_later.append(_edge.bind(bare, hole.tile, what))
 	if kind == "wall" and not roof:
+		if ground != -INF and low.y < ground + 1.0 and h.node.is_in_group("g_buildings"):
+			collapse.weaken(Vector3(o.x, ground, o.z), n, 0.62 * pow(r / 2.5, 2.0), randf_range(0.5, 1.1), what.colour)
 		if ground == -INF:
 			_later.append(_room.bind(hole.tile, Vector3(o.x, o.y - 1.25, o.z) - zero, side, n, what, hole, bare, 1))
 		else:
@@ -1746,7 +1900,8 @@ func _attic(tile: Vector2i, c: Vector3, n: Vector3, r: float, what: Dictionary, 
 		mi.mesh = m
 		mi.visibility_range_end = 900.0
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		rubble.pad(tile).add_child(mi)])
+		rubble.pad(tile).add_child(mi)
+		_attics.append({"node": mi, "tile": tile, "at": p - zero})])
 
 
 ## Worker.
@@ -1855,7 +2010,7 @@ func _build_room(tile: Vector2i, c: Vector3, p: Vector3, side: Vector3, n: Vecto
 	var pad := rubble.pad(tile)
 	for x: Node in [mi, b, fb]:
 		pad.add_child(x)
-	var room := {"tile": tile, "at": mid, "side": side, "n": n, "half": Vector3((left + right) / 2, tall / 2, front.distance_to(back) / 2), "holders": []}
+	var room := {"fb": fb, "tile": tile, "at": mid, "side": side, "n": n, "half": Vector3((left + right) / 2, tall / 2, front.distance_to(back) / 2), "holders": []}
 	for node: Node3D in [mi, cs]:
 		var ho := MeshCut.Holder.new()
 		ho.node = node
@@ -1907,6 +2062,8 @@ func forget() -> void:
 	holes.clear()
 	posts.clear()
 	_rooms.clear()
+	_attics.clear()
+	collapse.forget()
 	_edges.clear()
 	_holders.clear()
 	_field.clear()

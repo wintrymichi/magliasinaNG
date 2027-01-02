@@ -33,6 +33,8 @@ class Wreck:
 	var hurt := 0.0                        ## by explosions; over tough() it goes up
 	var fuse := -1.0                       ## s until then
 	var burnt := false
+	var crushed := false                   ## a tank is or was on it (TankCrush): it lies fixed
+	var flat := Vector2(INF, -INF)         ## from and to, along the car (m): what is flat
 	var hangs: Array = []                  ## its speeds, while the ground under it is not loaded
 
 
@@ -339,6 +341,8 @@ func _go_up(w: Wreck) -> void:
 
 ## Far from the player a car may be thrown where no ground is loaded: it waits there instead of falling through the map.
 func _ground_under(w: Wreck) -> void:
+	if w.crushed:
+		return
 	var there := traffic.game.world.ready_at(w.body.global_position)
 	if not there and w.hangs.is_empty():
 		w.hangs = [w.body.linear_velocity, w.body.angular_velocity]
@@ -365,16 +369,22 @@ func _on_struck(what: Object, impulse: Vector3, at: Vector3) -> void:
 				_bend(w)
 
 
+## Draws its dents, and what is flat of it, anew.
+func bend(w: Wreck) -> void:
+	_bend(w)
+
+
 func _bend(w: Wreck) -> void:
 	if w.bending:
 		return
 	w.bending = true
 	var d := w.dents.duplicate()
+	var flat := w.flat
 	WorkerThreadPool.add_task(func() -> void:
-		var m := TrafficModels.wrecked(w.agent.kind, d) if w.burnt else TrafficModels.dented(w.agent.kind, d)
+		var m := TrafficModels.wrecked(w.agent.kind, d, flat) if w.burnt else TrafficModels.dented(w.agent.kind, d, flat)
 		(func() -> void:
 			w.bending = false
 			if is_instance_valid(w.skin):
 				w.skin.multimesh.mesh = m
-				if w.dents.size() != d.size():
+				if w.dents.size() != d.size() or w.flat != flat:
 					_bend(w)).call_deferred())

@@ -57,7 +57,10 @@ def bed(x, mix=0.8):
 def steady(x, win=0.6, most=2.5):
     """Evens out slow changes of the level, for beds."""
     n = int(win * FS)
-    p = np.convolve(np.pad(x ** 2, n, "reflect"), np.hanning(n) / np.hanning(n).sum(), "same")[n:-n]
+    y = np.pad(x ** 2, n, "reflect")
+    m = 1 << int(np.ceil(np.log2(len(y) + n)))      # by the spectrum: np.convolve takes minutes for a few seconds of sound
+    p = np.fft.irfft(np.fft.rfft(y, m) * np.fft.rfft(np.hanning(n) / np.hanning(n).sum(), m), m)
+    p = np.maximum(p[(n - 1) // 2:][:len(y)], 0)[n:-n]
     e = np.sqrt(p) + 1e-9
     return x * np.clip(np.median(e) / e, 1 / most, most)
 

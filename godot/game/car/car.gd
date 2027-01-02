@@ -70,6 +70,7 @@ var _front_drive := 1.0        ## what the drift mode changes of the spec
 var _lock_rear := 0.0
 var _lock_max := 0.0
 var _handbrake_nm := 0.0
+var shove := 0.0                        ## -1..1: how hard tracks push, forwards +. Destruction lets walls give way to it at rest too
 var _last_v := Vector3.ZERO
 var _last_w := Vector3.ZERO
 var _touch := {}               ## body -> [sum of the impulses, points relative to the origin]
