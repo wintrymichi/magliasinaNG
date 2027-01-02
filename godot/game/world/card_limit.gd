@@ -13,9 +13,9 @@ extends Node
 
 const MARKS: Array[float] = [0.89, 0.91, 0.925]        ## parts of the card's memory
 const KEEP: Array[float] = [1.0, 0.8, 0.62, 0.45]       ## what is left of the distances of the detail levels
-## So far below its mark a step is taken back. With 0.07 it never was: after some jumps the card stays at 87 %, for the blocks that are half
-## empty count as full, and the details stayed at 45 %. Against a swing there is AGAIN_S.
-const SLACK := 0.015
+## Below this a step is taken back. Just under the mark it went up and down: each step fills the card by 3 %, and after the way back of the free
+## camera, when the engine's blocks are full of holes, that brought it back to the mark. A jump to another place begins with all that was chosen (anew).
+const BACK := 0.80
 const CALM_S := 12.0                                    ## after a loading screen: what the card holds then is partly still the old map
 const LOOK_S := 1.0
 const DOWN_S := 6.0                                     ## after a step the next one waits: the tiles need some time to go
@@ -109,7 +109,7 @@ func look(s: float) -> void:
 		_since = INF
 		_go(MARKS.size() if full else step + 1, part)
 		_wait = DOWN_S
-	elif step > 0 and part < MARKS[step - 1] - SLACK:
+	elif step > 0 and part < BACK:
 		_room += s
 		if _room >= _up_s:
 			_room = 0.0
@@ -117,6 +117,15 @@ func look(s: float) -> void:
 			_go(step - 1, part)
 	else:
 		_room = 0.0
+
+
+## The map is loaded from nothing at another place: what the last one needed says nothing about it.
+func anew() -> void:
+	_room = 0.0
+	_up_s = UP_S
+	_since = INF
+	if step > 0:
+		_go(0, used_mb.call() / card_mb)
 
 
 func keep() -> float:

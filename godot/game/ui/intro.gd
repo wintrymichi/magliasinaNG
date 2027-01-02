@@ -82,6 +82,13 @@ func _layout() -> void:
 	_player.position = (_root.size - _player.size) / 2.0
 
 
+## On a worker: the whole film once, so that the system has it in memory and the picture never waits for the disk.
+func read_ahead() -> void:
+	var f := FileAccess.open(_player.stream.file, FileAccess.READ)
+	while f and f.get_position() < f.get_length():
+		f.get_buffer(1 << 20)
+
+
 func play() -> void:
 	if over:
 		return                           # skipped before it began

@@ -173,6 +173,11 @@ func begin(place: String, world: TicinoWorld, version := "", spot := {}) -> void
 	get_viewport().disable_3d = true         # nobody sees it: all the time goes to the loading
 
 
+## Is the sheet of all Ticino drawn?
+func sheet_there() -> bool:
+	return _map.drawn()
+
+
 ## The video is over: its last picture is still fading, then the place comes, unless it is loaded by then.
 func let_go() -> void:
 	_stays = true

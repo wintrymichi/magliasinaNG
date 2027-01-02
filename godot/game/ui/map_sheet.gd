@@ -34,6 +34,7 @@ var _small := PackedVector2Array()        ## the lesser roads of the canton, two
 var _names: Array = []                    ## [name, place from `at`]
 var _named := true                        # false while the list of names is still being read
 var _run := 0
+var _drawn_at := 0
 var _task := -1
 
 
@@ -74,6 +75,7 @@ func _draw_again() -> void:
 	_once.size = Vector2i((size * get_screen_transform().get_scale()).round())
 	_once.size_2d_override = Vector2i(size.round())
 	_over.queue_redraw()
+	_drawn_at = Engine.get_process_frames()
 	_once.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
@@ -274,6 +276,11 @@ func _process(_dt: float) -> void:
 	for l: Array in TicinoMap.one().places.labels(Rect2(at - half, half * 2.0)):
 		_names.append([l[1], Vector2(l[0].x - at.x, at.y - l[0].y), l[2]])
 	_draw_again()
+
+
+## Its roads have been drawn, and a picture ago.
+func drawn() -> bool:
+	return not _roads.is_empty() and Engine.get_process_frames() > _drawn_at + 2
 
 
 func known() -> bool:

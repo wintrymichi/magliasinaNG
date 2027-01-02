@@ -31,6 +31,7 @@ var hud: Hud
 var explosions: Explosions
 var jet: Jet
 var ride: Ride                           # what is moved instead of a car: the jet, a boat, a person (garage/README.md); null: a car
+const INTRO_WAIT_MS := 5000             # a slow disk: the video begins all the same
 const KEEP_MAP_M := 7000.0              # from farther away the free camera's map has little of the car's
 const PARKED_MOST := 6                  # vehicles that the player left standing
 var _rides := {}                         # name of the spec -> Ride
@@ -247,17 +248,29 @@ func _ready() -> void:
 		get_tree().quit()
 
 
-## Nothing loads under the video: on a hard disk its first second and a half had pictures of up to 4.6 s, and 6.5 s of video took 18.
+## Under the video everything else stands still: the map loading there made its first second and a half stutter on a hard disk (6.5 s of video took
+## 18), then still the people, whose figures and shader came in the middle of it (2.7 s). What the video needs is read before it, and so is
+## the sheet on which it ends.
 func _watch_intro() -> void:
-	world.set_process(false)
-	car.freeze = true                        # no ground yet
+	intro.process_mode = PROCESS_MODE_ALWAYS
+	loading.process_mode = PROCESS_MODE_ALWAYS
+	get_tree().paused = true
+	var t0 := Time.get_ticks_msec()
+	var film := WorkerThreadPool.add_task(intro.read_ahead)
+	while Time.get_ticks_msec() - t0 < INTRO_WAIT_MS and not intro.over and not (WorkerThreadPool.is_task_completed(film) and loading.sheet_there()):
+		await get_tree().process_frame
+		if not is_instance_valid(intro):
+			break
 	for i in 2:
 		await get_tree().process_frame       # what was done in one piece before it is over
 	if is_instance_valid(intro) and not intro.over:
+		print("start: the video begins at %d ms, it waited %d ms" % [Time.get_ticks_msec(), Time.get_ticks_msec() - t0])
 		intro.play()
 		if not intro.over:
 			await intro.done
-	world.set_process(true)
+	get_tree().paused = false
+	loading.process_mode = PROCESS_MODE_INHERIT
+	Pool.wait(film)
 
 
 func _on_lake() -> void:
@@ -348,6 +361,7 @@ func jump_to(place: Dictionary, screen := false) -> void:
 			if p is Parked:
 				p.queue_free()               # its ground goes
 		world.clear()
+		card_limit.anew()
 		light_field.clear()
 		WorldOrigin.reset(place.tile)
 		at = place.p

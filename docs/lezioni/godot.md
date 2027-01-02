@@ -1670,3 +1670,10 @@ when the video is over (`Game._watch_intro`).
 - Lit windows in blotches like camouflage (arched windows of the hotel in the centre of Lugano): their panes are drawn grey-green, blue only 1.14 times red, just at the limit that tells a
   pane from a frame, so the noise of the picture decided. 166 of 712 windows have such grey panes: in `HomeWindows.CELLS` their kind is a quarter more (1.25, 2.25, 3.25) and the limit lower.
 - Frame rates: the game lowers its detail distances when the card's memory is full (96 %), so two places measured one after the other in a start can't be compared. Print the detail share.
+
+**What the PC said about 46a (2027-01-02).** The last long picture under the video (2.7 s) stood under "sound" in slow_frames: that is the video player itself,
+which reads its film from the hard disk. Now the film is read once before it begins, the tree is paused under it, and it waits for the sheet of Ticino (at most 5 s).
+Trees: right. Card: with the same buffers (about 300 MB) 1.4 GB besides pictures and buffers after the first jump, 4.1 GB after the long flight: holes, to
+look at for 47. After a step from 45 to 62 % the game fell from 67 to 44-59 pictures a second, but nothing is drawn twice: 8,752 draws at 45 %, 9,660
+at 62 %, 10,866 at 100 %. Physics steps and scripts got 15 to 50 % slower too, which the details don't touch, so other work on the PC is likely. Until that is measured alone the
+details come back only below 80 % of the card, or at a jump, which starts with all that was chosen.

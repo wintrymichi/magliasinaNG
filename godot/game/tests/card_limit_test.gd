@@ -89,14 +89,13 @@ func _ready() -> void:
 	for i in 30:
 		l.look(1.0)
 	_ok("and then comes back", l.step == 0)
-	mb[0] = 10735.0                          # build 45 after a jump: 87 %, and the details stayed short
+	mb[0] = 10735.0                          # 87 %: after the way back of the free camera
 	l.step = 3
-	l.loads = func() -> bool: return true
-	l.look(1.0)
-	l.loads = func() -> bool: return false
 	for i in 75:
 		l.look(1.0)
-	_ok("87 % after a jump: all comes back", l.step == 0)
+	_ok("87 %: the details stay short", l.step == 3)
+	l.anew()
+	_ok("a jump: all that was chosen", l.step == 0)
 	l.loads = func() -> bool: return true
 	mb[0] = 11900.0
 	l.look(1.0)

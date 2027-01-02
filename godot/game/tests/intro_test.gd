@@ -76,7 +76,7 @@ func _run() -> void:
 				if g.loading.visible:
 					_ok("then the place", g.loading._place.text != "Ticino")
 					await _shot("play_place")
-		_ok("the map loads only after it", began_empty and g.world.is_processing())
+		_ok("the map loads only after it", began_empty and not get_tree().paused)
 	while not g.menu.visible:
 		await get_tree().process_frame
 	_ok("the menu comes", g.menu.at_start)
