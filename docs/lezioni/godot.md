@@ -1211,6 +1211,13 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - An overview alone must not stand in for the close scales: 40 m a pixel blown up fifteen times looked broken. `MapTiles.sharp(m)` says when the
   printed map is good enough; otherwise the roads are drawn. Look at the pictures with AND without `ticino.tmap`.
 - swissNAMES3D gives a place once per language at the same point (Lugano and Ligiaun). The search keeps them all, a label takes the post's name.
+- The level's starting places are no place names: "race_101_monte_bre", "mid", and a `ti_1_0_spawn_magliaso` that stands in Lugano. Maps and the search
+  take swisstopo's names, and of the starting places only the `spot_` ones, with Italian names in `MapPlaces.SPOTS`.
+- R and the signpost put the car into the right lane, a quarter of the road's width from its middle. On a road of 5.4 m in Paradiso a wall stands 1.5 m
+  from there: the car started in contact with it and was pushed 0.7 m aside, now and then with two wheels in the air. `Game._room_near` now asks
+  `Car.fits` and takes the nearest free spot on the same road (its middle, or up to 9 m along). "On asphalt, upright" did not find it: a test that puts
+  a car down must also ask whether anything touches it (`tests/map_play.tscn --part=rescue`, 45 spots in Magliaso, Airolo and Paradiso).
+- In the finest scales of `ticino.tmap` the south is white beyond the border: the 1:25 000 map ends there, it is no missing sheet.
 
 ## The people on the street and the player on foot (2027-01-02)
 
@@ -1396,13 +1403,25 @@ sunlit ground and walls throw back.
 - A start that waits in the queue of `gioco.py` reads the working tree when it begins, not when it was asked for: changes made meanwhile are in it.
 - Away from the sunlit ground the Environment's light is too grey for a shade: by day about 70 % of it is one colour that stands for lit ground. With
   only less of it the road in the shade was 46 48 50 where 48 52 58 was right.
-- The level's starting places are no place names: "race_101_monte_bre", "mid", and a `ti_1_0_spawn_magliaso` that stands in Lugano. Maps and the search
-  take swisstopo's names, and of the starting places only the `spot_` ones, with Italian names in `MapPlaces.SPOTS`.
-- R and the signpost put the car into the right lane, a quarter of the road's width from its middle. On a road of 5.4 m in Paradiso a wall stands 1.5 m
-  from there: the car started in contact with it and was pushed 0.7 m aside, now and then with two wheels in the air. `Game._room_near` now asks
-  `Car.fits` and takes the nearest free spot on the same road (its middle, or up to 9 m along). "On asphalt, upright" did not find it: a test that puts
-  a car down must also ask whether anything touches it (`tests/map_play.tscn --part=rescue`, 45 spots in Magliaso, Airolo and Paradiso).
-- In the finest scales of `ticino.tmap` the south is white beyond the border: the 1:25 000 map ends there, it is no missing sheet.
+
+## Rays of our own (2027-01-02)
+
+Menu row `rays` (off at first): `world/ray_tracing.gd` says what is near, `ray_builder.gd` has the card build search trees, `ray_light.gd` traces. All compute shaders.
+
+- Godot 4.8 refuses every ray tracing call with Direct3D 12 (its driver says "not supported"), and Vulkan is not run on the main PC. So the trees are built and searched in
+  GLSL; `tests/rays_test.tscn` compares them with a search through all triangles (must say WRONG: 0).
+- Our compositor effect before the opaque pass runs BEFORE the engine makes SSAO and SSIL, so their pictures can't be replaced. Our surfaces read ours from a global shader
+  parameter instead, with the distance in alpha: what is not the surface it was traced for (glass, other viewports) doesn't take it.
+- `RenderingServer.texture_get_rd_texture` between `compute_list_begin` and `_end` makes the engine do waiting work: "Updating buffers is forbidden during creation of a
+  compute list". Ask for all pictures before the list begins.
+- Full means full: forgetting everything and beginning again when no room was left never ended (0 meshes after two minutes). Now what is nearest stays, and it begins
+  anew only when the camera is 90 m further.
+- A mesh of a pack can have the meta "parts" and no table in its material: the game had given it its own (`PotPlants`).
+- By day the Environment's one colour stands for sunlit ground and walls. Rays find those themselves, so it is left out, or all shade is brown.
+- The centre of Lugano within 260 m: 420 meshes, 1.6 million triangles, 200 pictures.
+- In the cloud the shader warm-up takes 6 GB of memory, and the picture with rays was killed for it: `--warm=0` compiles without drawing (tests only). A look at Lugano there:
+  `--textures=0 --warm=0 --loaders=4`, a folder with the one zone, no `far.pck`.
+- `debug=rt` in a list of look.tscn stays on: write `debug=0` in the next item.
 
 ## Build 40 was 5 to 8 % slower than 39 everywhere, with 1 GB more on the card (2027-01-02)
 
