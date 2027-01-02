@@ -16,6 +16,7 @@ var d: Destruction
 var stats := {"fallen": 0, "worst_ms": 0.0}
 var _weak: Array[Dictionary] = []       # {tile, at, load}
 var _down: Array[Dictionary] = []       # {tile, at, r}: what has fallen
+var _piles: Array[Dictionary] = []      # {tile, at, nodes}
 var _falling: Array[Dictionary] = []    # {body, colour, side, n, roof, age, fast}
 
 
@@ -26,6 +27,7 @@ func _init(owner_: Destruction) -> void:
 func forget() -> void:
 	_weak.clear()
 	_down.clear()
+	_piles.clear()
 	_falling.clear()
 
 
@@ -141,7 +143,7 @@ static func _fit(faces: PackedVector3Array, mid: Vector3, zero: Vector3, side: V
 		box = box.expand(a).expand(a + Vector3(0, tall, 0))
 		outline.append(Vector2(a.x, a.z))
 	# inner walls and the edges of the floors
-	var walls := Rubble._tool()
+	var walls: Array[SurfaceTool] = [Rubble._tool(), Rubble._tool(), Rubble._tool()]
 	var broken := Rubble._tool()
 	var solid := PackedVector3Array()
 	var some := false
@@ -159,7 +161,14 @@ static func _fit(faces: PackedVector3Array, mid: Vector3, zero: Vector3, side: V
 		var ub := Vector3(0, tops[j] - 0.05, 0)
 		var eye := mid - zero
 		eye.y = a.y + 1.0
-		Destruction._facing(walls, a, b, b + ub, a + ua, eye, 1.6)
+		var foot := 0.0
+		for k in 12:
+			var head := foot + Destruction.STOREY
+			if minf(ua.y, ub.y) - head < 0.6:
+				Destruction._facing(walls[k % 3], a + Vector3(0, foot, 0), b + Vector3(0, foot, 0), b + ub, a + ua, eye, 1.6)
+				break
+			Destruction._facing(walls[k % 3], a + Vector3(0, foot, 0), b + Vector3(0, foot, 0), b + Vector3(0, head, 0), a + Vector3(0, head, 0), eye, 1.6)
+			foot = head
 		solid.append_array([a, b, b + ub, a, b + ub, a + ua])
 		var ia := (mid - zero - a).slide(Vector3.UP).normalized() * juts[i]
 		var ib := (mid - zero - b).slide(Vector3.UP).normalized() * juts[j]
@@ -177,8 +186,12 @@ static func _fit(faces: PackedVector3Array, mid: Vector3, zero: Vector3, side: V
 	found.tall = tall
 	found.floor_y = mid.y - zero.y
 	if some:
-		walls.generate_tangents()
-		found.walls = walls.commit_to_arrays()
+		found.walls = []
+		for w in walls:
+			var q := w.commit_to_arrays()
+			if q[Mesh.ARRAY_VERTEX] != null and not q[Mesh.ARRAY_VERTEX].is_empty():
+				w.generate_tangents()
+				found.walls.append(w.commit_to_arrays())
 		found.solid = solid
 		var e := broken.commit_to_arrays()
 		if e[Mesh.ARRAY_VERTEX] != null and not e[Mesh.ARRAY_VERTEX].is_empty():
@@ -232,10 +245,23 @@ func _clear(tile: Vector2i, f: Dictionary) -> void:
 		elif inside.call(a.at + WorldOrigin.to_scene(a.tile)):
 			a.node.queue_free()
 			d._attics.remove_at(i)
+	# a pile on a floor that now falls does not stay in the air. Parts overlap, so its edge counts too
+	var mid: Vector3 = f.box.get_center() + zero
+	for i in range(_piles.size() - 1, -1, -1):
+		var q := _piles[i]
+		var p: Vector3 = q.at + WorldOrigin.to_scene(q.tile)
+		if p.y > zero.y + f.floor_y + 1.2 and (inside.call(p) or Vector2(p.x - mid.x, p.z - mid.z).length() < 5.5):
+			for n: Node in q.nodes:
+				if is_instance_valid(n):
+					n.queue_free()
+			q.nodes.clear()                  # its body may still be to come (_carries)
+			q.gone = true
+			_piles.remove_at(i)
+			d.rubble.dust(p, Vector3(0, -3, 0), Vector3(2.5, 0.5, 2.5), Color(0.74, 0.70, 0.64, 0.5), 2.2)
 	for r in d._rooms:
 		var p: Vector3 = r.at + WorldOrigin.to_scene(r.tile) if r.has("fb") else Vector3.INF
 		if p != Vector3.INF and p.y - r.half.y > zero.y + f.floor_y + 1.0 and inside.call(p) and is_instance_valid(r.fb):
-			r.fb.collision_layer = 0
+			r.fb.collision_layer = Destruction.ONLY_SIGHT
 
 
 ## The cut walls of the house, seen from the gap.
@@ -244,11 +270,13 @@ func _line(tile: Vector2i, mid: Vector3, side: Vector3, n: Vector3, colour: Colo
 		return
 	var t0 := Time.get_ticks_usec()
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, f.walls)
-	m.surface_set_material(0, d.rubble.tinted(Color(0.90, 0.87, 0.80).lerp(colour, 0.25)))
+	for a: Array in f.walls:
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		var k := m.get_surface_count() - 1
+		m.surface_set_material(k, d.rubble.tinted([Color(0.93, 0.91, 0.87), Color(0.86, 0.90, 0.91), Color(0.94, 0.87, 0.76)][k], 1.3))
 	if f.has("broken"):
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, f.broken)
-		m.surface_set_material(1, d.rubble.brick)
+		m.surface_set_material(m.get_surface_count() - 1, d.rubble.brick)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.visibility_range_end = 900.0
@@ -273,7 +301,8 @@ func _line(tile: Vector2i, mid: Vector3, side: Vector3, n: Vector3, colour: Colo
 		node.set_meta("tile", tile)
 		h.read()
 		if not h.solid:
-			var arrays: Array[Array] = [f.walls]
+			var arrays: Array[Array] = []
+			arrays.assign(f.walls)
 			if f.has("broken"):
 				arrays.append(f.broken)
 			h.surfaces = arrays
@@ -372,6 +401,13 @@ func _pile(tile: Vector2i, mid: Vector3, side: Vector3, n: Vector3, f: Dictionar
 			if along > 0.05:
 				far = minf(far, (q.d - q.normal.dot(mid)) / along)
 		reach.append(far * randf_range(0.88, 1.0))
+	var mean := 0.0
+	for far in reach:
+		mean += far / ROUND
+	high = minf(high, 0.3 * mean)            # what slides lies flatter than it is wide
+	var rough := PackedFloat32Array()
+	for i in ROUND:
+		rough.append(randf_range(0.82, 1.12))
 	var top := PackedVector3Array()
 	for r in RINGS + 1:
 		for i in ROUND:
@@ -380,7 +416,7 @@ func _pile(tile: Vector2i, mid: Vector3, side: Vector3, n: Vector3, f: Dictionar
 			var p := mid + (side * cos(a) + n * sin(a)) * reach[i] * k
 			var g := d._ground(p + zero, 1.0)
 			p.y = (g - zero.y if g != -INF and absf(g - zero.y - mid.y) < 1.2 else mid.y)
-			p.y += -0.08 if r == RINGS else high * (1.0 - pow(k, 1.6)) * randf_range(0.72, 1.25) + 0.04
+			p.y += -0.08 if r == RINGS else high * pow(1.0 - k * k, 1.3) * lerpf(1.0, (rough[i] + rough[(i + 1) % ROUND]) / 2.0 * randf_range(0.9, 1.08), minf(k * 2.0, 1.0)) + 0.04
 			top.append(p)
 	var st := Rubble._tool()
 	var solid := PackedVector3Array()
@@ -403,17 +439,21 @@ func _pile(tile: Vector2i, mid: Vector3, side: Vector3, n: Vector3, f: Dictionar
 	d.rubble.pad(tile).add_child(mi)
 	mi.position.y = -high
 	mi.create_tween().tween_property(mi, "position:y", 0.0, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_carries(tile, mid, solid, 0)
+	var pile := {"tile": tile, "at": mid, "nodes": [mi], "gone": false}
+	_piles.append(pile)
+	_carries(tile, mid, solid, pile, 0)
 	SlowFrames.note("collapse, pile", t0)
 	stats.worst_ms = maxf(stats.worst_ms, (Time.get_ticks_usec() - t0) / 1000.0)
 
 
 ## The pile becomes solid when the car is off it: it would be thrown into the air.
-func _carries(tile: Vector2i, mid: Vector3, solid: PackedVector3Array, tries: int) -> void:
+func _carries(tile: Vector2i, mid: Vector3, solid: PackedVector3Array, pile: Dictionary, tries: int) -> void:
+	if pile.gone:
+		return
 	var off := d.car.global_position - mid - WorldOrigin.to_scene(tile)
 	if Vector2(off.x, off.z).length() < 6.0 + d.car.half.z and absf(off.y) < 20.0:
 		if tries < 600:
-			d._soon.append([0.5, _carries.bind(tile, mid, solid, tries + 1)])
+			d._soon.append([0.5, _carries.bind(tile, mid, solid, pile, tries + 1)])
 		return
 	var b := StaticBody3D.new()
 	b.set_meta("stuff", "stone")
@@ -424,3 +464,4 @@ func _carries(tile: Vector2i, mid: Vector3, solid: PackedVector3Array, tries: in
 	cs.shape = shape
 	b.add_child(cs)
 	d.rubble.pad(tile).add_child(b)
+	pile.nodes.append(b)

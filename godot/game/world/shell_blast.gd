@@ -21,7 +21,7 @@ func _ready() -> void:
 	look.set_shader_parameter("steps", [2, 3, 4, 5][level])
 	look.set_shader_parameter("billows", Daylight.soft_noise)
 	add_child(_fire)
-	_sparks = _flying(46, 1.1, Vector3(0.035, 0.7, 0.035), true)
+	_sparks = _flying(46, 1.1, Vector3(0.014, 0.28, 0.014), true)
 	_bits = _flying(40, 3.2, Vector3(0.22, 0.16, 0.12), false)
 	_light.light_color = Color(1.0, 0.68, 0.38)
 	_light.visible = false
@@ -42,7 +42,7 @@ func _flying(n: int, seconds: float, size: Vector3, glows: bool) -> CPUParticles
 	m.albedo_color = Color(0.30, 0.25, 0.21)
 	if glows:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = Color(5.0, 2.4, 0.7)
+		m.albedo_color = Color(3.2, 1.25, 0.28)
 		e.particle_flag_align_y = true
 	else:
 		e.angular_velocity_min = -600.0

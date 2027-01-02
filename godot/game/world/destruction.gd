@@ -15,6 +15,7 @@ signal exploded(at: Vector3, radius: float, force: float)
 const J_M2 := {"wall": 13000.0, "stone": 21000.0, "inner": 3500.0, "metal": 2500.0, "wood": 2800.0, "glass": 700.0}   ## to break a square metre
 const STRONG := ["glass", "metal", "wood", "stone", "wall"]       ## of several things at one place the last of these holds the car
 const STOREY := 2.9
+const ONLY_SIGHT := 1 << 20             ## a floor that no longer carries a tank, but still stops its camera
 const HEAVY_KG := 9000.0
 const HEAVY_SLOW := 0.6                 ## m/s
 const HEAVY_COST := 0.12                ## share of a wall's energy
@@ -716,9 +717,9 @@ func _plough() -> void:
 	var hole: MeshCut.Hole = null
 	var some := false
 	for r in _rooms:
-		if r.has("fb") and is_instance_valid(r.fb) and r.fb.collision_layer != 0 and r.fb.global_position.y > xf.origin.y + 0.7 \
+		if r.has("fb") and is_instance_valid(r.fb) and r.fb.collision_layer != ONLY_SIGHT and r.fb.global_position.y > xf.origin.y + 0.7 \
 				and r.fb.global_position.distance_squared_to(mid) < 80.0:
-			r.fb.collision_layer = 0             # the floor of an upper storey
+			r.fb.collision_layer = ONLY_SIGHT    # the floor of an upper storey
 		for h: MeshCut.Holder in r.holders:
 			if not h.ready or not is_instance_valid(h.node) or not _meets(h, box):
 				continue
