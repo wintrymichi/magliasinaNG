@@ -180,6 +180,10 @@ lake_picture={
 "type": "sampler2D",
 "value": ""
 }
+dark={
+"type": "float",
+"value": 0.0
+}
 horizon_line={
 "type": "sampler2D",
 "value": ""

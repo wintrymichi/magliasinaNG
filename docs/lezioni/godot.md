@@ -1558,3 +1558,13 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
   starts until they are gone.
 - The same jump took 7 s in one run and 13 in the next, with old and new code: the loading screen waited until no fine level was missing anywhere, and every tile that came meanwhile brought new ones.
   It waits for those nearer than 500 m now (`Levels.missing_here`); three runs then ended with the same 376 tiles. Measure a time twice before calling a change faster.
+
+### The dark night of Agno, and the shade on the roads (same day)
+
+- The ground had twice the light of the owner's picture, and the towns' glow reached halfway up the sky: `NIGHT_LIFT`, the moon and the sky's `towns()` are down.
+  Half the light alone changed little: auto exposure opened by 1.45 and took it back. At night it may open by 1.1 only.
+- By night the eye sees no straw: grass and meadows turn dark green in the shader (global `dark`).
+- Lamps of a village on a far ridge, one behind the other, added up to one white patch: far ones have weaker cores and no white in them (`lamp_halo`, `far_lights`).
+- Cars and bikes throw the red of their rear lamps on the road (`NightLights._tail`).
+- The darker asphalt (0.060) made the shade on roads nearly black and blue: 0.079 now, more of the sunlit ground's light in the shade (`FILL` 0.50), less of the blue sky's.
+- The middle of Lugano no longer fits into the cloud's 16 GB with the software renderer: Melide and Agno do.

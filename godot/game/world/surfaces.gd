@@ -40,12 +40,12 @@ const KINDS := {
 ## The tone of what cars drive on, as a factor (linear) on its picture, whose mean is 0.24. The picture is of old, pale asphalt, and
 ## a road of it is nearly white in the sun. Here and not in the packs, so that every pack has it. The light wear goes down with the road.
 const TONES := {
-	"mp_road_asphalt": Vector3(0.243, 0.252, 0.268),                # 0.058, 0.060, 0.064
-	"mp_far_asphalt": Vector3(0.243, 0.252, 0.268),
+	"mp_road_asphalt": Vector3(0.325, 0.328, 0.336),                # 0.078, 0.079, 0.081: darker, and the shade on it was nearly black
+	"mp_far_asphalt": Vector3(0.325, 0.328, 0.336),
 	"mp_road_asphalt_fresh": Vector3(0.165, 0.172, 0.185),
 	"mp_hard_asphalt": Vector3(0.60, 0.62, 0.65),
 	"mp_path_paved": Vector3(0.60, 0.62, 0.65),
-	"ter_asphalt": Vector3(0.60, 0.62, 0.65),
+	"ter_asphalt": Vector3(0.45, 0.455, 0.465),
 	"mp_road_sett": Vector3(0.66, 0.66, 0.67), "mp_hard_sett": Vector3(0.66, 0.66, 0.67), "mp_path_sett": Vector3(0.66, 0.66, 0.67),
 	"mp_road_cobble": Vector3(0.72, 0.72, 0.72), "mp_hard_cobble": Vector3(0.72, 0.72, 0.72), "mp_path_cobble": Vector3(0.72, 0.72, 0.72),
 	"mp_wear_blotch": Vector3(0.25, 0.29, 0.35),                    # its light spots are brown

@@ -8,6 +8,7 @@ shader_type spatial;
 #include "res://shaders/detail.gdshaderinc"
 #include "res://shaders/mountain.gdshaderinc"
 
+global uniform float dark;                     // daylight.gd: 1 by night
 uniform bool both = false;                                       // the far view has this tile too: change over to it
 uniform sampler2D heights : filter_nearest, repeat_disable;      // 257 x 257, metres, row 0 = south
 uniform sampler2D normals : filter_linear, repeat_disable;       // 257 x 257, x and z
@@ -184,6 +185,11 @@ void fragment() {
 		// below the blades a little, all of it where they end
 		float tone = dot(c.rgb, vec3(0.3, 0.6, 0.1));
 		c.rgb = mix(c.rgb, tone * vec3(1.62, 1.27, 0.57), straw(smp * 1.5, n.y) * meadow * mix(0.35, 1.0, smoothstep(30.0, 75.0, length(rel))));
+	}
+	if (dark > 0.0) {
+		// as the blades (grass.gdshader)
+		float green = max(meadow, smoothstep(1.0, 1.15, c.g / max(c.r, 0.001)) * smoothstep(1.1, 1.4, c.g / max(c.b, 0.001)));
+		c.rgb = mix(c.rgb, dot(c.rgb, vec3(0.3, 0.6, 0.1)) * vec3(0.66, 0.92, 0.42), dark * 0.85 * green);
 	}
 	float under = mix(mix(layer_wood[l00], layer_wood[l10], f.x), mix(layer_wood[l01], layer_wood[l11], f.x), f.y);
 	if (under > 0.0) {

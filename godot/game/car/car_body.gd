@@ -215,4 +215,4 @@ func pose(car: Car) -> void:
 	var bend := clampf(car.angular_velocity.y / car.speed, -0.03, 0.03) if car.speed > 3.0 else 0.0
 	behind = Vector3(fposmod(behind.x + car.speed * dt, 9.0), lerpf(behind.y, -bend, 1.0 - exp(-dt * 2.5)), global_rotation.y)
 	var on := car.brake > 0.05 and car.engine.gear >= 0
-	brake_lights.emission_energy_multiplier = 3.5 if on else (1.0 if _lit else TAIL)
+	brake_lights.emission_energy_multiplier = 3.5 if on else (1.8 if _lit else TAIL)

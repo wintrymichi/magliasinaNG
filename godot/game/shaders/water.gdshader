@@ -196,7 +196,7 @@ void fragment() {
 		stride *= 1.22;
 		len += stride;
 	}
-	if (!whole) {
+	if (!whole && !river) {
 		// The steps end after some hundred metres, mountains stand kilometres away, and the ray may leave the screen: then the line of the ridges
 		// tells how much of a mountain is there, and the screen its colour, as long as it shows that slope.
 		// Soft, for the ripples finer than a pixel: with a yes or no every wave had black patches with hard edges.

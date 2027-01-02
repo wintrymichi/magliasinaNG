@@ -98,7 +98,7 @@ func set_lamps(on: bool) -> void:
 
 
 func brakes(on: bool) -> void:
-	mats.lamp_rear.emission_energy_multiplier = 3.5 if on else (1.0 if _lit else TAIL)
+	mats.lamp_rear.emission_energy_multiplier = 3.5 if on else (1.8 if _lit else TAIL)
 
 
 func _part(n: String) -> Node3D:

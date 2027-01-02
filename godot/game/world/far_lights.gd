@@ -5,7 +5,7 @@ extends Node3D
 
 const FILE := "res://world/night_points.bin"
 const CELL_M := 9000.0
-const TONES := [Color(1.0, 0.80, 0.52), Color(1.0, 0.58, 0.28), Color(0.92, 0.96, 1.0)]
+const TONES := [Color(1.0, 0.62, 0.27), Color(1.0, 0.50, 0.17), Color(1.0, 0.76, 0.46)]
 
 var _made := false
 
