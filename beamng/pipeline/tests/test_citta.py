@@ -177,3 +177,12 @@ def test_a_shape_left_as_collada_is_read_too(tmp_path):
         W, m = citta.triangles(str(tmp_path), {"shapeName": "/" + name, "position": [10, 20, 30]})
         assert W.shape == (n, 3, 3) and len(m) == n
     assert W.min() == 0 + 10 and list(m) == ["bld_a"]
+
+
+def test_window_uv_lies_in_its_cell():
+    import citta_disegni as art
+    for k in ("alto", "quad", "porta", "ufficio", "vetrina", "portone", "vetro"):
+        for b in range(5):
+            u0, v0, u1, v1 = art.window_uv(k, b)
+            assert 0 <= u0 < u1 <= 1 and 0 <= v0 < v1 <= 1
+    assert art.window_uv("box", 0) is None
