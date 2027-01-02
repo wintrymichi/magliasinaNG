@@ -777,6 +777,9 @@ Where things are: `shaders/house.gdshaderinc` (plaster of three ages, slabs, bri
 - Pictures of particles need drawn frames: 30 frames a second with the software renderer took minutes, 10 to 15 are enough.
 - With `Destruction.explode`: houses 300 to 1,500 m away get holes (`jet_test --only=house`, with `--max-fps 100`, not `--fixed-fps`: walls get their bodies by the clock, and in fast time
   the rounds fly through the house into the ground). No picture over 20 ms headless when the test runs alone; beside two other tests 30 pictures were over 33 ms: measure alone.
+- michi, build 41: square made smoke and nothing on the pad fired. `user://controls.cfg` holds every action once one key was changed, so the old smoke button won over the new default, and the cannon,
+  new, kept clear of it. Tests had only run without a file. Now the file also holds the defaults of its time: what equals them is renewed, what the player chose stays. A changed default needs no more
+  than `ACTIONS`; `tests/controls_test.tscn` reads files of older versions.
 - A search-only run of the recordings workflow overwrites `sources.json` of the draft release: the run that fetches must list every file again.
 
 ## Daylight after free photos of Lugano (31.12.2026)

@@ -533,7 +533,7 @@ func _physics_process(dt: float) -> void:
 		hud.message("Qui finisce la mappa installata.")
 		_safe.yaw += PI
 		jump_to(_safe)
-	elif _now.origin.y < world.lowest_at(_now.origin) - 40.0:
+	elif world.fell_out(_now.origin, 40.0, [car.get_rid()]):
 		hud.message("Sei caduto sotto il terreno: segnala il punto, tile %s." % t)
 		_rescue()
 

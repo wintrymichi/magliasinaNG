@@ -13,6 +13,8 @@ const HEADS_POWER := 110.0
 const HIGH_POWER := 150.0                 ## the high beam, which also reaches farther
 const HEADS_HIGH := 1.45                 ## m: a good deal higher than the lamps are. From 0.66 m the light only grazes the road, and walls got it all
 const SIGN_RANGE := 13.5                 ## a lamp of the map that reaches no farther is the one of a sign (road_lamps.py)
+const TUNNEL := Vector2(13.9, 14.1)      ## the range of a lamp in a tunnel (tunnels.py of the map): these burn by day too
+const TUNNEL_M := 260.0                  ## m: by day only those as near as this
 const EVERY := 0.2                       ## seconds between two choices
 
 var world: TicinoWorld
@@ -231,7 +233,7 @@ func _process(dt: float) -> void:
 		RenderingServer.global_shader_parameter_set("headlight_at", Vector4(at.x, at.y, at.z, strong))
 		RenderingServer.global_shader_parameter_set("headlight_to", Vector4(to.x, to.y, to.z, _head.spot_range))
 	_in -= dt
-	if not on or _in > 0.0:
+	if _in > 0.0:
 		return
 	_in = EVERY
 	var signs := []
@@ -241,20 +243,26 @@ func _process(dt: float) -> void:
 		if not n.has_meta("lights"):
 			continue
 		var a: PackedFloat32Array = n.get_meta("lights")
-		if not n.has_node("Halos"):
+		if on and not n.has_node("Halos"):
 			n.add_child(_halos(a))
 		if absf(n.position.x + 192.0 - world.focus.x) > 420.0 or absf(n.position.z - 192.0 - world.focus.z) > 420.0:
 			continue
 		for i in range(0, a.size(), 7):
+			var under := a[i + 6] > TUNNEL.x and a[i + 6] < TUNNEL.y
+			if not on and not under:
+				continue
 			var p := n.position + Vector3(a[i], a[i + 1], a[i + 2])
-			(signs if a[i + 6] < SIGN_RANGE else near).append([p.distance_squared_to(world.focus), p, tint(a, i), a[i + 6], 3.5])
+			if not on and p.distance_squared_to(world.focus) > TUNNEL_M * TUNNEL_M:
+				continue
+			(signs if a[i + 6] < SIGN_RANGE else near).append([p.distance_squared_to(world.focus), p, tint(a, i), a[i + 6], 3.5, under])
 	# only a wet road mirrors the lamps in long bands; on a dry one there is hardly a hint of them
 	var mirrors := smoothstep(0.05, 0.50, Daylight.wet)
 	for l in _pool:
 		l.light_specular = lerpf(0.03, 0.9, mirrors)
 	for l in _signals:
 		l.light_specular = lerpf(0.35, 4.0, mirrors)
-	_show_signals(traffic.glow.shine if traffic else shine)
+	if on:
+		_show_signals(traffic.glow.shine if traffic else shine)
 	near.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	signs.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	for i in _signs.size():
@@ -272,7 +280,9 @@ func _process(dt: float) -> void:
 		if l.visible:
 			l.global_position = near[i][1]
 			l.light_color = near[i][2]
-			l.spot_range = near[i][3] * 0.75
+			# 20 m from one to the next under a vault: they reach one another and light the walls up to the lamps, or the tube has dark rings
+			l.spot_range = near[i][3] * (1.5 if near[i][5] else 0.75)
+			l.spot_angle = 88.0 if near[i][5] else 74.0
 			l.light_energy = LAMP_POWER * smoothstep(edge, edge * 0.7, sqrt(near[i][0]))
 
 

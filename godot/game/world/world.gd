@@ -984,6 +984,15 @@ func height_at(p: Vector3) -> float:
 	return (n.get_meta("terrain") as TerrainTileData).height_at(l.x, -l.z)
 
 
+## Whether something at `p` has fallen out of the map: `deep` metres under the lowest ground of its tile and nothing to land on below it. The
+## second question is for tunnels: under a mountain their road lies 100 m and more below the lowest ground of a tile.
+func fell_out(p: Vector3, deep: float, without: Array[RID]) -> bool:
+	if p.y >= lowest_at(p) - deep:
+		return false
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+			p + Vector3(0, 1, 0), p - Vector3(0, 100, 0), Car.GROUND | Car.FIXED, without)).is_empty()
+
+
 ## The lowest ground of the tile at `p`; far below the map while it is not loaded.
 func lowest_at(p: Vector3) -> float:
 	var t := WorldOrigin.tile_at(p)

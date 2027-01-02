@@ -34,6 +34,7 @@ varying flat vec4 tint;
 varying flat vec4 numbers;             // roughness, metallic, cutoff, slope_earth (1) or the age of plaster (2 to 4)
 varying flat vec4 pictures;            // albedo, normal, orm: -1 none, a layer, 1000 + a big layer, 2000 the surface's own; kind of surface
 varying flat vec3 glow;
+const float burns = 0.0;
 #endif
 #define roughness_k numbers.x
 #define metallic_k numbers.y
@@ -72,6 +73,7 @@ global uniform vec4 headlight;         // the car's place in the scene (x, z) an
 global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disable;
 #ifndef MANY
 uniform vec3 glow : source_color = vec3(0.0);
+uniform float burns = 0.0;             // shines by day and night (Surfaces.BURNS)
 uniform vec2 uv_scale = vec2(1.0);
 uniform int surface = -1;              // the kind of detail.gdshaderinc, set by world/surfaces.gd; -1: none
 uniform int made = 0;                  // of plaster: 2 to 4, how old the house is (Surfaces.AGES)
@@ -169,6 +171,7 @@ void fragment() {
 	vec4 numbers = texelFetch(table, ivec2(1, row), 0);
 	vec4 pictures = texelFetch(table, ivec2(2, row), 0);
 	vec4 more = texelFetch(table, ivec2(3, row), 0);
+	float burns = more.w;
 	vec3 glow = lamps > 0.0 ? texelFetch(table, ivec2(4, row), 0).rgb : vec3(0.0);
 	vec2 uv = UV * more.xy;
 	vec4 vcol = more.z > 0.5 ? vertex_colour_of(COLOR) : vec4(1.0);
@@ -267,6 +270,7 @@ void fragment() {
 	ROUGHNESS = orm.g * roughness_k;
 	METALLIC = orm.b * metallic_k;
 	SPECULAR = 0.4;
+	if (burns > 0.0) EMISSION = c.rgb * burns;
 	if (lamps > 0.0 && glow.r > 0.0) {
 		if (glow.g > 0.0) EMISSION = glow * lamps * (1.0 - smoothstep(0.10, 0.25, orm.g)) * (0.35 + 2.5 * c.rgb);
 		else EMISSION = (c.rgb * c.rgb * 1.6 + c.rgb * 0.3) * glow.r * lamps;                  // a lit sign: its own picture
