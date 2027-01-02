@@ -562,14 +562,40 @@ func _signs(dt: float) -> void:
 			_sign_off(h, part, v)
 
 
+const FOOT_M := 0.4                     ## an island's post stands 30 cm in the island (islands.py), whose ground stays
+
+
+func _disc_off(h: MeshCut.Holder, tris: Array, v: Vector3) -> void:
+	var c := h.corners(tris[0])
+	var box := AABB(c[0], Vector3.ZERO)
+	for k: int in tris:
+		for p in h.corners(k):
+			box = box.expand(p)
+	var mesh := h.take(tris, box.get_center())
+	if mesh.get_surface_count() == 0:
+		return
+	var shape := BoxShape3D.new()
+	shape.size = box.size.max(Vector3.ONE * 0.06)
+	var rb := d.rubble.body(mesh, shape, 4.0, Transform3D(Basis.IDENTITY, box.get_center() + h.node.global_position), v * 0.9 + Vector3(randf_range(-1, 1), 3.5, randf_range(-1, 1)))
+	rb.angular_velocity = Vector3(randf_range(-6, 6), randf_range(-4, 4), randf_range(-6, 6))
+	rb.set_meta("stuff", "metal")
+	d.rubble.add(rb, true)
+
+
 func _sign_off(h: MeshCut.Holder, part: Dictionary, v: Vector3) -> void:
 	part.gone = true
 	var box: AABB = part.box
 	var mid := box.get_center()
+	var zero := h.node.global_position
+	var hit := AABB(box.position + zero, box.size).grow(0.08)
+	# the disc of an island's post comes off it
+	var disc := (part.tris as Array).filter(func(k: int) -> bool: return h.kinds[k >> 24].begins_with("mp_island_233"))
+	if not disc.is_empty():
+		_disc_off(h, disc, v)
+		hit = AABB(hit.position + Vector3(0, FOOT_M, 0), hit.size - Vector3(0, FOOT_M, 0))
 	var mesh := h.take(part.tris, mid)
 	h.show()
-	var zero := h.node.global_position
-	d.cut_box(AABB(box.position + zero, box.size).grow(0.08), h.path)
+	d.cut_box(hit, h.path, mid + zero)
 	if mesh.get_surface_count() == 0:
 		return
 	var shape := BoxShape3D.new()
