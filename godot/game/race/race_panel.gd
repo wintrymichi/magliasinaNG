@@ -20,8 +20,10 @@ var _flash := UiTheme.label("", 30, 750)
 var _bend := Bend.new()
 var _lamps := Lamps.new()
 var _result := PanelContainer.new()
+var _game: Game
 var _again := Button.new()
 var _left := 0.0
+var _low: PanelContainer                 # the climb, above the minimap
 
 
 ## Three red lights, then green.
@@ -107,6 +109,7 @@ func _ready() -> void:
 		v.add_child(c)
 	_gap.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	var low := _card(Control.PRESET_BOTTOM_LEFT)
+	_low = low
 	var w := VBoxContainer.new()
 	low.add_child(w)
 	w.add_child(_climb)
@@ -155,17 +158,30 @@ func begin(t: TimeTrial) -> void:
 	_climb.show_race(t.race, t.line)
 	_gate.text = "Da battere: %s" % RaceBook.clock(t.best.t) if t.best else "Oro sotto %s" % RaceBook.clock(t.race.gold, 0)
 	_where.text = "%.1f km, %d m di salita" % [t.race.length / 1000.0, t.race.climb]
-	_result.visible = false
+	_close_result()
 	_lamps.visible = true
 	_bend.visible = false
 	lights(9.0)
 
 
+## The result has buttons, so the pointer must be there.
+func wants_mouse() -> bool:
+	return visible and _result.visible
+
+
 func end() -> void:
 	visible = false
-	_result.visible = false
+	_close_result()
 	if not get_viewport().gui_get_focus_owner() == null and _result.is_ancestor_of(get_viewport().gui_get_focus_owner()):
 		get_viewport().gui_release_focus()
+
+
+## The pointer was there for the buttons; the drive takes the mouse again.
+func _close_result() -> void:
+	if _result.visible:
+		_result.visible = false
+		if _game and not _game.menu.visible:
+			Settings.hide_mouse()
 
 
 ## `left` seconds to the green light.
@@ -177,6 +193,12 @@ func lights(left: float) -> void:
 		var t := create_tween()
 		t.tween_interval(1.1)
 		t.tween_callback(func() -> void: _lamps.visible = false)
+
+
+## Something of this height stands in the corner at the bottom left.
+func make_room(px: float) -> void:
+	_low.offset_bottom = -28.0 - px
+	_low.offset_top = _low.offset_bottom - _low.get_combined_minimum_size().y
 
 
 func flash(text: String, colour := UiTheme.PAPER) -> void:
@@ -194,7 +216,7 @@ func split(i: int, all: int, t: float, gap: float) -> void:
 
 
 func update(t: TimeTrial, dt: float) -> void:
-	_root.visible = not t.game.menu.visible
+	_root.visible = not (t.game.menu.visible or t.game.free.on)
 	_left -= dt
 	if _left < 0.0:
 		_flash.text = ""
@@ -230,6 +252,7 @@ func _next_bend(t: TimeTrial) -> void:
 
 # ---------------------------------------------------------------- the result
 func result(t: TimeTrial, run: Dictionary, rank: int) -> void:
+	_game = t.game
 	_bend.visible = false
 	_flash.text = ""
 	_clock.text = RaceBook.clock(run.t)

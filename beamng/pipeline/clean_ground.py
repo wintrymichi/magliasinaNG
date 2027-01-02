@@ -524,6 +524,82 @@ def forest_changes(zi, lv, ter, H0, H1):
     return out, moved
 
 
+HEDGE_JUMP, HEDGE_SIDE = 1.2, 1.1      # m: neighbours in a hedge may differ by so much in height; a hedge this close beside another is the same one
+
+
+def hedge_rows(p, yaw):
+    """Pairs of neighbours in one row of hedge plants, and the row of each plant."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from scipy.spatial import cKDTree
+    n = len(p)
+    pair = cKDTree(p[:, :2]).query_pairs(2.5, output_type="ndarray").reshape(-1, 2)
+    a = np.abs(np.mod(yaw[pair[:, 0]] - yaw[pair[:, 1]] + np.pi / 2, np.pi) - np.pi / 2)
+    d = p[pair[:, 1], :2] - p[pair[:, 0], :2]
+    along = np.abs(d[:, 0] * np.cos(yaw[pair[:, 0]]) + d[:, 1] * np.sin(yaw[pair[:, 0]]))
+    pair = pair[(a < 0.1) & (along > 0.9 * np.hypot(*d.T))]
+    return pair, connected_components(coo_matrix((np.ones(len(pair)), pair.T), shape=(n, n)), directed=False)[1]
+
+
+def hedges_up(p, yaw, ground):
+    """(new places, which plants go) of the hedges that stand on the edge of a step of the ground, where one plant is at its top and the next at its
+    foot: the whole row moves to the upper side, and goes where a hedge stands there already. ground(x, y) -> heights."""
+    p, gone = p.copy(), np.zeros(len(p), bool)
+    if len(p) < 2:
+        return p, gone
+    pair, row = hedge_rows(p, yaw)
+    bad = np.abs(p[pair[:, 0], 2] - p[pair[:, 1], 2]) > HEDGE_JUMP
+    for r in np.unique(row[pair[bad, 0]]):
+        k = np.flatnonzero(row == r)
+        q = pair[row[pair[:, 0]] == r]
+        at = np.full(len(p), -1)
+        at[k] = np.arange(len(k))
+        n = np.array([-np.sin(yaw[k[0]]), np.cos(yaw[k[0]])])
+        up = 1 if ground(*(p[k, :2] + 1.5 * n).T).mean() >= ground(*(p[k, :2] - 1.5 * n).T).mean() else -1
+        tries = []
+        for m in (0.0, 0.5, 1.0, 1.5, 2.0):
+            xy = p[k, :2] + up * m * n
+            z = ground(*xy.T)
+            tries.append((np.abs(z[at[q[:, 0]]] - z[at[q[:, 1]]]).max(), m, xy, z))
+            if tries[-1][0] <= HEDGE_JUMP:
+                break
+        _, m, xy, z = min(tries, key=lambda t: t[0])
+        others = np.flatnonzero((row != r) & ~gone)
+        if len(others):
+            e = xy[:, None] - p[others, :2][None]
+            a = np.abs(np.mod(yaw[k][:, None] - yaw[others][None] + np.pi / 2, np.pi) - np.pi / 2)
+            gone[k] = ((np.hypot(e[..., 0], e[..., 1]) < HEDGE_SIDE) & (a < 0.2)).any(1)
+        p[k] = np.c_[xy, z - 0.2]
+    return p, gone
+
+
+def hedge_changes(zi, lv, ter, H, files):
+    """hedges_up() on the forest files of a level, or on what `files` already has of them: {name: bytes}, how many moved, how many went."""
+    out, moved, went = {}, 0, 0
+    for name in zi.namelist():
+        if not re.fullmatch(re.escape(lv) + r"/forest/cypress_hedge[^/]*\.forest4\.json", name):
+            continue
+        objs = [json.loads(r) for r in files.get(name, zi.read(name)).decode("utf-8").splitlines() if r.strip()]
+        if not objs:
+            continue
+
+        def ground(x, y):
+            u, v = (np.clip((a - o) / ter.sq, 0, ter.n - 1.01) for a, o in ((np.asarray(x), ter.x0), (np.asarray(y), ter.y0)))
+            return sum((H[r, k] * w).sum(1) for r, k, w in corners(u, v)[:1])
+        p = np.array([o["pos"] for o in objs], np.float64)
+        m = np.array([o["rotationMatrix"] for o in objs], np.float64)
+        new, gone = hedges_up(p, np.arctan2(m[:, 1], m[:, 0]), ground)
+        ch = (new != p).any(1)
+        if not ch.any():
+            continue
+        for o, q, c in zip(objs, new, ch):
+            if c:
+                o["pos"] = [round(float(v), 3) for v in q]
+        out[name] = "".join(json.dumps(o, separators=(",", ":")) + "\n" for o, g in zip(objs, gone) if not g).encode("utf-8")
+        moved, went = moved + int((ch & ~gone).sum()), went + int(gone.sum())
+    return out, moved, went
+
+
 class Near:
     """The shapes of a kind that matters near a box."""
 
@@ -579,6 +655,7 @@ def clean_ground_step(root, report=None, level=None, box=None):
         q = np.minimum(q, np.clip(np.floor((G - ter.z0) / ter.maxh * 65535 + 1e-6), 0, 65535).astype("<u2"))
     ch = q < ter.q
     rep["vertices"] = int(ch.sum())
+    out = {}
     if rep["vertices"]:
         d = (ter.q[ch].astype(float) - q[ch]) * ter.maxh / 65535
         rep["drop_m_p50_p90_max"] = [round(float(v), 2) for v in (*np.percentile(d, (50, 90)), d.max())]
@@ -586,6 +663,9 @@ def clean_ground_step(root, report=None, level=None, box=None):
         out, rep["forest_items"] = forest_changes(zi, lv, ter, H0, H1)
         out.update(caps_down(zi, L, ter, H0, H1, caps, near))
         out[ter.name] = ter.file(q)
+    more, rep["hedges_moved"], rep["hedges_doubled"] = hedge_changes(zi, lv, ter, ter.z0 + q.astype(np.float64) * (ter.maxh / 65535), out)
+    out.update(more)
+    if out:
         ls.write_files(zi, out)
     if report:
         with open(report, "w") as f:

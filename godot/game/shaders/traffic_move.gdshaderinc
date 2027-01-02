@@ -1,15 +1,18 @@
 // The cars of the traffic, many in one draw. The simulation runs ten times a second; a car stands at its newest place and carries
 // the way it came from the one before, so the card alone moves it between two steps (`traffic_t`, 0 to 1).
 //
-// INSTANCE_CUSTOM: the move of the last step in the scene (xyz) and how far it turned (w).  COLOR: number of the paint, lamps (1 brake,
+// INSTANCE_CUSTOM: the move of the last step in the scene (xyz) and how far it turned (w).  COLOR: number of the paint (16 and more: a livery), lamps (1 brake,
 // 2 left, 4 right) and 8 times the number of its plate, how far the wheels had turned at the end of the step (rad), and in the step.
-// UV.x: the part (godot/cars/traffic/make_traffic.py), UV2: height and z of a wheel's hub, or the place on a plate.
+// UV.x: the part (godot/cars/traffic/make_traffic.py), UV2: height and z of a wheel's hub, or the place on a plate;
+// -9: a traffic light, what hangs on the arm of a mast, which is COLOR.z longer.
 
 global uniform float traffic_t;
 
 varying flat vec4 inst;
 varying flat int part;
 varying vec2 rub;
+varying vec3 spot;                                    // the place on the model, for the liveries, and where its face looks to
+varying vec3 faces;
 
 #ifdef SHADE
 varying vec2 edge;
@@ -21,6 +24,8 @@ void vertex() {
 	inst = COLOR;
 	part = int(UV.x + 0.5);
 	rub = UV2;
+	spot = VERTEX;
+	faces = NORMAL;
 	if (UV2.x > 0.0) {
 		float a = COLOR.z - COLOR.w * back;
 		vec2 q = VERTEX.yz - UV2;
@@ -29,6 +34,9 @@ void vertex() {
 		// rolls towards -z
 		VERTEX.yz = UV2 + vec2(q.x * c + q.y * s, -q.x * s + q.y * c);
 		NORMAL.yz = vec2(NORMAL.y * c + NORMAL.z * s, -NORMAL.y * s + NORMAL.z * c);
+	}
+	if (UV2.x < -5.0) {
+		VERTEX.x -= COLOR.z;                            // the far end of a mast's arm and its heads
 	}
 	float t = -INSTANCE_CUSTOM.w * back;
 	float c = cos(t);

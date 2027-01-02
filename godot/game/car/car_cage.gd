@@ -101,8 +101,7 @@ func push(a: Vector3, b: Vector3, way: Vector3, deep: float, fresh := true) -> v
 		_speed[i] += (to - rest[i]) * 9.0
 		now[i] += (to - rest[i]) * 0.8
 		rest[i] = to
-	_swing = 0.7
-	_upload()
+	_swing = 0.7                         # update() sends it to the card, once a picture and not for every blow
 	_tell(1.0)
 
 
@@ -188,7 +187,8 @@ func _upload() -> void:
 func bend(from: StandardMaterial3D, painted: bool, both := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	var blend := from.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
-	m.shader = load("res://shaders/car_bent%s.gdshader" % ("_blend" if blend else ("_2s" if both or from.cull_mode == BaseMaterial3D.CULL_DISABLED else "")))
+	var own := "_" + from.resource_name if from.resource_name in ["needle", "mirror"] else ""
+	m.shader = load("res://shaders/car_bent%s.gdshader" % (own if own else "_blend" if blend else ("_2s" if both or from.cull_mode == BaseMaterial3D.CULL_DISABLED else "")))
 	const CHANNELS := [Vector4(1, 0, 0, 0), Vector4(0, 1, 0, 0), Vector4(0, 0, 1, 0), Vector4(0, 0, 0, 1), Vector4(0.33, 0.34, 0.33, 0)]
 	var set_to := {"roughness": from.roughness, "metallic": from.metallic, "specular": from.metallic_specular,
 			"roughness_channel": CHANNELS[from.roughness_texture_channel], "metallic_channel": CHANNELS[from.metallic_texture_channel],
@@ -205,13 +205,18 @@ func bend(from: StandardMaterial3D, painted: bool, both := false) -> ShaderMater
 	if from.resource_name == "paint":
 		m.set_shader_parameter("flake", 1.0)
 	if from.resource_name == "gap":
-		m.set_shader_parameter("thin", 0.0045)
+		m.set_shader_parameter("thin", 0.0)       # the lines are in the paint's picture
 	_mats.append(m)
 	follow(from, m)
 	return m
 
 
 static func follow(from: StandardMaterial3D, to: ShaderMaterial) -> void:
+	# another car has its own pictures: with those of the one before, the light ran over the panels in ragged spots
+	if from.normal_texture and to.get_shader_parameter("normal_map") != from.normal_texture:
+		to.set_shader_parameter("normal_map", from.normal_texture)
+	if from.albedo_texture and to.get_shader_parameter("albedo_map") != from.albedo_texture:
+		to.set_shader_parameter("albedo_map", from.albedo_texture)
 	if to.get_shader_parameter("albedo") != from.albedo_color:
 		to.set_shader_parameter("albedo", from.albedo_color)
 	var glow := from.emission_energy_multiplier if from.emission_enabled else 0.0

@@ -3,13 +3,14 @@ extends Node
 ##   godot --fixed-fps 60 --path godot/game res://tests/destruction_test.tscn -- --packages=<f> --spawn=magliaso_paese \
 ##       --what=house [--kmh=60] [--nth=0] [--angle=0] [--out=<folder>] [--mute=1]
 ## --what: house, inner (on through the house), rail, tree, light, electric, sign, hedge, or a part of a mesh's name.
-## --room=20: only where that many metres behind it are free. --film=1 saves every second frame. --real=1 without --fixed-fps measures frame times.
+## --twice=5: a second blow at the 5th place after it. --room=20: only where that many metres behind it are free. --film=1 saves every second frame. --wav=<file> records what is heard (without --fixed-fps). --real=1 without --fixed-fps measures frame times.
 
 var g: Game
 var fails := 0
 var cam := Camera3D.new()
 var out := Game.option("out")
 var _n := 0
+var second := false
 
 
 func _ready() -> void:
@@ -34,7 +35,27 @@ func _ready() -> void:
 		printerr("FAIL nothing to hit: ", what)
 		get_tree().quit(1)
 		return
+	var rec := AudioEffectRecord.new()
+	if Game.option("wav") != "":
+		AudioServer.add_bus_effect(0, rec)
+		rec.set_recording_active(true)
 	await _run(spot, what)
+	print("sounds ", g.car_sound.blows.stats)
+	if Game.option("wav") != "":
+		await get_tree().create_timer(2.5).timeout
+		rec.set_recording_active(false)
+		rec.get_recording().save_to_wav(Game.option("wav"))
+	if Game.option("twice") != "":
+		# the second blow of the session, at another place
+		g.car.linear_velocity = Vector3.ZERO
+		g.damage.repair()
+		second = true
+		spot = await _find(what, int(Game.option("nth", "0")) + int(Game.option("twice")))
+		if spot.is_empty():
+			fails += 1
+			printerr("FAIL no second place")
+		else:
+			await _run(spot, what)
 	print("FAILED: %d" % fails if fails else "all passed")
 	get_tree().quit(1 if fails else 0)
 
@@ -81,20 +102,20 @@ func _find(what: String, nth: int) -> Dictionary:
 						if part.box.size.y > 1.6:
 							list.append([p.distance_to(home), p, Vector3.ZERO])
 	else:
-		var part: String = {"rail": "guardrails_basic_0", "tree": "tree_", "hedge": "cypress_hedge"}.get(what, what)
+		var part: String = {"rail": "guardrail_0", "tree": "tree_", "hedge": "cypress_hedge"}.get(what, what)
 		for t: Variant in g.solids._tiles:
 			for e: Dictionary in g.solids._tiles[t]:
 				if part in e.chunk.mesh.resource_path:
 					for i in e.chunk.xf.size() / 12:
 						var x := NearSolids._xf(e.chunk, i)
 						var p: Vector3 = t.position + e.chunk.position + x.origin
-						list.append([p.distance_to(home), p, x.basis.z.normalized() if what == "rail" else Vector3.ZERO])
+						list.append([p.distance_to(home), p, x.basis.z.normalized() if "rail" in what else Vector3.ZERO])
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	print("%d of %s" % [list.size(), what])
 	var run := float(Game.option("run", "16"))
 	var skew := deg_to_rad(float(Game.option("angle", "0")))
 	for l: Array in list.slice(0, 1500):
-		for a in 1 if l[2] != Vector3.ZERO and what != "rail" else (1 if what == "rail" else 12):
+		for a in 1 if l[2] != Vector3.ZERO else 12:
 			var n: Vector3 = l[2] if l[2] != Vector3.ZERO else Vector3(sin(a * TAU / 12), 0, cos(a * TAU / 12))
 			var dir := (-Vector3(n.x, 0, n.z).normalized()).rotated(Vector3.UP, skew)
 			var p: Vector3 = l[1]
@@ -174,7 +195,7 @@ func _run(s: Dictionary, what: String) -> void:
 	var real := Game.option("real") != ""
 	if real:
 		out = ""
-		for i in 2:
+		for i in 0 if second or Game.option("twice") != "" else 2:
 			g.destruction.on = false
 			await _frames("standing, destruction off", 3.0)
 			g.destruction.on = true
@@ -194,7 +215,7 @@ func _run(s: Dictionary, what: String) -> void:
 	var tell := func() -> void:
 		if g.car.hit > said[0] + 0.5 and g.car.hit_on:
 			said[0] = g.car.hit
-			print("   touches %s %s, %.1f m/s, at %.1f m" % [g.car.hit_on.get_meta("stuff", g.car.hit_on.get_meta_list()), g.car.hit_on.get_meta("e").chunk.mesh.resource_path.get_file() if g.car.hit_on.has_meta("e") else "", g.car.hit, (g.car.global_position - s.from).dot(dir)])
+			said.append("   touches %s %s, %.1f m/s, at %.1f m" % [g.car.hit_on.get_meta("stuff", g.car.hit_on.get_meta_list()), g.car.hit_on.get_meta("e").chunk.mesh.resource_path.get_file() if g.car.hit_on.has_meta("e") else "", g.car.hit, (g.car.global_position - s.from).dot(dir)])
 	get_tree().physics_frame.connect(tell)
 	if Game.option("trace") != "":
 		var k := [0]
@@ -207,6 +228,7 @@ func _run(s: Dictionary, what: String) -> void:
 					for b in p.bend:
 						deep = maxf(deep, absf(b))
 				print("  %.1f m, speed %s, force %.0f kN, bent %.2f, up %.2f, turn %s" % [(c.global_position - s.from).dot(dir), (c.linear_velocity).snapped(Vector3.ONE * 0.1), g.destruction.rails.held / 1000.0, deep, c.global_basis.y.y, c.angular_velocity.snapped(Vector3.ONE * 0.1)]))
+	# printed at the end: writing to a busy disk holds the picture for up to 60 ms
 	var film := Game.option("film") != ""
 	var t0 := Time.get_ticks_usec()
 	var frames: Array[float] = []
@@ -235,12 +257,18 @@ func _run(s: Dictionary, what: String) -> void:
 		await get_tree().process_frame
 	await _shot("9_near")
 	frames.sort()
+	get_tree().physics_frame.disconnect(tell)
+	for l: String in said.slice(1):
+		print(l)
 	var d := g.destruction
 	print("%s at %.0f km/h: broke %s; car now %.1f m/s, %.1f m on, height %.2f, upright %.2f; hit %.1f" % [what, kmh, solid, g.car.linear_velocity.length(),
 			(g.car.global_position - s.from).dot(dir), g.car.global_position.y - ground, g.car.global_basis.y.y, said[0]])
 	print("last wall, microseconds: ", d.stats.get("last"), " slowest mesh ", d.stats.get("slowest"), " not ready ", d.stats.get("late"), "; held by ", d.stats.get("held"), "; worst step in parts ", d.stats.get("worst"))
 	print("our step: mean %.2f, worst %.2f ms; frame median %.1f, 99%% %.1f, longest %.1f ms; pieces moving %d, lying %d, rooms %d, rails bent %d, fallen %d" % [d.stats.step_ms, d.stats.worst_ms,
 			frames[frames.size() / 2], frames[int(frames.size() * 0.99)], frames[-1], d.rubble.live.size(), d.rubble.kept.size(), d._rooms.size(), d.rails.pieces.size(), d.breaking.fallen])
+	for k: String in d.stats.get("parts", {}):
+		if d.stats.parts[k][2] > 2.5:
+			print("   %-28s %4d times, %6.1f ms in all, longest %5.1f" % ([k] + d.stats.parts[k]))
 	if solid.is_empty() != (Game.option("holds") != ""):
 		fails += 1
 	if Game.option("again") != "":
@@ -257,6 +285,14 @@ func _frames(what: String, secs: float) -> void:
 		var t1 := Time.get_ticks_usec()
 		f.append((t1 - t0) / 1000.0)
 		t0 = t1
+	var late := []
+	var sum := 0.0
+	for x in f:
+		sum += x
+		if x > 25.0:
+			late.append("%.0f at %.2f s" % [x, sum / 1000.0])
+	if late:
+		print("   long ones, ms: ", ", ".join(late))
 	f.sort()
 	var all := 0.0
 	for x in f:
@@ -272,12 +308,15 @@ func _again(s: Dictionary, eye: Vector3, aim: Vector3) -> void:
 	await g.jump_to({"tile": t + Vector2i(0, 4), "p": Vector3(190, s.from.y, -190), "yaw": 0.0, "name": "far"})
 	print("   far away: %d tiles watched" % g.destruction._holders.size())
 	await g.jump_to({"tile": t, "p": keep[0], "yaw": 0.0, "name": "back"})
-	for i in 900:
-		await get_tree().physics_frame
-		if i > 60 and g.destruction._tasks.is_empty():
-			break
 	var from := WorldOrigin.to_scene(t, keep[0])
 	var after := _state(from, s.dir)
+	var steps := 0
+	while steps < 900 and before.keys().any(func(k: String) -> bool: return absf(float(before[k]) - float(after[k])) > 0.3):
+		for i in 20:
+			await get_tree().physics_frame
+		steps += 20
+		after = _state(from, s.dir)
+	print("   as before %d steps after coming back" % steps)
 	print("   before %s, after %s" % [before, after])
 	for k: String in before:
 		if absf(float(before[k]) - float(after[k])) > 0.3:
@@ -310,6 +349,8 @@ func _state(from: Vector3, dir: Vector3) -> Dictionary:
 			var far := 0
 			for k: Vector2i in t.get_meta("trees"):
 				near += t.get_meta("trees")[k][0].size() / int(NearSolids.library().FLOATS)
+			for f: Array in t.get_meta("fill", {}).values():                # crowns only for afar: no list has them
+				near += f[0].size() / int(NearSolids.library().FLOATS)
 			for c: Node in t.get_children():
 				if c is MultiMeshInstance3D and c.material_override == NearSolids.library().far_material:
 					far += c.multimesh.instance_count

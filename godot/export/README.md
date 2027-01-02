@@ -46,6 +46,7 @@ The zones are the same ones BeamNG plays. New houses come in with the step `hous
 | `../../shared/` | the names (`ids`) and the hashes of the sources (`manifest`), one level made of links when there are several `--src` |
 | `testcube.py` | the asymmetric box with letters: axes, winding, texture v, rotations |
 | `check_package.py` | terrain, seams, counts, names, and the drawing against the collision cells |
+| `join_far.py` | the last one, after `marks.py`, `shopwins.py`, `railings.py`: far levels in one mesh a tile, one value a house (format 2) |
 | `preview/` | a bare Godot viewer for pictures of a package (not the game) |
 
 - `free` holds the free textures and meshes `shared/asset_map.json` names. They take the place of the game's under the same ID; the meshes are

@@ -24,6 +24,7 @@ var _near := 0                           # wanted and not there, near the car, s
 var missing := 0                         ## the same for the last whole round
 var rounds := 0
 var _counts := false                     # a whole round has been looked at since again()
+static var no_far_roads := Game.option("far_roads") == "0"      # to measure what the coarser levels of the roads cost the card
 static var off := Game.option("levels") == "all"      # tests: everything is there, as before
 
 
@@ -32,9 +33,15 @@ static var off := Game.option("levels") == "all"      # tests: everything is the
 static func sort_out(kids: Array[Node], here: Vector3) -> Array:
 	var out := []
 	var chain: Array = []
+	var joined := {}                     # the meshes that hold the last level of many things: path's stem -> node
+	for c in kids:
+		if c.has_meta("cells"):
+			joined[c.get_meta("joined")] = c
 	for c in kids:
 		if not c is MeshInstance3D or c.get_child_count() > 0:
 			continue
+		if no_far_roads and c.is_in_group("g_roads") and c.visibility_range_begin > 0.0:
+			c.hide()
 		var path: String = c.get_meta("away", c.mesh.resource_path if c.mesh else "")
 		var cut := path.rfind("_")
 		var i := path.substr(cut + 1).to_int()
@@ -50,7 +57,8 @@ static func sort_out(kids: Array[Node], here: Vector3) -> Array:
 		if not c.has_meta("mid"):
 			c.set_meta("mid", c.mesh.get_aabb().get_center())
 		chain.append({"node": c, "path": path, "stem": stem, "first": i, "mid": c.transform * (c.get_meta("mid") as Vector3), "own": c.get_meta("span", Vector2(
-				c.visibility_range_begin, c.visibility_range_end)), "there": c.mesh != null})
+				c.visibility_range_begin, c.visibility_range_end)), "there": c.mesh != null,
+				"far": joined.get(c.get_meta("far", "")), "cell": c.get_meta("cell", 0)})
 	_close(out, chain, here)
 	return out
 
@@ -80,9 +88,16 @@ static func _away(l: Dictionary) -> void:
 	l.there = false
 
 
-## A level is drawn from where the finest one missing before it would begin.
+## A level is drawn from where the finest one missing before it would begin. Where the last level is in a mesh of the whole tile
+## (godot/export/join_far.py), the coarsest one there goes on to the end of the chain, and with none there the tile's mesh draws this piece near too.
 static func _cover(chain: Array) -> void:
 	var from := -1.0
+	var coarsest: Dictionary = {}
+	if is_instance_valid(chain[-1].far):
+		for l: Dictionary in chain:
+			if l.there and is_instance_valid(l.node):
+				coarsest = l
+		_stand_in(chain[-1].far, chain[-1].cell, coarsest.is_empty())
 	for l: Dictionary in chain:
 		if not l.there or not is_instance_valid(l.node):
 			if from < 0.0:
@@ -91,9 +106,21 @@ static func _cover(chain: Array) -> void:
 		var x: float = from if from >= 0.0 else l.own.x
 		from = -1.0
 		var n: MeshInstance3D = l.node
-		if n.get_meta("span", l.own) != Vector2(x, l.own.y):
-			n.set_meta("span", Vector2(x, l.own.y))
+		var to: float = chain[-1].own.y if is_same(l, coarsest) else l.own.y
+		if n.get_meta("span", l.own) != Vector2(x, to):
+			n.set_meta("span", Vector2(x, to))
 			InstanceChunk.apply(n)
+
+
+static func _stand_in(n: MeshInstance3D, cell: int, yes: bool) -> void:
+	var bits: Vector4i = n.get_meta("stand_in", Vector4i.ZERO)
+	var bit := 1 << (cell & 31)                # the 32nd makes the number negative: the same bits
+	var was := bits[cell >> 5]
+	var now := was | bit if yes else was & ~bit
+	if now & 0xffffffff != was & 0xffffffff:
+		bits[cell >> 5] = now
+		n.set_meta("stand_in", bits)
+		n.set_instance_shader_parameter("stand_in", bits)
 
 
 ## Every frame. Gives back how many meshes it has put in.

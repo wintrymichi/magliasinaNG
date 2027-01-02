@@ -13,6 +13,7 @@ const NEAR_M := 60.0
 const NEAR_CARS := 24
 const UPTO: Array[float] = [36.0, 130.0, 950.0]        ## metres up to which each level of detail is drawn
 const WARM_UP := 50                        ## steps under the loading screen: gaps close, queues form
+const SIGNALS_M := 450.0                   ## metres up to which the traffic lights stand
 const LIGHTS := 6                          ## cars whose headlights light the road
 const SOUNDS := 5                          ## cars that are heard
 const RUSH := 17.5
@@ -23,9 +24,12 @@ var sim: TrafficSim
 var bodies: TrafficBodies
 var on := true                             ## tests that want an empty road switch it off
 var near: Array = []                       ## copies for this step: [agent, p0, d0, p1, d1, key of its draw, row]
+var everyone := false                      ## somebody shoots: all that are drawn are wanted, not only the near ones
+var all: Array = []                        ## then: the same copies of all of them
 var base := Vector2i.ZERO                  ## tile the places of this step are measured from
 var t := 0.0                               ## 0..1 between the last two steps
 var stats := {"cars": 0, "step_ms": 0.0, "worst_ms": 0.0, "late": 0, "frame_ms": 0.0, "tick_ms": 0.0, "worst_frame_ms": 0.0}
+var glow: TrafficGlow
 var _thread := Thread.new()
 var _go := Semaphore.new()
 var _done := false
@@ -36,8 +40,9 @@ var _again := false                        ## start anew, round `sim.here`
 var _made := {}                            ## what the thread made: key -> [buffer, how many]
 var _nodes := {}                           ## key -> MultiMeshInstance3D
 var _buffers := {}                         ## key -> buffer on the card
-var _signs := {}                           ## light -> [place, direction], metres from the corner of tile 0_0
+var _poles := [[], [], [], []]             ## for each kind of pole the places in TrafficNet.poles
 var _next_near: Array = []
+var _next_all: Array = []
 var _next_honk: Array[Vector3] = []
 var _next_base := Vector2i.ZERO
 var _next_ms := 0.0
@@ -57,6 +62,8 @@ func _ready() -> void:
 	WorldOrigin.shifted.connect(_place.unbind(1))
 	bodies = TrafficBodies.new(self)
 	add_child(bodies)
+	glow = TrafficGlow.new(self)
+	add_child(glow)
 	for i in LIGHTS:
 		var l := SpotLight3D.new()
 		l.spot_range = 32.0
@@ -116,6 +123,7 @@ func restart(at: Vector3, anew: bool) -> void:
 
 func _hide_all() -> void:
 	near = []
+	all = []
 	for k: Variant in _nodes:
 		_nodes[k].multimesh.visible_instance_count = 0
 
@@ -132,18 +140,8 @@ func _run() -> void:
 	if not n.load_file():
 		push_error("traffic: no road network")
 		return
-	for g in n.heads.size():
-		var l := n.heads[g]
-		if l < 0:
-			continue
-		var end := n.length(l)
-		var p := n.place(l, end, 0, 0)
-		var d := (p - n.place(l, maxf(end - 3.0, 0.0), 0, 0)).normalized()
-		var edge := 2.7
-		while n.right[l] >= 0 and edge < 14.0:
-			l = n.right[l]
-			edge += 3.3
-		_signs[g] = [p + d.cross(Vector3.UP) * edge, d]
+	for i in range(0, n.poles.size(), TrafficNet.POLE):
+		_poles[int(n.poles[i + 6])].append(i)
 	sim = TrafficSim.new(n)
 	while true:
 		_go.wait()
@@ -168,6 +166,7 @@ func _run() -> void:
 func _draw_lists() -> void:
 	var rows := {}
 	var close := []
+	var seen := []
 	for c in sim.cars:
 		var kind: Dictionary = TrafficKinds.ALL[c.kind]
 		c.roll = fposmod(c.roll + c.v * STEP / kind.hub, TAU)
@@ -179,6 +178,8 @@ func _draw_lists() -> void:
 		if not rows.has(key):
 			rows[key] = []
 		rows[key].append(c)
+		if everyone:
+			seen.append([c, c.p0, c.d0, c.p1, c.d1, key, rows[key].size() - 1])
 		if far < NEAR_M:
 			close.append([far, c, key, rows[key].size() - 1])
 		if _lamps and far < UPTO[2]:
@@ -188,8 +189,10 @@ func _draw_lists() -> void:
 	var made := {}
 	for key: int in rows:
 		made[key] = [_buffer(rows[key], key < 0), rows[key].size()]
-	made[-2] = _signals()
+	for kind in _poles.size():
+		made[-2 - kind] = _signals(kind)
 	close.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	_next_all = seen
 	_next_near = []
 	for q: Array in close.slice(0, NEAR_CARS):
 		var c: TrafficAgent = q[1]
@@ -246,20 +249,19 @@ func _buffer(cars: Array, halo: bool) -> PackedFloat32Array:
 
 
 ## Thread: the traffic lights near by, for the map's own ones are not in the packs.
-func _signals() -> Array:
+func _signals(kind: int) -> Array:
+	var at := sim.net.poles
 	var all := []
-	for g: int in _signs:
-		if sim.here.distance_squared_to(_signs[g][0]) < 450.0 * 450.0:
-			all.append(g)
+	for i: int in _poles[kind]:
+		if Vector2(at[i + 1] - sim.here.x, at[i + 3] - sim.here.z).length_squared() < SIGNALS_M * SIGNALS_M:
+			all.append(i)
 	var b := PackedFloat32Array()
 	b.resize(_room(all.size()) * FLOATS)
 	var corner := Vector3(sim.base.x * TILE, 0, -sim.base.y * TILE)
 	var i := 0
 	for g: int in all:
-		var p: Vector3 = _signs[g][0] - corner
-		var d: Vector3 = _signs[g][1]
-		d.y = 0.0
-		d = d.normalized()
+		var p := Vector3(at[g + 1], at[g + 2], at[g + 3]) - corner
+		var d := Vector3(at[g + 4], 0.0, at[g + 5]).normalized()
 		var x := d.cross(Vector3.UP)
 		b[i] = x.x
 		b[i + 2] = -d.x
@@ -269,9 +271,8 @@ func _signals() -> Array:
 		b[i + 8] = x.z
 		b[i + 10] = -d.z
 		b[i + 11] = p.z
-		var q := g * 4
-		var at := fposmod(sim.time - sim.net.lights[q + 3] - sim.net.lights[q + 1], sim.net.lights[q])
-		b[i + 13] = 2.0 if at < sim.net.lights[q + 2] else (1.0 if at < sim.net.lights[q + 2] + 3.0 else 0.0)
+		b[i + 13] = sim.net.lamp(int(at[g]), sim.time)
+		b[i + 14] = at[g + 7]
 		i += FLOATS
 	return [b, all.size()]
 
@@ -294,7 +295,7 @@ func _process(dt: float) -> void:
 		_kick()
 		return
 	var t0 := Time.get_ticks_usec()
-	var halt := game.is_moving() or game.menu.visible and not game.menu.at_start
+	var halt := game.is_moving() or game.menu.visible and not game.menu.at_start or game.free.still
 	if not halt:
 		t += dt / STEP
 	RenderingServer.global_shader_parameter_set("traffic_t", clampf(t, 0.0, 1.0))
@@ -317,14 +318,16 @@ func _take_over() -> void:
 	t = clampf(t - 1.0, 0.0, 0.9)
 	base = _next_base
 	near = _next_near
+	all = _next_all
 	stats.cars = sim.cars.size()
 	stats.step_ms = lerpf(stats.step_ms, _next_ms, 0.05) if stats.step_ms > 0.0 else _next_ms
 	stats.worst_ms = maxf(stats.worst_ms, _next_ms) if _next_ms < 200.0 else stats.worst_ms
 	_place()
-	for q: Array in near:
+	for q: Array in (all if all else near):
 		if bodies.taken.has(q[0]):
 			_blank(_made[q[5]][0], q[6])
 	near = near.filter(func(q: Array) -> bool: return not bodies.taken.has(q[0]))
+	all = all.filter(func(q: Array) -> bool: return not bodies.taken.has(q[0]))
 	for key: int in _made:
 		_show(key, _made[key][0], _made[key][1])
 	for key: int in _nodes:
@@ -344,7 +347,7 @@ func _next() -> void:
 	if a != sim.amount:
 		_again = true
 		bodies.clear(Vector3.ZERO, INF)
-	_tell(game.car.global_position, game.car.linear_velocity, -game.camera.global_basis.z)
+	_tell(game.around(), game.pace(), -game.camera.global_basis.z)
 	_kick()
 
 
@@ -355,7 +358,10 @@ func _tell(at: Vector3, velocity: Vector3, look: Vector3) -> void:
 	sim.rebase(WorldOrigin.tile)
 	sim.here = to_map(at)
 	sim.heading = Vector3(look.x, 0, look.z).normalized()
-	sim.body_places = [[sim.here, velocity, Car.LONG]]
+	sim.body_places = [[to_map(game.car.global_position), Vector3.ZERO if game.free.on else velocity, game.car.half.z * 2.0]]
+	for p: Node3D in get_tree().get_nodes_in_group("enterable"):
+		if p is Parked and p.global_position.distance_squared_to(at) < 90000.0:
+			sim.body_places.append([to_map(p.global_position), Vector3.ZERO, p.spec.hull[0].z])
 	bodies.tell(sim.body_places)
 
 
@@ -372,10 +378,10 @@ func _show(key: int, b: PackedFloat32Array, count: int) -> void:
 		m.transform_format = MultiMesh.TRANSFORM_3D
 		m.use_colors = true
 		m.use_custom_data = true
-		m.mesh = TrafficModels.halo if key == -1 else (TrafficModels.signal_head if key == -2 else TrafficModels.meshes[key / 4][key % 4])
+		m.mesh = TrafficModels.halo if key == -1 else (TrafficModels.signals[-2 - key] if key < 0 else TrafficModels.meshes[key / 4][key % 4])
 		m.custom_aabb = AABB(Vector3(-2500, -2000, -2500), Vector3(5000, 6000, 5000))
 		n.multimesh = m
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if key == -2 or key >= 0 and key % 4 < 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if key < -1 or key >= 0 and key % 4 < 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(n)
 		n.position = WorldOrigin.to_scene(base)
 		_nodes[key] = n
@@ -401,6 +407,28 @@ static func _blank(b: PackedFloat32Array, row: int) -> void:
 func _place() -> void:
 	for k: Variant in _nodes:
 		_nodes[k].position = WorldOrigin.to_scene(base)
+
+
+## The cars that something flying from `a` to `b` in `seconds` may meet: [copy, squared distance from the line].
+func along(a: Vector3, b: Vector3, seconds: float) -> Array:
+	var out := []
+	var o := WorldOrigin.to_scene(base)
+	var slack := 6.0 + 30.0 * seconds
+	var way := b - a
+	var long2 := maxf(way.length_squared(), 1.0)
+	for q: Array in all:
+		var p: Vector3 = q[3] + o - a
+		if (p - way * clampf(p.dot(way) / long2, 0.0, 1.0)).length_squared() < slack * slack:
+			out.append(q[0])
+	return out
+
+
+## The copy of a car in this step, [] when it is no longer drawn.
+func copy_of(a: TrafficAgent) -> Array:
+	for q: Array in all:
+		if q[0] == a:
+			return q
+	return []
 
 
 ## Where a near car is now, in the scene.

@@ -33,6 +33,9 @@ const LOD_M: Array[float] = [90.0, 300.0, 800.0, 2000.0, 4500.0]
 var index := ZoneIndex.new()
 var focus := Vector3.ZERO               ## set by the game every frame
 var velocity := Vector3.ZERO
+## Somebody aims at this place far away: the ground and the walls there get their bodies too. INF: nobody does.
+var aim := Vector3.INF
+var _last_aim := Vector2i.MAX
 ## rad/s, how fast the way flown turns (the jet): the ground ahead is asked for along the bend too.
 var turning := 0.0
 var flight := false                     ## the player flies (Jet)
@@ -70,11 +73,15 @@ var _longest := 0                        # ms, of the frames of load_now
 var _told := {}                         # zone -> its materials that have a kind of surface (Surfaces)
 var _shaders := {}                      # zone -> {parameter: value} of its terrain
 var _kept: Array[Shader] = []
+const SHIFT_US := 1000
+var _shifting := []                     # nodes that still need the distances of another choice of detail
+var _shift_round := 0                   # 1: getting those of both choices, 2: losing the old ones, 0: done
 var _far_materials := {}                # kind -> material
 var trees: TreeField
 var grass: GrassField
 var levels := Levels.new()
 var casters := Casters.new()
+var _far_casts := false
 var _last_focus := Vector3.INF
 var _last_cell := Vector2i(1 << 30, 0)
 var stats := {"added": 0, "worst_add_ms": 0.0, "worst_kind": ""}
@@ -83,7 +90,7 @@ var stats := {"added": 0, "worst_add_ms": 0.0, "worst_kind": ""}
 func _ready() -> void:
 	# compiled and kept from the start: a worker must never be the first to need them
 	for a in ["opaque", "scissor", "blend"]:
-		for b in ["", "_2s"]:
+		for b in ["", "_2s", "_many", "_many_2s"]:
 			_kept.append(load("res://shaders/world_%s%s.gdshader" % [a, b]))
 	_kept.append(load("res://shaders/water.gdshader"))
 	_kept.append(preload("res://shaders/terrain.gdshader"))
@@ -94,6 +101,12 @@ func _ready() -> void:
 		s.get_rid()
 		s.get_shader_uniform_list()
 	TreeLibrary.setup()
+	RoadRails.setup()
+	FarWood.setup()
+	for s: Shader in FarWood.shaders():
+		s.get_rid()
+		s.get_shader_uniform_list()
+		_kept.append(s)
 	Surfaces.setup()
 	for m: ShaderMaterial in TreeLibrary.shaders():
 		m.shader.get_rid()
@@ -113,6 +126,8 @@ func _ready() -> void:
 		_far_materials[kind] = ShaderMaterial.new()
 		_far_materials[kind].shader = preload("res://shaders/far.gdshader")
 		_far_materials[kind].set_shader_parameter("last", 0.0 if kind == "ground" else 384.0 * index.far.near[kind])
+	_far_materials.trees.set_shader_parameter("crowns", load("res://trees/textures/far_wood.webp"))
+	_far_materials.trees.set_shader_parameter("wood", true)
 	RenderingServer.global_shader_parameter_set("view_m", 384.0 * terrain_radius)
 	WorldOrigin.shifted.connect(_on_shifted)
 
@@ -126,15 +141,42 @@ func set_plants(grass_choice: int, woods_choice: int, tall_choice: int) -> void:
 
 ## The player's choice: by what the distances of the detail levels are multiplied.
 func set_detail(detail: float) -> void:
+	shift_detail(detail)
+	_shift(1 << 50)
+
+
+## The same while driving, a few nodes a frame: Lugano has ten thousand of them, 80 ms. First each is given the distances of both
+## choices, then the shaders change over, then each loses what it has too much. So nothing is missing in between.
+func shift_detail(detail: float) -> void:
+	_shift(1 << 50)                          # what was still changing
 	if detail == InstanceChunk.detail:
 		return
 	InstanceChunk.detail = detail
-	RenderingServer.global_shader_parameter_set("detail", detail)
+	_shifting = _with_detail()
+	_shift_round = 1
+
+
+func _with_detail() -> Array:
+	var out := []
 	for k: String in loaded:
 		if loaded[k].get_meta("job").kind == "objects":
-			for c in loaded[k].get_children():
-				if c is GeometryInstance3D:
-					InstanceChunk.apply(c)
+			out.append_array(loaded[k].get_children())
+	return out
+
+
+func _shift(us: int) -> void:
+	var until := Time.get_ticks_usec() + us
+	while _shift_round > 0 and Time.get_ticks_usec() < until:
+		if _shifting.is_empty():
+			_shift_round = (_shift_round + 1) % 3
+			if _shift_round == 2:
+				InstanceChunk.detail_was = InstanceChunk.detail
+				RenderingServer.global_shader_parameter_set("detail", InstanceChunk.detail)
+				_shifting = _with_detail()
+			continue
+		var c: Variant = _shifting.pop_back()
+		if is_instance_valid(c) and c is GeometryInstance3D:
+			InstanceChunk.apply(c)
 
 
 ## How many tiles round the car are the real ones; the far view takes the others' place. Not less than its houses' ring.
@@ -151,6 +193,8 @@ func set_view(tiles: int) -> void:
 
 func _on_shifted(delta: Vector3) -> void:
 	focus += delta
+	if aim.is_finite():
+		aim += delta
 	_last_focus += delta
 	for all: Dictionary in [loaded, index.far.nodes]:
 		for k: String in all:
@@ -188,17 +232,28 @@ func _want_near() -> Dictionary:
 				var t := WorldOrigin.tile_at(p)
 				if index.tiles.has(t):
 					_add_job(out, "ground", t, index.tiles[t], 0, _tile_dist(t) - 1000.0)
+		if aim.is_finite():
+			for dx: float in [-90.0, 90.0]:
+				for dz: float in [-90.0, 90.0]:
+					var t := WorldOrigin.tile_at(aim + Vector3(dx, 0, dz))
+					if index.tiles.has(t):
+						_add_job(out, "ground", t, index.tiles[t], 0, -700.0)
+			_want_cells(out, aim)
 		if above > LOW_M:
 			return out
 	# collision cells: 3 x 3 round the car and the same a little ahead
 	for p: Vector3 in [focus, focus + velocity * 1.5]:
-		var c := _cell_at(p)
-		for dy in [-1, 0, 1]:
-			for dx in [-1, 0, 1]:
-				var k: Vector2i = c + Vector2i(dx, dy)
-				if index.cells.has(k):
-					_add_job(out, "cell", k, index.cells[k], 0, -500.0 + 10.0 * (absi(dx) + absi(dy)))
+		_want_cells(out, p)
 	return out
+
+
+func _want_cells(out: Dictionary, p: Vector3) -> void:
+	var c := _cell_at(p)
+	for dy in [-1, 0, 1]:
+		for dx in [-1, 0, 1]:
+			var k: Vector2i = c + Vector2i(dx, dy)
+			if index.cells.has(k):
+				_add_job(out, "cell", k, index.cells[k], 0, -500.0 + 10.0 * (absi(dx) + absi(dy)))
 
 
 ## m from the focus to the tiles whose layers and heights the grass and the undergrowth need. The camera is behind the car.
@@ -346,7 +401,8 @@ func _drop(key: String) -> void:
 func _keep(j: Dictionary) -> bool:
 	if j.kind == "cell":
 		var c := _cell_at(focus)
-		return maxi(absi(j.at.x - c.x), absi(j.at.y - c.y)) <= 2
+		var a := _cell_at(aim) if aim.is_finite() else c
+		return mini(maxi(absi(j.at.x - c.x), absi(j.at.y - c.y)), maxi(absi(j.at.x - a.x), absi(j.at.y - a.y))) <= 2
 	if j.kind == "ground":
 		return _tile_dist(j.at) < (1000.0 if flight else 150.0)
 	if j.kind == "plants":
@@ -364,9 +420,11 @@ func _keep(j: Dictionary) -> bool:
 func _process(_dt: float) -> void:
 	if index.zones.is_empty():
 		return
-	if focus.distance_squared_to(_last_focus) > (64.0 * 64.0 if flight and above > LOW_M else 16.0 * 16.0) or _cell_at(focus) != _last_cell:
+	_shift(SHIFT_US)
+	if focus.distance_squared_to(_last_focus) > (64.0 * 64.0 if flight and above > LOW_M else 16.0 * 16.0) or _cell_at(focus) != _last_cell or aim.is_finite() and _cell_at(aim) != _last_aim:
 		_last_focus = focus
 		_last_cell = _cell_at(focus)
+		_last_aim = _cell_at(aim) if aim.is_finite() else Vector2i.MAX
 		_refresh()
 	var t0 := Time.get_ticks_usec()
 	_update_tiles()
@@ -384,7 +442,13 @@ func _process(_dt: float) -> void:
 		_meshes_left = MESHES_STANDING if not gentle and _stands() else MESHES_A_FRAME
 	_meshes_left -= levels.step(self, _meshes_left)
 	casters.step(self)
+	if _far_casts != Daylight.mountains:         # with a low sun the mountains throw their shadow over the valleys
+		_far_casts = Daylight.mountains
+		for k: String in index.far.nodes:
+			_far_cast(k, index.far.nodes[k])
 	_add_ready(minf(budget_ms, ADD_BUDGET_MS) if gentle else budget_ms)
+	# one at a time while nearer things are on their way
+	FarWood.more(3 if _running == 0 else 0 if budget_ms > ADD_BUDGET_MS else 1)
 	took = [t1 - t0, t2 - t1, t3 - t2, Time.get_ticks_usec() - t3]
 
 
@@ -408,6 +472,10 @@ func _files(j: Dictionary) -> PackedStringArray:
 				out.append(index.path(j.zone, "terrain/%d_%d.res" % [j.at.x, j.at.y]))
 			return out
 		"far":
+			if FarWood.singles and j.far == "trees" and j.level == 0:       # FarWood reads them itself, the card never gets them
+				return []
+			if j.zone == "":                     # leads to finer cells only (FarView._lone)
+				return []
 			return [index.path(j.zone, "mesh/far.%s.%d.%d_%d_0.res" % [j.far, j.level, j.cell.x, j.cell.y])]
 	return []
 
@@ -446,6 +514,7 @@ func _exit_tree() -> void:
 	_jobs.clear()
 	_running = 0
 	levels.finish()
+	FarWood.finish()
 
 
 func _stands() -> bool:
@@ -534,16 +603,21 @@ func _add_ready(limit_ms: float) -> void:
 			if not index.far.add(j, n, loaded):
 				n.free()
 				continue
+			_far_cast(j.key, n)
 			for key: String in j.frees:
 				if loaded.has(key) and not _want_now.has(key):
 					_drop(key)
 			add_child(n)
+			FarWood.later(n)
 		else:
 			if j.kind == "terrain":
 				_terrain_level(n)
 			if not n.is_inside_tree():
 				add_child(n)
 			loaded[j.key] = n
+			if n.get_meta("detail", InstanceChunk.detail) != InstanceChunk.detail:      # it was made before the choice changed
+				_shifting.append_array(n.get_children())
+				_shift_round = maxi(_shift_round, 1) if InstanceChunk.detail != InstanceChunk.detail_was else 2
 			if n.has_meta("trees") or j.kind == "plants":
 				trees.changed()
 			if j.kind == "plants" or j.kind == "terrain" and _tile_dist(j.at) < 200.0:
@@ -552,6 +626,8 @@ func _add_ready(limit_ms: float) -> void:
 				_near_loaded[j.key] = true
 			if j.kind == "terrain" or j.kind == "objects":
 				index.far.real_changed(j.kind, j.at, j.key, loaded)
+				if not _want_now.has(j.key):        # the focus moved on while it was read: nobody else would let it go here
+					_look_again = true
 		var ms := (Time.get_ticks_usec() - t1) / 1000.0
 		stats.added += 1
 		if ms > stats.worst_add_ms:
@@ -701,11 +777,14 @@ func _work(j: Dictionary) -> void:
 				node = ps.instantiate()
 				if j.r == TREES_R:
 					TreeLibrary.plant(node, j.at, j.res[1], j.woods)
+					FarWood.shadows(node, node.get_meta("trees", {}), j.res[1])
 				elif j.r == 1:                   # the packages' verge grass: the game grows its own (GrassField)
 					for c in node.get_children():
 						if c.is_in_group("g_cover"):
 							node.remove_child(c)
 							c.free()
+				RoadRails.fit(node)
+				node.set_meta("detail", InstanceChunk.detail)
 				for c in node.get_children():
 					if c is GeometryInstance3D:
 						InstanceChunk.set_last(c, 384.0 * j.r)
@@ -721,7 +800,15 @@ func _work(j: Dictionary) -> void:
 						c.set_meta("mesh", c.mesh)
 						c.mesh = null
 		"far":
-			if j.res[0]:
+			if FarWood.singles and j.far == "trees" and j.level == 0:
+				var place := "mesh/far.%%s.0.%d_%d_0.res" % [j.cell.x, j.cell.y]
+				node = FarWood.tile(index.path(j.zone, place % "trees"), index.path(j.zone, place % "ground"),
+						index.path(j.zone, "tiles/%d_%d_r%d.scn" % [j.cell.x, j.cell.y, TREES_R]), j.cell)
+				if node == null:
+					node = MeshInstance3D.new()      # a few bushes: nothing to draw
+			elif j.zone == "":
+				node = MeshInstance3D.new()
+			elif j.res[0]:
 				node = MeshInstance3D.new()
 				node.mesh = j.res[0]
 				node.material_override = _far_materials[j.far]
@@ -743,6 +830,11 @@ func _work(j: Dictionary) -> void:
 	else:
 		_ready_list.append(j)
 	_lock.unlock()
+
+
+func _far_cast(key: String, n: Node3D) -> void:
+	if key.begins_with("far_ground") and n is GeometryInstance3D:
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _far_casts else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _terrain_node(d: TerrainTileData, par: Dictionary) -> Node3D:
@@ -793,6 +885,8 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	var dry := PackedFloat32Array()
 	dry.resize(32)
 	var kinds := PackedInt32Array()
+	var shade := PackedFloat32Array()
+	shade.resize(32)
 	kinds.resize(32)
 	kinds.fill(-1)
 	for i in mini(m.layers.size(), 32):
@@ -805,6 +899,7 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 		tint[i] = mat.get_shader_parameter("tint")
 		verge[i] = float(Surfaces.VERGES.get(str(m.layers[i].material), 0.0))
 		kinds[i] = Surfaces.kind_of(str(m.layers[i].material))
+		shade[i] = Surfaces.under_trees(str(m.layers[i].name))
 		dry[i] = 1.0 if str(m.layers[i].material).begins_with("ter_grass") else 0.0
 		rough[i] = mat.get_shader_parameter("roughness_k")
 		# a whole number of repeats in a tile: no seam and no global coordinate
@@ -826,7 +921,7 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	var arr := Texture2DArray.new()
 	arr.create_from_images((res[1] as TerrainLayers).images)
 	_shaders[zone] = {"albedo": arr, "layer_tint": tint,
-			"layer_repeat": rep, "layer_rough": rough, "layer_kind": kinds, "layer_verge": verge, "layer_dry": dry}
+			"layer_repeat": rep, "layer_rough": rough, "layer_kind": kinds, "layer_verge": verge, "layer_dry": dry, "layer_wood": shade}
 
 
 func _step_for(t: Vector2i) -> int:
@@ -894,7 +989,8 @@ func _terrain_level(n: Node3D) -> void:
 # ---------------------------------------------------------------- questions
 ## Name of the ground type a ray hit ("ASPHALT", "GRASS"...).
 func ground_name(body: Object, point: Vector3) -> String:
-	if body == null or (body is Node and not (body as Node).get_parent().has_meta("job")):
+	# what just broke may be out of the tree already: no parent
+	if body == null or (body is Node and ((body as Node).get_parent() == null or not (body as Node).get_parent().has_meta("job"))):
 		return "default"
 	if body.has_meta("ground"):
 		var m: Dictionary = index.zones[body.get_parent().get_meta("job").zone]
@@ -921,6 +1017,15 @@ func height_at(p: Vector3) -> float:
 		return NAN
 	var l := p - WorldOrigin.to_scene(t)
 	return (n.get_meta("terrain") as TerrainTileData).height_at(l.x, -l.z)
+
+
+## Whether something at `p` has fallen out of the map: `deep` metres under the lowest ground of its tile and nothing to land on below it. The
+## second question is for tunnels: under a mountain their road lies 100 m and more below the lowest ground of a tile.
+func fell_out(p: Vector3, deep: float, without: Array[RID]) -> bool:
+	if p.y >= lowest_at(p) - deep:
+		return false
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+			p + Vector3(0, 1, 0), p - Vector3(0, 100, 0), Car.GROUND | Car.FIXED, without)).is_empty()
 
 
 ## The lowest ground of the tile at `p`; far below the map while it is not loaded.

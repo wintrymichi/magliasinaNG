@@ -20,7 +20,26 @@ def test_a_slit_between_two_walls_gets_one_strip():
     got = look(wall((0, 0), (10, 0)), wall((10.2, 0), (10.2, 8)))
     assert len(got) == 1
     _, _, _, a, b, z0, z1 = got[0]
-    assert np.hypot(*(a - b)) == pytest.approx(0.2, abs=0.01) and (z0, z1) == (300, 312)
+    assert np.hypot(*(a - b).T) == pytest.approx(0.2, abs=0.01) and (z0, z1) == (300, 312)
+
+
+def test_a_slit_that_gets_narrower_has_one_strip_without_steps():
+    """The round tower at the Pensilina, Lugano: strips with an upright far side left a black saw tooth each."""
+    lean = wall((10.13, 0), (20, 0))
+    lean[:, :, 0] -= np.where(lean[:, :, 0] < 11, (lean[:, :, 2] - 300) * 0.01, 0)             # 13 cm at the foot, 1 cm at the top
+    P = np.concatenate([wall((0, 0), (10, 0)), lean])
+    got = [g for g in cw.find(P, np.ones(len(P), bool), cw.MEET) if abs(g[3][0] - 10) < 1e-6]
+    assert len(got) == 1 and (got[0][5], got[0][6]) == (300, 312)
+    assert got[0][4][:, 0] == pytest.approx([10.13, 10.01], abs=0.004)
+
+
+def test_an_edge_that_leans_is_closed_too():
+    """A wall that lost one of its two triangles ends in a slope: half a metre on ten is no upright edge, but the sky shows beside it."""
+    a = np.array([[[0, 0, 300], [10, 0, 300], [9.5, 0, 312]], [[0, 0, 300], [9.5, 0, 312], [0, 0, 312]]], float)
+    P = np.concatenate([a, wall((10.1, 0), (10.1, 8))])
+    of = lambda *more: [g for g in cw.find(P, np.ones(len(P), bool), cw.MEET, *more) if g[0] < 2]
+    assert not of()
+    assert sum(g[6] - g[5] for g in of(cw.LEAN)) >= 5                                          # (up to where the gap is wider than REACH)
 
 
 def test_walls_that_meet_and_passages_stay():

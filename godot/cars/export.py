@@ -1,6 +1,6 @@
 """Builds the cars and writes them for the game. In Blender (5.3), with its MCP or in the background:
 
-    blender --background --python godot/cars/export.py -- [compatta sportiva rally]
+    blender --background --python godot/cars/export.py -- [compatta sportiva rally fuoristrada]
 
 Writes car/models/<car>.glb, the two normal maps of each and car/car_materials.gd.
 """
@@ -10,11 +10,12 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.join(os.path.dirname(HERE), "game", "car")
-CARS = ("compatta", "sportiva", "rally")
+CARS = ("compatta", "sportiva", "rally", "fuoristrada")
 
 
 def one(car, h=.0165, blend=None):
     import bpy
+    from mathutils import Matrix
     import carlib as c
     import kit
     import materials
@@ -47,12 +48,22 @@ def one(car, h=.0165, blend=None):
     o.rotation_euler = (math.radians(-tilt), 0, 0)        # about x: the same in both systems of axes
     put("wheel", p["wheel"], (0, 0, 0))
     put("caliper", p["calipers"], (0, 0, 0))
+    for k in p.get("links", ()):                           # what the suspension moves; where it hangs goes along as extras
+        o = put("link_" + k["name"], k["mesh"], (0, 0, 0))
+        o.location = (k["at"][0], -k["at"][2], k["at"][1])
+        b = [[1, 0, 0], [0, 0, -1], [0, 1, 0]]              # ours to Blender's axes
+        M = Matrix(b) @ Matrix(k["M"].tolist()) @ Matrix(b).transposed()
+        o.rotation_mode = "QUATERNION"
+        o.rotation_quaternion = M.to_quaternion()
+        for n, v in k["data"].items():
+            o[n] = v
     n = sum(len(o.data.polygons) for o in made)
     bpy.ops.object.select_all(action="DESELECT")
     for o in made:
         o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=out + car + ".glb", export_format="GLB", use_selection=True, export_yup=True, export_apply=False,
-                              export_materials="EXPORT", export_image_format="NONE", export_animations=False, export_tangents=False)
+                              export_materials="EXPORT", export_image_format="NONE", export_animations=False, export_tangents=False,
+                              export_extras="links" in p)
     if blend:
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(blend, car + ".blend"), copy=True, check_existing=False)
     print(car, "triangles", n, "whole car", n + 3 * len(bpy.data.objects["wheel"].data.polygons) + 3 * len(bpy.data.objects["caliper"].data.polygons))

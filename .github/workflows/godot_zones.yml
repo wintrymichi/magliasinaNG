@@ -140,6 +140,12 @@ jobs:
           python shared/assets/check.py "w/pkg/$ZONE"
           if [ "$ZONE" != far ]; then python godot/export/check_package.py "w/pkg/$ZONE" $src; fi
           if [ "$ZONE" != far ]; then python godot/export/marks.py "w/pkg/$ZONE"; fi        # where the foot and the top of every house wall are
+          if [ "$ZONE" != far ]; then                                                                      # modelled rooms behind the shop windows, by the shop's sign
+            pip install --quiet rapidocr-onnxruntime==1.2.3
+            python godot/export/shopwins.py "w/pkg/$ZONE"
+          fi
+          if [ "$ZONE" != far ]; then python godot/export/railings.py "w/pkg/$ZONE"; fi        # railings of hand-made places: out of the lane, no two rows, new models
+          if [ "$ZONE" != far ]; then python godot/export/join_far.py "w/pkg/$ZONE"; fi        # the last one: far levels in one mesh a tile, one value a house
           rm -rf w/base w/zone w/own w/near w/free w/cc0
       - name: Pack
         run: |

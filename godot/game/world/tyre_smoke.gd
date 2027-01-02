@@ -10,8 +10,10 @@ const LOOSE := {
 }
 const SLIDES := 3.0                      ## m/s of the rubber over the road from which it smokes
 const LIFE := 3.0
+const HANGS := 2.0                       ## so many times longer volumetric smoke hangs in the air
+const STEPS := 5                         ## places a ray looks at inside a puff
 const STANDING := 0.3                    ## how thick the smoke is when the car stands: all puffs are at one place then
-const AMOUNT := [0, 50, 130]             ## puffs a wheel, by Graphics' smoke
+const AMOUNT := [0, 50, 130, 100]             ## puffs a wheel, by Graphics' smoke
 
 var car: Car
 var amounts := PackedFloat32Array([0, 0, 0, 0])      ## 0-1, what each wheel gives now
@@ -20,6 +22,7 @@ var _emitters: Array[GPUParticles3D] = []
 var _looks: Array[ShaderMaterial] = []
 var _last: Array[Vector3] = []
 var _quiet := 0.0
+var _lingers := 1.0
 var _heat := PackedFloat32Array([0, 0, 0, 0])
 
 
@@ -48,6 +51,9 @@ func _build() -> void:
 	var look := ShaderMaterial.new()
 	look.shader = load("res://shaders/smoke.gdshader")
 	look.render_priority = CarShade.SMOKE_BEFORE
+	if Graphics.get_option("smoke") == 3:
+		look.set_shader_parameter("steps", STEPS)
+		look.set_shader_parameter("billows", Daylight.soft_noise)
 	var behind: ShaderMaterial = look.duplicate()
 	behind.render_priority = CarShade.SMOKE_BEHIND
 	behind.set_shader_parameter("nearer", -1.0)
@@ -57,7 +63,7 @@ func _build() -> void:
 	for i in 4:
 		var e := GPUParticles3D.new()
 		e.amount = n
-		e.lifetime = LIFE
+		e.lifetime = LIFE * _hangs()
 		e.fixed_fps = 0                  # as often as a picture: from and to are those of the picture
 		e.local_coords = true
 		e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -72,13 +78,21 @@ func _build() -> void:
 		_last.append(Vector3.INF)
 
 
+func _hangs() -> float:
+	return HANGS if Graphics.get_option("smoke") == 3 else 1.0
+
+
 func _process(dt: float) -> void:
 	if _emitters.is_empty():
 		return
 	var speed := car.linear_velocity.length()
-	var wet := Graphics.get_option("road") / 2.0
+	var wet := Daylight.soaked * Weather.open_air
+	var inside := Projection(car.global_transform.affine_inverse())
+	_lingers = move_toward(_lingers, 0.12 if _quiet > 0.3 and speed < 3.0 else 1.0, dt / (1.4 if _quiet > 0.3 else 0.4))
 	for m in _looks:
+		m.set_shader_parameter("lingering", _lingers)
 		m.set_shader_parameter("car_at", car.global_position + Vector3.UP * 0.6)
+		m.set_shader_parameter("car_in", inside)
 	for i in 4:
 		var w := car.wheels[i]
 		var e := _emitters[i]
@@ -128,17 +142,27 @@ func _process(dt: float) -> void:
 		m.set_shader_parameter("to", at)
 		m.set_shader_parameter("push", push)
 		m.set_shader_parameter("spread", spread)
+		if _hangs() > 1.0:
+			if kind == "smoke":
+				how = Vector4(4.6, 0.16, 1.1, 1.0)
+			else:
+				how.w /= HANGS                     # dust and spray fall as before
+		# a burnout on the spot: all puffs are at one place before the camera, so fewer, smaller and shorter ones
+		var rolling := smoothstep(2.0, 10.0, speed)
+		if kind == "smoke":
+			how.x *= lerpf(0.68, 1.0, rolling)
+			how.w *= lerpf(0.60, 1.0, rolling)
 		m.set_shader_parameter("kind", how)
 		colour.a *= 0.45 + 0.55 * a
 		if kind == "smoke":
-			colour.a *= lerpf(STANDING, 1.0, smoothstep(2.0, 14.0, speed))
+			colour.a *= lerpf(STANDING if _hangs() == 1.0 else 0.55, 1.0, smoothstep(2.0, 14.0, speed))
 		m.set_shader_parameter("colour", colour)
 		_last[i] = at
-		e.amount_ratio = 0.15 + 0.85 * a
+		e.amount_ratio = (0.15 + 0.85 * a) * (lerpf(0.45, 1.0, rolling) if kind == "smoke" else 1.0)
 		e.visibility_aabb = AABB(at - Vector3(120, 20, 120), Vector3(240, 60, 240))
 		e.emitting = true
 
 	# nothing flies any more: the emitters may move, so that their numbers stay small
 	_quiet = 0.0 if amounts[0] + amounts[1] + amounts[2] + amounts[3] > 0.0 else _quiet + dt
-	if _quiet > LIFE * 1.3 and position.distance_to(car.global_position) > 500.0:
+	if _quiet > LIFE * _hangs() * 1.3 and position.distance_to(car.global_position) > 500.0:
 		position = car.global_position

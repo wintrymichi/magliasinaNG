@@ -4,6 +4,7 @@ shader_type spatial;
 
 #include "res://shaders/fade.gdshaderinc"
 #include "res://shaders/surface.gdshaderinc"
+#include "res://shaders/light_field.gdshaderinc"
 #include "res://shaders/detail.gdshaderinc"
 
 uniform bool both = false;                                       // the far view has this tile too: change over to it
@@ -17,6 +18,7 @@ uniform float layer_rough[32];
 uniform int layer_kind[32];                                      // the kind of detail.gdshaderinc, -1: none
 uniform float layer_verge[32];                                   // share of earth and grit on it (Surfaces.VERGES)
 uniform float layer_dry[32];                                    // 1: a meadow, which turns to straw on slopes that look south
+uniform float layer_wood[32];                                   // 1: under trees, which shade it where no shadow map reaches
 uniform float step_here = 1.0;                                   // samples between two vertices of this level
 uniform sampler2D drops : filter_nearest, repeat_disable;        // how far down the vertices of steps 2, 4... go
 uniform vec4 step_corners = vec4(1.0);                           // the coarsest tile at the corner SW, SE, NW, NE
@@ -147,6 +149,12 @@ void fragment() {
 		float tone = dot(c.rgb, vec3(0.3, 0.6, 0.1));
 		c.rgb = mix(c.rgb, tone * vec3(1.62, 1.27, 0.57), straw(smp * 1.5, n.y) * meadow * mix(0.35, 1.0, smoothstep(30.0, 75.0, length(rel))));
 	}
+	float under = mix(mix(layer_wood[l00], layer_wood[l10], f.x), mix(layer_wood[l01], layer_wood[l11], f.x), f.y);
+	if (under > 0.0) {
+		// the closed crowns over it: from afar the ground between them lies in their shade, and bare rock is grey
+		under *= smoothstep(30.0, 220.0, length(rel));
+		c.rgb = mix(c.rgb, mix(c.rgb, vec3(dot(c.rgb, vec3(0.3, 0.6, 0.1))), 0.45) * 0.33, under);
+	}
 	ALBEDO = c.rgb;
 	ROUGHNESS = c.a;
 	SPECULAR = 0.25;
@@ -157,7 +165,8 @@ void fragment() {
 	if (wet > 0.0) {
 		vec3 al = ALBEDO, m = NORMAL;
 		float ro = ROUGHNESS, sp = SPECULAR;
-		make_wet(place, nn.y, NORMAL, 0.25, al, ro, m, sp);
+		make_wet(place, open_sky((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz), nn.y, NORMAL, 0.25, al, ro, m, sp);
 		ALBEDO = al; ROUGHNESS = ro; NORMAL = m; SPECULAR = sp;
 	}
+	LIGHT_OF_THE_PLACE((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)
 }

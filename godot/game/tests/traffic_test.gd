@@ -3,6 +3,8 @@ extends Node
 ##   godot --headless --fixed-fps 60 --path godot/game res://tests/traffic_test.tscn -- --packages=<f> [--at=<x,y in BeamNG metres>: the customs at Ponte Tresa] [--yaw=deg]
 ##       [--seconds=20] [--hit=1]
 ## With xvfb-run and --out=<folder> pictures: [--hour=17.5] [--up=metres above the road] [--side=metres to the right] [--size=960x540] [--near=metres of map] [--views=0: only the one of the hit]
+##       [--kinds=7,8,9,10: only police and buses drive (TrafficKinds.ALL)]
+##       [--eye=x,y,z;... --to=x,y,z;...: pictures from there, BeamNG metres]
 
 var g: Game
 var fails := 0
@@ -21,6 +23,8 @@ func _run() -> void:
 	g = load("res://scenes/main.tscn").instantiate()
 	g.testing = true
 	Driving._cfg.set_value("driving", "traffic", int(Game.option("amount", "3")))
+	for k in Game.option("kinds").split(",", false):
+		TrafficKinds.only.append(int(k))
 	add_child(g)
 	g.traffic.on = true                               # other tests drive on an empty road (Game._ready)
 	g.daylight.hour = float(Game.option("hour", "17.5"))
@@ -45,12 +49,30 @@ func _run() -> void:
 	_check(g.traffic.stats.cars > (50 if g.daylight.hour < 20.0 else 10), "%d cars" % g.traffic.stats.cars)
 	var lifts := g.traffic.near.map(func(q: Array) -> float: return absf(q[0].lift))
 	_check(lifts.is_empty() or lifts.max() < 0.6, "the road is where the file says: at most %.2f m off" % (0.0 if lifts.is_empty() else lifts.max()))
+	_feet()
 	if draws and Game.option("views") != "0":
 		await _pictures()
 	if Game.option("hit") != "":
 		await _hits()
 	printerr("FAILED: %d" % fails if fails else "all passed", " at ", Time.get_ticks_msec())
 	get_tree().quit(1 if fails else 0)
+
+
+## The poles of the traffic lights near by stand on what is there (light_feet.py measured it on the map).
+func _feet() -> void:
+	var at := g.traffic.sim.net.poles
+	var o := g.traffic.to_map(Vector3.ZERO)
+	var worst := 0.0
+	var n := 0
+	for i in range(0, at.size(), TrafficNet.POLE):
+		var p := Vector3(at[i + 1], at[i + 2], at[i + 3]) - o
+		if p.distance_to(g.car.global_position) < 90.0:
+			var h := g.get_world_3d().direct_space_state.intersect_ray(
+					PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.5, 0), p - Vector3(0, 1.5, 0), Car.GROUND))
+			n += 1
+			print("foot ", p + o, " ", "no ground" if h.is_empty() else "%.2f" % (p.y - h.position.y))
+			worst = maxf(worst, 9.0 if h.is_empty() else absf(p.y - h.position.y))
+	_check(worst < 0.1, "%d poles of traffic lights, at most %.2f m off the ground" % [n, worst])
 
 
 func _pictures() -> void:
@@ -60,6 +82,22 @@ func _pictures() -> void:
 	g.daylight.env.background_mode = Environment.BG_SKY
 	g.set_process(false)
 	g.hud.visible = false
+	if Game.option("eye") != "":
+		g.body.visible = false
+		g.car.visible = false
+		for n: Node3D in g.find_children("*", "CarShade", true, false):
+			n.visible = false                          # the dark under the car that is not drawn
+		var eyes := Game.option("eye").split(";")
+		for k in eyes.size():
+			var ends := [eyes[k], Game.option("to").split(";")[k]].map(func(t: String) -> Vector3:
+				var q := t.split_floats(",")
+				return WorldOrigin.to_scene(Vector2i.ZERO) + Vector3(q[0] + 7230.0, q[2], -(q[1] + 4731.0)))
+			g.camera.look_at_from_position(ends[0], ends[1])
+			for i in 4 if k else 30:                  # DrawAhead holds small things before the camera for the first 20 pictures
+				await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/%s_%d.png" % [Game.option("out"), Game.option("tag", "traffic"), k])
+		g.set_process(true)
+		return
 	# from beside the car that is nearest, along its lane: forwards, back
 	var at := g.car.global_transform
 	if g.traffic.near:

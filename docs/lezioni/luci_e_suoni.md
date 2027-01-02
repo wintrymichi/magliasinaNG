@@ -43,3 +43,11 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   sound on only after listening in the game (the "use" entry of `ambient_events.json`).
 - The cloud container cannot reach documentation.beamng.com or the game files (proxy 403): get facts about the game
   from the PC (the integrator's RC session), not from guesses.
+- Main roads without lamps (michi, 2027-01-01, photos of Cappella Agnuzzo, Magliaso - Ponte Tresa, Madonna del Piano): OpenStreetMap
+  has 901 lamps for all of Ticino, and the rule of `photo_details` wants 8 buildings within 80 m, so a road along the railway or with
+  houses on one side stayed dark (Cappella Agnuzzo: none on 500 m). The step `road_lamps` closes that on finished zones: ti_0_0 had
+  10.3 km of 19.0 km lit main road without a lamp within 42 m, now 66 m; 248 lamps, 40 s, a second run adds none.
+- Most places refused were refused for furniture (252 tries) and height (122): a guard rail stands where the lamp would, so the lamp
+  tries 1.1, 1.7 and 2.4 m beyond the edge before it gives up.
+- Petrol stations had no light at all: `road_lamps` hangs lights under the canopies and one at each price board (18 in ti_0_0).
+- The sodium orange of every lamp was a guess. Each village has one colour now; the places seen on photos are in `dati/lamp_places.json`.

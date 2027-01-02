@@ -28,6 +28,7 @@ from scipy.spatial import cKDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 VERSION = 1
+ALONE = 7.0                     # m: a light further than this from a junction gets a node of its own, so that the cars stop at its line
 MIN_DRIV, Z_MIN = 0.25, -100.0
 JOIN, JOIN_DZ = 0.1, 0.6
 LOOSE_JOIN = 6.0            # m: an end that meets nothing, on the nearest other end (tunnel mouths)
@@ -514,6 +515,113 @@ def crossings(net, ch, arms, ends):
     return way, frm, dst
 
 
+class Lanes:
+    """How many lanes an approach has: the tags of OpenStreetMap, and the arrows side by side in the aerial photo."""
+
+    def __init__(self, ways, photos):
+        import shapely
+        self.ways = [w for w in ways if w["tags"].get("highway") not in ("service", "pedestrian")]
+        self.tree = shapely.STRtree([w["line"] for w in self.ways])
+        A = []
+        for f in photos:
+            with gzip.open(f, "rt", encoding="utf-8") as h:
+                A += [np.mean(p["p"], axis=0) for p in json.load(h)["polys"] if p["t"] == "arrow"]
+        self.arrows, self.at = np.array(A), cKDTree(A)
+
+    def __call__(self, c, d, half):
+        import shapely
+        n = 1
+        for k in self.tree.query(shapely.Point(c), predicate="dwithin", distance=9.0):
+            w = self.ways[k]
+            s = w["line"].project(shapely.Point(c))
+            u = np.subtract(w["line"].interpolate(s + 2).coords[0], w["line"].interpolate(max(s - 2, 0)).coords[0])
+            co = float(u @ d) / max(float(np.hypot(*u)), 1e-9)
+            if abs(co) < 0.85:
+                continue
+            t, way = w["tags"], "forward" if co > 0 else "backward"
+            one = t.get("oneway") in ("yes", "1", "true") or t.get("junction") == "roundabout"
+            if one and co < 0:
+                continue
+            try:
+                m = int(t.get("lanes:" + way) or (int(t["lanes"]) if one else int(t["lanes"]) // 2))
+            except (KeyError, ValueError):
+                m = 1
+            n = max(n, m)
+        # arrows before the stop line, at the same place along the road: as many as lie side by side
+        v = self.arrows[self.at.query_ball_point(c, 40.0)] - c
+        along, side = v @ d, v[:, 0] * d[1] - v[:, 1] * d[0]
+        v = np.column_stack([along, side])[(along < 2) & (along > -40) & (side > -1.0 - half) & (side < half + 2.5)]
+        for a, b in v:
+            n = max(n, 1 + len({int(round((q - b) / 3.2)) for p, q in v if abs(p - a) < 4 and abs(q - b) > 2.2}))
+        return min(n, 4)
+
+
+def feet_file():
+    """{pole: [x, y, z, how much longer its arm is, kind] or a word: leave it out}, of light_feet.py."""
+    f = os.path.join(HERE, "light_feet.json")
+    if not os.path.exists(f):
+        return {}
+    with open(f, encoding="utf-8") as h:
+        return json.load(h)
+
+
+def poles(i, feet):
+    """The poles of a light: [(x, y, z, look x, look y, kind, metres its arm is longer)]. 0: a pole with a head, 1 and 2: a mast whose arm holds one or two
+    heads over the road, 3: a small head between the carriageways, under the sign of the priority road."""
+    p = i.get("post") or {"axis": i["pos"], "look": i["dir"][:2], "half": 2.0, "oneway": False, "lanes": 1, "main": False}
+    c, d = np.array(p["axis"], float), np.array(p["look"], float)
+    right = np.array([d[1], -d[0]])
+    out = []
+
+    def add(ahead, side, kind):
+        q = c[:2] + d * ahead + right * side
+        at = feet.get(f"{q[0]:.2f} {q[1]:.2f} {kind}", (q[0], q[1], c[2], 0.0, kind))
+        if not isinstance(at, str):
+            out.append((at[0], at[1], at[2], d[0], d[1], int(at[4]), at[3]))
+    add(1.6, p["half"] + 0.9, (2 if p["lanes"] > 1 else 1) if p["main"] else 0)
+    if p["main"] and p["oneway"]:
+        add(1.6, -p["half"] - 0.6, 3)
+    return out
+
+
+def new_lights(roads, sig, osm_file):
+    """signals.json with its lights made again by pipeline/traffic_lights.py, for the whole of Ticino at once: the junctions
+    that the map in the packs lacks have their lights here already. MAGLIASO_ROOT must be set (any folder), as for the pipeline."""
+    import glob
+    import shapely
+    sys.path.insert(0, os.path.join(HERE, "..", "..", "beamng", "pipeline"))
+    import traffic_lights as tl
+    from config import lv95_to_local
+    with gzip.open(osm_file, "rt", encoding="utf-8") as f:
+        d = json.load(f)
+    ways, nodes = [], []
+    for i, t, n, p in d["ways"]:
+        xy = np.column_stack(lv95_to_local(np.array(p[::2]) / 10, np.array(p[1::2]) / 10))
+        ways.append({"id": i, "tags": t, "nodes": n, "xy": xy, "line": shapely.LineString(xy)})
+    for i, e, n, t in d["signals"]:
+        x, y = lv95_to_local(e, n)
+        nodes.append({"id": i, "x": x, "y": y, "tags": t})
+    with open(roads, encoding="utf-8") as f:
+        rows = [json.loads(x) for x in f if x.strip()]
+    rep = {}
+    bars = tl.photo_bars(sorted(os.path.basename(f)[:-8] for f in glob.glob(os.path.join(tl.PHOTO, "ti_*.json.gz"))))
+    _, js = tl.plan(rows, ways, nodes, rep, bars)
+    tl.drop_lights(sig)
+    tl.write_signals(sig, js)
+    aps = [ap for j in js for ap in j["approaches"]]
+    tl.drop_signs(sig, aps)
+    lanes_at = Lanes(ways, glob.glob(os.path.join(tl.PHOTO, "ti_*.json.gz")))
+    at = {(round(float(ap["pos"][0]), 3), round(float(ap["pos"][1]), 3)): (ap, j) for j in js for ap in j["approaches"]}
+    for i in sig["instances"]:
+        ap, j = at.get((i["pos"][0], i["pos"][1]), (None, None))
+        if ap is not None and i["name"] == ap["name"]:
+            lanes = max(lanes_at(ap["axis"][:2], ap["look"], ap["half"]), 1)
+            i["post"] = {"axis": [float(v) for v in ap["axis"]], "look": [float(v) for v in ap["look"]], "half": float(ap["half"]),
+                         "oneway": bool(ap["oneway"]), "lanes": lanes, "main": ap["drive"] >= 0.95 and j["kind"] == "junction"}
+    log("lights", {k: v for k, v in rep.items() if isinstance(v, int)})
+    return sig
+
+
 def signals(net, ch, arms, ends, sig, node_of_light):
     """Lights (index into the table, on the link that ends there) and give-way points."""
     con = {c["id"]: c for c in sig["controllers"]}
@@ -537,7 +645,7 @@ def signals(net, ch, arms, ends, sig, node_of_light):
             t += long
         for c, (a, d) in spans.items():
             phase[c] = (t, a, d, float(s.get("startTime") or 0))
-    table, heads = [], []
+    table, heads, posts, feet = [], [], [], feet_file()
     found = {"light": 0, "stop": 0, "yield": 0, "lost": 0}
     for i in sig["instances"]:
         kind = con.get(i["controllerId"], {}).get("type")
@@ -573,13 +681,14 @@ def signals(net, ch, arms, ends, sig, node_of_light):
             for m in same:
                 net.f["light"][m] = len(table) - 1
             heads.append(best[1])
+            posts += [(len(table) - 1, *q) for q in poles(i, feet)]
             found["light"] += 1
         else:
             k = 2 if kind == "signStop" else 1
             for m in same:
                 net.f["yield_"][m] = max(net.f["yield_"][m], k)
             found["stop" if k == 2 else "yield"] += 1
-    return table, heads, found
+    return table, heads, posts, found
 
 
 def conflicts(net, way, frm, dst, ch):
@@ -778,10 +887,13 @@ def main():
     ap.add_argument("signals")
     ap.add_argument("--out", default=os.path.join(HERE, "..", "game", "traffic", "ticino.net"))
     ap.add_argument("--report")
+    ap.add_argument("--osm", help="osm_ticino.json.gz (osm_ticino.py): the lights anew from OpenStreetMap by the rule of the map, for a map built before")
     a = ap.parse_args()
     with open(a.roads, encoding="utf-8") as f:
         roads = [o for o in (json.loads(x) for x in f if x.strip()) if keep_road(o)]
     sig = json.load(open(a.signals, encoding="utf-8"))
+    if a.osm:
+        sig = new_lights(a.roads, sig, a.osm)
     log(len(roads), "roads")
     ch, N = chains(roads)
     log(len(ch), "pieces")
@@ -791,13 +903,13 @@ def main():
     con = {c["id"]: c for c in sig["controllers"]}
     lights = [i["pos"][:2] for i in sig["instances"] if con.get(i["controllerId"], {}).get("type") == "lightsBasicEU"]
     nodes = cKDTree(N[np.unique([c[k] for c in ch for k in ("a", "b")]), :2])
-    alone = [p for p, d in zip(lights, nodes.query(np.array(lights))[0]) if d > 22]
+    alone = [p for p, d in zip(lights, nodes.query(np.array(lights))[0]) if d > ALONE]
     ch, N, _ = split_at(ch, N, alone)
     gates = customs(ch, N)
     ch, N, at = split_at(ch, N, [g["at"] for g in gates])
     net, arms, ends = build_lanes(ch, N, ring)
     log(len(net.pts), "lanes")
-    table, heads, found = signals(net, ch, arms, ends, sig, None)
+    table, heads, signal_poles, found = signals(net, ch, arms, ends, sig, None)
     log("signals", found)
     way, frm, dst = crossings(net, ch, arms, ends)
     log(len(net.pts), "links with the ways across")
@@ -829,7 +941,7 @@ def main():
         good.append(dict(g, last=lout[0], first=ab[0] if ab else -1, stop=lin, node=n))
     flow, out_flow, in_flow, into, dist, post = flows(net, way, frm, dst, good)
     m = queue_metres(net, frm, into, post, good)
-    write(a.out, net, frm, dst, con_, table, heads, good, flow, out_flow, in_flow, into, m, post)
+    write(a.out, net, frm, dst, con_, table, heads, signal_poles, good, flow, out_flow, in_flow, into, m, post)
     rep = report(net, frm, dst, flow, out_flow, good, m)
     log(json.dumps(rep, ensure_ascii=False))
     if a.report:
@@ -885,7 +997,7 @@ def out_side(ch, arms, n, g):
     return best[1]
 
 
-def write(path, net, frm, dst, con, table, heads, gates, flow, out_flow, in_flow, into, metres, post):
+def write(path, net, frm, dst, con, table, heads, signal_poles, gates, flow, out_flow, in_flow, into, metres, post):
     """gzip after the open length (int32). Little endian: "TNET", version, number of arrays, then for each: name (16 bytes), type
     (f float32, i int32, h int16, b int8), count, data; at the end the customs' names as JSON."""
     F = {k: np.array(v) for k, v in net.f.items()}
@@ -930,6 +1042,8 @@ def write(path, net, frm, dst, con, table, heads, gates, flow, out_flow, in_flow
         "con_theirs": ("h", np.round(C[:, 3] * 10)), "flow": ("h", np.round(flow[old])), "flow_out": ("h", np.round(out_flow[old])),
         "flow_in": ("h", np.round(in_flow[old])), "way_out": ("i", ref(into)), "to_post": ("i", np.minimum(metres[old], 1e6)),
         "post": ("b", post[old]), "lights": ("f", np.array(table).ravel()), "heads": ("i", new[heads]),
+        # each pole of a light: its light, the place in metres, where its drivers look to, the kind (poles)
+        "poles": ("f", np.array([(n, x + 7230.0, z, -(y + 4731.0), dx, -dy, k, far) for n, x, y, z, dx, dy, k, far in signal_poles]).ravel()),
         "posts": ("f", np.array([[new[g["last"]], new[g["first"]], g["can"], g["want"], g["queue"]] for g in gates]).ravel()),
     }
     kinds = {"f": "<f4", "i": "<i4", "h": "<i2", "b": "<i1"}

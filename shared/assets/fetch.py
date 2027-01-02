@@ -2,6 +2,7 @@
 
     python shared/assets/fetch.py OUT                  on GitHub
     python shared/assets/fetch.py --release DIR        elsewhere: the files of cc0.json from the draft release, checked by sha256
+    python shared/assets/fetch.py --release DIR blender     with the models of beamng/blender/shop_scenes.py (the builds need only its pictures)
 
 The first reads shared/assets/fetch.json: "catalogue" (what to look for: OUT/catalogue.json and one picture of the most used results per
 line) and "download" (what to take: OUT/<name>.zip with the original files, sizes and sha256 in OUT/downloads.json).
@@ -126,7 +127,7 @@ def download(q, out):
 def from_release(out, repo="wintrymichi/magliasinang", tag="godot-free-assets"):
     """A draft release answers only to an account of the repository: through gh."""
     with open(os.path.join(HERE, "cc0.json"), encoding="utf-8") as f:
-        want = {v["file"]: v["sha256"] for v in json.load(f).values()}
+        want = {v["file"]: v["sha256"] for v in json.load(f).values() if "only" not in v or v["only"] in sys.argv}      # the models of the shop windows: with "blender"
     os.makedirs(out, exist_ok=True)
 
     def gh(*a):

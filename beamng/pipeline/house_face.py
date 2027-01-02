@@ -15,11 +15,13 @@ import math
 import numpy as np
 from scipy.spatial import cKDTree
 
-SHUTTERS = ((50, 78, 58), (50, 78, 58), (66, 92, 66), (92, 58, 38), (92, 58, 38), (124, 84, 52), (84, 104, 114), (104, 46, 40), (112, 110, 104))
-PALE = 125                  # a shutter lighter than this gets a tone of the region
+# dark green for most houses, as in the region: what sets houses apart is their wall, not a shutter of another colour on every front
+SHUTTERS = ((38, 66, 46), (38, 66, 46), (42, 72, 50), (42, 72, 50), (50, 78, 58), (58, 84, 60), (78, 50, 34), (92, 58, 38), (64, 82, 90))
+PALE = 80                   # a shutter lighter than this gets a tone of the region
 STONE = ((168, 163, 152), (150, 147, 140), (186, 176, 156))
 BAND, BAND_OUT = 0.15, 0.030                 # m: width of a surround, how far it stands out
 FRAME = 0.07                # m: the frame case_auto draws round a window; round a door 0.10
+JAMB = 0.09                 # m of stone or paint between that frame and a shutter that stands open
 LEAF = 0.035                # m: a leaf's thickness
 GAP = 3.0                   # m of empty front between two columns of windows that get one more
 COURSE, JOINT, COURSE_OUT = 0.42, 0.035, 0.035
@@ -47,13 +49,20 @@ def lime(c):
     f = np.where(warm, (g - b) / np.maximum(r - b, 1e-9), 0)
     f2 = np.where(warm & (f > 0.12) & (f < 0.66), f + 0.45 * (0.66 - f) * np.clip((f - 0.12) / 0.15, 0, 1), f)
     out[:, 1] = np.where(warm, b + f2 * (r - b), g)
+    # strong orange and ochre go halfway back to cream (michi's picture of Melide): the chroma over 0.34 counts 0.4
+    hi = np.maximum(out.max(1), 1e-9)
+    s = (hi - out.min(1)) / hi
+    k = np.where(warm & (s > 0.34), (0.34 + 0.4 * (s - 0.34)) / np.maximum(s, 1e-9), 1.0)
+    out = hi[:, None] - (hi[:, None] - out) * k[:, None]
     return np.clip(out, 0, 1)
 
 
 def shutter_tone(own, key):
     """The tone of a house's shutters: a pale one is changed for most houses."""
-    if max(own) > PALE and _u(key, "shutter") < 0.86:
-        own = SHUTTERS[int(_u(key, "shuttertone") * len(SHUTTERS))]
+    if max(own) > PALE and _u(key, "shutter") < 0.97:
+        own = SHUTTERS[int(_u(key, "shuttertone") * (6 if own[1] >= max(own[0], own[2]) else len(SHUTTERS)))]          # green stays green
+    elif own[0] > own[1] * 1.15 and _u(key, "greener") < 0.6:                # most brown ones too
+        own = SHUTTERS[int(_u(key, "shuttertone") * 6)]
     return tuple(int(v) for v in own)
 
 
@@ -119,7 +128,7 @@ def turn_of(key, was_open):
     if not was_open:
         return 180.0
     u = _u(key, "turn")
-    return 180.0 if u < 0.10 else 95 + 45 * _u(key, "ajar") if u < 0.17 else 14 + 50 * _u(key, "wide") if u < 0.42 else 0.0
+    return 180.0 if u < 0.08 else 8 + 14 * _u(key, "wide") if u < 0.18 else 0.0           # (half open ones at any angle made a front untidy)
 
 
 def leaves(q, op, planned, ops, key, atlas, uv):
@@ -142,7 +151,7 @@ def leaves(q, op, planned, ops, key, atlas, uv):
             t = turn_of(k if pair and _u(k, "half") < 0.8 else f"{k}:{side}", was)
             w, h = op.S[j]
             w = min(w, op.S[i, 0] / 2 + 0.03) if t > 90 else w
-            hinge = op.P[i] + e * side * (op.S[i, 0] / 2 + (FRAME if t < 90 else 0.0)) + n * (0.022 if t < 90 else 0.05)
+            hinge = op.P[i] + e * side * (op.S[i, 0] / 2 + (FRAME + JAMB if t < 90 else 0.0)) + n * (0.022 if t < 90 else 0.05)
             hinge = np.array([hinge[0], hinge[1], op.P[j][2] - h / 2])
             leaf(q, atlas, uv, hinge, e * side, n, w, h, t, tone)
     return len(mine)
@@ -296,9 +305,9 @@ def dress(H, X, old, rich, wall, atlas):
     # surrounds
     paint = contrast(wall, key)
     band = _u(key, "surround")
-    share = 0.85 if old else 0.45
+    share = 0.97 if old else 0.80
     if band < share and H.kind not in ("shed", "rustico"):
-        tone = stone if old and _u(key, "stonebands") < 0.4 else paint
+        tone = stone if old and _u(key, "stonebands") < 0.65 else paint
         for i in np.flatnonzero([k.startswith("window") for k in K]):
             n, (w, h) = N[i], S[i]
             e = np.array([-n[1], n[0], 0.0])
@@ -311,9 +320,14 @@ def dress(H, X, old, rich, wall, atlas):
                 continue
             if not (H.wall_at(c + e * (a + BAND) + n * .005, n) and H.wall_at(c - e * (a + BAND) + n * .005, n)):
                 continue
-            if beside:                                          # behind the leaves only the lintel shows
-                if old and H.wall_at(c + [0, 0, b + .25], n):
-                    B.box(c, e, n, -a - .06, a + .06, b, b + 0.17, BAND_OUT, tone)
+            if beside:                                          # narrow: the leaves hang JAMB further out
+                top = H.wall_at(c + [0, 0, b + .25], n)
+                for s in (-1, 1):
+                    u0, u1 = sorted((s * a, s * (a + JAMB)))
+                    B.box(c, e, n, u0, u1, -b, b, BAND_OUT, tone)
+                if top:
+                    B.box(c, e, n, -a - JAMB, a + JAMB, b, b + 0.15, BAND_OUT, tone, under=True)
+                count("surround")
                 continue
             for s in (-1, 1):
                 u0, u1 = sorted((s * a, s * (a + BAND)))

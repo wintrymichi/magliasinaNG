@@ -8,6 +8,7 @@ render_mode cull_disabled;
 // COLOR: petals, a = how much of a petal. INSTANCE_CUSTOM: the patch's middle in its tile (east, north), quarter turns, level.
 
 #include "res://shaders/detail.gdshaderinc"
+#include "res://shaders/light_field.gdshaderinc"
 
 uniform sampler2D heights : filter_nearest, repeat_disable;      // as in terrain.gdshader
 uniform sampler2D normals : filter_linear, repeat_disable;
@@ -162,4 +163,5 @@ void fragment() {
 	BACKLIGHT = colour * (tall ? vec3(0.85, 0.80, 0.50) : vec3(0.55, 0.60, 0.25)) * high;
 	AO = mix(0.45, 1.0, clamp(high * 1.6, 0.0, 1.0)) * texture(rt_ao, SCREEN_UV).r;
 	AO_LIGHT_AFFECT = 0.25;
+	LIGHT_OF_THE_PLACE((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)
 }

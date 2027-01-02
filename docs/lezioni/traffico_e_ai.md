@@ -58,12 +58,38 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   must not leave it to the game (lights.lua hides them during setupSignals).
 - The last edge before a junction is often a kink round an island: the direction for poles, stop lines and phases is the
   last 12 m of road, the instance's `dir` is the edge's.
+- Cappella Agnuzzo had no lights though OpenStreetMap has them (2027-01-01): an arm ended at the first junction behind the stop point,
+  and two islands cut the main road 3 and 5 m from the crossing, so every arm was "too short" and dropped in silence. An arm now goes on
+  past a junction less than 15 m away, a split round an island is told by the lanes 12 m on, and a gated side street is opened as a
+  whole road. All Ticino: 391 -> 412 arms, 40 -> 18 too short; 3 junctions had no light at all, 17 more lacked an arm. Read
+  `approach_too_short` in the report: it is not noise.
+- The stop point now goes to the stop bar of the aerial photo (`dati/strisce_orto`), 127 of the 412.
+- A second list to check against: two stop bars of the photo that face each other on one road, without a light within 40 m (level
+  crossings, STOP signs and customs posts come up too). It named Cappella Agnuzzo before OpenStreetMap was asked.
+- All signals, lamps and roads of OpenStreetMap in Ticino: the line `ticino` in `beamng/ticino/osm_look.txt`, then `osm_ticino.py --read`.
+- On a finished zone: `swap_buildings.py --steps traffic_lights` (2027-01-01; Lugano 40 s), then `pensilina_lights` by itself. It reads
+  `dati/osm_semafori.json.gz`, the signals of all Ticino with the roads within 120 m: a runner has no OpenStreetMap download. What went wrong
+  on the first tries on finished copies of ti_1_0 and ti_1_2:
+  - the roads round the lights of `semafori_aggiunti.json` were not in that file (OSM has no signal there), so the gated roads were not
+    opened and three approaches of Cadenazzo and 15 hand-made lenses lost their light. Run ti_1_2 after every change here: 63 lenses of 63;
+  - material names end in a hash there (`plain()`), and a new stop line must be compiled and use the zone's own name of the white paint;
+  - with the longer arms two stop points of Cadenazzo moved 7 and 17 m into the turning lanes: their `at` now is where they waited before,
+    and the lights added by hand keep the old rule and ignore the bars of the photo, which is older than they are;
+  - an arm that begins with a turn out of another road got its head turned towards that road: the 12 m now end at the junction;
+  - a stop point on the node of a sharp bend hangs on either edge in the game: it keeps 0.3 m away.
+  Four zones have lights outside Ticino's data (ti_3_8, ti_3_9, ti_m1_9, ti_m2_9): the step warns and leaves them alone.
 - "Parallel, so together" is wrong for a Y: two streets side by side into one road got green together. Same direction
   counts only side by side on one road (6 m) or one behind the other.
 - OSM often has only the signalled CROSSINGS round a junction, not the lights: two or more on different roads make it one.
 - `rows = files.get(name) or read_items(...)`: a list emptied on purpose is falsy, the old rows came back from the disk
   (found by the test, not by eye). Ask `name in files`.
 - Triangles of a mesh kept by the distance of their MIDDLE lose the long ones beside the point: use the corners too.
+- The foot of a pole is the highest of all layers under it (`Place.height`: asphalt, other surfaces, pavements, islands, roundabouts, terrain as the game
+  draws it). Asphalt and ground go on under an island: "nearest to the height of the stop point" took the buried one, and islands were not read at all, so
+  heads were 0.16 to 0.21 m too low. Checked over ti_0_0 and ti_1_0 (2027-01-01): 19 of 208 heads more than 5 cm off before, 0 of 229 after.
+- That check read only `roads/`. Places made by hand bring pavements and platforms of their own (`props/rampe_lugano`, `props/stazione_mendrisio`), thick walls
+  have no face near a pole in their middle, and a long wall edge sampled 12 times lets a pole through. With all surfaces read, 33 of 355 released heads in the
+  eight zones of the short round were off by more than 5 cm, after the step 0 of 384.
 
 ## Traffic as BeamNG.Earth does it (2026-12-30; first nightly the same day)
 

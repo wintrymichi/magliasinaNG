@@ -1,5 +1,9 @@
-# The OpenStreetMap ways round a point, for the cloud session (no Overpass, no artifacts there): they are printed in the log.
-# beamng/ticino/osm_look.txt, one place a line: "<E> <N> <half side m>" in LV95. Reads the kept extracts of zone_build.yml.
+# What OpenStreetMap has in Ticino, for the cloud session (no Overpass, no artifacts there): printed in the log.
+# It reads the kept extracts of zone_build.yml and writes nothing anywhere.
+# beamng/ticino/osm_look.txt, one line each:
+#   <E> <N> <half side m>    the ways round a point (LV95), as GeoJSON
+#   ticino                   the traffic signals, signalled crossings, street lamps and driven roads of the canton, as one
+#                            file between two marks in the log (gzip, base64): beamng/ticino/osm_ticino.py --read <log>
 name: osm look
 
 on:
@@ -14,7 +18,7 @@ permissions:
 jobs:
   look:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -23,11 +27,14 @@ jobs:
       - run: |
           sudo apt-get update -q > /dev/null
           sudo apt-get install -y -q osmium-tool > /dev/null
-          python3 -m pip install -q --break-system-packages pyproj
+          python3 -m pip install -q --break-system-packages pyproj osmium shapely
           A=$(gh api "repos/$GH_REPO/actions/artifacts?name=shared-osm&per_page=20" \
             --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | last | .id')
           gh api "repos/$GH_REPO/actions/artifacts/$A/zip" > osm.zip && unzip -q osm.zip -d osm
-          grep -v '^#' beamng/ticino/osm_look.txt | while read E N H; do
+          if grep -q '^ticino' beamng/ticino/osm_look.txt; then
+            python3 beamng/ticino/osm_ticino.py osm/switzerland-latest.osm.pbf
+          fi
+          grep '^[0-9]' beamng/ticino/osm_look.txt | while read E N H; do
             [ -n "$H" ] || continue
             B=$(python3 -c "
           import sys, pyproj

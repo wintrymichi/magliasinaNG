@@ -162,3 +162,20 @@ def test_the_cap_of_a_tube_goes_under_the_paving_over_it():
     assert (z[:3] < 100).all() and z[3] >= 100.5 - cg.CAP_BESIDE
     far = cg.under_floor(V + [0, 0, 5.0], np.array([[0, 1, 2], [1, 3, 2]]), F, 0.0, 0.0)
     assert (far == V[:, 2] + 5).all()       # a hill over a gallery
+
+
+def test_a_hedge_on_the_edge_of_a_step_goes_up_and_not_beside_another():
+    def ground(x, y):                                   # a step of 5 m that waves round x = 10
+        return np.where(np.asarray(x) > 10 + 0.4 * np.cos(np.asarray(y) * 2.1), 105.0, 100.0)
+    y = np.arange(0, 20, 2.0)
+    x = np.full(10, 10.0)
+    row = np.c_[x, y, ground(x, y)]
+    yaw = np.full(10, np.pi / 2)
+    p, gone = cg.hedges_up(row, yaw, ground)
+    assert np.ptp(row[:, 2]) == 5 and not gone.any() and (p[:, 0] <= 11.0).all() and np.allclose(p[:, 2], 104.8)
+    flat_row = np.c_[x + 1, y, np.full(10, 105.0)]
+    p, gone = cg.hedges_up(np.r_[row, flat_row], np.r_[yaw, yaw + np.pi], ground)
+    assert gone[:10].all() and not gone[10:].any() and np.allclose(p[10:], flat_row)
+    slope = np.c_[x, y, 100 + 0.5 * y]
+    p, gone = cg.hedges_up(slope, yaw, ground)
+    assert np.allclose(p, slope) and not gone.any()
