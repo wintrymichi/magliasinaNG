@@ -225,11 +225,11 @@ def bars(fork, path, mat="satin", r=.011, levers=True, grip=.12, mirrors="round"
         fork.turn([(.0458, .0084), (.0, .0084)], "mirror", c, ax, 36, mirror=True)
     elif mirrors == "stalk":
         m0 = sw + Vector((0, .014, .012))
-        m2 = m0 + Vector((.060, .070, .190))
-        fork.tube([m0, m0 + Vector((.005, .03, .04)), m0 + Vector((.040, .07, .12)), m2], .0055, "satin", 10, 6, mirror=True)
-        fork.loft([(m2.y - .016, m2.z + .01, .058, .033, .033, 2.8, 2.8, m2.x + .035), (m2.y - .006, m2.z + .01, .066, .038, .038, 2.8, 2.8, m2.x + .035),
+        m2 = m0 + Vector((.075, .050, .125))
+        fork.tube([m0, m0 + Vector((.010, .03, .03)), m0 + Vector((.050, .055, .080)), m2], .0055, "satin", 10, 6, mirror=True)
+        fork.loft([(m2.y - .016, m2.z + .01, .050, .026, .026, 3.2, 3.2, m2.x + .035), (m2.y - .006, m2.z + .01, .057, .030, .030, 3.2, 2.8, m2.x + .035),
                    (m2.y + .018, m2.z + .01, .030, .018, .018, 2.4, 2.4, m2.x + .030)], "black", 28, 5, mirror=True)
-        fork.loft([(m2.y - .0168, m2.z + .01, .054, .030, .030, 2.8, 2.8, m2.x + .035), (m2.y - .0164, m2.z + .01, .056, .031, .031, 2.8, 2.8, m2.x + .035)], "mirror", 28, 1, mirror=True)
+        fork.loft([(m2.y - .0168, m2.z + .01, .046, .0235, .0235, 3.2, 3.2, m2.x + .035), (m2.y - .0164, m2.z + .01, .048, .0245, .0245, 3.2, 3.2, m2.x + .035)], "mirror", 28, 1, mirror=True)
     return tip
 
 

@@ -231,6 +231,27 @@ class Part:
             if b.faces:
                 self.add(b, mat)
 
+    def cut(self, bm, polygons, lining="black"):
+        """Takes convex figures, seen from the side, out of a skin that was added before; the skin gets a lining."""
+        for poly in polygons:
+            c = np.mean(poly, 0)
+            planes = []
+            for p, q in zip(poly, poly[1:] + poly[:1]):
+                n = Vector((0, q[1] - p[1], p[0] - q[0])).normalized()
+                if n.dot(Vector((0, c[0] - p[0], c[1] - p[1]))) > 0:
+                    n = -n
+                planes.append((Vector((0, *p)), n))
+                bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, *p), plane_no=n)
+            gone = [f for f in bm.faces if all((f.calc_center_median() - a).dot(n) < 1e-6 for a, n in planes)]
+            bmesh.ops.delete(bm, geom=gone, context="FACES")
+        if lining:
+            inner = bm.copy()
+            inner.normal_update()
+            for v in inner.verts:
+                v.co -= v.normal * .004
+            self.add(inner, lining)
+        return bm
+
     # ---- the whole
     def build(self):
         mats, me = [], bpy.data.meshes.new(self.name)

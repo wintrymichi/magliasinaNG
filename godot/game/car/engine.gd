@@ -9,6 +9,8 @@ const KICKDOWN := 0.85         ## gas from which the automatic looks for the mos
 
 var spec: CarSpec
 var rpm := 850.0
+var holds_on := INF                  ## Nm at the wheel at which the clutch lets go, when it drives and when it brakes
+var holds_back := INF
 var gear := 1                  ## -1 reverse, 0 neutral, 1...
 var automatic := true
 var keep := false              ## no shift down now: the car slides
@@ -175,14 +177,18 @@ func step(dt: float, shaft: float, give: float) -> float:
 		var bite := 1.0
 		if wg * 30.0 / PI < spec.idle * 1.6:
 			bite = smoothstep(spec.idle * (0.95 + throttle * 0.9), spec.idle * (1.9 + throttle * 2.2), rpm)
+		if spec.launch_rpm > 0.0 and not own_clutch and gear <= 1:
+			# an engine with nothing below: the clutch slips so much that the revs stay where it pulls
+			var at := lerpf(spec.idle * 1.4, spec.launch_rpm, throttle)
+			bite = 1.0 if wg * 30.0 / PI > at else clampf(maxf(t + (rpm - at) * 0.05, 0.0) / spec.clutch_nm, 0.0, 1.0)
 		if own_clutch:
 			bite = 1.0 - smoothstep(0.15, 0.75, clutch)
 			if slipping:
-				bite = minf(bite, maxf(t + (rpm - spec.idle * (1.4 + 1.9 * throttle)) * 0.2, 0.0) / spec.clutch_nm)
+				bite = minf(bite, maxf(t + (rpm - maxf(spec.idle * (1.4 + 1.9 * throttle), spec.launch_rpm * throttle)) * 0.2, 0.0) / spec.clutch_nm)
 		if open:
 			bite = 0.0
 		var both := 1.0 / (dt * (1.0 / spec.engine_inertia + k * k * give))
-		out = clampf((w - wg) * both * 0.7, -spec.clutch_nm * bite, spec.clutch_nm * bite)
+		out = clampf((w - wg) * both * 0.7, -minf(spec.clutch_nm * bite, holds_back / absf(k)), minf(spec.clutch_nm * bite, holds_on / absf(k)))
 	w += (t - out) / spec.engine_inertia * dt
 	if starting > 0.0:
 		w = move_toward(w, spec.idle * PI / 30.0, 160.0 * dt)

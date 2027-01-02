@@ -258,6 +258,13 @@ func step(car: Car, dt: float) -> void:
 	e.keep = wheelie or stoppie or lift_wanted(car) or absf(lean) > 0.7
 	e.clutch = move_toward(e.clutch, car.clutch, dt * (14.0 if car.clutch > e.clutch else 7.0 if lift_wanted(car) else 3.5))
 	e.slipping = car.gas > 0.1 and absf(e.rpm_in(e.gear, car.speed / r.radius)) < spec.idle * 1.3 and not lift_wanted(car)
+	e.holds_on = INF
+	e.holds_back = INF
+	if aid and not car.drift:
+		# a clutch that gives way before the rear tyre does: shifts down in a bend, and the flywheel after a shift up
+		var room := _spare(r, _side_r) * r.radius
+		e.holds_back = maxf(room - pedals.z, 0.0)
+		e.holds_on = room if car.traction_aid else INF
 	for k in SUBSTEPS:
 		e.throttle = pedals.x
 		if car.traction_aid and not car.drift and r.contact and r.spin * r.radius > absf(car.speed) + 0.5 and r.slip > 1.0:
@@ -493,7 +500,7 @@ func _hands(car: Car, dt: float, f: BikeTyre, r: BikeTyre, com: Vector3, high: f
 	if r.contact and car.traction_aid and not car.drift and absf(lean) > 0.1:
 		gas = minf(gas, _spare(r, _side_r) * r.radius / strong)
 	# weight at the back holds the front down
-	if r.contact and brake < 0.05:
+	if r.contact and (brake < 0.05 or gas > 0.1 and nose > 0.03):
 		var to := 0.10 + (WHEELIE - 0.10) * clampf(tilt, 0.0, 1.0)
 		var arm := (com - r.point).dot(ahead)
 		var tall := maxf((com - r.point).y, 0.3)

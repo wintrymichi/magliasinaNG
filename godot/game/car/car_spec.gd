@@ -53,6 +53,7 @@ var driveline := 0.94                  ## part of the engine's torque that reach
 var lazy_rpm := Vector2(1650, 2300)    ## the automatic with a light foot: shifts down below the first, up above the second
 var shift_before := 250.0              ## rpm under the limit at which the automatic shifts up at the latest
 var idle_hold := 0.9                   ## Nm per rpm with which the engine is kept from falling below its idle speed
+var launch_rpm := 0.0                  ## revs at which the clutch bites with full gas; 0: by the idle speed
 
 var front_drive := 1.0                 ## part of the torque that goes to the front axle
 var lock_front := 40.0                 ## Nm per rad/s between the wheels of an axle, and the most it holds
