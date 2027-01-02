@@ -316,9 +316,11 @@ void fragment() {
 #endif
 			vec3 px = dFdx(place), py = dFdy(place);
 			// drawn panes are dark and bluish, frames, blinds and curtains are not
-			float pane = opening ? 1.0 - smoothstep(0.08, 0.12, relief.b) : smoothstep(1.12, 1.30, c.b / max(c.r, 0.001)) * (1.0 - smoothstep(2.2, 3.5, c.b / max(c.r, 0.001))) * smoothstep(0.38, 0.28, c.g);
+			vec3 w = opening ? window_in_openings(u, surface == CELLS) : window_in_atlas(u, made - 100);
+			float blue = c.b / max(c.r, 0.001);
+			vec2 least = fract(w.z) > 0.1 ? vec2(0.94, 1.04) : vec2(1.12, 1.30);      // a grey pane: with the limits of the blue ones it was lit in blotches
+			float pane = opening ? 1.0 - smoothstep(0.08, 0.12, relief.b) : smoothstep(least.x, least.y, blue) * (1.0 - smoothstep(2.2, 3.5, blue)) * smoothstep(0.38, 0.28, c.g);
 			if (pane > 0.0) {
-				vec3 w = opening ? window_in_openings(u, surface == CELLS) : window_in_atlas(u, made - 100);
 				EMISSION = home_light(w, u, ux, uy, place, px, py, (INV_VIEW_MATRIX * vec4(VERTEX, 0.0)).xyz, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz),
 						opening ? c.rgb : w.z > 1.5 && w.z < 2.5 ? c.rgb : vec3(0.0)) * pane;
 			}
