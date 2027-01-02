@@ -15,7 +15,9 @@ const STEPS := 4 * LAYERS                ## steps of a round
 const ROUNDS := 3
 const SUN_ROWS := 128
 const GAIN := 1.0
+const STRIPS := 16                       ## threads for a triangle, as in light_solid.glsl
 const SOFT_M := 110.0
+const FADE_S := 0.9                      ## the light of a new tile comes softly
 ## Ground types of the collision -> kind (TONES in light_field.glslinc): 1 walls and roofs, 2 road, 3 stone, 4 grass, 5 gravel, 6 wood, 7 metal
 const KINDS := {"ASPHALT": 2, "ASPHALT_OLD": 2, "COBBLESTONE": 3, "CONCRETE": 3, "DIRT": 5, "GRASS": 4, "GRAVEL": 5, "LEAVES_STRONG": 4, "LEAVES_THIN": 4,
 		"METAL": 7, "ROCK": 5, "WOOD": 6, "WATER": 2}
@@ -26,7 +28,7 @@ var on := false
 var steps_a_frame := 1                   ## more behind the loading screen; 0: nothing at all (tests)
 var rounds := ROUNDS
 var hurry := false                       ## behind the loading screen: as much a frame as it takes
-var pieces := 6                          ## frames over which the walls of a tile are laid into the grid
+var pieces := 2                          ## frames over which the walls of a tile are laid into the grid
 var clocked := false                     ## tests: the card's clock before and after each piece of work (tests/light_cost.gd)
 var _rd: RenderingDevice
 var _pipes := {}                         # name -> [shader, pipeline]
@@ -44,6 +46,7 @@ var _sun := Vector3.ZERO
 var _tones := {}                         # zone -> PackedFloat32Array of its layers' colours
 var _task := -1
 var _made := {}
+var _fades := Vector3(-1, -1, 1)         # the place whose light has just come, and how much of it is shown
 var _laid := Vector2i(1 << 30, 0)
 var _laying := {}                        # the tile whose walls are being laid: tile, parts, next, each (triangles a frame), set, corner, own
 var _doing := Vector2i(1 << 30, 0)
@@ -176,7 +179,7 @@ func done() -> bool:
 	return _next().x == 1 << 30
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if not on or steps_a_frame == 0:
 		return
 	var here := WorldOrigin.tile_at(world.focus)
@@ -191,6 +194,7 @@ func _process(_dt: float) -> void:
 		for t: Vector2i in _rounds.keys():
 			if maxi(absi(t.x - here.x), absi(t.y - here.y)) > LIT:
 				_rounds.erase(t)           # its neighbours may change: made anew when it comes back
+	_fades.z = minf(_fades.z + minf(dt, 0.05) / FADE_S, 1.0)
 	_tell()
 	_look_at_the_sun()
 	if not _laying.is_empty():
@@ -274,8 +278,6 @@ func _next() -> Vector2i:
 # ---------------------------------------------------------------- a tile's things: on a worker
 func _start(t: Vector2i) -> void:
 	var zone: String = world.index.tiles[t]
-	if not _tones.has(zone):
-		_tones[zone] = _tones_of(zone)
 	var cells := PackedStringArray()
 	var at := PackedVector2Array()
 	for y in 6:
@@ -286,15 +288,14 @@ func _start(t: Vector2i) -> void:
 				at.append(Vector2(x, y) * 64.0)
 	var n: Node3D = world.loaded.get("objects_%d_%d_%d" % [t.x, t.y, TicinoWorld.TREES_R])
 	_task = WorkerThreadPool.add_task(_read.bind(t, world.index.path(zone, "terrain/%d_%d.res" % [t.x, t.y]), cells, at,
-			world.index.zones[zone].ground_types, n.get_meta("trees", {}) if n else {}))
+			world.index.zones[zone].ground_types, n.get_meta("trees", {}) if n else {}, "" if _tones.has(zone) else zone, world._shaders.get(zone, {}).duplicate()))
 
 
 ## The mean colour of each layer of a zone's ground, linear.
-func _tones_of(zone: String) -> PackedFloat32Array:
+func _tones_of(zone: String, par: Dictionary) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(32 * 4)
 	out.fill(0.1)
-	var par: Dictionary = world._shaders.get(zone, {})
 	var layers: TerrainLayers = load(world.index.path(zone, "terrain/layers.res"))
 	for i in mini(layers.images.size(), 32) if layers and not par.is_empty() else 0:
 		if world.index.zones[zone].layers[i].name == "Mud":          # the beds of the lakes: one sees the water
@@ -313,7 +314,7 @@ func _tones_of(zone: String) -> PackedFloat32Array:
 	return out
 
 
-func _read(t: Vector2i, ground: String, cells: PackedStringArray, at: PackedVector2Array, types: Array, trees: Dictionary) -> void:
+func _read(t: Vector2i, ground: String, cells: PackedStringArray, at: PackedVector2Array, types: Array, trees: Dictionary, new_zone: String, par: Dictionary) -> void:
 	var d: TerrainTileData = load(ground)
 	var bytes := PackedByteArray()
 	var parts := []                            # [corner in the tile, z0, verts, tris, count, kind]
@@ -347,7 +348,8 @@ func _read(t: Vector2i, ground: String, cells: PackedStringArray, at: PackedVect
 			var high := s * float(v.height)
 			if high > 2.5:
 				crowns.append_array([rows[a + 3], -rows[a + 11], rows[a + 7], roundf(high * 10.0) * 1000.0 + clampf(s * float(v.width) * 5.0, 8.0, 999.0)])
-	_made = {"tile": t, "heights": d.heights.to_byte_array() if d else PackedByteArray(), "layers": d.layers.get_data() if d else PackedByteArray(),
+	var tones := _tones_of(new_zone, par) if new_zone != "" else PackedFloat32Array()
+	_made = {"tile": t, "zone": new_zone, "tones": tones, "heights": d.heights.to_byte_array() if d else PackedByteArray(), "layers": d.layers.get_data() if d else PackedByteArray(),
 			"bytes": bytes, "parts": parts, "crowns": crowns}
 
 
@@ -373,6 +375,8 @@ func _put(d: Dictionary) -> void:
 
 ## Ground and trees of a tile; its walls follow with _lay(), a part each frame.
 func _begin(d: Dictionary) -> void:
+	if d.zone != "":
+		_tones[d.zone] = d.tones
 	if d.heights.is_empty():
 		return
 	const BUF := RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
@@ -422,7 +426,7 @@ func _lay() -> bool:
 		var push := PackedFloat32Array([at.x, at.y, p[1], SIDE]).to_byte_array() + PackedInt32Array([p[2], p[3] + l.from * 6, n, p[5]]).to_byte_array()
 		if n > 0:
 			_rd.compute_list_set_push_constant(c, push, push.size())
-			_rd.compute_list_dispatch(c, (n + 63) / 64, 1, 1)
+			_rd.compute_list_dispatch(c, (n * STRIPS + 63) / 64, 1, 1)
 		left -= n
 		l.from += n
 		if l.from >= p[4]:
@@ -498,8 +502,9 @@ func _step() -> bool:
 	_run("gather", _sets.gather, PackedFloat32Array([l.sun.x, l.sun.y, l.sun.z, r[0], to.x, to.y, to.z, 0.0]).to_byte_array()
 			+ PackedInt32Array([s.x, s.y, step % 4 * ROWS, ROWS, step / 4, 1]).to_byte_array() + PackedFloat32Array([SIDE, GAIN]).to_byte_array(), Vector3i(16, ROWS / 8, 1))
 	_rounds[t] = [r[0], step + 1] if step + 1 < STEPS else [r[0] + 1, 0]
-	if step + 1 == STEPS:
+	if step + 1 == STEPS and not _lit.has(t):
 		_lit[t] = true
+		_fades = Vector3(s.x, s.y, 1.0 if hurry else 0.0)
 	return true
 
 
@@ -512,6 +517,7 @@ func _tell() -> void:
 	for t: Vector2i in _lit:
 		there |= 1 << (posmod(t.y, M) * M + posmod(t.x, M))
 	RenderingServer.global_shader_parameter_set("light_there", there)
+	RenderingServer.global_shader_parameter_set("light_new", _fades)
 	var o := _slot(WorldOrigin.tile)
 	RenderingServer.global_shader_parameter_set("light_at", Vector4(o.x / float(M), o.y / float(M), 1.0 / SIDE, 1.0))
 	var mid := WorldOrigin.to_scene(_here if _here.x != 1 << 30 else WorldOrigin.tile, Vector3(192, 0, -192))
