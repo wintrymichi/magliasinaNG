@@ -438,6 +438,10 @@
   different views. Read all views first, choose afterwards. `make_liveries.py` holds VIEWS and SIZES, `traffic.gdshader` the same numbers: change both.
 - `ticino.net` counts from the corner of tile 0_0, which is BeamNG's (-7230, -4731), not its origin: the first outline of the Blenio valley lay 8 km off and
   the coach never came. `traffic_sim_test.gd` now prints which kinds drove (`kinds:`).
+- Open: lanes of `ticino.net` run over the traffic islands. In ti_1_0 (package of phase 1) 479 m on 150 links have their middle less than 0.8 m from an island
+  (146 m right on one), 820 m less than the half width of a bus; e.g. links 11000 and 52245, the exit of the roundabout at BeamNG's 5009, 2481. It is so for all cars,
+  buses only show it. Remedy: `traffic_net.py` moves the lanes to the right of the islands (meshes `roads.islands_*` of the zones), kerb to kerb, and is run again.
+- White paint and orange as bright as in the photos burn out in the sun of the game: the liveries are drawn darker than they look.
 - `cars/traffic/bus.py` and `build.py` have CRLF line ends: Python's `open().write()` without `newline=""` turns the whole file into a change.
 
 ## The game stops for ever while loading (31.12.2026)
