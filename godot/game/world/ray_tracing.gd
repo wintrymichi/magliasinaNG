@@ -298,7 +298,7 @@ func _things(n: Node3D) -> Array:
 			if c.is_in_group("g_cover") or c.lod.x > 60.0 or c.lod.y > 0.0 and c.lod.y <= 60.0:
 				continue
 			out.append([c.mesh, c.transform, c.position, c.half + 20.0, c.xf])
-		elif c is MeshInstance3D and c.mesh and c.visibility_range_begin <= 0.0:
+		elif c is MeshInstance3D and c.mesh and c.visibility_range_begin <= 0.0 and not c.has_meta("cells"):
 			var b: AABB = c.transform * c.mesh.get_aabb()
 			out.append([c.mesh, c.transform, b.get_center(), b.size.length() * 0.5, null])
 	return out

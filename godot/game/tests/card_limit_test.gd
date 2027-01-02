@@ -43,7 +43,14 @@ func _ready() -> void:
 	for k: String in g.world.loaded:
 		for c in g.world.loaded[k].get_children():
 			if c is MeshInstance3D and c.has_meta("span") and c.get_meta("span").y > 0.0:
-				wrong += int(c.visibility_range_end > c.get_meta("span").y * 1.28 * 1.11)
+				wrong += int(c.visibility_range_end > c.get_meta("span").y * 1.28 * 1.11 + c.get_meta("half", 0.0))
+	var cells := 0
+	for k: String in g.world.loaded:
+		for c in g.world.loaded[k].get_children():
+			if c.has_meta("cells"):              # pieces by the shader's own "detail": the node itself is there from 0 m, and measured for each piece
+				cells += 1
+				wrong += int(c.visibility_range_begin > 0.0 or (c.get_instance_shader_parameter("whole") as Vector4).w != 1.0)
+	print("joined meshes looked at: ", cells)
 	_ok("nothing has kept the old distances (%d)" % wrong, wrong == 0)
 	l.look(1.0)
 	_ok("the same number: no further step", l.step == 1)

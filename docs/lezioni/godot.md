@@ -1301,6 +1301,20 @@ Mistakes on the way:
   `tests/far_wood_look.tscn` (no car, no menu): one minute for a place in the cloud.
 - A second `build_pack.py` into the same folder left materials out of the pack: clear `game/zones` and `game/common` first when only one zone is made for a trial.
 
+## Grass across the asphalt (2027-01-02)
+- Strips of tall grass, half a metre to two wide, lay across roads in straight lines (michi's picture near Andermatt). They lie at the borders of the 64 m cells: the
+  collision keeps a triangle in the cell of its MIDDLE, and the grass mask of a cell was made from that cell's file alone. Long road triangles reach up to 15 m into the next
+  cell. Whatever reads a `col/` cell to know what covers the ground there must also read the triangles of the eight cells round it that reach in (`GrassField.over_edge`).
+- grass_test could not see it: it asked the mask only about triangles whose middle lies in the cell.
+
+## A zone packed twice in one checkout (2027-01-02)
+
+- build_pack.gd keeps what it made in `godot/game/zones/<zone>` and makes only what changed. A second trial of ti_1_m1 with other houses, packed over the
+  first one's folder, gave a pack without some materials ("Cannot open file ... materials/scissor_many_2s_....res", "could not load objects_31_3_3"):
+  Melide was drawn with ground and trees and not one house, and the run still ended well. With the folder moved away the same package gave a whole pack
+  (2,846 files made). Why the material files were missing was not looked into. For a trial: move `godot/game/zones/<zone>` away first, and search the log
+  of the picture for "Cannot open file" before you trust it.
+
 ## Motorbikes (`godot/game/bike/`, `godot/bikes/`, 2027-01-02)
 
 - Nothing holds the bike up but the front tyre and a small torque of the rider. Two hidden side wheels or a fixed upright torque would have been
@@ -1442,3 +1456,17 @@ michi, build 41: 13 to 17 fps at 170 to 200 km/h in Lugano, 70 standing. Not rep
 - What `SlowFrames` called "sound" (450 ms after a jump) was the jump itself: code after an `await` runs before the first script. It has a name of its own now, "after waiting".
 - Lumps of a broken wall hung in the air: jammed in the opening, or lying on what was broken later. `Rubble._held_up` asks one piece a step whether anything is under it and lets it fall.
 - Credits for files of the game are read with `*` only: a line with `{a,b}` names nothing for `shared/assets/check.py --repo`, and the build and the push stop. Write each path.
+
+## Far levels in one mesh a tile, one value a house (2027-01-02, pack format 2, BUILDER 17)
+
+- 100 tiles round central Lugano, Ultra, `tests/card_memory.tscn`: 41,347 buffers in 2,976 MB before, 28,234 in 2,387 MB after: 589 MB less. Draw calls 20 % fewer, triangles 8 % more (a joined
+  mesh is not culled piece by piece). On the 25 innermost tiles alone it was only 163 MB: the fine levels stay there. Measure such a change with the outer tiles in.
+- What is left: the fine levels of houses have 5 to 7 surfaces in two levels, because pictures outside the shared arrays need a surface of their own.
+- White dots on far houses: the dissolve took its grain from the pixel, wall, roof and window parts each for themselves. Now from the house's place in the plan (`uv2.x`), the same in all its parts.
+  Parts without a wall near count as a house of their own only from 30 m on; before that 20,925 "houses" came out of 3,649.
+- `ivec4[index]` with a changing index in a shader: "OpVectorExtractDynamic is not supported yet", Godot's shader optimizer gives up on the whole shader. Write the choice out. The line is in the log only
+  with a renderer (xvfb-run), never headless: look for it after each change of a shader.
+- "Children name does not match parent name in hashtable" and "already has a parent" when jumping: the packs held the engine's own names ("@MeshInstance3D@4729"), and the running game gives the same
+  number again. The builder now names every node. Packs up to BUILDER 16 still have them.
+- `card_limit_test` needs `--quality=3` (4 checks fail otherwise); `destruction_test --what=wall` finds no free wall at spot_lugano_terminale, take ti_1_0_spawn_ligiaun.
+- A trial of some tiles without the package `far` prints SCRIPT ERRORs from far_view.gd: not a fault of the change.

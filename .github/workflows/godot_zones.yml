@@ -145,6 +145,7 @@ jobs:
             python godot/export/shopwins.py "w/pkg/$ZONE"
           fi
           if [ "$ZONE" != far ]; then python godot/export/railings.py "w/pkg/$ZONE"; fi        # railings of hand-made places: out of the lane, no two rows, new models
+          if [ "$ZONE" != far ]; then python godot/export/join_far.py "w/pkg/$ZONE"; fi        # the last one: far levels in one mesh a tile, one value a house
           rm -rf w/base w/zone w/own w/near w/free w/cc0
       - name: Pack
         run: |

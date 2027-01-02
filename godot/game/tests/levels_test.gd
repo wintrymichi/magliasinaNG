@@ -7,6 +7,7 @@ extends Node
 var bad := 0
 var late := 0
 var looked := 0
+var stood := 0                            # pieces that the mesh of their tile stood in for, near
 var _last := 0
 
 
@@ -60,6 +61,15 @@ func _look(w: TicinoWorld) -> void:
 					bad += 1
 				elif n.mesh == null and (tile.position + l.mid).distance_to(w.focus) < n.visibility_range_end and d >= l.own.x:
 					late += 1
+			var far: Variant = chain[-1].far
+			if is_instance_valid(far):           # its last level is in the tile's mesh, and stands in when none of its own is there
+				var bits: Vector4i = far.get_meta("stand_in", Vector4i.ZERO)
+				var stands: bool = bits[chain[-1].cell >> 5] >> (chain[-1].cell & 31) & 1 != 0
+				if stands and drawn > 0 or stands != chain.all(func(l: Dictionary) -> bool: return not l.there) or far.visibility_range_begin > 0.0:
+					bad += 1
+				if stands and far.mesh != null:
+					drawn = 1
+					stood += 1
 			if drawn == 0:
 				bad += 1
 				if bad < 8:
@@ -100,6 +110,6 @@ func _run() -> void:
 			_look(w)
 			frames_looked += 1
 	print("after %.0f m at %.0f m/s: %d looked at, %d wrong, %d late in %d looks" % [gone, speed, looked, bad, late - late0, frames_looked])
-	print("then ", _sizes(w))
+	print("then ", _sizes(w), ", stood in for: ", stood)
 	print("all passed" if bad == 0 else "FAILED: %d" % bad)
 	get_tree().quit(mini(bad, 1))

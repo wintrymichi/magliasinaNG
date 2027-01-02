@@ -21,6 +21,12 @@ float fade_patch(vec2 at) {
 	h = (h ^ (h >> 13u)) * 1274126177u;
 	return float((h ^ (h >> 16u)) & 1023u) / 1024.0;
 }
+// The same for a house: a value of its own, from the two bytes of its middle.
+float house_grain(int middle) {
+	uint h = (uint(middle) * 2654435769u) ^ 1274126177u;
+	h = (h ^ (h >> 15u)) * 2246822519u;
+	return float((h ^ (h >> 13u)) & 1023u) / 1024.0;
+}
 float fade_far(float clump, vec2 p) {
 	return clump * 0.88 + fade_grain(p) * 0.12;
 }

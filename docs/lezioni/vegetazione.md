@@ -102,3 +102,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   loads half a million trunks more into its collision: a longer load and trees one can hit far from the roads.
 - `canopy.check` cannot read a finished level (.cdae: UnicodeDecodeError); it is for the build. For a finished level compare the crowns' reach instead.
 - A new item type needs: `canopy.model_sizes` (else trees_off_houses skips it silently), `fartrees.Types` and `zones/ticino_plan.json`.
+
+## Hedges that jump on a step of the ground (2027-01-02)
+
+Tile 39_19 (Viganello): one plant of a hedge stood at the top of a 5 m bank, the next at its foot, because the row runs along the edge of the step and each plant took the ground under itself.
+`clean_ground.hedges_up` moves such a row uphill as one and drops plants that then stand double: 14 jumps over 1.2 m among 94 pairs before, 0 of 89 after (8 plants moved, 7 of them dropped). Rare elsewhere
+(2 of 246 in central Lugano).

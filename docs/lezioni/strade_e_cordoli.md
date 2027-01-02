@@ -225,6 +225,11 @@ nothing changed for good) and the loading by the mod's modScript are still to be
   on a plane cut through both. The middle reaches out to that island ring, the road faces under it go, and the top
   never goes under the highest terrain vertex round each point. The mean of an OSM ring arc is off-centre: use the
   box of the joined ways.
+- "The highest terrain vertex round each point" made the greens a heap of broken faces up to 80 degrees steep, and in San Vittore the setts too (michi's picture,
+  2027-01-02): a jump of half a metre from one 1.5 m square to the next. 84 of the 157 middles of Ticino. `round_greens.py` turns it round: the foot of the
+  kerb gives the plane, the green is one even dome on it, and the ground goes down below (`clean_ground` only lowers, so it stays there).
+  Measure: `round_greens.faults` (greens with a face over 30 degrees), 0 after the step.
+- What a hand-made place builds on a middle (Manno's column, Cadenazzo's letters) fits the old green: those middles stay.
 
 ## Paved edges and drivable ground
 
@@ -424,3 +429,85 @@ michi: "u see how wrong this looks?", then "migliora dappertutto proceduralmente
 - Found by running `ground_check.py` at the very end of the line: the one in the swap measures right after `clean_ground`, before `stone_kerbs`.
 - The same step gives a low raised square an even top. The old one went up and down with the ground, so the humps of the earth stood on the new one:
   290 m2 in ti_0_m1, most of it on the car park at 3633, -672. `stone_kerbs.ground_under` takes that earth away, at most 0.7 m, now 1 m2 is left.
+
+## Slabs, rows along the kerb, gutters (walk_slabs, 2027-01-01)
+
+michi's two pictures of Viale Cattaneo in Lugano (level 6797, 1678; how it is, how it should be) and the pin "goofy ass texture" on the same pavement.
+
+- "Odd bands with points" had two causes of our own: the pavement picture had a trench 6 m apart in it, and its coordinates turned in steps of
+  15 degrees, each step cut along the triangles of the mesh. Now every piece of pavement is divided among the straight runs of its kerb, cut on the
+  mitre, and the picture runs along that kerb. A picture that repeats must have nothing in it that the eye can count.
+- The smeared dark grey at the pin was the plain pavement asphalt seen close, beside yard asphalt and the wide top of a ring wall: three materials on
+  one plane. Strips of yard and wide flat wall tops beside a pavement now go over to it. Whether a strip is in the centre is decided by the pavement
+  beside it as well: measured alone, a strip at the edge of Parco Ciani has too few houses round it (0.83, limit 0.85) and stayed asphalt.
+- Brown earth ran along the granite kerbs as along a field. Within 0.75 m of a kerb stone the band is a dark gutter (`mp_wear_gutter`). Only the corners
+  of the stones were looked at first and gutter and earth alternated: take points every 0.3 m along the edges.
+- Wear of a yard stays on the map when the yard becomes pavement; it is taken away with it.
+- The first slab picture (strong differences from slab to slab) looked like wood in the plan view. Stone differs little: 3 % in light.
+- Time: faces compared with all others took more than 10 minutes in Lugano; only the faces within the bounds of the shape are needed (400 s now).
+  Together with a Godot render it runs out of memory on 16 GB.
+- In the game the names of global uniforms (`wet`) can't be used for locals. `res://tests/shaders_test.tscn` shows it in seconds: run it after every
+  change of a shader, before a pack is rendered.
+- The first repair for the strip at the park gave the whole piece of pavement to the asphalt: the added yards (the paths of Parco Ciani, 28,000 m2) counted in
+  the mean of the houses. Only the pavement itself decides, and a yard of few houses goes with the slabs up to 400 m2. Look at the plan view
+  (materials with their pictures) after every change of a limit: the counts in the report looked fine.
+- A pack of one zone for a folder with all zones: its `textures_0.pck` holds texture ARRAYS with the layers of that zone only and would replace the full
+  ones. Leave out the files `layer_*` and what the old pack has, and call it `textures_1.pck`.
+- Still there: the squares' paving (`mp_piazza_lastre`) keeps the ragged edge it was drawn with, and wide yards (car parks, the paths of a park) stay
+  asphalt: a piece of such a path is left between the slabs and the square at level 6797, 1664.
+- `build_pack.gd` keeps what it has converted before and writes only the rest: a new empty output folder beside the old project gave a pack without 56,886
+  files (materials, textures). The game then says "Cannot open file ... .res". Clean the project's `zones/<zone>` too, or use the pack of the workflow.
+- White kerbs in the trial pack: on a finished level `zone_names` has given `mp_kerb_stone` and `mp_walk_asphalt` a name with a hash. A step that draws
+  such shapes again writes the plain names and has to DEFINE them again too (`defs.update(stone_kerbs.materials())`), then `zone_names` runs. The pack made
+  in the container looked right only because its older base still had the plain names. `level_check.py` says "material ... is not defined":
+  run it after a new step on a finished zone; the trial workflow stops now when the package has `unknown_materials`.
+- Look at the very package that goes to the PC, not at one made like it: this fault and the missing files above were only seen there.
+
+## Asphalt in the game's shader: tone, grain, cracks, leaves (1.1.2027)
+
+- `godot/game/tests/road_patch.tscn` draws 8 m of road with line, gutter, kerb and slabs in 15 seconds (a city view takes 6 to 8 minutes). Work on
+  `detail.gdshaderinc` there, and look at the city once at the end.
+- The stones of the relief (5 to 10 mm) are finer than a pixel from 6 m on and fade to an even grey: what reads as "fine grain" on michi's wished
+  pictures is a grain of two or three pixels at any distance. `asphalt_add` lays the same picture larger as the pixel grows.
+- Cracks as the line where a picture's clouds cross a value: twice wrong. Small octaves added to the height break the line up into islands (move
+  the PLACE instead). And an 8-bit picture 24 m wide jumps by one step every 10 cm: the line falls into crumbs near by. The height has
+  to be worked out (`hills`), then its slope is exact too.
+- A grid along the axes shows as rows of leaves along a straight kerb: it is turned by the triangle 3, 4, 5, which still closes after 384 m.
+- An output folder that does not exist costs the whole render (`save_png` only prints an error): `mkdir -p` first. And `done; wait` after a piped
+  while loop does not wait for its downloads: the game started on half a pack.
+
+## Lawns, double kerbs, setts, slits (lawn_kerbs, false_kerbs, sett_edges, paving_gaps, 2027-01-02)
+
+- **The broad brown strip along roads was a fault of the game's shader, not of the map.** The bands of earth (`mp_wear_edge`, `mp_wear_gutter`) go across
+  from u = k to k + 1, and k is -6 to -1 for a fifth (ti_1_m1) to a third (ti_0_m1) of their area. BeamNG repeats the picture and sees no difference;
+  `edge_add` took every u below 0 as the broken edge and filled all 55 cm with earth. The shader takes `fract(uv.x)` now. A texture coordinate that
+  a shader reads as a number: look at its range in a whole zone first, not at one place.
+- **Paint under a stone is no proof that the stone is wrong.** The first rule of false_kerbs cut every low-wall stone with an edge line under it and took 39
+  right kerbs in ti_0_m1 and 55 in Lugano: there the light concrete edge had been read as a line. Only a stone round a narrow lens of asphalt with the line in it goes:
+  one place in ti_0_m1 (michi's), one in ti_1_0.
+- **One question for all lines.** raise_ground asked `on_faces` once per run of kerb and took most of an hour; one call for all points takes seconds. The same
+  with `area_of` inside a comprehension in sett_edges (324 s, then 38 s) and with the union of all asphalt near setts: small unions round each meeting place.
+- **A piece dropped for its size is a hole in the road.** `low_kerbs.polygons` leaves out what is under 0.05 m2; when faces are cut, every piece has to stay.
+- Slits between yards: the first version took heights from walls too, and every slit beside a wall looked like a step of a metre (510 closed of 1,208).
+- Setts in the game repeated every metre (the picture holds the photo twice). Rows of stones have nearly the same height in the picture, so every row of the map
+  takes any row of it, moved along at random (`stones_uv`): no blending, no ghost stones, one read of each picture.
+- The place in Melide of michi's picture is level (6225, -3918), coming from the east towards the roundabout at (6190, -3920); the first guess, the roundabout at
+  (6375, -4010), was wrong. Ask for the street name on the picture's map before drawing anything.
+- A new part of a step tried alone (`fills` on a finished level) says nothing about the line that calls it: walk_slabs stopped there in every zone with 2b7ddd36
+  (the middles of the faces handed over, not the faces), and the unit tests passed. Run the whole step on one small zone (Melide, 64 s) before pushing.
+- lawn_kerbs was killed for memory in Lugano (more than 15 GB): a list of all roofs within 50 m of every edge of a road. A raster of 5 m gives the same answer, and
+  only the faces near the edges asked about are kept: 8.9 GB (Melide 2.5 GB, 2,249 runs of stone against 2,235). Try a new step in ti_1_0 too, the largest zone.
+- **Kerb stones as black and white specks (Melide, 2027-01-02).** The picture in the package was right, the texture coordinates were not: low_kerbs takes the distance
+  to the outline as v, and a narrow top has all its corners on the outline, so one row of the picture was drawn over the whole width (65 % of the area of all tops in
+  Melide, 46 % in Lugano, the new lawn kerbs as well); faces deeper than 0.3 m were drawn out to their foot (82 % and 72 %). Some metres off such streaks are a pattern
+  of pixels, which looks like a fault of the picture: **look at it from 2 m first**. `kerb_grain.py` (end of lawn_kerbs, all zones, 4 to 13 s) lays them anew by strips of
+  triangles; left over: 5 % and 3 % of the tops, under 0.5 % of the faces, triangles more than half a metre wide. First try, sides of the strip by the two points of the outline that lie
+  farthest apart: wrong for walls that bend or fork (28 % left).
+- **Triangles of grass on the asphalt in front of the new lawn kerbs (Melide, 2027-01-02).** The ground has a corner every metre; one raised 6 cm behind the front of the stone
+  pulls the ground up over the road for a third of a metre. 15 % of the places 3 to 50 cm in front of the stones had it; only the picture showed it, no count did. `spill()` lowers
+  such corners again: 0.02 %, and the lawn starts 7 cm (median) under the road behind the stone instead of 1. After a change of the ground measure it between its corners too, with `Terrain.at`.
+- **Two more faults at the ends of low walls (2027-01-02).** Melide, supermarket: the survey has the edge of the pavement as a low wall too, so a wedge of stone lay over the kerb.
+  `false_kerbs.doubled` takes out low walls that lie partly on a pavement, otherwise over road, not more than 0.12 m above it (10 in Melide, 1 in Magliaso). A wall wholly on a pavement or partly over a lawn stays.
+  Hill road to Pura: where the false second kerb ended, the stone jumped from 0.85 m to 0.3 m; `split` lets it get narrow by 0.15 m in a metre. Look at both ends of what a rule cuts.
+- Open: a border between asphalt and setts stays as it was in a shape that has only one of the two materials (`no_model` in the report of sett_edges: 31 shapes in
+  Lugano, 2 in Melide, 3 in ti_m3_9); a mesh can only be given a material it has (level_shapes.mended).
