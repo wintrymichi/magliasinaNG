@@ -28,7 +28,7 @@ void fragment() {
 	vec4 p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
 	if (z > 0.0) t1 = min(t1, (p.z / p.w) / VERTEX.z);
 	if (t1 <= t0) discard;
-	const int N = 10;
+	const int N = 16;
 	float go = (t1 - t0) / float(N);
 	float t = t0 + go * fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	float age = state.x;
@@ -46,8 +46,8 @@ void fragment() {
 		float d = clamp((wide - r + f * 1.5) * 3.0, 0.0, 1.0) * smoothstep(1.0, 0.8, s) * smoothstep(1.0, 0.85, r);
 		d *= smoothstep(age * 0.9 - 0.45, age * 0.9 - 0.15, s);           // it lets go of the pipe
 		float hot = clamp(d * 1.2 - age * 0.75 - s * 0.35 + 0.25, 0.0, 1.0);
-		vec3 c = mix(vec3(0.95, 0.16, 0.02), vec3(1.0, 0.40, 0.07), smoothstep(0.05, 0.45, hot));
-		c = mix(c, vec3(1.0, 0.74, 0.36), smoothstep(0.55, 1.0, hot));
+		vec3 c = mix(vec3(0.95, 0.16, 0.02), vec3(1.0, 0.33, 0.05), smoothstep(0.05, 0.45, hot));
+		c = mix(c, vec3(1.0, 0.58, 0.18), smoothstep(0.60, 1.0, hot));
 		c += vec3(0.05, 0.12, 0.55) * smoothstep(0.22, 0.0, s) * (1.0 - age);          // blue right at the pipe
 		sum += c * d * (0.25 + 2.2 * hot) * deep;
 	}
