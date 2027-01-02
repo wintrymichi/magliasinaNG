@@ -5,6 +5,8 @@ import uuid
 
 import numpy as np
 
+import undressed
+
 import cdae
 import house_looks as hl
 import house_parts
@@ -244,3 +246,12 @@ def test_no_flower_box_before_a_garage_door():
     tri = lambda x, y, z: [(x - .4, y, z), (x + .4, y, z), (x + .4, y, z + .2)]
     V = np.array(tri(0, -.15, 1.0) + tri(0, -.15, 2.5) + tri(3, -.15, 1.0) + tri(0, -1.5, 1.0) + tri(0, .5, 1.0), float)
     assert op.before_doors(V, np.arange(15).reshape(-1, 3)).tolist() == [True, False, False, False, False]
+
+
+def test_even_rows_makes_a_lone_french_window_ordinary():
+    n = np.array([1.0, 0, 0])
+    F = [(np.array([0, y, z]), n, (1.0, 1.4), "win", None) for y in (0.0, 3.0) for z in (5.0, 8.0)] + [(np.array([0, 6.0, 4.5]), n, (1.0, 2.25), "tall", None)]
+    x = undressed.even_rows(F, [])[4]
+    assert x[2] == (1.0, 1.4) and abs(x[0][2] + 0.7 - (4.5 + 1.125)) < 1e-6          # the top stays
+    under = [(np.array([0.5, 6.0, 3.3]), n, 2.0, 1.0)]
+    assert undressed.even_rows(F, under)[4][2] == (1.0, 2.25)                            # a door to a balcony stays a door

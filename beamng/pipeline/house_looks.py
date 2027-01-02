@@ -50,6 +50,7 @@ import optimize_level
 import plinths
 import pura_cantonale as pc
 import relief_tiles
+import round_domes
 import steep_roofs
 import tilepool
 import undressed
@@ -67,7 +68,7 @@ SURFACES = {"plaster_fine": "bld_plaster_fine", "plaster_trowel": "bld_plaster_t
             "wood": "bld_wood_boards"}
 SAME = {"bld_stone": "stone", "bld_roof_piode": "piode", "bld_roof_coppi": "coppi", "bld_roof_tegole": "tegole"}
 WALLS = ("bld_plaster", "bld_stone")
-VERSION = 3             # 3: the big strokes of house_face.py; 2: fronts by use, slits, steep roofs, openings set back, plinths, the Malcantone too
+VERSION = 4             # 4: calm fronts (shutters, stone frames), round domes; 3: the big strokes of house_face.py; 2: fronts by use, slits, steep roofs, openings set back, plinths, the Malcantone too
 GRIME, ATLAS, LIT = "bld_house_grime", "bld_house_atlas", "bld_house_lit"
 OLD_NAMES = {**{v: "bld_plaster" for k, v in SURFACES.items() if k.startswith(("plaster", "wood"))}, **{SURFACES[v]: k for k, v in SAME.items()},
              ATLAS: "mp_auto_atlas", LIT: "mp_auto_lit"}
@@ -653,7 +654,7 @@ def draw_window(q, c, n, w, h, style, k, deep):
     if style["sh"] is not None:
         for side in (-1, 1):
             t = 180.0 if style.get("closed") else house_face.turn_of(k if _u(k, "half") < 0.8 else f"{k}:{side}", True)
-            hinge = c + e * side * (w / 2 + (r if t < 90 else 0.0)) + n * (0.018 if t < 90 else 0.05) - z * 0.02
+            hinge = c + e * side * (w / 2 + (r + house_face.JAMB if t < 90 else 0.0)) + n * (0.018 if t < 90 else 0.05) - z * 0.02
             house_face.leaf(q, ATLAS, np.asarray(uvs["louvre"], float), hinge, e * side, n, w / 2, h + 0.04, t, style["sh"])
     elif style["blind"] is not None:
         dn = h * (0.15, 0.35, 0.6, 0.0)[int(_u(k, "down") * 4)]
@@ -673,7 +674,7 @@ def redraw(X, q, mine, ops, key):
         p, n, (w, h), kind, own, closed, lit, name, *_ = X.old.F[op.own[j]]
         c = p - np.array([0, 0, h / 2]) - n * 0.026
         k = f"{key}:{p[0]:.1f}:{p[1]:.1f}:{p[2]:.1f}"
-        style = dict(sh=sh if own else None, blind=blind if not own and kind in ("win", "tall") else None, frame=frame, sill=GRANITE, closed=closed)
+        style = dict(sh=sh if own else None, blind=blind if not own and kind in ("win", "tall") else None, frame=frame, sill=GRANITE, closed=closed and _u(k, "shut") < 0.35)
         if kind in ("door", "garage"):
             metal = "metal" in name or "grey" in name or "modern" in name
             style.update(cell="garage" if kind == "garage" else "door_glass" if "glass" in name else "door_metal" if metal and "door_metal" in X.uv else "door",
@@ -1213,6 +1214,69 @@ def low_roofs(g, level, pick, n):
     return gables
 
 
+def domes_work(job):
+    """The domes in a shape of houses (round_domes.py)."""
+    f, pos = job[0], np.asarray(job[1], float)
+    d = cdae.read(f)
+    on = [i for i, m in enumerate(d["materials"]) if "roof" in plain(m["name"])]
+    return [x for m in cdae.finest_meshes(d) for V, _, _, _, T, M in [corners(m)] for x in round_domes.find(V.astype(float) + pos, T, np.isin(M, on))]
+
+
+def round_work(job):
+    """A shape of houses with the domes of its place made round; None if it has none of their triangles."""
+    f, pos, domes = job[0], np.asarray(job[1], float), job[2]
+    d, changed = cdae.read(f), False
+    on = [i for i, m in enumerate(d["materials"]) if "roof" in plain(m["name"])]
+    fine = [id(m) for m in cdae.finest_meshes(d)]
+    for m in d["meshes"]:
+        if m["type"] != 0:
+            continue
+        V, N, UV, C, T, M = corners(m)
+        for x in domes:
+            out = np.isin(M, on) & round_domes.inside(V.astype(float) + pos, T, x)
+            if not out.any():
+                continue
+            P, n, uv, t = round_domes.build(x, id(m) in fine)
+            t = t[:, ::-1].ravel()                                                  # (stored the other way round)
+            tone = np.tile(np.array(round_domes.TONE + (255,), np.uint8)[:C.shape[1]], (len(t), 1)) if C is not None else None
+            deep_windows.grow(m, P[t] - pos, n[t], uv[t], tone)
+            T = np.concatenate([T[~out], len(V) + np.arange(len(t)).reshape(-1, 3)])
+            T, M = deep_windows.lean(m, T, np.r_[M[~out], np.full(len(t) // 3, Names(d).number(round_domes.MATERIAL))])
+            V, N, UV, C = corners(m)[:4]
+            put_back(m, T, M, C, UV)
+            changed = True
+    return cdae.encode_raw(d) if changed else None
+
+
+def round_roofs(g, pick, n):
+    """Makes the domes of the level round; their number."""
+    jobs = pick(_rows(f"{g}/items.level.json"), BLD)
+    core = left_alone()
+    domes = [x for part in tilepool.pmap(domes_work, jobs, n, label="house_looks, domes") for x in part if not core.intersects(shapely.Point(x[:2]))]
+    if domes:
+        for (f, *_), data in zip(jobs, tilepool.pmap(round_work, [(f, p, domes) for f, p in jobs], n, label="house_looks, domes")):
+            if data is not None:
+                _put(f, data)
+    return len(domes)
+
+
+def clear_glass(level, folder):
+    """The glass of case_auto's balconies see-through and shining (michi, 2027-01-01: it was a dark sheet of metal)."""
+    f = os.path.join(level, "art/shapes/buildings/case_auto/case_auto.materials.json")
+    if not os.path.isfile(f):
+        return
+    with open(f, encoding="utf-8") as h:
+        d = json.load(h)
+    for k, m in d.items():
+        if plain(k) == "mp_auto_glass":
+            Image.new("RGB", (8, 8), (168, 188, 186)).save(os.path.join(folder, "t_looks_glass.color.png"))
+            Image.new("L", (8, 8), 80).save(os.path.join(folder, "t_looks_glass_o.data.png"))
+            m["Stages"][0].update(metallicFactor=0.0, roughnessFactor=0.05, baseColorMap=f"/levels/{LEVEL_NAME}/{D}/t_looks_glass.color.png",
+                                  opacityMap=f"/levels/{LEVEL_NAME}/{D}/t_looks_glass_o.data.png")
+            m.update(translucent=True, translucentBlendOp="LerpAlpha", translucentZWrite=False, castShadows=False)
+    _put(f, json.dumps(d, indent=1).encode())
+
+
 # ------------------------------------------------------------------ pictures and materials
 def atlas_maps(A):
     """(colour, roughness, normal) of case_auto's window atlas: the same cells, the panes deeper, the wood with its grain."""
@@ -1560,6 +1624,9 @@ def house_looks_step(root, report=None, only=None):
     if before >= VERSION:
         print("house_looks: the level has it already, nothing done", flush=True)
         return 0
+    if before > 1:
+        # versions 2 and 3 took the flat pictures of the windows away and cut the walls open there: made again, the walls keep holes without panes
+        raise SystemExit(f"house_looks: the level has version {before} of this step; version {VERSION} needs the level as the last full build left it")
     g = os.path.join(level, "main/MissionGroup/buildings")
     if before:
         undo(level, g, tilepool.level_workers(bng.LevelFiles(root)))
@@ -1569,6 +1636,7 @@ def house_looks_step(root, report=None, only=None):
     every = _rows(f"{g}/items.level.json")
     n = tilepool.level_workers(bng.LevelFiles(root))
     low, slits, joined = low_roofs(g, level, pick, n), 0, 0
+    domes = round_roofs(g, pick, n)
     jobs = pick(every, WALLED)
     for (f, _), (data, k, b) in zip(jobs, tilepool.pmap(close_work, jobs, n, label="house_looks, slits")):
         if data is not None:
@@ -1582,7 +1650,7 @@ def house_looks_step(root, report=None, only=None):
     print("house_looks: %d openings, %d windows in garage doors, %d balconies, %.0f s" % (len(CTX.op.P), len(CTX.op.boxes[0]), len(CTX.op.bal), time.time() - t0), flush=True)
     deep = deep_openings(CTX, jobs, n)
     CTX.leaves = {j: v for j, v in CTX.leaves.items() if not CTX.left_at(CTX.op.P[j][None])[0]}
-    rep, tiles, blinds = {"steep_roofs": len(low), "slits": slits, "plinths_joined": joined, "set_back": len(deep.P)}, {}, []
+    rep, tiles, blinds = {"steep_roofs": len(low), "domes": domes, "slits": slits, "plinths_joined": joined, "set_back": len(deep.P)}, {}, []
     drawn = set()
     for (f, _), (data, new, r) in zip(jobs, tilepool.pmap(shape_work, jobs, n, label="house_looks, shapes")):
         _put(f, data)
@@ -1629,6 +1697,7 @@ def house_looks_step(root, report=None, only=None):
             objs.append(o)
         ntri += made_of[1]
     pictures(folder)
+    clear_glass(level, folder)
     _put(os.path.join(folder, "version.json"), json.dumps({"house_looks": VERSION}).encode())
     bng.write_materials(os.path.join(folder, GROUP + ".materials.json"), materials())
     items = os.path.join(g, "items.level.json")

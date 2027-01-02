@@ -16,6 +16,7 @@ const PARTS := {
 	"bumper_front": [4.0, 9.0, Vector3(0, 0, 1), 0.12, 6.0], "bumper_rear": [4.0, 9.0, Vector3(0, 0, 1), 0.12, 6.0],
 	"wing_fl": [99.0, 16.0, Vector3.ZERO, 0.0, 5.0], "wing_fr": [99.0, 16.0, Vector3.ZERO, 0.0, 5.0],
 	"mirror_l": [99.0, 3.0, Vector3.ZERO, 0.0, 1.0], "mirror_r": [99.0, 3.0, Vector3.ZERO, 0.0, 1.0],
+	"spare": [99.0, 11.0, Vector3.ZERO, 0.0, 32.0],
 	"spoiler": [99.0, 8.0, Vector3.ZERO, 0.0, 3.0], "exhaust": [99.0, 9.0, Vector3.ZERO, 0.0, 5.0],
 }
 const LAMPS := ["headlight_l", "headlight_r", "taillight_l", "taillight_r"]
@@ -177,7 +178,7 @@ func bind() -> void:
 	for m: Array in _bent:
 		done[m[0]] = m[1]
 	for mi: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
-		if mi.mesh == null or body.wheels.any(func(w: Node3D) -> bool: return w == mi or w.is_ancestor_of(mi)):
+		if mi.mesh == null or body.links and body.links.is_ancestor_of(mi) or body.wheels.any(func(w: Node3D) -> bool: return w == mi or w.is_ancestor_of(mi)):
 			continue
 		# glass and lamps do not bend: they go along as a whole, break and fall out
 		CarCage.set_place(mi, _in_car(mi), 0.0 if _part_of(mi, LAMPS + PANES) else (0.6 if mi.name in ["interior", "steering_wheel"] else 1.0))
@@ -327,7 +328,7 @@ func _break_pane(k: String) -> void:
 	_parts[k].node.visible = false
 	_shards(_parts[k].mid, 40)
 	if sound:
-		sound.shot(sound._any("hit_glass"), _parts[k].mid, 0.5)
+		sound.blows.play("pane_break", _parts[k].mid, 0.55, 1.15, 0.0, true)
 
 
 ## Another material on a node; what it had is kept for the repair.

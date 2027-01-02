@@ -1,0 +1,5 @@
+# Godot's shader preprocessor does not see a macro's backslash before a Windows line end: all pictures were white
+*.gdshader text eol=lf
+*.gdshaderinc text eol=lf
+*.glsl text eol=lf
+*.glslinc text eol=lf

@@ -398,8 +398,9 @@ class Mesh:
         return {m: tuple(np.concatenate(o[i]) for i in range(4)) for m, o in out.items()}
 
 
-def panel(mesh, mat, P, T, f, gap=0.0017, soft=0.0022, depth=0.016, floor=0.007, dark="gap", sink=0.0, mapped=None):
-    """A piece of sheet metal: its border moves back from the cut, is rounded and goes down into the gap."""
+def panel(mesh, mat, P, T, f, gap=0.0017, soft=0.0022, depth=0.016, floor=0.007, dark="gap", sink=0.0, mapped=None, shade=None):
+    """A piece of sheet metal: its border moves back from the cut, is rounded and goes down into the gap.
+    shade: the place in the picture for the turned-in edge."""
     N = unit(gradient(f, P))
     P = P - N * sink
     d, b = inward(P, N, T)
@@ -418,14 +419,14 @@ def panel(mesh, mat, P, T, f, gap=0.0017, soft=0.0022, depth=0.016, floor=0.007,
     re[ids] = np.arange(len(ids))
     p, n, dd = P[ids], N[ids], d[ids]
     u = unit(dd)
-    strip(mesh, mat, [(p + dd * (gap + soft), n), (p + dd * gap - n * soft, unit(n * .25 - u))], re[b])
+    strip(mesh, mat, [(p + dd * (gap + soft), n), (p + dd * gap - n * soft, unit(n * .25 - u))], re[b], shade)
     rings = [(p + dd * gap - n * soft, -u), (p + dd * gap - n * depth, -u)]
     if floor:
         rings += [(p - dd * floor - n * depth, unit(n - u))]
     strip(mesh, dark, rings, re[b])
 
 
-def strip(mesh, mat, rings, b):
+def strip(mesh, mat, rings, b, at=None):
     """Joins rings of points (P, N) along the border edges b."""
     k = len(rings[0][0])
     P = np.concatenate([r[0] for r in rings])
@@ -435,7 +436,7 @@ def strip(mesh, mat, rings, b):
         a, c = b[:, 0] + i * k, b[:, 1] + i * k
         T += [np.stack([a, a + k, c], 1), np.stack([c, a + k, c + k], 1)]
     T = np.concatenate(T)
-    mesh.add(mat, P, N, orient(P, N, T))
+    mesh.add(mat, P, N, orient(P, N, T), None if at is None else np.tile(np.asarray(at, float), (len(P), 1)))
 
 
 def orient(P, N, T):

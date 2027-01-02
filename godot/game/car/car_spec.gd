@@ -32,6 +32,8 @@ var dials := []                        ## as CarBody.DIALS; [] if the model has 
 var rim := 0.228                       ## m, radius of the rim inside the tyre
 var blocks := false                    ## tyres for loose ground
 var rim_colour := Color(0, 0, 0, 0)    ## linear
+var pipes: Array[Vector3] = []         ## ends of the tail pipes; [] as in Exhaust.PIPES; pops = 0 for none
+var tread := 0.185                     ## m, width of the tyre marks
 var chase := Vector2(5.9, 1.15)        ## camera: m behind, height of what it looks at
 var circle := Vector2(6.6, 0.75)       ## the same round the car in the menu
 var drag := 0.40                       ## N per (m/s)2
@@ -49,6 +51,12 @@ var reverse := -3.4
 var final_drive := 3.9
 var clutch_nm := 420.0
 var shift_s := 0.22
+var driveline := 0.94                  ## part of the engine's torque that reaches the wheels
+var lazy_rpm := Vector2(1650, 2300)    ## the automatic with a light foot: shifts down below the first, up above the second
+var shift_before := 250.0              ## rpm under the limit at which the automatic shifts up at the latest
+var idle_hold := 0.9                   ## Nm per rpm with which the engine is kept from falling below its idle speed
+var launch_rpm := 0.0                  ## revs at which the clutch bites with full gas; 0: by the idle speed
+var pops := 0.35                       ## how much the exhaust bangs, 0 to 1 (car/exhaust.gd)
 
 var front_drive := 1.0                 ## part of the torque that goes to the front axle
 var lock_front := 40.0                 ## Nm per rad/s between the wheels of an axle, and the most it holds
@@ -57,6 +65,7 @@ var lock_centre := 0.0
 var lock_max := 250.0
 
 var grip := 1.0
+var loose := 1.0                       ## more grip on loose ground (gravel, earth, grass): tyres with lugs
 var rear_grip := 1.0                   ## the rear tyres' over the front ones': wider ones have more
 var spring := Vector2(33000, 27000)    ## front, rear (N/m at the wheel)
 var bump := Vector2(2300, 1900)
@@ -137,6 +146,7 @@ static func sport() -> CarSpec:
 	s.final_drive = 3.1
 	s.clutch_nm = 1500.0
 	s.shift_s = 0.10
+	s.pops = 1.0
 	s.front_drive = 0.0
 	s.lock_front = 0.0
 	s.lock_rear = 90.0
@@ -174,6 +184,7 @@ static func rally() -> CarSpec:
 	s.final_drive = 4.1
 	s.clutch_nm = 640.0
 	s.shift_s = 0.13
+	s.pops = 0.85
 	s.front_drive = 0.42
 	s.lock_front = 35.0
 	s.lock_rear = 60.0

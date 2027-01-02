@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cf2tq8p4tx3or"
+path="res://.godot/imported/light_trees.glsl-ef00f2afd8fb72a1504035a1fcf0541d.res"
+
+[deps]
+
+source_file="res://shaders/light_trees.glsl"
+dest_files=["res://.godot/imported/light_trees.glsl-ef00f2afd8fb72a1504035a1fcf0541d.res"]
+
+[params]
+

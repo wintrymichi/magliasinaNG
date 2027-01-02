@@ -39,6 +39,12 @@ func _ready() -> void:
 	_ok("a house has walls, a kerb has none", GrassField.walls_of([Vector3(20, 99, -10), Vector3(20, 103, -10), Vector3(20, 103, -30)]).size() >= 3
 			and GrassField.walls_of([Vector3(20, 99, -10), Vector3(20, 99.4, -10), Vector3(20, 99.4, -30)]).is_empty())
 
+	# a long piece of road whose middle is in the next cell
+	var long := _quad(-20, 30, 50, 36, 100.05)
+	_ok("what reaches over a cell's edge is kept for the next cell", GrassField.over_edge(long).size() == 6 and GrassField.over_edge(_quad(10, 10, 20, 20, 100.05)).is_empty())
+	var shifted := Transform3D(Basis.IDENTITY, Vector3(64, 0, 0)) * GrassField.over_edge(long)
+	_ok("nothing on its end there", at.call(_mask(shifted, d), 50.0, 33.0) and not at.call(_mask(shifted, d), 40.0, 33.0))
+
 	get_viewport().disable_3d = true
 	var g: Game = load("res://scenes/main.tscn").instantiate()
 	g.testing = true

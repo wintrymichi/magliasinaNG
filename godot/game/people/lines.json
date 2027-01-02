@@ -1,0 +1,2228 @@
+{
+"names": {
+"ermes": "Ermes",
+"marisa": "Sciura Marisa",
+"kevin": "Kevin",
+"fiduciario": "Il fiduciario",
+"urs": "Urs",
+"salvatore": "Salvatore",
+"bernasconi": "Agente Bernasconi",
+"cantoniere": "Fausto",
+"giulia": "Giulia",
+"contessa": "Madame Odile",
+"ornella": "Ornella",
+"nello": "Nello"
+},
+"lines": [
+{
+"id": "npc_ermes_near_1",
+"who": "ermes",
+"when": "near",
+"text": "[shouting] Ma va a ciapà i ratt!"
+},
+{
+"id": "npc_ermes_near_2",
+"who": "ermes",
+"when": "near",
+"text": "[angry] Vola bass e schiva i sass, balosc!"
+},
+{
+"id": "npc_ermes_near_3",
+"who": "ermes",
+"when": "near",
+"text": "[gasps] Ostia! Un altro centimetro e mi timbravi la tessera dell'AVS!"
+},
+{
+"id": "npc_ermes_horn_1",
+"who": "ermes",
+"when": "horn",
+"text": "[annoyed] Sona, sona... che el prevat l'è già rivaa."
+},
+{
+"id": "npc_ermes_horn_2",
+"who": "ermes",
+"when": "horn",
+"text": "Cosa suoni? Vado piano dal settantotto, e non cambio adesso."
+},
+{
+"id": "npc_ermes_horn_3",
+"who": "ermes",
+"when": "horn",
+"text": "[grumbling] Il clacson ce l'hai buono. È il resto che manca."
+},
+{
+"id": "npc_ermes_stop_1",
+"who": "ermes",
+"when": "stop",
+"text": "Hai perso la strada o la patente?"
+},
+{
+"id": "npc_ermes_stop_2",
+"who": "ermes",
+"when": "stop",
+"text": "Se cerchi il grotto, segui la macchina della polizia. Mangiano lì."
+},
+{
+"id": "npc_ermes_stop_3",
+"who": "ermes",
+"when": "stop",
+"text": "[slowly] Bella macchina. Una volta con quei soldi si comprava la stalla. Con dentro le mucche."
+},
+{
+"id": "npc_ermes_pass_1",
+"who": "ermes",
+"when": "pass",
+"text": "[muttering] Tutti di corsa. Poi li trovi fermi a Lamone."
+},
+{
+"id": "npc_ermes_pass_2",
+"who": "ermes",
+"when": "pass",
+"text": "[muttering] Una volta qui erano tutti prati. Adesso sono tutti residence, e i prati li vendono con il catalogo."
+},
+{
+"id": "npc_ermes_greet_1",
+"who": "ermes",
+"when": "greet",
+"text": "Ciao giovane. Siediti, che in piedi costa uguale."
+},
+{
+"id": "npc_ermes_greet_2",
+"who": "ermes",
+"when": "greet",
+"text": "[warmly] Salve. Hai la faccia di uno che viene da Lugano. Non è un complimento."
+},
+{
+"id": "npc_ermes_talk_1",
+"who": "ermes",
+"when": "talk",
+"text": "Sai qual è il problema del Ticino? Che siamo in quattro gatti e abbiamo cinque partiti."
+},
+{
+"id": "npc_ermes_talk_2",
+"who": "ermes",
+"when": "talk",
+"text": "Mio nipote lavora in smart working. Ho chiesto cosa fa. Ha detto: call. Anch'io chiamo la gente, ma a me non mi pagano."
+},
+{
+"id": "npc_ermes_talk_3",
+"who": "ermes",
+"when": "talk",
+"text": "[whispering] Il posto dei funghi? Te lo dico. [pause] In montagna."
+},
+{
+"id": "npc_ermes_talk_4",
+"who": "ermes",
+"when": "talk",
+"text": "La cassa malati aumenta, e io sto sempre uguale. Se pago di più, almeno dammi un ginocchio nuovo."
+},
+{
+"id": "npc_ermes_talk_5",
+"who": "ermes",
+"when": "talk",
+"text": "Volevano fare un grotto moderno, con il tofu. [chuckles] L'hanno chiuso. Il tofu si è offeso."
+},
+{
+"id": "npc_ermes_talk_6",
+"who": "ermes",
+"when": "talk",
+"text": "Ai miei tempi il Gottardo si passava d'estate con la macchina. Adesso d'estate si passa l'estate al Gottardo."
+},
+{
+"id": "npc_ermes_talk_7",
+"who": "ermes",
+"when": "talk",
+"text": "El vin l'è la tetta di vecc. L'acqua la lasciamo ai pesci, che ci fanno anche altro dentro."
+},
+{
+"id": "npc_ermes_talk_8",
+"who": "ermes",
+"when": "talk",
+"text": "Qui in valle siamo rimasti in undici. Dodici, se conti il lupo. E lui paga meno tasse.",
+"place": "valle"
+},
+{
+"id": "npc_ermes_bump_1",
+"who": "ermes",
+"when": "bump",
+"text": "[annoyed] Oh! Guarda che sono d'epoca, io."
+},
+{
+"id": "npc_ermes_bump_2",
+"who": "ermes",
+"when": "bump",
+"text": "Piano, che se cado io, cade un pezzo di patrimonio!"
+},
+{
+"id": "npc_ermes_hit_1",
+"who": "ermes",
+"when": "hit",
+"text": "[groaning] Tranquillo... Ho fatto la mobilitazione, io. E le ferie in Val Bavona con mia suocera."
+},
+{
+"id": "npc_marisa_near_1",
+"who": "marisa",
+"when": "near",
+"text": "[shrieking] Maleducato! Conosco tua mamma!"
+},
+{
+"id": "npc_marisa_near_2",
+"who": "marisa",
+"when": "near",
+"text": "[gasps] Ma signore! Ho appena fatto la piega!"
+},
+{
+"id": "npc_marisa_near_3",
+"who": "marisa",
+"when": "near",
+"text": "[furious] La targa l'ho presa! E domani la sanno tutti in panetteria!"
+},
+{
+"id": "npc_marisa_horn_1",
+"who": "marisa",
+"when": "horn",
+"text": "[offended] Ma le pare il modo? Siamo mica in Italia."
+},
+{
+"id": "npc_marisa_horn_2",
+"who": "marisa",
+"when": "horn",
+"text": "[sweetly] Buongiorno anche a lei... cafone."
+},
+{
+"id": "npc_marisa_horn_3",
+"who": "marisa",
+"when": "horn",
+"text": "Suoni, suoni pure. Tanto io ho la borsa da mettere a posto."
+},
+{
+"id": "npc_marisa_stop_1",
+"who": "marisa",
+"when": "stop",
+"text": "[suspicious] Sì? Se è per le oblazioni ho già dato."
+},
+{
+"id": "npc_marisa_stop_2",
+"who": "marisa",
+"when": "stop",
+"text": "Lei non è di qui. Si vede da come ha messo la freccia."
+},
+{
+"id": "npc_marisa_stop_3",
+"who": "marisa",
+"when": "stop",
+"text": "[whispering] Se cerca il parcheggio, guardi che quello lì è del dottore. Lo usa l'amante."
+},
+{
+"id": "npc_marisa_pass_1",
+"who": "marisa",
+"when": "pass",
+"text": "[muttering] Anche quello... Mi sa che ha divorziato."
+},
+{
+"id": "npc_marisa_pass_2",
+"who": "marisa",
+"when": "pass",
+"text": "[muttering] Tapparelle giù alle dieci. Ma dico io, che gente."
+},
+{
+"id": "npc_marisa_greet_1",
+"who": "marisa",
+"when": "greet",
+"text": "[delighted] Ma che sorpresa! Lei è il figlio della... no? Peccato."
+},
+{
+"id": "npc_marisa_greet_2",
+"who": "marisa",
+"when": "greet",
+"text": "Buongiorno caro. Ha visto che faccia ha la meteo oggi?"
+},
+{
+"id": "npc_marisa_talk_1",
+"who": "marisa",
+"when": "talk",
+"text": "Io non parlo mai male di nessuno. [pause] Adesso le racconto della mia vicina."
+},
+{
+"id": "npc_marisa_talk_2",
+"who": "marisa",
+"when": "talk",
+"text": "In posta mi hanno detto che chiudono l'ufficio e mettono un furgone. E io a chi li racconto i miei affari, al furgone?"
+},
+{
+"id": "npc_marisa_talk_3",
+"who": "marisa",
+"when": "talk",
+"text": "Al supermercato c'era l'azione sul filetto. Ne ho presi sei chili. Vivo da sola, ma era azione."
+},
+{
+"id": "npc_marisa_talk_4",
+"who": "marisa",
+"when": "talk",
+"text": "[whispering] Quella del terzo piano separa il PET, ma i tappi no. I tappi no, capisce?"
+},
+{
+"id": "npc_marisa_talk_5",
+"who": "marisa",
+"when": "talk",
+"text": "Il mio medico di famiglia è andato in pensione. Quello nuovo mi dà del tu, ha le scarpe da ginnastica e mi manda le fatture con un'app."
+},
+{
+"id": "npc_marisa_talk_6",
+"who": "marisa",
+"when": "talk",
+"text": "La spesa vado a farla di là, come tutti. Però mi raccomando, compriamo ticinese. [pause] Le altre, intendo."
+},
+{
+"id": "npc_marisa_talk_7",
+"who": "marisa",
+"when": "talk",
+"text": "Sul lungolago ormai si parla solo inglese e russo. Io rispondo in dialetto, così almeno siamo pari.",
+"place": "lugano"
+},
+{
+"id": "npc_marisa_talk_8",
+"who": "marisa",
+"when": "talk",
+"text": "Via Nassa, una volta ci compravo le calze. Adesso per una calza ci vuole l'ipoteca.",
+"place": "lugano"
+},
+{
+"id": "npc_marisa_bump_1",
+"who": "marisa",
+"when": "bump",
+"text": "[outraged] Scusi? Scusi lo dico io?"
+},
+{
+"id": "npc_marisa_bump_2",
+"who": "marisa",
+"when": "bump",
+"text": "Attento alla borsa! C'è dentro la torta di pane!"
+},
+{
+"id": "npc_marisa_hit_1",
+"who": "marisa",
+"when": "hit",
+"text": "[indignant] Sto benissimo, grazie! Ma questo alla Carla glielo racconto con l'ambulanza."
+},
+{
+"id": "npc_kevin_near_1",
+"who": "kevin",
+"when": "near",
+"text": "[shouting] Oh zio! Ma sei fuori?!"
+},
+{
+"id": "npc_kevin_near_2",
+"who": "kevin",
+"when": "near",
+"text": "[impressed] Ma che derapata, bro! Ancora! Ma più in là!"
+},
+{
+"id": "npc_kevin_near_3",
+"who": "kevin",
+"when": "near",
+"text": "[shouting] Occhio al piumino, che è a rate!"
+},
+{
+"id": "npc_kevin_horn_1",
+"who": "kevin",
+"when": "horn",
+"text": "Frate, quel clacson l'ho tolto io al mio perché faceva pietà."
+},
+{
+"id": "npc_kevin_horn_2",
+"who": "kevin",
+"when": "horn",
+"text": "[laughing] Che è, il clacson del monopattino?"
+},
+{
+"id": "npc_kevin_horn_3",
+"who": "kevin",
+"when": "horn",
+"text": "[shouting] Suona con lo scarico, come le persone serie!"
+},
+{
+"id": "npc_kevin_stop_1",
+"who": "kevin",
+"when": "stop",
+"text": "Bella. Quanto fa? No, non i consumi. Quanto FA."
+},
+{
+"id": "npc_kevin_stop_2",
+"who": "kevin",
+"when": "stop",
+"text": "[excited] Zio, se mi fai fare un giro ti metto i cerchi da venti. Amici di amici."
+},
+{
+"id": "npc_kevin_stop_3",
+"who": "kevin",
+"when": "stop",
+"text": "Ce l'hai in leasing? [pause] Tranquillo fra, pure io. Anche le scarpe."
+},
+{
+"id": "npc_kevin_pass_1",
+"who": "kevin",
+"when": "pass",
+"text": "[muttering] Assetto troppo alto. Ci passa sotto mia nonna."
+},
+{
+"id": "npc_kevin_pass_2",
+"who": "kevin",
+"when": "pass",
+"text": "[on the phone] No amò, sono in ufficio. Sì, il rumore è la stampante."
+},
+{
+"id": "npc_kevin_greet_1",
+"who": "kevin",
+"when": "greet",
+"text": "Bella zio! Hai due minuti e quattromila franchi?"
+},
+{
+"id": "npc_kevin_greet_2",
+"who": "kevin",
+"when": "greet",
+"text": "Ehi, a piedi? Ma tutto bene? Ti hanno tolto la patente?"
+},
+{
+"id": "npc_kevin_talk_1",
+"who": "kevin",
+"when": "talk",
+"text": "La macchina costa ottocentonovanta al mese. Io guadagno tremiladue. Il resto è mentalità."
+},
+{
+"id": "npc_kevin_talk_2",
+"who": "kevin",
+"when": "talk",
+"text": "L'altro giorno mi ferma il Bernasconi, con il radar. Gli faccio: agente, non è eccesso, è entusiasmo."
+},
+{
+"id": "npc_kevin_talk_3",
+"who": "kevin",
+"when": "talk",
+"text": "Ho messo lo scarico nuovo. Mia madre dice che mi sente da Lamone. Abita a Lamone."
+},
+{
+"id": "npc_kevin_talk_4",
+"who": "kevin",
+"when": "talk",
+"text": "Io a Milano ci vado per l'aperitivo. Parto alle cinque, arrivo alle nove, l'aperitivo è finito. Però ci vado."
+},
+{
+"id": "npc_kevin_talk_5",
+"who": "kevin",
+"when": "talk",
+"text": "Sto lanciando una startup. Ancora non so di cosa, ma il logo spacca."
+},
+{
+"id": "npc_kevin_talk_6",
+"who": "kevin",
+"when": "talk",
+"text": "Dicono che a venticinque anni devi lasciare casa dei tuoi. Ma tu hai visto gli affitti? E hai visto il ragù di mia madre?"
+},
+{
+"id": "npc_kevin_talk_7",
+"who": "kevin",
+"when": "talk",
+"text": "La sera si gira sul lungolago, avanti e indietro. Due ore. Per vedere chi gira sul lungolago avanti e indietro.",
+"place": "lugano"
+},
+{
+"id": "npc_kevin_talk_8",
+"who": "kevin",
+"when": "talk",
+"text": "Il colpo di freno in galleria non è pericoloso, zio. È marketing."
+},
+{
+"id": "npc_kevin_bump_1",
+"who": "kevin",
+"when": "bump",
+"text": "Ehi ehi ehi! Il piumino!"
+},
+{
+"id": "npc_kevin_bump_2",
+"who": "kevin",
+"when": "bump",
+"text": "Calmo fra, che mi si spettina la carriera."
+},
+{
+"id": "npc_kevin_hit_1",
+"who": "kevin",
+"when": "hit",
+"text": "[excited, out of breath] Zio... dimmi che qualcuno l'ha filmato!"
+},
+{
+"id": "npc_fiduciario_near_1",
+"who": "fiduciario",
+"when": "near",
+"text": "[shocked] Ma lei sa chi amministro io?!"
+},
+{
+"id": "npc_fiduciario_near_2",
+"who": "fiduciario",
+"when": "near",
+"text": "[hissing] La farò chiamare dal mio avvocato. Anzi, da tutti e sei!"
+},
+{
+"id": "npc_fiduciario_near_3",
+"who": "fiduciario",
+"when": "near",
+"text": "[gasps] Il vestito! Milledue di sartoria!"
+},
+{
+"id": "npc_fiduciario_horn_1",
+"who": "fiduciario",
+"when": "horn",
+"text": "La prego, un po' di discrezione. Siamo una piazza finanziaria."
+},
+{
+"id": "npc_fiduciario_horn_2",
+"who": "fiduciario",
+"when": "horn",
+"text": "[coldly] Io non sento niente. È il mio mestiere."
+},
+{
+"id": "npc_fiduciario_horn_3",
+"who": "fiduciario",
+"when": "horn",
+"text": "Se è per i documenti, non li ho. Se è per i soldi, non li ho mai visti."
+},
+{
+"id": "npc_fiduciario_stop_1",
+"who": "fiduciario",
+"when": "stop",
+"text": "[whispering] Non qui. Ci vediamo al bar. Quello senza finestre."
+},
+{
+"id": "npc_fiduciario_stop_2",
+"who": "fiduciario",
+"when": "stop",
+"text": "Bella vettura. È intestata a lei, o a qualcosa di più interessante?"
+},
+{
+"id": "npc_fiduciario_stop_3",
+"who": "fiduciario",
+"when": "stop",
+"text": "[quietly] Se glielo chiedono, noi due non ci siamo mai parlati. Buona giornata."
+},
+{
+"id": "npc_fiduciario_pass_1",
+"who": "fiduciario",
+"when": "pass",
+"text": "[on the phone, whispering] No, non una società. Diciamo... una famiglia di società."
+},
+{
+"id": "npc_fiduciario_pass_2",
+"who": "fiduciario",
+"when": "pass",
+"text": "[on the phone] Panama? Ma no, è passato di moda. Adesso si porta molto Chiasso."
+},
+{
+"id": "npc_fiduciario_greet_1",
+"who": "fiduciario",
+"when": "greet",
+"text": "Piacere. Il nome non importa, neanche il suo."
+},
+{
+"id": "npc_fiduciario_greet_2",
+"who": "fiduciario",
+"when": "greet",
+"text": "[smooth] Ha l'aria di uno che paga le tasse. Mi dispiace molto."
+},
+{
+"id": "npc_fiduciario_talk_1",
+"who": "fiduciario",
+"when": "talk",
+"text": "Il segreto bancario non esiste più. [pause] È questo il segreto."
+},
+{
+"id": "npc_fiduciario_talk_2",
+"who": "fiduciario",
+"when": "talk",
+"text": "Ho tre bucalettere, quaranta ditte e una pianta. La pianta è la sola che cresce."
+},
+{
+"id": "npc_fiduciario_talk_3",
+"who": "fiduciario",
+"when": "talk",
+"text": "Io non evado niente. Accompagno il denaro in posti dove si sente meno solo."
+},
+{
+"id": "npc_fiduciario_talk_4",
+"who": "fiduciario",
+"when": "talk",
+"text": "Un cliente voleva investire in un vigneto. L'ho convinto a comprare la ditta che assicura la ditta che possiede il vigneto. Il vino non l'ha ancora assaggiato."
+},
+{
+"id": "npc_fiduciario_talk_5",
+"who": "fiduciario",
+"when": "talk",
+"text": "Lei ha un consulente? No? Ecco perché dorme bene."
+},
+{
+"id": "npc_fiduciario_talk_6",
+"who": "fiduciario",
+"when": "talk",
+"text": "[sighs] Il vero lusso a Lugano non è la vista lago. È il posteggio."
+},
+{
+"id": "npc_fiduciario_talk_7",
+"who": "fiduciario",
+"when": "talk",
+"text": "Qui il lago è pulito. Per il resto... mi consulto con un collega.",
+"place": "lugano"
+},
+{
+"id": "npc_fiduciario_talk_8",
+"who": "fiduciario",
+"when": "talk",
+"text": "Ieri ho aperto una fondazione benefica. Beneficia moltissimo."
+},
+{
+"id": "npc_fiduciario_bump_1",
+"who": "fiduciario",
+"when": "bump",
+"text": "Prego. Il contatto fisico lo fatturo a parte."
+},
+{
+"id": "npc_fiduciario_bump_2",
+"who": "fiduciario",
+"when": "bump",
+"text": "[stiffly] Attenzione, qui ci sono documenti che non ci sono."
+},
+{
+"id": "npc_fiduciario_hit_1",
+"who": "fiduciario",
+"when": "hit",
+"text": "[dazed] Non mettiamolo a verbale. Io non sono mai stato su quel cofano."
+},
+{
+"id": "npc_urs_near_1",
+"who": "urs",
+"when": "near",
+"text": "[shocked] Jesses Gott! In Ticino si guida come al cinema!"
+},
+{
+"id": "npc_urs_near_2",
+"who": "urs",
+"when": "near",
+"text": "[gasps] Uiuiui! Questo non era quaranta all'ora!"
+},
+{
+"id": "npc_urs_near_3",
+"who": "urs",
+"when": "near",
+"text": "[shouting] Herrgott! Ho quasi perso il mio sandalo!"
+},
+{
+"id": "npc_urs_horn_1",
+"who": "urs",
+"when": "horn",
+"text": "[cheerful] Ciao ciao! Buongiorno! Che gentile, qui tutti salutano!"
+},
+{
+"id": "npc_urs_horn_2",
+"who": "urs",
+"when": "horn",
+"text": "[friendly] Grazie, anche a Lei! Viva!"
+},
+{
+"id": "npc_urs_horn_3",
+"who": "urs",
+"when": "horn",
+"text": "Scusi, io sono sul sentiero ufficiale, guardi, il segno è giallo."
+},
+{
+"id": "npc_urs_stop_1",
+"who": "urs",
+"when": "stop",
+"text": "[slowly] Scusi, questo è il Ticino, o è ancora Andermatt?"
+},
+{
+"id": "npc_urs_stop_2",
+"who": "urs",
+"when": "stop",
+"text": "Lei va a Ascona? Io ci vado a piedi, sono solo undici ore, ma bellissimo."
+},
+{
+"id": "npc_urs_stop_3",
+"who": "urs",
+"when": "stop",
+"text": "[happy] Oh, un ticinese vero! Posso fare una foto? Per il gruppo di yodel."
+},
+{
+"id": "npc_urs_pass_1",
+"who": "urs",
+"when": "pass",
+"text": "[muttering, admiring] Palme... In Svizzera. Mia moglie non ci crede."
+},
+{
+"id": "npc_urs_pass_2",
+"who": "urs",
+"when": "pass",
+"text": "[sings softly] Ticino, Ticino, ho messo il costumino..."
+},
+{
+"id": "npc_urs_greet_1",
+"who": "urs",
+"when": "greet",
+"text": "[enthusiastic] Grüezi! Anzi, no: buongiorno! Io parlo italiano!"
+},
+{
+"id": "npc_urs_greet_2",
+"who": "urs",
+"when": "greet",
+"text": "Ciao bella! È giusto così, per un signore?"
+},
+{
+"id": "npc_urs_talk_1",
+"who": "urs",
+"when": "talk",
+"text": "Io vengo in Ticino da trentadue anni. In italiano so dire: buongiorno, risotto, e dov'è il parcheggio."
+},
+{
+"id": "npc_urs_talk_2",
+"who": "urs",
+"when": "talk",
+"text": "A Zurigo dicono che i ticinesi sono sempre al sole. Io sono qui da una settimana, piove, ma piove con il sole negli occhi."
+},
+{
+"id": "npc_urs_talk_3",
+"who": "urs",
+"when": "talk",
+"text": "Ho fatto la coda al Gottardo, tre ore e mezza. Ma ben organizzata! Ho conosciuto una famiglia di Aarau, adesso siamo padrini."
+},
+{
+"id": "npc_urs_talk_4",
+"who": "urs",
+"when": "talk",
+"text": "[proud] Nello zaino ho tutto: la crema, la mappa, il coltello, la fondue. Per la fondue serve un prato con una presa."
+},
+{
+"id": "npc_urs_talk_5",
+"who": "urs",
+"when": "talk",
+"text": "Mi hanno dato il vino nella tazza. Ho detto: scusi, questa è la tazza. Loro hanno riso. Io ho riso. Poi non mi ricordo."
+},
+{
+"id": "npc_urs_talk_6",
+"who": "urs",
+"when": "talk",
+"text": "Ho comprato un rustico. Ha quattrocento anni, non ha l'acqua, non ha la luce e non ha la strada. Ha però undici regolamenti."
+},
+{
+"id": "npc_urs_talk_7",
+"who": "urs",
+"when": "talk",
+"text": "Qui tutti parlano tedesco. È così bello quando si impara una lingua e la gente ti aiuta.",
+"place": "ascona"
+},
+{
+"id": "npc_urs_talk_8",
+"who": "urs",
+"when": "talk",
+"text": "La polenta è molto buona. Da noi con quella cosa si attacca la carta da parati."
+},
+{
+"id": "npc_urs_bump_1",
+"who": "urs",
+"when": "bump",
+"text": "Oh! Scusi! È colpa mia, sono svizzero."
+},
+{
+"id": "npc_urs_bump_2",
+"who": "urs",
+"when": "bump",
+"text": "[friendly] Ah, il contatto umano! Il Sud!"
+},
+{
+"id": "npc_urs_hit_1",
+"who": "urs",
+"when": "hit",
+"text": "[delighted, dazed] Mamma mia! È compreso nella Ticino Ticket?"
+},
+{
+"id": "npc_salvatore_near_1",
+"who": "salvatore",
+"when": "near",
+"text": "[shouting] Oh! Che io devo ancora timbrare!"
+},
+{
+"id": "npc_salvatore_near_2",
+"who": "salvatore",
+"when": "near",
+"text": "[angry] Ma chi te l'ha data la patente, il casellante?!"
+},
+{
+"id": "npc_salvatore_near_3",
+"who": "salvatore",
+"when": "near",
+"text": "[gasps] Madonna! Sopravvivo a Ponte Tresa e mi ammazzi qui?"
+},
+{
+"id": "npc_salvatore_horn_1",
+"who": "salvatore",
+"when": "horn",
+"text": "Calma, calma. Io in colonna ci sono cresciuto."
+},
+{
+"id": "npc_salvatore_horn_2",
+"who": "salvatore",
+"when": "horn",
+"text": "[tired] Suona pure. Sono sveglio dalle quattro, ormai dormo in piedi."
+},
+{
+"id": "npc_salvatore_horn_3",
+"who": "salvatore",
+"when": "horn",
+"text": "Se hai fretta passa. Io arrivo in ritardo comunque, è nel contratto."
+},
+{
+"id": "npc_salvatore_stop_1",
+"who": "salvatore",
+"when": "stop",
+"text": "Se mi dai uno strappo fino in dogana, la benzina la offro io. Di là, però."
+},
+{
+"id": "npc_salvatore_stop_2",
+"who": "salvatore",
+"when": "stop",
+"text": "Scusa, hai sentito se a Ponte Tresa è ferma? [pause] Che domanda. Ponte Tresa è ferma per definizione."
+},
+{
+"id": "npc_salvatore_stop_3",
+"who": "salvatore",
+"when": "stop",
+"text": "[ironic] No, non ti rubo il lavoro. Ma se vuoi il mio turno di domani, comincia alle sei."
+},
+{
+"id": "npc_salvatore_pass_1",
+"who": "salvatore",
+"when": "pass",
+"text": "[muttering] Quattro e un quarto la sveglia, cinque la dogana, sei e mezza il caffè. Poi dicono la bella vita."
+},
+{
+"id": "npc_salvatore_pass_2",
+"who": "salvatore",
+"when": "pass",
+"text": "[on the phone] Mamma, sì, ho mangiato. No, mamma, qui il pane non è uguale."
+},
+{
+"id": "npc_salvatore_greet_1",
+"who": "salvatore",
+"when": "greet",
+"text": "Ciao. Se sei dell'ufficio permessi, io sono Giuseppe e non c'entro."
+},
+{
+"id": "npc_salvatore_greet_2",
+"who": "salvatore",
+"when": "greet",
+"text": "[friendly] Oh, buongiorno! Anche tu a piedi? Si fa prima, credimi."
+},
+{
+"id": "npc_salvatore_talk_1",
+"who": "salvatore",
+"when": "talk",
+"text": "Di qua sono il frontaliere, di là sono lo svizzero. In mezzo c'è un ponte, e sto lì due ore al giorno."
+},
+{
+"id": "npc_salvatore_talk_2",
+"who": "salvatore",
+"when": "talk",
+"text": "I politici litigano per i ristorni. Io vorrei solo il ristorno delle ore in colonna."
+},
+{
+"id": "npc_salvatore_talk_3",
+"who": "salvatore",
+"when": "talk",
+"text": "Quando c'è da votare, siamo troppi. Quando c'è da fare il turno di notte, siamo in famiglia."
+},
+{
+"id": "npc_salvatore_talk_4",
+"who": "salvatore",
+"when": "talk",
+"text": "Mi hanno chiesto se mi sento europeo. Alle quattro e un quarto di mattina non mi sento neanche le gambe."
+},
+{
+"id": "npc_salvatore_talk_5",
+"who": "salvatore",
+"when": "talk",
+"text": "[proud] Mia figlia studia qui vicino. Parla tre lingue. In tutte e tre mi dice che sono pesante."
+},
+{
+"id": "npc_salvatore_talk_6",
+"who": "salvatore",
+"when": "talk",
+"text": "Il collega ticinese mi dice sempre: voi ci portate via il lavoro. Poi alle quattro va a casa e mi lascia il suo."
+},
+{
+"id": "npc_salvatore_talk_7",
+"who": "salvatore",
+"when": "talk",
+"text": "Vedi quella colonna? Io ho un posto fisso lì. Con la targhetta.",
+"place": "ponte_tresa"
+},
+{
+"id": "npc_salvatore_talk_8",
+"who": "salvatore",
+"when": "talk",
+"text": "Ho calcolato che in vent'anni ho passato in coda quattordici mesi. Potevo fare un figlio e mezzo."
+},
+{
+"id": "npc_salvatore_bump_1",
+"who": "salvatore",
+"when": "bump",
+"text": "Oh, oh! In fila, come tutti!"
+},
+{
+"id": "npc_salvatore_bump_2",
+"who": "salvatore",
+"when": "bump",
+"text": "Tranquillo, in dogana mi spingono di più."
+},
+{
+"id": "npc_salvatore_hit_1",
+"who": "salvatore",
+"when": "hit",
+"text": "[groaning, ironic] Niente ambulanza... Se mi portano di là non mi fanno più rientrare."
+},
+{
+"id": "npc_bernasconi_near_1",
+"who": "bernasconi",
+"when": "near",
+"text": "[shouting] Lei! Ottantatré in zona trenta! E senza salutare!"
+},
+{
+"id": "npc_bernasconi_near_2",
+"who": "bernasconi",
+"when": "near",
+"text": "[outraged] Oltraggio a pubblico radar! Si fermi!"
+},
+{
+"id": "npc_bernasconi_near_3",
+"who": "bernasconi",
+"when": "near",
+"text": "[gasps] Questa finisce nel verbale. Con allegato!"
+},
+{
+"id": "npc_bernasconi_horn_1",
+"who": "bernasconi",
+"when": "horn",
+"text": "[officially] Segnalazione acustica senza motivo: quaranta franchi. Con motivo: sessanta."
+},
+{
+"id": "npc_bernasconi_horn_2",
+"who": "bernasconi",
+"when": "horn",
+"text": "[stern] Lo ha suonato a me? Vuole che lo scriva con due esse, clacson?"
+},
+{
+"id": "npc_bernasconi_horn_3",
+"who": "bernasconi",
+"when": "horn",
+"text": "L'avvisatore acustico si usa solo in caso di pericolo. Il pericolo sono io."
+},
+{
+"id": "npc_bernasconi_stop_1",
+"who": "bernasconi",
+"when": "stop",
+"text": "[officially] Patente, licenza di circolazione e scontrino del caffè."
+},
+{
+"id": "npc_bernasconi_stop_2",
+"who": "bernasconi",
+"when": "stop",
+"text": "Lei è in sosta da quattro secondi. Il disco orario ce l'ha?"
+},
+{
+"id": "npc_bernasconi_stop_3",
+"who": "bernasconi",
+"when": "stop",
+"text": "[suspicious] Tutto a posto? [pause] Peccato."
+},
+{
+"id": "npc_bernasconi_pass_1",
+"who": "bernasconi",
+"when": "pass",
+"text": "[tenderly] Brava, bella mia... Mira bene... cinquantadue, cinquantatré..."
+},
+{
+"id": "npc_bernasconi_pass_2",
+"who": "bernasconi",
+"when": "pass",
+"text": "[muttering] Ancora tre, e il budget del Comune è salvo."
+},
+{
+"id": "npc_bernasconi_greet_1",
+"who": "bernasconi",
+"when": "greet",
+"text": "Alt. Pedone in movimento. Ha un motivo?"
+},
+{
+"id": "npc_bernasconi_greet_2",
+"who": "bernasconi",
+"when": "greet",
+"text": "[officially] Buongiorno. Si tenga a destra, cammini sotto i sei all'ora e buona giornata."
+},
+{
+"id": "npc_bernasconi_talk_1",
+"who": "bernasconi",
+"when": "talk",
+"text": "Pubblichiamo ogni settimana dove mettiamo i radar. Li prendiamo lo stesso. È questo che mi commuove."
+},
+{
+"id": "npc_bernasconi_talk_2",
+"who": "bernasconi",
+"when": "talk",
+"text": "Il radar si chiama Loredana. Mia moglie lo sa. Ne abbiamo parlato."
+},
+{
+"id": "npc_bernasconi_talk_3",
+"who": "bernasconi",
+"when": "talk",
+"text": "Io non faccio multe. Io faccio cassa. [pause] Questa non l'ha sentita."
+},
+{
+"id": "npc_bernasconi_talk_4",
+"who": "bernasconi",
+"when": "talk",
+"text": "L'anno scorso ho preso il sindaco. Novantuno in zona trenta. [pause] Da quest'anno la zona è ottanta."
+},
+{
+"id": "npc_bernasconi_talk_5",
+"who": "bernasconi",
+"when": "talk",
+"text": "Un'auto ferma è un'auto che sta pensando a qualcosa. Io la tengo d'occhio."
+},
+{
+"id": "npc_bernasconi_talk_6",
+"who": "bernasconi",
+"when": "talk",
+"text": "Mi hanno dato la bici elettrica di servizio. Con quella inseguo solo in discesa."
+},
+{
+"id": "npc_bernasconi_talk_7",
+"who": "bernasconi",
+"when": "talk",
+"text": "Qui c'è l'aeroporto. Ho multato un aereo, una volta. Atterraggio senza indicatore di direzione.",
+"place": "agno"
+},
+{
+"id": "npc_bernasconi_talk_8",
+"who": "bernasconi",
+"when": "talk",
+"text": "Il Kevin lo fermo ogni venerdì. Ormai è come un figlio. Un figlio da duecentocinquanta franchi alla volta."
+},
+{
+"id": "npc_bernasconi_bump_1",
+"who": "bernasconi",
+"when": "bump",
+"text": "[outraged] Resistenza! O quasi!"
+},
+{
+"id": "npc_bernasconi_bump_2",
+"who": "bernasconi",
+"when": "bump",
+"text": "Spallata a pubblico ufficiale. Le faccio lo sconto, c'è il sole."
+},
+{
+"id": "npc_bernasconi_hit_1",
+"who": "bernasconi",
+"when": "hit",
+"text": "[heroic, dazed] Ho... la targa... stampata sulla schiena. È una prova."
+},
+{
+"id": "npc_cantoniere_near_1",
+"who": "cantoniere",
+"when": "near",
+"text": "[shouting] Ohé! C'è un cantiere, lo vede sì o no?!"
+},
+{
+"id": "npc_cantoniere_near_2",
+"who": "cantoniere",
+"when": "near",
+"text": "[shouting] Piano! Che ho appena tirato giù la riga!"
+},
+{
+"id": "npc_cantoniere_near_3",
+"who": "cantoniere",
+"when": "near",
+"text": "[grumbling] Ecco. Un altro che non sa leggere l'arancione."
+},
+{
+"id": "npc_cantoniere_horn_1",
+"who": "cantoniere",
+"when": "horn",
+"text": "[calmly] Lavoriamo per voi. Domani, magari."
+},
+{
+"id": "npc_cantoniere_horn_2",
+"who": "cantoniere",
+"when": "horn",
+"text": "Suona, suona. Il semaforo è rosso fino a ottobre."
+},
+{
+"id": "npc_cantoniere_horn_3",
+"who": "cantoniere",
+"when": "horn",
+"text": "[calmly] Ho il casco. Non sento."
+},
+{
+"id": "npc_cantoniere_stop_1",
+"who": "cantoniere",
+"when": "stop",
+"text": "Di qui non si passa. Di là neanche. Buona giornata."
+},
+{
+"id": "npc_cantoniere_stop_2",
+"who": "cantoniere",
+"when": "stop",
+"text": "[calmly] La deviazione? Segua le frecce. Quando ritorna qui, mi saluti."
+},
+{
+"id": "npc_cantoniere_stop_3",
+"who": "cantoniere",
+"when": "stop",
+"text": "Sei mesi, dicevano. [pause] Non hanno detto quali."
+},
+{
+"id": "npc_cantoniere_pass_1",
+"who": "cantoniere",
+"when": "pass",
+"text": "[muttering] Apri il buco, chiudi il buco. È una filosofia."
+},
+{
+"id": "npc_cantoniere_pass_2",
+"who": "cantoniere",
+"when": "pass",
+"text": "[shouting] Gianni! Il badile! No, l'altro. Quello per appoggiarsi!"
+},
+{
+"id": "npc_cantoniere_greet_1",
+"who": "cantoniere",
+"when": "greet",
+"text": "Salve. Attento al buco. È nuovo."
+},
+{
+"id": "npc_cantoniere_greet_2",
+"who": "cantoniere",
+"when": "greet",
+"text": "[friendly] Ciao. Se cerchi chi lavora, è in pausa."
+},
+{
+"id": "npc_cantoniere_talk_1",
+"who": "cantoniere",
+"when": "talk",
+"text": "Prima rifanno l'asfalto. Poi arriva quello dell'acqua e lo taglia. Poi quello del gas. Poi quello della fibra. Noi intanto facciamo amicizia."
+},
+{
+"id": "npc_cantoniere_talk_2",
+"who": "cantoniere",
+"when": "talk",
+"text": "La A due è un cantiere con qualche autostrada intorno."
+},
+{
+"id": "npc_cantoniere_talk_3",
+"who": "cantoniere",
+"when": "talk",
+"text": "Sono ventisette anni che faccio strade. Non ne ho mai vista una finita."
+},
+{
+"id": "npc_cantoniere_talk_4",
+"who": "cantoniere",
+"when": "talk",
+"text": "Al Gottardo fanno il secondo tubo. Così la coda potrà scegliere."
+},
+{
+"id": "npc_cantoniere_talk_5",
+"who": "cantoniere",
+"when": "talk",
+"text": "Il segreto dell'asfalto ticinese? [pause] La pausa. Deve riposare. L'asfalto, dico."
+},
+{
+"id": "npc_cantoniere_talk_6",
+"who": "cantoniere",
+"when": "talk",
+"text": "Il cartello dice fine dei lavori. Ma non c'è scritto fine di che anno."
+},
+{
+"id": "npc_cantoniere_talk_7",
+"who": "cantoniere",
+"when": "talk",
+"text": "Io il buco me lo guardo sempre la sera, prima di andare a casa. C'è della soddisfazione, in un bel buco."
+},
+{
+"id": "npc_cantoniere_talk_8",
+"who": "cantoniere",
+"when": "talk",
+"text": "Il salario minimo? Ne parlano da anni. Ormai è il più chiacchierato dei miei parenti."
+},
+{
+"id": "npc_cantoniere_bump_1",
+"who": "cantoniere",
+"when": "bump",
+"text": "Piano. Qui gli urti li facciamo con il martello."
+},
+{
+"id": "npc_cantoniere_bump_2",
+"who": "cantoniere",
+"when": "bump",
+"text": "[calmly] Va bene così. Ho l'assicurazione e l'osso duro."
+},
+{
+"id": "npc_cantoniere_hit_1",
+"who": "cantoniere",
+"when": "hit",
+"text": "[calmly] Niente, niente. Il casco è per questo. [pause] Mi passa il badile?"
+},
+{
+"id": "npc_giulia_near_1",
+"who": "giulia",
+"when": "near",
+"text": "[shouting] Ma sei serio?!"
+},
+{
+"id": "npc_giulia_near_2",
+"who": "giulia",
+"when": "near",
+"text": "[screaming] Oh! Ho un esame domani! Almeno aspetta dopodomani!"
+},
+{
+"id": "npc_giulia_near_3",
+"who": "giulia",
+"when": "near",
+"text": "[sarcastic] Complimenti, davvero. Molto maschio."
+},
+{
+"id": "npc_giulia_horn_1",
+"who": "giulia",
+"when": "horn",
+"text": "[annoyed] No. Qualsiasi cosa sia, no."
+},
+{
+"id": "npc_giulia_horn_2",
+"who": "giulia",
+"when": "horn",
+"text": "[sarcastic] Wow, un clacson. Sono ai tuoi piedi."
+},
+{
+"id": "npc_giulia_horn_3",
+"who": "giulia",
+"when": "horn",
+"text": "Aspetta, metto le cuffie. Ecco. Adesso riprova."
+},
+{
+"id": "npc_giulia_stop_1",
+"who": "giulia",
+"when": "stop",
+"text": "Se vai verso l'università vengo. Se fai playlist tue, no."
+},
+{
+"id": "npc_giulia_stop_2",
+"who": "giulia",
+"when": "stop",
+"text": "[suspicious] Ti sei perso o stai facendo un podcast?"
+},
+{
+"id": "npc_giulia_stop_3",
+"who": "giulia",
+"when": "stop",
+"text": "La posta delle diciotto e dodici non è passata. Sono le diciannove. Tu non sei la posta, vero?"
+},
+{
+"id": "npc_giulia_pass_1",
+"who": "giulia",
+"when": "pass",
+"text": "[on the phone] No ma', settecento franchi per una stanza. Senza finestra. Però ha carattere."
+},
+{
+"id": "npc_giulia_pass_2",
+"who": "giulia",
+"when": "pass",
+"text": "[reading, muttering] Cerchiamo stagista con dieci anni di esperienza... ma certo."
+},
+{
+"id": "npc_giulia_greet_1",
+"who": "giulia",
+"when": "greet",
+"text": "Ciao. Se è per una raccolta firme, ho già firmato contro e a favore."
+},
+{
+"id": "npc_giulia_greet_2",
+"who": "giulia",
+"when": "greet",
+"text": "[friendly] Ehi. Finalmente uno che va a piedi sotto i settant'anni."
+},
+{
+"id": "npc_giulia_talk_1",
+"who": "giulia",
+"when": "talk",
+"text": "Ho due scelte: resto in Ticino e vivo con i miei, oppure vado a Zurigo e vivo con i debiti."
+},
+{
+"id": "npc_giulia_talk_2",
+"who": "giulia",
+"when": "talk",
+"text": "Qui la vita notturna è fantastica. Alle dieci e mezza ti riaccompagnano a letto."
+},
+{
+"id": "npc_giulia_talk_3",
+"who": "giulia",
+"when": "talk",
+"text": "Mi hanno detto: studia, che trovi lavoro. Ho studiato. Adesso mi dicono: eh, ma hai studiato."
+},
+{
+"id": "npc_giulia_talk_4",
+"who": "giulia",
+"when": "talk",
+"text": "Il treno per Bellinzona ci mette quindici minuti. Per arrivare alla stazione, quaranta. Progresso."
+},
+{
+"id": "npc_giulia_talk_5",
+"who": "giulia",
+"when": "talk",
+"text": "Tutti vogliono salvare il clima. Poi piove e vanno a prendere il pane in macchina."
+},
+{
+"id": "npc_giulia_talk_6",
+"who": "giulia",
+"when": "talk",
+"text": "Hanno tagliato i fondi alla cultura. Il che, da noi, è un taglio dal parrucchiere."
+},
+{
+"id": "npc_giulia_talk_7",
+"who": "giulia",
+"when": "talk",
+"text": "Lugano è una città universitaria. Nel senso che c'è un'università e poi c'è la città.",
+"place": "lugano"
+},
+{
+"id": "npc_giulia_talk_8",
+"who": "giulia",
+"when": "talk",
+"text": "A Bellinzona abbiamo tre castelli. Così quando chiudono un negozio, almeno c'è da vedere qualcosa.",
+"place": "bellinzona"
+},
+{
+"id": "npc_giulia_bump_1",
+"who": "giulia",
+"when": "bump",
+"text": "[annoyed] Prego, eh, fai come fosse casa tua."
+},
+{
+"id": "npc_giulia_bump_2",
+"who": "giulia",
+"when": "bump",
+"text": "Spazio personale. Cercalo su internet."
+},
+{
+"id": "npc_giulia_hit_1",
+"who": "giulia",
+"when": "hit",
+"text": "[groaning, sarcastic] Fantastico. Adesso ho finalmente una storia per la tesi."
+},
+{
+"id": "npc_contessa_near_1",
+"who": "contessa",
+"when": "near",
+"text": "[dramatic] Mon Dieu! Il cappello prima di tutto!"
+},
+{
+"id": "npc_contessa_near_2",
+"who": "contessa",
+"when": "near",
+"text": "[horrified] Barbaro! Lei deve essere di Locarno!"
+},
+{
+"id": "npc_contessa_near_3",
+"who": "contessa",
+"when": "near",
+"text": "[dramatic] Mi ha spettinato l'aura!"
+},
+{
+"id": "npc_contessa_horn_1",
+"who": "contessa",
+"when": "horn",
+"text": "[bored] Caro, io ai clacson non rispondo dal millenovecentottantadue."
+},
+{
+"id": "npc_contessa_horn_2",
+"who": "contessa",
+"when": "horn",
+"text": "[languid] Uno solo? I miei ammiratori una volta avevano l'orchestra."
+},
+{
+"id": "npc_contessa_horn_3",
+"who": "contessa",
+"when": "horn",
+"text": "Chéri, se vuole attenzione si compri uno yacht."
+},
+{
+"id": "npc_contessa_stop_1",
+"who": "contessa",
+"when": "stop",
+"text": "[languid] Il mio autista aveva più capelli. Lei chi è?"
+},
+{
+"id": "npc_contessa_stop_2",
+"who": "contessa",
+"when": "stop",
+"text": "Mi porti al festival. Quale? Quello dove ci sono io."
+},
+{
+"id": "npc_contessa_stop_3",
+"who": "contessa",
+"when": "stop",
+"text": "[disdainful] Non salgo su niente che abbia meno di dodici cilindri."
+},
+{
+"id": "npc_contessa_pass_1",
+"who": "contessa",
+"when": "pass",
+"text": "[sighs] Il lago è bello, ma quest'anno lo trovo un po' invecchiato."
+},
+{
+"id": "npc_contessa_pass_2",
+"who": "contessa",
+"when": "pass",
+"text": "[on the phone] No, tesoro, la villa grande. In quella piccola ci tengo le scarpe."
+},
+{
+"id": "npc_contessa_greet_1",
+"who": "contessa",
+"when": "greet",
+"text": "[amused] Ah. Un pedone. Che cosa rustica."
+},
+{
+"id": "npc_contessa_greet_2",
+"who": "contessa",
+"when": "greet",
+"text": "Mi guardi pure, caro. È gratis fino alle cinque."
+},
+{
+"id": "npc_contessa_talk_1",
+"who": "contessa",
+"when": "talk",
+"text": "Sono venuta ad Ascona per un fine settimana. Era il millenovecentosettantanove."
+},
+{
+"id": "npc_contessa_talk_2",
+"who": "contessa",
+"when": "talk",
+"text": "I miei vicini sono discretissimi. Otto mesi all'anno non esistono."
+},
+{
+"id": "npc_contessa_talk_3",
+"who": "contessa",
+"when": "talk",
+"text": "Ho avuto quattro mariti. Il terzo era un errore di prenotazione."
+},
+{
+"id": "npc_contessa_talk_4",
+"who": "contessa",
+"when": "talk",
+"text": "Qui un caffè costa sette franchi. Ma è compreso il giudizio."
+},
+{
+"id": "npc_contessa_talk_5",
+"who": "contessa",
+"when": "talk",
+"text": "Dicono che Ascona sia vuota d'inverno. Esagerati. Ci sono io, il gatto e undici allarmi."
+},
+{
+"id": "npc_contessa_talk_6",
+"who": "contessa",
+"when": "talk",
+"text": "L'arte, caro, l'arte! Ho un quadro che non capisce nessuno. Vale tantissimo."
+},
+{
+"id": "npc_contessa_talk_7",
+"who": "contessa",
+"when": "talk",
+"text": "Il lungolago l'ho inaugurato io. Camminando.",
+"place": "ascona"
+},
+{
+"id": "npc_contessa_talk_8",
+"who": "contessa",
+"when": "talk",
+"text": "La tassa globale sui ricchi? [laughs] Che idea carina. Ne parlerò con il mio fiduciario, quando torna da dove non è."
+},
+{
+"id": "npc_contessa_bump_1",
+"who": "contessa",
+"when": "bump",
+"text": "[scandalised] Mi ha toccato! Gente! Un popolare!"
+},
+{
+"id": "npc_contessa_bump_2",
+"who": "contessa",
+"when": "bump",
+"text": "Piano, caro. Questa è seta. Io anche."
+},
+{
+"id": "npc_contessa_hit_1",
+"who": "contessa",
+"when": "hit",
+"text": "[theatrical] Un applauso, prego. [pause] E un cognac."
+},
+{
+"id": "npc_ornella_near_1",
+"who": "ornella",
+"when": "near",
+"text": "[shouting] Ma ti t'è mat! Se ti prendo ti metto a pelare patate!"
+},
+{
+"id": "npc_ornella_near_2",
+"who": "ornella",
+"when": "near",
+"text": "[shouting] Oh! Il risotto sul fuoco ce l'hai tu?!"
+},
+{
+"id": "npc_ornella_near_3",
+"who": "ornella",
+"when": "near",
+"text": "[angry] Vai, vai! Che al grotto ci devi passare, prima o poi!"
+},
+{
+"id": "npc_ornella_horn_1",
+"who": "ornella",
+"when": "horn",
+"text": "Arrivo, arrivo! Ho due mani, mica sei!"
+},
+{
+"id": "npc_ornella_horn_2",
+"who": "ornella",
+"when": "horn",
+"text": "[shouting] Il clacson lo ordini alla cassa!"
+},
+{
+"id": "npc_ornella_horn_3",
+"who": "ornella",
+"when": "horn",
+"text": "Se hai fretta, hai sbagliato cantone."
+},
+{
+"id": "npc_ornella_stop_1",
+"who": "ornella",
+"when": "stop",
+"text": "Cucina calda fino alle due. Sono le due e uno. [pause] Dai, entra, che ti faccio un piatto freddo."
+},
+{
+"id": "npc_ornella_stop_2",
+"who": "ornella",
+"when": "stop",
+"text": "[practical] Posteggia dietro, vicino al fico. Se cade un fico, il fico è tuo."
+},
+{
+"id": "npc_ornella_stop_3",
+"who": "ornella",
+"when": "stop",
+"text": "Quanti siete? Uno? E con quella macchina sei da solo? Vieni, che ti presento mia nipote."
+},
+{
+"id": "npc_ornella_pass_1",
+"who": "ornella",
+"when": "pass",
+"text": "[counting] Tre polente, due brasati, un vegetariano... poverino..."
+},
+{
+"id": "npc_ornella_pass_2",
+"who": "ornella",
+"when": "pass",
+"text": "[shouting] Ermes! Il conto è sempre quello di ieri!"
+},
+{
+"id": "npc_ornella_greet_1",
+"who": "ornella",
+"when": "greet",
+"text": "[warmly] Oh, finalmente uno magro. Vieni qui che rimediamo."
+},
+{
+"id": "npc_ornella_greet_2",
+"who": "ornella",
+"when": "greet",
+"text": "Ciao bello. Hai fame? Non era una domanda."
+},
+{
+"id": "npc_ornella_talk_1",
+"who": "ornella",
+"when": "talk",
+"text": "Il brasato cuoce sei ore. Il cliente di Zurigo ordina, e dopo otto minuti guarda l'orologio."
+},
+{
+"id": "npc_ornella_talk_2",
+"who": "ornella",
+"when": "talk",
+"text": "Mi chiedono il menù con il codice da fotografare. Io il menù ce l'ho in testa, e la testa non si fotografa."
+},
+{
+"id": "npc_ornella_talk_3",
+"who": "ornella",
+"when": "talk",
+"text": "La ricetta della torta di pane è segreta. C'è il pane. [pause] Ecco, ho già detto troppo."
+},
+{
+"id": "npc_ornella_talk_4",
+"who": "ornella",
+"when": "talk",
+"text": "Cerco un cameriere da aprile. Quelli bravi vanno oltre Gottardo, gli altri vanno in terrazza."
+},
+{
+"id": "npc_ornella_talk_5",
+"who": "ornella",
+"when": "talk",
+"text": "La gazosa al mandarino per i bambini, il nocino per i grandi. L'Ermes li mischia, ma lui è fuori categoria."
+},
+{
+"id": "npc_ornella_talk_6",
+"who": "ornella",
+"when": "talk",
+"text": "Uno mi ha lasciato tre stelle su internet perché c'erano le vespe. Le vespe me ne hanno date cinque."
+},
+{
+"id": "npc_ornella_talk_7",
+"who": "ornella",
+"when": "talk",
+"text": "L'IVA sale, il burro sale, l'affitto sale. Solo i clienti scendono. Dalla montagna, e con una sete!"
+},
+{
+"id": "npc_ornella_talk_8",
+"who": "ornella",
+"when": "talk",
+"text": "Qui si beve nel boccalino. Chi chiede il calice, lo mettiamo al tavolo del fiduciario."
+},
+{
+"id": "npc_ornella_bump_1",
+"who": "ornella",
+"when": "bump",
+"text": "Ohé! Se avevo i piatti in mano, li mangiavi tu!"
+},
+{
+"id": "npc_ornella_bump_2",
+"who": "ornella",
+"when": "bump",
+"text": "Piano, bello. Qui l'unico che va via veloce è il vino."
+},
+{
+"id": "npc_ornella_hit_1",
+"who": "ornella",
+"when": "hit",
+"text": "[brushing herself off] Niente, niente. Ho avuto tre figli e un marito cacciatore. Questa è una carezza."
+},
+{
+"id": "npc_nello_near_1",
+"who": "nello",
+"when": "near",
+"text": "[shouting, out of breath] Un metro e mezzo! È la legge! Un metro e mezzo!"
+},
+{
+"id": "npc_nello_near_2",
+"who": "nello",
+"when": "near",
+"text": "[shouting] Mi hai rovinato la media!"
+},
+{
+"id": "npc_nello_near_3",
+"who": "nello",
+"when": "near",
+"text": "[gasps] Ho centosettantotto di battito! Per colpa tua, non della salita!"
+},
+{
+"id": "npc_nello_horn_1",
+"who": "nello",
+"when": "horn",
+"text": "[out of breath] Sono... un veicolo... anch'io!"
+},
+{
+"id": "npc_nello_horn_2",
+"who": "nello",
+"when": "horn",
+"text": "[shouting] Suona quanto vuoi, ho il vento contro!"
+},
+{
+"id": "npc_nello_horn_3",
+"who": "nello",
+"when": "horn",
+"text": "Lo sai quanto pesa il tuo clacson? Più della mia bici."
+},
+{
+"id": "npc_nello_stop_1",
+"who": "nello",
+"when": "stop",
+"text": "[out of breath] Mi dai una scia fino a Bellinzona? Ti taggo."
+},
+{
+"id": "npc_nello_stop_2",
+"who": "nello",
+"when": "stop",
+"text": "Hai dell'acqua? Gassata no, che mi sballa i watt."
+},
+{
+"id": "npc_nello_stop_3",
+"who": "nello",
+"when": "stop",
+"text": "[panting] Non sono stanco. Sto facendo recupero attivo. Da mezz'ora."
+},
+{
+"id": "npc_nello_pass_1",
+"who": "nello",
+"when": "pass",
+"text": "[panting] Zona due... zona due... chi ha messo questa salita in zona due..."
+},
+{
+"id": "npc_nello_pass_2",
+"who": "nello",
+"when": "pass",
+"text": "[muttering] Sessantadue grammi in meno. Ho tolto il tappo della borraccia."
+},
+{
+"id": "npc_nello_greet_1",
+"who": "nello",
+"when": "greet",
+"text": "[friendly, out of breath] Ciao! Passo lungo, eh? Quanto fai di soglia?"
+},
+{
+"id": "npc_nello_greet_2",
+"who": "nello",
+"when": "greet",
+"text": "Sembri leggero. Hai mai pensato alla bici? Bastano undicimila franchi."
+},
+{
+"id": "npc_nello_talk_1",
+"who": "nello",
+"when": "talk",
+"text": "La bici pesa sei chili e otto. Io novantuno. Ma io non sono in carbonio."
+},
+{
+"id": "npc_nello_talk_2",
+"who": "nello",
+"when": "talk",
+"text": "Mia moglie dice: o me o la bici. Mi manca, ogni tanto. Sulle salite no."
+},
+{
+"id": "npc_nello_talk_3",
+"who": "nello",
+"when": "talk",
+"text": "Domenica ho fatto il Ceneri in quaranta minuti. In discesa. Ma c'era vento."
+},
+{
+"id": "npc_nello_talk_4",
+"who": "nello",
+"when": "talk",
+"text": "La pista ciclabile comincia qui e finisce lì. [pause] Ecco, era quella."
+},
+{
+"id": "npc_nello_talk_5",
+"who": "nello",
+"when": "talk",
+"text": "Mi depilo per l'aerodinamica. In ufficio hanno smesso di chiedere."
+},
+{
+"id": "npc_nello_talk_6",
+"who": "nello",
+"when": "talk",
+"text": "Gli elettrici mi sorpassano in salita e salutano. Salutano! È questo che non perdono."
+},
+{
+"id": "npc_nello_talk_7",
+"who": "nello",
+"when": "talk",
+"text": "Nel Mendrisiotto abbiamo il vino, le cave e le colonne. In bici si passa. In mezzo, ma si passa.",
+"place": "mendrisio"
+},
+{
+"id": "npc_nello_talk_8",
+"who": "nello",
+"when": "talk",
+"text": "Ogni giro finisce al bar. Il giro serve per sentirsi in regola con il bar."
+},
+{
+"id": "npc_nello_bump_1",
+"who": "nello",
+"when": "bump",
+"text": "Attento! Il casco è omologato, io no!"
+},
+{
+"id": "npc_nello_bump_2",
+"who": "nello",
+"when": "bump",
+"text": "[out of breath] Contatto in gruppo. Succede, succede."
+},
+{
+"id": "npc_nello_hit_1",
+"who": "nello",
+"when": "hit",
+"text": "[alarmed] La bici! Come sta la bici?! [pause] Ah, già. Oggi sono a piedi."
+}
+],
+"scenes": [
+{
+"name": "funghi",
+"who": [
+"ermes",
+"marisa"
+],
+"lines": [
+{
+"id": "npc_scena_funghi_1",
+"who": "marisa",
+"text": "[innocently] Ermes, ho sentito che ha trovato i porcini."
+},
+{
+"id": "npc_scena_funghi_2",
+"who": "ermes",
+"text": "Chi l'ha detto?"
+},
+{
+"id": "npc_scena_funghi_3",
+"who": "marisa",
+"text": "Nessuno. Li ho visti nel suo cestino. Da casa mia. Con il binocolo."
+},
+{
+"id": "npc_scena_funghi_4",
+"who": "ermes",
+"text": "[grumbling] Erano patate."
+},
+{
+"id": "npc_scena_funghi_5",
+"who": "marisa",
+"text": "[sweetly] Patate con il gambo?"
+},
+{
+"id": "npc_scena_funghi_6",
+"who": "ermes",
+"text": "È una varietà della valle."
+}
+]
+},
+{
+"name": "multa",
+"who": [
+"bernasconi",
+"kevin"
+],
+"lines": [
+{
+"id": "npc_scena_multa_1",
+"who": "bernasconi",
+"text": "[officially] Signor Kevin. Centodue in zona ottanta."
+},
+{
+"id": "npc_scena_multa_2",
+"who": "kevin",
+"text": "Agente, è lo scarico che sembra veloce. Io andavo piano."
+},
+{
+"id": "npc_scena_multa_3",
+"who": "bernasconi",
+"text": "Il radar non ha le orecchie."
+},
+{
+"id": "npc_scena_multa_4",
+"who": "kevin",
+"text": "Posso pagare a rate?"
+},
+{
+"id": "npc_scena_multa_5",
+"who": "bernasconi",
+"text": "[sighs] Sta ancora pagando quella di marzo."
+},
+{
+"id": "npc_scena_multa_6",
+"who": "kevin",
+"text": "[proud] Visto? Cliente fedele. Dove sono i punti?"
+}
+]
+},
+{
+"name": "dogana",
+"who": [
+"salvatore",
+"cantoniere"
+],
+"lines": [
+{
+"id": "npc_scena_dogana_1",
+"who": "salvatore",
+"text": "Ma quando lo finite questo cantiere?"
+},
+{
+"id": "npc_scena_dogana_2",
+"who": "cantoniere",
+"text": "[calmly] Dipende. In che senso finito?"
+},
+{
+"id": "npc_scena_dogana_3",
+"who": "salvatore",
+"text": "Nel senso che ci passo."
+},
+{
+"id": "npc_scena_dogana_4",
+"who": "cantoniere",
+"text": "Ah. No, in quel senso no."
+},
+{
+"id": "npc_scena_dogana_5",
+"who": "salvatore",
+"text": "[resigned] Io parto domani alle tre e mezza, allora."
+},
+{
+"id": "npc_scena_dogana_6",
+"who": "cantoniere",
+"text": "Bravo. Così alle quattro mi porti il caffè."
+}
+]
+},
+{
+"name": "conto",
+"who": [
+"ornella",
+"ermes"
+],
+"lines": [
+{
+"id": "npc_scena_conto_1",
+"who": "ornella",
+"text": "Ermes, sono quarantadue franchi."
+},
+{
+"id": "npc_scena_conto_2",
+"who": "ermes",
+"text": "Per un piatto di polenta?"
+},
+{
+"id": "npc_scena_conto_3",
+"who": "ornella",
+"text": "Per la polenta diciotto. Il resto è la settimana scorsa."
+},
+{
+"id": "npc_scena_conto_4",
+"who": "ermes",
+"text": "[grumbling] Una volta si pagava a San Martino."
+},
+{
+"id": "npc_scena_conto_5",
+"who": "ornella",
+"text": "Una volta morivate anche a sessant'anni. Fuori il borsellino."
+},
+{
+"id": "npc_scena_conto_6",
+"who": "ermes",
+"text": "[sighs] Portami il nocino, che mi viene male."
+}
+]
+},
+{
+"name": "villa",
+"who": [
+"contessa",
+"fiduciario"
+],
+"lines": [
+{
+"id": "npc_scena_villa_1",
+"who": "contessa",
+"text": "[languid] Caro, di chi è la mia villa, quest'anno?"
+},
+{
+"id": "npc_scena_villa_2",
+"who": "fiduciario",
+"text": "[whispering] Di una ditta di Zugo, signora. Che è di una fondazione. Che è del suo gatto."
+},
+{
+"id": "npc_scena_villa_3",
+"who": "contessa",
+"text": "E il gatto lo sa?"
+},
+{
+"id": "npc_scena_villa_4",
+"who": "fiduciario",
+"text": "Ha firmato con la zampa."
+},
+{
+"id": "npc_scena_villa_5",
+"who": "contessa",
+"text": "[amused] Che animale intelligente. Assomiglia al mio secondo marito."
+},
+{
+"id": "npc_scena_villa_6",
+"who": "fiduciario",
+"text": "Il suo secondo marito, signora, non ha mai firmato."
+}
+]
+},
+{
+"name": "sentiero",
+"who": [
+"urs",
+"nello"
+],
+"lines": [
+{
+"id": "npc_scena_sentiero_1",
+"who": "urs",
+"text": "[friendly] Scusi, quanto manca alla cima?"
+},
+{
+"id": "npc_scena_sentiero_2",
+"who": "nello",
+"text": "[panting] In bici... venti minuti. A piedi, due ore."
+},
+{
+"id": "npc_scena_sentiero_3",
+"who": "urs",
+"text": "E Lei, perché è fermo?"
+},
+{
+"id": "npc_scena_sentiero_4",
+"who": "nello",
+"text": "[panting] Sto... guardando... il panorama."
+},
+{
+"id": "npc_scena_sentiero_5",
+"who": "urs",
+"text": "Ma è rivolto contro il muro."
+},
+{
+"id": "npc_scena_sentiero_6",
+"who": "nello",
+"text": "[panting] È un muro... bellissimo."
+}
+]
+},
+{
+"name": "affitto",
+"who": [
+"giulia",
+"marisa"
+],
+"lines": [
+{
+"id": "npc_scena_affitto_1",
+"who": "giulia",
+"text": "Signora, l'appartamento dell'annuncio è ancora libero?"
+},
+{
+"id": "npc_scena_affitto_2",
+"who": "marisa",
+"text": "[sweetly] Certo cara. Due locali, millenovecento, spese a parte, niente animali, niente musica, niente fidanzati."
+},
+{
+"id": "npc_scena_affitto_3",
+"who": "giulia",
+"text": "[sarcastic] E respirare?"
+},
+{
+"id": "npc_scena_affitto_4",
+"who": "marisa",
+"text": "Fino alle dieci di sera."
+},
+{
+"id": "npc_scena_affitto_5",
+"who": "giulia",
+"text": "C'è almeno la vista lago?"
+},
+{
+"id": "npc_scena_affitto_6",
+"who": "marisa",
+"text": "[proud] Sulla punta dei piedi, sul bordo della vasca. Lo scriviamo nel contratto."
+}
+]
+},
+{
+"name": "risotto",
+"who": [
+"urs",
+"ornella"
+],
+"lines": [
+{
+"id": "npc_scena_risotto_1",
+"who": "urs",
+"text": "[enthusiastic] Signora, vorrei un cappuccino con il risotto."
+},
+{
+"id": "npc_scena_risotto_2",
+"who": "ornella",
+"text": "[deadly calm] Può ripetere?"
+},
+{
+"id": "npc_scena_risotto_3",
+"who": "urs",
+"text": "Un cappuccino. Con il risotto. Insieme."
+},
+{
+"id": "npc_scena_risotto_4",
+"who": "ornella",
+"text": "Guardi che la sento, io. È il risotto che non deve sentire."
+},
+{
+"id": "npc_scena_risotto_5",
+"who": "urs",
+"text": "[worried] Ho detto una parola sbagliata?"
+},
+{
+"id": "npc_scena_risotto_6",
+"who": "ornella",
+"text": "Tutte. Le porto il merlot e facciamo finta di niente."
+}
+]
+},
+{
+"name": "lavoro",
+"who": [
+"giulia",
+"salvatore"
+],
+"lines": [
+{
+"id": "npc_scena_lavoro_1",
+"who": "giulia",
+"text": "Ho mandato ottanta candidature. Ottanta."
+},
+{
+"id": "npc_scena_lavoro_2",
+"who": "salvatore",
+"text": "E quante risposte?"
+},
+{
+"id": "npc_scena_lavoro_3",
+"who": "giulia",
+"text": "Una. Era mia zia."
+},
+{
+"id": "npc_scena_lavoro_4",
+"who": "salvatore",
+"text": "[ironic] Dicono che il lavoro te lo porto via io."
+},
+{
+"id": "npc_scena_lavoro_5",
+"who": "giulia",
+"text": "Magari! Almeno saprei dov'è."
+},
+{
+"id": "npc_scena_lavoro_6",
+"who": "salvatore",
+"text": "[laughs] Vieni domani. Comincia alle quattro e un quarto, in colonna."
+}
+]
+},
+{
+"name": "investire",
+"who": [
+"fiduciario",
+"kevin"
+],
+"lines": [
+{
+"id": "npc_scena_investire_1",
+"who": "kevin",
+"text": "Capo, ho duemila franchi. Li voglio raddoppiare."
+},
+{
+"id": "npc_scena_investire_2",
+"who": "fiduciario",
+"text": "[whispering] Li pieghi a metà."
+},
+{
+"id": "npc_scena_investire_3",
+"who": "kevin",
+"text": "No, serio. Crypto?"
+},
+{
+"id": "npc_scena_investire_4",
+"who": "fiduciario",
+"text": "Giovanotto, io sposto i soldi degli altri da quarant'anni. Il segreto è che siano degli altri."
+},
+{
+"id": "npc_scena_investire_5",
+"who": "kevin",
+"text": "[amazed] Questa me la tatuo."
+},
+{
+"id": "npc_scena_investire_6",
+"who": "fiduciario",
+"text": "Fattura a trenta giorni."
+}
+]
+},
+{
+"name": "radar",
+"who": [
+"bernasconi",
+"ornella"
+],
+"lines": [
+{
+"id": "npc_scena_radar_1",
+"who": "ornella",
+"text": "Bernasconi! Mi togli quel radar da davanti al grotto?"
+},
+{
+"id": "npc_scena_radar_2",
+"who": "bernasconi",
+"text": "[officially] È un punto sensibile, signora."
+},
+{
+"id": "npc_scena_radar_3",
+"who": "ornella",
+"text": "Sensibile sono io. I clienti frenano, guardano, e vanno a mangiare dalla concorrenza."
+},
+{
+"id": "npc_scena_radar_4",
+"who": "bernasconi",
+"text": "[hesitating] La Loredana qui prende bene..."
+},
+{
+"id": "npc_scena_radar_5",
+"who": "ornella",
+"text": "C'è l'ossobuco."
+},
+{
+"id": "npc_scena_radar_6",
+"who": "bernasconi",
+"text": "[after a pause] Diciamo che per oggi ha finito il turno."
+}
+]
+},
+{
+"name": "buco",
+"who": [
+"cantoniere",
+"ermes"
+],
+"lines": [
+{
+"id": "npc_scena_buco_1",
+"who": "ermes",
+"text": "Cosa fate?"
+},
+{
+"id": "npc_scena_buco_2",
+"who": "cantoniere",
+"text": "Un buco."
+},
+{
+"id": "npc_scena_buco_3",
+"who": "ermes",
+"text": "Era lì anche nel novantotto."
+},
+{
+"id": "npc_scena_buco_4",
+"who": "cantoniere",
+"text": "[calmly] No, quello era per l'acqua. Questo è per la fibra."
+},
+{
+"id": "npc_scena_buco_5",
+"who": "ermes",
+"text": "E dentro cosa ci mettete?"
+},
+{
+"id": "npc_scena_buco_6",
+"who": "cantoniere",
+"text": "[thoughtful] Un cartello."
+}
+]
+}
+]
+}

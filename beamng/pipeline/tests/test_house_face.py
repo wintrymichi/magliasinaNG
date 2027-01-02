@@ -42,7 +42,7 @@ def test_a_house_has_one_tone_of_shutters_and_its_leaves_stand_before_the_wall()
         assert len(tones) == 1 and P[..., 1].max() < 0.01 and P[..., 1].min() > -0.65        # nothing in the wall
         assert abs(P[..., 2].min() - 4.3) < 0.01 and abs(P[..., 2].max() - 5.7) < 0.01
         turned.add(round(float(P[..., 1].min()), 1))
-    assert len(turned) > 3                                                  # flat on the wall, half open, closed
+    assert 1 < len(turned) < 5                                              # flat on the wall or closed, a few turned a little: no untidy fronts
 
 
 def test_the_rims_of_an_old_leaf_go_and_the_frame_beside_it_stays():
