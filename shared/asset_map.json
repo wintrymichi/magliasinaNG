@@ -915,6 +915,8 @@
   "italy_guardrails_basic": {"mesh": "meshes/italy_guardrails_basic.tdm", "licence": "CC BY-NC 4.0", "source": "shared/assets/make.py"},
   "italy_guardrails_basic_end_ccw": {"mesh": "meshes/italy_guardrails_basic_end_ccw.tdm", "licence": "CC BY-NC 4.0", "source": "shared/assets/make.py"},
   "italy_guardrails_basic_end_cw": {"mesh": "meshes/italy_guardrails_basic_end_cw.tdm", "licence": "CC BY-NC 4.0", "source": "shared/assets/make.py"},
+  "railing_bars": {"mesh": "meshes/railing_bars.tdm", "licence": "CC BY-NC 4.0", "source": "godot/rails/make_rails.py"},
+  "railing_pipes": {"mesh": "meshes/railing_pipes.tdm", "licence": "CC BY-NC 4.0", "source": "godot/rails/make_rails.py"},
   "skin_fluffy_bush": {"mesh": "meshes/fluffy_bush.tdm", "licence": "CC BY-NC 4.0", "source": "shared/assets/make.py"},
   "skin_generibush": {"mesh": "meshes/generibush.tdm", "licence": "CC BY-NC 4.0", "source": "shared/assets/make.py"},
   "tree_aspen_forest_a": {"mesh": "meshes/tree_aspen_forest_a.tdm", "licence": "CC BY-NC 4.0", "source": "shared/assets/make.py"},
