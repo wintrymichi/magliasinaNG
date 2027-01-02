@@ -4,6 +4,7 @@ Pura with two kerbs side by side, the bridge over the Magliasina with a pavement
 - The survey has two low walls beside some roads, one of them along the old edge of the asphalt: as granite kerbs they stand in the road, with a lens of
   asphalt and its edge line between them. The line, read in the aerial photo, says that the road goes on there: the stone between the lens and the
   carriageway goes. (Not every stone with a line under it: there the light concrete edge of the road was often read as a line, and the stone is right.) Only the stones of low walls (low_kerbs.py); the pavements of the survey stay.
+- Where the survey has the edge of a pavement as a low wall too, the wall goes (doubled).
 - The west side of the bridge in Magliaso has no pavement (aerial photo 2024: the lane for Pura reaches the concrete beam): a foot of FOOT m along
   the beam stays there.
 """
@@ -19,7 +20,7 @@ import low_kerbs as lk
 import stone_kerbs as sk
 import walk_slabs as ws
 from config import PROJECT
-from level_shapes import moved
+from level_shapes import moved, on_faces
 
 PAINT = "mp_road_paint"
 LEAST_PAINT = 0.25         # m2 of the edge line in a lens
@@ -27,6 +28,8 @@ LENS, WIDE = (1.0, 80.0), 2.2     # m2, m
 BEHIND = 2.6               # m from the carriageway to a lens behind a stone
 CELL = 0.08                # m
 FOOT = 0.25                # m
+TAPER = 0.15               # m in a metre
+OVER, RISE = (0.25, 0.97), 0.12   # share of a low wall that lies on a pavement; m it stands over it
 
 
 def paint_lines(L, near):
@@ -60,8 +63,16 @@ def split(poly, lines, road):
     hit = shapely.intersects(ray, lines) & (far < BEHIND)
     if not hit.any():
         return poly
-    gone = shapely.union_all(shapely.box(q[hit, 0] - CELL * .55, q[hit, 1] - CELL * .55, q[hit, 0] + CELL * .55, q[hit, 1] + CELL * .55))
-    gone = gone.buffer(0.3, join_style="mitre").buffer(-0.3, join_style="mitre").simplify(0.06)
+    boxes = lambda k: shapely.union_all(shapely.box(q[k, 0] - CELL * .55, q[k, 1] - CELL * .55, q[k, 0] + CELL * .55, q[k, 1] + CELL * .55))
+    gone = boxes(hit).buffer(0.3, join_style="mitre").buffer(-0.3, join_style="mitre").simplify(0.06)
+    # where one wide stone holds both edges it would end in a step: from there on it gets wider by TAPER only
+    there = shapely.distance(pt, gone)
+    back = shapely.length(shapely.intersection(shapely.linestrings(np.stack([q, q + d * 1.5], 1)), poly))         # m of stone behind a cell
+    behind = ~hit & (there > 0) & shapely.intersects(shapely.linestrings(np.stack([q, at], 1)), gone)
+    if behind.any():
+        over = ~hit & ~behind & (there < 1.5 / TAPER) & (back > np.quantile(back[behind], 0.9) + CELL + there * TAPER)
+        if over.any():
+            gone = shapely.union_all([gone, boxes(over)]).buffer(0.1, join_style="mitre").buffer(-0.1, join_style="mitre").simplify(0.09)
     left = poly.difference(gone)
     return left.buffer(-0.11, join_style="mitre").buffer(0.11, join_style="mitre").intersection(poly)
 
@@ -85,6 +96,37 @@ def low_stones(L):
     touch = np.isfinite(cKDTree(walk).query(T.reshape(-1, 3), distance_upper_bound=0.02)[0]).reshape(-1, 3).any(1)
     n = c.max() + 1
     return T, c, np.bincount(c[touch], minlength=n) == 0
+
+
+def doubled(L):
+    """(corners of the low walls that lie along the edge of a pavement, half on its kerb stones and half over the road, where they are). The survey has the
+    edge twice, as a wall and as a pavement (Melide, 2027-01-02: a wedge of stone over the kerb at the supermarket): the pavement's own stones stay."""
+    T, c, alone = low_stones(L)
+    up = ws.flat(T)
+    k = np.flatnonzero(up & alone[c])
+    if not len(k):
+        return np.zeros((0, 3)), []
+    near = cKDTree(T[k].reshape(-1, 3)[:, :2])
+    walks, road = [T[up & ~alone[c]]], [np.zeros((0, 3, 3))]
+    for s in L.shapes:
+        if s.group == sk.GROUP:
+            walks += [t[ws.flat(t)] for _, t in L.tris(s, lambda m: m in (sk.WALK, ws.SLAB))]
+        elif s.group in sk.ROADS:
+            road += [t[ws.flat(t)] for _, t in L.tris(s, lambda m: any(w in m for w in ("asphalt", "sett", "cobble", "slab", "paved")))]
+    lo, hi = near.mins - 1, near.maxes + 1
+    near_by = lambda t: t[((t[:, :, :2].max(1) > lo) & (t[:, :, :2].min(1) < hi)).all(1)]
+    at = np.einsum("ij,kjl->kil", np.array([[2, 2, 2], [4, 1, 1], [1, 4, 1], [1, 1, 4]]) / 6, T[k])
+    q, n, w = at.reshape(-1, 3), len(alone), lk.flat_area(T[k]) / 4
+    f, _, under = on_faces(q, near_by(np.concatenate(walks)), -0.3, 0.3, tol=0)
+    g = on_faces(q, near_by(np.concatenate(road)), -0.6, 0.6, tol=0)[0]
+    of, w = np.repeat(c[k], 4), np.repeat(w, 4)
+    whole = np.maximum(np.bincount(of, w, n), 1e-9)
+    on, held = np.bincount(of, w * (f >= 0), n) / whole, np.bincount(of, w * ((f >= 0) | (g >= 0)), n) / whole
+    rise = np.full(n, np.inf)
+    for i in np.flatnonzero((on > OVER[0]) & (on < OVER[1]) & (held > 0.95)):
+        rise[i] = np.median(np.abs(under[(of == i) & (f >= 0)]))
+    out = np.flatnonzero(rise < RISE)
+    return T[np.isin(c, out)].reshape(-1, 3), [[round(float(v), 1) for v in T[c == i].reshape(-1, 3).mean(0)[:2]] for i in out]
 
 
 def false_kerbs(L, road):

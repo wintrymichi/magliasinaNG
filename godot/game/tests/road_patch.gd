@@ -4,7 +4,7 @@ extends Node3D
 ##   xvfb-run godot --path godot/game res://tests/road_patch.tscn -- --out=<folder> [--pictures=<folder with the pictures of a package>]
 
 const VIEWS := {"drive": [Vector3(0, 2.6, 6.0), Vector3(0, 0.6, -6.0)], "near": [Vector3(1.2, 1.5, 2.0), Vector3(2.6, 0, -1.2)],
-		"far": [Vector3(0, 6.0, 14.0), Vector3(0, 0, -25.0)], "top": [Vector3(0, 9, -11.9), Vector3(0, 0, -12)], "setts": [Vector3(0, 2.6, -27), Vector3(0, 0, -40)], "cobbles": [Vector3(0, 2.6, -57), Vector3(0, 0, -70)], "setts_up": [Vector3(0, 9, -42.9), Vector3(0, 0, -43)], "chase": [Vector3(0.5, 2.6, -14), Vector3(0.5, 0.4, -26)]}
+		"far": [Vector3(0, 6.0, 14.0), Vector3(0, 0, -25.0)], "top": [Vector3(0, 9, -11.9), Vector3(0, 0, -12)], "setts": [Vector3(0, 2.6, -27), Vector3(0, 0, -40)], "cobbles": [Vector3(0, 2.6, -57), Vector3(0, 0, -70)], "setts_up": [Vector3(0, 9, -42.9), Vector3(0, 0, -43)], "leaves": [Vector3(3.1, 1.1, -5), Vector3(3.75, 0, -6.4)], "chase": [Vector3(0.5, 2.6, -14), Vector3(0.5, 0.4, -26)]}
 
 var pictures := ""
 
