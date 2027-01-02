@@ -41,6 +41,9 @@ void fragment() {
 	float glow = 0.17 / (r * r + 0.10);
 	float down = max(-p.y, 0.0);
 	float cone = smoothstep(1.25, 0.15, abs(p.x) / (down + 0.12)) * smoothstep(0.0, 0.5, down) * 0.42 / (down * 0.55 + 0.45);
-	vec3 white = mix(COLOR.rgb, vec3(1.0, 0.95, 0.88), 0.5 * cone_part);
+	// white-hot only from near: a village on a far ridge, its lamps one behind the other, was one white patch
+	float off = smoothstep(0.12, 0.60, px);
+	core *= mix(1.0, 0.22, off * cone_part);
+	vec3 white = mix(COLOR.rgb, vec3(1.0, 0.95, 0.88), 0.5 * cone_part * (1.0 - off));
 	ALBEDO = (white * core + COLOR.rgb * (glow + cone * cone_part) * air * edge) * COLOR.a * power;
 }

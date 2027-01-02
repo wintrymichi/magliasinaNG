@@ -29,6 +29,7 @@ uniform sampler2D mown : filter_linear, repeat_disable;          // over the cel
 uniform bool tall = false;                                       // the grass that nobody mows, above the meadow's
 
 global uniform float wave_clock;
+global uniform float dark;                                       // daylight.gd: 1 by night
 global uniform vec4 grass_car;                                   // the car's middle in the scene; w: half its width
 global uniform vec4 grass_way;                                   // its direction (x, z), half its length
 global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disable;
@@ -183,6 +184,8 @@ void fragment() {
 	bool sound = up > -0.5 && up < 1.5 && dot(lit, lit) > 0.05 && dot(lit, lit) < 2.0 && dot(tone, tone) < 3.0;
 	vec3 colour = sound ? max(tone, vec3(0.0)) : vec3(0.05, 0.08, 0.02);
 	float high = sound ? clamp(up, 0.0, 1.0) : 0.5;
+	// by night the eye sees no straw: dark green
+	colour = mix(colour, dot(colour, vec3(0.3, 0.6, 0.1)) * vec3(0.66, 0.92, 0.42), dark * 0.85);
 	ALBEDO = colour;
 	NORMAL = sound ? normalize(lit) : normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	ROUGHNESS = 0.75;
