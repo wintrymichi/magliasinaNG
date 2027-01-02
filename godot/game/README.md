@@ -148,6 +148,7 @@ godot --headless --max-fps 100 --path godot/game res://tests/jet_test.tscn -- --
 godot --headless --max-fps 100 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno --only=fast   # does the map keep up at 900 km/h
 godot --headless --fixed-fps 120 --path godot/game res://tests/garage_test.tscn -- --packages=<f> --spawn=agno --traffic=1   # every vehicle fits its sizes; getting out, in, from one into another
 godot --headless --fixed-fps 60 --path godot/game res://tests/people_test.tscn -- --packages=<f> --spawn=magliaso_paese --people=1   # the people: appear, walk, horn, dodge, hit, talk; the player on foot: step, jump
+godot --headless --fixed-fps 60 --path godot/game res://tests/people_cost.tscn -- --packages=<f> --spawn=magliaso_paese --people=1   # what they cost on the processor; run it alone
 godot --path godot/game res://tests/people_look.tscn -- --packages=<f> --spawn=magliaso_paese --people=1 --out=<folder>               # pictures of them (a graphics card; without one some minutes each)
 xvfb-run godot --fixed-fps 30 --path godot/game res://tests/jet_look.tscn -- --packages=<f> --spawn=agno --list="runway;air,350,140"   # pictures of it; shoot=350: at a car of the traffic
 godot --headless --fixed-fps 120 --path godot/game --script res://tests/bike_test.gd -- --bike=0 --only=sprint,wheelie   # a motorbike (0 to 6) on a plane; --trace=1, --history=1 (the two seconds before each fall)

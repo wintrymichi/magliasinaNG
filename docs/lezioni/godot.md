@@ -1171,6 +1171,16 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - `TrafficNet.limit` counts thirds of m/s (50 km/h is 42): taken for m/s, no road was slow enough and nobody appeared, without an error.
 - `Parked.door()` looks for a free side: the player's own body, which stands there, is no wall for it.
 - A test that switches `RenderingServer.render_loop_enabled` off hangs here: the warm-up of the shaders and the loading screen wait for `frame_post_draw`.
+- Build 40 on the PC: 12 people cost 3.5 fps in central Lugano and brought pictures of 27 ms (slowest 1 %: 37 fps, without them 49). Found and changed:
+  - `SSS_STRENGTH` on the skin, the only one in the game: as soon as one such material is in sight, Godot draws the whole picture with other programs (separate highlights) and
+    adds a pass. Never use it for something small. Not measured alone.
+  - A place was looked for in one picture (some 30 rays and shape tests, every lane around): now `await _breath()` stops after 0.11 ms and goes on in the next.
+  - Figures were built when they came and thrown away when they went: now `_stock` keeps one of each, made and drawn once behind the loading screen.
+  - All thought and moved in every picture: now by distance and view at 30, 16 or 5 a second, and glide between. No shadow beyond 38 m, no fingers and toes beyond 22 m.
+  - `tests/people_cost` (headless, 12 people, somebody replaced every 2 s): mean 0.37 to 0.24 ms, slowest 1 % 1.38 to 0.60, slowest 2.1 to 0.8 ms. Two such tests at the same time
+    on four cores measure each other: slowest 1 % was 7 ms.
+- One head in build 40 was white with a glow, eyes and brows right. Not reproduced: all models have sound colours and normals, and all twelve look right near and far with glow, MSAA and
+  TAA. Closed are the three ways the shader had to get there: the light under the skin, the unlimited `gaze.z` (reddens the head only), a normal of length 0 in the bumps.
 - The software renderer needs minutes for one picture of the whole game at full quality. For figures alone a tiny project with links to `people/` and the shader gives one in ten seconds.
 
 ## Sunset and daylight after all the owner's target pictures (2027-01-02)
