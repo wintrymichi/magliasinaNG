@@ -190,6 +190,9 @@ func _have() -> bool:
 			if ResourceLoader.load_threaded_get_status(Person.file(n)) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				return false
 			_models[n] = ResourceLoader.load_threaded_get(Person.file(n))
+			if _models.size() == Person.NAMES.size():
+				# the card's programs for them are made now, not when the first one comes round a corner
+				add_child(DrawAhead.new(func() -> Array: return [Person.new("ermes", _models.ermes)]))
 			return false                         # one a picture
 	return true
 
@@ -284,6 +287,8 @@ func _find() -> Dictionary:
 	if best < 0:
 		return {}
 	var p := _lane_point(best, best_s)
+	if p.distance_to(here) > FAR_M:
+		return {}
 	var way := _lane_way(best, best_s)
 	var right := Vector3(-way.z, 0, way.x)
 	for off: float in [2.5, 3.0, 3.6, 4.4, 5.6]:
@@ -302,6 +307,32 @@ func _stand(p: Vector3, near_y: float) -> Vector3:
 	if ground in ["GRASS", "LEAVES_STRONG", "LEAVES_THIN", "WATER", "ROCK", "METAL", "GLASS"]:
 		return Vector3.INF
 	return hit.position if _room(hit.position) else Vector3.INF
+
+
+## Metres of free way beside the road, both ways together.
+func _stretch(f: Dictionary) -> float:
+	var out := 0.0
+	for way: float in [-1.0, 1.0]:
+		var y: float = f.at.y
+		for i in range(1, 9):
+			var s: float = f.s + way * i * 1.5
+			if s < 2.0 or s > _net.length(f.link) - 2.0:
+				break
+			var w := _lane_way(f.link, s)
+			var at := _ahead(_lane_point(f.link, s) + Vector3(-w.z, 0, w.x) * f.off, y)
+			if at == Vector3.INF:
+				break
+			y = at.y
+			out += 1.5
+	return out
+
+
+## Can one go on to there from the height `y`? INF: no.
+func _ahead(p: Vector3, y: float) -> Vector3:
+	var g := _ground(Vector3(p.x, y, p.z))
+	if g.is_empty() or absf(g.position.y - y) > 0.42 or g.normal.y < 0.82 or not _room(g.position) or game.world.ground_name(g.collider, g.position) == "WATER":
+		return Vector3.INF
+	return g.position
 
 
 func _hidden(p: Vector3) -> bool:
@@ -366,7 +397,7 @@ func _spawn_some() -> void:
 				one.person.rotation.y = one.home_yaw
 				two.person.rotation.y = two.home_yaw
 				return
-	add(_pick(), f, randf() < 0.55)
+	add(_pick(), f, randf() < 0.75 and _stretch(f) > 9.0)
 
 
 ## One more at a place of _find(); tests call it too.
@@ -461,7 +492,7 @@ func _fill(dt: float) -> void:
 	_try_in -= dt
 	if all.size() >= amount() or _try_in > 0.0:
 		return
-	_try_in = 0.02 if _fresh > 0.0 else 0.12
+	_try_in = 0.02 if _fresh > 0.0 else 0.07
 	_spawn_some()
 
 
@@ -693,9 +724,7 @@ func _walk(o: One, dt: float) -> Vector3:
 	if o.probe - dt < 0.0:
 		# a look ahead
 		var ahead := to + way * o.way * 0.8
-		var g := _ground(Vector3(ahead.x, o.at.y, ahead.z))
-		if g.is_empty() or absf(g.position.y - o.at.y) > 0.38 or g.normal.y < 0.82 or not _room(g.position) \
-				or game.world.ground_name(g.collider, g.position) in ["GRASS", "WATER"]:
+		if _ahead(ahead, o.at.y) == Vector3.INF:
 			_turn_round(o)
 			return Vector3.ZERO
 		for b in all:

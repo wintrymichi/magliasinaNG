@@ -20,14 +20,10 @@ func _wait(n: int) -> void:
 
 
 func _ready() -> void:
-	var soft := RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_CPU
-	RenderingServer.render_loop_enabled = not soft       # drawn without a card one picture takes seconds: only those that are kept
 	g = load("res://scenes/main.tscn").instantiate()
 	g.testing = true
 	add_child(g)
-	RenderingServer.render_loop_enabled = true
 	await g.ready_to_drive
-	RenderingServer.render_loop_enabled = not soft
 	if Game.option("hour") != "":
 		g.daylight.hour = float(Game.option("hour"))
 	var p := g.people
@@ -66,11 +62,9 @@ func _ready() -> void:
 			p._say(some[1], p._scenes.filter(func(s: Dictionary) -> bool: return s.name == SHOTS[n][1])[0].lines[1], People.TALK)
 			some[1].person.gesture = "cosa_due"
 		await _wait(50)
-		RenderingServer.render_loop_enabled = true
 		for i in 6:
 			await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [Game.option("out"), n])
 		print("picture ", n, " at ", Time.get_ticks_msec() / 1000, " s, ", Engine.get_frames_per_second(), " fps")
-		RenderingServer.render_loop_enabled = not soft
 		p._hush()
 	get_tree().quit()

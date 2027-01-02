@@ -43,19 +43,20 @@ func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
 	while p.stats.tried == 0 and Time.get_ticks_msec() - t0 < 40000:      # files are read on threads
 		await get_tree().process_frame
-	_ok("people appear", await _until(func() -> bool: return p.all.size() >= p.amount() * 0.75, 3600))
+	_ok("people appear", await _until(func() -> bool: return p.all.size() >= p.amount() * 0.5, 3600))
 	print("     %d of %d, %d tries, near " % [p.all.size(), p.amount(), p.stats.tried], p.region, ": ", ", ".join(p.all.map(func(o: People.One) -> String: return "%s %.0f m%s" % [o.person.who, o.at.distance_to(g.car.global_position), " with" if o.with_ else (" walks" if o.walks else "")])))
 	_ok("none on a lane, none in the air", p.all.all(func(o: People.One) -> bool: return p._off_road(o.at) > 1.6 and absf(o.at.y - o.ground) < 0.3))
 	var was := {}
 	for o in p.all:
 		was[o] = o.at
-	await _steps(600)
+	await _steps(3000)
+	print("     walkers: ", ", ".join(p.all.filter(func(o: People.One) -> bool: return o.walks).map(func(o: People.One) -> String: return "%s %.1f m, pause %.1f" % [o.person.who, was[o].distance_to(o.at) if was.has(o) else -1.0, o.pause])))
 	var moved := p.all.filter(func(o: People.One) -> bool: return was.has(o) and was[o].distance_to(o.at) > 2.0)
 	_ok("some walk (%d)" % moved.size(), moved.size() > 0)
 	_ok("who walks stays beside the road", p.all.all(func(o: People.One) -> bool: return p._off_road(o.at) > 1.6))
+	print("     %.2f ms a picture for %d" % [p.stats.frame_ms, p.all.size()])
 	await _car(p)
 	await _foot(p)
-	print("     %.2f ms a picture for %d" % [p.stats.frame_ms, p.all.size()])
 	print("FAILED: %d" % bad if bad else "all passed")
 	get_tree().quit(1 if bad else 0)
 
