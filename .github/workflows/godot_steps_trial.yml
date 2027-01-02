@@ -99,6 +99,7 @@ jobs:
           python godot/export/marks.py "w/pkg/$N"
           python godot/export/shopwins.py "w/pkg/$N"
           python godot/export/railings.py "w/pkg/$N"        # as in godot_zones.yml
+          python godot/export/join_far.py "w/pkg/$N"        # the last one
           rm -rf w/base w/own w/free w/cc0
       - name: Pack
         run: |
