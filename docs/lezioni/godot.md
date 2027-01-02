@@ -1027,7 +1027,18 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - `sun_to.w` is the sun's strength and goes over 1: as a share it must be cut at 1. Without that the shadows multiplied by less than nothing: pitch black spots.
 - A shadow laid flat on the slope hangs in the sky beyond a crest and becomes a streak with a sun along the slope: none where the ground is seen from the side or the sun
   stands under some 10 degrees over it. Stencil (`compare_not_equal`) keeps overlapping shadows from adding up.
-- Not repaired: single trees in gardens and meadows, and woods too thin for the packages' surface, still end at 1.5 km. They would need their places in the packs.
+- Single trees in gardens, meadows and thin strips: their places ARE in the installed packs, in each tile's `_r4.scn` (I first wrote that new packs were needed
+  without looking there: wrong). `MeshFile.chunks` reads them without loading the scene, `FarWood._lone` puts them into the same draw as the wood of the tile:
+  +0.03 to 0.15 million triangles, no draws more. About 4 in 5 ms a tile are for reading: inside the far view's job that made a jump 4.0 s long instead of 2.4
+  (4 cores), so they are read after, a few tiles at once (`later`, `more`): 2.9 s. `--far_lone=0` to compare.
+- Wooded hillsides at 150 m to 1.5 km (michi's target for Melide): lime balls on beige ground. Three causes, none in the tree models: no shadow map reaches there, so
+  the ground between the crowns had full sun; the packs have a tree only every 9 m; all trees had the tint of street trees. Now `layer_wood` darkens the woods' layers
+  with the distance (terrain.gdshader), `TreeLibrary._fill` puts flat crowns into the empty 6 m squares (seen from 170 to 260 m on, +0.07 million triangles, no draw
+  more, `--fill_woods=0`), and trees on woods' layers carry 2 more in their seed (fillers 4), by which `tree_tint` makes them darker and more varied.
+- The tint must ease off near by: where the sun's shadow map works too, the same factor made the edge of the wood almost black. And the trees at the wood's edge stand on
+  other layers (Bank, ForestRock, verges): with the inside layers only, they stayed lime. Mean colour of the slope in the target 58 65 43, before 90 102 49, now about 59 67 42.
 - `render_loop_enabled = false` while the map loads: 460 s instead of 50, the workers wait for the drawing. `disable_3d` is enough.
 - Without VK_ICD_FILENAMES on a software Vulkan, `xvfb-run godot` falls back to OpenGL without a word, with other colours and no sky.
 - The three shaders of the far woods came in DrawAhead and in the kept list, but not in ShaderWarmup.SHADERS, and shaders_test said nothing: it only asks for the `world_*` ones. Every new shader that a loading thread can need goes into that list.
+- tests/kinds.gd after the far woods: the flat tree's quad has tangents (format 0x17), DrawAhead had been told a quad without (0x13). Copy the format that kinds.gd prints, don't guess it.
+- The crowns that fill a wood from afar (TreeLibrary._fill) were only in the flat pictures. NearSolids makes these anew from the lists of the near trees when one breaks, so one felled tree took the fillers of 192 x 192 m with it. destruction_test found it ("906 trees near, 1029 far"): whatever is put into the flat pictures must also go to _far_again (meta "fill").

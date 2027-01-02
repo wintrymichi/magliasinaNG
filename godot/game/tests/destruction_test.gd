@@ -334,6 +334,8 @@ func _state(from: Vector3, dir: Vector3) -> Dictionary:
 			var far := 0
 			for k: Vector2i in t.get_meta("trees"):
 				near += t.get_meta("trees")[k][0].size() / int(NearSolids.library().FLOATS)
+			for f: Array in t.get_meta("fill", {}).values():                # crowns only for afar: no list has them
+				near += f[0].size() / int(NearSolids.library().FLOATS)
 			for c: Node in t.get_children():
 				if c is MultiMeshInstance3D and c.material_override == NearSolids.library().far_material:
 					far += c.multimesh.instance_count

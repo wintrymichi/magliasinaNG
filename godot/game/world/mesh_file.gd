@@ -10,6 +10,7 @@ var _b: PackedByteArray
 var _o := 0
 var _shift := 0                          # what the offsets in the file count that is not in _b
 var _names: PackedStringArray = []
+var _others: PackedStringArray = []
 var _raw := false
 
 
@@ -43,6 +44,16 @@ static func raw(path: String) -> Array:
 	if FileAccess.get_file_as_bytes(path).slice(0, 4).get_string_from_ascii() == "RSRC":
 		f._shift = 4
 	return f._mesh() if f._b.size() > 100 else []
+
+
+## The repeated things of a tile's scene file (InstanceChunk), its meshes not loaded: [path of the mesh, place of the chunk, rows], only
+## those of the finest level whose mesh's file name matches `names`.
+static func chunks(path: String, names: RegEx) -> Array[Array]:
+	var f := MeshFile.new()
+	f._b = _unpacked(path)
+	if FileAccess.get_file_as_bytes(path).slice(0, 4).get_string_from_ascii() == "RSRC":
+		f._shift = 4
+	return f._chunks(names) if f._b.size() > 100 else ([] as Array[Array])
 
 
 static func _unpacked(path: String) -> PackedByteArray:
@@ -92,7 +103,8 @@ func _name() -> String:
 	return _names[i]
 
 
-func _mesh() -> Array:
+## Goes to the properties of the file's resource. False if it is not a `type`.
+func _open(type: String) -> bool:
 	_o = 8                                   # endianness, 64 bit reals
 	_u32()
 	_u32()
@@ -108,7 +120,7 @@ func _mesh() -> Array:
 		_names.append(_string())
 	for i in _u32():                         # other files
 		_string()
-		_string()
+		_others.append(_string())
 		if flags & 2:
 			_u64()
 	var at := 0
@@ -116,7 +128,11 @@ func _mesh() -> Array:
 		_string()
 		at = _u64()                          # the last one is the resource itself
 	_o = at - _shift
-	if version > 6 or _string() != "ArrayMesh":
+	return version <= 6 and _string() == type
+
+
+func _mesh() -> Array:
+	if not _open("ArrayMesh"):
 		return []
 	for i in _u32():
 		var key := _name()
@@ -124,6 +140,42 @@ func _mesh() -> Array:
 		if key == "_surfaces":
 			return v if _raw else (v as Array).map(_surface)
 	return []
+
+
+## As SceneState reads it: of each node parent, owner, type, name, instance, its properties (name, value) and groups.
+func _chunks(names: RegEx) -> Array[Array]:
+	var out: Array[Array] = []
+	if not _open("PackedScene"):
+		return out
+	for i in _u32():
+		var key := _name()
+		var v: Variant = _value()
+		if key != "_bundled":
+			continue
+		var end := _o
+		_o = v.names
+		var words := PackedStringArray()
+		for w in _u32():
+			words.append(_string())
+		_o = end
+		var mesh_at := words.find("mesh")
+		var rows_at := words.find("xf")
+		var place_at := words.find("transform")
+		var level_at := words.find("metadata/level")
+		var n: PackedInt32Array = v.nodes
+		var o := 0
+		for k: int in v.node_count:
+			var own := {}
+			for p in n[o + 5]:
+				own[n[o + 6 + p * 2] & 0x3fffffff] = v.variants[n[o + 7 + p * 2]]
+			o += 6 + n[o + 5] * 2
+			o += 1 + n[o]
+			if not own.has(rows_at) or not own.get(mesh_at) is int or own.get(level_at, 0) > 0:
+				continue
+			var mesh := _others[own[mesh_at]]
+			if names.search(mesh.get_file()):
+				out.append([mesh, (own.get(place_at, Transform3D.IDENTITY) as Transform3D).origin, own[rows_at]])
+	return out
 
 
 func _value() -> Variant:
@@ -165,8 +217,10 @@ func _value() -> Variant:
 				1:
 					_string()
 					_string()
-				2, 3:
+				2:
 					_u32()
+				3:
+					return _u32()                # a number in _others
 			return null
 		26:
 			var d := {}
@@ -185,6 +239,27 @@ func _value() -> Variant:
 			var out := _b.slice(_o - n, _o)
 			_o += (4 - n % 4) % 4
 			return out
+		17:
+			_o += 48
+			return Transform3D(Basis.IDENTITY, Vector3(_b.decode_float(_o - 12), _b.decode_float(_o - 8), _b.decode_float(_o - 4)))
+		22:
+			var n := _u32()
+			for i in (n & 0xffff) + (n >> 16 & 0x7fff):
+				_name()
+			return null
+		32, 33:
+			var n := _u32() * 4
+			_o += n
+			var out := _b.slice(_o - n, _o)
+			return out.to_int32_array() if t == 32 else out.to_float32_array()
+		34:
+			# only where it is: the lists of names of a tile's trees are long and nobody asks for them
+			var at := _o
+			var o := _o + 4
+			for i in _b.decode_u32(_o):
+				o += 4 + _b.decode_u32(o)
+			_o = o
+			return at
 	push_error("MeshFile: value of type %d at %d" % [t, _o])
 	return null
 

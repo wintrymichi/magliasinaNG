@@ -42,7 +42,7 @@ void fragment() {
 	// one step sharper than the engine would: small leaves ran together into green paper some 20 m away
 	vec4 c = texture(albedo_tex, UV, -0.8) * vec4(look, 1.0);
 	if (fade < 1.0 && fade <= grain(FRAGCOORD.xy)) discard;
-	vec3 col = c.rgb * (bake > 0 ? vec3(1.0) : tree_tint(seed));
+	vec3 col = c.rgb * (bake > 0 ? vec3(1.0) : tree_tint(seed, -VERTEX.z));
 	ALBEDO = col * LEAF_LIFT * mix(0.74, 1.0, COLOR.r);
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.52;
