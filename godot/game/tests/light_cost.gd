@@ -37,6 +37,7 @@ func _run() -> void:
 		for i in 120:
 			await get_tree().process_frame
 		for turn in int(Game.option("turns", "2")):
+			g.light_field.pieces = [6, 1, 16][turn % 3]
 			for v in 2:
 				Graphics.set_option("indirect", v, false)
 				for i in 120:                # a change of the choices makes programs again for a while
@@ -50,6 +51,7 @@ func _run() -> void:
 				for i in 30:
 					await get_tree().process_frame
 				_tell("%s %d" % [p, v], await _measure(float(Game.option("seconds", "5")), Callable()))
+	g.light_field.pieces = 6
 	if Game.option("road") != "":
 		g.car.freeze = true
 		bench = load("res://tests/bench.gd").new()     # its road and _put, without its run
@@ -79,7 +81,7 @@ func _run() -> void:
 	for k: String in steps:
 		var l: Array = steps[k]
 		l.sort()
-		print("COST step %-7s mean %.3f ms, median %.3f, 99 %% %.3f, longest %.3f, of %d" % [k, l.reduce(func(a: float, b: float) -> float: return a + b, 0.0) / l.size(),
+		print("COST step %-8s all %.1f ms, mean %.3f ms, median %.3f, 99 %% %.3f, longest %.3f, of %d" % [k, l.reduce(func(a: float, b: float) -> float: return a + b, 0.0), l.reduce(func(a: float, b: float) -> float: return a + b, 0.0) / l.size(),
 				l[l.size() / 2], l[int(l.size() * 0.99)], l[-1], l.size()])
 	get_tree().quit()
 
@@ -124,7 +126,8 @@ func _clock() -> void:
 		if n.begins_with("light<"):
 			from[n.substr(6)] = rd.get_captured_timestamp_gpu_time(i)
 		elif n.begins_with("light>") and from.has(n.substr(6)):
-			(steps.get_or_add(n.substr(6), []) as Array).append((rd.get_captured_timestamp_gpu_time(i) - from[n.substr(6)]) / 1e6)
+			var what := n.substr(6) + ("/%d" % g.light_field.pieces if n.ends_with("solid") else "")
+			(steps.get_or_add(what, []) as Array).append((rd.get_captured_timestamp_gpu_time(i) - from[n.substr(6)]) / 1e6)
 
 
 func _tell(what: String, m: Array) -> void:
