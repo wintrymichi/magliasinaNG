@@ -348,7 +348,10 @@ func _tell(at: Vector3, velocity: Vector3, look: Vector3) -> void:
 	sim.rebase(WorldOrigin.tile)
 	sim.here = to_map(at)
 	sim.heading = Vector3(look.x, 0, look.z).normalized()
-	sim.body_places = [[sim.here, velocity, Car.LONG]]
+	sim.body_places = [[sim.here, velocity, game.car.half.z * 2.0]]
+	for p: Node3D in get_tree().get_nodes_in_group("enterable"):
+		if p is Parked and p.global_position.distance_squared_to(at) < 90000.0:
+			sim.body_places.append([to_map(p.global_position), Vector3.ZERO, p.spec.hull[0].z])
 	bodies.tell(sim.body_places)
 
 

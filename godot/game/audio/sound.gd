@@ -65,7 +65,7 @@ func _ready() -> void:
 		for f in ResourceLoader.list_directory("res://audio/" + dir):
 			if f.ends_with(".ogg"):
 				var s: AudioStreamOggVorbis = load("res://audio/%s/%s" % [dir, f])
-				_files[f.get_basename()] = _unpacked(s) if f.begins_with("hit_") else s
+				_files[f.get_basename()] = _unpacked(s) if f.begins_with("hit_") or f.begins_with("pop_") or f.begins_with("bang_") else s
 	_ui.bus = "Menu"
 	add_child(_ui)
 
@@ -109,8 +109,8 @@ func stream(file: String, loop := false) -> AudioStream:
 	return s
 
 
-## The sound of a blow, decoded (one channel). To start an Ogg file takes half a millisecond, a blow starts four at once, and that in the
-## physics step in which a wall breaks; this starts in some hundredths of one. All 33 together take 1.2 MB.
+## The sound of a blow or of the exhaust, decoded (one channel). To start an Ogg file takes half a millisecond, a blow starts four at once, and that in the
+## physics step in which a wall breaks; this starts in some hundredths of one. All 33 blows together take 1.2 MB.
 static func _unpacked(s: AudioStreamOggVorbis) -> AudioStream:
 	var p := s.instantiate_playback()
 	p.start(0.0)

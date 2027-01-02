@@ -66,6 +66,9 @@ func _ready() -> void:
 	_ok("and the low beam again", not g.night_lights.high and g.night_lights._head.spot_range < 100.0 and not g.hud.high_beam)
 	if Game.option("radio") == "1" and not Radio._dead:
 		Radio.station = Radio.OFF
+		for i in 600:                        # the loading screen has to be gone
+			if not Radio.runs():
+				await get_tree().process_frame
 		await _press(_key(KEY_K))
 		await get_tree().create_timer(3.0).timeout
 		_ok("K switches the radio on", Radio.station == 0 and Radio._song.playing and not Radio._song.stream_paused)

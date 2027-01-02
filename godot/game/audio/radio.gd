@@ -113,6 +113,10 @@ func run(on: bool) -> void:
 	_runs = on and not _dead
 
 
+func runs() -> bool:
+	return _runs
+
+
 ## Turned down while somebody else speaks. Calls count: each duck(true) needs its duck(false).
 func duck(on: bool) -> void:
 	_ducks = maxi(_ducks + (1 if on else -1), 0)
