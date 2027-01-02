@@ -1050,3 +1050,5 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - GDScript: `breaking.gd` has no `car` of its own in every function; a replace by script over several files needs the import run at once, which names each such place.
 - A person on foot is the game's one body too (`Mover`), and the car left behind is a `Parked`. The other way round (car stays the body, person a second one) would have
   asked map, origin, breaking, traffic and sound to follow two things.
+- far_test said "1 twice" in two full runs of the tests (three games at once) and never in six runs of its own. While driving, a coarse cell always stays until what
+  takes its place is there, so cells lie double for some pictures by design; `load_now` can end in such a picture. The test now gives it up to 120 pictures, then counts.
