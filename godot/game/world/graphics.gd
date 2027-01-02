@@ -13,7 +13,7 @@ enum { SKY_ONLY, SCREEN, RAYS }                 ## reflections
 const OPTIONS := {
 	"quality": ["Qualità grafica", ["Bassa", "Media", "Alta", "Ultra", "Personalizzata"], 2],
 	"scale": ["Risoluzione 3D", ["50%", "59%", "67%", "77%", "100%"], 4],
-	"aa": ["Anti-aliasing", ["Nessuno", "FXAA", "SMAA", "MSAA 2x", "MSAA 4x", "MSAA 8x"], 4],
+	"aa": ["Anti-aliasing", ["Nessuno", "FXAA", "SMAA", "MSAA 2x", "MSAA 4x", "MSAA 8x", "TAA (temporale)", "TAA + MSAA 2x"], 4],
 	"shadows": ["Ombre", ["Basse", "Medie", "Alte", "Ultra"], 2],
 	"ao": ["Occlusione ambientale", ["Spenta", "Normale", "Alta", "Ray tracing (sperimentale)"], 1],
 	"reflections": ["Riflessi", ["Solo cielo", "Normali", "Ray tracing (sperimentale)"], 1],

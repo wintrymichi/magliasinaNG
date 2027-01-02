@@ -329,7 +329,7 @@ void fragment() {
 			}
 			surface_add(surface, place, length(VERTEX), n, colour, rough);
 			if (surface == 0) asphalt_add(place, n, colour);
-			if (surface == 0) SPECULAR = 0.27;          // asphalt: rough down into its pores, or it is white against the sun
+			if (surface == 0) { SPECULAR = 0.42; rough *= 0.84; }          // asphalt: rough down into its pores, or it is white against the sun
 		}
 #endif
 		ALBEDO = colour;
