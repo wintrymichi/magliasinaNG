@@ -43,6 +43,8 @@ const TONES := {
 	"mp_hard_asphalt": Vector3(0.60, 0.62, 0.65),
 	"mp_path_paved": Vector3(0.60, 0.62, 0.65),
 	"ter_asphalt": Vector3(0.60, 0.62, 0.65),
+	"mp_road_sett": Vector3(0.66, 0.66, 0.67), "mp_hard_sett": Vector3(0.66, 0.66, 0.67), "mp_path_sett": Vector3(0.66, 0.66, 0.67),
+	"mp_road_cobble": Vector3(0.72, 0.72, 0.72), "mp_hard_cobble": Vector3(0.72, 0.72, 0.72), "mp_path_cobble": Vector3(0.72, 0.72, 0.72),
 	"mp_wear_blotch": Vector3(0.25, 0.29, 0.35),                    # its light spots are brown
 	"mp_wear_age_old": Vector3(0.20, 0.23, 0.28),
 	"mp_wear_variation": Vector3(0.28, 0.30, 0.335),
@@ -54,7 +56,8 @@ const VERGES := {"ter_gardengrassverge": 0.20, "ter_grassverge": 0.62, "ter_fore
 
 
 ## Walls whose looks the map names: plaster recent, kept or old; kinds of slabs and bricks. Of the others the colour decides.
-const AGES := {"mp_wear_gutter": 1,                                 # the band along a kerb: wet and dark, no earth (the step walk_slabs of the map)
+const AGES := {"mp_road_sett": 7, "mp_hard_sett": 7, "mp_path_sett": 7, "mp_road_cobble": 8, "mp_hard_cobble": 8, "mp_path_cobble": 8,     # laid row by row
+		"mp_wear_gutter": 1,                                 # the band along a kerb: wet and dark, no earth (the step walk_slabs of the map)
 		"bld_plaster_fine": 2, "bld_plaster_trowel": 3, "bld_plaster_old": 4,
 		"bld_panel_gneiss": 1, "bld_panel_travertine": 2, "bld_panel_concrete": 3, "bld_panel_pale": 4, "bld_panel_dark": 5,
 		"bld_brick_dark": 1, "bld_brick_red": 2, "bld_brick_orange": 3, "bld_brick_yellow": 4, "bld_brick_white": 5}
@@ -95,7 +98,7 @@ static func shines(material: String) -> bool:
 static func files(zone_folder: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	for f in ResourceLoader.list_directory(zone_folder + "/materials"):
-		if f == "table.res" or not f.begins_with("ter_") and (kind_of(f.get_basename()) >= 0 or TONES.has(_plain(f.get_basename())) or shines(_plain(f.get_basename()))):
+		if f == "table.res" or not f.begins_with("ter_") and (kind_of(f.get_basename()) >= 0 or TONES.has(_plain(f.get_basename())) or AGES.has(_plain(f.get_basename())) or shines(_plain(f.get_basename()))):
 			out.append(zone_folder + "/materials/" + f)
 	return out
 
