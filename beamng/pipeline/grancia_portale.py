@@ -104,7 +104,7 @@ def grancia_portale_step(root, report=None, level=None):
         print("grancia_portale: not in this zone", flush=True)
         return {}
     zi, lv = bng.LevelFiles(root), f"levels/{level}"
-    if os.path.exists(os.path.join(root, lv, "art", "shapes", "tunnels", NAME + ".dae")):
+    if os.path.exists(os.path.join(root, lv, "art", "shapes", "tunnels", NAME + ".cdae")):
         print("grancia_portale: done already", flush=True)
         return {}
     L = ls.LevelShapes(zi, lv)
@@ -152,8 +152,13 @@ def grancia_portale_step(root, report=None, level=None):
     o = np.array([FACE, (SOUTH + NORTH) / 2, TOP])
     path = os.path.join(root, lv, "art", "shapes", "tunnels", NAME + ".dae")
     mb.write_dae(path, name=NAME, origin=o)
+    import compile_shapes
+    err = compile_shapes.compile_one(path)[3]
+    if err:
+        raise RuntimeError(f"grancia_portale: the mouth does not compile: {err}")
+    os.remove(path)
     items = f"{lv}/main/MissionGroup/tunnels/items.level.json"
-    row = bng.tsstatic(f"/{lv}/art/shapes/tunnels/{NAME}.dae", o, __parent="tunnels")
+    row = bng.tsstatic(f"/{lv}/art/shapes/tunnels/{NAME}.cdae", o, __parent="tunnels")
     ls.write_files(zi, {items: zi.read(items).rstrip(b"\n") + b"\n" + json.dumps(row, separators=(",", ":")).encode() + b"\n"})
     rep.update(taken, seconds=round(time.time() - t0))
     print("grancia_portale:", json.dumps(rep), flush=True)

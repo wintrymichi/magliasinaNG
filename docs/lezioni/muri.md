@@ -138,3 +138,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   No new vertices, and the prism stays exact.
 - With the head gone the floor had gaps and the ground came through the carriageway: lower the ground first, then lay a floor just under the asphalt.
 - Free photos: 46 of Panoramax, all from the motorway; none shows the mouth. Shape and size come from SWISSIMAGE and the swisstopo heights.
+- **A step that runs on a finished zone must not count on a material being there** (2027-01-02, trial of Lugano and Melide: level_check stopped after an hour). `wall_looks` gave walls
+  `mp_wall_concrete_top`; zone_names had taken it out of zones without a concrete wall, and renamed it in the others. `wall_looks.cap` takes the level's own name, or makes the
+  definition out of the one for stone. The same fault as white kerbs in `walk_slabs` a day earlier. And a step after `compile_shapes` must leave `.cdae`, not `.dae` (`grancia_portale`).
+  Before a step goes into all_lines.txt: run it on a finished zone, then `level_check.py` on that folder (3 minutes).
