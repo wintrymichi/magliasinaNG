@@ -148,6 +148,21 @@ func lines(r: Rect2, most := 6000, least := 0) -> Array[PackedVector2Array]:
 	return out
 
 
+## The pieces of class `least` and above whose middle lies in a rectangle of whole cells: [one end, the other, class + 4 in a tunnel], the
+## small roads first.
+func pieces(r: Rect2, least := 0) -> Array:
+	var by: Array = [[], [], [], []]
+	for cy in range(floori(r.position.y / CELL + 0.01), floori(r.end.y / CELL - 0.01) + 1):
+		for cx in range(floori(r.position.x / CELL + 0.01), floori(r.end.x / CELL - 0.01) + 1):
+			var span := _in_cell(cx, cy)
+			for i in range(span.x, span.y):
+				var c: int = mini(_a.kind[i] >> 2, 3)
+				if c >= least:
+					by[c].append([Vector2(_a.ax[i] * 0.01, -_a.az[i] * 0.01), Vector2(_a.bx[i] * 0.01, -_a.bz[i] * 0.01),
+							c + (4 if _a.kind[i] & TUNNEL else 0)])
+	return by[0] + by[1] + by[2] + by[3]
+
+
 ## The pieces with a name in a rectangle: [name, one end, the other], tunnels left out.
 func named_in(r: Rect2, most := 2500) -> Array:
 	var out := []

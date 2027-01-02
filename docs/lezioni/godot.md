@@ -1211,6 +1211,14 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - An overview alone must not stand in for the close scales: 40 m a pixel blown up fifteen times looked broken. `MapTiles.sharp(m)` says when the
   printed map is good enough; otherwise the roads are drawn. Look at the pictures with AND without `ticino.tmap`.
 - swissNAMES3D gives a place once per language at the same point (Lugano and Ligiaun). The search keeps them all, a label takes the post's name.
+- Minimap as a relief model (2.1.2027): `draw_mesh` with a transform far from the origin drew nothing, without any error: Godot takes the mesh's own
+  box for the item's place and leaves it out as off the screen. `RenderingServer.canvas_item_set_custom_rect(item, true, <large rect>)`.
+- A canvas shader knows `TEXTURE` only in `fragment()` itself, not in a function: a `#define` does it.
+- Planes one under the other in one picture bleed into each other at the edge (dotted lines between tiles): clamp to half a texel of the plane.
+- Flat drawings have no multisampling: the houses have a rim of one pixel that fades out (`mini_roofs.gdshader`), the roads count their distance.
+- Outlines rounded to the file's 0.25 m can cross themselves, then `triangulate_polygon` gives nothing: `roofs.py` repairs them after rounding.
+- The spawns `_spawn_pura` and `_spawn_magliaso` count only in ti_0_0. To start a test in another zone: `--spawn=<column>,<row>,<x>,<y>,<z>,<degrees>`;
+  `--packages=` wants the folder, not the `.pck`. A wrong one waits for ever without a word.
 
 ## The people on the street and the player on foot (2027-01-02)
 
