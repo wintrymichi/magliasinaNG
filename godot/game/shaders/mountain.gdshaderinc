@@ -63,7 +63,7 @@ vec4 crag_read(vec2 q, vec2 dx, vec2 dy, vec4 share) {
 // scene (north is -z); changes it too.
 vec3 crag(vec3 p, vec3 dx, vec3 dy, vec3 flat_n, float up, inout vec3 n) {
 	vec3 w = abs(flat_n);
-	w = pow(w, vec3(6.0));
+	w = pow(w, vec3(14.0));                                  // narrow borders: two rocks over each other look like a net
 	w /= w.x + w.y + w.z;
 	float pixel = sqrt(length(dx) * length(dy));
 	float l = 0.5 * log2(max(pixel, 1e-4) / 0.030);

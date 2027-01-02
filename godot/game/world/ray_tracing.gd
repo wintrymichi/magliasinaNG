@@ -283,6 +283,8 @@ func _put(out: Array[RDAccelerationStructureInstance], e: Array, xf: Transform3D
 
 func _put_many(out: Array[RDAccelerationStructureInstance], e: Array, at: Vector3, xf: PackedFloat32Array, eye: Vector3) -> void:
 	for i in range(0, xf.size(), 12):
+		if NearSolids.nothing(xf, i / 12):
+			continue
 		var p := at + Vector3(xf[i + 3], xf[i + 7], xf[i + 11])
 		if p.distance_squared_to(eye) < TREES * TREES:
 			_put(out, e, Transform3D(Basis(Vector3(xf[i], xf[i + 4], xf[i + 8]), Vector3(xf[i + 1], xf[i + 5], xf[i + 9]),

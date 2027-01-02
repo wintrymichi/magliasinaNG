@@ -1458,6 +1458,8 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
   could miss both. Now one is whole before the other begins to go (`fade_comes`, `fade_goes`).
 - The layer Mud is not ground up here but the bed of the lakes: plants and meadow on it grew in the water.
 - The map has birches and round bushes up to the peaks: bushes above 1,600 m are small spruces, no tree above 2,250 m (`TREES_END`, in three places: tree_library.gd, far_wood, mountain.gdshaderinc).
+- A tree that is taken away keeps its number and gets a size of zero. Code that makes a body of it must skip it (`NearSolids.nothing`): a size of zero has no rotation.
+- On slopes of 45 degrees two of the three sides lay over each other like a net: the exponent of the weights is 14 instead of 6.
 - The jagged dark strip beside the line is the sloping edge of the road's own mesh where the ground (1.5 m squares) cuts it: that is in the zone files. The shader only gives it gravel (`lip`).
 - Trying colours: `tests/far_wood_look --grass=3 --watch=<file>` loads once (4 minutes in the cloud) and then draws the list in that file again with the shaders on the disk.
   `look.tscn` with sky and clouds had not drawn after 7 minutes there.
