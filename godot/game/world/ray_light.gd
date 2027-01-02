@@ -17,8 +17,8 @@ var fill := Color()                      ## the Environment's one colour times i
 var lamps := PackedFloat32Array()        ## 8 numbers each: place, reach, colour, 0
 var moved := Vector3.ZERO                ## by which the scene's zero has moved since the last picture
 var gathered := 0                        ## pictures since the camera stands still
-static var sky_gain := 0.8               ## of the sky by day
-static var bounce_gain := 1.0            ## of what sunlit things throw back
+static var sky_gain := 1.15              ## of the sky by day
+static var bounce_gain := 1.25           ## of what sunlit things throw back
 var halves := 2                          ## a path for every so many pixels each way
 var bounces := 3                         ## of path tracing
 var _r := {}
@@ -131,7 +131,7 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	bytes.append_array(ReflectionEffect._matrix(_was * Projection(Transform3D(Basis(), -moved))))
 	_was = clip * Projection(eye.affine_inverse())
 	moved = Vector3.ZERO
-	bytes.append_array([l.sun_dir.x, l.sun_dir.y, l.sun_dir.z, RayTracing.RADIUS, l.sun.x, l.sun.y, l.sun.z, 4.0,
+	bytes.append_array([l.sun_dir.x, l.sun_dir.y, l.sun_dir.z, RayTracing.RADIUS, l.sun.x, l.sun.y, l.sun.z, 2.5,
 			l.up.x, l.up.y, l.up.z, bounce_gain, l.down.x, l.down.y, l.down.z, 0.0, fill.r, fill.g, fill.b, fill.a,
 			FAR, 6.0 if gathered < 8 else 30.0, 65536.0 if paths and still else MIXED, 1.0 if still else 0.0])
 	var many := mini(lamps.size() / 8, MAX_LAMPS)
