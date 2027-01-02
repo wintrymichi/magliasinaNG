@@ -21,8 +21,8 @@ void fragment() {
 	// torn along its way, and worn off the tops of the stones
 	float drawn = texture(surface_noise, vec2(UV.x * 0.45, UV.y * 0.035)).a;
 	float stones = texture(surface_noise, UV * vec2(0.3, 1.5) + 0.37).a;
-	float worn = 0.78 + 0.75 * (drawn - 0.5) + 0.55 * (stones - 0.5) * near;
-	ALBEDO = vec3(0.0135, 0.0130, 0.0130);
+	float worn = 0.95 + 0.75 * (drawn - 0.5) + 0.55 * (stones - 0.5) * near;
+	ALBEDO = vec3(0.0100, 0.0097, 0.0097);
 	ROUGHNESS = 0.72;
 	SPECULAR = 0.3;
 	ALPHA = clamp(COLOR.a * edge * ribs * worn * 1.05, 0.0, 0.92);

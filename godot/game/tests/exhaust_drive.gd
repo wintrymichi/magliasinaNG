@@ -1,12 +1,13 @@
 extends Node
 ## Exhaust bangs and tyre marks in the whole game, on a real road: pictures, and what they cost. About 40 s after loading.
-##   godot --path godot/game res://tests/exhaust_drive.tscn -- --packages=<f> --spawn=magliaso_paese --car=1 --out=<folder> [--pictures=1] [--time=6]
+##   godot --path godot/game res://tests/exhaust_drive.tscn -- --packages=<f> --spawn=magliaso_paese --car=1 --out=<folder> [--pictures=1] [--blind=1] [--only=marks]
 ## Measured: the car stands; bangs in a row; wheels that spin and smoke; the car stands among its marks. With --pictures=1 no measure.
 
 var g: Game
 var marks: SkidMarks
 var exhaust: Exhaust
 var _ms := PackedFloat32Array()
+var _blind := Game.option("blind") == "1"      # without a graphics card: draw only what is saved (no tyre smoke then)
 var _shots := Game.option("pictures") == "1"
 
 
@@ -24,10 +25,13 @@ func _for(s: float) -> void:
 
 
 func _shot(name: String) -> void:
-	if _shots:
+	if _shots and (Game.option("only") == "" or name.begins_with(Game.option("only"))):
+		get_viewport().disable_3d = false
+		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		get_window().get_texture().get_image().save_png("%s/%s_%s.png" % [Game.option("out", "/tmp"), Game.option("tag", "ex"), name])
 		print("shot ", name)
+		get_viewport().disable_3d = _blind
 
 
 func _tell(what: String) -> void:
@@ -54,7 +58,7 @@ func _run() -> void:
 	g.car.assists = false
 	if Game.option("hour") != "":
 		g.daylight.hour = float(Game.option("hour"))
-	get_viewport().disable_3d = false
+	get_viewport().disable_3d = _blind
 	await _for(3.0)
 	var start := g.car.global_transform
 	var secs := 0.2 if _shots else 4.0

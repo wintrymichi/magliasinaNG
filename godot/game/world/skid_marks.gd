@@ -133,7 +133,7 @@ func _rub(i: int, w: Tyre, a: float, dt: float) -> void:
 	# a wheel that spins on the spot burns its patch into the road
 	s.stood = minf(s.stood + a * dt * 0.7 * (1.0 - smoothstep(1.0, 5.0, v.length())), 0.4)
 	var tip := p if v.length() > 1.5 else p + ahead * LONG * 0.5
-	var dark := minf(a * 0.62 + s.stood, 1.0)
+	var dark := minf(a * 0.88 + s.stood, 1.0)
 	_live(s, tip, w.normal, dark, s.along + far)
 	if far < STEP:
 		return
