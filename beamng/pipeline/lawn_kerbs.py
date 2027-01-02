@@ -25,6 +25,7 @@ from scipy.spatial import cKDTree
 import bng
 import kerb_textures as kt
 import false_kerbs as fk
+import kerb_grain as kg
 import low_kerbs as lk
 import stone_kerbs as sk
 import walk_slabs as ws
@@ -248,6 +249,7 @@ def lawn_kerbs_step(root, report=None):
     rep.update(cut)
     out = fk.bridge_foot(zi, L)
     if not lines and not redo:
+        rep.update(kg.lay(zi, L, sk.GROUP, out))
         write_files(zi, out)
         print("lawn_kerbs:", json.dumps(rep), flush=True)
         return 0
@@ -292,6 +294,7 @@ def lawn_kerbs_step(root, report=None):
     pts = np.concatenate([np.stack([np.interp(np.arange(0, d[-1], 0.25), d, v[:, c]) for c in (0, 1)], 1)
                           for v in lines for d in [np.r_[0, np.cumsum(np.linalg.norm(np.diff(v[:, :2], axis=0), axis=1))]]] + [np.zeros((0, 2))])
     rep.update({} if not len(pts) else ws.gutters(zi, L, pts, np.zeros((0, 3, 3)), out))
+    rep.update(kg.lay(zi, L, sk.GROUP, out))
     d = f"{lv}/art/shapes/roads/"
     for name, data in {**sk.pictures(), **ws.pictures()}.items():
         out[d + name] = data
