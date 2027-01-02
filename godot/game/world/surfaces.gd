@@ -4,7 +4,8 @@ class_name Surfaces
 ## by its name when its zone's ground is loaded.
 
 enum { ASPHALT, CONCRETE, PLASTER, GRASS, LITTER, GRAVEL, ROCK, SOIL, PAINT, EDGE, WALK,
-		WALL, RUBBLE, PIODE, COPPI, TEGOLE, OPENING, PLINTH, CELLS, BRICK, PANEL, SHOP }                  # from WALL on: shaders/house.gdshaderinc
+		WALL, RUBBLE, PIODE, COPPI, TEGOLE, OPENING, PLINTH, CELLS, BRICK, PANEL, SHOP,                   # from WALL on: shaders/house.gdshaderinc
+		MASONRY, CAST }                                                                                  # shaders/roadwall.gdshaderinc
 
 ## Whole names, or the beginning of one with a * at the end; the first that fits counts. Only things that stand still: the relief
 ## lies on the map, a thing that moves would swim through it. The hand-made houses (mp_<name>_...) keep their own look, and
@@ -16,7 +17,7 @@ const KINDS := {
 	GRASS: ["mp_rb_grass", "ter_grass*", "ter_gardengrass*", "ter_moss"],
 	LITTER: ["ter_forestfloor*"],
 	GRAVEL: ["mp_road_gravel", "mp_path_gravel", "mp_ballast*", "ter_gravel"],
-	ROCK: ["ter_rock", "ter_forestrock", "mp_road_wall"],
+	ROCK: ["ter_rock", "ter_forestrock"],
 	SOIL: ["mp_road_dirt", "mp_path_dirt", "ter_bank*", "ter_mud"],
 	PAINT: ["mp_road_paint", "mp_road_paint_yellow"],
 	EDGE: ["mp_wear_edge", "mp_wear_gutter"],
@@ -31,6 +32,8 @@ const KINDS := {
 	BRICK: ["bld_brick*"],
 	PANEL: ["bld_panel*"],
 	SHOP: ["mp_shop_scene"],
+	MASONRY: ["mp_wall_stone*"],
+	CAST: ["mp_wall_concrete*", "mp_road_wall", "mp_tunnel_portal"],
 	CELLS: ["bld_house_atlas", "bld_house_lit", "mp_auto_atlas", "mp_auto_lit"],
 }
 
@@ -43,6 +46,8 @@ const TONES := {
 	"mp_hard_asphalt": Vector3(0.60, 0.62, 0.65),
 	"mp_path_paved": Vector3(0.60, 0.62, 0.65),
 	"ter_asphalt": Vector3(0.60, 0.62, 0.65),
+	"mp_road_sett": Vector3(0.66, 0.66, 0.67), "mp_hard_sett": Vector3(0.66, 0.66, 0.67), "mp_path_sett": Vector3(0.66, 0.66, 0.67),
+	"mp_road_cobble": Vector3(0.72, 0.72, 0.72), "mp_hard_cobble": Vector3(0.72, 0.72, 0.72), "mp_path_cobble": Vector3(0.72, 0.72, 0.72),
 	"mp_wear_blotch": Vector3(0.25, 0.29, 0.35),                    # its light spots are brown
 	"mp_wear_age_old": Vector3(0.20, 0.23, 0.28),
 	"mp_wear_variation": Vector3(0.28, 0.30, 0.335),
@@ -54,16 +59,22 @@ const VERGES := {"ter_gardengrassverge": 0.20, "ter_grassverge": 0.62, "ter_fore
 
 
 ## Walls whose looks the map names: plaster recent, kept or old; kinds of slabs and bricks. Of the others the colour decides.
-const AGES := {"mp_wear_gutter": 1,                                 # the band along a kerb: wet and dark, no earth (the step walk_slabs of the map)
+const AGES := {"mp_road_sett": 7, "mp_hard_sett": 7, "mp_path_sett": 7, "mp_road_cobble": 8, "mp_hard_cobble": 8, "mp_path_cobble": 8,     # laid row by row
+		"mp_wear_gutter": 1,                                 # the band along a kerb: wet and dark, no earth (the step walk_slabs of the map)
 		"bld_plaster_fine": 2, "bld_plaster_trowel": 3, "bld_plaster_old": 4,
 		"bld_panel_gneiss": 1, "bld_panel_travertine": 2, "bld_panel_concrete": 3, "bld_panel_pale": 4, "bld_panel_dark": 5,
+		"mp_wall_stone_blocks": 1, "mp_wall_stone_rubble": 2, "mp_wall_stone_dry": 3, "mp_wall_stone_boulders": 4,
+		"mp_wall_concrete_boards": 1, "mp_wall_concrete_panels": 2, "mp_wall_concrete_ribs": 3, "mp_wall_concrete_worn": 4,
+		"mp_road_wall": 9, "mp_tunnel_portal": 9,                                          # its uv is no length along the wall: laid by the place
 		"bld_brick_dark": 1, "bld_brick_red": 2, "bld_brick_orange": 3, "bld_brick_yellow": 4, "bld_brick_white": 5}
 
 ## Windows with somebody at home: they shine when the street lamps are on (build_pack.gd does it for bld_openings_lit).
 const LIT := ["bld_house_lit", "mp_auto_lit"]
 ## Signs, price boards and the ceilings of petrol stations that are lit from inside. Green 0 tells the shader to take the picture's colours.
 const SIGNS := ["mp_shop_sign*", "mp_shop_board*", "mp_catene_sign", "mp_osp_sign", "mp_benzinai_atlas", "mp_benzinai_ceiling",
-		"mp_distributori_atlas", "mp_distributori_ceiling", "mp_distributori_panel", "mp_tunnel_signs_lit"]
+		"mp_distributori_atlas", "mp_distributori_ceiling", "mp_distributori_panel"]
+## What burns in the tunnels by day and by night: lamps, guide lights on the kerbs, signs with a light inside.
+const BURNS := {"mp_tunnel_fixture": 3.0, "mp_tunnel_lamp": 3.0, "mp_tunnel_guide": 1.6, "mp_tunnel_signs_lit": 0.9}
 const SIGN := Color(1.0, 0.0, 0.0)
 const LAMP := Color(1.0, 0.507, 0.147)                              # linear
 
@@ -106,7 +117,7 @@ static func shines(material: String) -> bool:
 static func files(zone_folder: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	for f in ResourceLoader.list_directory(zone_folder + "/materials"):
-		if f == "table.res" or not f.begins_with("ter_") and (kind_of(f.get_basename()) >= 0 or TONES.has(_plain(f.get_basename())) or shines(_plain(f.get_basename()))):
+		if f == "table.res" or not f.begins_with("ter_") and (kind_of(f.get_basename()) >= 0 or TONES.has(_plain(f.get_basename())) or AGES.has(_plain(f.get_basename())) or BURNS.has(_plain(f.get_basename())) or shines(_plain(f.get_basename()))):
 			out.append(zone_folder + "/materials/" + f)
 	return out
 
@@ -132,6 +143,7 @@ static func fill(table: ImageTexture) -> void:
 			nums[i * 20] = t.x
 			nums[i * 20 + 1] = t.y
 			nums[i * 20 + 2] = t.z
+		nums[i * 20 + 15] = BURNS.get(plain, 0.0)
 		if AGES.has(plain):
 			nums[i * 20 + 7] = AGES[plain]
 		if plain == "mp_road_asphalt":
@@ -152,6 +164,8 @@ static func renew(mat: ShaderMaterial, material: String) -> void:
 		mat.set_shader_parameter("glow", LAMP.linear_to_srgb())
 	if shines(material):
 		mat.set_shader_parameter("glow", SIGN)
+	if BURNS.has(material):
+		mat.set_shader_parameter("burns", BURNS[material])
 	if material == "mp_road_asphalt":
 		mat.set_shader_parameter("slope_earth", true)
 	if kind_of(material) >= WALL and kind_of(material) != CELLS:                         # the game's own pictures; the pack's need no room on the card then
@@ -193,6 +207,7 @@ static func setup() -> void:
 	_many()
 	RenderingServer.global_shader_parameter_set("surface_tex", _pictures()[0])
 	RenderingServer.global_shader_parameter_set("weather_tex", _pictures()[1])
+	RenderingServer.global_shader_parameter_set("wall_tex", _pictures()[-1])
 	for i in HOUSES.size():
 		RenderingServer.global_shader_parameter_set(HOUSES[i].get_slice(".", 0), _pictures()[2 + i])
 	apply()
@@ -213,4 +228,5 @@ static func _pictures() -> Array:
 		_kept = [load("res://textures/surfaces.png"), load("res://textures/weather.png")]
 		for f: String in HOUSES:
 			_kept.append(load("res://textures/" + f))
+		_kept.append(load("res://textures/walls.png"))
 	return _kept

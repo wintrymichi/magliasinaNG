@@ -61,6 +61,10 @@ def pairs():
     return out
 
 
+# (board, letters, accent) of the styles whose letters are hard to read
+DIM = [row for st in sf.STYLES.values() for row in st[0] if sf.board_ink(*row) != tuple(row[1])]
+
+
 def _near(a, b, d=6):
     return max(abs(int(x) - int(y)) for x, y in zip(a, b)) <= d
 
@@ -167,6 +171,21 @@ class Known:
             self.used[tuple(p.colours[2 if white else 0])] = tuple(q.colours[0])
         self.cache[key] = out if np.asarray(out).tobytes() != np.asarray(img).tobytes() else None
         return self.cache[key]
+
+    def lifted(self, img):
+        """The board of any shop whose letters one cannot read on it (shopfronts.board_ink), with the letters in a colour that can be; None for
+        the others. The names are not known here: every pixel is split into board, letters and accent, and the letters get the new colour."""
+        a = np.asarray(img, float)
+        for bg, fg, ac in DIM:
+            new = sf.board_ink(bg, fg, ac)
+            if not _near(bg, a[1, 1], 3) or (np.abs(a - fg).max(2) <= 6).mean() < 0.003:
+                continue
+            B = np.array([fg, ac], float) - bg
+            k = np.clip((a - bg).reshape(-1, 3) @ np.linalg.pinv(B), 0, 1)
+            k[:, 1] = np.minimum(k[:, 1], 1 - k[:, 0])
+            out = np.array(bg, float) + k @ (np.array([new, ac], float) - bg)
+            return Image.fromarray(np.clip(np.round(out), 0, 255).astype(np.uint8).reshape(a.shape))
+        return None
 
     def colour(self, c):
         """The new colour of a plain patch that has a chain's old one, else the same."""
@@ -357,6 +376,8 @@ def shops(zi, lv, known, out, rep):
                 continue
             new = known.new(cut, "drawings") or (_part(known, img, r) if p not in small else None) if is_sign else known.new(cut, "prints")
             rep["signs" if is_sign else "prints"] += new is not None
+            if new is None and (new := known.lifted(cut)) is not None:
+                rep["lifted"] += 1
             if is_sign:
                 pic = new or cut
                 k = content.setdefault((pic.size, pic.tobytes()), len(cells))
@@ -381,7 +402,7 @@ def shops(zi, lv, known, out, rep):
     at, heights = pack([(c.size[0] + 2 * PAD, c.size[1] + 2 * PAD) for c in cells])
     area = sum(load[p].size[0] * load[p].size[1] for p in sign_old)
     rep["pixels_before"] += area
-    if not (rep["signs"] or rep["prints"] or rep["patches"]) and PAGE * sum(heights) >= area:
+    if not (rep["signs"] or rep["lifted"] or rep["prints"] or rep["patches"]) and PAGE * sum(heights) >= area:
         rep["pages_after"] += len(sign_old)
         rep["pixels_after"] += area
         return
@@ -585,7 +606,7 @@ def sign_names_step(root, report=None, write=True):
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"
     known = Known()
-    rep = {k: 0 for k in ("signs", "prints", "patches", "stores", "pages_before", "pages_after", "pixels_before", "pixels_after")}
+    rep = {k: 0 for k in ("signs", "prints", "lifted", "patches", "stores", "pages_before", "pages_after", "pixels_before", "pixels_after")}
     out = {}
     for part in (shops, stores):
         part(zi, lv, known, out, rep)

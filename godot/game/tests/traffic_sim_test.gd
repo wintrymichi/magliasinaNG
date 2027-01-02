@@ -41,6 +41,8 @@ func _initialize() -> void:
 	var pairs := {}
 	var past := {}
 	var hit := {}
+	var met := {}
+	var kinds := {}                         # all that drove in this time, by kind; the coaches by their livery too
 	var steps := int(seconds / TrafficSim.DT)
 	for i in steps:
 		var a := Time.get_ticks_usec()
@@ -60,6 +62,10 @@ func _initialize() -> void:
 		else:
 			print("first step %.0f ms, %d links, %d cars" % [ms, sim.active.size(), sim.cars.size()])
 		for c in sim.cars:
+			if not met.has(c.id):
+				met[c.id] = true
+				var what: String = TrafficKinds.ALL[c.kind].name + (" green" if c.paint == TrafficKinds.GREEN else "")
+				kinds[what] = kinds.get(what, 0) + 1
 			if c.p0.distance_to(c.p1) > maxf(c.v, 1.0) * 0.16 + 0.35:
 				jumps += 1
 		if i % int(10.0 / TrafficSim.DT) == 0:
@@ -77,6 +83,7 @@ func _initialize() -> void:
 	print("  why: ", why)
 	for q: Array in pairs.values():
 		print("  in each other from %.0f s for %.1f s at %s" % [q[0], q[2] * 0.5, q[1]])
+	print("kinds: ", kinds)
 	print("a step: %.2f ms, the longest %.1f; %d cars; %.1f us a car; %d pairs of cars were in each other; %d jumps; passed %s" % [sum / steps, worst, sim.cars.size(),
 			sum / steps * 1000.0 / maxi(sim.cars.size(), 1), pairs.size(), jumps, sim.passed])
 	if sim.body_places:

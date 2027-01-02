@@ -123,7 +123,7 @@ def frieze_palace(n, shops, sign=False):
         z = street(f, 4.6, YST, [(s, min(L / n - 0.8, 2.3), 3.6, lv.shop_of(L, i)) for i, s in enumerate(even(n))], RUST, YST, G) if shops else \
             street(f, 4.6, YST, [(s, 1.3, 2.2, "f_scura") for s in even(n)], RUST, YST, G)
         if sign:
-            f.sign("tessla", f.x(even(n)[1]), G + 3.75, 2.6, 0.6)
+            f.sign("tessla", f.x(even(n)[1]), G + 3.74, 3.2, 0.75)
             f.awning(f.x(even(n)[-1]), G + 3.7, 2.8, 1.1, (52, 92, 84), 0.55)
         ax = even(n)
         run = lambda k: tuple(i for i in range(n) if (i + k) % 3 == 1)

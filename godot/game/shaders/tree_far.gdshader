@@ -3,6 +3,7 @@ render_mode cull_disabled, alpha_to_coverage, skip_vertex_transform;
 // A tree far away: one upright picture, taken beforehand of the near tree from 8 sides and 3 heights (tools/build_trees.gd), turned to the camera.
 // INSTANCE_CUSTOM: seed, layer, height of the picture (m), 0. The picture is 3 wide to 4 high.
 #include "res://shaders/tree.gdshaderinc"
+#include "res://shaders/light_field.gdshaderinc"
 #include "res://shaders/fade.gdshaderinc"
 
 uniform sampler2DArray albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
@@ -90,4 +91,5 @@ void fragment() {
 	SPECULAR = 0.08;
 	BACKLIGHT = c * vec3(0.95, 1.0, 0.45) * through * n.a;
 	EMISSION = leaf_glow(c, -normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), n.a);
+	LIGHT_OF_THE_PLACE((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)
 }

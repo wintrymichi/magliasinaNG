@@ -511,7 +511,7 @@ class House:
     def mouldings(self):
         """String courses and the moulding under the eaves of a palazzo (and of some village houses)."""
         rich = self.kind == "palazzo"
-        if not rich and not (self.kind == "village" and _u(self.key, "rich") < 0.22):
+        if not rich and not (self.kind == "village" and _u(self.key, "rich") < 0.55):
             return
         P, N, S, K = self.op[:4]
         win = np.array([str(k).startswith("window") for k in K], bool)
@@ -537,7 +537,7 @@ class House:
             if top - low < 4 or np.ptp(tt @ e) < 2.0:
                 continue
             under = at_height(tt, e, top - 0.05)
-            if rich and sum(b - a for a, b in under) > 0.9 * sum(b - a for a, b in at_height(tt, e, top - 0.6)) > 1.5:    # level eaves
+            if sum(b - a for a, b in under) > 0.9 * sum(b - a for a, b in at_height(tt, e, top - 0.6)) > 1.5:    # level eaves
                 holes = [(P[i] @ e - S[i][0] / 2 - .1, P[i] @ e + S[i][0] / 2 + .1) for i in np.flatnonzero(near) if P[i][2] + S[i][1] / 2 > top - .5]
                 run("cornice", top, without(under, holes), 0.0)
             for z in rows[1:]:
