@@ -1,2 +1,2 @@
 # godot_steps_trial.yml: <zone> <draft its finished zip comes from> <draft of the package, godot-ticino-*-prova-*> <steps, or - for none>
-ti_m3_9 ticino-zones-swap godot-ticino-16-prova-andermatt walk_slabs,lawn_kerbs,sett_edges,street_order,zone_names
+ti_1_m1 ticino-zones-swap godot-ticino-16-prova-melide-2 walk_slabs,lawn_kerbs,sett_edges,street_order,zone_names
