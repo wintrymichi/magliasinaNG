@@ -347,7 +347,7 @@ func _draw() -> void:
 	_layer.visible = false
 	add_child(_layer)
 	# above the line of the people on the street, which has the lowest 150 pixels
-	_sub.add_theme_stylebox_override("panel", UiTheme.box(Color(UiTheme.INK, 0.72), Vector2(18, 8), 6))
+	_sub.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_sub.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_sub.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_sub.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -357,15 +357,15 @@ func _draw() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	_sub.add_child(v)
-	_font(_who, 15, 650, Color("f0a070"))
-	_font(_said, 21, 500, UiTheme.PAPER)
+	_font(_who, 16, 800, UiTheme.PAPER)
+	_font(_said, 23, 500, UiTheme.PAPER)
 	_said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_said.custom_minimum_size.x = 760
 	for l: Label in [_who, _said]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(l)
 	_layer.add_child(_sub)
-	_card.add_theme_stylebox_override("panel", UiTheme.box(Color(UiTheme.INK, 0.72), Vector2(18, 10), 6))
+	_card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_card.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_card.offset_right = -28
@@ -376,7 +376,9 @@ func _draw() -> void:
 	c.add_theme_constant_override("separation", 2)
 	_card.add_child(c)
 	_font(_name, 21, 800, UiTheme.PAPER)
-	_font(_title, 16, 500, UiTheme.MUTED)
+	_font(_title, 17, 500, UiTheme.PAPER)
+	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	c.add_child(_name)
 	c.add_child(_title)
 	_layer.add_child(_card)
@@ -386,3 +388,5 @@ static func _font(l: Label, size: int, wght: int, color: Color) -> void:
 	l.add_theme_font_override("font", UiTheme.font(wght))
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))       # no box, as the words of the Hud
+	l.add_theme_constant_override("outline_size", size / 6 + 3)
