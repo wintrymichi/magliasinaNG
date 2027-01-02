@@ -65,9 +65,13 @@ light_there={
 "type": "int",
 "value": 0
 }
+light_new={
+"type": "vec3",
+"value": Vector3(-1, -1, 1)
+}
 light_tune={
 "type": "vec4",
-"value": Vector4(1, 0, 1, 0)
+"value": Vector4(1, 0, 1, 2)
 }
 light_ground={
 "type": "sampler2D",

@@ -37,7 +37,7 @@ func _run() -> void:
 		for i in 120:
 			await get_tree().process_frame
 		for turn in int(Game.option("turns", "2")):
-			g.light_field.pieces = [6, 1, 16][turn % 3]
+			g.light_field.pieces = [2, 1, 4][turn % 3]
 			for v in 2:
 				Graphics.set_option("indirect", v, false)
 				for i in 120:                # a change of the choices makes programs again for a while
@@ -51,7 +51,7 @@ func _run() -> void:
 				for i in 30:
 					await get_tree().process_frame
 				_tell("%s %d" % [p, v], await _measure(float(Game.option("seconds", "5")), Callable()))
-	g.light_field.pieces = 6
+	g.light_field.pieces = 2
 	if Game.option("road") != "":
 		g.car.freeze = true
 		bench = load("res://tests/bench.gd").new()     # its road and _put, without its run
@@ -106,6 +106,11 @@ func _measure(seconds: float, goes: Callable) -> Array:
 		await get_tree().process_frame
 		var now := Time.get_ticks_usec()
 		ms.append((now - last) / 1000.0)
+		if ms[-1] > 40.0:
+			var f: LightField = g.light_field
+			print("COST slow %.0f ms at %.1f s: reading %s, laying %s, standing %d, lit %d, tones %d; scripts %.1f ms, drawing %.1f ms" % [ms[-1], (now - t0) / 1e6, f._doing if f._task >= 0 else "-",
+					not f._laying.is_empty(), f._there.size(), f._lit.size(), f._tones.size(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+					RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()])
 		last = now
 		gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
 		_clock()
