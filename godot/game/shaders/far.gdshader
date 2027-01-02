@@ -45,7 +45,7 @@ void fragment() {
 		ivec2 t = clamp(ivec2(floor(tile)), ivec2(0), ivec2(3));
 		if ((covered >> (t.x + 4 * t.y) & 1) == 1) discard;
 	}
-	if (both && fade_far(fade_patch(at * TILE_M), FRAGCOORD.xy) >= fade_comes(tile_fade(rel, last > 0.0 ? last : view_m))) discard;
+	if (both && fade_far(fade_hill(at * TILE_M, up_m), FRAGCOORD.xy) >= fade_comes(tile_fade(rel, last > 0.0 ? last : view_m))) discard;
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;
@@ -68,7 +68,9 @@ void fragment() {
 			float lod = clamp(log2(max(sqrt(length(px) * length(py)), 1e-4) * 20.0), 0.0, 8.0);
 			float rock = bare_rock(grey, nn.y, m, up_m, lod);
 			vec3 rn = nn;
-			vec3 c = mix(alp_meadow(m, nn.z, lod), crag(p, px, py, nn, up_m, rn), rock);
+			vec3 c = vec3(0.0);
+			if (rock < 1.0) c = alp_meadow(m, nn.z, lod) * (1.0 - rock);
+			if (rock > 0.0) c += crag(p, px, py, nn, up_m, rn) * rock;
 			ALBEDO = mix(ALBEDO, c, hill);
 			NORMAL = normalize((VIEW_MATRIX * vec4(mix(nn, rn, rock * hill), 0.0)).xyz);
 		}

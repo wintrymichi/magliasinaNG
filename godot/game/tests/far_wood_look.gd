@@ -130,7 +130,7 @@ func _variants(what: String) -> void:
 func _clock(what: String, n: int) -> void:
 	var v := get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(v, true)
-	for i in 60:
+	for i in mini(60, 2 * n):
 		await get_tree().process_frame
 	var all := PackedFloat32Array()
 	var card := PackedFloat32Array()

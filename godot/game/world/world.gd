@@ -900,6 +900,13 @@ func _terrain_node(d: TerrainTileData, par: Dictionary) -> Node3D:
 	m.set_shader_parameter("drops", ImageTexture.create_from_image(d.drops))
 	m.set_shader_parameter("normals", ImageTexture.create_from_image(d.normals))
 	m.set_shader_parameter("layers", ImageTexture.create_from_image(d.layers))
+	var hills := d.high > 1300.0
+	var crag: PackedFloat32Array = par.get("layer_crag", PackedFloat32Array())
+	if not hills:
+		var there := d.layers.get_data()
+		for i in crag.size():
+			hills = hills or crag[i] > 0.9 and there.has(i)
+	m.set_shader_parameter("mountains", hills)
 	var mi := MeshInstance3D.new()
 	mi.material_override = m
 	mi.custom_aabb = AABB(Vector3(0, d.low - 1, -384), Vector3(384, d.high - d.low + 2, 384))
