@@ -703,6 +703,18 @@ def bus_stop(_name):
     return [(0, {"free_prop": p})]
 
 
+def railing(name):
+    """Modelled in Blender (godot/rails): no shape of the level, godot/export/railings.py puts them where a place has its own."""
+    with open(os.path.join(REPO, "godot", "rails", "pack", name + "_1.json")) as f:
+        d = json.load(f)
+    r = np.array(d["rows"], float).reshape(-1, 9)
+    k = np.array(d["index"]).reshape(-1, 3)[:, ::-1].ravel()          # there clockwise and y up, as in Godot
+    up = lambda a: np.stack([a[:, 0], -a[:, 2], a[:, 1]], 1)
+    p = Part()
+    p.add(up(r[k, :3]), up(r[k, 3:6]), r[k, 6:8], np.repeat(r[k, 8:] * .65, 3, 1))
+    return [(0, {"free_metal": p})]
+
+
 def shapes():
     """{type or file name of the level: (maker, shape it stands for)}"""
     out = {}
@@ -723,6 +735,7 @@ def shapes():
     out.update(edge_lawn_a=edge_grass, edge_lawn_b=edge_grass)
     out.update({n: prop(n) for n in rm.MODELS if n not in rf.MODELS and n != "_post"})
     out["italy_city_busstop"] = bus_stop
+    out.update(railing_bars=railing, railing_pipes=railing)
     return out
 
 

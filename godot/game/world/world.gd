@@ -95,6 +95,7 @@ func _ready() -> void:
 		s.get_rid()
 		s.get_shader_uniform_list()
 	TreeLibrary.setup()
+	RoadRails.setup()
 	FarWood.setup()
 	for s: Shader in FarWood.shaders():
 		s.get_rid()
@@ -728,6 +729,7 @@ func _work(j: Dictionary) -> void:
 						if c.is_in_group("g_cover"):
 							node.remove_child(c)
 							c.free()
+				RoadRails.fit(node)
 				for c in node.get_children():
 					if c is GeometryInstance3D:
 						InstanceChunk.set_last(c, 384.0 * j.r)
