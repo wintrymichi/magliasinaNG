@@ -22,7 +22,7 @@ func _piece(size: Vector2, at: Vector3, shader: String, name_: String, albedo: S
 	for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
 		st.set_normal(Vector3.UP)
 		st.set_color(Color.WHITE)
-		st.set_uv(Vector2(1.0 - c.x, c.y * 100) if metres == 0.0 else Vector2(c.x * size.x, c.y * size.y) / metres)
+		st.set_uv(Vector2(c.x - 5.0 if at.x < 0 else 1.0 - c.x, c.y * 100) if metres == 0.0 else Vector2(c.x * size.x, c.y * size.y) / metres)
 		st.add_vertex(at + Vector3((c.x - 0.5) * size.x, 0, (c.y - 0.5) * size.y))
 	st.generate_tangents()
 	var m := ShaderMaterial.new()
