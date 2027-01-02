@@ -7,7 +7,7 @@ La mappa è libera per uso non commerciale, con licenza CC BY-NC 4.0.
 Nel gioco non c'è nessun file di BeamNG.drive.
 
 [font_size=20][b]Dati della mappa[/b][/font_size]
-© swisstopo: swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissBUILDINGS3D 3.0, swissTLM3D, swissNAMES3D
+© swisstopo: swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissBUILDINGS3D 3.0, swissTLM3D, swissNAMES3D, Carta nazionale, elenco ufficiale degli indirizzi degli edifici
 Misurazione ufficiale: Ufficio del catasto e dei riordini fondiari, Cantone Ticino (geodienste.ch)
 Registro federale degli edifici e delle abitazioni (Ufficio federale di statistica)
 © OpenStreetMap contributors, ODbL 1.0
@@ -21,6 +21,7 @@ Motori: simulati con firing-order di Meenic (github.com/Meenic/firing-order), li
 Caccia: registrazioni di un Saab J 35 Draken di Work With Sounds / Torsten Nilsson (workwithsounds.eu), CC BY 4.0, tagliate e rielaborate
 Scoppi dello scarico: da una registrazione di ARMYTRIX OFFICIAL SECOND CHANNEL (YouTube, su Wikimedia Commons), CC BY 3.0, tagliata e rielaborata
 Tutto il resto: Joseph Sardin, BigSoundBank.com
+Radio: Kevin MacLeod (incompetech.com), CC BY 4.0; noaccordion, Pascal Regnaudin, DeNagua, Mark Bodino, CC BY 3.0; Lucas Gonze, CC0; Pracchia-78 e dischi dal 1911 al 1922, pubblico dominio
 L'elenco completo, con i link, è più sotto.
 
 [font_size=20][b]Caratteri[/b][/font_size]

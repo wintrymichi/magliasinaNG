@@ -20,10 +20,62 @@ uniform float clear_m = 2.6;                 // metres until the bottom is nearl
 uniform float wave = 1.0;                    // strength of the waves
 uniform bool river = false;
 
+// Round a boat the flat lake gives way to a net with real waves (boat/lake_waves.gd), drawn with this shader too: patch_on.
+// x, z: its middle, y: the lake's level, w: half its side, 0 without a boat
+global uniform vec4 lake_patch;
+uniform bool patch_on = false;
+uniform vec4 waves[6];                        // wave numbers east and south, height (m), rad/s: as Lake.wave()
+uniform float wind = 1.0;
+uniform sampler2D wake : hint_default_black, filter_linear, repeat_disable;       // slope, height, foam (wake.glsl)
+uniform bool wake_on = false;
+uniform vec4 wake_at;                         // the square's corner and side
+uniform vec4 lakes[16];                       // the lake's rectangles
+uniform int lake_count = 0;
+uniform mat4 boat_in = mat4(1.0);             // from the scene to the boat's axes: no water is drawn inside its hull
+uniform vec4 hull[14];                        // half width and height of the chine, the same of the deck's edge
+uniform float hull_keel[14];
+uniform vec2 hull_z;
+
 varying vec3 at;
+
+// the waves die away towards the net's rim
+float patch_fade(vec2 p) {
+	vec2 d = abs(p - lake_patch.xz);
+	return 1.0 - smoothstep(0.45, 0.93, max(d.x, d.y) / max(lake_patch.w, 1.0));
+}
+
+// slope east, slope south, height
+vec3 sines(vec2 p) {
+	vec3 h = vec3(0.0);
+	for (int i = 0; i < 6; i++) {
+		float a = dot(waves[i].xy, p) - waves[i].w * wave_clock;
+		h += waves[i].z * vec3(waves[i].xy * cos(a), sin(a));
+	}
+	return h * wind;
+}
+
+bool in_boat(vec3 p) {
+	vec3 q = (boat_in * vec4(p, 1.0)).xyz;
+	float i = (q.z - hull_z.x) / (hull_z.y - hull_z.x) * 13.0;
+	if (i <= 0.0 || i >= 13.0) return false;
+	int k = int(i);
+	float f = i - float(k);
+	vec4 s = mix(hull[k], hull[k + 1], f);
+	float low = mix(hull_keel[k], hull_keel[k + 1], f);
+	float x = abs(q.x) + 0.02;
+	if (q.y < low || q.y > s.w + 0.25) return false;
+	return q.y < s.y ? x < s.x * (q.y - low) / max(s.y - low, 0.01) : x < mix(s.x, s.z, clamp((q.y - s.y) / max(s.w - s.y, 0.01), 0.0, 1.0));
+}
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	if (patch_on) {
+		float h = sines(at.xz).z;
+		if (wake_on) h += textureLod(wake, (at.xz - wake_at.xy) / wake_at.z, 0.0).z;
+		h *= patch_fade(at.xz);
+		VERTEX.y += h;
+		at.y += h;
+	}
 }
 
 vec3 view_at(vec2 uv, float d, mat4 inv) {
@@ -38,6 +90,27 @@ vec2 slope(vec2 uv) {
 
 void fragment() {
 	if (fade_far(fade_patch(at.xz), FRAGCOORD.xy) < tile_fade(at.xz - INV_VIEW_MATRIX[3].xz, view_m)) discard;
+	vec3 swell = vec3(0.0);
+	vec4 trail = vec4(0.0);
+	float milk = 0.0;
+	if (patch_on) {
+		bool there = false;
+		for (int i = 0; i < lake_count; i++)
+			there = there || (at.x >= lakes[i].x && at.z >= lakes[i].y && at.x <= lakes[i].z && at.z <= lakes[i].w);
+		if (!there || in_boat(at)) discard;
+		float whole = patch_fade(at.xz);
+		swell = sines(at.xz) * whole;
+		if (wake_on) {
+			vec2 w = (at.xz - wake_at.xy) / wake_at.z;
+			if (all(greaterThan(w, vec2(0.002))) && all(lessThan(w, vec2(0.998)))) {
+				trail = textureLod(wake, w, 0.0) * whole;
+				swell += trail.xyz;
+			}
+		}
+	} else if (!river && lake_patch.w > 0.0 && abs(at.y - lake_patch.y) < 0.3
+			&& max(abs(at.x - lake_patch.x), abs(at.z - lake_patch.z)) < lake_patch.w) {
+		discard;
+	}
 	// whole numbers of repeats in 384 m and of repeats in 384 s
 	vec2 p = at.xz / 384.0;
 	float t = wave_clock / 384.0;
@@ -47,8 +120,9 @@ void fragment() {
 			+ slope((p + p.yx * vec2(1.0, -1.0)) * 90.0 + vec2(31.0, -23.0) * t) * 0.30;
 	float dist = length(VERTEX);
 	// calm and rough patches, as the wind makes them
-	float wind = 0.45 + 0.9 * texture(wave_normals, p * 3.0 + vec2(1.0, 0.0) * t).r;
-	s *= wave * wind * 0.16;
+	float gust = 0.45 + 0.9 * texture(wave_normals, p * 3.0 + vec2(1.0, 0.0) * t).r;
+	s *= wave * gust * 0.16;
+	s -= swell.xy;
 	vec3 n = normalize(vec3(s.x, 1.0, s.y));
 	vec3 nv = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	vec3 up = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
@@ -110,13 +184,26 @@ void fragment() {
 
 	// a thin line of foam where the water ends
 	float foam = river ? 0.0 : smoothstep(0.10, 0.0, thick * abs(dot(v, up)) + abs(s.x) * 0.3) * 0.25;
+	float fizz = 0.0;
+	if (wake_on) {
+		// foam in flakes and threads: where there is less of it only the thickest places stay white
+		float f1 = texture(wave_normals, at.xz / 384.0 * 110.0).r, f2 = texture(wave_normals, at.zx / 384.0 * 37.0 + 0.3).g;
+		float n1 = clamp((f1 * 0.6 + f2 * 0.4 - 0.5) * 2.2 + 0.5, 0.0, 1.0);
+		float much = clamp(trail.w, 0.0, 1.0);
+		fizz = smoothstep(1.0 - much, 1.35 - much * 0.9, n1 + 0.12) * smoothstep(0.02, 0.25, much);
+		foam = max(foam, fizz * 0.92);
+		milk = much * much * (1.0 - foam);
+	}
 	// light goes sideways under water: a shadow on it is only half a shadow
 	ALBEDO = mix(tint.rgb * (vec3(1.0) - left) * 0.45, vec3(0.75), foam);
 	EMISSION = seen * left * (1.0 - f) * (1.0 - foam) + tint.rgb * (vec3(1.0) - left) * day_light.rgb * day_light.a * 0.55;
-	ROUGHNESS = mix(0.04, 0.22, smoothstep(60.0, 1500.0, dist));
+	ROUGHNESS = mix(mix(0.04, 0.22, smoothstep(60.0, 1500.0, dist)), 0.75, fizz);
 	SPECULAR = 0.26;                         // 2 %
 	METALLIC = 0.0;
-	RADIANCE = hit;
+	RADIANCE = vec4(hit.rgb, hit.a) * (1.0 - fizz);
+	// bubbles under the surface make the water lighter
+	ALBEDO = mix(ALBEDO, vec3(0.30, 0.46, 0.44), milk * 0.55);
+	EMISSION *= 1.0 - 0.7 * milk;
 	if (under) {
 		ALBEDO = tint.rgb;
 		EMISSION = seen * 0.5;

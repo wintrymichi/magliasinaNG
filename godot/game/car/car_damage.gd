@@ -327,7 +327,7 @@ func _break_pane(k: String) -> void:
 	_parts[k].node.visible = false
 	_shards(_parts[k].mid, 40)
 	if sound:
-		sound.shot(sound._any("hit_glass"), _parts[k].mid, 0.5)
+		sound.blows.play("pane_break", _parts[k].mid, 0.55, 1.15, 0.0, true)
 
 
 ## Another material on a node; what it had is kept for the repair.

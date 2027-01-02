@@ -76,6 +76,9 @@ func _init(w: TicinoWorld, c: Car, s: NearSolids) -> void:
 	car = c
 	solids = s
 	car.struck.connect(_touched)
+	broke.connect(func(what: String, at: Vector3, lost: float) -> void:
+		if sound:
+			sound.blows.broke(what, at, lost))
 
 
 func _ready() -> void:
@@ -206,9 +209,8 @@ func strike(at: Vector3, n: Vector3, energy: float, kg: float, what: String) -> 
 
 ## A blow away from the car, such as a tree that lands.
 func sound_at(what: String, at: Vector3, volume: float) -> void:
-	var far := at.distance_to(car.global_position)
-	if sound and far < 60.0:
-		sound.shot("hit_%s_%d" % [what, randi() % maxi(Sound.count("hit_" + what), 1)], car.global_transform.affine_inverse() * at, volume, 0.75)
+	if sound:
+		sound.blows.fell(what, at, volume)
 
 
 ## The car's own damage (car_damage.gd): the ends of what it met and its change of speed there, all in the scene.
@@ -845,6 +847,8 @@ func _break_wall(at: Vector3, n: Vector3, v: Vector3, end_on := false) -> bool:
 	rubble.flakes(place, v * 0.4 + n * 2.0, Vector3(1.0, 0.9, 1.0), Color(0.60, 0.42, 0.34, 1.0), 0.05)
 	_later.append(func() -> void:
 		if bare.glass > 0.2:
+			if sound:
+				sound.blows.pane(place, bare.glass)
 			rubble.flakes(place, v * 0.3 + n * 2.0, Vector3(1.0, 0.7, 1.0), Color(0.75, 0.87, 0.9, 0.8), 0.06))
 	took.append(Time.get_ticks_usec() - t0)
 	stats.last = took                        # after the shape, the collision, all of it (microseconds)
