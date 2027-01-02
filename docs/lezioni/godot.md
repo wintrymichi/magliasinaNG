@@ -1441,3 +1441,4 @@ michi, build 41: 13 to 17 fps at 170 to 200 km/h in Lugano, 70 standing. Not rep
   in tiles out to 1.5 km. `ChunkRange` keeps them off the card until the car comes near: 5,600 to 1,340 lists, 265 MB less, so the plants cost nothing. New repeated things should go through InstanceChunk.
 - What `SlowFrames` called "sound" (450 ms after a jump) was the jump itself: code after an `await` runs before the first script. It has a name of its own now, "after waiting".
 - Lumps of a broken wall hung in the air: jammed in the opening, or lying on what was broken later. `Rubble._held_up` asks one piece a step whether anything is under it and lets it fall.
+- Credits for files of the game are read with `*` only: a line with `{a,b}` names nothing for `shared/assets/check.py --repo`, and the build and the push stop. Write each path.
