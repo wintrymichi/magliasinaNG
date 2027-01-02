@@ -112,6 +112,7 @@ func _find(what: String, nth: int) -> Dictionary:
 						list.append([p.distance_to(home), p, x.basis.z.normalized() if "rail" in what else Vector3.ZERO])
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	print("%d of %s" % [list.size(), what])
+	var taken: Array[Vector3] = []
 	var run := float(Game.option("run", "16"))
 	var skew := deg_to_rad(float(Game.option("angle", "0")))
 	for l: Array in list.slice(0, 1500):
@@ -148,6 +149,11 @@ func _find(what: String, nth: int) -> Dictionary:
 				ok = ok and _ray(o, o + dir.rotated(Vector3.UP, x) * room).is_empty()
 			if not ok:
 				continue
+			# --apart=30: each spot so many metres from those before it, so that it is another house
+			var apart := float(Game.option("apart", "0"))
+			if apart > 0.0 and taken.any(func(o: Vector3) -> bool: return o.distance_to(p) < apart):
+				continue
+			taken.append(p)
 			nth -= 1
 			if nth < 0:
 				return {"at": p, "dir": dir, "from": down.position}

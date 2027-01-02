@@ -231,7 +231,7 @@ func _view(t: Transform3D) -> void:
 			# over the turret and a little to the right, so that the gun does not hide what it aims at
 			var at := t.origin + Vector3(0, spec.chase.y, 0)
 			var dir := look.z * spec.chase.x + Vector3(0, 0.55, 0)
-			var q := PhysicsRayQueryParameters3D.create(at, at + dir * 1.04, Car.GROUND, [game.car.get_rid()])
+			var q := PhysicsRayQueryParameters3D.create(at, at + dir * 1.04, Car.GROUND | Destruction.ONLY_SIGHT, [game.car.get_rid()])
 			var hit := get_world_3d().direct_space_state.intersect_ray(q)
 			if hit:
 				dir = dir.normalized() * maxf(at.distance_to(hit.position) - 0.4, 2.5)

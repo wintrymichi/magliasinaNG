@@ -4,6 +4,7 @@ extends "res://tests/destruction_test.gd"
 ##       --do=board,house,shoot,car,out [--nth=0] [--kmh=35] [--out=<folder>] [--film=1]
 
 var tank: Tank
+var nth := -1
 
 
 func _ready() -> void:
@@ -85,8 +86,24 @@ func _board() -> void:
 	tank._see(Tank.BEHIND)
 
 
+## --do=houses --many=5 --apart=30: one house after the other, each counted from the place where the game began.
+func _houses() -> void:
+	var tile := WorldOrigin.tile_at(g.car.global_position)
+	var home := g.car.global_position + Vector3(0, 0.05, 0) - WorldOrigin.to_scene(tile)
+	for i in int(Game.option("many", "5")):
+		nth = i
+		tank.mover.gas = 0.0
+		g.car.linear_velocity = Vector3.ZERO
+		g.car.place(home + WorldOrigin.to_scene(tile), 0.0)
+		tank.mover.hold = 1.0
+		await _steps(60)
+		print("== house %d" % i)
+		tank.mover.hold = 0.0
+		await _house()
+
+
 func _house() -> void:
-	var s := await _find("house", int(Game.option("nth", "0")))
+	var s := await _find("house", int(Game.option("nth", "0")) if nth < 0 else nth)
 	if s.is_empty():
 		_ok("a house to drive at", false)
 		return
@@ -99,6 +116,7 @@ func _house() -> void:
 		await get_tree().physics_frame
 		if i > 60 and g.world._near_queue.is_empty() and g.destruction._tasks.is_empty():
 			break
+	print("   the wall is at %s" % (s.at - WorldOrigin.to_scene(Vector2i(25, 17))))
 	var side := dir.cross(Vector3.UP)
 	if out != "":
 		_look(s.at - dir * 9.0 + side * 9.0 + Vector3(0, 3.0, 0), s.at + Vector3(0, 1.0, 0))
