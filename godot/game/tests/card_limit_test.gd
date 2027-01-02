@@ -93,7 +93,22 @@ func _ready() -> void:
 	l.step = 3
 	for i in 75:
 		l.look(1.0)
-	_ok("87 %: the details stay short", l.step == 3)
+	_ok("87 %%, still: a step at a time up to below the marks (%d)" % l.step, l.step == 1)
+	mb[0] = 11240.0                          # 91.5 %: the last one tried was too much
+	l.look(1.0)
+	_ok("too much: back", l.step == 2)
+	mb[0] = 10735.0
+	for i in 200:
+		l.look(1.0)
+	_ok("and not tried again", l.step == 2)
+	l._may_try = true
+	l._tried = false
+	l._still = 0.0
+	l.step = 3
+	for i in 200:
+		mb[0] = 10735.0 + 120.0 * (i / 10 % 2)
+		l.look(1.0)
+	_ok("87 %, the number moves: the details stay short", l.step == 3)
 	l.anew()
 	_ok("a jump: all that was chosen", l.step == 0)
 	l.loads = func() -> bool: return true

@@ -16,6 +16,11 @@ const KEEP: Array[float] = [1.0, 0.8, 0.62, 0.45]       ## what is left of the d
 ## Below this a step is taken back. Just under the mark it went up and down: each step fills the card by 3 %, and after the way back of the free
 ## camera, when the engine's blocks are full of holes, that brought it back to the mark. A jump to another place begins with all that was chosen (anew).
 const BACK := 0.80
+## Above BACK, where the engine's blocks with holes keep the number for good (90 % after two ways back, 46): one step is tried when the number has
+## stood still for STILL_S and is clearly below the mark that the step brings back. If it comes to the mark after that, it isn't tried again before the next loading screen.
+const TRY := 0.02
+const STILL_S := 30.0
+const STILL := 0.005
 const CALM_S := 12.0                                    ## after a loading screen: what the card holds then is partly still the old map
 const LOOK_S := 1.0
 const DOWN_S := 6.0                                     ## after a step the next one waits: the tiles need some time to go
@@ -40,6 +45,10 @@ var _wait := 0.0
 var _room := 0.0                         # s there has been room for the step before
 var _up_s := UP_S
 var _since := INF                        # s since a step was taken back
+var _still := 0.0                        # s the number has stood still
+var _stood := 0.0                        # and where
+var _tried := false
+var _may_try := true
 var _asked := -1
 var _found := 0.0
 
@@ -95,13 +104,22 @@ func look(s: float) -> void:
 		_up_s = UP_S                         # a new place is judged anew
 		_since = INF
 		_room = 0.0
+		_may_try = true
+		_tried = false
 	else:
 		_calm -= s
+	if absf(part - _stood) > STILL or _calm > 0.0:
+		_stood = part
+		_still = 0.0
+	else:
+		_still += s
 	# not above FULL: what Windows once moved off the card stays slow. Build 45b after two ways back: 99 % at the peak, then 53 pictures a second instead of 64
 	if _calm > 0.0 and part <= FULL:
 		return
 	if step < MARKS.size() and part > MARKS[step]:
 		_room = 0.0
+		if _tried:
+			_may_try = false
 		if _since < AGAIN_S:
 			_up_s = minf(_up_s * 2.0, UP_MOST_S)
 		elif _since < INF:
@@ -115,6 +133,12 @@ func look(s: float) -> void:
 			_room = 0.0
 			_since = 0.0
 			_go(step - 1, part)
+	elif step > 0 and _may_try and _still >= STILL_S and part < MARKS[step - 1] - TRY:
+		_room = 0.0
+		_still = 0.0
+		_since = 0.0
+		_tried = true
+		_go(step - 1, part)
 	else:
 		_room = 0.0
 
@@ -124,6 +148,8 @@ func anew() -> void:
 	_room = 0.0
 	_up_s = UP_S
 	_since = INF
+	_may_try = true
+	_tried = false
 	if step > 0:
 		_go(0, used_mb.call() / card_mb)
 
