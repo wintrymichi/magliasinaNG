@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 #include "res://shaders/traffic_move.gdshaderinc"
+#include "res://shaders/light_field.gdshaderinc"
 
 global uniform float lamps;
 global uniform sampler2D surface_noise : filter_linear_mipmap, repeat_enable;     // see daylight.gd
@@ -138,4 +139,5 @@ void fragment() {
 		CLEARCOAT = 0.0;
 		EMISSION = vec3(0.0);
 	}
+	LIGHT_OF_THE_PLACE((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)
 }

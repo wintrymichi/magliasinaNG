@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://b3a5w8j43qi75"
+path="res://.godot/imported/light_ground.glsl-ef94c6d7208b26cb5b0187798b48ffc8.res"
+
+[deps]
+
+source_file="res://shaders/light_ground.glsl"
+dest_files=["res://.godot/imported/light_ground.glsl-ef94c6d7208b26cb5b0187798b48ffc8.res"]
+
+[params]
+

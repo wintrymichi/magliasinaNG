@@ -591,6 +591,8 @@ func _add_ready(limit_ms: float) -> void:
 				_near_loaded[j.key] = true
 			if j.kind == "terrain" or j.kind == "objects":
 				index.far.real_changed(j.kind, j.at, j.key, loaded)
+				if not _want_now.has(j.key):        # the focus moved on while it was read: nobody else would let it go here
+					_look_again = true
 		var ms := (Time.get_ticks_usec() - t1) / 1000.0
 		stats.added += 1
 		if ms > stats.worst_add_ms:

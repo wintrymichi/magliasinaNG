@@ -4,6 +4,7 @@
 
 #include "res://shaders/fade.gdshaderinc"
 #include "res://shaders/surface.gdshaderinc"
+#include "res://shaders/light_field.gdshaderinc"
 #include "res://shaders/headlight.gdshaderinc"
 #include "res://shaders/detail.gdshaderinc"
 #include "res://shaders/house.gdshaderinc"
@@ -298,7 +299,11 @@ void fragment() {
 		vec3 colour = ALBEDO;
 		float rough = 0.9;
 		if (surface == WALL || surface == PLINTH) {
+			// no plaster gives back more than about 0.6 of the light: the palest ones lost their tone in full sun
+			float pale = max(colour.r, max(colour.g, colour.b));
+			float plain = pale > 0.40 ? (0.40 + 0.22 * (1.0 - exp((0.40 - pale) / 0.22))) / pale : 1.0;
 			wall_add(surface == PLINTH, made, place, vcol.rgb, marks.x, marks.y, length(VERTEX), n, colour, rough);
+			colour *= plain;
 		} else if (surface == BRICK || surface == PANEL) {
 			colour *= surface == BRICK ? 0.62 : 0.84;              // the mean of the pictures of the packs, linear
 			block_add(surface == BRICK, made, place, vcol.rgb, marks.x, marks.y, length(VERTEX), n, colour, rough);
@@ -353,7 +358,7 @@ void fragment() {
 			}
 			surface_add(surface, place, length(VERTEX), n, colour, rough);
 			if (surface == 0) asphalt_add(place, n, colour);
-			if (surface == 0) SPECULAR = 0.27;          // asphalt: rough down into its pores, or it is white against the sun
+			if (surface == 0) { SPECULAR = 0.42; rough *= 0.84; }          // asphalt: rough down into its pores, or it is white against the sun
 		}
 #endif
 		ALBEDO = colour;
@@ -409,4 +414,5 @@ void fragment() {
 	float glare = in_beam(place, normalize((INV_VIEW_MATRIX * vec4(flat_n, 0.0)).xyz));
 	ALBEDO *= glare;
 	SPECULAR *= glare;
+	LIGHT_OF_THE_PLACE(place)
 }

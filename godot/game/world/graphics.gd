@@ -13,11 +13,12 @@ enum { SKY_ONLY, SCREEN, RAYS }                 ## reflections
 const OPTIONS := {
 	"quality": ["Qualità grafica", ["Bassa", "Media", "Alta", "Ultra", "Personalizzata"], 2],
 	"scale": ["Risoluzione 3D", ["50%", "59%", "67%", "77%", "100%"], 4],
-	"aa": ["Anti-aliasing", ["Nessuno", "FXAA", "SMAA", "MSAA 2x", "MSAA 4x", "MSAA 8x"], 4],
+	"aa": ["Anti-aliasing", ["Nessuno", "FXAA", "SMAA", "MSAA 2x", "MSAA 4x", "MSAA 8x", "TAA (temporale)", "TAA + MSAA 2x"], 4],
 	"shadows": ["Ombre", ["Basse", "Medie", "Alte", "Ultra"], 2],
 	"ao": ["Occlusione ambientale", ["Spenta", "Normale", "Alta", "Ray tracing (sperimentale)"], 1],
 	"reflections": ["Riflessi", ["Solo cielo", "Normali", "Ray tracing (sperimentale)"], 1],
 	"paint_mirror": ["Case e alberi riflessi sull'auto", ["No", "Sì"], 1],
+	"indirect": ["Luce indiretta", ["Uguale ovunque", "Secondo il luogo"], 1],
 	"bounce": ["Luce riflessa dalle superfici", ["No", "Sì"], 1],
 	"view": ["Distanza visiva", ["Breve", "Media", "Lunga"], 2],
 	"detail": ["Dettaglio di case e alberi", ["Basso", "Medio", "Alto"], 1],
@@ -46,7 +47,7 @@ const ENVIRONMENT := ["time", "time_flow", "weather", "mist", "road"]
 ## What Bassa, Media, Alta and Ultra mean. Ray tracing is never part of them: it is the player's own choice.
 const PRESETS := {
 	"scale": [3, 4, 4, 4], "aa": [1, 3, 4, 4], "shadows": [0, 1, 2, 3], "ao": [0, 1, 1, 2], "reflections": [0, 0, 1, 1],
-	"paint_mirror": [0, 0, 1, 1], "bounce": [0, 0, 1, 1], "view": [0, 1, 2, 2], "detail": [0, 1, 1, 2], "grass": [1, 2, 3, 4], "tall": [0, 1, 2, 2], "woods": [0, 1, 1, 2], "textures": [0, 1, 2, 3], "relief": [0, 1, 1, 1],
+	"paint_mirror": [0, 0, 1, 1], "indirect": [0, 1, 1, 1], "bounce": [0, 0, 1, 1], "view": [0, 1, 2, 2], "detail": [0, 1, 1, 2], "grass": [1, 2, 3, 4], "tall": [0, 1, 2, 2], "woods": [0, 1, 1, 2], "textures": [0, 1, 2, 3], "relief": [0, 1, 1, 1],
 	"clouds": [0, 1, 2, 3], "lights": [0, 1, 2, 3], "glow": [0, 1, 1, 1], "mist": [0, 1, 2, 2],
 	"smoke": [1, 2, 3, 3], "motion_blur": [0, 0, 1, 1], "focus": [0, 1, 1, 1], "exposure": [0, 1, 1, 1],
 	"film": [0, 1, 1, 1],
