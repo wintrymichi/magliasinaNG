@@ -11,6 +11,7 @@ uniform vec3 speed;                    // m/s, of the rain as the camera sees it
 uniform mat4 car_in;                   // from the scene into the car
 uniform float amount = 1.0;            // 0 to 1, the share of the streaks that is drawn
 uniform float wide = 0.0022;           // m
+uniform float strong = 1.0;            // more where the picture is put together from the last ones (TAA, FSR 2): a streak is in one of them only
 
 varying float seen;
 
@@ -30,8 +31,8 @@ void vertex() {
 	float len = clamp(length(along), 0.10, 1.1);
 	along = normalize(along) * len;
 	float px = far * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
-	float w = max(wide, px * 1.1);
-	seen *= clamp(wide / w * 1.6, 0.05, 1.0) * mix(1.0, 0.75, smoothstep(0.2, 1.1, len));
+	float w = max(wide * strong, px * (strong > 1.0 ? 1.8 : 1.1));
+	seen *= clamp(wide * strong / w * 1.6, 0.05, 1.0) * mix(1.0, 0.75, smoothstep(0.2, 1.1, len));
 	vec3 across = normalize(cross(along, to) + vec3(1e-5, 0.0, 0.0));
 	VERTEX = seen > 0.0 ? p + across * (UV.x - 0.5) * w + along * (UV.y - 0.5) : vec3(0.0, -1e6, 0.0);
 	NORMAL = vec3(0.0, 1.0, 0.0);
@@ -44,7 +45,7 @@ void fragment() {
 	ALBEDO = vec3(0.85, 0.90, 1.0);
 	ROUGHNESS = 1.0;
 	float side = 1.0 - abs(UV.x * 2.0 - 1.0), end = 1.0 - abs(UV.y * 2.0 - 1.0);
-	ALPHA = seen * smoothstep(0.0, 0.6, side) * smoothstep(0.0, 0.5, end) * 0.62;
+	ALPHA = seen * smoothstep(0.0, 0.6, side) * smoothstep(0.0, 0.5, end) * min(0.62 * strong, 1.0);
 }
 
 // water has no side in the shade: it takes the light of lamps and headlights from anywhere, most when one looks towards them

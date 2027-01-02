@@ -1326,6 +1326,15 @@ Mistakes on the way:
 - A picture of the real map costs about 5 minutes in the cloud: look at drops with `tests/rain.tscn`, at a whole storm with `tests/storm_test.tscn`.
 - A test scene with a parse error does not end, it waits for the timeout: look at the first lines of its log at once.
 - `graphics_test` needs the folder /tmp/shots, else only its picture fails.
+- First pictures on the real card (Lugano, Ultra, 1440p; a storm costs about 0.2 ms more than a fair day, 4 samples only). Repaired after them, NOT yet seen
+  on the PC again: the rear window seen from behind was grey noise (drops under two pixels now fade), rings by a street lamp at night looked like blisters
+  (thinner, flatter), TAA swallowed the streaks (`strong` 2.5 in `rain_drops.gdshader`), the mirrors showed a dry green road, a storm by day was too dark.
+- Second look on the card (79070ba7): window, rings and TAA streaks right. Mirrors still green, wiped glass still full of drops, cabin nearly black. Then:
+  mirrors lose their colour in rain, longer wipers, drops start small after a sweep; not seen on the PC again. The cabin is black plastic: of 255 it has 38
+  on a fair day, 28 under clouds, 21 in a storm in the test scene, so it was left.
+- Fps, Lugano centre, car still, Ultra, 1440p, PROVISIONAL (another heavy job ran on the PC): fair day 53.8 mean, 37.8 slowest 1 %, storm 52.2 and 22.0; card
+  18.21 and 18.26 ms. The picture in which a flash is born took 18.7 ms; a 52 ms one came near a flash, but the fair day had one too. Measure again.
+- Open: no picture under a real bridge; the picture test of the rain sometimes does not end after its last picture in the cloud, cause unknown.
 
 ## Indirect light by the place (2027-01-02)
 
