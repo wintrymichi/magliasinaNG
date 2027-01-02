@@ -1593,3 +1593,10 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
 - PC, build 45: driving 3.4 s after leaving the camera 5 km away (44: 24.3 s), 5.9 s from 10 km, highest 93 and 96 % of the card. But the details never came back: a step was taken back only 7 % below its mark
   for 30 s, and after jumps the card stays at 87 %, because half empty blocks count as full. Now the marks are 89, 92 and 94 %, a step comes back 1.5 % below its mark after 20 s, and nothing is
   judged until 12 s after a loading screen unless the card is over 100 %. What keeps it from swinging is only the longer wait after a step that came back too early.
+
+### The start video loses time while the map loads (2027-01-02, open, for build 46)
+
+Headless with `--slow=60` and the exported order of the start: under the video three long frames, 168 ms (the jump), 345 ms and
+180 ms (`World._start_jobs`, where the first tiles of two zones are ready). The suspect is `_zone_shader`, which makes the look of
+a whole zone in one piece on the main thread; not measured line by line yet. `world.gentle` does not reach it, it only limits what is
+added. The same piece of work would also be a hitch when driving into a new zone. Next step: time its parts, then spread them.
