@@ -30,7 +30,7 @@ const OPTIONS := {
 	"clouds": ["Nuvole", ["Basse", "Medie", "Alte", "Ultra"], 2],
 	"lights": ["Luci notturne", ["Poche", "Medie", "Tante", "Massime"], 2],
 	"glow": ["Bagliore delle luci", ["No", "Sì"], 1],
-	"mist": ["Nebbia volumetrica", ["No", "Leggera", "A banchi", "Fitta"], 2],
+	"mist": ["Nebbia", ["No", "Leggera", "A banchi", "Fitta"], 2],
 	"lake": ["Lago a specchio", ["Quello che si vede", "Completo (pesante)"], 0],
 	"smoke": ["Fumo, polvere e spruzzi", ["No", "Leggeri", "Densi", "Volumetrici"], 3],
 	"drops": ["Gocce di pioggia", ["Poche", "Medie", "Tante"], 1],
@@ -44,6 +44,8 @@ const OPTIONS := {
 	"weather": ["Meteo", ["Sereno", "Poco nuvoloso", "Nuvoloso", "Coperto", "Pioggia leggera", "Pioggia", "Temporale"], 1],
 	"flashes": ["Lampi", ["No", "Tenui", "Forti"], 2],
 }
+## Not the picture but the world: the menu shows these on its page "Ambiente", all the others on "Video".
+const ENVIRONMENT := ["time", "time_flow", "weather", "flashes", "mist", "road"]
 ## What Bassa, Media, Alta and Ultra mean. Ray tracing is never part of them: it is the player's own choice.
 const PRESETS := {
 	"scale": [3, 4, 4, 4], "aa": [1, 3, 4, 4], "shadows": [0, 1, 2, 3], "ao": [0, 1, 1, 2], "reflections": [0, 0, 1, 1],
