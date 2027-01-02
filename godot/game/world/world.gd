@@ -6,6 +6,7 @@ extends Node3D
 ## adds what is ready, nearest first, for at most ADD_BUDGET_MS a frame. Nothing calls load() while others load: a
 ## load() in a worker or on the main thread can wait for the other one for ever. Every tile is one node, placed from its whole tile coordinates.
 
+const LOOK_US := 2000                    ## of a picture, for the look of a new zone (_make_looks)
 const ADD_BUDGET_MS := 3.0
 const MAX_JOBS := 4
 const TREES_R := 4                      # tiles: the object files with the trees
@@ -80,6 +81,7 @@ var _near_all := 0                       # pieces load_now waits for
 var _near_m := 0.0
 var _longest := 0                        # ms, of the frames of load_now
 var _told := {}                         # zone -> its materials that have a kind of surface (Surfaces)
+var _looks := {}                        # zone -> its look while it is being made: {files, asked, res, at, others, albedo, task}
 var _shaders := {}                      # zone -> {parameter: value} of its terrain
 var _kept: Array[Shader] = []
 const SHIFT_US := 1000
@@ -105,6 +107,8 @@ func _ready() -> void:
 			_kept.append(load("res://shaders/world_%s%s.gdshader" % [a, b]))
 	_kept.append(load("res://shaders/water.gdshader"))
 	_kept.append(preload("res://shaders/terrain.gdshader"))
+	for step in TerrainMesh.STEPS:             # 30 ms, not when the first tile comes
+		TerrainMesh.grid(step)
 	_kept.append(preload("res://shaders/far.gdshader"))
 	# load() alone does not make the shader on the GPU side: its first user does, holding the shader's lock while it waits
 	# for the main thread. When that was a worker and a frame needed the same shader, the game stopped for ever.
@@ -479,15 +483,9 @@ func _process(dt: float) -> void:
 func _files(j: Dictionary) -> PackedStringArray:
 	match j.kind:
 		"terrain":
-			var out := PackedStringArray([index.path(j.zone, "terrain/%d_%d.res" % [j.at.x, j.at.y])])
 			if not _shaders.has(j.zone):
-				out.append(index.path(j.zone, "terrain/layers.res"))
-				for l: Dictionary in index.zones[j.zone].layers:
-					var m := index.path(j.zone, "materials/%s.res" % str(l.material).validate_filename())
-					if not m in out:
-						out.append(m)
-				out.append_array(Surfaces.files(index.path(j.zone, "").trim_suffix("/")))
-			return out
+				_look_of(j.zone)
+			return [index.path(j.zone, "terrain/%d_%d.res" % [j.at.x, j.at.y])]
 		"ground", "plants":
 			return [index.path(j.zone, "terrain/%d_%d.res" % [j.at.x, j.at.y])]
 		"objects":
@@ -527,9 +525,13 @@ func _exit_tree() -> void:
 	for t: int in _works:
 		Pool.wait(t)
 	_works.clear()
-	for j: Dictionary in _reading:
+	for l: Dictionary in _looks.values():
+		if l.task >= 0:
+			Pool.wait(l.task)
+	for j: Dictionary in _reading + _looks.values().filter(func(l: Dictionary) -> bool: return l.asked and l.res.is_empty()):
 		for f: String in j.files:
 			ResourceLoader.load_threaded_get(f)
+	_looks.clear()
 	for j: Dictionary in _ready_list + _growing:
 		for c: Node in j.get("kids", []):
 			c.free()
@@ -578,15 +580,16 @@ func _start_jobs() -> void:
 		if WorkerThreadPool.is_task_completed(t):
 			Pool.wait(t)
 			_works.erase(t)
+	_make_looks()
 	for j: Dictionary in _reading.duplicate():
+		if j.kind == "terrain" and not _shaders.has(j.zone):
+			continue
 		if Array(j.files).any(func(f: String) -> bool:
 				return ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS):
 			continue
 		_reading.erase(j)
 		j.res = Array(j.files).map(func(f: String) -> Resource: return ResourceLoader.load_threaded_get(f))
 		if j.kind == "terrain":
-			if not _shaders.has(j.zone):
-				_zone_shader(j.zone, j.files, j.res)
 			j.shader = _shaders[j.zone]
 		j.erase("files")
 		j.here = focus - _place(j)
@@ -932,7 +935,77 @@ func _cell_node(data: PackedByteArray) -> Node3D:
 
 
 # ---------------------------------------------------------------- terrain look
-func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
+## The look of a zone's ground, which all its terrain waits for. Made in small steps: in one piece it was a picture of 100 ms and
+## more at the border of a zone, and the list of files alone took 80 ms in Lugano for every tile that asked.
+func _look_of(zone: String) -> void:
+	if _looks.has(zone):
+		return
+	var l := {"files": PackedStringArray(), "asked": false, "res": [], "at": 0, "others": [], "albedo": null, "task": -1}
+	_looks[zone] = l
+	l.task = WorkerThreadPool.add_task(_list_look.bind(zone, l))
+
+
+func _list_look(zone: String, l: Dictionary) -> void:
+	var out := PackedStringArray([index.path(zone, "terrain/layers.res")])
+	for y: Dictionary in index.zones[zone].layers:
+		var m := index.path(zone, "materials/%s.res" % str(y.material).validate_filename())
+		if not m in out:
+			out.append(m)
+	l.ground = out.size()
+	out.append_array(Surfaces.files(index.path(zone, "").trim_suffix("/")))
+	l.files = out
+
+
+func _make_looks() -> void:
+	var t0 := Time.get_ticks_usec()
+	for zone: String in _looks.keys():
+		var l: Dictionary = _looks[zone]
+		if l.task >= 0:
+			if not WorkerThreadPool.is_task_completed(l.task):
+				continue
+			Pool.wait(l.task)
+			l.task = -1
+		if not l.asked:
+			for f: String in l.files:
+				ResourceLoader.load_threaded_request(f)
+			l.asked = true
+			return
+		if l.res.is_empty():
+			if Array(l.files).any(func(f: String) -> bool:
+					return ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS):
+				continue
+			l.res = Array(l.files).map(func(f: String) -> Resource: return ResourceLoader.load_threaded_get(f))
+			l.at = l.ground
+			l.task = WorkerThreadPool.add_task(func() -> void:
+				var arr := Texture2DArray.new()
+				arr.create_from_images((l.res[0] as TerrainLayers).images)
+				l.albedo = arr
+				for i in range(l.ground, l.res.size()):       # the table of a zone like Lugano takes 28 ms
+					if l.res[i] is ImageTexture:
+						Surfaces.fill(l.res[i]))
+			return
+		# the other materials of the zone are the same objects that its houses and roads use: told here once, kept as long as the zone's look
+		while l.at < l.files.size():
+			if Time.get_ticks_usec() - t0 > LOOK_US:
+				return
+			_tell(l.files[l.at], l.res[l.at], l.others)
+			l.at += 1
+		_told[zone] = l.others
+		_zone_shader(zone, l.files, l.res, l.albedo)
+		_looks.erase(zone)
+		return
+
+
+func _tell(f: String, r: Resource, others: Array) -> void:
+	if r is ShaderMaterial:
+		r.set_shader_parameter("surface", Surfaces.kind_of(f.get_file().get_basename()))
+		Surfaces.renew(r, f.get_file().get_basename())
+	elif not r is ImageTexture:                # the table, filled by the worker
+		return                             # its pictures are not installed: grey, but the map goes on loading
+	others.append(r)
+
+
+func _zone_shader(zone: String, files: PackedStringArray, res: Array, arr: Texture2DArray) -> void:
 	var m: Dictionary = index.zones[zone]
 	var tint := PackedColorArray()
 	var rep := PackedFloat32Array()
@@ -970,22 +1043,6 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 		rough[i] = mat.get_shader_parameter("roughness_k")
 		# a whole number of repeats in a tile: no seam and no global coordinate
 		rep[i] = roundf(384.0 / float(m.layers[i].get("world_m", 6.0)))
-	# the other materials of the zone are the same objects that its houses and roads use: told here once, kept as long as the zone's look
-	var others: Array = []
-	for f in Surfaces.files(index.path(zone, "").trim_suffix("/")):
-		if res[files.find(f)] is ImageTexture:
-			Surfaces.fill(res[files.find(f)])
-			others.append(res[files.find(f)])
-			continue
-		var mat: ShaderMaterial = res[files.find(f)]
-		if mat == null:
-			continue                       # its pictures are not installed: grey, but the map goes on loading
-		mat.set_shader_parameter("surface", Surfaces.kind_of(f.get_file().get_basename()))
-		Surfaces.renew(mat, f.get_file().get_basename())
-		others.append(mat)
-	_told[zone] = others
-	var arr := Texture2DArray.new()
-	arr.create_from_images((res[1] as TerrainLayers).images)
 	_shaders[zone] = {"albedo": arr, "layer_tint": tint,
 			"layer_repeat": rep, "layer_rough": rough, "layer_kind": kinds, "layer_verge": verge, "layer_dry": dry, "layer_wood": shade, "layer_crag": crag, "layer_alp": alp}
 

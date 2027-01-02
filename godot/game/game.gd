@@ -230,7 +230,7 @@ func _ready() -> void:
 	if is_instance_valid(intro) and not intro.over:
 		world.gentle = true                  # the map loads under the video, in small steps
 		intro.done.connect(func() -> void: world.gentle = false)
-		intro.play()
+		_play_intro()
 	var first := trial.book.find(option("race")) if option("race") != "" else {}
 	if first and trial.book.playable(first, world.index):
 		trial.start.call_deferred(first)
@@ -246,6 +246,14 @@ func _ready() -> void:
 			await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(option("shot"))
 		get_tree().quit()
+
+
+## Not before the jump to the place has begun: that takes 0.2 s in one piece, and the video would start with a hitch.
+func _play_intro() -> void:
+	for i in 4:
+		await get_tree().process_frame
+	if is_instance_valid(intro):
+		intro.play()
 
 
 func _on_lake() -> void:
