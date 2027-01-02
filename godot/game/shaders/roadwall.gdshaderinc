@@ -55,7 +55,7 @@ void roadwall_add(bool cast, int look, vec2 uv, vec3 place, float foot, float ea
 		c = mix(c, look == 3 || look == 4 ? vec3(0.150, 0.140, 0.120) : vec3(0.290, 0.270, 0.235) * (0.75 + 0.5 * h3), joint);
 		rough = mix(0.82, 0.95, joint);
 	}
-	colour = c * (cast ? 1.0 + 1.35 * (tone - 1.0) : 0.84 * tone);
+	colour = c * (cast ? 1.0 + 1.35 * (tone - 1.0) : 1.00 * tone);
 	vec2 s = (t.rg * 2.0 - 1.0) * (cast ? 1.0 : 1.25) * (1.0 - smoothstep(60.0, 180.0, far_m));
 	vec3 flat_n = n;
 	n = normalize(n * sqrt(max(0.04, 1.0 - dot(s, s))) + right * s.x + up * s.y);
@@ -69,7 +69,11 @@ void roadwall_add(bool cast, int look, vec2 uv, vec3 place, float foot, float ea
 	}
 	// what the weather does, in clouds of 24, 6 and 2 m, and in streaks from above to below
 	float w1 = clamp((textureGrad(weather_tex, at / 24.0, dx / 24.0, dy / 24.0).r - 0.5) * 5.0, -1.0, 1.0);
-	vec4 b6 = textureGrad(weather_tex, at / 6.0 + 0.37, dx / 6.0, dy / 6.0);
+	// The grain of the moss is square and lay level on the wall, and the steep step below made big pixels of it: turned by 3-4-5 (a whole number of
+	// repeats in 384 m still), read no finer than 2.5 cm, and its edge is broken by the wall's own grain.
+	const mat2 SKEW = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * (13.0 / 76.8);
+	float soft = max(2.0, 0.025 / max(max(length(dx), length(dy)), 1e-5));
+	vec4 b6 = textureGrad(weather_tex, SKEW * at + 0.37, SKEW * dx * soft, SKEW * dy * soft);
 	float w2 = clamp((b6.r - 0.5) * 5.0, -1.0, 1.0);
 	float run = clamp((textureGrad(weather_tex, at / 8.0, dx / 8.0, dy / 8.0).b - 0.5) * 4.5, -1.0, 1.0);
 	run *= 0.55 + 0.55 * w1 + 0.35 * h3;                                            // not the same all along
@@ -81,7 +85,7 @@ void roadwall_add(bool cast, int look, vec2 uv, vec3 place, float foot, float ea
 		colour *= 1.0 + (cast ? 0.30 : 0.14) * min(run, 0.3);
 		if (cast) colour = mix(colour, colour * vec3(1.16, 0.98, 0.76), clamp(run * w1, 0.0, 1.0) * 0.5);           // rust and lime
 	}
-	float moss = smoothstep(0.25, 0.85, b6.a * (0.65 + 0.5 * w1 + 0.45 * shade + (top ? 0.25 : 0.0) + 0.25 * joint));
+	float moss = smoothstep(0.15, 0.85, b6.a * (0.65 + 0.5 * w1 + 0.45 * shade + (top ? 0.25 : 0.0) + 0.25 * joint + 1.2 * (tone - 1.0)));
 	if (foot > -50.0 && !top) {
 		float damp = 1.0 - smoothstep(0.10, 0.75 + 0.45 * w2, foot);
 		colour *= 1.0 - damp * vec3(0.34, 0.33, 0.38);
