@@ -148,6 +148,7 @@ godot --headless --path godot/game res://tests/holes_test.tscn -- --packages=<f>
 xvfb-run godot --rendering-method gl_compatibility --fixed-fps 60 --path godot/game res://tests/look_around_test.tscn -- --packages=<f> --spawn=magliaso_paese --jet=1   # mouse and right stick move the view; without the rendering method and with --out=<folder>: pictures
 godot --headless --path godot/game res://tests/map_data_test.tscn                                       # search, nearest road, way to the door; no map packs
 godot --headless --max-fps 60 --path godot/game res://tests/map_test.tscn -- --packages=<f> --spawn=magliaso_paese   # the map in the game: type, go there, R, click
+godot --headless --max-fps 120 --path godot/game res://tests/map_play.tscn -- --packages=<f> --part=rescue --spawn=paradiso --traffic=0   # R from meadows, slopes, upside down; with a card --part=fps, pictures (its header)
 xvfb-run godot --rendering-method gl_compatibility --resolution 1600x900 --path godot/game res://tests/map_look.tscn -- --out=<folder> --dirs=<folder of ticino.tmap>   # its pictures, seconds
 godot --headless --path godot/game res://tests/menu_test.tscn -- --packages=<f>                      # menu and controls (needs Magliaso)
 xvfb-run godot --path godot/game res://tests/menu_look.tscn -- --out=<folder> --behind=<picture>         # every page of the menu in seconds, no map loaded

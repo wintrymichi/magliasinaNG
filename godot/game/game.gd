@@ -316,6 +316,8 @@ func jump_to(place: Dictionary, screen := false) -> void:
 		car.set_physics_process(false)
 		_land(place, under)
 		return
+	if place.has("aside") and not ride:
+		at = _room_near(at, place.yaw, place.aside)
 	var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, 1.0 if place.has("here") else 3.0, 0), at - Vector3(0, 30, 0), 1, [car.get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	var up := Vector3.UP
@@ -328,6 +330,23 @@ func jump_to(place: Dictionary, screen := false) -> void:
 		car.place(at, place.yaw, up)
 	_safe = {"tile": WorldOrigin.tile_at(at), "p": WorldOrigin.local_at(at), "yaw": place.yaw}
 	_land(place, under)
+
+
+## Beside a narrow road a wall can stand in the lane: the place on the road nearest to `at` where the car touches nothing, its middle
+## (`aside` m to the left) or some metres along. `at` itself where there is none.
+func _room_near(at: Vector3, yaw: float, aside: float) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var b := Basis(Vector3.UP, yaw)
+	for along: float in [0.0, 3.0, -3.0, 6.0, -6.0, 9.0, -9.0]:
+		for left: float in ([0.0, aside * 0.5, aside] if aside > 0.0 else [0.0]):
+			var p := at + b * Vector3(-left, 0, -along)
+			var ground := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 3, 0), p - Vector3(0, 3, 0), 1, [car.get_rid()]))
+			if ground.is_empty():
+				continue
+			var t := Transform3D(Basis(Quaternion(Vector3.UP, _ground_up(ground.position, yaw))) * b, ground.position + Vector3(0, 0.12, 0))
+			if car.fits(t):
+				return ground.position
+	return at
 
 
 ## The end of a jump: the car, or the jet, is there.

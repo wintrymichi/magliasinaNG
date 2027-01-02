@@ -1089,3 +1089,8 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - An overview alone must not stand in for the close scales: 40 m a pixel blown up fifteen times looked broken. `MapTiles.sharp(m)` says when the
   printed map is good enough; otherwise the roads are drawn. Look at the pictures with AND without `ticino.tmap`.
 - swissNAMES3D gives a place once per language at the same point (Lugano and Ligiaun). The search keeps them all, a label takes the post's name.
+- R and the signpost put the car into the right lane, a quarter of the road's width from its middle. On a road of 5.4 m in Paradiso a wall stands 1.5 m
+  from there: the car started in contact with it and was pushed 0.7 m aside, now and then with two wheels in the air. `Game._room_near` now asks
+  `Car.fits` and takes the nearest free spot on the same road (its middle, or up to 9 m along). "On asphalt, upright" did not find it: a test that puts
+  a car down must also ask whether anything touches it (`tests/map_play.tscn --part=rescue`, 45 spots in Magliaso, Airolo and Paradiso).
+- In the finest scales of `ticino.tmap` the south is white beyond the border: the 1:25 000 map ends there, it is no missing sheet.
