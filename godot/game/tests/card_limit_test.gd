@@ -29,7 +29,7 @@ func _ready() -> void:
 	l.look(1.0)
 	_ok("room enough: all as chosen", l.step == 0 and is_equal_approx(InstanceChunk.detail, 1.6))
 	var before := _meshes(g)
-	mb[0] = 10500.0
+	mb[0] = 11000.0
 	var t := Time.get_ticks_usec()
 	l.look(1.0)
 	var ms := (Time.get_ticks_usec() - t) / 1000.0
@@ -73,22 +73,39 @@ func _ready() -> void:
 	Graphics.set_option("detail", 1)
 	_ok("another choice of the player's keeps the step", is_equal_approx(InstanceChunk.detail, 0.45))
 	mb[0] = 9000.0
-	for i in 29:
+	for i in 19:
 		l.look(1.0)
 	_ok("room again, not long enough", l.step == 3)
 	for i in 95:
 		l.look(1.0)
 	_ok("room for long: back to what was chosen", l.step == 0 and is_equal_approx(InstanceChunk.detail, 1.0))
 	_ok("and far things come again", not g.world.card_full)
-	mb[0] = 10500.0
+	mb[0] = 11000.0
 	l.look(1.0)
 	mb[0] = 9000.0
-	for i in 40:
+	for i in 30:
 		l.look(1.0)
 	_ok("full again soon after: now it waits longer", l.step == 1)
 	for i in 30:
 		l.look(1.0)
 	_ok("and then comes back", l.step == 0)
+	mb[0] = 10735.0                          # build 45 after a jump: 87 %, and the details stayed short
+	l.step = 3
+	l.loads = func() -> bool: return true
+	l.look(1.0)
+	l.loads = func() -> bool: return false
+	for i in 75:
+		l.look(1.0)
+	_ok("87 % after a jump: all comes back", l.step == 0)
+	l.loads = func() -> bool: return true
+	mb[0] = 11900.0
+	l.look(1.0)
+	l.loads = func() -> bool: return false
+	l.look(1.0)
+	_ok("full at the end of a loading screen: far things wait, the details stay", l.step == 0 and g.world.card_full)
+	for i in 12:
+		l.look(1.0)
+	_ok("still full later: the details go", l.step == 3)
 	print("card_limit_test: ", "FAILED %d" % bad if bad else "all ok")
 	get_tree().quit(mini(bad, 1))
 

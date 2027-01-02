@@ -1211,6 +1211,14 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - An overview alone must not stand in for the close scales: 40 m a pixel blown up fifteen times looked broken. `MapTiles.sharp(m)` says when the
   printed map is good enough; otherwise the roads are drawn. Look at the pictures with AND without `ticino.tmap`.
 - swissNAMES3D gives a place once per language at the same point (Lugano and Ligiaun). The search keeps them all, a label takes the post's name.
+- Minimap as a relief model (2.1.2027): `draw_mesh` with a transform far from the origin drew nothing, without any error: Godot takes the mesh's own
+  box for the item's place and leaves it out as off the screen. `RenderingServer.canvas_item_set_custom_rect(item, true, <large rect>)`.
+- A canvas shader knows `TEXTURE` only in `fragment()` itself, not in a function: a `#define` does it.
+- Planes one under the other in one picture bleed into each other at the edge (dotted lines between tiles): clamp to half a texel of the plane.
+- Flat drawings have no multisampling: the houses have a rim of one pixel that fades out (`mini_roofs.gdshader`), the roads count their distance.
+- Outlines rounded to the file's 0.25 m can cross themselves, then `triangulate_polygon` gives nothing: `roofs.py` repairs them after rounding.
+- The spawns `_spawn_pura` and `_spawn_magliaso` count only in ti_0_0. To start a test in another zone: `--spawn=<column>,<row>,<x>,<y>,<z>,<degrees>`;
+  `--packages=` wants the folder, not the `.pck`. A wrong one waits for ever without a word.
 
 ## The people on the street and the player on foot (2027-01-02)
 
@@ -1440,7 +1448,7 @@ michi, build 41: 13 to 17 fps at 170 to 200 km/h in Lugano, 70 standing. Not rep
   Pictures 3.5 GB and buffers 1.8 GB leave 6.6 GB that no counter names. `tests/card_memory.tscn` now counts the buffers: 57,555 in central Lugano on Ultra with five zones, 1,150 MB in
   4,089 MB of 64 KB blocks. So "the rest is the picture with MSAA" (above, build 40) was wrong: most of it is small meshes. 18,000 surfaces, three buffers each.
   Loading and unloading leaves nothing behind (objects, resources, nodes counted over several trips); the growth is holes between the tiles.
-- `CardLimit` shortens the distances of the detail levels at 84, 88 and 92 % of the card. From 1.6 (Ultra) to 1.0 is 1.4 GB, to 0.6 with a short view 2.4 GB. The engine does not know how large the card is:
+- `CardLimit` shortens the distances of the detail levels at 84, 88 and 92 % of the card (since 45b 89, 92 and 94 %). From 1.6 (Ultra) to 1.0 is 1.4 GB, to 0.6 with a short view 2.4 GB. The engine does not know how large the card is:
   Windows' registry does (`HardwareInformation.qwMemorySize`). The used number hardly falls after something was let go, so a step must not depend on it falling.
 - Changing those distances took 80 ms for ten thousand nodes: `TicinoWorld.shift_detail` does it a few nodes a frame, with both choices valid in between.
 - For the exporter, the real repair: `house_looks` and `citta` level 2 are 2,200 meshes of some 600 vertices near Lugano. One mesh a tile and material would save about 1 GB.
@@ -1508,8 +1516,7 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
 - Everything starts at 1,300 m and is complete at 1,700 m (`alpine`): the valleys keep their ground. Only the Rock layer looks new lower down too.
 - The fine stripes on all slopes were in the normals, not in a texture: a 2 m height grid laid on 1.5 m squares has a beat of 6 m. The normals of four neighbours are averaged high up.
 - Cliffs were a texture laid from above and drawn long. Now it is laid from three sides, in four sizes (12, 48, 192, 384 m).
-- Far peaks looked like salt and pepper: at 9 m a pixel each block of the texture is one pixel. Less contrast and flatter normals changed hardly anything; what helped was to fade the
-  192 m size out there and read the 384 m one softer (gradient x 1.8). Then ridges and gullies can be seen.
+- Far peaks looked like salt and pepper. First taken for too much contrast, then for too fine a size; the cause was the picture without mipmaps (see below). The 384 m size, read softer, stays.
 - Light blue specks on far ridges were holes: near tiles and far ground fade into each other by leaving out opposite pixels, but they don't have the same height, and on a crest the one pixel
   could miss both. Now one is whole before the other begins to go (`fade_comes`, `fade_goes`).
 - The layer Mud is not ground up here but the bed of the lakes: plants and meadow on it grew in the water.
@@ -1524,7 +1531,13 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
 - Loose stones are part of the meadow's patch mesh (`GrassField._with_stones`, rank 2 and more) and cost no draw; the shader hides them below 1,300 m. Adding to a loaded mesh: set its tangents to null,
   they were made for the old number of corners and the mesh comes out empty.
 - The road's side gets gravel with tufts of grass. The mesh has no value across the road (its uv are the map's), so "more grass towards the lower edge" can only follow the steepness.
-- Not measured in the cloud: fps and card memory (one more texture, 1024 x 1024; more reads for rock and grass above 1,300 m).
+- On the card the mountains cost 4 to 5 ms at 1440p (96 to 70 and 80 to 55 fps), and 0.5 to 0.7 ms in Lugano. What was wrong, found by reading:
+  - `crag.png` was imported as Godot does it by default: no mipmaps and not compressed. Each far pixel read a texel of its own out of 4 MB, and that was also the salt and pepper of the far peaks.
+    Look at the .import file of every new picture (`compress/mode=2`, `high_quality=true`, `mipmaps/generate=true`, `fix_alpha_border=false`), against one that is right (weather.png).
+  - Rock and meadow were both worked out and then mixed, and under both the map's own layers, up to eight reads that nobody saw.
+  - Each vertex of each blade read heights, layers and noise, also the blades that its rank hides at that distance. Now the rank is looked at first; that helps in the valleys too.
+  - In town every pixel of the ground asked four layers whether they are rock, and every pixel of a road read two noises for its sloping side. Now a tile knows (`mountains`) whether it has any of that,
+    and the noises are read on the slope only.
 
 ## The sun behind the mountains (2027-01-02, build 41d)
 
@@ -1538,6 +1551,21 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
   with hard edges beside sky, and a straight vertical edge. Beyond the steps the line of the mountains says what is mirrored, softly.
 - `tests/boat_water.tscn --ridge=1100 --hour=18.9` has a mountain 6 km away before the sun: seconds instead of the map's minutes.
 - Two runs of the map at once, or the map and an editor import, are too much for 16 GB here: the kernel kills one. One at a time.
+
+## Loading screens and the way back from the free camera (2027-01-02, for build 45)
+
+- Every loading screen drew its map anew in each frame: 50,857 draw calls for the canton, 18,941 for a place, 45 to 50 ms, so the map loaded at 18 fps (found by the PC thread in the log: the same number
+  of draws in 365 lines with no tile there). `MapSheet` now draws roads and names once into a SubViewport: 39 and 25 draws, 0.15 % of the pixels differ visibly. Godot keeps the list of a
+  CanvasItem, but draws it again in every frame: thousands of lines belong in a picture or one mesh.
+- 3D was off the whole time, as it should be. "draws" in the log counts the 2D of the screen too.
+- A transparent SubViewport holds colours with their alpha multiplied in. Blended as premultiplied, it does not fade with `modulate` (only the alpha goes): `picture_over.gdshader` takes it out again.
+  `MODULATE` is no name in a canvas shader of 4.8.
+- The way back from the free camera took everything away and loaded it again. Now what both places need stays (up to 7 km). From 1.2 km it took 4.1 s headless; the gain from farther away is not proven, the PC must tell. In the first version the
+  guess was that tiles were still waiting to be freed after the flight: counted, there were none.
+- `TicinoWorld.clear()` freed 47,000 nodes in one frame (2.7 s on the PC), and new ones came before the card had given anything back. Now they go 20 ms a frame behind the screen, and nothing new
+  starts until they are gone.
+- The same jump took 7 s in one run and 13 in the next, with old and new code: the loading screen waited until no fine level was missing anywhere, and every tile that came meanwhile brought new ones.
+  It waits for those nearer than 500 m now (`Levels.missing_here`); three runs then ended with the same 376 tiles. Measure a time twice before calling a change faster.
 
 ### The dark night of Agno, and the shade on the roads (same day)
 
@@ -1578,3 +1606,14 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
 - A broken right headlight put out every spot light of the car, the rear one too, and a broken tail lamp none: `NightLights.broken` is the list of CarDamage now, half the light a lamp.
 - The Pensilina in Lugano was black because the zone has no lamp within 30 m. `NightLights.HANGING` and `POSTS` add some by tile; a post gives way to a lamp of the map within 18 m.
   Left out of what breaks: the posts have no collision.
+
+- PC, build 45: driving 3.4 s after leaving the camera 5 km away (44: 24.3 s), 5.9 s from 10 km, highest 93 and 96 % of the card. But the details never came back: a step was taken back only 7 % below its mark
+  for 30 s, and after jumps the card stays at 87 %, because half empty blocks count as full. Now the marks are 89, 92 and 94 %, a step comes back 1.5 % below its mark after 20 s, and nothing is
+  judged until 12 s after a loading screen unless the card is over 100 %. What keeps it from swinging is only the longer wait after a step that came back too early.
+
+### The start video loses time while the map loads (2027-01-02, open, for build 46)
+
+Headless with `--slow=60` and the exported order of the start: under the video three long frames, 168 ms (the jump), 345 ms and
+180 ms (`World._start_jobs`, where the first tiles of two zones are ready). The suspect is `_zone_shader`, which makes the look of
+a whole zone in one piece on the main thread; not measured line by line yet. `world.gentle` does not reach it, it only limits what is
+added. The same piece of work would also be a hitch when driving into a new zone. Next step: time its parts, then spread them.

@@ -351,7 +351,7 @@ func _holder(c: MeshInstance3D) -> MeshCut.Holder:
 		return null
 	# a coarser level, also when it stands in for the finest (Levels): only what is seen from afar needs holes in it
 	var coarse := c.visibility_range_begin > 0.0 or c.has_meta("cells") or c.mesh.resource_path != "" and not c.mesh.resource_path.ends_with("_0.res")
-	var props: bool = c.is_in_group("g_props")
+	var props: bool = c.is_in_group("g_props") or c.is_in_group("g_roads") and ".roads.islands_" in c.mesh.resource_path
 	if not (props or c.is_in_group("g_buildings") or c.is_in_group("g_walls") or c.is_in_group("g_house_looks")):
 		return null
 	var h := MeshCut.Holder.new()
@@ -593,7 +593,7 @@ func _signs_again(h: MeshCut.Holder) -> void:
 	for q in posts:
 		if q.mesh != h.path:
 			continue
-		var p: Vector3 = q.hole.box.get_center() + WorldOrigin.to_scene(q.hole.tile) - h.node.global_position
+		var p: Vector3 = q.mid + WorldOrigin.to_scene(q.hole.tile) - h.node.global_position
 		for part in h.parts:
 			if not part.has("gone") and part.box.get_center().distance_to(p) < 0.1:
 				h.take(part.tris, Vector3.ZERO)
@@ -730,7 +730,7 @@ static func _stuff_of(kind: String) -> String:
 	var out := "wall"
 	for q: Array in [["glass", ["glass", "window_pane"]], ["roof", ["roof", "coppi", "skylight"]], ["stone", ["conc", "stone", "coping", "lastre", "parapet", "granit"]],
 			["wood", ["wood", "logs", "plank", "plant"]], ["metal", ["rail", "fence", "chain", "metal", "zinc", "copper", "iron", "steel", "post", "pole", "hvac", "vent",
-			"dish", "panel", "clad", "cart", "delineator", "cable", "fbox", "mp_ch_", "bands", "poster", "awning", "sign"]]]:
+			"dish", "panel", "clad", "cart", "delineator", "cable", "fbox", "mp_ch_", "bands", "poster", "awning", "sign", "mp_island"]]]:
 		if (q[1] as Array).any(func(w: String) -> bool: return w in k):
 			out = q[0]
 			break
@@ -1165,7 +1165,8 @@ func _now_ready(h: MeshCut.Holder) -> bool:
 
 
 ## Takes the collision triangles inside a box (scene) away: of a sign that has flown off.
-func cut_box(box: AABB, like: String) -> void:
+## `mid`: the middle of the thing (scene), when the box is only a part of it.
+func cut_box(box: AABB, like: String, mid := Vector3.INF) -> void:
 	var hole := MeshCut.Hole.new()
 	hole.tile = WorldOrigin.tile_at(box.get_center())
 	var zero := WorldOrigin.to_scene(hole.tile)
@@ -1174,7 +1175,7 @@ func cut_box(box: AABB, like: String) -> void:
 	hole.floor_y = b.position.y - 1.0
 	hole.prisms.append(_sides(b))
 	hole.boxes.append(b)
-	posts.append({"hole": hole, "mesh": like})
+	posts.append({"hole": hole, "mesh": like, "mid": (mid if mid != Vector3.INF else box.get_center()) - zero})
 	for h in _near(box):
 		if h.solid:
 			if not h.ready:

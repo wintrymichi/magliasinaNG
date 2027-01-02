@@ -6,11 +6,12 @@ extends CanvasLayer
 ##
 ## Until `play` it shows the plain ground on which the video begins, the same as Godot's boot picture, while the game does what would make a video stutter. The map loads under the
 ## video, and what comes next (loading screen or menu) appears when the last picture fades.
+## It ends on the sheet of all Ticino as the loading screen draws it (LoadingScreen.hold).
 ##
 ## Command line (after --): --intro=0 no video, --intro=<file.ogv> another one, to try it.
 
 const FILE := "res://ui/brand/intro.ogv"
-const GROUND := Color("101a22")           ## of the video itself, and of Godot's boot picture
+const GROUND := UiTheme.SHEET             ## of the video itself, and of Godot's boot picture
 const LONGEST_S := 30.0                  ## a broken file must not keep the player out
 
 signal done
@@ -19,7 +20,7 @@ var over := false
 var _player := VideoStreamPlayer.new()
 var _group := CanvasGroup.new()          # fades as one picture
 var _root := Control.new()
-var _hint := UiTheme.label("Premi un tasto per saltare", 15, 500, Color(1, 1, 1, 0.55))
+var _hint := UiTheme.label("Premi un tasto per saltare", 15, 500, UiTheme.FAINT)
 
 
 ## The video to play, or null.
