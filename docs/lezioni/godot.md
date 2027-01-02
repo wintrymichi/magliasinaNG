@@ -1525,3 +1525,16 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
   they were made for the old number of corners and the mesh comes out empty.
 - The road's side gets gravel with tufts of grass. The mesh has no value across the road (its uv are the map's), so "more grass towards the lower edge" can only follow the steepness.
 - Not measured in the cloud: fps and card memory (one more texture, 1024 x 1024; more reads for rock and grass above 1,300 m).
+
+## The sun behind the mountains (2027-01-02, build 41d)
+
+- The boat's spray was lit pink in the shade of a mountain: `shadows_disabled` in a shader switches off the shadows a thing **receives**, not those it
+  throws (that is `cast_shadow`). It stood in spray, smoke, exhaust smoke and dust. Without it they ask the sun's shadow like everything else.
+- The engine's fog does not ask whether the sun reaches it: `fog_sun_scatter` and the sky's colour in `fog_aerial_perspective` laid the evening's glow over
+  slopes that stood before the sun. `world/horizon.gd` knows the line of the mountains in 256 directions (from `world/horizon.bin`, the highest ground every 96 m, made
+  by `tools/make_horizon.gd` from the base's `far.pck`; make it again when the base changes) and `Daylight.seen` takes the glow away.
+  14 ms on a worker, every 40 m. Checked: off Castagnola the sun goes at 19:22 summer time, San Salvatore stands 10 degrees high, as in the picture.
+- The lake mirrored mountains only as far as the ray's 28 steps went (some hundred metres near the boat) and not at all in the outer 8 % of the screen: black patches
+  with hard edges beside sky, and a straight vertical edge. Beyond the steps the line of the mountains says what is mirrored, softly.
+- `tests/boat_water.tscn --ridge=1100 --hour=18.9` has a mountain 6 km away before the sun: seconds instead of the map's minutes.
+- Two runs of the map at once, or the map and an editor import, are too much for 16 GB here: the kernel kills one. One at a time.

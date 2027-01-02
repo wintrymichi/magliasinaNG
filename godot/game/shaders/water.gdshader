@@ -13,6 +13,7 @@ global uniform float wave_clock;             // seconds, starts again every 384 
 // the scene drawn from under the lake, on its head (world/lake_mirror.gd); x: the lake's height, y: 1 when it is there
 global uniform sampler2D lake_picture : hint_default_black, filter_linear, repeat_disable;
 global uniform vec4 lake_mirror;
+global uniform sampler2D horizon_line : hint_default_black, filter_linear, repeat_enable;      // world/horizon.gd: how steeply the ridge stands, clockwise from north
 
 uniform sampler2D screen : hint_screen_texture, filter_linear, repeat_disable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
@@ -194,6 +195,30 @@ void fragment() {
 		}
 		stride *= 1.22;
 		len += stride;
+	}
+	if (!whole) {
+		// The steps end after some hundred metres, mountains stand kilometres away, and the ray may leave the screen: then the line of the ridges
+		// tells how much of a mountain is there, and the screen its colour, as long as it shows that slope.
+		// Soft, for the ripples finer than a pixel: with a yes or no every wave had black patches with hard edges.
+		const float SOFT = 0.06;
+		vec3 rw = (INV_VIEW_MATRIX * vec4(r, 0.0)).xyz;
+		float flat_m = max(length(rw.xz), 0.001);
+		float ridge = textureLod(horizon_line, vec2(atan(rw.x, -rw.z) / TAU, 0.5), 0.0).r;
+		float there = ridge > 0.0 ? smoothstep(SOFT, -SOFT, rw.y / flat_m - ridge) : 0.0;
+		if (ridge > 0.0) hit.a *= mix(1.0, there, smoothstep(150.0, 600.0, len));
+		if (there > 0.0 && hit.a < 1.0) {
+			vec3 far = day_light.rgb * day_light.a * vec3(0.035, 0.045, 0.040);          // a wooded slope in the haze
+			rw.y = min(rw.y, max(ridge * 0.8 - 0.01, 0.0) * flat_m);                       // surely under the ridge
+			vec4 c = PROJECTION_MATRIX * vec4((VIEW_MATRIX * vec4(rw, 0.0)).xyz, 1.0);
+			if (c.w > 0.0) {
+				vec2 uv = c.xy / c.w * 0.5 + 0.5, on = clamp(uv, vec2(0.004), vec2(0.996));
+				float d = textureLod(depth_tex, on, 0.0).r;
+				if (d > 0.0 && view_at(on, d, INV_PROJECTION_MATRIX).z < VERTEX.z - 100.0)
+					far = mix(textureLod(screen, on, 0.0).rgb, far, smoothstep(0.0, 0.5, distance(uv, on)));
+			}
+			float all = hit.a + there * (1.0 - hit.a);
+			hit = vec4((hit.rgb * hit.a + far * there * (1.0 - hit.a)) / max(all, 0.001), all);
+		}
 	}
 
 	// a thin line of foam where the water ends
