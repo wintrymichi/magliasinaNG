@@ -86,6 +86,11 @@ static func _plain(material: String) -> String:
 	return material
 
 
+## Layers that run into each other in the mountains (shaders/mountain.gdshaderinc): bare rock and every kind of meadow.
+static func is_alp(layer: String) -> bool:
+	return layer in ["Rock", "Gravel", "Moss"] or layer.begins_with("Grass") or layer.begins_with("GardenGrass")
+
+
 ## How much of a layer of the ground lies under trees, by its name: from afar it is as dark as their shade (shaders/terrain.gdshader).
 static func under_trees(layer: String) -> float:
 	if layer.ends_with("Verge"):
@@ -207,7 +212,8 @@ static func setup() -> void:
 	_many()
 	RenderingServer.global_shader_parameter_set("surface_tex", _pictures()[0])
 	RenderingServer.global_shader_parameter_set("weather_tex", _pictures()[1])
-	RenderingServer.global_shader_parameter_set("wall_tex", _pictures()[-1])
+	RenderingServer.global_shader_parameter_set("wall_tex", _pictures()[-2])
+	RenderingServer.global_shader_parameter_set("crag_tex", _pictures()[-1])
 	for i in HOUSES.size():
 		RenderingServer.global_shader_parameter_set(HOUSES[i].get_slice(".", 0), _pictures()[2 + i])
 	apply()
@@ -229,4 +235,5 @@ static func _pictures() -> Array:
 		for f: String in HOUSES:
 			_kept.append(load("res://textures/" + f))
 		_kept.append(load("res://textures/walls.png"))
+		_kept.append(load("res://textures/crag.png"))
 	return _kept

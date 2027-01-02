@@ -137,6 +137,7 @@ func _ready() -> void:
 		_far_materials[kind] = ShaderMaterial.new()
 		_far_materials[kind].shader = preload("res://shaders/far.gdshader")
 		_far_materials[kind].set_shader_parameter("last", 0.0 if kind == "ground" else 384.0 * index.far.near[kind])
+	_far_materials.ground.set_shader_parameter("ground", true)
 	_far_materials.trees.set_shader_parameter("crowns", load("res://trees/textures/far_wood.webp"))
 	_far_materials.trees.set_shader_parameter("wood", true)
 	RenderingServer.global_shader_parameter_set("view_m", 384.0 * terrain_radius)
@@ -924,6 +925,10 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	verge.resize(32)
 	var dry := PackedFloat32Array()
 	dry.resize(32)
+	var crag := PackedFloat32Array()
+	crag.resize(32)
+	var alp := PackedFloat32Array()
+	alp.resize(32)
 	var kinds := PackedInt32Array()
 	var shade := PackedFloat32Array()
 	shade.resize(32)
@@ -941,6 +946,8 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 		kinds[i] = Surfaces.kind_of(str(m.layers[i].material))
 		shade[i] = Surfaces.under_trees(str(m.layers[i].name))
 		dry[i] = 1.0 if str(m.layers[i].material).begins_with("ter_grass") else 0.0
+		crag[i] = {"Rock": 1.0, "Gravel": 0.85}.get(str(m.layers[i].name), 0.0)
+		alp[i] = 1.0 if Surfaces.is_alp(str(m.layers[i].name)) else 0.0
 		rough[i] = mat.get_shader_parameter("roughness_k")
 		# a whole number of repeats in a tile: no seam and no global coordinate
 		rep[i] = roundf(384.0 / float(m.layers[i].get("world_m", 6.0)))
@@ -961,7 +968,7 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	var arr := Texture2DArray.new()
 	arr.create_from_images((res[1] as TerrainLayers).images)
 	_shaders[zone] = {"albedo": arr, "layer_tint": tint,
-			"layer_repeat": rep, "layer_rough": rough, "layer_kind": kinds, "layer_verge": verge, "layer_dry": dry, "layer_wood": shade}
+			"layer_repeat": rep, "layer_rough": rough, "layer_kind": kinds, "layer_verge": verge, "layer_dry": dry, "layer_wood": shade, "layer_crag": crag, "layer_alp": alp}
 
 
 func _step_for(t: Vector2i) -> int:

@@ -101,7 +101,7 @@ func around(at: Vector3, m: float) -> Array:
 			for i in xf.size() / 12:
 				var x := xf[i * 12 + 3] - l.x
 				var z := xf[i * 12 + 11] - l.z
-				if x * x + z * z < m * m and gone.get(i) != "gone":
+				if x * x + z * z < m * m and gone.get(i) != "gone" and not nothing(xf, i):
 					out.append([e, i, n.position + e.chunk.position + _xf(e.chunk, i).origin])
 	return out
 
@@ -337,6 +337,11 @@ func _lamps_out() -> void:
 				h.queue_free()
 
 
+## A tree too high up, which TreeLibrary made as small as a point: no size, no body.
+static func nothing(xf: PackedFloat32Array, i: int) -> bool:
+	return xf[i * 12 + 1] == 0.0 and xf[i * 12 + 5] == 0.0 and xf[i * 12 + 9] == 0.0
+
+
 func _near(e: Dictionary, at: Vector3, a: Vector3, b: Vector3) -> void:
 	var chunk: InstanceChunk = e.chunk
 	var have: Dictionary = bodies.get(chunk, {})
@@ -356,7 +361,7 @@ func _near(e: Dictionary, at: Vector3, a: Vector3, b: Vector3) -> void:
 			d2 = minf(d2, (x - lc.x) * (x - lc.x) + (z - lc.z) * (z - lc.z))
 		if not have.has(i):
 			# a stone's hull is worked out by a worker: it stands a frame or two later
-			if d2 < RADIUS * RADIUS and gone.get(i) != "gone" and not (e.rule.kind == "hull" and not e.rule.has("points")):
+			if d2 < RADIUS * RADIUS and gone.get(i) != "gone" and not nothing(xf, i) and not (e.rule.kind == "hull" and not e.rule.has("points")):
 				have[i] = _make(e, i, at)
 		elif d2 > (RADIUS + MORE) * (RADIUS + MORE):
 			_free(e.lods, have[i], i)

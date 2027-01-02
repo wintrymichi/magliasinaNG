@@ -1493,3 +1493,25 @@ michi, build 41: 13 to 17 fps at 170 to 200 km/h in Lugano, 70 standing. Not rep
 - A piece with one corner over an edge counted as held: now two of its five places must be. `get_meta(name, null)` prints an error when the mark is missing, 5,325 times in one test: ask `has_meta` first.
 - Panels and railings blown off had no "lies" mark and were never looked at again when they jammed, such as the white plate at the cornice. They have it now.
 - 42 is not slower than 41d: paired runs on the PC gave 65 / 67.6 / 63.6 fps, and single runs differ by 2 to 3 fps. Compare builds in pairs of runs only.
+
+## Rock and meadows of the mountains (2027-01-02)
+
+Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for everything high up: `shaders/mountain.gdshaderinc`, `tools/make_crag.py`. No new zone packs.
+
+- One rule (`bare_rock`: share of the map's rock layer around, steepness, altitude, noise) for near ground, blades and far view. With three rules grass grew on rock and the ground changed colour
+  where the far view begins.
+- Everything starts at 1,300 m and is complete at 1,700 m (`alpine`): the valleys keep their ground. Only the Rock layer looks new lower down too.
+- The fine stripes on all slopes were in the normals, not in a texture: a 2 m height grid laid on 1.5 m squares has a beat of 6 m. The normals of four neighbours are averaged high up.
+- Cliffs were a texture laid from above and drawn long. Now it is laid from three sides, in four sizes (12, 48, 192, 384 m).
+- Far peaks looked like salt and pepper: at 9 m a pixel each block of the texture is one pixel. Less contrast and flatter normals changed hardly anything; what helped was to fade the
+  192 m size out there and read the 384 m one softer (gradient x 1.8). Then ridges and gullies can be seen.
+- Light blue specks on far ridges were holes: near tiles and far ground fade into each other by leaving out opposite pixels, but they don't have the same height, and on a crest the one pixel
+  could miss both. Now one is whole before the other begins to go (`fade_comes`, `fade_goes`).
+- The layer Mud is not ground up here but the bed of the lakes: plants and meadow on it grew in the water.
+- The map has birches and round bushes up to the peaks: bushes above 1,600 m are small spruces, no tree above 2,250 m (`TREES_END`, in three places: tree_library.gd, far_wood, mountain.gdshaderinc).
+- A tree that is taken away keeps its number and gets a size of zero. Code that makes a body of it must skip it (`NearSolids.nothing`): a size of zero has no rotation.
+- On slopes of 45 degrees two of the three sides lay over each other like a net: the exponent of the weights is 14 instead of 6.
+- The jagged dark strip beside the line is the sloping edge of the road's own mesh where the ground (1.5 m squares) cuts it: that is in the zone files. The shader only gives it gravel (`lip`).
+- Trying colours: `tests/far_wood_look --grass=3 --watch=<file>` loads once (4 minutes in the cloud) and then draws the list in that file again with the shaders on the disk.
+  `look.tscn` with sky and clouds had not drawn after 7 minutes there.
+- Not measured in the cloud: fps and card memory (one more texture, 1024 x 1024; more reads for rock and grass above 1,300 m).
