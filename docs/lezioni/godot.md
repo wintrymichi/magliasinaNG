@@ -1232,3 +1232,24 @@ Mistakes on the way:
 - A picture test with the whole game drew for 10 minutes and made no picture (the loading screen switches the 3D view on again). For places of the map take
   `tests/far_wood_look.tscn` (no car, no menu): one minute for a place in the cloud.
 - A second `build_pack.py` into the same folder left materials out of the pack: clear `game/zones` and `game/common` first when only one zone is made for a trial.
+
+## Motorbikes (`godot/game/bike/`, `godot/bikes/`, 2027-01-02)
+
+- Nothing holds the bike up but the front tyre and a small torque of the rider. Two hidden side wheels or a fixed upright torque would have been
+  quicker, and no fall, slide or wheelie would have come out of them by itself.
+- The best test is somebody who presses everything at random (`bike_test --only=random`). It found what no planned test did. `--history=1` prints
+  the last two seconds before each fall: read those before changing a number. What it found, in this order:
+  - the wanted lean followed a bike that was already falling over (27 falls in 100 s): it is held to what the tyre allows;
+  - brakes and gas took grip that the lean needed: they get what is left beside the side force (`_spare`);
+  - strong bikes fell 5 to 9 times where the 350 fell twice. Not the power itself: under the brakes the rear hung a few centimetres in the air
+    for half a second, swung round, and threw the rider off when it landed. The front brake now answers to what the front wheel carries, not to
+    the weight of the bike;
+  - a shift down in a bend, and the flywheel after a shift up, broke the rear loose with the gas closed: limiting the gas is not enough, the
+    clutch gives way too (`CarEngine.holds_on`, `holds_back`);
+  - a rear that swings is caught by the rider's help (`CATCHES`), not when the help is off.
+- A stop of hard rubber without damping threw the light bikes 1.5 m into the air from a ramp, and they came down on the rider: it gives back 40 %.
+- An engine with nothing below 7000 rpm (the 125 two-stroke) needs a clutch that slips at the revs of its power: `launch_rpm`.
+  First I had it only in the branch of the clutch pedal, and the sprint did not change by a hundredth: the automatic has a branch of its own.
+- The pose for upright bars lies flat behind the bike when the bars are low: `bike_rider.gd` moves the hips less the lower the bars are (`low`).
+- `import bpy` must stand before `bmesh` and `mathutils`.
+- The test "and a car from the menu" wanted all four wheels on the ground where the bike had fallen, beside a slope: three will do.
