@@ -19,6 +19,7 @@ import time
 
 import numpy as np
 import shapely
+from scipy import ndimage, signal
 from scipy.spatial import cKDTree
 
 import bng
@@ -76,6 +77,38 @@ def gather(L):
     return tuple(np.concatenate(v) for v in (road, other, walks, roofs, area))
 
 
+def built_up(roofs, area, p):
+    """The area of the roofs within 50 m of the points p (m2), by a raster of 5 m: in Lugano a list of them for every edge of a road takes all memory."""
+    if not len(p):
+        return np.zeros(0)
+    cell, reach = 5.0, 50.0
+    lo = p.min(0) - reach - cell
+    n = ((p.max(0) + reach + cell - lo) / cell).astype(int) + 1
+    c = ((roofs - lo) / cell).astype(int)
+    k = ((roofs >= lo) & (c < n)).all(1)
+    A = np.zeros(n)
+    np.add.at(A, tuple(c[k].T), area[k])
+    r = int(reach / cell)
+    x, y = np.mgrid[-r:r + 1, -r:r + 1]
+    A = signal.fftconvolve(A, (np.hypot(x, y) <= r).astype(float), mode="same")
+    return A[tuple(((p - lo) / cell).astype(int).T)]
+
+
+def near_places(t, p, cell=32.0):
+    """The faces t near the points p: those that cannot matter go, a whole zone of them is gigabytes."""
+    if not len(t) or not len(p):
+        return t[:0]
+    lo = np.minimum(p.min(0), t[:, :, :2].min((0, 1))) - 2 * cell
+    n = ((np.maximum(p.max(0), t[:, :, :2].max((0, 1))) - lo) / cell).astype(int) + 3
+    M = np.zeros(n, bool)
+    M[tuple(((p - lo) / cell).astype(int).T)] = True
+    M = ndimage.binary_dilation(M, np.ones((3, 3), bool))
+    k = np.ptp(t[:, :, :2], axis=1).max(1) > cell
+    for c in range(3):
+        k |= M[tuple(((t[:, c, :2] - lo) / cell).astype(int).T)]
+    return t[k]
+
+
 def open_edges(road, other, walks, roofs, area, ter):
     """The edges of the carriageways that get a stone: (points, edges a -> b with the road at the left, which)."""
     lab, P = sk.weld(road.reshape(-1, 3))
@@ -93,10 +126,9 @@ def open_edges(road, other, walks, roofs, area, ter):
         return P, E, np.zeros(len(E), bool)
     ok &= np.isfinite(cKDTree(walks.mean(1)[:, :2]).query(mid[:, :2], distance_upper_bound=WALKS)[0])
     i = np.flatnonzero(ok)
-    sums = np.add.reduceat(np.r_[area, 0.0][np.concatenate([np.r_[q, len(area)] for q in cKDTree(roofs).query_ball_point(mid[i, :2], 50.0)]).astype(int)],
-                           np.r_[0, np.cumsum([len(q) + 1 for q in cKDTree(roofs).query_ball_point(mid[i, :2], 50.0)])[:-1]]) if len(i) else np.zeros(0)
+    sums = built_up(roofs, area, mid[i, :2])
     ok[i] = sums > BUILT
-    solid = np.concatenate([road, other])
+    solid = np.concatenate([near_places(t, mid[ok, :2]) for t in (road, other)])
     for f in (0.25, 0.75):
         for o in OPEN:
             i = np.flatnonzero(ok)
@@ -254,7 +286,7 @@ def lawn_kerbs_step(root, report=None):
         r = 0.5 * float(np.linalg.norm(np.ptp(det[0]["positions"], axis=0))) * optimize_level.PIX_K
         out[s.file] = cdae.encode_details([(max(4, round(r / sk.NEAR)), det[0]), (2, det[1])], list(names), "sidewalks_a")
     lines = lines[:new_lines]
-    q, rep["ground_up"] = raise_ground(ter, lines, np.concatenate([road, other]))
+    q, rep["ground_up"] = raise_ground(ter, lines, np.concatenate([near_places(t, allp[:, :2]) for t in (road, other)]))
     if rep["ground_up"]:
         out[ter.name] = ter.file(q)
     pts = np.concatenate([np.stack([np.interp(np.arange(0, d[-1], 0.25), d, v[:, c]) for c in (0, 1)], 1)
