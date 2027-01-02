@@ -58,6 +58,21 @@ func _where() -> Vector2:
 	return MapRoads.from_scene(g.car.global_position)
 
 
+## An address some way from the car whose road is in the packages that are open, as somebody would type it.
+func _an_address() -> String:
+	var p := TicinoMap.one().places
+	var roads := TicinoMap.one().roads
+	for i in p._streets.size():
+		var n: int = p._a.first[i]
+		var at := p._address_at(n)
+		if p._numbers[n].is_valid_int() and at.distance_to(_where()) > 60.0 and at.distance_to(_where()) < 900.0:
+			var r := roads.nearest(at, 60.0, NAN, Vector2.ZERO, p._streets[i])
+			var text := MapRoads.bare("%s %s %s" % [p._streets[i], p._numbers[n], p._towns[p._a.town[i]]])
+			if r and g.menu.map._can_drive(r.at) and p.search(text, _where())[0].get("line", -1) == i:
+				return text
+	return "magliaso"
+
+
 func _ready() -> void:
 	Controls.restore_defaults()
 	g = load("res://scenes/main.tscn").instantiate()
@@ -74,7 +89,7 @@ func _ready() -> void:
 	_ok("M opens the map, the drive waits", map.visible and g.menu.visible and g.car.freeze and not g.minimap.visible)
 	_ok("the map begins where the car is", map.mid.distance_to(_where()) < 5.0 and map._search.text == "")
 	await _shot("aperta")
-	var want := Game.option("address", "piazza vicari 12 ag")
+	var want := Game.option("address", _an_address())
 	await _type(want)
 	_ok("what is typed is looked for: %s" % map._search.text, map._finds.size() > 0 and map._search.text.length() == want.length())
 	await _shot("ricerca")
