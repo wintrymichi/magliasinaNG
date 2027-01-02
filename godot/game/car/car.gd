@@ -224,6 +224,20 @@ func _box(size: Variant, at: Vector3) -> CollisionShape3D:
 	return cs
 
 
+## Would it touch nothing there?
+func fits(t: Transform3D) -> bool:
+	for c in get_children():
+		if c is CollisionShape3D and c.shape and not c.disabled:
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.shape = c.shape
+			q.transform = t * c.transform
+			q.collision_mask = collision_mask
+			q.exclude = [get_rid()]
+			if get_world_3d().direct_space_state.intersect_shape(q, 1):
+				return false
+	return true
+
+
 ## Puts the car down at rest. `up`: of the ground there, so that a held car does not float on a slope.
 func place(at: Vector3, yaw: float, up := Vector3.UP) -> void:
 	var t := Transform3D(Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, yaw), at)
