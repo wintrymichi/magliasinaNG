@@ -144,6 +144,9 @@ func _shoot(how: Dictionary) -> Camera3D:
 	g._moving = true
 	await g.world.load_now(float(Game.option("reach", "1500")))
 	g._moving = false
+	var until := Time.get_ticks_msec() + 6000           # the walls there get their bodies by the clock, not by the test's fast time
+	while Time.get_ticks_msec() < until:
+		await get_tree().physics_frame
 	at[1] = 1
 	var eye: Camera3D = null
 	if how.has("near"):
@@ -154,6 +157,7 @@ func _shoot(how: Dictionary) -> Camera3D:
 		eye.look_at(at[0] + Vector3(0, 1.5, 0))
 		eye.fov = 55.0
 		eye.make_current()
+		Settings._cfg.set_value("display", "minimap", 0)        # not saved
 		g.jet.hud._view.hide()
 	var quiet: float = how.get("for", 1.0) + how.get("after", 0.0) - 1.0
 	while at[1] < quiet * 120:
@@ -167,6 +171,11 @@ func _shoot(how: Dictionary) -> Camera3D:
 				eye.global_position = w.now.origin + Vector3(0.75, 0.0, 0.55).normalized() * how.near + Vector3(0, 2.0, 0)
 				eye.look_at(w.now.origin + Vector3(0, 1.0, 0))
 				break
+		if eye and who == null and g.jet.gun.aim.is_finite():      # down the line on which the rounds come: nothing hides it
+			if at.size() == 2:
+				at.append(g.jet.gun.aim)
+			eye.global_position = at[2] + out.rotated(Vector3.UP, 0.25) * how.near
+			eye.look_at(at[2])
 		print("  small picture at %d ms, %.2f s" % [Time.get_ticks_msec(), at[1] / 120.0])
 	print("  fired %d, %s, %s" % [g.jet.gun.fired, g.jet.gun.hits, g.explosions.stats])
 	for w in g.traffic.bodies.wrecks:

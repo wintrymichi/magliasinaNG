@@ -135,6 +135,7 @@ New vehicles (cars, boats, motorbikes, on foot) and getting in and out: [garage/
 ```
 godot --headless --fixed-fps 120 --path godot/game --script res://tests/flat_test.gd -- --car=0      # a car (0, 1, 2) on a plane
 godot --headless --fixed-fps 120 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno   # the fighter (needs ti_0_0); --only=start, turn, crash, land, car, gun (with --traffic=1)
+godot --headless --max-fps 100 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno --only=house   # its cannon at houses 300 to 1,500 m away, with the times; run it alone
 godot --headless --max-fps 100 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno --only=fast   # does the map keep up at 900 km/h
 godot --headless --fixed-fps 120 --path godot/game res://tests/garage_test.tscn -- --packages=<f> --spawn=agno --traffic=1   # every vehicle fits its sizes; getting out, in, from one into another
 godot --headless --fixed-fps 120 --path godot/game res://tests/boat_pool.tscn                               # the boats' physics on an endless lake, no map

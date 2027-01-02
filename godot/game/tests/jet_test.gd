@@ -293,7 +293,7 @@ func _house() -> void:
 			var h := space.intersect_ray(q)
 			if h and absf(h.normal.y) < 0.3 and h.position.distance_to(p) < 14.0:
 				spot = h.position
-				print("     at %s, %s" % [spot, h.collider.get_parent().name])
+				print("     at tile %s, %s, yaw %.1f" % [WorldOrigin.tile_at(spot), WorldOrigin.local_at(spot), far * 0.004])
 				break
 		if not spot.is_finite():
 			_ok("a wall %.0f m away" % far, false)
