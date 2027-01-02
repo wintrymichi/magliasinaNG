@@ -1042,3 +1042,13 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - The three shaders of the far woods came in DrawAhead and in the kept list, but not in ShaderWarmup.SHADERS, and shaders_test said nothing: it only asks for the `world_*` ones. Every new shader that a loading thread can need goes into that list.
 - tests/kinds.gd after the far woods: the flat tree's quad has tangents (format 0x17), DrawAhead had been told a quad without (0x13). Copy the format that kinds.gd prints, don't guess it.
 - The crowns that fill a wood from afar (TreeLibrary._fill) were only in the flat pictures. NearSolids makes these anew from the lists of the near trees when one breaks, so one felled tree took the fillers of 192 x 192 m with it. destruction_test found it ("906 trees near, 1029 far"): whatever is put into the flat pictures must also go to _far_again (meta "fill").
+
+## Exhaust bangs and tyre marks (2027-01-02)
+
+- An additive, unshaded box that is marched through (`exhaust_fire.gdshader`) showed as a pale box at night: the scene's fog is added to every pixel of it.
+  Such a shader needs `fog_disabled`.
+- The same fire is orange by day and a white spot at night, when the exposure is wide open: `Exhaust` takes `daylight.night` into account.
+- `engine.throttle` is no measure of the driver's foot, the traction control and the shifts cut it: the bangs of a lift look at `car.gas`.
+- A tyre mark must not end when the wheel grips for a moment: the ABS cut one braking into dozens of pieces (one node each). `SkidMarks.GAP`.
+- The sources of the recordings in the draft `godot-recordings`: its `sources.json` only has the last fetch. The licences of the exhaust recordings are in
+  `git show 4eda261a:godot/game/audio/source/sources.json`. The loud hits in "Renault Clio IV RS Trophy" are the drums of its music, not pops.
