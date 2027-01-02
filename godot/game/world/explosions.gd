@@ -130,8 +130,8 @@ func _on_shifted(d: Vector3) -> void:
 
 
 ## An explosion at `at` (scene). radius (m): how far it reaches; force: 1 is one round of the jet's cannon; normal: of the surface it
-## went off at, ZERO in the air; fuel: a car that goes up.
-func blow(at: Vector3, radius := 4.5, force := 1.0, normal := Vector3.ZERO, fuel := false) -> void:
+## went off at, ZERO in the air; fuel: a car that goes up, `by`: which.
+func blow(at: Vector3, radius := 4.5, force := 1.0, normal := Vector3.ZERO, fuel := false, by: TrafficBodies.Wreck = null) -> void:
 	arm()
 	var t0 := Time.get_ticks_usec()
 	stats.blown += 1
@@ -143,7 +143,7 @@ func blow(at: Vector3, radius := 4.5, force := 1.0, normal := Vector3.ZERO, fuel
 	if fuel or _quiet <= 0.0:
 		_quiet = 0.07
 		_heard.append([at.distance_to(game.camera.global_position) / SOUND, at, fuel])
-	game.traffic.bodies.blow(at, radius, force)
+	game.traffic.bodies.blow(at, radius, force, by)
 	if Driving.get_option("breaking") == 1 and game.destruction.has_method("explode"):
 		game.destruction.call("explode", at, radius, force, normal)
 	stats.worst_ms = maxf(stats.worst_ms, (Time.get_ticks_usec() - t0) / 1000.0)
@@ -153,7 +153,7 @@ func _seen(at: Vector3, radius: float, normal: Vector3, fuel: bool) -> void:
 	var b := _bursts[_next]
 	_next = (_next + 1) % MANY
 	var lit := _bursts.filter(func(q: JetBlast) -> bool: return q._light.visible).size()
-	b.start(at + normal * 0.6, normal * 5.0, radius * (1.9 if fuel else 1.35), 1.0 if fuel else 0.25, lit < LIT)
+	b.start(at + normal * 0.6, normal * 5.0, radius * (1.9 if fuel else 1.6), 1.0 if fuel else 0.25, lit < LIT)
 	if normal.y > 0.7:
 		_soot_at(at, radius * 1.5)
 

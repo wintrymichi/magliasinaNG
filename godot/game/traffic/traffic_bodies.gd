@@ -8,6 +8,7 @@ const WRECKS := 24
 const AWAY_M := 130.0
 const WRECKS_FLYING := 44
 const AWAY_FLYING_M := 1500.0
+const UP_MOST := 9.0                       ## m/s: no explosion throws a car higher than some 4 m
 const GENTLE := 1.6                        ## m/s of push after which a car just drives on
 
 var traffic: Traffic
@@ -251,7 +252,7 @@ func _scrap(w: Wreck) -> void:
 
 # ---------------------------------------------------------------- explosions
 ## An explosion at `at`: it throws what is within `radius`, and what gets enough of it goes up itself, a moment later.
-func blow(at: Vector3, radius: float, force: float) -> void:
+func blow(at: Vector3, radius: float, force: float, from: Wreck = null) -> void:
 	for q: Array in (traffic.all if traffic.all else traffic.near).duplicate():
 		var a: TrafficAgent = q[0]
 		if taken.has(a):
@@ -269,6 +270,8 @@ func blow(at: Vector3, radius: float, force: float) -> void:
 		var v: Vector3 = (q[3] - q[1]) / Traffic.STEP if traffic.t < 1.0 else Vector3.ZERO
 		_ground_under(_let_loose(q, b, v))
 	for w: Wreck in wrecks:
+		if w == from:
+			continue
 		var k: Dictionary = TrafficKinds.ALL[w.agent.kind]
 		var x := w.body.global_transform
 		var d := _from_it(x, k, at)
@@ -277,8 +280,8 @@ func blow(at: Vector3, radius: float, force: float) -> void:
 		var f := force * (1.0 - 0.75 * d / radius)
 		var mid := x * Vector3(0, k.high * 0.5, 0)
 		var out := (mid - at)
-		out = (out / maxf(out.length(), 0.5) + Vector3(0, 0.9, 0)).normalized()
-		_throw(w, out * f * 7.5 * clampf(1400.0 / k.kg, 0.1, 1.2), f * 2.2)
+		out = (out / maxf(out.length(), 0.5) + Vector3(0, 0.6, 0)).normalized()
+		_throw(w, out * f * 5.5 * clampf(1400.0 / k.kg, 0.1, 1.2), f * 2.2)
 		w.hurt += f
 		if not w.burnt:
 			if d < 1.5:
@@ -304,7 +307,9 @@ func _throw(w: Wreck, v: Vector3, spin: float) -> void:
 		w.hangs[1] += turn
 		return
 	w.body.sleeping = false
-	w.body.linear_velocity = (w.body.linear_velocity + v).limit_length(38.0)
+	var now := (w.body.linear_velocity + v).limit_length(38.0)
+	now.y = minf(now.y, maxf(w.body.linear_velocity.y, UP_MOST))
+	w.body.linear_velocity = now
 	w.body.angular_velocity = (w.body.angular_velocity + turn).limit_length(9.0)
 
 
@@ -321,11 +326,12 @@ func _go_up(w: Wreck) -> void:
 		var out := (p - Vector3(0, k.high * 0.45, 0)).normalized()
 		w.dents.append([p, out * randf_range(0.10, 0.28) if i % 3 == 0 else -out * randf_range(0.12, 0.34)])
 	_bend(w)
-	_throw(w, Vector3(randfn(0, 1.2), randf_range(4.5, 8.0) * clampf(1500.0 / k.kg, 0.15, 1.1), randfn(0, 1.2)), 2.2)
+	w.body.linear_velocity *= Vector3(0.45, 1.0, 0.45)           # wheels and axles are gone
+	_throw(w, Vector3(randfn(0, 1.2), randf_range(5.0, 8.0) * clampf(1500.0 / k.kg, 0.15, 1.1), randfn(0, 1.2)), 2.2)
 	var all: Explosions = traffic.game.explosions
 	all.stats.cars += 1
 	all.burn(w.skin, k.high * 0.55)
-	all.blow(w.body.global_position + Vector3(0, k.high * 0.5, 0), 6.5 + k.long * 0.15, 0.8, Vector3.ZERO, true)
+	all.blow(w.body.global_position + Vector3(0, k.high * 0.5, 0), 6.5 + k.long * 0.15, 0.8, Vector3.ZERO, true, w)
 
 
 ## Far from the player a car may be thrown where no ground is loaded: it waits there instead of falling through the map.

@@ -227,13 +227,22 @@ func _gun() -> void:
 	await _strafe(where, 420.0, 6.0)
 	print("     fired %d, hits %s, aim %s, %s, wrecks %d" % [gun.fired, gun.hits, gun.aim, g.explosions.stats, bodies.wrecks.size()])
 	_ok("a car 420 m away is hit", bodies.wrecks.size() > 0)
-	await _fly(1.0)
+	var top := [0.0, 0.0]
+	var from: Vector3 = bodies.wrecks[0].now.origin if bodies.wrecks else Vector3.ZERO
+	var shifts := WorldOrigin.shifts
+	await _fly(3.0, func() -> bool:
+		if bodies.wrecks and WorldOrigin.shifts == shifts:
+			var d: Vector3 = bodies.wrecks[0].now.origin - from
+			top[0] = maxf(top[0], d.y)
+			top[1] = maxf(top[1], Vector2(d.x, d.z).length())
+		return false)
 	_ok("and goes up", g.explosions.stats.cars > 0 and bodies.wrecks.any(func(w: TrafficBodies.Wreck) -> bool: return w.burnt))
 	if bodies.wrecks:
 		var w: TrafficBodies.Wreck = bodies.wrecks[0]
 		await _fly(5.0)
 		_ok("the burnt wreck lies on the ground (%.1f m over it)" % (w.now.origin.y - g.world.height_at(w.now.origin) if is_instance_valid(w.body) else -99.0),
 				is_instance_valid(w.body) and absf(w.now.origin.y - g.world.height_at(w.now.origin)) < 2.5)
+	_ok("it was thrown up, not away (%.1f m, %.1f m)" % [top[0], top[1]], top[0] > 0.5 and top[0] < 12.0)
 	# the ground, and how long a round takes the computer
 	var spot: Vector3 = seen[0] + Vector3(25, 0, 25)
 	spot.y = g.world.height_at(spot)

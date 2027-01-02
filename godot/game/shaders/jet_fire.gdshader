@@ -31,7 +31,7 @@ void fragment() {
 	float body = smoothstep(0.0, 0.35, (1.0 - r) + (n - 0.5) * 1.6 - 0.25 * age);
 	float hot = clamp((1.15 - r * 0.7) + (n - 0.5) * 1.8 - age * 1.9, 0.0, 1.0);
 	ALBEDO = COLOR.rgb;
-	EMISSION = mix(vec3(0.9, 0.08, 0.01), vec3(1.0, 0.62, 0.22), hot) * hot * hot * glow;
+	EMISSION = mix(vec3(0.95, 0.11, 0.0), vec3(1.0, 0.56, 0.14), hot) * pow(hot, 2.6) * glow;
 	ROUGHNESS = 1.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	ALPHA = clamp(COLOR.a * body * (1.0 - r * r) * 1.5, 0.0, 1.0);
