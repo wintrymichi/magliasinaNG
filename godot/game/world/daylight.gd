@@ -300,6 +300,7 @@ func _apply_hour() -> void:
 	level.a = top * dim * maxf(dir.y, 0.0) + 0.35 * smoothstep(-0.1, 0.4, s.y) + 0.01
 	RenderingServer.global_shader_parameter_set("day_light", level)
 	RenderingServer.global_shader_parameter_set("dark", night)
+	RenderingServer.global_shader_parameter_set("homes", HomeLights.share(hour) * smoothstep(0.08, -0.02, s.y))
 	RenderingServer.global_shader_parameter_set("sun_to", Vector4(dir.x, dir.y, dir.z, top * dim if night < 0.5 else 0.0))
 	sky_mat.set_shader_parameter("sun_dir", s)
 	sky_mat.set_shader_parameter("moon_dir", moon)

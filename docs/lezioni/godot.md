@@ -1568,3 +1568,17 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
 - Cars and bikes throw the red of their rear lamps on the road (`NightLights._tail`).
 - The darker asphalt (0.060) made the shade on roads nearly black and blue: 0.079 now, more of the sunlit ground's light in the shade (`FILL` 0.50), less of the blue sky's.
 - The middle of Lugano no longer fits into the cloud's 16 GB with the software renderer: Melide and Agno do.
+
+## The windows at night (2.1.2027)
+
+- **Houses near by were dark at night.** Only windows whose material the map calls lit (`bld_house_lit`) shone: a few per cent of the houses; `bld_openings_lit`, the
+  town blocks (`mp_citta_*`) and every hand-made place had none. A wrong belief in `surfaces.gd` hid it: a comment said that build_pack.gd does `bld_openings_lit`.
+- Now each window decides for itself in the shader (`home_light.gdshaderinc`): from the uv and its change to the next pixel it finds the middle of its window in
+  the world, and from that place come the numbers for lit or not, colour, drawn curtains, stairwell. `HomeLights.SHARE`: how many by the hour. No new zones, no lights.
+- A number that is rounded from a place jumps when the last digit does, and a window flickers: the numbers here go up and down without a step (`there_and_back`).
+- `HomeWindows` lists the windows of 142 materials of the hand-made houses. It was made by running the `textures()` of the map's steps and keeping each cell of which 18 % or
+  more is a pane (dark, blue a tenth above red). An atlas that changes needs its row again; about 25 mostly of shops in the Malcantone are missing (they stay dark).
+- `const X: Array[PackedInt32Array] = [[...], ...]` gives arrays of which only some have their content when read at run time, without an error. A plain `const X := [...]` works.
+- `Game.option` cuts at a second `=`: a `--list=` with `hour=22` in it must be read from the arguments themselves.
+- `tests/windows_look.tscn`: the tiles round one place at night in a minute or two, also in the centre of Lugano, whose whole map does not fit into the cloud's memory.
+  `--find=zurigo` prints where the meshes of a name are, `--count=1` the triangles by material.
