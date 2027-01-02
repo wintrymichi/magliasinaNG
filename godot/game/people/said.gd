@@ -56,6 +56,16 @@ static func _font(l: Label, size: int, wght: int, color: Color) -> void:
 	l.add_theme_constant_override("outline_size", size / 6 + 3)
 
 
+## The pictures of the letters, with their dark edge.
+func warm(wght: int, size: int) -> void:
+	var ts := TextServerManager.get_primary_interface()
+	for f: RID in UiTheme.font(wght).get_rids():
+		for edge: int in [0, size / 6 + 3]:
+			ts.font_render_range(f, Vector2i(size, edge), 32, 126)
+			ts.font_render_range(f, Vector2i(size, edge), 0xC0, 0xFF)
+		break
+
+
 ## "" hides it.
 func say(who: String, text: String) -> void:
 	_box.visible = text != ""

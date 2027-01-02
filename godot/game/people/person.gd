@@ -43,6 +43,10 @@ const FORE := Vector3(0.1348, -0.2046, -0.018)
 const BLENDER := Quaternion(-0.70710678, 0, 0, 0.70710678)      ## a quarter turn about x
 const BLENDER_BACK := Quaternion(0.70710678, 0, 0, 0.70710678)
 
+enum {HIPS, SPINE, CHEST, NECK, HEAD, THIGH_, SHIN_, FOOT_, TOE_, SHOULDER_, ARM_, FORE_, HAND_, FINGERS_}       ## joints; those with _ have a right one and, 9 on, a left one
+const JOINTS := ["hips", "spine", "chest", "neck", "head", "thigh_r", "shin_r", "foot_r", "toe_r", "shoulder_r", "arm_r", "fore_r", "hand_r", "fingers_r",
+		"thigh_l", "shin_l", "foot_l", "toe_l", "shoulder_l", "arm_l", "fore_l", "hand_l", "fingers_l"]
+
 static var shader: Shader                 ## who loads on a thread sets it first
 static var cloth: ShaderMaterial
 
@@ -63,7 +67,7 @@ var skeleton: Skeleton3D
 var mesh: MeshInstance3D
 var phase := 0.0                          ## of the step
 var tall := 1.0
-var _bone := {}
+var _bone := PackedInt32Array()           # of each of JOINTS
 var _shape := {}
 var _seed := 0.0
 var _clock := 0.0
@@ -102,24 +106,51 @@ func _init(name_: String, scene: PackedScene) -> void:
 	add_child(n)
 	skeleton = n.find_children("*", "Skeleton3D", true, false)[0]
 	mesh = n.find_children("*", "MeshInstance3D", true, false)[0]
-	for i in skeleton.get_bone_count():
-		_bone[skeleton.get_bone_name(i)] = i
+	for j: String in JOINTS:
+		_bone.append(skeleton.find_bone(j))
 	for k in ["open", "smile", "sad", "blink", "brow_up"]:
 		_shape[k] = mesh.find_blend_shape_by_name(k)
 	if cloth == null:
 		cloth = ShaderMaterial.new()
 		cloth.shader = shader if shader else load("res://shaders/person.gdshader")
 	mesh.material_override = cloth                # one for all: what differs are numbers of the instance
-	mesh.extra_cull_margin = 0.6
+	mesh.custom_aabb = mesh.get_aabb().grow(0.7)   # else it is worked out anew from all joints for each pose
 	scale = Vector3.ONE * tall
 
 
+## As new: somebody else of the same kind comes.
+func fresh() -> void:
+	velocity = Vector3.ZERO
+	gesture = ""
+	mood = 0.0
+	talking = false
+	voice = null
+	look_at_point = Vector3.INF
+	fright = 0.0
+	gust = Vector3.ZERO
+	still = 1.0
+	rotation = Vector3.ZERO
+	_seed = randf()
+	_clock = randf() * 50.0
+	_hold = [0.0, 0.0]
+	_head = Vector2.ZERO
+	_sway = Vector3.ZERO
+	_sway_v = Vector3.ZERO
+	_was_v = Vector3.ZERO
+	_lean = Vector2.ZERO
+	_run = 0.0
+	_crouch = 0.0
+	_go = 0.0
+
+
 ## `q` in the game's axes. The joints have those of Blender (z up): only the hips are turned, all others stand as their parent.
-func _turn(bone: String, q: Quaternion) -> void:
-	skeleton.set_bone_pose_rotation(_bone[bone], q * BLENDER if bone == "hips" else BLENDER_BACK * q * BLENDER)
+func _turn(joint: int, q: Quaternion) -> void:
+	# BLENDER_BACK * q * BLENDER, written out
+	skeleton.set_bone_pose_rotation(_bone[joint], q * BLENDER if joint == HIPS else Quaternion(q.x, -q.z, q.y, q.w))
 
 
-func update(dt: float) -> void:
+## `near`: with fingers, toes and the small movements of the face.
+func update(dt: float, near := true) -> void:
 	dt = minf(dt, 0.1)
 	_clock += dt
 	_steer_cloth(dt)
@@ -136,11 +167,12 @@ func update(dt: float) -> void:
 	var fast := v.length()
 	var beat := clampf(0.62 + 0.36 * fast, 0.65, 1.75)
 	phase = fposmod(phase + beat * dt * (1.0 if fast > 0.05 else 0.0), 1.0)
-	_body(dt, v, fast, fast / beat, ease_)
-	_face(dt)
+	_body(dt, v, fast, fast / beat, ease_, near)
+	if near or talking or fright > 0.0:
+		_face(dt)
 
 
-func _body(dt: float, v: Vector3, fast: float, stride: float, ease_: float) -> void:
+func _body(dt: float, v: Vector3, fast: float, stride: float, _ease: float, near: bool) -> void:
 	var t := _clock
 	var a := TAU * phase
 	var idle := (1.0 - _go) * still
@@ -158,14 +190,14 @@ func _body(dt: float, v: Vector3, fast: float, stride: float, ease_: float) -> v
 	var hips_yaw := 0.13 * sin(a) * _go * clampf(stride, 0.0, 1.5)
 	var hips_roll := -0.045 * cos(a) * _go * (1.0 - 0.4 * _run) + 0.05 * shift
 	var hq := Quaternion.from_euler(Vector3(-_lean.x * 0.45 - _crouch * 1.6, hips_yaw, hips_roll))
-	skeleton.set_bone_pose_position(_bone.hips, hip)
-	_turn("hips", hq)
+	skeleton.set_bone_pose_position(_bone[HIPS], hip)
+	_turn(HIPS, hq)
 	var bend := -_lean.x * 0.55 - 0.05 * _run + 0.012 * breath
-	_turn("spine", Quaternion.from_euler(Vector3(bend - _crouch * 1.2, -hips_yaw * 0.9, -hips_roll * 0.8)))
-	_turn("chest", Quaternion.from_euler(Vector3(0.016 * breath - _crouch, -hips_yaw * 0.9, -hips_roll * 0.3 + 0.02 * shift)))
+	_turn(SPINE, Quaternion.from_euler(Vector3(bend - _crouch * 1.2, -hips_yaw * 0.9, -hips_roll * 0.8)))
+	_turn(CHEST, Quaternion.from_euler(Vector3(0.016 * breath - _crouch, -hips_yaw * 0.9, -hips_roll * 0.3 + 0.02 * shift)))
 	for s in 2:
-		_leg(s, fposmod(phase + 0.5 * s, 1.0), v, stride, hip, hq, shift)
-	_arms(dt, a, stride, hips_yaw, breath)
+		_leg(s, fposmod(phase + 0.5 * s, 1.0), v, stride, hip, hq, near)
+	_arms(dt, a, stride, near, breath)
 	# the head stays level and turns to what it looks at
 	var want := Vector2(0.10 * sin(t * 0.31 + _seed * 20.0) * idle, 0.0)
 	if look_at_point != Vector3.INF:
@@ -178,12 +210,12 @@ func _body(dt: float, v: Vector3, fast: float, stride: float, ease_: float) -> v
 	_head = _head.lerp(want, 1.0 - exp(-dt * 7.0))
 	_eyes = _eyes.lerp(((want - _head) * 0.9 + _dart).limit_length(0.5), 1.0 - exp(-dt * 22.0))
 	var nod := 0.05 * sin(t * 5.1 + _seed) * float(talking) + 0.03 * sin(t * 2.3)* float(talking)
-	_turn("neck", Quaternion.from_euler(Vector3(_head.y * 0.4 + _lean.x * 0.5 + nod * 0.4 + _crouch, _head.x * 0.42, 0)))
-	_turn("head", Quaternion.from_euler(Vector3(_head.y * 0.6 + _lean.x * 0.4 + nod + _crouch * 1.2, _head.x * 0.58, 0.05 * sin(t * 0.6 + _seed * 5.0) * still - _head.x * 0.06)))
+	_turn(NECK, Quaternion.from_euler(Vector3(_head.y * 0.4 + _lean.x * 0.5 + nod * 0.4 + _crouch, _head.x * 0.42, 0)))
+	_turn(HEAD, Quaternion.from_euler(Vector3(_head.y * 0.6 + _lean.x * 0.4 + nod + _crouch * 1.2, _head.x * 0.58, 0.05 * sin(t * 0.6 + _seed * 5.0) * still - _head.x * 0.06)))
 
 
 ## One leg out of where its foot must be: on the ground it goes back as fast as the body goes on, so it does not slide.
-func _leg(s: int, p: float, v: Vector3, stride: float, hip: Vector3, hq: Quaternion, shift: float) -> void:
+func _leg(s: int, p: float, v: Vector3, stride: float, hip: Vector3, hq: Quaternion, near: bool) -> void:
 	var side := 1.0 if s == 0 else -1.0
 	var duty := lerpf(0.62, 0.34, _run)
 	var way := Vector3(v.x, 0, v.z).normalized() if v.length() > 0.05 else Vector3(0, 0, -1)
@@ -226,22 +258,23 @@ func _leg(s: int, p: float, v: Vector3, stride: float, hip: Vector3, hq: Quatern
 	var aim := Quaternion(Vector3(0.0, -1.0, 0.0), d)
 	var thigh := Quaternion(axis, top) * aim
 	var shin := Quaternion(axis, top - (PI - knee)) * aim
-	var e_ := "_r" if s == 0 else "_l"
-	_turn("thigh" + e_, hq.inverse() * thigh)
-	_turn("shin" + e_, thigh.inverse() * shin)
+	var left := 9 * s
+	_turn(THIGH_ + left, hq.inverse() * thigh)
+	_turn(SHIN_ + left, thigh.inverse() * shin)
 	var out := -0.13 * side - 0.05 * side * (1.0 - _go)
-	_turn("foot" + e_, shin.inverse() * Quaternion.from_euler(Vector3(pitch, out, 0)))
-	_turn("toe" + e_, Quaternion(Vector3.RIGHT, toe * _go))
+	_turn(FOOT_ + left, shin.inverse() * Quaternion.from_euler(Vector3(pitch, out, 0)))
+	if near:
+		_turn(TOE_ + left, Quaternion(Vector3.RIGHT, toe * _go))
 
 
-func _arms(dt: float, a: float, stride: float, _hips: float, breath: float) -> void:
+func _arms(dt: float, a: float, stride: float, near: bool, breath: float) -> void:
 	var g := "scared" if fright > 0.35 else gesture
 	var t := _clock
 	_beat = move_toward(_beat, 1.0 if talking else 0.3, dt * 3.0)
 	var ease_ := 1.0 - exp(-dt * (16.0 if fright > 0.35 else 7.5))
 	for s in 2:
 		var side := 1.0 if s == 0 else -1.0
-		var e_ := "_r" if s == 0 else "_l"
+		var left := 9 * s
 		var hold: Array = ARMS.get(g, ARMS[""])[s]
 		if hold:
 			if _hold[s] < 0.02:
@@ -301,11 +334,12 @@ func _arms(dt: float, a: float, stride: float, _hips: float, breath: float) -> v
 			hand = hand.slerp(Quaternion(along, side * palm * 0.5) * Quaternion(Vector3.BACK, -side * wrist), _hold[s])
 			curl = lerpf(curl, w[4], _hold[s])
 		var lift := Quaternion(Vector3.BACK, side * up * 0.5 * (1.0 - free))
-		_turn("shoulder" + e_, lift)
-		_turn("arm" + e_, lift.inverse() * arm)
-		_turn("fore" + e_, fore)
-		_turn("hand" + e_, hand)
-		_turn("fingers" + e_, Quaternion(Vector3.BACK, -side * curl))       # towards the palm, which looks to the body
+		_turn(SHOULDER_ + left, lift)
+		_turn(ARM_ + left, lift.inverse() * arm)
+		_turn(FORE_ + left, fore)
+		_turn(HAND_ + left, hand)
+		if near:
+			_turn(FINGERS_ + left, Quaternion(Vector3.BACK, -side * curl))       # towards the palm, which looks to the body
 
 
 ## The turns of the upper arm and the forearm, seen from the chest, with which the wrist is at `at` and the elbow points to `pole`.
