@@ -1,5 +1,7 @@
 // Rays through the map in our own compute shaders, with any driver: the trees of world/ray_builder.gd and what a place that was hit looks like.
 
+layout(constant_id = 0) const bool FAR_LIST = true;       // keeps how far the waiting boxes are (to measure: --ray_pile=0)
+
 struct Node {                            // as in bvh_node.glslinc
 	vec3 amin; uint a;
 	vec3 amax; uint b;
@@ -74,7 +76,7 @@ Hit trace(vec3 from, vec3 dir, float most, bool any_) {
 			float ta = near_box(n.amin, n.amax, o, inv, h.t), tb = n.b == NONE ? 1e30 : near_box(n.bmin, n.bmax, o, inv, h.t);
 			if (ta < 1e30 || tb < 1e30) {
 				bool first = ta <= tb;
-				if (max(ta, tb) < 1e30 && sp < 47) { away[sp] = max(ta, tb); pile[sp++] = first ? n.b : n.a; }
+				if (max(ta, tb) < 1e30 && sp < 47) { if (FAR_LIST) away[sp] = max(ta, tb); pile[sp++] = first ? n.b : n.a; }
 				at = first ? n.a : n.b;
 				pop = false;
 			}
@@ -86,7 +88,7 @@ Hit trace(vec3 from, vec3 dir, float most, bool any_) {
 			inv = 1.0 / safe(d);
 			at = floatBitsToUint(things[thing * 4u + 3u].x);
 			low = true;
-			if (sp < 48) { away[sp] = 0.0; pile[sp++] = BACK; }
+			if (sp < 48) { if (FAR_LIST) away[sp] = 0.0; pile[sp++] = BACK; }
 			pop = false;
 		} else {
 			uint k = at & ~LEAF;
@@ -122,7 +124,7 @@ Hit trace(vec3 from, vec3 dir, float most, bool any_) {
 					d = dir;
 					inv = 1.0 / safe(dir);
 				}
-			} while (at == BACK || away[sp] > h.t);
+			} while (at == BACK || FAR_LIST && away[sp] > h.t);
 		}
 		if (steps_ > 2000) return h;
 	}

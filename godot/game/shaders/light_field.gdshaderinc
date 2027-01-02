@@ -19,7 +19,9 @@ vec4 traced_light(vec4 li, vec2 uv, float away) {
 	vec4 rt_here = textureLod(rt_light, uv, 0.0);
 	if (rt_here.a <= 0.0 || abs(rt_here.a - away) > 0.05 + away * 0.02) return li;
 	float rt_share = smoothstep(220.0, 180.0, away), rt_all = 1.0 - (1.0 - rt_share) * (1.0 - li.a);
-	return vec4(((1.0 - rt_share) * li.rgb * li.a + rt_share * rt_here.rgb) / max(rt_all, 1e-4), rt_all);
+	// the grid's alpha may be below 0 (see below): dividing by a small number of the wrong sign made glaring spots where both are mixed, 180 to 220 m away
+	if (abs(rt_all) < 0.002) rt_all = 0.002;
+	return vec4(((1.0 - rt_share) * li.rgb * li.a + rt_share * rt_here.rgb) / rt_all, rt_all);
 }
 
 // `at`, `n` and `mirror` (where a mirror would look) in the scene. Gives what IRRADIANCE and RADIANCE are to be.

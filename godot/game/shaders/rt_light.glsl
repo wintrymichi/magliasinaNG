@@ -2,9 +2,9 @@
 #version 450
 // The light that is thrown about, by rays (world/ray_light.gd), step 1: from every pixel (or every second one) a path into the map. What it meets is lit by the sun, a
 // lamp and the sky; with `bounces` > 1 it goes on from there. The sun on the pixel itself stays the engine's work.
-// trace 2: see rt_light_mix.glsl
+// trace 3: see rt_light_mix.glsl
 #include "rt_trace.glslinc"
-// frame 2: the import does not see that an included file has changed, this number has to
+// frame 3: the import does not see that an included file has changed, this number has to
 #include "rt_frame.glslinc"
 
 layout(local_size_x = 8, local_size_y = 8) in;
@@ -71,6 +71,7 @@ vec3 lit(vec3 at, vec3 n) {
 
 void main() {
 	ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
+	if (f.opts.y == 1) cell.x = cell.x * 2 + ((cell.y + f.size.w) & 1);          // every other one, the rest in the next picture
 	if (any(greaterThanEqual(cell, imageSize(result)))) return;
 	ivec2 px = min(cell * f.size.z, f.size.xy - 1);
 	float d = texelFetch(depth_tex, px, 0).r;

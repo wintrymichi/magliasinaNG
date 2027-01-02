@@ -1,7 +1,7 @@
 #[compute]
 #version 450
 // The traced light, last step: for every pixel, with its distance, by which the surfaces know whether it is theirs (shaders/light_field.gdshaderinc).
-// frame 2: the import does not see that an included file has changed, this number has to
+// frame 3: the import does not see that an included file has changed, this number has to
 #include "rt_frame.glslinc"
 
 layout(local_size_x = 8, local_size_y = 8) in;

@@ -1,7 +1,7 @@
 #[compute]
 #version 450
 // The traced light, step 2: mixed with that of the pictures before, where they showed the same place.
-// frame 2: the import does not see that an included file has changed, this number has to
+// frame 3: the import does not see that an included file has changed, this number has to
 #include "rt_frame.glslinc"
 
 layout(local_size_x = 8, local_size_y = 8) in;
@@ -18,12 +18,14 @@ void main() {
 	if (any(greaterThanEqual(cell, many))) return;
 	ivec2 px = min(cell * f.size.z, f.size.xy - 1);
 	vec4 now = texelFetch(now_tex, cell, 0);
-	if (now.a < 0.0) {
+	float d = texelFetch(depth_tex, px, 0).r;
+	bool own = f.opts.y == 0 || ((cell.x + cell.y + f.size.w) & 1) == 0;
+	if (d <= 0.0 || -view_at(px, d).z > f.fill2.x) {
 		imageStore(result, cell, vec4(0.0));
 		imageStore(place, cell, vec4(0.0));
 		return;
 	}
-	vec3 view = view_at(px, texelFetch(depth_tex, px, 0).r);
+	vec3 view = view_at(px, d);
 	vec3 n = normalize(mat3(f.world_from_view) * (texelFetch(normal_tex, px, 0).xyz * 2.0 - 1.0));
 	vec3 at = (f.world_from_view * vec4(view, 1.0)).xyz;
 	vec4 old = vec4(0.0);
@@ -49,6 +51,20 @@ void main() {
 			}
 			if (weight > 0.05) old /= weight; else old = vec4(0.0);
 		}
+	}
+	if (!own && old.a > 0.0) {                          // not its turn
+		imageStore(result, cell, old);
+		imageStore(place, cell, vec4(n, -view.z));
+		return;
+	}
+	if (!own) {                                         // just come into view: what its neighbours found
+		now = vec4(0.0);
+		for (int i = 0; i < 4; i++) {
+			ivec2 o = clamp(cell + ivec2[](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1))[i], ivec2(0), many - 1);
+			vec4 q = texelFetch(now_tex, o, 0);
+			if (q.a >= 0.0) now += vec4(q.rgb, 1.0);
+		}
+		now.rgb /= max(now.a, 1.0);
 	}
 	float count = min(old.a + 1.0, f.fill2.z);
 	imageStore(result, cell, vec4(mix(old.rgb, now.rgb, 1.0 / max(count, 1.0)), count));

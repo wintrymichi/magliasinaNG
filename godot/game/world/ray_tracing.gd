@@ -53,6 +53,7 @@ var _sky_of := -1                        # Daylight.changed_at of _sky
 var _drawn := 0                          # frames since the light changed
 var hurry := false                       ## tests and photos: all at once
 var _sky: ImageTexture
+var _sky_mean := Vector3.ONE * 0.8       # what it gives level ground in the open
 
 
 static func possible() -> bool:
@@ -169,9 +170,17 @@ func _process(dt: float) -> void:
 		var c := e.ambient_light_color.srgb_to_linear() * (1.0 - e.ambient_light_sky_contribution) * e.ambient_light_energy
 		# By day that colour stands for sunlit ground and walls, which the rays find themselves; the sky then counts in full.
 		var day: float = daylight.sky_mat.get_shader_parameter("clear")
+		# A level spot in the open gets as much as without rays at any hour: a low sun or a mountain's shade made the road nearly black.
+		var part := e.ambient_light_sky_contribution * e.ambient_light_energy
+		var plain := Vector3(c.r, c.g, c.b) + _sky_mean * part
+		var tint := RayLight.SHADE
+		tint.b *= minf(1.0, RayLight.BLUEST * _sky_mean.x * tint.r / maxf(_sky_mean.z * tint.b, 1e-4))      # the sky of the evening is blue enough by itself
+		var ours := Vector3(_sky_mean.x * tint.r, _sky_mean.y * tint.g, _sky_mean.z * tint.b)
+		const EYE := Vector3(0.2126, 0.7152, 0.0722)
+		var gain := RayLight.sky_gain * plain.dot(EYE) / maxf(ours.dot(EYE), 1e-4)
 		c *= 1.0 - day
-		light.tint = Color.WHITE.lerp(RayLight.SHADE, day)
-		light.fill = Color(c.r, c.g, c.b, lerpf(e.ambient_light_sky_contribution, RayLight.sky_gain, day) * e.ambient_light_energy)
+		light.tint = Color.WHITE.lerp(tint, day)
+		light.fill = Color(c.r, c.g, c.b, lerpf(part, gain, day))
 	_in -= dt
 	if _in <= 0.0:
 		_in = EVERY
@@ -232,17 +241,18 @@ func _bake_sky() -> void:
 		_sky_in = 0.2                    # the engine has not drawn this sky yet
 		return
 	_sky = ImageTexture.create_from_image(img)
+	_sky_mean = Vector3.ZERO
+	var all_ := 0.0
+	for y in range(0, 128, 8):
+		for x in range(4, 512, 16):
+			var a_ := (y + 4.5) / 256.0 * PI
+			var q := img.get_pixel(x, y + 4)
+			var w_ := cos(a_) * sin(a_)
+			_sky_mean += Vector3(minf(q.r, 2.5), minf(q.g, 2.5), minf(q.b, 2.5)) * w_
+			all_ += w_
+	_sky_mean /= all_
 	if OS.is_debug_build() and hurry:
-		var sum := Vector3.ZERO
-		var all := 0.0
-		for y in range(0, 128, 4):
-			for x in range(0, 512, 8):
-				var a := (y + 0.5) / 256.0 * PI
-				var p := img.get_pixel(x, y)
-				var w := cos(a) * sin(a)
-				sum += Vector3(minf(p.r, 4.0), minf(p.g, 4.0), minf(p.b, 4.0)) * w
-				all += w
-		print("rays: the sky gives level ground %s, sun %s" % [sum / all, daylight._light.sun])
+		print("rays: the sky gives level ground %s, sun %s" % [_sky_mean, daylight._light.sun])
 	_sky_of = daylight.changed_at
 	for e: CompositorEffect in [effect, light]:
 		if e:

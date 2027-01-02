@@ -6,7 +6,7 @@ extends CompositorEffect
 ## - path tracing (`paths`): from every pixel with several bounces. While the camera stands still the pictures add up without an end, so a photo gets cleaner and cleaner.
 
 const FAR := 220.0                       ## m from the eye; beyond it the light field and the sky do
-const MIXED := 24.0                      ## pictures, while things move
+const MIXED := 16.0                      ## pictures, while things move
 const STEPS := ["light", "light_mix", "light_soft", "light_full"]
 
 var ready_to_trace := false
@@ -19,9 +19,11 @@ var lamps := PackedFloat32Array()        ## 8 numbers each: place, reach, colour
 var moved := Vector3.ZERO                ## by which the scene's zero has moved since the last picture
 var gathered := 0                        ## pictures since the camera stands still
 const SHADE := Color(0.82, 0.97, 1.25)   ## by day: the drawn sky is nearly white as a whole, and shade was browner than in the target pictures
-static var sky_gain := 1.15              ## of the sky by day
+const BLUEST := 1.6                      ## of the sky's light by day, blue to red
+static var sky_gain := 1.0              ## of the sky by day
 static var bounce_gain := 1.25           ## of what sunlit things throw back
 var halves := int(Game.option("ray_step", "3"))                          ## a path for every so many pixels each way
+var others := Game.option("ray_half", "1") == "1"   ## only every other one of them in a picture
 var bounces := 3                         ## of path tracing
 var _r := {}
 var _rd: RenderingDevice
@@ -53,7 +55,10 @@ func setup(r: Dictionary) -> void:
 	_rd = RenderingServer.get_rendering_device()
 	for n: String in STEPS:
 		var s := _rd.shader_create_from_spirv((load("res://shaders/rt_%s.glsl" % n) as RDShaderFile).get_spirv())
-		_pipes[n] = [s, _rd.compute_pipeline_create(s)]
+		var list := RDPipelineSpecializationConstant.new()
+		list.constant_id = 0
+		list.value = Game.option("ray_pile", "1") == "1"
+		_pipes[n] = [s, _rd.compute_pipeline_create(s, [list] if n == "light" else [])]
 	_frame = _rd.uniform_buffer_create(FRAME_BYTES)
 	_lamps = _rd.storage_buffer_create(MAX_LAMPS * 32)
 	_sampler = _rd.sampler_create(RDSamplerState.new())
@@ -109,6 +114,7 @@ func _render_callback(_type: int, data: RenderData) -> void:
 		return
 	var size := b.get_internal_size()
 	var step := 1 if paths else halves
+	var half := others and not paths
 	if Vector3i(size.x, size.y, step) != _size:
 		_make(size, step)
 	elif not _old.is_empty():
@@ -137,7 +143,7 @@ func _render_callback(_type: int, data: RenderData) -> void:
 			l.up.x, l.up.y, l.up.z, bounce_gain, l.down.x, l.down.y, l.down.z, 0.0, fill.r, fill.g, fill.b, fill.a,
 			FAR, 6.0 if gathered < 8 else 30.0, 65536.0 if paths and still else MIXED, 1.0 if still else 0.0, tint.r, tint.g, tint.b, 0.0])
 	var many := mini(lamps.size() / 8, MAX_LAMPS)
-	var all := bytes.to_byte_array() + PackedInt32Array([size.x, size.y, step, _count, bounces if paths else 1, 0, many, int(l.lamps)]).to_byte_array()
+	var all := bytes.to_byte_array() + PackedInt32Array([size.x, size.y, step, _count, bounces if paths else 1, int(half), many, int(l.lamps)]).to_byte_array()
 	_rd.buffer_update(_frame, 0, all.size(), all)
 	if many > 0:
 		_rd.buffer_update(_lamps, 0, many * 32, lamps.slice(0, many * 8).to_byte_array())
@@ -156,7 +162,7 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	_bind(c, "light", [u.call(IMG, 0, [_tex.now]), _seen(1, depth), _seen(2, normal), _seen(3, heaven), frame,
 			u.call(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 5, [_lamps])])
 	_rd.compute_list_bind_uniform_set(c, UniformSetCacheRD.get_cache(_pipes.light[0], 1, RayTracing.trace_uniforms(_r)), 1)
-	_rd.compute_list_dispatch(c, groups.x, groups.y, 1)
+	_rd.compute_list_dispatch(c, (groups.x + 1) / 2 if half else groups.x, groups.y, 1)
 	_rd.compute_list_add_barrier(c)
 	_bind(c, "light_mix", [u.call(IMG, 0, [_tex["sum_" + new]]), u.call(IMG, 1, [_tex["place_" + new]]), _seen(2, depth), _seen(3, normal), frame, _seen(5, _tex.now),
 			_seen(6, _tex["sum_" + old]), _seen(7, _tex["place_" + old])])
