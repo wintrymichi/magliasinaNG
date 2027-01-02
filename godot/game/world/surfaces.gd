@@ -68,7 +68,7 @@ const AGES := {"mp_road_sett": 7, "mp_hard_sett": 7, "mp_path_sett": 7, "mp_road
 		"mp_road_wall": 9, "mp_tunnel_portal": 9,                                          # its uv is no length along the wall: laid by the place
 		"bld_brick_dark": 1, "bld_brick_red": 2, "bld_brick_orange": 3, "bld_brick_yellow": 4, "bld_brick_white": 5}
 
-## Windows with somebody at home: they shine when the street lamps are on (build_pack.gd does it for bld_openings_lit).
+## Below the strip of CELLS: what the map itself has as lit. Of the windows HomeLights decides, for all alike.
 const LIT := ["bld_house_lit", "mp_auto_lit"]
 ## Signs, price boards and the ceilings of petrol stations that are lit from inside. Green 0 tells the shader to take the picture's colours.
 const SIGNS := ["mp_shop_sign*", "mp_shop_board*", "mp_catene_sign", "mp_osp_sign", "mp_benzinai_atlas", "mp_benzinai_ceiling",
@@ -122,7 +122,7 @@ static func shines(material: String) -> bool:
 static func files(zone_folder: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	for f in ResourceLoader.list_directory(zone_folder + "/materials"):
-		if f == "table.res" or not f.begins_with("ter_") and (kind_of(f.get_basename()) >= 0 or TONES.has(_plain(f.get_basename())) or AGES.has(_plain(f.get_basename())) or BURNS.has(_plain(f.get_basename())) or shines(_plain(f.get_basename()))):
+		if f == "table.res" or not f.begins_with("ter_") and (kind_of(f.get_basename()) >= 0 or TONES.has(_plain(f.get_basename())) or AGES.has(_plain(f.get_basename())) or BURNS.has(_plain(f.get_basename())) or HomeWindows.OF.has(_plain(f.get_basename())) or shines(_plain(f.get_basename()))):
 			out.append(zone_folder + "/materials/" + f)
 	return out
 
@@ -151,6 +151,8 @@ static func fill(table: ImageTexture) -> void:
 		nums[i * 20 + 15] = BURNS.get(plain, 0.0)
 		if AGES.has(plain):
 			nums[i * 20 + 7] = AGES[plain]
+		if HomeLights.atlas_of(plain) > 0:
+			nums[i * 20 + 7] = HomeLights.atlas_of(plain)
 		if plain == "mp_road_asphalt":
 			nums[i * 20 + 7] = 1.0                        # slope_earth
 	table.update(Image.create_from_data(5, names.size(), false, Image.FORMAT_RGBAF, nums.to_byte_array()))
@@ -165,6 +167,8 @@ static func renew(mat: ShaderMaterial, material: String) -> void:
 		mat.set_shader_parameter("tint", Color(t.x, t.y, t.z).linear_to_srgb())
 	if AGES.has(material):
 		mat.set_shader_parameter("made", AGES[material])
+	if HomeLights.atlas_of(material) > 0:
+		mat.set_shader_parameter("made", HomeLights.atlas_of(material))
 	if material in LIT:
 		mat.set_shader_parameter("glow", LAMP.linear_to_srgb())
 	if shines(material):
@@ -214,6 +218,9 @@ static func setup() -> void:
 	RenderingServer.global_shader_parameter_set("weather_tex", _pictures()[1])
 	RenderingServer.global_shader_parameter_set("wall_tex", _pictures()[-2])
 	RenderingServer.global_shader_parameter_set("crag_tex", _pictures()[-1])
+	RenderingServer.global_shader_parameter_set("windows_at", _pictures()[-3])
+	RenderingServer.global_shader_parameter_set("window_of", _pictures()[-4])
+	RenderingServer.global_shader_parameter_set("window_rows", _pictures()[-5])
 	for i in HOUSES.size():
 		RenderingServer.global_shader_parameter_set(HOUSES[i].get_slice(".", 0), _pictures()[2 + i])
 	apply()
@@ -234,6 +241,8 @@ static func _pictures() -> Array:
 		_kept = [load("res://textures/surfaces.png"), load("res://textures/weather.png")]
 		for f: String in HOUSES:
 			_kept.append(load("res://textures/" + f))
+		var homes := HomeLights.pictures()
+		_kept.append_array([homes[1], homes[0], HomeLights.picture()])
 		_kept.append(load("res://textures/walls.png"))
 		_kept.append(load("res://textures/crag.png"))
 	return _kept

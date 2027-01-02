@@ -8,6 +8,7 @@
 #include "res://shaders/headlight.gdshaderinc"
 #include "res://shaders/detail.gdshaderinc"
 #include "res://shaders/house.gdshaderinc"
+#include "res://shaders/home_light.gdshaderinc"
 #include "res://shaders/roadwall.gdshaderinc"
 #if defined(MANY) && !defined(BLEND) && !defined(SCISSOR)
 #define SHOPS                          // only the packs of many materials have them
@@ -213,7 +214,7 @@ void fragment() {
 	vec2 uv = UV;
 #endif
 #ifdef STONES
-	bool stones = made >= 7 && surface < 0;
+	bool stones = (made == 7 || made == 8) && surface < 0;
 	vec2 sx = vec2(0.0), sy = vec2(0.0);
 	if (stones) {
 		sx = dFdx(place.xz) * 0.5;
@@ -305,6 +306,25 @@ void fragment() {
 	METALLIC = orm.b * metallic_k;
 	SPECULAR = 0.4;
 	if (burns > 0.0) EMISSION = c.rgb * burns;
+#ifndef BLEND
+	bool drawn_windows = made >= 100;            // a hand-made house or a town block: HomeLights.ATLASES and the number of its picture
+	if (opening || drawn_windows) {
+		if (homes > 0.0) {
+			vec2 u = fract(uv), ux = dFdx(uv), uy = dFdy(uv);
+#ifndef SCISSOR
+			if (opening) { u.y /= CELLS_V; ux.y /= CELLS_V; uy.y /= CELLS_V; }
+#endif
+			vec3 px = dFdx(place), py = dFdy(place);
+			// drawn panes are dark and bluish, frames, blinds and curtains are not
+			float pane = opening ? 1.0 - smoothstep(0.08, 0.12, relief.b) : smoothstep(1.12, 1.30, c.b / max(c.r, 0.001)) * (1.0 - smoothstep(2.2, 3.5, c.b / max(c.r, 0.001))) * smoothstep(0.38, 0.28, c.g);
+			if (pane > 0.0) {
+				vec3 w = opening ? window_in_openings(u, surface == CELLS) : window_in_atlas(u, made - 100);
+				EMISSION = home_light(w, u, ux, uy, place, px, py, (INV_VIEW_MATRIX * vec4(VERTEX, 0.0)).xyz, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz),
+						opening ? c.rgb : w.z > 1.5 && w.z < 2.5 ? c.rgb : vec3(0.0)) * pane;
+			}
+		}
+	} else
+#endif
 	if (lamps > 0.0 && glow.r > 0.0) {
 		if (glow.g > 0.0) EMISSION = glow * lamps * (1.0 - smoothstep(0.10, 0.25, orm.g)) * (0.35 + 2.5 * c.rgb);
 		else EMISSION = (c.rgb * c.rgb * 1.6 + c.rgb * 0.3) * glow.r * lamps;                  // a lit sign: its own picture
