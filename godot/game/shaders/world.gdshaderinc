@@ -7,6 +7,7 @@
 #include "res://shaders/headlight.gdshaderinc"
 #include "res://shaders/detail.gdshaderinc"
 #include "res://shaders/house.gdshaderinc"
+#include "res://shaders/roadwall.gdshaderinc"
 #if defined(MANY) && !defined(BLEND) && !defined(SCISSOR)
 #define SHOPS                          // only the packs of many materials have them
 #include "res://shaders/shopwin.gdshaderinc"
@@ -302,6 +303,8 @@ void fragment() {
 		} else if (surface == BRICK || surface == PANEL) {
 			colour *= surface == BRICK ? 0.62 : 0.84;              // the mean of the pictures of the packs, linear
 			block_add(surface == BRICK, made, place, vcol.rgb, marks.x, marks.y, length(VERTEX), n, colour, rough);
+		} else if (surface >= MASONRY) {
+			roadwall_add(surface == CAST, made, uv, place, marks.x, marks.y, length(VERTEX), n, colour, rough);
 		} else {
 			house_add(surface, uv, vcol.rgb, place, (INV_VIEW_MATRIX * vec4(TANGENT, 0.0)).xyz, (INV_VIEW_MATRIX * vec4(BINORMAL, 0.0)).xyz,
 					length(VERTEX), n, colour, rough);

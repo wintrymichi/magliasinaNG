@@ -40,6 +40,8 @@ ZONE_ONLY = {
     "lawn_kerbs": "the kerbs along the lawns of the towns of the Ticino map; the look of the Malcantone Nightly is approved as it is",
     "sett_edges": "the borders of the setts in the zones; the look of the Malcantone Nightly is approved as it is",
     "street_order": "paint, crossings and fences along the kerb stones of the Ticino map; the Malcantone has none",
+    "grancia_portale": "a place of the zone ti_1_m1",
+    "wall_looks": "the walls of the Ticino map; the look of the Malcantone Nightly is approved as it is",
     "road_lamps": "the lamps along the main roads of the Ticino map; those of the Malcantone keep their look",
     "shared_edits": "the changes of shared/edits name a zone and a tile of the Ticino level; the Malcantone level has no tiles",
     "zone_names": "materials and textures made per zone get a name of their own, the region merges them by name",

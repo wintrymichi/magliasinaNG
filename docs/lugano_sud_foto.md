@@ -39,3 +39,6 @@ From Wikimedia Commons:
 |---|---|---|
 | [Grancia, Switzerland - panoramio.jpg](https://commons.wikimedia.org/wiki/File:Grancia,_Switzerland_-_panoramio.jpg) | marco mini | CC BY 3.0 |
 | [Tesla Supercharger Lugano Grancia 20220809.jpg](https://commons.wikimedia.org/wiki/File:Tesla_Supercharger_Lugano_Grancia_20220809.jpg) | Moliva | CC BY-SA 4.0 |
+
+The underpass of Grancia under the A2 (`grancia_portale.py`, 2027-01-02), looked at only, nothing of them is in the map: four pictures of Panoramax,
+CC BY-SA 4.0, by stanton (507133b2, 2019), wegavision (b68f8566, 935c4ed8, 2025) and test2 (696e721e, 2022); aerial photo SWISSIMAGE, © swisstopo.
