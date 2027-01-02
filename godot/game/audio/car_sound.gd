@@ -36,13 +36,15 @@ var _start := 0.0                        # seconds since the starter began
 var _started := false
 var _loads := PackedFloat32Array([0, 0, 0, 0])
 var _quiet := PackedFloat32Array([0, 0, 0, 0])
-var _hit_wait := 0.0
+var blows: BlowSound                     ## crashes and what breaks
 var _scrape := 0.0
+var _rubs := "stone"                     # what the car lies against
 var _hand := false
 
 
 func _init(c: Car) -> void:
 	car = c
+	blows = BlowSound.new(c)
 
 
 func _ready() -> void:
@@ -54,7 +56,9 @@ func _ready() -> void:
 	_loop("skid_gravel", Vector3(0, 0.1, 0), "Strada")
 	_loop("wind", Vector3(0, 1.2, -0.3), "Strada")
 	_loop("scrape", Vector3(0, 0.5, 0), "Strada")
+	_loop("scrape_stone" if Sound._files.has("scrape_stone") else "scrape", Vector3(0, 0.5, 0), "Strada", "scrape_stone")
 	_loop("horn", BONNET, "Strada")
+	add_child(blows)
 	for i in 12:
 		_shots.append(_player(Vector3.ZERO, "Strada"))
 	for i in 6:
@@ -305,22 +309,13 @@ func _physics_process(dt: float) -> void:
 		if jump > 1.0 and _quiet[i] <= 0.0 and absf(car.speed) + absf(car.linear_velocity.y) > 1.0:
 			_quiet[i] = 0.14
 			shot(_any("hit_thump"), w.hub - Vector3(0, 0.3, 0), clampf((jump - 0.7) * 0.32, 0.05, 0.9))
-	_hit_wait -= dt
-	var h := car.hit
-	if h > 0.22 and (_hit_wait <= 0.0 or h > 3.0 and _hit_wait < 0.1):
-		_hit_wait = 0.16
-		var at := car.hit_at * global_basis
-		var loud := clampf(pow(h / 7.0, 0.6), 0.0, 1.3)
-		var stuff := _stuff()
-		if stuff != "leaves":
-			shot(_any("hit_body"), at, loud * (0.45 if stuff == "thump" else 0.95), lerpf(1.25, 0.85, clampf(h / 9.0, 0.0, 1.0)))
-		shot(_any("hit_" + stuff), at, loud, lerpf(1.1, 0.9, clampf(h / 9.0, 0.0, 1.0)))
-		if h > 3.0:
-			shot(_any("hit_thump"), at, loud, 0.8)
-		if h > 5.0:
-			shot(_any("hit_glass"), at, 0.5 * loud)
+	var stuff := _stuff() if car.hit > 0.0 else _rubs
+	blows.hit(car.hit_at * global_basis, car.hit, stuff)
+	_rubs = stuff
 	_scrape = lerpf(_scrape, clampf(car.scrape / 9.0, 0.0, 1.0) if car.hit > 0.0 else 0.0, minf(dt * 14.0, 1.0))
-	_voice(_loops.scrape, 0.5 * _scrape, 0.75 + 0.5 * _scrape)
+	var hard := stuff in ["metal", "stone", "glass"]
+	_voice(_loops.scrape, (0.55 if stuff == "metal" else 0.25) * _scrape if hard else 0.0, 0.8 + 0.4 * _scrape)
+	_voice(_loops.scrape_stone, 0.6 * _scrape if stuff == "stone" else 0.0, 0.8 + 0.4 * _scrape)
 
 
 func _stuff() -> String:

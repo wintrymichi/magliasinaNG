@@ -2,7 +2,7 @@ extends Node
 ## Volumes, buses and the sound files (autoload Sound). All files are cut out of recordings by make_sounds.py.
 ##
 ##   Master (limiter) <- Mondo (echo in tunnels) <- Motore, Cabina (these know themselves how it sounds inside the car)
-##                                               <- Fuori (muffled inside the car) <- Strada, Ambiente
+##                                               <- Fuori (muffled inside the car) <- Strada <- Urti (BlowSound), Ambiente
 ##                    <- Menu
 ##
 ## --mute=1 on the command line: no sound at all, for tests on a player's PC.
@@ -31,7 +31,7 @@ var _reverb := AudioEffectReverb.new()
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for b: Array in [["Mondo", "Master"], ["Fuori", "Mondo"], ["Motore", "Mondo"], ["Strada", "Fuori"], ["Ambiente", "Fuori"], ["Menu", "Master"], ["Cabina", "Mondo"]]:
+	for b: Array in [["Mondo", "Master"], ["Fuori", "Mondo"], ["Motore", "Mondo"], ["Strada", "Fuori"], ["Ambiente", "Fuori"], ["Menu", "Master"], ["Cabina", "Mondo"], ["Urti", "Strada"]]:
 		var i := AudioServer.bus_count
 		AudioServer.add_bus(i)
 		AudioServer.set_bus_name(i, b[0])
@@ -48,6 +48,15 @@ func _ready() -> void:
 	AudioServer.add_bus_effect(world, _reverb)
 	AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Fuori"), 0, false)
 	AudioServer.set_bus_effect_enabled(world, 0, false)
+	# a crash pushes engine and surroundings back for a moment: that makes it big without making it louder
+	for b: Array in [["Motore", -20.0, 5.0], ["Ambiente", -26.0, 6.0]]:
+		var duck := AudioEffectCompressor.new()
+		duck.sidechain = &"Urti"
+		duck.threshold = b[1]
+		duck.ratio = b[2]
+		duck.attack_us = 4000.0
+		duck.release_ms = 450.0
+		AudioServer.add_bus_effect(AudioServer.get_bus_index(b[0]), duck)
 	var limit := AudioEffectHardLimiter.new()
 	limit.ceiling_db = -0.5
 	AudioServer.add_bus_effect(0, limit)
@@ -59,12 +68,13 @@ func _ready() -> void:
 		VOLUMES[k] = BUSES[k][0]
 		_volume[k] = clampf(float(cfg.get_value("volume", k, 0.8)), 0.0, 1.0)
 		_apply(k)
+	# blows/ comes last: its files take the place of the older ones of car/ with the same name; they are not in git (audio/CREDITS.md)
 	# everything is read now: a load() later could wait for ever for the map's threads (world.gd)
-	for dir in ["car", "world", "menu", "jet"]:
+	for dir in ["car", "world", "menu", "jet", "blows"]:
 		for f in ResourceLoader.list_directory("res://audio/" + dir):
 			if f.ends_with(".ogg"):
 				var s: AudioStreamOggVorbis = load("res://audio/%s/%s" % [dir, f])
-				_files[f.get_basename()] = _unpacked(s) if f.begins_with("hit_") or f.begins_with("pop_") or f.begins_with("bang_") else s
+				_files[f.get_basename()] = _unpacked(s) if dir == "blows" and not f.begins_with("scrape") or f.get_slice("_", 0) in ["hit", "pop", "bang"] else s
 	_ui.bus = "Menu"
 	add_child(_ui)
 
@@ -109,7 +119,7 @@ func stream(file: String, loop := false) -> AudioStream:
 
 
 ## The sound of a blow or of the exhaust, decoded (one channel). To start an Ogg file takes half a millisecond, a blow starts four at once, and that in the
-## physics step in which a wall breaks; this starts in some hundredths of one. All 33 blows together take 1.2 MB.
+## physics step in which a wall breaks; this starts in some hundredths of one. All of them together take about 14 MB.
 static func _unpacked(s: AudioStreamOggVorbis) -> AudioStream:
 	var p := s.instantiate_playback()
 	p.start(0.0)

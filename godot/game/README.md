@@ -79,7 +79,9 @@ player's PC).
 | `traffic/models.bin`, `plates.png` | Eight vehicles, three levels of detail each, written by `godot/cars/traffic/make_traffic.py`: from the `<kind>.glb` beside it (made in Blender by `build.py`), or of curves where there is none (all ours, no brand). The signs of the number plates: `make_plates.py`; the numbers are made up in the shader |
 | `audio/sound.gd` | Autoload `Sound`: volumes (kept in `user://sound.cfg`), buses, menu sounds, `Sound.hour` (birds or crickets) |
 | `audio/car_sound.gd`, `audio/world_sound.gd` | What is heard of the car, and round it: woods, towns, water, mountains, tunnels, from what the map has loaded |
-| `audio/make_sounds.py`, `audio/recordings.py` | Cut every sound file out of free recordings (needs numpy and ffmpeg): the list of what comes from where, and the tools |
+| `audio/blow_sound.gd` | Crashes and what breaks: each blow is several recordings at once (the body, its weight, the thing hit, the break, what falls afterwards), by force and material; 16 voices at most. It listens to `Destruction.broke`. Its bus `Urti` pushes engine and ambience back for a moment |
+| `audio/make_blows.py` | Lays those sounds together from real recordings (`source/fetch_blows.py`, draft release `godot-recordings-blows`): the list of layers, and the loudness of each kind |
+| `audio/make_sounds.py`, `audio/recordings.py` | Cut every other sound file out of free recordings (needs numpy and ffmpeg): the list of what comes from where, and the tools |
 | `bin/engine_sim.*` | The engine's sound, simulated while you drive: GDExtension made from `godot/engine_sim` (firing-order, MIT). The `.dll` must lie beside the exe; the Windows export puts it there |
 | `audio/CREDITS.md`, `audio/source/` | Authors and licences; `fetch.py` downloads the recordings on GitHub (`godot_sounds.yml`) into the draft release `godot-recordings` |
 | `tools/pack_textures.gd` | The textures all zones share, in packs of their own (`build_pack.gd --textures-apart`) |
@@ -134,6 +136,7 @@ godot --headless --fixed-fps 60 --path godot/game res://tests/solids_test.tscn -
 godot --headless --fixed-fps 60 --path godot/game res://tests/destruction_test.tscn -- --packages=<f> --spawn=magliaso_paese --what=house --kmh=70   # also rail, tree, light, sign, hedge, wall; --again=1: leaves and comes back; with a window --out=<folder>: pictures
 godot --headless --path godot/game --script res://tests/mesh_file_test.gd -- <pack> <pack>          # our reader of packed meshes against Godot's
 godot --headless --path godot/game res://tests/sound_test.tscn -- --car=0 --out=<wav>                # records a drive, 32 s
+godot --headless --path godot/game res://tests/blow_test.tscn -- --out=<wav>                         # the same row of blows and breaks, 45 s
 xvfb-run godot --path godot/game res://tests/around_test.tscn -- --packages=<f>                    # what the ambience finds
 xvfb-run godot --path godot/game res://tests/jump_test.tscn -- --packages=<f>                        # loading never hangs
 godot --headless --max-fps 60 --path godot/game res://tests/grass_leap_test.tscn -- --packages=<f> --spawn=magliaso_paese --metres=1300   # away and back again, no script error

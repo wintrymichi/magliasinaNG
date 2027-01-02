@@ -1043,6 +1043,22 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - tests/kinds.gd after the far woods: the flat tree's quad has tangents (format 0x17), DrawAhead had been told a quad without (0x13). Copy the format that kinds.gd prints, don't guess it.
 - The crowns that fill a wood from afar (TreeLibrary._fill) were only in the flat pictures. NearSolids makes these anew from the lists of the near trees when one breaks, so one felled tree took the fillers of 192 x 192 m with it. destruction_test found it ("906 trees near, 1029 far"): whatever is put into the flat pictures must also go to _far_again (meta "fill").
 
+### Crashes and breaking: the sounds (2.1.2027)
+- Licence before push: 80 of the 94 recordings come from the Sonniss bundles, allowed inside a finished game, not as single files, and this repository is public. They were pushed to a
+  branch before anybody asked that. Now they stay out of git: `tools/put_blows.sh` lays them into `audio/blows/` (ignored) before a build; that branch is never merged, only its code.
+- michi on the first ones: "tipo delle merde". Why, measured with `tests/blow_test.tscn`: each was one cut of 0.5 to 0.9 s (a car door, a bin, an axe), so head-on at 60 km/h
+  was a click of 0.2 s and a house wall that came down had no sound of its own. Now a blow is up to five recordings laid over each other, and what breaks goes on for 2 to 4 s.
+- A car that lies against a guard rail is "hit" in every physics step. The old wait of 0.16 s made a machine gun of it. `BlowSound._felt` keeps the last blow, fading: only a harder one is new.
+- What breaks must not be a child of the car: one drives on, and the wall fell beside one's ear. `top_level` players that follow `WorldOrigin.shifted`.
+- Forty things that break in one step (an explosion) all want the same kind of sound at the same time: each kind has 3 voices and 0.07 s between two, and they are spread over 0.9 s.
+- Old film libraries (USC, CC0) have real car crashes but no treble above 5 kHz, hiss, and often an engine or a skid in front. Under a modern recording they give body, alone they sound like a television.
+- A recording of a collapse does not die away like a blow (the next wall follows). `"dies"` in make_blows.py fades it. Cuts were checked as spectrograms: second blows, hum and late starts show there at once.
+- To test sounds without importing all textures: copy the project without pictures, models and `.import` files and import that, 9 s instead of an hour on a small machine; blow_test and sound_test run there.
+- A new workflow of a thread needs its own branch in `branches:`; the first push of the branch with [skip ci], then a push that changes only the list starts it.
+- `world.ground_name` failed on a body that had just been taken out of the tree (a guard rail that parted: no parent). Blows ask for the ground of what they hit, so ask for the parent first.
+- `destruction_test` runs with `--headless` (a minute, no Vulkan needed). `--what=rail` finds nothing from most places: rails are far from the villages and the ground there is not solid
+  yet. From `--spawn=manno` the next ones are 490 m away; jump the car there first (`jump_to` with tile and p of the rail), then look for free ground.
+
 ## The garage: new vehicles without a shared list (2.1.2027)
 
 - Sizes of the compact car stood as numbers in nine files (rays of the wheels, crush, guard rails, breaking, traffic, grass, camera, dials). They are in `CarSpec` now, and
