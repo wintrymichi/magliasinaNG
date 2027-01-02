@@ -33,7 +33,7 @@ func _ready() -> void:
 	var only := Game.option("only")
 	var parts := {"start": _take_off, "turn": _turns, "crash": _crash, "land": _land, "gun": _gun, "fast": _fast, "car": _car_again}
 	for k: String in parts:
-		if only == "" and k != "fast" or only == k:
+		if only == "" and k != "fast" and (k != "gun" or g.traffic.on) or only == k:      # the cannon wants cars: --traffic=1
 			await parts[k].call()
 	print("FAILED: %d" % bad if bad else "all passed")
 	get_tree().quit(1 if bad else 0)

@@ -47,12 +47,17 @@ func _ready() -> void:
 	print("     %d of %d, %d tries, near " % [p.all.size(), p.amount(), p.stats.tried], p.region, ": ", ", ".join(p.all.map(func(o: People.One) -> String: return "%s %.0f m%s" % [o.person.who, o.at.distance_to(g.car.global_position), " with" if o.with_ else (" walks" if o.walks else "")])))
 	_ok("none on a lane, none in the air", p.all.all(func(o: People.One) -> bool: return p._off_road(o.at) > 1.6 and absf(o.at.y - o.ground) < 0.3))
 	await _until(func() -> bool: return p.all.any(func(o: People.One) -> bool: return o.walks), 3600)      # the first ones may all stand
+	# each from the place where it was first seen: most come while this runs, and who walks turns round
 	var was := {}
-	for o in p.all:
-		was[o] = o.at
-	await _steps(3000)
-	print("     walkers: ", ", ".join(p.all.filter(func(o: People.One) -> bool: return o.walks).map(func(o: People.One) -> String: return "%s %.1f m, pause %.1f" % [o.person.who, was[o].distance_to(o.at) if was.has(o) else -1.0, o.pause])))
-	var moved := p.all.filter(func(o: People.One) -> bool: return was.has(o) and was[o].distance_to(o.at) > 2.0)
+	var most := {}
+	for k in 60:
+		for o in p.all:
+			if not was.has(o):
+				was[o] = o.at
+			most[o] = maxf(most.get(o, 0.0), was[o].distance_to(o.at))
+		await _steps(50)
+	print("     walkers: ", ", ".join(p.all.filter(func(o: People.One) -> bool: return o.walks).map(func(o: People.One) -> String: return "%s %.1f m, pause %.1f" % [o.person.who, most.get(o, 0.0), o.pause])))
+	var moved := most.values().filter(func(m: float) -> bool: return m > 2.0)
 	_ok("some walk (%d)" % moved.size(), moved.size() > 0)
 	_ok("who walks stays beside the road", p.all.all(func(o: People.One) -> bool: return p._off_road(o.at) > 1.6))
 	print("     %.2f ms a picture for %d" % [p.stats.frame_ms, p.all.size()])
@@ -126,7 +131,7 @@ func _car(p: People) -> void:
 
 
 func _foot(p: People) -> void:
-	g.jump_to(g._safe)
+	g.jump_to(g.nearest_road())          # free ground: where the car came to rest a tree may stand in front
 	await g.ready_to_drive
 	await _steps(60)
 	await g.step_out()
@@ -157,7 +162,9 @@ func _foot(p: People) -> void:
 	cs.shape.size = Vector3(4, 0.6, 2)
 	b.add_child(cs)
 	g.add_child(b)
-	var ahead := -me.global_basis.z
+	var ahead: Vector3 = me.global_position - get_tree().get_first_node_in_group("enterable").global_position      # away from the car
+	ahead = Vector3(ahead.x, 0, ahead.z).normalized()
+	b.rotation.y = atan2(-ahead.x, -ahead.z)
 	b.global_position = me.global_position + ahead * 2.2
 	var y0 := me.global_position.y
 	g.ride.legs.walk = ahead * 1.6

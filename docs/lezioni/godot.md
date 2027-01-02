@@ -1119,8 +1119,13 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
   place now has 0.5 m to spare, and one may get out in water up to 1.5 m.
 - Zones in two parts (`.part1.pck`): with only one of them the middle of Lake Lugano was dry for the search of the moorings.
 
-- far_test said "1 twice" in two full runs of the tests (three games at once) and never in six runs of its own. While driving, a coarse cell always stays until what
-  takes its place is there, so cells lie double for some pictures by design; `load_now` can end in such a picture. The test now gives it up to 120 pictures, then counts.
+- far_test said "1 twice" in 3 of about 14 runs. First explanation, wrong: "`load_now` can end in a picture with a cell still double by design"; waiting 120 more
+  pictures in the test did not help. Real cause: a real tile that waits for its far cell (`FarView._held`) was never let go when the player had moved on and that
+  cell was no longer wanted, so it stayed over the far ground for ever. `_apply` now drops such entries. 9 of 9 runs pass, three at a time.
+- people_test passed in its own container and failed after the merges, 3 of 3. Nothing was broken: the car had come to rest with a tree in front, and people step
+  0.8 m aside from a tree (out of reach of the talk); the step to climb was laid along the world's axes, not away from the car; and walkers were counted only
+  if present at one moment, by net distance. A test that puts things down should first go to free ground (`nearest_road()`) and measure from there.
+- jet_test's gun part needs `--traffic=1`; without traffic it is left out.
 
 ## Exhaust bangs and tyre marks (2027-01-02)
 
