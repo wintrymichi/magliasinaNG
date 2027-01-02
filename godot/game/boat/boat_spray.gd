@@ -3,7 +3,7 @@ extends Node3D
 ## Water in the air: two sheets that the bow throws aside, the propeller's fountain, and a burst when the hull comes down hard.
 ## The emitters stand still and the boat's place is a number (as TyreSmoke), so a move of the origin moves the drops too.
 
-const AMOUNT := [180, 180, 160, 90]
+const AMOUNT := [240, 240, 180, 90]
 const SPEEDS := 16.0
 
 var _e: Array[GPUParticles3D] = []
