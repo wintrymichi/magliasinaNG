@@ -327,6 +327,7 @@ void fragment() {
 				colour = mix(colour, verge_colour(0.45 + 1.6 * cloud_at(place.xz, 2.0, px, py), 1.0), lip);
 			}
 			surface_add(surface, place, length(VERTEX), n, colour, rough);
+			if (surface == 0) asphalt_add(place, n, colour);
 			if (surface == 0) SPECULAR = 0.27;          // asphalt: rough down into its pores, or it is white against the sun
 		}
 #endif

@@ -54,9 +54,26 @@ func add_zone(zone: String, m: Dictionary) -> void:
 			if level == 0:
 				_zones.get_or_add(kind, {})[zone] = true
 			for c: String in far[kind][l]:
-				k.has[level].get_or_add(ZoneIndex.key(c), zone)
+				if k.has[level].get(ZoneIndex.key(c), "") == "":
+					k.has[level][ZoneIndex.key(c)] = zone
+		if kind == "trees" and FarWood.singles and FarWood.lone and k.has.has(0):
+			_lone(zone, m, k)
 		k.levels.sort()
 		k.levels.reverse()
+
+
+## Tiles without a wood have trees too, in gardens and meadows: cells without a surface (FarWood.tile). Where the coarse cell over them is
+## missing as well, one that draws nothing leads to them (zone "").
+func _lone(zone: String, m: Dictionary, k: Dictionary) -> void:
+	for t: String in m.get("tiles", {}):
+		if not m.tiles[t].get("radii", {}).has(str(near.trees)):
+			continue
+		var c := ZoneIndex.key(t)
+		k.has[0].get_or_add(c, zone)
+		if not k.has.has(2):
+			k.has[2] = {}
+			k.levels.append(2)
+		k.has[2].get_or_add(_above(c, 2), "")
 
 
 # ---------------------------------------------------------------- main thread
