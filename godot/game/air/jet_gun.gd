@@ -94,7 +94,7 @@ static func tracer() -> ArrayMesh:
 			for q: Array in a:
 				st.set_color(Color(1, 1, 1, q[1]))
 				st.add_vertex(q[0])
-	var m := _glow(Color(9.0, 4.2, 1.3))
+	var m := _glow(Color(7.0, 2.7, 0.7))
 	m.vertex_color_use_as_albedo = true
 	st.set_material(m)
 	return st.commit()
@@ -269,8 +269,8 @@ func show_at(t: Transform3D, dt: float, playing: bool) -> void:
 	for i in n:
 		var r := rounds[i]
 		var z := -r.v.normalized()
-		var long := minf(r.v.length() * r.age, 26.0)
-		var wide := maxf(0.16, r.at.distance_to(eye) * 0.0035)
+		var long := minf(r.v.length() * r.age * 0.6, 45.0)     # the end stays well ahead of the pilot
+		var wide := clampf((r.at + z * long).distance_to(eye) * 0.005, 0.03, 1.5)
 		var x := z.cross(Vector3.UP).normalized() if absf(z.y) < 0.99 else Vector3.RIGHT
 		m.set_instance_transform(i, Transform3D(Basis(x * wide, z.cross(x) * wide, z * maxf(long, 0.1)), r.at + r.v * late))
 	m.visible_instance_count = n
