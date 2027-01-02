@@ -52,6 +52,7 @@ func load_file() -> bool:
 		_keys.append(" %s %s" % [_bare_streets[i], bare_towns[_a.town[i]]])
 	for n in _names:
 		_name_keys.append(" " + MapRoads.bare(n))
+	towns()                                  # here, or two threads might fill the list at once
 	return true
 
 
@@ -173,6 +174,16 @@ func towns() -> Array:
 
 
 var _labels := []
+
+
+## The village nearest to `p`, "" where there is none for `reach` metres.
+func town_near(p: Vector2, reach: float) -> String:
+	var out := ""
+	for t: Array in _labels:
+		if not t[2] and p.distance_to(t[0]) < reach:
+			reach = p.distance_to(t[0])
+			out = t[1]
+	return out
 
 
 func _address_at(n: int) -> Vector2:

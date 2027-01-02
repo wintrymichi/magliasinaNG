@@ -72,7 +72,13 @@ func _layout() -> void:
 	_map.position = Vector2(EDGE, EDGE)
 	_map.size = Vector2(s.x - EDGE * 2.0, s.y - EDGE - FOOT)
 	var y := s.y - FOOT
-	_place.position = Vector2(EDGE - 3.0, y + 14.0)
+	# as large as fits beside the scale bar: "Via Nuova Circonvallazione 12" is long
+	var px := 70
+	var font := _place.get_theme_font("font")
+	while px > 30 and font.get_string_size(_place.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > s.x / 2.0 - 10.0 - 40.0 - EDGE:
+		px -= 2
+	_place.add_theme_font_size_override("font_size", px)
+	_place.position = Vector2(EDGE - 3.0, y + 14.0 + (70 - px) * 0.9)
 	_state.position = Vector2(EDGE, y + 104.0)
 	_state.size.x = s.x * 0.36
 	_open.position = Vector2(EDGE + s.x * 0.38, y + 96.0)
@@ -133,8 +139,10 @@ func begin(place: String, world: TicinoWorld, version := "", spot := {}) -> void
 	elif not visible:
 		_had_3d = false
 	_world = world
-	_place.text = place if place != "" else "Ticino"
-	_map.mark_name = place
+	# an address: the street large, its town in the line below
+	var town := place.get_slice(", ", 1) if ", " in place else ""
+	_place.text = place.get_slice(", ", 0) if place != "" else "Ticino"
+	_map.mark_name = place.get_slice(", ", 0)
 	if world and spot:
 		_map.show_place(world.index, spot.tile, spot.p)
 	else:
@@ -142,6 +150,8 @@ func begin(place: String, world: TicinoWorld, version := "", spot := {}) -> void
 	_layout()
 	_frame.queue_redraw()
 	_state.text = "Carico strade, case e boschi" if place != "" else FIRST if Settings.first_pictures() else "Carico la mappa"
+	if town:
+		_state.text = "%s. %s" % [town, _state.text]
 	_version.text = version
 	_root.modulate.a = 1.0
 	visible = true
