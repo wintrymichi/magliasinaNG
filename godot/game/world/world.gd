@@ -142,7 +142,7 @@ func _ready() -> void:
 	_far_materials.trees.set_shader_parameter("crowns", load("res://trees/textures/far_wood.webp"))
 	_far_materials.trees.set_shader_parameter("wood", true)
 	RenderingServer.global_shader_parameter_set("view_m", 384.0 * terrain_radius)
-	_border.mesh = preload("res://world/far_border.res")
+	_border.mesh = load("res://world/far_border.res")
 	_border.material_override = _far_materials.ground
 	_border.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_border.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
