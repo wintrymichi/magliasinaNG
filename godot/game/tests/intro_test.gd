@@ -44,6 +44,8 @@ func _run() -> void:
 			var t := Time.get_ticks_usec()
 			await get_tree().process_frame
 			slow = maxf(slow, (Time.get_ticks_usec() - t) / 1000.0)
+			if Time.get_ticks_usec() - t > 60000:
+				printerr("         %.0f ms at %.2f s of the video" % [(Time.get_ticks_usec() - t) / 1000.0, intro._player.stream_position if is_instance_valid(intro) else -1.0])
 			if intro._player.stream_position > 1.5 and not shot:
 				shot = true
 				await _shot(mode + "_video")
