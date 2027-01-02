@@ -11,6 +11,7 @@ var body := CarBody.new()
 var camera := ChaseCamera.new()
 var daylight := Daylight.new()
 var weather: Weather
+var card_limit: CardLimit                ## keeps it below the memory of the graphics card
 var light_field: LightField
 var night_lights := NightLights.new()
 var _stick_out := false            # the stick of the high beam is pushed
@@ -79,6 +80,9 @@ func _ready() -> void:
 	if option("cold") == "":                # tests: without it, the programs are built while driving
 		add_child(DrawAhead.new(DrawAhead.world))
 	add_child(BlackBox.new(self))
+	card_limit = CardLimit.new()
+	card_limit.changed.connect(func(_step: int) -> void: world.shift_detail(_detail()))
+	add_child(card_limit)
 	if option("slow") != "":
 		add_child(SlowFrames.new(world, float(option("slow"))))
 	destruction.on = Driving.get_option("breaking") == 1
@@ -252,7 +256,7 @@ func _on_graphics(key: String) -> void:
 		"indirect":
 			light_field.set_on(Graphics.get_option(key) == 1)
 		"detail", "grass", "tall", "woods":
-			world.set_detail([0.6, 1.0, 1.6][Graphics.get_option("detail")])
+			world.set_detail(_detail())
 			world.set_plants(Graphics.get_option("grass"), Graphics.get_option("woods"), Graphics.get_option("tall"))
 		"ao", "reflections":
 			var ao := Graphics.get_option("ao") == Graphics.AO_RAYS
@@ -271,6 +275,11 @@ func _on_graphics(key: String) -> void:
 			if ray_tracing and not ao and not reflections:
 				ray_tracing.queue_free()
 				ray_tracing = null
+
+
+## How far the detail levels reach: the player's choice, less when the card gets full.
+func _detail() -> float:
+	return [0.6, 1.0, 1.6][Graphics.get_option("detail")] * card_limit.keep()
 
 
 func map_version() -> String:

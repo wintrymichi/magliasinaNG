@@ -9,6 +9,7 @@ const AWAY_M := 130.0
 const WRECKS_FLYING := 44
 const AWAY_FLYING_M := 1500.0
 const UP_MOST := 9.0                       ## m/s: no explosion throws a car higher than some 4 m
+const SETTLED_S := 1.0                     ## s without moving after which a wreck is put to sleep
 const GENTLE := 1.6                        ## m/s of push after which a car just drives on
 
 var traffic: Traffic
@@ -234,6 +235,8 @@ func _age(w: Wreck, dt: float) -> void:
 		if w.fuse < 0.0:
 			_go_up(w)
 	w.still = w.still + dt if w.body.linear_velocity.length_squared() < 0.02 else 0.0
+	if w.still > SETTLED_S and not w.body.sleeping and not w.body.freeze:
+		w.body.sleeping = true                 # leaning on each other they tremble a little and would never sleep
 	if w.still > 2.5 and w.pushed < GENTLE and not w.burnt and w.now.basis.y.y > 0.97 and not w in _back:
 		_back.append(w)
 	var cam := traffic.game.camera

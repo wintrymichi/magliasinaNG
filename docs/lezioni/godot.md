@@ -1400,3 +1400,22 @@ sunlit ground and walls throw back.
   `NightLights.TUNNEL`: by day and night, range 21 m.
 - look.tscn with a whole zone did not finish loading in 10 minutes here (4.5 s a picture). One tile's scenes in an empty scene with the same lamps took under a minute and was enough.
 - A PackedArray read as `dictionary.key[i]` in a loop over 100,000 entries is copied each time: take it into a typed variable first.
+
+## 8 fps when driving fast in the city (2027-01-02)
+
+michi, build 41: 13 to 17 fps at 170 to 200 km/h in Lugano, 70 standing. Not reproduced on the PC in a fresh run. Three causes were found that can each do it; which one it was is not proven.
+
+- The card was full: 11,990 of 12,282 MB after 40 minutes, 10,200 in a fresh run at the same place. What the engine calls "video memory used" are the blocks of Direct3D 12, not what is in them.
+  Pictures 3.5 GB and buffers 1.8 GB leave 6.6 GB that no counter names. `tests/card_memory.tscn` now counts the buffers: 57,555 in central Lugano on Ultra with five zones, 1,150 MB in
+  4,089 MB of 64 KB blocks. So "the rest is the picture with MSAA" (above, build 40) was wrong: most of it is small meshes. 18,000 surfaces, three buffers each.
+  Loading and unloading leaves nothing behind (objects, resources, nodes counted over several trips); the growth is holes between the tiles.
+- `CardLimit` shortens the distances of the detail levels at 84, 88 and 92 % of the card. From 1.6 (Ultra) to 1.0 is 1.4 GB, to 0.6 with a short view 2.4 GB. The engine does not know how large the card is:
+  Windows' registry does (`HardwareInformation.qwMemorySize`). The used number hardly falls after something was let go, so a step must not depend on it falling.
+- Changing those distances took 80 ms for ten thousand nodes: `TicinoWorld.shift_detail` does it a few nodes a frame, with both choices valid in between.
+- For the exporter, the real repair: `house_looks` and `citta` level 2 are 2,200 meshes of some 600 vertices near Lugano. One mesh a tile and material would save about 1 GB.
+- Walls that hold: a motorbike pushing on along a stone wall asked "can I break this?" in every step, 7 to 14 ms each, and the engine then made up to 12 steps a picture, which made the picture longer still.
+  Now a budget, a memory of walls that held, and 4 steps at most: below 30 fps the world goes slower instead.
+- Wrecks: 24 cars leaning on each other never slept (22 of 24 awake 30 s later at 0.00 m/s), and with rubble falling on them the physics server took 6.3 ms a picture, now 4.0. They are put to sleep after 1 s
+  without moving; small rubble no longer touches other small rubble.
+- `max_resource_descriptors` of Direct3D 12 is 65,536 by default and was used up ("not enough room in the RESOURCES descriptor heap"): 262,144 now.
+- A test that counts loaded meshes right after `ready_to_drive` measures the loading: wait for `levels.settled()` and empty queues.
