@@ -71,6 +71,14 @@ const ACTIONS := {
 	"foot_talk": ["A piedi: parla", ["k:E", "b:2"]],
 }
 ## What an action of a Ride begins with (garage/README.md); the others are the car's. A key can have a meaning in each.
+## What these actions had in versions whose files do not say so (no section "defaults"). The fire came on the smoke's button, and a file
+## written then has the fire without a button; a smoke that lost its button to the fire gets its new one.
+const BEFORE := {
+	"high_beam": [["k:L", "a:3-"]],
+	"next_car": [["k:V", "b:14"]],
+	"jet_smoke": [["k:F", "b:2"], ["k:F"]],
+	"jet_fire": [["k:Ctrl", "m:1"]],
+}
 const GROUPS := ["jet_", "boat_", "bike_", "foot_"]
 ## These work in all of them.
 const BOTH := ["enter", "camera", "next_car", "look_back", "reset", "map", "menu", "look_left", "look_right", "look_up", "look_down", "radio", "radio_next"]
@@ -93,31 +101,42 @@ func _ready() -> void:
 	restore_defaults(false)
 	var cfg := ConfigFile.new()
 	if cfg.load(FILE) == OK:
-		for a: String in ACTIONS:
-			if cfg.has_section_key("controls", a):
-				_set_events(a, cfg.get_value("controls", a))
-		if not cfg.has_section_key("controls", "look_up"):
-			_free_right_stick()
-		# an action that came with a later version leaves alone what the player has given to another one
-		for a: String in ACTIONS:
-			if not cfg.has_section_key("controls", a):
-				for b: String in ACTIONS:
-					if cfg.has_section_key("controls", b) and _same_time(a, b):
-						var taken := codes(b)
-						_set_events(a, codes(a).filter(func(c: String) -> bool: return c not in taken))
+		_take_over(cfg)
 
 
-## Choices kept before the right stick moved the view: the high beam was on it. It goes where it is now from the start, unless the
-## player has given that button to something else.
-func _free_right_stick() -> void:
-	if "a:3-" not in codes("high_beam"):
-		return
-	_set_events("high_beam", codes("high_beam").filter(func(c: String) -> bool: return c != "a:3-"))
+## The file holds every action, also those that the player never touched. Where keys or buttons are still what the game gave them when
+## the file was written, they become what the game gives now; what the player chose stays, and nothing new is laid on top of it.
+func _take_over(cfg: ConfigFile) -> void:
+	var chosen := {}                       # [action, pad or not] -> codes
 	for a: String in ACTIONS:
-		if "b:14" in codes(a) and a != "next_car" and _same_time(a, "high_beam"):
-			return
-	_set_events("next_car", codes("next_car").filter(func(c: String) -> bool: return c != "b:14"))
-	_set_events("high_beam", codes("high_beam") + ["b:14"])
+		if not cfg.has_section_key("controls", a):
+			continue
+		var was: Array = []
+		if cfg.has_section_key("defaults", a):
+			was = [cfg.get_value("defaults", a)]
+		else:
+			was = BEFORE.get(a, [])
+			if a in ["high_beam", "next_car"] and cfg.has_section_key("controls", "look_up"):
+				was = []
+		for pad: bool in [false, true]:
+			var has := _kind_of(cfg.get_value("controls", a), pad)
+			if has != _kind_of(ACTIONS[a][1], pad) and was.all(func(w: Array) -> bool: return _kind_of(w, pad) != has):
+				chosen[[a, pad]] = has
+	for a: String in ACTIONS:
+		var out := []
+		for pad: bool in [false, true]:
+			if chosen.has([a, pad]):
+				out += chosen[[a, pad]]
+				continue
+			for c: String in _kind_of(ACTIONS[a][1], pad):
+				if not chosen.keys().any(func(k: Array) -> bool: return k[0] != a and c in chosen[k] and _same_time(a, k[0])):
+					out.append(c)
+		_set_events(a, out)
+
+
+## Of some codes those of the gamepad, or those of keyboard and mouse.
+static func _kind_of(codes_of: Array, pad: bool) -> Array:
+	return codes_of.filter(func(c: String) -> bool: return pad != (c.left(2) in ["k:", "m:"]))
 
 
 func _input(e: InputEvent) -> void:
@@ -202,6 +221,7 @@ func rebind(action: String, event: InputEvent) -> String:
 	var cfg := ConfigFile.new()
 	for a: String in ACTIONS:
 		cfg.set_value("controls", a, codes(a))
+		cfg.set_value("defaults", a, ACTIONS[a][1])
 	cfg.save(FILE)
 	changed.emit()
 	return lost
