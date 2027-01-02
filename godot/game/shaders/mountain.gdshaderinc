@@ -41,8 +41,13 @@ vec3 alp_meadow(vec2 at, float south, float lod) {
 }
 
 // four sizes: 12, 48, 192 and 384 m, the last one softer than a pixel needs
-vec4 crag_read(vec2 q, vec2 dx, vec2 dy, vec4 share) {
+// `small`: of the same picture at 6 m, the stones of a cut
+vec4 crag_read(vec2 q, vec2 dx, vec2 dy, vec4 share, float small) {
 	vec4 sum = vec4(0.0, 0.0, 1.0, 0.0);
+	if (small > 0.01) {
+		vec4 t = textureGrad(crag_tex, q.yx / 6.0, dx.yx / 6.0, dy.yx / 6.0);
+		sum = vec4((1.0 - 2.0 * t.gr) * small, mix(1.0, t.b * 2.0, min(small, 1.0)), (t.a - 0.5) * small);
+	}
 	float k = 1.0 / CRAG_M;
 	for (int i = 0; i < 4; i++) {
 		if (i == 3) {
@@ -70,19 +75,22 @@ vec3 crag(vec3 p, vec3 dx, vec3 dy, vec3 flat_n, float up, inout vec3 n) {
 	// near by the stones and the big forms under them, far away the big forms alone
 	float peaks = clamp(l - 2.7, 0.0, 1.0);
 	vec4 share = vec4(1.3 - 1.3 * clamp(l, 0.0, 1.0), mix(0.35, 0.9, clamp(l + 0.5, 0.0, 1.0)) * (1.0 - clamp(l - 0.7, 0.0, 1.0)), mix(0.22, 1.0, clamp(l, 0.0, 1.0)) * (1.0 - peaks), 1.2 * peaks);
+	// A steep face, above all a road's cut, is broken into small rough stones, not worn into long folds.
+	float cut = smoothstep(0.82, 0.66, flat_n.y) * (1.0 - smoothstep(0.15, 0.50, pixel));
+	share *= mix(vec4(1.0), vec4(0.6, 0.35, 0.35, 1.0), cut);
 	float away = clamp(l - 0.8, 0.0, 1.0);                     // kilometres off each block is a pixel: with its full contrast the mountain is salt and pepper
 	float light = 0.0, number = 0.0;
 	vec3 add = vec3(0.0);
 	if (w.y > 0.03) {
-		vec4 t = crag_read(vec2(p.x, -p.z), vec2(dx.x, -dx.z), vec2(dy.x, -dy.z), share);
+		vec4 t = crag_read(vec2(p.x, -p.z), vec2(dx.x, -dx.z), vec2(dy.x, -dy.z), share, 1.25 * cut);
 		add += w.y * vec3(t.x, 0.0, -t.y); light += w.y * t.z; number += w.y * t.w;
 	}
 	if (w.x > 0.03) {
-		vec4 t = crag_read(vec2(p.z, -p.y), vec2(dx.z, -dx.y), vec2(dy.z, -dy.y), share);
+		vec4 t = crag_read(vec2(p.z, -p.y), vec2(dx.z, -dx.y), vec2(dy.z, -dy.y), share, 1.25 * cut);
 		add += w.x * vec3(0.0, t.y, -t.x); light += w.x * t.z; number += w.x * t.w;
 	}
 	if (w.z > 0.03) {
-		vec4 t = crag_read(vec2(p.x, -p.y), vec2(dx.x, -dx.y), vec2(dy.x, -dy.y), share);
+		vec4 t = crag_read(vec2(p.x, -p.y), vec2(dx.x, -dx.y), vec2(dy.x, -dy.y), share, 1.25 * cut);
 		add += w.z * vec3(t.x, t.y, 0.0); light += w.z * t.z; number += w.z * t.w;
 	}
 	light = mix(light, 0.5 + 0.5 * light, away);

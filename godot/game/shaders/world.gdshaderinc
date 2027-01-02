@@ -364,6 +364,11 @@ void fragment() {
 				float lip = 1.0 - smoothstep(0.935, 0.965, n.y);
 				vec2 px = dFdx(place.xz), py = dFdy(place.xz);
 				colour = mix(colour, verge_colour(0.45 + 1.6 * cloud_at(place.xz, 2.0, px, py), 1.0), lip);
+				// The ground cuts it in a wavy line (the zone files), so grass comes up it in tufts, more where it is steeper: the line is lost in them.
+				// The mesh does not say how far down a place is.
+				float tufts = cloud_at(place.zx, 2.0, px.yx, py.yx) + 0.8 * cloud_at(place.xz, 0.75, px, py);
+				float grown = lip * smoothstep(-0.20, 0.04, tufts + 0.35 * smoothstep(0.96, 0.88, n.y));
+				colour = mix(colour, vec3(0.066, 0.082, 0.022) * (1.0 + 1.2 * tufts), grown);
 				if (lip > 0.5) kind = 5;                 // gravel: the stones of the asphalt made it a strip of concrete
 			}
 			surface_add(kind, place, length(VERTEX), n, colour, rough);
