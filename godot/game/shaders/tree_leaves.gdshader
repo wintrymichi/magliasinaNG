@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, alpha_to_coverage;
 #include "res://shaders/tree.gdshaderinc"
+#include "res://shaders/light_field.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_disable;
@@ -79,4 +80,5 @@ void fragment() {
 		ALBEDO = vec3(0.0);
 		EMISSION = vec3(COLOR.r);
 	}
+	LIGHT_OF_THE_PLACE((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)
 }

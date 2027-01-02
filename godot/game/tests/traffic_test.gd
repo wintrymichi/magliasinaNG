@@ -3,6 +3,7 @@ extends Node
 ##   godot --headless --fixed-fps 60 --path godot/game res://tests/traffic_test.tscn -- --packages=<f> [--at=<x,y in BeamNG metres>: the customs at Ponte Tresa] [--yaw=deg]
 ##       [--seconds=20] [--hit=1]
 ## With xvfb-run and --out=<folder> pictures: [--hour=17.5] [--up=metres above the road] [--side=metres to the right] [--size=960x540] [--near=metres of map] [--views=0: only the one of the hit]
+##       [--kinds=7,8,9,10: only police and buses drive (TrafficKinds.ALL)]
 ##       [--eye=x,y,z;... --to=x,y,z;...: pictures from there, BeamNG metres]
 
 var g: Game
@@ -22,6 +23,8 @@ func _run() -> void:
 	g = load("res://scenes/main.tscn").instantiate()
 	g.testing = true
 	Driving._cfg.set_value("driving", "traffic", int(Game.option("amount", "3")))
+	for k in Game.option("kinds").split(",", false):
+		TrafficKinds.only.append(int(k))
 	add_child(g)
 	g.traffic.on = true                               # other tests drive on an empty road (Game._ready)
 	g.daylight.hour = float(Game.option("hour", "17.5"))

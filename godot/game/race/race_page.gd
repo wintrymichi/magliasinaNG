@@ -10,7 +10,7 @@ var _index: ZoneIndex
 var _list := VBoxContainer.new()
 var _buttons := {}                        # race id -> Button
 var _shown := {}
-var _name := UiTheme.label("", 27, 750)
+var _name := UiTheme.label("", 32, 820, UiTheme.PAPER, 78)
 var _text := UiTheme.label("", 17, 500, UiTheme.MUTED)
 var _map := RaceDraw.new(RaceDraw.MAP, Vector2(290, 290))
 var _climb := RaceDraw.new(RaceDraw.CLIMB, Vector2(200, 92))
@@ -97,7 +97,7 @@ func _fill() -> void:
 			l.text = "%.1f km, %d m di salita" % [r.length / 1000.0, r.climb]
 			if runs:
 				l.text += "   " + RaceBook.clock(runs[0].t)
-			l.add_theme_color_override("font_color", RaceBook.MEDAL_COLOURS[RaceBook.medal(r, runs[0].t) if runs else ""])
+			l.add_theme_color_override("font_color", RaceBook.MEDAL_COLOURS[RaceBook.medal(r, runs[0].t) if runs else ""].darkened(0.45))
 	if _trial.race:
 		_show(_trial.race)
 	elif _shown:
@@ -162,7 +162,7 @@ func _show(r: Dictionary) -> void:
 	for c in _medals.get_children() + _times.get_children():
 		c.queue_free()
 	for m: String in RaceBook.MEDALS:
-		_medals.add_child(UiTheme.label("%s %s" % [RaceBook.MEDAL_NAMES[m], RaceBook.clock(r[m], 0)], 15, 700, RaceBook.MEDAL_COLOURS[m]))
+		_medals.add_child(UiTheme.label("%s %s" % [RaceBook.MEDAL_NAMES[m], RaceBook.clock(r[m], 0)], 15, 700, RaceBook.MEDAL_COLOURS[m].darkened(0.45)))
 	var runs := _trial.book.best(r.id)
 	if runs.is_empty():
 		_times.add_child(UiTheme.label("Nessun tempo ancora.", 17, 500, UiTheme.MUTED))
@@ -170,7 +170,7 @@ func _show(r: Dictionary) -> void:
 		var t: Dictionary = runs[i]
 		var hue: Color = RaceBook.MEDAL_COLOURS[RaceBook.medal(r, t.t)]
 		for s: String in ["%d." % (i + 1), RaceBook.clock(t.t), t.car, _day(t.day)]:
-			_times.add_child(UiTheme.label(s, 17, 600, hue if s.contains(":") else UiTheme.PAPER))
+			_times.add_child(UiTheme.label(s, 17, 600, hue.darkened(0.45) if s.contains(":") else UiTheme.PAPER))
 	var mine := _trial.active() and _trial.race == r
 	_go.text = "Ricomincia" if mine else "Corri"
 	_stop.visible = _trial.active()

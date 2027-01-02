@@ -19,6 +19,7 @@ var _box := BoxShape3D.new()
 var _query := PhysicsShapeQueryParameters3D.new()
 var _rail_box := BoxShape3D.new()
 var _rail_query := PhysicsShapeQueryParameters3D.new()
+var _joules := -1.0                    # what an explosion brings to the thing it is at; < 0: the car hits it
 
 
 func _init(owner_: Destruction) -> void:
@@ -61,7 +62,7 @@ func look(dt: float) -> void:
 func _touch(p: Vector3) -> Array:
 	var xf := d.car.global_transform
 	var l := xf.affine_inverse() * p
-	var on := Vector3(clampf(l.x, -0.84, 0.84), 0.55, clampf(l.z, -1.97, 1.97))
+	var on := Vector3(clampf(l.x, -d.car.half.x, d.car.half.x), 0.55, clampf(l.z, -d.car.half.z, d.car.half.z))
 	var out := Vector3(on.x - l.x, 0, on.z - l.z)
 	if out.length_squared() < 1e-4:
 		# the thing is already inside the outline: the way against the car's motion
@@ -77,14 +78,94 @@ func _meet(b: Node3D) -> void:
 	var e: Dictionary = b.get_meta("e")
 	var i: int = b.get_meta("i")
 	var name := (e.chunk.mesh as Mesh).resource_path.get_file().get_basename().to_lower()
-	var size := NearSolids._xf(e.chunk, i).basis.get_scale().x
-	var to := _touch(b.global_position)
-	var at: Vector3 = to[0]
-	var n: Vector3 = to[1]
+	var to := _touch(_nearest(b, e, i))
+	_break(b, e, i, name, to[0], to[1], d.car.linear_velocity)
+
+
+## The place of a thing that the car comes to first: a hedge or a railing is longer than the car is wide, and its middle may lie aside.
+func _nearest(b: Node3D, e: Dictionary, i: int) -> Vector3:
+	var r: Dictionary = e.rule
+	if r.kind != "box" or not r.get("size") is Vector3 or maxf(r.size.x, r.size.z) < 1.0:
+		return b.global_position
+	var half: Vector3 = r.size * NearSolids._xf(e.chunk, i).basis.get_scale().x / 2.0
+	var t := b.global_transform.orthonormalized()
 	var v := d.car.linear_velocity
+	var nose := d.car.global_position + (v.normalized() * d.car.half.z if v.length() > 1.0 else Vector3.ZERO)
+	var l := t.affine_inverse() * nose
+	return t * Vector3(clampf(l.x, -half.x, half.x), 0.0, clampf(l.z, -half.z, half.z))
+
+
+## Is it enough? The car loses what it takes; an explosion has it or not.
+func _gives(at: Vector3, n: Vector3, energy: float, kg: float, what: String) -> bool:
+	if _joules < 0.0:
+		return d.strike(at, n, energy, kg, what)
+	if _joules < energy:
+		return false
+	d.broke.emit(what, at, 0.0)
+	return true
+
+
+## An explosion at `at`. False when something there has still to be read: then it is to be called again.
+func blast(at: Vector3, radius: float, force: float, later: Array[Callable]) -> bool:
+	var all := true
+	for q: Array in d.solids.around(at, radius):
+		var e: Dictionary = q[0]
+		var p: Vector3 = q[2]
+		var box: AABB = e.chunk.mesh.get_aabb()
+		var near := Vector3(p.x, clampf(at.y, p.y + box.position.y, p.y + box.end.y), p.z)
+		var hard := 1.0 - near.distance_to(at) / radius
+		if hard <= 0.0:
+			continue
+		if e.rule.stuff == "wood" and e.rule.kind == "post" and TreeParts.of(d.solids.model_of(e, q[1]).mesh.resource_path).is_empty():
+			TreeParts.want(d.solids.model_of(e, q[1]).mesh)
+			all = false
+			continue
+		later.append(_blast_one.bind(e, q[1], at, near, hard, force))
+	return all
+
+
+func _blast_one(e: Dictionary, i: int, from: Vector3, p: Vector3, hard: float, force: float) -> void:
+	if not is_instance_valid(e.chunk) or not is_instance_valid(e.tile) or d.solids.broken.get(e.key, {}).get(i) == "gone":
+		return
+	var way := (p - from).slide(Vector3.UP)
+	way = way.normalized() if way.length() > 0.05 else Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
+	var push := (way * (4.0 + 13.0 * hard) + Vector3(0, 2.0 + 5.0 * hard, 0)) * sqrt(force)
+	var b := d.solids.body_of(e, i)
+	if b == null:
+		return
+	if e.rule.get("rail", false):
+		d.rails.blast([e, i, b.global_transform], push, hard * sqrt(force))
+		return
+	if b is RigidBody3D:
+		_throw(b, e, i, push)
+		return
+	_joules = 260000.0 * force * pow(hard, 1.5)
+	var name := (e.chunk.mesh as Mesh).resource_path.get_file().get_basename().to_lower()
+	_break(b, e, i, name, Vector3(b.global_position.x, p.y, b.global_position.z), -way, push)
+	_joules = -1.0
+
+
+## A loose thing (a bin, a chair) is thrown, and does not go back to its place as those the car pushes do.
+func _throw(b: RigidBody3D, e: Dictionary, i: int, push: Vector3) -> void:
+	var size := NearSolids._xf(e.chunk, i).basis.get_scale().x
+	var mine := b.get_child(0).duplicate() as MeshInstance3D
+	var shape := b.get_child(b.get_child_count() - 1) as CollisionShape3D
+	var rb := d.rubble.body(mine.mesh, shape.shape, b.mass, b.global_transform, push * clampf(6.0 / sqrt(b.mass), 0.3, 1.3))
+	mine.free()
+	(rb.get_child(0) as MeshInstance3D).scale = Vector3.ONE * size
+	rb.get_child(1).position = shape.position
+	rb.angular_velocity = Vector3(randf_range(-5, 5), randf_range(-5, 5), randf_range(-5, 5))
+	rb.set_meta("stuff", e.rule.stuff)
+	d.solids.hide_one(e, i, "gone")
+	d.rubble.add(rb, b.mass < 12.0)
+	d.broke.emit(e.rule.stuff, rb.position, 0.0)
+
+
+func _break(b: Node3D, e: Dictionary, i: int, name: String, at: Vector3, n: Vector3, v: Vector3) -> void:
+	var size := NearSolids._xf(e.chunk, i).basis.get_scale().x
 	var r: Dictionary = e.rule
 	if r.stuff == "leaves":
-		if d.strike(at, n, 2500.0, 40.0, "leaves"):
+		if _gives(at, n, 2500.0, 40.0, "leaves"):
 			_flatten(b, e, i, v)
 	elif r.kind == "post" and r.stuff == "wood":
 		_trunk(b, e, i, name, size, at, n, v)
@@ -120,7 +201,7 @@ func _trunk(b: Node3D, e: Dictionary, i: int, name: String, size: float, at: Vec
 	var kg := clampf(PI * radius * radius * tall * 0.5 * (900.0 if tree else 600.0) * 1.25, 15.0, 6000.0)
 	var into := -v.dot(n)
 	# a model that is not taken apart yet holds
-	if parts.is_empty() or not d.strike(at, n, need, kg * 0.25, "wood"):
+	if parts.is_empty() or not _gives(at, n, need, kg * 0.25, "wood"):
 		TreeParts.want(model.mesh)
 		if into > 4.0 and tree and not b.has_meta("shaken"):
 			b.set_meta("shaken", true)
@@ -349,8 +430,8 @@ func _post(b: Node3D, e: Dictionary, i: int, size: float, at: Vector3, n: Vector
 	var need := 34000.0 * clampf(tall / 8.0, 0.3, 1.2)
 	var kg := 13.0 * tall
 	var into := -v.dot(n)
-	if not d.strike(at, n, need, kg * 0.4, "metal"):
-		var spent := 0.5 * d.car.mass * into * into
+	if not _gives(at, n, need, kg * 0.4, "metal"):
+		var spent := 0.5 * d.car.mass * into * into if _joules < 0.0 else _joules
 		if into > 2.5 and spent > need * 0.15 and not b.has_meta("bent"):
 			b.set_meta("bent", true)
 			_lean(b, e, i, size, -n, clampf(spent / need, 0.0, 1.0) * 0.55)
@@ -437,7 +518,7 @@ func _thing(b: Node3D, e: Dictionary, i: int, name: String, size: float, at: Vec
 	var kg := clampf(volume * (1300.0 if stone else 90.0), 25.0, 1e6)
 	if kg > 1500.0:
 		return                               # rock: that is a wall
-	if not d.strike(at, n, 2500.0 + kg * (12.0 if stone else 45.0), kg, e.rule.stuff):
+	if not _gives(at, n, 2500.0 + kg * (12.0 if stone else 45.0), kg, e.rule.stuff):
 		return
 	var t := b.global_transform
 	d.solids.hide_one(e, i, "gone")
@@ -462,17 +543,21 @@ func _signs(dt: float) -> void:
 		var zero := h.node.global_position
 		for part in h.parts_near(AABB(me.position - zero, me.size)):
 			var box: AABB = part.box
-			if box.size.x < 0.0 or box.size.y < 0.0 or box.size.z < 0.0 or box.size.x > 9.0 or box.size.z > 9.0:
-				continue                            # a part without a triangle left, or a big one
-			var mid := box.get_center() + zero
-			var l := xf.affine_inverse() * (mid - v * dt * 1.6)
-			var reach := minf(maxf(box.size.x, box.size.z) / 2.0, 0.5)
-			if absf(l.x) > 0.84 + reach or absf(l.z) > 1.97 + reach:
+			# the place of it that is nearest to the car: a low wall of four metres is met far from its middle
+			var p := (xf.origin + v.normalized() * d.car.half.z * 0.6).clamp(box.position + zero, box.end + zero)
+			var l := xf.affine_inverse() * (p - v * dt * 1.6)
+			if absf(l.x) > d.car.half.x + 0.1 or absf(l.z) > d.car.half.z + 0.1:
 				continue
 			if box.position.y + zero.y > xf.origin.y + 1.2:
 				continue                     # it hangs higher than the car
-			var to := _touch(mid)
-			if not d.strike(to[0], to[1], 700.0, 22.0, "metal"):
+			var to := _touch(p)
+			if (to[1] as Vector3).dot(v) > -1.0:
+				to[1] = -v.slide(Vector3.UP).normalized()          # it stands beside the nose: the way the car goes counts
+			var stuff := Destruction.stuff_of(h.kinds[part.tris[0] >> 24])
+			var need := 700.0 + 1500.0 * maxf(box.size.length() - 3.0, 0.0)
+			if stuff in ["wall", "stone"]:
+				need = maxf(need, d.J_M2[stuff] * minf(maxf(box.size.x, box.size.z), 2.5) * minf(box.size.y, 2.2))
+			if not d.strike(to[0], to[1], need, 22.0, stuff if stuff != "roof" else "stone"):
 				continue
 			_sign_off(h, part, v)
 
@@ -492,5 +577,6 @@ func _sign_off(h: MeshCut.Holder, part: Dictionary, v: Vector3) -> void:
 	var kg := clampf(box.size.length() * 9.0, 4.0, 60.0)
 	var rb := d.rubble.body(mesh, shape, kg, Transform3D(Basis.IDENTITY, mid + zero), v * 0.75 + Vector3(0, 1.5, 0))
 	rb.angular_velocity = Vector3.UP.cross(v.normalized()) * -minf(v.length() * 0.35, 6.0) + Vector3(0, randf_range(-2, 2), 0)
-	rb.set_meta("stuff", "metal")
+	var stuff := Destruction.stuff_of(h.kinds[part.tris[0] >> 24])
+	rb.set_meta("stuff", stuff if not stuff in ["wall", "roof"] else "stone")
 	d.rubble.add(rb, kg < 12.0)

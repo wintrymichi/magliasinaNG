@@ -21,6 +21,7 @@ import marchi
 import osm
 import shopfronts as sf
 import sign_kit
+import sign_walls
 import signs_before
 import zone_names
 from config import LEVEL_NAME
@@ -202,8 +203,9 @@ def _shop(image, brands, key, w, h):
     return image(p, w, h).convert("RGBA")
 
 
-def draw(spec, old):
-    """The picture that takes the place of the cell `old` (RGBA), of the same size."""
+def draw(spec, old, walls=()):
+    """The picture that takes the place of the cell `old` (RGBA), of the same size. walls: the colours behind it (sign_walls.py); letters cut
+    out get a colour one can read on all of them, as near to their own as it goes, or their board where no colour can be read."""
     w, h = old.size
     if isinstance(spec, list):
         im = old.copy()
@@ -213,7 +215,7 @@ def draw(spec, old):
         for box, s in spec:
             x0, y0, x1, y1 = (round(v * k) for v in box)
             x1, y1 = min(x1, w), min(y1, h)
-            im.paste(draw(s, old.crop((x0, y0, x1, y1))), (x0, y0))
+            im.paste(draw(s, old.crop((x0, y0, x1, y1)), walls), (x0, y0))
         return im
     if isinstance(spec, tuple) and spec[0] == "shop":
         return _shop(sf.sign_image, sf.BRANDS, spec[1], w, h)
@@ -241,7 +243,7 @@ def draw(spec, old):
         d.rectangle([0, h * 0.95, w, h], fill=tuple(int(v * 0.6) for v in bg))
         return sign_kit.put(im, (w * 0.05, h * 0.26, w * 0.95, h * 0.9), "posta")
     if spec.startswith("mirror:"):
-        return draw(spec[7:], old.transpose(Image.Transpose.FLIP_LEFT_RIGHT)).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        return draw(spec[7:], old.transpose(Image.Transpose.FLIP_LEFT_RIGHT), walls).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     logo = spec.startswith("logo:")
     key, _, text = spec.removeprefix("logo:").partition("|")
     a = np.asarray(old)
@@ -263,11 +265,44 @@ def draw(spec, old):
         n = min(bw, bh)
         s = sign_kit.logo(key, n, board=w == h, colour=c if light else None)
         im.paste(s, (box[0] + (bw - n) // 2, box[1] + (bh - n) // 2))
-        return im
+        return im if w == h else on_walls(im, walls)
     s = sign_kit.sign(key, bw, bh, cut=True, light=light, vertical=bh > 1.9 * bw, text=text or None, second="" if text else None,
                       colour=c if ":" in key else None)
     im.paste(s, box[:2])
-    return im
+    if hard(im, walls) and any(MIDDLE[0] < sf.light(k) < MIDDLE[1] for k in walls):      # neither dark nor light letters stand out there
+        return sign_kit.sign(key, w, h, vertical=h > 1.9 * w, text=text or None, second="" if text else None)
+    return on_walls(im, walls)
+
+
+CUT_LEAST, CUT_CONTRAST = 3.3, 4.0     # letters on a bare wall below the first get at least the second (its shade and dirt are not in the numbers)
+
+
+MIDDLE = 0.10, 0.46                    # luminance of the walls of a middle tone (grey stone, brick): the sign gets its board
+
+
+def hard(im, walls):
+    """Whether letters cut out are hard to read on one of the walls behind them"""
+    c = _ink(np.asarray(im))
+    return c is not None and bool(walls) and min(sf.contrast(c, w) for w in walls) < CUT_LEAST
+
+
+def on_walls(im, walls):
+    """Letters cut out in a colour that stands out from the walls behind them; the same picture where it does already."""
+    if not hard(im, walls):
+        return im
+    c = _ink(np.asarray(im))
+    worst = lambda k: min(sf.contrast(k, w) for w in walls)
+    c = max((sf.readable(c, w, CUT_CONTRAST) for w in walls), key=worst)
+    return Image.merge("RGBA", (*Image.new("RGB", im.size, c).split(), im.getchannel("A")))
+
+
+def before(spec, old):
+    """The drawing of the signs up to 2027-01-01 in zones that have them already."""
+    sign_kit.ROWS = "before"
+    try:
+        return draw(spec, old)
+    finally:
+        sign_kit.ROWS = "large"
 
 
 # ------------------------------------------------------------------ the atlas of a module
@@ -312,7 +347,7 @@ def _png(img):
     return b.getvalue()
 
 
-def redraw(zi, mod, folder, pic, omap, amap):
+def redraw(zi, mod, folder, pic, omap, amap, walls=None):
     """({cell: box} changed, cells of CELLS that are neither the old drawing nor the new one, the picture or None)."""
     where, was = cells(mod, folder)
     img = Image.open(io.BytesIO(zi.read(pic)))
@@ -320,15 +355,17 @@ def redraw(zi, mod, folder, pic, omap, amap):
     if img.size != was.size:
         raise ValueError(f"hand_signs: {pic} is {img.size}, {mod} draws {was.size}: run it before textures_dds")
     done, odd = {}, []
+    walls = (walls or sign_walls.Walls(zi)).behind(folder, pic, {c: where[c] for c in CELLS[mod][1] if c in where}, img.size)
     for c, spec in CELLS[mod][1].items():
         if c not in where:
             if mod != "negozi_d":
                 raise KeyError(f"hand_signs: {mod} has no cell {c}")
             continue
         box = where[c]
-        new = draw(spec, was.crop(box))
-        old_d, new_d = _apart(img, was, box), _apart(img, _at(was.size, new, box), box)
-        if new_d < min(old_d, SAME):                   # done before; a small sign in a big picture is near both
+        new = draw(spec, was.crop(box), walls.get(c, ()))
+        then = _at(was.size, before(spec, was.crop(box)), box)
+        old_d, new_d = min(_apart(img, was, box), _apart(img, then, box)), _apart(img, _at(was.size, new, box), box)
+        if new_d <= min(old_d, SAME):                   # done before; a small sign in a big picture is near both
             continue
         if old_d < SAME:
             img.paste(new if img.mode == "RGBA" else new.convert("RGB"), box[:2])
@@ -597,8 +634,9 @@ def hand_signs_step(root, report=None, write=True, rep=None):
     zi = bng.LevelFiles(root)
     rep = {} if rep is None else rep
     rep.update(signs=0, places={}, unknown=[], stations=0)
+    walls = sign_walls.Walls(zi)
     for mod, folder, pic, omap, amap in modules(zi):
-        done, odd, img = redraw(zi, mod, folder, pic, omap, amap)
+        done, odd, img = redraw(zi, mod, folder, pic, omap, amap, walls)
         rep["unknown"] += [f"{folder}:{c}" for c in odd]
         if not done:
             continue

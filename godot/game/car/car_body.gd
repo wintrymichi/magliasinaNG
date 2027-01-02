@@ -12,12 +12,15 @@ const AXLE := 1.30
 const WHEEL_TURNS := 7.0                ## how much more the steering wheel turns than the wheels
 const LOD_BIAS := 16.0                  ## the normal maps belong to the full mesh: coarser ones only farther away
 const DRL := 1.4                        ## light of the front lamps by day
-const TAIL := 0.30                      ## and of the rear ones, the brakes let go
+const TAIL := 0.60                      ## and of the rear ones, the brakes let go
 
 var wheels: Array[Node3D] = []          ## front left, front right, rear left, rear right: steer (this) > spin (child 0)
 var brake_lights: StandardMaterial3D
 var model: Node3D                       ## the parts, by name
+var links: CarLinks                     ## arms and dampers that move with the wheels, null if the model has none
 var file := ""
+var dials := []                         ## of the model that is shown, [] if it has none that move
+var _eyes := []
 var _mats := {}
 var _steering: Node3D
 var _steering_rest := Basis.IDENTITY
@@ -87,15 +90,17 @@ static func _made(n: String) -> StandardMaterial3D:
 
 ## Shows the model of this car, in its paint.
 func fit(s: CarSpec) -> void:
-	var f: String = FILES.get(s.name, "compatta")
+	var f: String = s.file if s.file else FILES.get(s.name, "compatta")
 	if not ResourceLoader.exists(FOLDER + f + ".glb"):
 		f = "compatta"
+	dials = s.dials if s.file else DIALS.get(f, DIALS.compatta)
+	_eyes = s.eyes if s.eyes else EYES.get(f, EYES.compatta)
 	if f != file:
-		_build(f)
+		_build(f, s)
 	repaint(s.paint)
 
 
-func _build(f: String) -> void:
+func _build(f: String, s: CarSpec) -> void:
 	file = f
 	if not _scenes.has(f):
 		_scenes[f] = load(FOLDER + f + ".glb")
@@ -105,7 +110,7 @@ func _build(f: String) -> void:
 	model = _scenes[f].instantiate()
 	model.name = "Model"
 	var t: Array = CarMaterials.TABLE.rim
-	_mats.rim.albedo_color = (RIMS.get(f, Color(t[0], t[1], t[2])) as Color).linear_to_srgb()
+	_mats.rim.albedo_color = (s.rim_colour if s.rim_colour.a > 0.0 else RIMS.get(f, Color(t[0], t[1], t[2])) as Color).linear_to_srgb()
 	for part: String in ["paint", "rim"]:
 		# the map holds the true curve of the surface: small differences, drawn larger than they are
 		var map := "%s%s_%s_n.png" % [FOLDER, f, part]
@@ -114,11 +119,23 @@ func _build(f: String) -> void:
 		if m.normal_enabled:
 			m.normal_texture = load(map)
 			m.normal_scale = CarMaterials.NORMAL_SCALE
+	# the gaps between the panels are fine dark lines in a picture: as holes they were thinner than a pixel and broke up into dots
+	var lines: String = FOLDER + f + "_paint_gap.png"
+	_mats.paint.albedo_texture = load(lines) if ResourceLoader.exists(lines) else null
+	_mats.paint.ao_texture = _mats.paint.albedo_texture
+	_mats.paint.ao_enabled = _mats.paint.ao_texture != null
+	_mats.paint.ao_light_affect = 1.0
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
 			var was := mi.mesh.surface_get_material(i)
 			mi.set_surface_override_material(i, _mats.get(was.resource_name if was else "", _mats.black))
 		mi.lod_bias = LOD_BIAS
+	if links:
+		remove_child(links)
+		links.queue_free()
+	links = CarLinks.of(model, s.radius)
+	if links:
+		add_child(links)
 	add_child(model)
 	CarMirror.dress.call_deferred(self)
 	_steering = model.get_node_or_null("steering_wheel")
@@ -128,14 +145,15 @@ func _build(f: String) -> void:
 	var rubber := ShaderMaterial.new()
 	rubber.shader = load("res://shaders/car_tyre.gdshader")
 	rubber.set_shader_parameter("radius", wheel.mesh.get_aabb().size.y / 2.0)
-	rubber.set_shader_parameter("rim", {"sportiva": 0.236, "rally": 0.214}.get(f, 0.228))
-	rubber.set_shader_parameter("blocks", f == "rally")
+	rubber.set_shader_parameter("rim", {"sportiva": 0.236, "rally": 0.214}.get(f, s.rim))
+	rubber.set_shader_parameter("blocks", f == "rally" or s.blocks)
 	for i in wheel.mesh.get_surface_count():
 		if wheel.get_surface_override_material(i) == _mats.tyre:
 			wheel.set_surface_override_material(i, rubber)
 	var caliper: MeshInstance3D = model.get_node("caliper")
 	for i in 4:
 		var steer := wheels[i]
+		steer.position = Vector3(s.track / 2 * (-1 if i % 2 == 0 else 1), s.radius, s.wheelbase / 2 * (-1 if i < 2 else 1))
 		var spin := steer.get_child(0)
 		for old in spin.get_children() + steer.get_children().slice(1):
 			old.get_parent().remove_child(old)
@@ -150,11 +168,13 @@ func _build(f: String) -> void:
 	for n: Node in [wheel, caliper]:
 		model.remove_child(n)
 		n.free()
+	if links:
+		links.pose(wheels)
 
 
 ## Places of the two inner cameras: bonnet, driver.
 func eyes() -> Array:
-	return EYES.get(file, EYES.compatta)
+	return _eyes
 
 
 func repaint(c: Color) -> void:
@@ -181,13 +201,16 @@ func set_lamps(on: bool) -> void:
 func pose(car: Car) -> void:
 	for i in 4:
 		var w := car.wheels[i]
-		wheels[i].position = Vector3(w.hub.x, w.hub.y - w.length, w.hub.z)
+		# the arms of an open car end where they end; for a moment the tyre then gives instead
+		wheels[i].position = Vector3(w.hub.x, w.hub.y - (maxf(w.length, -0.03) if links else w.length), w.hub.z)
 		wheels[i].rotation.y = -w.steer
 		wheels[i].get_child(0).rotation.x = -w.angle
+	if links:
+		links.pose(wheels)
 	if _steering:
 		_steering.basis = _steering_rest * Basis(Vector3.BACK, -(car.wheels[0].steer + car.wheels[1].steer) * 0.5 * WHEEL_TURNS)
 	var dt := get_process_delta_time()
-	var to := Vector2(absf(car.speed) * 3.6 / DIALS.get(file, DIALS.compatta)[2], car.engine.rpm / 8000.0) * 2.0 - Vector2.ONE
+	var to := Vector2(absf(car.speed) * 3.6 / (dials[2] if dials else 240.0), car.engine.rpm / 8000.0) * 2.0 - Vector2.ONE
 	needles = needles.lerp(to.clampf(-1.0, 1.03), 1.0 - exp(-dt * 18.0))
 	var bend := clampf(car.angular_velocity.y / car.speed, -0.03, 0.03) if car.speed > 3.0 else 0.0
 	behind = Vector3(fposmod(behind.x + car.speed * dt, 9.0), lerpf(behind.y, -bend, 1.0 - exp(-dt * 2.5)), global_rotation.y)

@@ -47,6 +47,7 @@ func _draw_all() -> void:
 		_pilots_numbers(s)
 	else:
 		_numbers(s)
+	_sight(s)
 	_warnings(s)
 
 
@@ -188,6 +189,32 @@ func _ladder(s: float) -> void:
 			_line(p + Vector2(-24, 0) * s, p + Vector2(-10, 0) * s, w)
 			_line(p + Vector2(10, 0) * s, p + Vector2(24, 0) * s, w)
 			_line(p + Vector2(0, -20) * s, p + Vector2(0, -10) * s, w)
+
+
+## Where the cannon's rounds go: on the place that they would hit, or far ahead. A cross for a moment when a car was hit.
+func _sight(s: float) -> void:
+	if jet.flight.on_wheels > 0 and not jet.gun.fires:
+		return
+	var way := (-_t.basis.z * JetGun.SPEED + jet.game.car.linear_velocity).normalized()
+	var at := jet.gun.aim if jet.gun.aim.is_finite() else _t * Jet.NOSE + way * 1500.0
+	var cam := _view.get_viewport().get_camera_3d()
+	if cam == null or cam.is_position_behind(at):
+		return
+	var p := cam.unproject_position(at)
+	var close := jet.gun.aim.is_finite() and at.distance_to(_t.origin) < 1500.0
+	var c := Color(1.0, 0.45, 0.25) if close else Color(0.95, 0.97, 0.94, 0.85)
+	var r := 17.0 * s
+	_view.draw_arc(p, r, 0, TAU, 40, Color(0, 0, 0, 0.45), 5 * s, true)
+	_view.draw_arc(p, r, 0, TAU, 40, c, 2.5 * s, true)
+	_view.draw_circle(p, 2.6 * s, c)
+	for k in 4:
+		var d := Vector2.RIGHT.rotated(k * PI / 2.0)
+		_view.draw_line(p + d * r, p + d * (r + 8 * s), c, 2.5 * s, true)
+	var hit := 1.0 - (jet.gun.clock - jet.gun.hit_at) / 0.25
+	if hit > 0.0:
+		for k in 4:
+			var d := Vector2.RIGHT.rotated(k * PI / 2.0 + PI / 4.0)
+			_view.draw_line(p + d * 8 * s, p + d * 24 * s, Color(1, 0.25, 0.15, hit), 4 * s, true)
 
 
 func _warnings(s: float) -> void:

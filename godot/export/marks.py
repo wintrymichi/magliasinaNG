@@ -80,7 +80,8 @@ def main():
     folder = sys.argv[1]
     man = json.load(open(os.path.join(folder, "manifest.json")))
     mats = json.load(open(os.path.join(folder, "materials.json")))
-    names = {m for m in mats if m.split("__")[0] in WALLS or m.startswith(("bld_brick_", "bld_panel_"))}
+    names = {m for m in mats if m.split("__")[0] in WALLS or m.startswith(("bld_brick_", "bld_panel_"))
+             or m.startswith(("mp_wall_stone", "mp_wall_concrete")) and not m.split("__")[0].endswith("_top")}         # the walls along the roads too
     ground, at = Ground(folder, man), {}
     for f in glob.glob(os.path.join(folder, "tiles", "*.json")):
         t = tuple(map(int, os.path.basename(f)[:-5].split("_")))
@@ -90,7 +91,7 @@ def main():
     done = walls = 0
     for mesh, ((tx, ty), at_p) in at.items():
         path = os.path.join(folder, "mesh", mesh + ".tdm")
-        if "build" not in mesh or not os.path.exists(path):
+        if "build" not in mesh and "walls" not in mesh or not os.path.exists(path):
             continue
         lods = tdm.decode(open(path, "rb").read())
         lods = lods["lods"] if isinstance(lods, dict) else lods

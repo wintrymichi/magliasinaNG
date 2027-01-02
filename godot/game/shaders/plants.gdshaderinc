@@ -4,6 +4,7 @@
 #include "res://shaders/tree.gdshaderinc"
 #include "res://shaders/fade.gdshaderinc"
 #include "res://shaders/headlight.gdshaderinc"
+#include "res://shaders/light_field.gdshaderinc"
 
 #ifdef HEDGE
 uniform sampler2D albedo_0 : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -112,4 +113,5 @@ void fragment() {
 	ROUGHNESS = 0.55;
 	SPECULAR = 0.14;
 	ALBEDO *= in_beam(place, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
+	LIGHT_OF_THE_PLACE(place)
 }

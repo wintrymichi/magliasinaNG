@@ -21,7 +21,7 @@ MADE = {
     "body": ("paint",) * 3, "under": ("under",) * 3, "trim": ("black", "black", "black"), "seal": ("black", "black", "glass"), "pillar": ("black", "black", "glass"),
     "glass": ("glass",) * 3, "frit": ("black", "black", "glass"), "head": (None, "black", "head"), "core": (None, "head", "head"), "blink_f": (None, "blink_right", "head"),
     "tail": ("tail",) * 3, "blink_r": ("blink_right",) * 3, "ring": ("gap", "black", "tail"), "grille": (None, "black", "black"), "duct": (None, "black", "paint"),
-    "panel": ("black", "black", "paint"),
+    "panel": ("black", "black", "paint"), "display": ("display",) * 3,
 }
 
 
