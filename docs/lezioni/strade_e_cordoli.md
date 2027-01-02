@@ -503,5 +503,8 @@ michi's two pictures of Viale Cattaneo in Lugano (level 6797, 1678; how it is, h
   of pixels, which looks like a fault of the picture: **look at it from 2 m first**. `kerb_grain.py` (end of lawn_kerbs, all zones, 4 to 13 s) lays them anew by strips of
   triangles; left over: 5 % and 3 % of the tops, under 0.5 % of the faces, triangles more than half a metre wide. First try, sides of the strip by the two points of the outline that lie
   farthest apart: wrong for walls that bend or fork (28 % left).
+- **Triangles of grass on the asphalt in front of the new lawn kerbs (Melide, 2027-01-02).** The ground has a corner every metre; one raised 6 cm behind the front of the stone
+  pulls the ground up over the road for a third of a metre. 15 % of the places 3 to 50 cm in front of the stones had it; only the picture showed it, no count did. `spill()` lowers
+  such corners again: 0.02 %, and the lawn starts 7 cm (median) under the road behind the stone instead of 1. After a change of the ground measure it between its corners too, with `Terrain.at`.
 - Open: a border between asphalt and setts stays as it was in a shape that has only one of the two materials (`no_model` in the report of sett_edges: 31 shapes in
   Lugano, 2 in Melide, 3 in ti_m3_9); a mesh can only be given a material it has (level_shapes.mended).
