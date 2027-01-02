@@ -243,8 +243,12 @@ class Holder:
 		if c[0] == c[1]:
 			return
 		var n := (c[2] - c[0]).cross(c[1] - c[0]).normalized()      # clockwise seen from outside
-		if absf(n.y) > 0.6 and maxf(c[0].y, maxf(c[1].y, c[2].y)) < h.floor_y + 0.4:
-			return
+		var high := maxf(c[0].y, maxf(c[1].y, c[2].y))
+		if absf(n.y) > 0.6 and high < h.floor_y + 0.4:
+			# ground or a floor; but the top of a low wall is narrow, and alone in the air it would stop the car
+			var long := maxf(c[0].distance_to(c[1]), maxf(c[1].distance_to(c[2]), c[2].distance_to(c[0])))
+			if high < h.floor_y + 0.1 or (c[2] - c[0]).cross(c[1] - c[0]).length() / long > 0.5:
+				return
 		var box := AABB(c[0], Vector3.ZERO).expand(c[1]).expand(c[2]).grow(0.001)
 		var t := (k & 0xffffff) * 3
 		var keep: Array[Array] = []

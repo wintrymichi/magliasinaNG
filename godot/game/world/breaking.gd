@@ -541,15 +541,21 @@ func _signs(dt: float) -> void:
 		var zero := h.node.global_position
 		for part in h.parts_near(AABB(me.position - zero, me.size)):
 			var box: AABB = part.box
-			var mid := box.get_center() + zero
-			var l := xf.affine_inverse() * (mid - v * dt * 1.6)
-			var reach := minf(maxf(box.size.x, box.size.z) / 2.0, 0.5)
-			if absf(l.x) > d.car.half.x + reach or absf(l.z) > d.car.half.z + reach:
+			# the place of it that is nearest to the car: a low wall of four metres is met far from its middle
+			var p := (xf.origin + v.normalized() * d.car.half.z * 0.6).clamp(box.position + zero, box.end + zero)
+			var l := xf.affine_inverse() * (p - v * dt * 1.6)
+			if absf(l.x) > d.car.half.x + 0.1 or absf(l.z) > d.car.half.z + 0.1:
 				continue
 			if box.position.y + zero.y > xf.origin.y + 1.2:
 				continue                     # it hangs higher than the car
-			var to := _touch(mid)
-			if not d.strike(to[0], to[1], 700.0 + 1500.0 * maxf(box.size.length() - 3.0, 0.0), 22.0, "metal"):
+			var to := _touch(p)
+			if (to[1] as Vector3).dot(v) > -1.0:
+				to[1] = -v.slide(Vector3.UP).normalized()          # it stands beside the nose: the way the car goes counts
+			var stuff := Destruction.stuff_of(h.kinds[part.tris[0] >> 24])
+			var need := 700.0 + 1500.0 * maxf(box.size.length() - 3.0, 0.0)
+			if stuff in ["wall", "stone"]:
+				need = maxf(need, d.J_M2[stuff] * minf(maxf(box.size.x, box.size.z), 2.5) * minf(box.size.y, 2.2))
+			if not d.strike(to[0], to[1], need, 22.0, stuff if stuff != "roof" else "stone"):
 				continue
 			_sign_off(h, part, v)
 
@@ -569,5 +575,6 @@ func _sign_off(h: MeshCut.Holder, part: Dictionary, v: Vector3) -> void:
 	var kg := clampf(box.size.length() * 9.0, 4.0, 60.0)
 	var rb := d.rubble.body(mesh, shape, kg, Transform3D(Basis.IDENTITY, mid + zero), v * 0.75 + Vector3(0, 1.5, 0))
 	rb.angular_velocity = Vector3.UP.cross(v.normalized()) * -minf(v.length() * 0.35, 6.0) + Vector3(0, randf_range(-2, 2), 0)
-	rb.set_meta("stuff", "metal")
+	var stuff := Destruction.stuff_of(h.kinds[part.tris[0] >> 24])
+	rb.set_meta("stuff", stuff if not stuff in ["wall", "roof"] else "stone")
 	d.rubble.add(rb, kg < 12.0)

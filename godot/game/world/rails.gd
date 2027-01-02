@@ -251,7 +251,7 @@ func _part(near: Array, q: Vector3, v: Vector3) -> void:
 
 ## An explosion: the piece bends away from it, and close by it flies off. `push`: m/s, `hard`: 1 at the middle, 0 at the border.
 func blast(r: Array, push: Vector3, hard: float) -> void:
-	if hard > 0.35:
+	if hard > 0.35 * r[0].rule.get("give", 1.0):
 		_off(r, push)
 		return
 	var t: Transform3D = r[2]
