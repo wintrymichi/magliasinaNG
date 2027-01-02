@@ -1666,3 +1666,7 @@ stayed away. Remedy for 46: the details go shorter during the loading screen alr
 
 On a hard disk the first 1.6 s of the video had pictures of 1.0 to 4.6 s, and 6.5 s of video took 18 s, also with small loading steps. The map now begins to load
 when the video is over (`Game._watch_intro`).
+
+- Lit windows in blotches like camouflage (arched windows of the hotel in the centre of Lugano): their panes are drawn grey-green, blue only 1.14 times red, just at the limit that tells a
+  pane from a frame, so the noise of the picture decided. 166 of 712 windows have such grey panes: in `HomeWindows.CELLS` their kind is a quarter more (1.25, 2.25, 3.25) and the limit lower.
+- Frame rates: the game lowers its detail distances when the card's memory is full (96 %), so two places measured one after the other in a start can't be compared. Print the detail share.
