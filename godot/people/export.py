@@ -1,0 +1,109 @@
+"""Writes the figures for the game: python3 export.py [name ...] -> ../game/people/models/<name>.glb, one mesh with one surface each.
+
+What the shader (person.gdshader) reads at a point: COLOR its colour and, as alpha, how open to the sky it is; UV the place before any
+movement (x, z), for the weave of the cloth; UV2 (y, the cloth's number + 0.9 x how far the wind moves it). Of an eye UV and UV2.x say where on the ball.
+"""
+import os, sys
+import numpy as np
+import bpy
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+import cast, figure as G, preview
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../game/people/models")
+SHAPES = ["open", "smile", "sad", "blink", "brow_up"]
+
+
+def join(parts):
+    p, n, f, b, w, c, kind, wind, uv, y = [[] for _ in range(10)]
+    shapes = {s: [] for s in SHAPES}
+    at = 0
+    for a in parts:
+        p.append(a.p); n.append(a.n); f.append(a.f + at); b.append(a.bones[0]); w.append(a.bones[1])
+        col = np.tile(np.array(a.color, float), (len(a.p), 1)) if a.kind == 8 else preview.color_of(a)
+        c.append(col)
+        kind.append(np.full(len(a.p), a.kind)); wind.append(np.clip(a.wind, 0, 1))
+        e = a.extra if a.kind == 8 else np.stack([a.p[:, 0], a.p[:, 2], a.p[:, 1]], 1)
+        uv.append(e[:, :2]); y.append(e[:, 2])
+        for s in SHAPES:
+            shapes[s].append(a.shapes.get(s, a.p))
+        at += len(a.p)
+    cat = lambda q: np.concatenate(q)
+    return cat(p), cat(n), cat(f), cat(b), cat(w), cat(c), cat(kind), cat(wind), cat(uv), cat(y), {s: cat(q) for s, q in shapes.items()}
+
+
+def openness(p, n, f, rays=20, far=0.35):
+    """1: nothing near, 0: shut in."""
+    tree = BVHTree.FromPolygons(p.tolist(), f.tolist())
+    k = np.arange(rays) + 0.5
+    z = np.sqrt(1 - k / rays)
+    a = k * 2.39996
+    d = np.stack([np.cos(a) * np.sqrt(1 - z * z), np.sin(a) * np.sqrt(1 - z * z), z], 1)
+    out = np.ones(len(p))
+    for i in range(len(p)):
+        m = n[i]
+        t = np.cross(m, [0, 0, 1] if abs(m[2]) < 0.9 else [1, 0, 0]); t /= np.linalg.norm(t) + 1e-9
+        u = np.cross(m, t)
+        dirs = d @ np.stack([t, u, m])
+        o = Vector(p[i] + m * 0.004)
+        hit = 0.0
+        for v in dirs:
+            h = tree.ray_cast(o, Vector(v), far)[3]
+            if h is not None:
+                hit += 1 - (h / far) ** 0.5 * 0.9
+        out[i] = 1 - hit / rays
+    return out
+
+
+def write(name):
+    preview.reset()
+    parts = cast.make(name)
+    p, n, f, b, w, c, kind, wind, uv, y, shapes = join(parts)
+    ao = openness(p, n, f)
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(p.tolist(), [], f.tolist())
+    me.polygons.foreach_set("use_smooth", np.ones(len(f), bool))
+    lin = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    me.color_attributes.new("Color", "FLOAT_COLOR", "POINT").data.foreach_set("color", np.concatenate([lin, ao[:, None]], 1).astype(np.float32).ravel())
+    li = np.empty(len(me.loops), np.int32)
+    me.loops.foreach_get("vertex_index", li)
+    u0 = me.uv_layers.new(name="UVMap")
+    u0.data.foreach_set("uv", np.stack([uv[:, 0], 1 - uv[:, 1]], 1)[li].astype(np.float32).ravel())
+    u1 = me.uv_layers.new(name="UV2")
+    u1.data.foreach_set("uv", np.stack([y, 1 - (kind + 0.9 * wind)], 1)[li].astype(np.float32).ravel())
+    me.normals_split_custom_set_from_vertices(n.tolist())
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(ob)
+    arm = bpy.data.objects.new("rig", bpy.data.armatures.new("rig"))
+    bpy.context.collection.objects.link(arm)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for k, (par, at) in G.BONES.items():
+        e = arm.data.edit_bones.new(k)
+        e.head = at
+        e.tail = np.array(at) + [0, 0.05, 0]            # all alike: then a bone's axes are the model's, and poses are plain turns
+        e.roll = 0
+        if par:
+            e.parent = arm.data.edit_bones[par]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    groups = [ob.vertex_groups.new(name=k) for k in G.NAMES]
+    for j, g in enumerate(groups):
+        ww = (w * (b == j)).sum(1)
+        for i in np.nonzero(ww > 0.004)[0]:
+            g.add([int(i)], float(ww[i]), "REPLACE")
+    ob.parent = arm
+    ob.modifiers.new("rig", "ARMATURE").object = arm
+    ob.shape_key_add(name="Basis")
+    for s in SHAPES:
+        ob.shape_key_add(name=s).data.foreach_set("co", shapes[s].astype(np.float32).ravel())
+    os.makedirs(OUT, exist_ok=True)
+    m = bpy.data.materials.new("person")
+    me.materials.append(m)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format="GLB", export_yup=True, export_animations=False, export_skins=True, export_morph=True,
+                              export_morph_normal=False, export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True, export_tangents=False)
+    print(name, len(p), "points", len(f), "triangles", os.path.getsize(os.path.join(OUT, name + ".glb")) // 1024, "KB")
+
+
+if __name__ == "__main__":
+    for q in sys.argv[1:] or cast.TALL:
+        write(q)
