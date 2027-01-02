@@ -12,6 +12,7 @@ cargo test                                                          # no seams, 
 | File | Content |
 |---|---|
 | `../game/textures/surfaces.png` | 8 layers of 1024 x 1024 one under the other: normal x and y (OpenGL), roughness, shade |
+| `../game/textures/walls.png` | masonry and concrete of the walls along the roads, 12 layers of 4 m (`src/walls.rs`): normal x, y, tone, number of the stone (0: a joint). `--only=walls` writes this one alone. BeamNG's pictures are baked from it (`beamng/pipeline/wall_looks.py`) |
 | `../game/textures/weather.png` | clouds of light and dark, stains, streaks down a wall, moss: a channel each |
 
 - `src/noise.rs`: noise and cells that wrap at the sides. `src/field.rs`: relief to slope and hollows, things strewn about.

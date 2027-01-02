@@ -24,6 +24,11 @@ const GROUND := {
 	"SOFT_COLLISION_GENERAL": [0.6, 0.05, 1.5, 0.9, 0.0],
 }
 
+## What full wetness leaves of the grip: hard ground loses more than loose ground, smooth paving most.
+const WET := {"COBBLESTONE": 0.62, "METAL": 0.5, "WOOD": 0.55, "GRASS": 0.75, "DIRT": 0.80, "GRAVEL": 0.92, "ROCK": 0.75}
+const WET_ROAD := 0.72
+static var wet := 0.0          ## how wet the ground under the player's car is, 0 to 1 (world/weather.gd)
+
 var hub := Vector3.ZERO        ## top of the travel, in the car's axes
 var radius := 0.32
 var inertia := 1.1
@@ -83,6 +88,8 @@ func step(dt: float, v: Vector2, drive: float, brake: float) -> Vector2:
 		return Vector2.ZERO
 	var g: Array = GROUND.get(ground, GROUND.default)
 	var most: float = grip * (0.6 if flat else 1.0) * g[0] * (1.0 - 0.08 * clampf(load / NOMINAL_LOAD - 1.0, -1.0, 2.5)) * load
+	if wet > 0.0:
+		most *= lerpf(1.0, WET.get(ground, WET_ROAD), wet)
 	var vs := Vector2(spin * radius - v.x, -v.y)
 	slide = vs
 	var peak: float = PEAK_M * g[2]

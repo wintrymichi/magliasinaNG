@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cuts every sound of the game except the engine (godot/engine_sim) out of the free recordings named in source/sources.json.
 
-    python3 godot/game/audio/make_sounds.py RECORDINGS [OUT] [--only car|world|menu|jet|exhaust]
+    python3 godot/game/audio/make_sounds.py RECORDINGS [OUT] [--only car|world|menu|jet|rain|exhaust]
 
 RECORDINGS: the folder with the files of the draft release godot-recordings (source/fetch.py). Needs numpy and ffmpeg. The tools are in recordings.py.
 """
@@ -37,6 +37,11 @@ SINGLE = [
     ("world", "bird_crow", [("carrion-crow-1-s3461", 0, 2, 1), ("carrion-crow-3-s3463", 0, 3, 1)], 3.0, 0.7, {"whole": 3.0}),
     ("world", "bird_owl", [("tawny-owl-1-s1763", 0, 8.5, 1), ("tawny-owl-3-s3459", 0, 2, 1)], 8.5, 0.6, {"whole": 8.5}),
     ("world", "bell_cows", [("flock-sheep-and-cows-s3220", 36, 45, 1), ("flock-sheep-and-cows-s3220", 48.5, 57.5, 1)], 9.0, 0.7, {"whole": 9.0, "high": 300}),
+    ("rain", "thunder_near", [("thunder-4-s3115", 0, 17, 1), ("thunder-3-s3114", 0, 11, 1), ("thunder-5-s3116", 0, 18, 1), ("thunder-s2718", 0, 20, 1)], 16.0, 0.95,
+     {"whole": 16.0}),
+    ("rain", "thunder_far", [("thunder-10-s3183", 0, 30, 1), ("thunder-11-s3184", 1, 30, 1), ("thunder-6-s3179", 0, 13, 1), ("thunder-9-s3182", 0, 24, 1)], 22.0, 0.8,
+     {"whole": 22.0, "dark": (300, 4)}),
+    ("rain", "wiper", [("windshield-wipers-slow-s1509", 0, 12, 2), ("windshield-wipers-slow-2-s3111", 0, 16, 1)], 0.9, 0.5, {"high": 120, "apart": 1.5}),
 ]
 # Loops of a noise: group, name, [(recording, from, to)], fade between pieces, level (as the ear weighs it), what is done to it.
 NOISE = [
@@ -58,6 +63,10 @@ NOISE = [
     ("world", "town", [("village-city-center-1-s1346", 4, 30)], 2.0, 0.05, {}),
     ("world", "tunnel", [("parisian-ring-road-tunnel-s1078", 5, 25)], 2.0, 0.05, {}),
     ("world", "day_birds", [("forest-3-s2715", 5, 35)], 2.0, 0.03, {}),
+    ("rain", "rain", [("rain-on-puddle-s1290", 15, 45)], 1.5, 0.06, {"steady": 1, "high": 150, "soft": 0.45}),
+    ("rain", "rain_hard", [("summer-rain-on-terrace-s1019", 2, 30)], 1.5, 0.08, {"steady": 1, "high": 60, "soft": 0.6}),
+    ("rain", "rain_roof", [("big-rain-on-car-roof-s1294", 36, 62)], 1.5, 0.07, {"steady": 1}),
+    ("rain", "roll_wet", [("truck-passage-on-a-wet-floor-s0574", 5.6, 8.4)], 0.4, 0.09, {"steady": 1, "over": 3, "high": 500}),
 ]
 
 
@@ -99,6 +108,8 @@ def noises(rec, out, group):
         for i in range(1, how.get("over", 1)):      # denser: the same stretch laid over itself, shifted
             x = x + np.roll(x, len(x) * i // how["over"] + 997 * i)
         x = x * level / R.heard(x)
+        if "soft" in how:                           # single drops close to the microphone
+            x = how["soft"] * np.tanh(x / how["soft"])
         R.save(out, group, name, x, looped=True, q=4)
         print(f"   {name}: {len(x) / R.FS:.1f} s, peak {np.abs(x).max():.2f}")
 
@@ -163,6 +174,52 @@ def jet(rec, out):
     x[:len(y)] += 0.8 * y[:len(x)]
     x = np.tanh(x * 6 / np.abs(x).max())             # the bang is short and high: the thunder after it must be heard too
     R.save(out, "jet", "jet_blast", R.fade(x * 0.95 / np.abs(x).max(), 0.002, 0.8), q=5)
+    cannon(rec, out)
+
+
+ROUNDS = 14                                          # a second: air/jet_gun.gd, RATE
+
+
+def cannon(rec, out):
+    """The jet's cannon (air/jet_sound.gd) and what its rounds do (world/explosions.gd)."""
+    # the roar of the first burst of an F-35A's cannon, some 60 rounds a second, and over it a shot for each round of the game
+    real = R.steady(R.high(R.load(rec, "first_GAU_22", 17.9, 19.15), 40), 0.2, 6)
+    roar = R.bed(real, 0.25)[:R.FS]
+    shot = R.high(R.load(rec, "shot-of-winchester"), 45)
+    shot = R.speed(shot[R.onsets(shot, 1)[0]:], 0.62)
+    shot = R.fade(shot[:int(0.3 * R.FS)], 0.001, 0.2)
+    beat = np.zeros(R.FS)
+    for i in range(ROUNDS):
+        y = R.speed(shot, (1.0, 1.06, 0.95, 1.02, 0.98)[i % 5])
+        beat[(i * R.FS // ROUNDS + np.arange(len(y))) % R.FS] += y * (1.0, 0.86, 0.95, 0.9)[i % 4]
+    x = np.tanh(1.5 * beat / np.abs(beat).max()) + 0.9 * roar / np.abs(roar).max()
+    R.save(out, "jet", "jet_gun", x * 0.20 / R.heard(x), looped=True, q=5)
+    end = R.speed(R.load(rec, "shot-of-winchester"), 0.55)
+    end = end[R.onsets(end, 1)[0]:]
+    R.save(out, "jet", "jet_gun_end", R.fade(end[:int(1.4 * R.FS)] * 0.55 / np.abs(end).max(), 0.002, 0.7), q=5)
+    # a round that goes off: a bang, and the thunder of a far one under it
+    far = R.load(rec, "explosion-far-away-s1023")
+    far = far[R.onsets(far, 1)[0]:]
+    for i, (name, k, low) in enumerate((("explosion-1-s1807", 0.45, 0.75), ("explosion-2-s1808", 0.52, 0.68), ("explosion-far-away-2-s1806", 0.5, 0.82))):
+        bang, under = R.speed(R.load(rec, name), k), R.speed(far, low)[:int(1.5 * R.FS)]
+        bang = bang[R.onsets(bang, 1)[0]:]
+        x = under / np.abs(under).max() * 0.9
+        x[:len(bang)] += bang[:len(x)] / np.abs(bang).max()
+        x = np.tanh(x * 3.5 / np.abs(x).max())
+        R.save(out, "jet", f"blast_round_{i}", R.fade(x * 0.85 / np.abs(x).max(), 0.001, 0.9), q=5)
+    # a car that goes up: deeper and longer
+    for i, (name, k, low) in enumerate((("explosion-1-s1807", 0.32, 0.5), ("explosion-2-s1808", 0.36, 0.43))):
+        bang, under = R.speed(R.load(rec, name), k), R.speed(far, low)[:int(3.2 * R.FS)]
+        bang = bang[R.onsets(bang, 1)[0]:]
+        x = under / np.abs(under).max()
+        x[:len(bang)] += 0.9 * bang[:len(x)] / np.abs(bang).max()
+        x = np.tanh(x * 6.0 / np.abs(x).max())
+        R.save(out, "jet", f"blast_car_{i}", R.fade(x * 0.95 / np.abs(x).max(), 0.001, 1.6), q=5)
+
+
+def rain(rec, out):
+    noises(rec, out, "rain")
+    singles(rec, out, "rain")
 
 
 def exhaust(rec, out):
@@ -197,10 +254,10 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument("recordings")
     a.add_argument("out", nargs="?", default=HERE)
-    a.add_argument("--only", choices=["car", "world", "menu", "jet", "exhaust"])
+    a.add_argument("--only", choices=["car", "world", "menu", "jet", "exhaust", "rain"])
     a = a.parse_args()
-    for k, f in (("car", car), ("world", world), ("menu", menu), ("jet", jet), ("exhaust", exhaust)):
-        if a.only == k or a.only is None and k not in ("jet", "exhaust"):
+    for k, f in (("car", car), ("world", world), ("menu", menu), ("jet", jet), ("exhaust", exhaust), ("rain", rain)):
+        if a.only == k or a.only is None and k not in ("jet", "exhaust", "rain"):
             print(k)
             f(a.recordings, a.out)
 

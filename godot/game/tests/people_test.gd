@@ -6,7 +6,6 @@ extends Node
 var g: Game
 var bad := 0
 var out := Game.option("out")
-var _start := {}                       # where the car stood at first
 
 
 func _ok(what: String, good: bool) -> void:
@@ -41,7 +40,6 @@ func _ready() -> void:
 	await g.ready_to_drive
 	var p := g.people
 	_lines()
-	_start = g._safe.duplicate()
 	var t0 := Time.get_ticks_msec()
 	while p.stats.tried == 0 and Time.get_ticks_msec() - t0 < 40000:      # files are read on threads
 		await get_tree().process_frame
@@ -49,16 +47,17 @@ func _ready() -> void:
 	print("     %d of %d, %d tries, near " % [p.all.size(), p.amount(), p.stats.tried], p.region, ": ", ", ".join(p.all.map(func(o: People.One) -> String: return "%s %.0f m%s" % [o.person.who, o.at.distance_to(g.car.global_position), " with" if o.with_ else (" walks" if o.walks else "")])))
 	_ok("none on a lane, none in the air", p.all.all(func(o: People.One) -> bool: return p._off_road(o.at) > 1.6 and absf(o.at.y - o.ground) < 0.3))
 	await _until(func() -> bool: return p.all.any(func(o: People.One) -> bool: return o.walks), 3600)      # the first ones may all stand
-	var was := {}            # where each was first seen, and the farthest it got from there: they turn back, go, and others come
-	var far := {}
-	for k in 100:
+	# each from the place where it was first seen: most come while this runs, and who walks turns round
+	var was := {}
+	var most := {}
+	for k in 60:
 		for o in p.all:
-			if not was.has(o): was[o] = o.at
-			far[o] = maxf(far.get(o, 0.0), was[o].distance_to(o.at))
-		await _steps(30)
-	var walkers := far.keys().filter(func(o: People.One) -> bool: return o.walks)
-	print("     walkers: ", ", ".join(walkers.map(func(o: People.One) -> String: return "%.1f m" % far[o])))
-	var moved := walkers.filter(func(o: People.One) -> bool: return far[o] > 2.0)
+			if not was.has(o):
+				was[o] = o.at
+			most[o] = maxf(most.get(o, 0.0), was[o].distance_to(o.at))
+		await _steps(50)
+	print("     walkers: ", ", ".join(p.all.filter(func(o: People.One) -> bool: return o.walks).map(func(o: People.One) -> String: return "%s %.1f m, pause %.1f" % [o.person.who, most.get(o, 0.0), o.pause])))
+	var moved := most.values().filter(func(m: float) -> bool: return m > 2.0)
 	_ok("some walk (%d)" % moved.size(), moved.size() > 0)
 	_ok("who walks stays beside the road", p.all.all(func(o: People.One) -> bool: return p._off_road(o.at) > 1.6))
 	print("     %.2f ms a picture for %d" % [p.stats.frame_ms, p.all.size()])
@@ -132,20 +131,13 @@ func _car(p: People) -> void:
 
 
 func _foot(p: People) -> void:
-	g.jump_to(_start)
+	g.jump_to(g.nearest_road())          # free ground: where the car came to rest a tree may stand in front
 	await g.ready_to_drive
 	await _steps(60)
 	await g.step_out()
 	await _steps(30)
 	var me := g.car
-	var by := Vector3(0.2, 0.2, -2.6)
-	for a in 12:             # not into a pole or a wall: she would step aside
-		var to := by.rotated(Vector3.UP, (a + 1) / 2 * (1 if a % 2 else -1) * TAU / 12.0)
-		var hit := p._ground(me.global_transform * to)
-		if hit and p._room(hit.position):
-			by = to
-			break
-	var o := _alone("marisa", by)
+	var o := _alone("marisa", Vector3(0.2, 0.2, -2.6))
 	await _steps(40)
 	await _shot("greet")
 	_ok("there is somebody to talk to", p.nearest(me.global_position) == o)
@@ -170,14 +162,10 @@ func _foot(p: People) -> void:
 	cs.shape.size = Vector3(4, 0.6, 2)
 	b.add_child(cs)
 	g.add_child(b)
-	var ahead := -me.global_basis.z
-	for a in 16:             # where nothing stands in the way
-		var to := ahead.rotated(Vector3.UP, a * TAU / 16.0)
-		if [0.8, 1.4, 2.0, 2.6, 3.2].all(func(m: float) -> bool: return p._ahead(me.global_position + to * m, me.global_position.y) != Vector3.INF):
-			ahead = to
-			break
+	var ahead: Vector3 = me.global_position - get_tree().get_first_node_in_group("enterable").global_position      # away from the car
+	ahead = Vector3(ahead.x, 0, ahead.z).normalized()
+	b.rotation.y = atan2(-ahead.x, -ahead.z)
 	b.global_position = me.global_position + ahead * 2.2
-	b.rotation.y = atan2(ahead.x, ahead.z)
 	var y0 := me.global_position.y
 	g.ride.legs.walk = ahead * 1.6
 	_ok("climbs a step", await _until(func() -> bool: return me.global_position.y > y0 + 0.24, 240))

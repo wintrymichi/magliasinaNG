@@ -103,7 +103,7 @@ func _ready() -> void:
 ## When it bangs. At the pace of the physics: a shift is over in a tenth of a second.
 func _physics_process(dt: float) -> void:
 	var e := car.engine
-	if car.freeze or car.wings or e.stalled or car_is_away():
+	if car.freeze or car.wings and not car.wings.rolls or e.stalled or car_is_away():
 		_due.clear()
 		_was_shifting = false
 		return

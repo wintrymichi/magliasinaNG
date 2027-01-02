@@ -1,5 +1,6 @@
 extends Node
 ## Pictures of the boats on the lake.
+##   --set=quality:3 is Ultra; --fps=12 measures instead of drawing (see _speed)
 ##   xvfb-run godot --fixed-fps 30 --path godot/game res://tests/boat_look.tscn -- --packages=<f> --spawn=agno --out=/tmp/shots \
 ##       --list="run,classica,secs=7;turn,offshore,secs=9/wheel=0.7/side=6" [--hour=19] [--size=1280x720] [--set=reflections:1]
 ## Each: name, boat, then joined by "/": secs (driven before the picture), gas, wheel (in the last 3 s), mode (view), side and up and
@@ -56,10 +57,15 @@ func _run() -> void:
 		b.physics.gas = how.get("gas", 1.0)
 		b.physics.wheel = 0.0
 		g.camera.mode = int(how.get("mode", 0.0))
-		var n := int(how.get("secs", 6.0) * 30)
-		for i in n:
-			if i > n - 90:
-				b.physics.wheel = how.get("wheel", 0.0)
+		if Game.option("fps") != "":
+			await _speed(b, size)
+			continue
+		var began := Engine.get_physics_frames()
+		var left := 1
+		while left > 0:
+			left = int(how.get("secs", 6.0) * 120) - (Engine.get_physics_frames() - began)
+			b.physics.wheel = how.get("wheel", 0.0) if left < 360 else 0.0
+			get_viewport().disable_3d = left > 180      # the drops move only where a picture is drawn
 			await get_tree().process_frame
 		print("draws ", v[0], " at ", Time.get_ticks_msec() / 1000)
 		var t := g.car.global_transform
@@ -79,3 +85,38 @@ func _run() -> void:
 		print("boat_%s: %.0f km/h at %d s" % [v[0], b.physics.speed * 3.6, Time.get_ticks_msec() / 1000])
 		g.process_mode = Node.PROCESS_MODE_INHERIT
 	get_tree().quit()
+
+
+## --fps=<seconds>, without --fixed-fps and vertical sync: how fast the game is with a boat at rest, the same view with the flat lake
+## again, and in a wide circle at full gas.
+func _speed(b: Boat, size: PackedStringArray) -> void:
+	get_viewport().disable_3d = false
+	get_window().size = Vector2i(int(size[0]), int(size[1]))
+	g.camera.make_current()
+	b.physics.gas = 0.0
+	await get_tree().create_timer(5.0).timeout
+	for what: String in ["at rest", "at rest, flat lake", "full gas"]:
+		if what == "full gas":
+			b.physics.gas = 1.0
+			b.physics.wheel = 0.35
+			await get_tree().create_timer(4.0).timeout
+		var times := PackedFloat32Array()
+		var end := Time.get_ticks_msec() + int(float(Game.option("fps")) * 1000)
+		var last := Time.get_ticks_usec()
+		while Time.get_ticks_msec() < end:
+			await get_tree().process_frame
+			if what.ends_with("flat lake"):
+				b.waves.hide_all()
+			var now := Time.get_ticks_usec()
+			times.append((now - last) / 1000.0)
+			last = now
+		times.sort()
+		var sum := 0.0
+		for x in times:
+			sum += x
+		var bad := times.slice(int(times.size() * 0.99))
+		var slow := 0.0
+		for x in bad:
+			slow += x
+		print("fps %s, %s: %.1f mean, %.1f slowest 1 %%, longest %.1f ms, %.0f km/h, %d draws, %.1f GB" % [b.kind.id, what, 1000.0 * times.size() / sum, 1000.0 * bad.size() / slow,
+				times[-1], b.physics.speed * 3.6, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e9])

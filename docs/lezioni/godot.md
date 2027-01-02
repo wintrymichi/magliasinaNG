@@ -740,6 +740,19 @@ Where things are: `shaders/house.gdshaderinc` (plaster of three ages, slabs, bri
 - With anti-aliasing "Nessuno" or "FXAA" the motion blur prints "CAN_COPY_TO_BIT" at every frame and does nothing (`blur_effect.gd`, the resolved picture of a scene without MSAA cannot be
   copied to). Seen in the pictures of the jet, not from it, not repaired here.
 
+### Its cannon and the cars that go up (2.1.2027)
+- Far from the jet nothing has a body: `World.aim` loads ground and houses at the place aimed at, and the traffic hands out copies of all drawn cars while somebody can shoot (`Traffic.everyone`).
+  A car that is hit gets its body at that moment. Where no ground is loaded its body is held still (`Wreck.hangs`), or it falls through the map.
+- The shared smoke shader draws only puffs nearer than the car (`car_at`), so the smoke of an explosion vanished: explosions use `jet_fire.gdshader` with `glow` 0.
+- First wrecks flew 25 m up and 60 m along the road: three rounds and their own tank each pushed them. The upward speed is capped (`UP_MOST`), its own blast leaves a wreck alone, and it loses half its speed.
+- A tracer as wide as its tip's distance asks for was a white beam over the whole view from the nose: the width goes by the end that is nearest to the eye, and the end stays well ahead.
+- Fire over a blue sky turned pink: weak red light over blue. The cool rim glows less (power 2.6) and has no blue in it.
+- In `--fixed-fps` tests the game runs faster than the map loads and holds the jet: count only steps in which it is not frozen, or no round is ever fired.
+- Pictures of particles need drawn frames: 30 frames a second with the software renderer took minutes, 10 to 15 are enough.
+- With `Destruction.explode`: houses 300 to 1,500 m away get holes (`jet_test --only=house`, with `--max-fps 100`, not `--fixed-fps`: walls get their bodies by the clock, and in fast time
+  the rounds fly through the house into the ground). No picture over 20 ms headless when the test runs alone; beside two other tests 30 pictures were over 33 ms: measure alone.
+- A search-only run of the recordings workflow overwrites `sources.json` of the draft release: the run that fetches must list every file again.
+
 ## Daylight after free photos of Lugano (31.12.2026)
 
 - michi's screenshots of build eleven: road 163 to 171 of 255, shadows with four times more blue than red and only 1/16 of the sun's
@@ -1104,15 +1117,29 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - The map in the software renderer takes minutes for one picture of the lake. tests/boat_water.gd shows sky, water and boat without the map in 30 s.
 - What the player left last is "the car's place" only on land: a boat boarded from foot stored a place in the water, and the car would have come back in the lake (Boat._in_lake).
 - `height_at` and the lake's rectangles are missing for a moment after a jump. "No ground known" is not "shallow": tests must ask for both before they call a place a shore.
+- boat_test failed once in four at the shore: on the waves the mahogany boat drifts up to 0.7 m in two seconds, and the place had been chosen 0.2 m from the limit. The
+  place now has 0.5 m to spare, and one may get out in water up to 1.5 m.
 - Zones in two parts (`.part1.pck`): with only one of them the middle of Lake Lugano was dry for the search of the moorings.
 
-- far_test said "1 twice" in two full runs of the tests (three games at once) and never in six runs of its own. While driving, a coarse cell always stays until what
-  takes its place is there, so cells lie double for some pictures by design; `load_now` can end in such a picture. The test now gives it up to 120 pictures, then counts.
+- far_test said "1 twice" in 3 of about 14 runs. First explanation, wrong: "`load_now` can end in a picture with a cell still double by design"; waiting 120 more
+  pictures in the test did not help. Real cause: a real tile that waits for its far cell (`FarView._held`) was never let go when the player had moved on and that
+  cell was no longer wanted, so it stayed over the far ground for ever. `_apply` now drops such entries.
+  After 9 good runs it came back once in 8, second cause: a real tile whose files were still being read when the player moved on was added though no longer wanted, and nothing
+  looked at the tiles again until the next crossing (`TicinoWorld._add_ready`). A fault that shows once in eight runs is not repaired because nine runs pass: print what is double (`--dbg`).
+- White dots on houses some 400 to 700 m away while the camera stands still (found by the houses thread, in the cloud and on the card): window frames and other parts that are
+  drawn two tiles far go over 324 m of distance, pixel by pixel, and nothing like them takes their place, so most of a street behind was seen in the pattern. They now go in
+  clumps of 12 m like the things that are drawn farther (`world.gdshaderinc`, `fade_far` from 700 m on). Found by reading the code; the picture before and after is still to be taken.
+- people_test passed in its own container and failed after the merges, 3 of 3. Nothing was broken: the car had come to rest with a tree in front, and people step
+  0.8 m aside from a tree (out of reach of the talk); the step to climb was laid along the world's axes, not away from the car; and walkers were counted only
+  if present at one moment, by net distance. A test that puts things down should first go to free ground (`nearest_road()`) and measure from there.
+- jet_test's gun part needs `--traffic=1`; without traffic it is left out.
 
 ## Exhaust bangs and tyre marks (2027-01-02)
 
 - An additive, unshaded box that is marched through (`exhaust_fire.gdshader`) showed as a pale box at night: the scene's fog is added to every pixel of it.
   Such a shader needs `fog_disabled`.
+- Fire that is only added (`blend_add`) to a sunlit road turns to cream: the grey of the road comes on top of the orange (seen on the main PC, 2027-01-02).
+  `blend_premul_alpha` with the fire's thickness in ALPHA covers part of what is behind it.
 - The same fire is orange by day and a white spot at night, when the exposure is wide open: `Exhaust` takes `daylight.night` into account.
 - `engine.throttle` is no measure of the driver's foot, the traction control and the shifts cut it: the bangs of a lift look at `car.gas`.
 - A tyre mark must not end when the wheel grips for a moment: the ABS cut one braking into dozens of pieces (one node each). `SkidMarks.GAP`.
@@ -1129,6 +1156,9 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - `set_anchors_preset(FULL_RECT)` on a control that is already in the tree keeps its size, here zero, and nothing is drawn: `set_anchors_and_offsets_preset`.
 - `--import` of a fresh clone takes some four minutes; stopped halfway, every test fails at pictures that are missing. Run it in the background.
 - Pictures of a page need no world: `tests/map_look.tscn` takes 4 s with `gl_compatibility`, the whole game minutes.
+- An overview alone must not stand in for the close scales: 40 m a pixel blown up fifteen times looked broken. `MapTiles.sharp(m)` says when the
+  printed map is good enough; otherwise the roads are drawn. Look at the pictures with AND without `ticino.tmap`.
+- swissNAMES3D gives a place once per language at the same point (Lugano and Ligiaun). The search keeps them all, a label takes the post's name.
 
 ## The people on the street and the player on foot (2027-01-02)
 
@@ -1142,3 +1172,101 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - `Parked.door()` looks for a free side: the player's own body, which stands there, is no wall for it.
 - A test that switches `RenderingServer.render_loop_enabled` off hangs here: the warm-up of the shaders and the loading screen wait for `frame_post_draw`.
 - The software renderer needs minutes for one picture of the whole game at full quality. For figures alone a tiny project with links to `people/` and the shader gives one in ten seconds.
+
+## Sunset and daylight after all the owner's target pictures (2027-01-02)
+
+- Houses in the valley glowed at sunset: the sun was behind a mountain 2 to 4 km away that cast no shadow, and the exposure had opened already.
+  With a low sun the shadow cascades reach 4 km (`Daylight.RANGE`, `LOW_SUN`), the far ground casts too, and the exposure opens after the sun is down.
+- The milky veil over sunlit walls was glow: its threshold of 1.6 lay below a white wall in the sun. By day it is 6, only the sun and its glints glow.
+- Cone-shaped clouds came from a height profile that narrowed from the base up; a dome (`tall`, smoothstep over the depth) makes them round.
+- "Dark corners" and grain in the owner's pictures were the film look "Forti" (corners 0.42). Now 0 / 0 and 0.12 / 0.02.
+- Measure the same fields in the target and in our picture and compare numbers. A single picture misleads: what fitted in Magliaso was a third of a stop
+  too bright in Melide, where more walls face the sun.
+- Walls: pale plaster (albedo near 0.8) burnt out with any exposure that kept the road right. `world.gdshaderinc` holds it at about 0.6. Take the factor from
+  the colour BEFORE the stains: after them it flattened the stains too.
+- The indirect light was merged but never on at the start: `game.gd` applies a fixed list of options there, and a new one has to be added to it.
+  `light_field.done()` said yes right after switching on, because it still looked at the old place.
+- All pictures white on Windows, no fault on Linux: git wrote CRLF, and Godot's shader preprocessor then loses the second line of a macro that ends with a
+  backslash. `godot/.gitattributes` keeps LF.
+- `tests/look.tscn` hung for ever at "jobs 24": the jump was drawn by the software renderer, and the workers wait for a drawn frame (5 s) for every step. The 3D view is now
+  off before the jump as well: 70 s instead of never. In the cloud add `indirect=0`: the light grid needs more than 10 minutes there.
+- Streets in the shade were nearly black and blue (13 22 34 of 255 against 48 51 60 in the target): FILL 0.16 to 0.26, and the morning is exposed 12 % more.
+- TAA (`aa=6`) is killed for lack of memory in the cloud; test it on a graphics card only.
+- On the card (Direct3D 12): TAA, TAA + MSAA 2x and FSR 2 run without errors. TAA smooths leaves but loses thin far road lines, FSR 2 at 67 % is restless in woods, MSAA 4x
+  is the calmest when nothing moves: it stays the default. The first switch to TAA while driving stops the picture for some seconds (new pipelines).
+- Sunlit road and walls were a sixth too bright while sky and shade were right. The cause was not the sun but the indirect light, mixed in several times over (repair 5a56dcb7).
+  A weaker sun (20 %) against it had to be taken back to 6 %. First switch off what was added last, and measure again, before turning at the sun.
+
+## Guard rails and railings (2027-01-02)
+
+The owner's pictures (1.1.2027): railings in the lane at the Magliasina, two rows side by side, guard rails that look poor.
+
+- **Where the faults come from.** The map's own guard rails are nearly clean after `rails_fix.py` (no crossing, a few metres near a lane in two zones). The faults
+  were railings baked into the meshes of hand-made places: `magliasina_caslano` has a box-beam rail over the bridge that already has the railing of `ponte_magliaso`,
+  `colomba` a pipe railing in the first hairpin's lane. Measure first which kind is at fault.
+- **Who repairs them.** The hand-made places stay as they are in the map (agreed with MagliasinaNG), so `godot/export/railings.py` works on the exported package, after
+  `shopwins.py`. It cuts the old ones from the meshes *and* from the collision cells and lays instances. `--count` only counts.
+- **The models** are made in Blender by `godot/rails/make_rails.py` and made into meshes by `game/tools/build_rails.gd`. The game puts them in the place of the packages' simple
+  ones when a tile is loaded (`world/road_rails.gd`), so packages that are already installed get them too; `--rails=old` shows the old ones.
+
+  | Step | Command |
+  |---|---|
+  | 1 | `python godot/rails/make_rails.py <folder>` (pip install bpy); copy `railing_*_1.json` to `godot/rails/pack/` when they changed |
+  | 2 | `godot --headless --path godot/game -s res://tools/build_rails.gd -- --from=<folder>` |
+  | look | `tests/rails_look.tscn` (models alone, seconds), `tests/far_wood_look.tscn` (places of the map, same views before and after) |
+
+- Names: `italy_guardrails_basic`, `_end_cw`, `_end_ccw`, `railing_bars`, `railing_pipes` in a package; `guardrail*`, `railing_*` in the game. `near_solids.gd` tells by the
+  name what gives when hit; a railing gives at a third of a guard rail's force (`give`).
+
+Mistakes on the way:
+- The coarser levels of a chunk must follow it at once among the tile's children: `NearSolids._things` ties a level to the chunk before it. `add_sibling`, not `add_child`.
+- The first meshes had no tangents. Then the vertex format is not one of `DrawAhead.WORLD` and the first guard rail in view would make its shader anew: a long picture.
+- Metallic zinc (0.55) was nearly black on its back and blue in the sky's reflection. Weathered zinc is a pale grey paint to the eye: metallic 0.28.
+- A box rail whose pieces jump up and down by 1.2 m (`magliasina_caslano`) was found only in bits while a run had to go on at the same height.
+- The spacers high on the posts counted as posts, so the feet seemed 0.7 m too high. A pipe with bends is one connected part: `straight()` cuts it at its bends.
+- Asphalt under a pavement or beyond a bridge's railing is no lane: what lies highest at the place counts, also the place's own stone. Without that the bridge's good railing was moved.
+- Platforms: without the place's own floor in the heights a station's railing "hung" 1 m over the road and would have come down to it.
+- The count was 0 and the railing of `colomba` still was wrong: the posts of a place are sunk by up to 0.7 m, the pavement lay higher over their feet than `judge` looked (0.4 m), and the
+  moved railing was buried with one slanting bar showing. Now it looks 0.8 m up and lifts too (`UP_M`). Look at the pictures, a count in plan does not see heights.
+- On a slope the new beams showed what the plain ones hid: the packages lay each piece by its own ground, one joint in ten is off by more than 8 cm, the worst by half a metre, like stairs.
+  `RoadRails.join` lets every piece go from joint to joint when a tile is loaded (`tests/rails_join_test.tscn`).
+- `destruction_test --what=rail` looked for the packages' mesh name and found "0 of rail"; it knows the new names, and `--what=railing_bars_0` works too.
+- A picture test with the whole game drew for 10 minutes and made no picture (the loading screen switches the 3D view on again). For places of the map take
+  `tests/far_wood_look.tscn` (no car, no menu): one minute for a place in the cloud.
+- A second `build_pack.py` into the same folder left materials out of the pack: clear `game/zones` and `game/common` first when only one zone is made for a trial.
+
+## Motorbikes (`godot/game/bike/`, `godot/bikes/`, 2027-01-02)
+
+- Nothing holds the bike up but the front tyre and a small torque of the rider. Two hidden side wheels or a fixed upright torque would have been
+  quicker, and no fall, slide or wheelie would have come out of them by itself.
+- The best test is somebody who presses everything at random (`bike_test --only=random`). It found what no planned test did. `--history=1` prints
+  the last two seconds before each fall: read those before changing a number. What it found, in this order:
+  - the wanted lean followed a bike that was already falling over (27 falls in 100 s): it is held to what the tyre allows;
+  - brakes and gas took grip that the lean needed: they get what is left beside the side force (`_spare`);
+  - strong bikes fell 5 to 9 times where the 350 fell twice. Not the power itself: under the brakes the rear hung a few centimetres in the air
+    for half a second, swung round, and threw the rider off when it landed. The front brake now answers to what the front wheel carries, not to
+    the weight of the bike;
+  - a shift down in a bend, and the flywheel after a shift up, broke the rear loose with the gas closed: limiting the gas is not enough, the
+    clutch gives way too (`CarEngine.holds_on`, `holds_back`);
+  - a rear that swings is caught by the rider's help (`CATCHES`), not when the help is off.
+- A stop of hard rubber without damping threw the light bikes 1.5 m into the air from a ramp, and they came down on the rider: it gives back 40 %.
+- An engine with nothing below 7000 rpm (the 125 two-stroke) needs a clutch that slips at the revs of its power: `launch_rpm`.
+  First I had it only in the branch of the clutch pedal, and the sprint did not change by a hundredth: the automatic has a branch of its own.
+- The pose for upright bars lies flat behind the bike when the bars are low: `bike_rider.gd` moves the hips less the lower the bars are (`low`).
+- `import bpy` must stand before `bmesh` and `mathutils`.
+- The test "and a car from the menu" wanted all four wheels on the ground where the bike had fallen, beside a slope: three will do.
+
+## Rain and thunderstorms (2027-01-02)
+
+- Patterns of drops, rings and streaks live in world coordinates and the origin moves by 384 m: every period must divide 384, or all drops jump.
+- `ivec2 & int` does not compile in a Godot shader: `& ivec2(63)`.
+- Looped rain normalised by its mean loudness clipped (peaks up to 3 times full scale, single drops on the microphone): `make_sounds.py` has a "soft" limiter.
+- A closed sky with fog made the far trees yellow-brown: `fog_sun_scatter` must be 0 in rain, there is no sun to scatter.
+- A flash as strong at night as by day burns the picture out, the exposure is wide open then: a quarter of it is enough.
+- The flash uses the sun's own light. One more light would be another program for every material, and a long picture at the first lightning.
+- Rain eased in over some seconds at first. The player chooses it in the menu and wants to see it: it is there at once now.
+- Flashes: at most three lights in a second, and the row "Lampi" turns them down or off (photosensitive players).
+- Wet grip 0.72 of the dry: 100 to 0 km/h takes 1.34 to 1.38 times the dry way (`flat_test`). Under a roof or in a tunnel the road is dry.
+- A picture of the real map costs about 5 minutes in the cloud: look at drops with `tests/rain.tscn`, at a whole storm with `tests/storm_test.tscn`.
+- A test scene with a parse error does not end, it waits for the timeout: look at the first lines of its log at once.
+- `graphics_test` needs the folder /tmp/shots, else only its picture fails.

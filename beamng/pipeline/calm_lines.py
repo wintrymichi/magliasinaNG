@@ -8,6 +8,8 @@ michi's three pictures of Lugano (2026-12-31), and what lay behind them:
 - a concrete fin 3 m high beside a road (6256,2103): a pavement between two roads of different height had taken the upper one's for a few metres;
 - slabs lying askew on a meadow (5865,1642): a yard whose steep faces had been taken out square by square, so that its edge went in steps of 2 m and
   stood over the ground; and the stains of its asphalt (mp_wear_*) had stayed on the bank with nothing under them.
+A fourth of 2027-01-01 (ti_0_m1, 641,-1060): the front edge of a wall's top fell to the road in a V and came up again. One corner was low, and
+calm_ring, which only takes away, had laid its slope of RISE on both sides of it. Such notches are filled before anything is made calm.
 """
 import argparse, json, os, re, time
 import numpy as np
@@ -131,6 +133,49 @@ def calm_ring(xy, z, foot, least):
     return np.minimum(np.maximum(m, np.minimum(keep, z)), z)
 
 
+NOTCH = 7.0            # m: half the length of a hollow in a top that is filled ...
+DEEP = 0.5             # m deep at least ...
+TOOTH = 3.0            # m: a shorter one always, a longer one only where the ground behind stands over it:
+ACROSS = 0.9           # m: the other side of the same wall
+HELD = 0.3             # m. Where there is no ground to hold, the wall is low for a way through
+
+
+def fill_ring(xy, z, foot, held):
+    """The top z of a wall with the outline xy without its notches: from shoulder to shoulder in a straight line, but no higher over its foot than
+    there. held: the higher ground beside the wall."""
+    d = np.linalg.norm(np.roll(xy, -1, 0) - xy, axis=1)
+    L, n = d.sum(), len(z)
+    out = np.array(z, float)
+    if L < 6 or np.ptp(z) < DEEP:
+        return out
+    s = np.r_[0, np.cumsum(d)[:-1]]
+    a, b = window(s, L, min(NOTCH, L / 4))
+    c, e = window(s, L, 1.0)
+    y = np.minimum(z, slide(slide(z, c, e, np.min), c, e, np.max))             # a spike is no shoulder
+    low = slide(slide(y, a, b, np.max), a, b, np.min) - y > 0.05
+    if not low.any() or low.all():
+        return out
+    first = np.flatnonzero(low & ~np.roll(low, 1))
+    for i in first:
+        k = np.arange(i, i + n) % n
+        k = k[:np.argmin(low[k])]                                # the corners of the hollow
+        p, q = (i - 1) % n, (k[-1] + 1) % n                      # its shoulders
+        way = np.r_[0, np.cumsum(d[np.r_[p, k]])]
+        # the outline turns at the end of a wall: a low end is no hollow
+        if np.linalg.norm(xy[q] - xy[p]) < 0.8 * way[-1] or way[-1] > 2.5 * NOTCH:
+            continue
+        line = np.minimum(y[p] + (y[q] - y[p]) * way[1:-1] / way[-1], foot[k] + max(y[p] - foot[p], y[q] - foot[q]) + KEEP)
+        deep = line - z[k]
+        if deep.max() < DEEP:
+            continue
+        worst = deep > 0.6 * deep.max()
+        # a wall under the ground is none, and it may be low for a way through
+        if way[-1] > TOOTH and (np.median((held[k] - z[k])[worst]) < HELD or np.median((z - foot)[k][worst]) < KEEP):
+            continue
+        out[k] = np.maximum(z[k], line)
+    return out
+
+
 _KEPT = {}
 
 
@@ -220,7 +265,8 @@ class Wall:
         self.sunk, self.level = np.zeros(len(xy), bool), new
 
 
-def wall_of(L, near, s):
+def outline(L, s):
+    """The outlines of the walls of a shape: corners, faces of the tops, the corners of each outline, their foot, the wall each corner is of."""
     import stone_kerbs as sk
     tri = L.tris(s)
     top = [t for m, t in tri if m.endswith("_top")]
@@ -246,6 +292,50 @@ def wall_of(L, near, s):
             if h:
                 foot[j] = side[h, 2].min()
     foot = np.where(np.isfinite(foot), np.minimum(foot, Q[:, 2]), Q[:, 2] - 1)
+    return P, F, loops, v, ring, foot, part[v]
+
+
+def across_of(xy):
+    d = np.roll(xy, -1, 0) - np.roll(xy, 1, 0)
+    return np.c_[d[:, 1], -d[:, 0]] / np.maximum(np.linalg.norm(d, axis=1), 1e-9)[:, None]
+
+
+def notches_of(L, ter, s):
+    """The walls of a shape with the notches of their tops filled, or None."""
+    o = outline(L, s)
+    if o is None:
+        return None
+    P, F, loops, v, ring, foot, part = o
+    Q = P[v]
+    new = Q[:, 2].copy()
+    for r in range(len(loops)):
+        k = np.flatnonzero(ring == r)
+        if np.ptp(Q[k, 2]) < DEEP:
+            continue
+        a = across_of(Q[k, :2])
+        held = np.max([ter.at(*(Q[k, :2] + e * m * a).T) for e in (1, -1) for m in (1.5, 2.5, 3.5)], 0)
+        new[k] = fill_ring(Q[k, :2], Q[k, 2], foot[k], held)
+    if (new - Q[:, 2]).max() < 0.05:
+        return None
+    # the other side of the wall, and other outlines of the same place, go up with it
+    up = np.flatnonzero(new > Q[:, 2] + 0.01)
+    t, j = cKDTree(Q[up, :2]).query(Q[:, :2], distance_upper_bound=ACROSS)
+    j = np.where(np.isfinite(t), j, 0)
+    same = np.isfinite(t) & (np.abs(Q[up, 2][j] - Q[:, 2]) < 0.3)
+    new = np.where(same, np.maximum(new, new[up][j]), new)
+    return Wall(Q[:, :2], Q[:, 2], foot, new, ring, np.zeros((0, 3, 3)), part)
+
+
+def notch_job(S, s):
+    return notches_of(S["L"], S["ter"], s)
+
+
+def wall_of(L, near, s):
+    o = outline(L, s)
+    if o is None:
+        return None
+    P, F, loops, v, ring, foot, part = o
+    Q = P[v]
     new = Q[:, 2].copy()
     none = np.full(len(Q), -np.inf)
     at = np.r_[0, np.cumsum([len(r) for r in loops])]
@@ -277,7 +367,7 @@ def wall_of(L, near, s):
     z = P[:, 2].copy()
     z[v] = np.minimum(z[v], new)
     F = F[(z < P[:, 2] - 0.02)[F].any(1)]
-    return Wall(Q[:, :2], Q[:, 2], foot, new, ring, np.concatenate([P[F][:, :, :2], z[F][:, :, None]], 2), part[v])
+    return Wall(Q[:, :2], Q[:, 2], foot, new, ring, np.concatenate([P[F][:, :, :2], z[F][:, :, None]], 2), part)
 
 
 def wall_job(S, s):
@@ -1194,8 +1284,8 @@ def cluster(P, r=8.0):
 
 
 def lower_of(w):
-    """change() for level_shapes.moved: what belongs to the walls w goes down with their tops, in proportion between foot and top."""
-    k = np.flatnonzero(w.top - w.new > 0.01)
+    """change() for level_shapes.moved: what belongs to the walls w goes down (up) with their tops, in proportion between foot and top."""
+    k = np.flatnonzero(np.abs(w.top - w.new) > 0.01)
     tree = cKDTree(w.xy)
     ch = cKDTree(w.xy[k])
 
@@ -1330,6 +1420,36 @@ def calm_pavements(zi, L, only=None):
     return rep
 
 
+def all_of(w):
+    a = Wall(*(np.concatenate([getattr(v, k) for v in w]) for k in ("xy", "top", "foot", "new", "ring")), None)
+    a.level = np.concatenate([v.level for v in w])
+    return a
+
+
+def measure_notches(L, ter, only=None):
+    S = [s for s in L.shapes if s.group == "walls" and plain_place(s) and (only is None or only(s))]
+    w = list(tilepool.imap(notch_job, S, {"L": L, "ter": ter}))
+    return [s for s, q in zip(S, w) if q is not None], [q for q in w if q is not None]
+
+
+def notch_places(w):
+    return np.concatenate([q.xy[q.new - q.top > DEEP / 2] for q in w] or [np.zeros((0, 2))])
+
+
+def fill_notches(zi, L, ter, only=None):
+    """The notches in the tops of the walls, with the faces, fences and rails on them."""
+    S, w = measure_notches(L, ter, only)
+    rep = {"wall_notches": cluster(notch_places(w)), "files": 0}
+    if w:
+        with_twin = twins(L)
+        jobs = [(c, i, False) for i, s in enumerate(S) for c in with_twin(s)]
+        jobs += [(s, len(w), True) for s in L.shapes + L.others if s.group in ON_WALLS and plain_place(s) and (only is None or only(s))]
+        done = {n: d for n, d in tilepool.imap(shape_job, jobs, {"L": L, "w": w + [all_of(w)]}) if d is not None}
+        ls.write_files(zi, done)
+        rep["files"] = len(done)
+    return rep
+
+
 def calm_walls(zi, lv, L, ter, only, edges, box, said):
     """One turn over the walls and the ground at them: measured, changed, written."""
     with_twin = twins(L)
@@ -1345,8 +1465,7 @@ def calm_walls(zi, lv, L, ter, only, edges, box, said):
     rep["fronts_climbed"] = cluster(P)
     jobs = [(c, i, False) for i, (s, v) in enumerate(zip(S, w)) if (v.top - v.new).max() > 0.01 for c in with_twin(s)]
     if jobs:
-        alls = Wall(*(np.concatenate([getattr(v, k) for v in w]) for k in ("xy", "top", "foot", "new", "ring")), None)
-        alls.level = np.concatenate([v.level for v in w])
+        alls = all_of(w)
         jobs += [(s, len(w), True) for s in L.shapes + L.others if s.group in ON_WALLS and plain_place(s) and only(s)]
         w = w + [alls]
     for name, data in tilepool.imap(shape_job, jobs, {"L": L, "w": w}):
@@ -1418,6 +1537,12 @@ def calm_lines_step(root, report=None, level=None, box=None):
         jobs, seen = later, set()
     said("yards")
     edges = [(k.a, k.b) for k in y] + list(tilepool.imap(pavement_job, [s for s in L.shapes if s.group == "roads/sidewalks" and plain_place(s) and only(s)], {"L": L}))
+    got = fill_notches(zi, L, ter, only)
+    rep["files"] = rep.get("files", 0) + got.pop("files")
+    rep.update(got)
+    said("notches")
+    if got["wall_notches"]:
+        zi, lv, L, ter = level_of(root, level)
     for turn in range(TURNS):                        # where one of three walls went, the next two are neighbours now
         if turn:
             zi, lv, L, ter = level_of(root, level)
@@ -1442,7 +1567,7 @@ def faults(root, level=None):
     at = pavement_fins(L)[-1]
     marks = [s for s in L.shapes if s.group == "roads/markings" and plain_place(s)]
     lone = sum(m for _, _, m, _ in tilepool.imap(lone_wear_job, marks, {"L": L, "near": near}))
-    return {"wall_waves": waved, "double_walls": double, "pavement_fins": cluster(at), "lone_wear_m2": round(lone)}
+    return {"wall_notches": cluster(notch_places(measure_notches(L, ter)[1])), "wall_waves": waved, "double_walls": double, "pavement_fins": cluster(at), "lone_wear_m2": round(lone)}
 
 
 if __name__ == "__main__":

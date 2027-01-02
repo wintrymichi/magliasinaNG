@@ -26,6 +26,7 @@ var body: JetBody
 var hud: JetHud
 var sound: JetSound
 var blast: JetBlast
+var gun: JetGun
 var above := 0.0                       ## m over the ground
 var over := 0.0                        ## s left of the picture of a crash
 var flown := false                     ## it has moved since it was chosen
@@ -82,6 +83,8 @@ func fetch() -> void:
 	body.add_child(sound)
 	blast = JetBlast.new()
 	add_child(blast)
+	gun = JetGun.new(self)
+	add_child(gun)
 	for i in 2:
 		var t := JetTrail.new(Color(1, 1, 1, 0.34), 1.1, Vector2(0.12, 0.7))
 		add_child(t)
@@ -108,6 +111,7 @@ func board() -> void:
 	body.visible = true
 	body.set_lamps(game.night_lights.on)
 	flight.reset(0.0)
+	gun.ready_to_fire(true)
 
 
 ## The car again. Returns the place where it must be put, {} if it can stand where the jet stood.
@@ -118,6 +122,7 @@ func leave() -> Dictionary:
 	super()
 	over = 0.0
 	smoke = false
+	gun.ready_to_fire(false)
 	game.world.flight = false
 	game.world.above = 0.0
 	body.visible = false
@@ -138,6 +143,17 @@ func home() -> Dictionary:
 
 func may_leave() -> bool:
 	return flight.on_wheels > 0 and flight.speed < 3.0 and over <= 0.0
+
+
+## It stays on the ground as it was left: engine off, nobody in it.
+func standing(_paint: Color) -> Node3D:
+	var b := JetBody.new()
+	var f := JetFlight.new()
+	f.squat = flight.squat.duplicate()
+	f.engine = 0.0
+	b.pose(f, 0.0)
+	b.inside(true)
+	return b
 
 
 func blur_box() -> Dictionary:
@@ -201,6 +217,8 @@ func put(at: Vector3, place: Dictionary) -> Array:
 
 
 func _clear() -> void:
+	if gun:
+		gun.clear()
 	for t in _vapour:
 		t.clear()
 	if _smoke:
@@ -225,6 +243,7 @@ func tick(dt: float) -> void:
 	above = p.y - _ground
 	flight.height = above
 	game.world.above = above
+	gun.tick(dt)
 	flown = flown or flight.speed > 5.0
 	if flight.on_wheels > 0:
 		_auto_gear = true
@@ -319,6 +338,7 @@ func show_at(t: Transform3D, dt: float) -> void:
 		_vapour[i].update(t * JetBody.PODS[i], dt if playing else 0.0)
 	_smoke.amount = 1.0 if smoke and over <= 0.0 and flight.speed > 30.0 else 0.0
 	_smoke.update(t * (JetBody.NOZZLE + Vector3(0, -0.2, 3.5)), dt if playing else 0.0)
+	gun.show_at(t, dt, playing)
 	hud.visible = playing
 	sound.update(dt, playing)
 	if playing:
@@ -344,6 +364,7 @@ func hands(dt: float) -> void:
 	else:
 		_was = [signf(x) * pow(absf(x), 1.5), signf(y) * pow(absf(y), 1.4)]
 	f.stick = Vector2(_was[0], _was[1])
+	gun.trigger = Input.is_action_pressed("jet_fire")
 
 
 ## The pressed keys that are the jet's. True if it took the event.
@@ -403,6 +424,7 @@ func _view(t: Transform3D, dt: float) -> void:
 		var eye := NOSE if cam.mode == 1 else JetBody.EYE
 		cam.global_transform = t * Transform3D(cam.head(back_look), eye)
 		cam.fov = 70.0
+		_shake(0.012)
 		return
 	# where it goes more than where it points; with the assist the horizon stays nearly level
 	var v := game.car.linear_velocity
@@ -426,6 +448,14 @@ func _view(t: Transform3D, dt: float) -> void:
 	if above < 30.0:                         # lifted off the ground, it must still look at the jet
 		cam.look_at(target + b * Vector3(0, 1.3, -6.0), b.y)
 	cam.fov = 60.0 + clampf(flight.speed * 0.045, 0.0, 12.0) + 3.0 * flight.heat
+	_shake(0.05)
+
+
+## The cannon is felt.
+func _shake(m: float) -> void:
+	if gun.fires:
+		game.camera.h_offset = randf_range(-m, m)
+		game.camera.v_offset = randf_range(-m, m)
 
 
 func _over_ground(p: Vector3, least: float) -> Vector3:

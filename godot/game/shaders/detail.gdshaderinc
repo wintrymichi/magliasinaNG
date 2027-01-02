@@ -222,7 +222,7 @@ void gutter_add(vec3 place, float u, out vec3 colour, out float rough, out float
 	rough = 0.82;
 	// dry leaves and grit, swept together against the kerb: each one a small oval in a cell of 6 cm, in drifts some metres long
 	float drift = smoothstep(-0.06, 0.16, cloud_at(at, 12.0, dx, dy) + 0.5 * cloud_at(at.yx, 1.5, dx.yx, dy.yx));
-	float full = (0.2 + 0.65 * drift) * (1.0 - smoothstep(0.05, 0.10 + 0.12 * drift, m));
+	float full = (0.36 + 0.5 * drift) * (1.0 - smoothstep(0.06, 0.13 + 0.14 * drift, m));
 	float near = marks_left(dx, dy, 0.05);
 	vec2 c = TURN * at / 0.06, id = floor(c), cell = mod(id, 1280.0);
 	vec3 r = vec3(chance(cell, vec2(12.9898, 78.233)), chance(cell, vec2(39.346, 11.135)), chance(cell, vec2(73.156, 52.235)));

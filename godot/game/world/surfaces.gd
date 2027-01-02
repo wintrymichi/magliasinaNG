@@ -4,7 +4,8 @@ class_name Surfaces
 ## by its name when its zone's ground is loaded.
 
 enum { ASPHALT, CONCRETE, PLASTER, GRASS, LITTER, GRAVEL, ROCK, SOIL, PAINT, EDGE, WALK,
-		WALL, RUBBLE, PIODE, COPPI, TEGOLE, OPENING, PLINTH, CELLS, BRICK, PANEL, SHOP }                  # from WALL on: shaders/house.gdshaderinc
+		WALL, RUBBLE, PIODE, COPPI, TEGOLE, OPENING, PLINTH, CELLS, BRICK, PANEL, SHOP,                   # from WALL on: shaders/house.gdshaderinc
+		MASONRY, CAST }                                                                                  # shaders/roadwall.gdshaderinc
 
 ## Whole names, or the beginning of one with a * at the end; the first that fits counts. Only things that stand still: the relief
 ## lies on the map, a thing that moves would swim through it. The hand-made houses (mp_<name>_...) keep their own look, and
@@ -16,7 +17,7 @@ const KINDS := {
 	GRASS: ["mp_rb_grass", "ter_grass*", "ter_gardengrass*", "ter_moss"],
 	LITTER: ["ter_forestfloor*"],
 	GRAVEL: ["mp_road_gravel", "mp_path_gravel", "mp_ballast*", "ter_gravel"],
-	ROCK: ["ter_rock", "ter_forestrock", "mp_road_wall"],
+	ROCK: ["ter_rock", "ter_forestrock"],
 	SOIL: ["mp_road_dirt", "mp_path_dirt", "ter_bank*", "ter_mud"],
 	PAINT: ["mp_road_paint", "mp_road_paint_yellow"],
 	EDGE: ["mp_wear_edge", "mp_wear_gutter"],
@@ -31,6 +32,8 @@ const KINDS := {
 	BRICK: ["bld_brick*"],
 	PANEL: ["bld_panel*"],
 	SHOP: ["mp_shop_scene"],
+	MASONRY: ["mp_wall_stone*"],
+	CAST: ["mp_wall_concrete*", "mp_road_wall", "mp_tunnel_portal"],
 	CELLS: ["bld_house_atlas", "bld_house_lit", "mp_auto_atlas", "mp_auto_lit"],
 }
 
@@ -60,6 +63,9 @@ const AGES := {"mp_road_sett": 7, "mp_hard_sett": 7, "mp_path_sett": 7, "mp_road
 		"mp_wear_gutter": 1,                                 # the band along a kerb: wet and dark, no earth (the step walk_slabs of the map)
 		"bld_plaster_fine": 2, "bld_plaster_trowel": 3, "bld_plaster_old": 4,
 		"bld_panel_gneiss": 1, "bld_panel_travertine": 2, "bld_panel_concrete": 3, "bld_panel_pale": 4, "bld_panel_dark": 5,
+		"mp_wall_stone_blocks": 1, "mp_wall_stone_rubble": 2, "mp_wall_stone_dry": 3, "mp_wall_stone_boulders": 4,
+		"mp_wall_concrete_boards": 1, "mp_wall_concrete_panels": 2, "mp_wall_concrete_ribs": 3, "mp_wall_concrete_worn": 4,
+		"mp_road_wall": 9, "mp_tunnel_portal": 9,                                          # its uv is no length along the wall: laid by the place
 		"bld_brick_dark": 1, "bld_brick_red": 2, "bld_brick_orange": 3, "bld_brick_yellow": 4, "bld_brick_white": 5}
 
 ## Windows with somebody at home: they shine when the street lamps are on (build_pack.gd does it for bld_openings_lit).
@@ -196,6 +202,7 @@ static func setup() -> void:
 	_many()
 	RenderingServer.global_shader_parameter_set("surface_tex", _pictures()[0])
 	RenderingServer.global_shader_parameter_set("weather_tex", _pictures()[1])
+	RenderingServer.global_shader_parameter_set("wall_tex", _pictures()[-1])
 	for i in HOUSES.size():
 		RenderingServer.global_shader_parameter_set(HOUSES[i].get_slice(".", 0), _pictures()[2 + i])
 	apply()
@@ -216,4 +223,5 @@ static func _pictures() -> Array:
 		_kept = [load("res://textures/surfaces.png"), load("res://textures/weather.png")]
 		for f: String in HOUSES:
 			_kept.append(load("res://textures/" + f))
+		_kept.append(load("res://textures/walls.png"))
 	return _kept

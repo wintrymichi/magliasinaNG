@@ -110,6 +110,11 @@ func level_for(m: float) -> int:
 	return levels.size() - 1
 
 
+## False where the finest square would be blown up more than four times: with the overview alone, close by. Then the roads are drawn instead.
+func sharp(m: float) -> bool:
+	return not levels.is_empty() and levels[-1].m <= m * 4.0
+
+
 ## Draws what is round `mid` (map metres) on `on`, whose transform must turn map metres round `mid`, y to the south, into pixels.
 ## `reach` is half the side of the square that is seen. Returns false where only a coarse square, or none, was there.
 func draw(on: CanvasItem, mid: Vector2, reach: Vector2, m: float) -> bool:

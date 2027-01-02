@@ -156,6 +156,25 @@ func _place_at(i: int) -> Vector2:
 	return Vector2(_a.px[i], _a.py[i]) * 0.1
 
 
+## The villages and lakes of Ticino, each once: [map metres, name, lake or not], for a map without the printed sheet. Of the several names a
+## place has in the register (Lugano, Ligiaun) the one the post uses.
+func towns() -> Array:
+	if _labels.is_empty():
+		var post := {}
+		for t in _towns:
+			post[t.get_slice("\t", 0).substr(5)] = true
+		for i in _names.size():
+			var kind := _kinds[_a.kind[i]]
+			if post.has(_names[i]) and kind == "Paese" or kind == "Lago" and _names[i].begins_with("Lago "):
+				_labels.append([_place_at(i), _names[i], kind == "Lago", _a.rank[i]])
+				post.erase(_names[i])
+		_labels.sort_custom(func(a: Array, b: Array) -> bool: return a[3] > b[3])
+	return _labels
+
+
+var _labels := []
+
+
 func _address_at(n: int) -> Vector2:
 	return Vector2(_a.ax[n], _a.ay[n]) * 0.1
 

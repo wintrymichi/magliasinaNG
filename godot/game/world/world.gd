@@ -33,6 +33,9 @@ const LOD_M: Array[float] = [90.0, 300.0, 800.0, 2000.0, 4500.0]
 var index := ZoneIndex.new()
 var focus := Vector3.ZERO               ## set by the game every frame
 var velocity := Vector3.ZERO
+## Somebody aims at this place far away: the ground and the walls there get their bodies too. INF: nobody does.
+var aim := Vector3.INF
+var _last_aim := Vector2i.MAX
 ## rad/s, how fast the way flown turns (the jet): the ground ahead is asked for along the bend too.
 var turning := 0.0
 var flight := false                     ## the player flies (Jet)
@@ -95,6 +98,7 @@ func _ready() -> void:
 		s.get_rid()
 		s.get_shader_uniform_list()
 	TreeLibrary.setup()
+	RoadRails.setup()
 	FarWood.setup()
 	for s: Shader in FarWood.shaders():
 		s.get_rid()
@@ -159,6 +163,8 @@ func set_view(tiles: int) -> void:
 
 func _on_shifted(delta: Vector3) -> void:
 	focus += delta
+	if aim.is_finite():
+		aim += delta
 	_last_focus += delta
 	for all: Dictionary in [loaded, index.far.nodes]:
 		for k: String in all:
@@ -196,17 +202,28 @@ func _want_near() -> Dictionary:
 				var t := WorldOrigin.tile_at(p)
 				if index.tiles.has(t):
 					_add_job(out, "ground", t, index.tiles[t], 0, _tile_dist(t) - 1000.0)
+		if aim.is_finite():
+			for dx: float in [-90.0, 90.0]:
+				for dz: float in [-90.0, 90.0]:
+					var t := WorldOrigin.tile_at(aim + Vector3(dx, 0, dz))
+					if index.tiles.has(t):
+						_add_job(out, "ground", t, index.tiles[t], 0, -700.0)
+			_want_cells(out, aim)
 		if above > LOW_M:
 			return out
 	# collision cells: 3 x 3 round the car and the same a little ahead
 	for p: Vector3 in [focus, focus + velocity * 1.5]:
-		var c := _cell_at(p)
-		for dy in [-1, 0, 1]:
-			for dx in [-1, 0, 1]:
-				var k: Vector2i = c + Vector2i(dx, dy)
-				if index.cells.has(k):
-					_add_job(out, "cell", k, index.cells[k], 0, -500.0 + 10.0 * (absi(dx) + absi(dy)))
+		_want_cells(out, p)
 	return out
+
+
+func _want_cells(out: Dictionary, p: Vector3) -> void:
+	var c := _cell_at(p)
+	for dy in [-1, 0, 1]:
+		for dx in [-1, 0, 1]:
+			var k: Vector2i = c + Vector2i(dx, dy)
+			if index.cells.has(k):
+				_add_job(out, "cell", k, index.cells[k], 0, -500.0 + 10.0 * (absi(dx) + absi(dy)))
 
 
 ## m from the focus to the tiles whose layers and heights the grass and the undergrowth need. The camera is behind the car.
@@ -354,7 +371,8 @@ func _drop(key: String) -> void:
 func _keep(j: Dictionary) -> bool:
 	if j.kind == "cell":
 		var c := _cell_at(focus)
-		return maxi(absi(j.at.x - c.x), absi(j.at.y - c.y)) <= 2
+		var a := _cell_at(aim) if aim.is_finite() else c
+		return mini(maxi(absi(j.at.x - c.x), absi(j.at.y - c.y)), maxi(absi(j.at.x - a.x), absi(j.at.y - a.y))) <= 2
 	if j.kind == "ground":
 		return _tile_dist(j.at) < (1000.0 if flight else 150.0)
 	if j.kind == "plants":
@@ -372,9 +390,10 @@ func _keep(j: Dictionary) -> bool:
 func _process(_dt: float) -> void:
 	if index.zones.is_empty():
 		return
-	if focus.distance_squared_to(_last_focus) > (64.0 * 64.0 if flight and above > LOW_M else 16.0 * 16.0) or _cell_at(focus) != _last_cell:
+	if focus.distance_squared_to(_last_focus) > (64.0 * 64.0 if flight and above > LOW_M else 16.0 * 16.0) or _cell_at(focus) != _last_cell or aim.is_finite() and _cell_at(aim) != _last_aim:
 		_last_focus = focus
 		_last_cell = _cell_at(focus)
+		_last_aim = _cell_at(aim) if aim.is_finite() else Vector2i.MAX
 		_refresh()
 	var t0 := Time.get_ticks_usec()
 	_update_tiles()
@@ -573,6 +592,8 @@ func _add_ready(limit_ms: float) -> void:
 				_near_loaded[j.key] = true
 			if j.kind == "terrain" or j.kind == "objects":
 				index.far.real_changed(j.kind, j.at, j.key, loaded)
+				if not _want_now.has(j.key):        # the focus moved on while it was read: nobody else would let it go here
+					_look_again = true
 		var ms := (Time.get_ticks_usec() - t1) / 1000.0
 		stats.added += 1
 		if ms > stats.worst_add_ms:
@@ -728,6 +749,7 @@ func _work(j: Dictionary) -> void:
 						if c.is_in_group("g_cover"):
 							node.remove_child(c)
 							c.free()
+				RoadRails.fit(node)
 				for c in node.get_children():
 					if c is GeometryInstance3D:
 						InstanceChunk.set_last(c, 384.0 * j.r)

@@ -10,6 +10,8 @@ var car := Car.new()
 var body := CarBody.new()
 var camera := ChaseCamera.new()
 var daylight := Daylight.new()
+var weather: Weather
+var light_field: LightField
 var night_lights := NightLights.new()
 var _stick_out := false            # the stick of the high beam is pushed
 var _held := -1.0                  # s since the gamepad's Y went down, -1: it is up
@@ -24,6 +26,7 @@ var people: People
 var trial: TimeTrial                     # the hill climbs
 var ray_tracing: RayTracing              # only while it is switched on and the card can do it
 var hud: Hud
+var explosions: Explosions
 var jet: Jet
 var ride: Ride                           # what is moved instead of a car: the jet, a boat, a person (garage/README.md); null: a car
 const PARKED_MOST := 6                  # vehicles that the player left standing
@@ -97,6 +100,8 @@ func _ready() -> void:
 	camera.add_child(_lamp)
 	add_child(night_lights)
 	add_child(daylight)
+	light_field = LightField.new(world, daylight)
+	add_child(light_field)
 	camera.make_current()
 	hud = Hud.new()
 	add_child(hud)
@@ -110,6 +115,8 @@ func _ready() -> void:
 	Graphics.changed.connect(func(key: String) -> void:
 		if key == "lake":
 			_on_lake())
+	weather = Weather.new(self)
+	add_child(weather)
 	add_child(TyreSmoke.new(car))
 	add_child(SkidMarks.new(car))
 	var exhaust := Exhaust.new(car, body, car_sound)
@@ -117,6 +124,8 @@ func _ready() -> void:
 	add_child(exhaust)
 	add_child(CarShade.new(car))
 	add_child(CarMirror.new(body, daylight))
+	explosions = Explosions.new(self)
+	add_child(explosions)
 	jet = Jet.new(self)
 	add_child(jet)
 	menu.jump.connect(func(place: Dictionary) -> void:
@@ -194,7 +203,7 @@ func _ready() -> void:
 	print("start: packages open at %d ms, first shaders in %d ms" % [t1, Time.get_ticks_msec() - t1])
 	ready_to_drive.connect(_tell_first_picture, CONNECT_ONE_SHOT)
 	Graphics.changed.connect(_on_graphics)
-	for k: String in ["ao", "view", "detail"]:
+	for k: String in ["ao", "view", "detail", "indirect"]:
 		_on_graphics(k)
 	var where := option("spawn", "magliaso_paese")
 	if start and Settings.last_place != "":
@@ -237,6 +246,8 @@ func _on_graphics(key: String) -> void:
 			world.set_view([6, 8, 10][Graphics.get_option(key)])
 		"relief":
 			Surfaces.apply()
+		"indirect":
+			light_field.set_on(Graphics.get_option(key) == 1)
 		"detail", "grass", "tall", "woods":
 			world.set_detail([0.6, 1.0, 1.6][Graphics.get_option("detail")])
 			world.set_plants(Graphics.get_option("grass"), Graphics.get_option("woods"), Graphics.get_option("tall"))
@@ -268,6 +279,9 @@ func map_version() -> String:
 
 
 func _find_spawn(part: String) -> Dictionary:
+	if part.count(",") == 5:               # tests: any place as tile, position, yaw in degrees
+		var at := part.split_floats(",")
+		return {"name": "place", "tile": Vector2i(int(at[0]), int(at[1])), "p": Vector3(at[2], at[3], at[4]), "yaw": deg_to_rad(at[5])}
 	for s in world.index.spawns:
 		if part.to_lower() in str(s.name).to_lower():
 			return s
@@ -289,6 +303,7 @@ func jump_to(place: Dictionary, screen := false) -> void:
 		if not place.has("here"):
 			place = ride.place_for(place)
 		ride.before_jump(place)
+	explosions.clear()
 	var flies := place.has("air")
 	# close by (a reset) what is loaded stays, and so does the origin
 	var at := WorldOrigin.to_scene(place.tile, place.p)
@@ -298,6 +313,7 @@ func jump_to(place: Dictionary, screen := false) -> void:
 			if p is Parked:
 				p.queue_free()               # its ground goes
 		world.clear()
+		light_field.clear()
 		WorldOrigin.reset(place.tile)
 		at = place.p
 	world.focus = at
@@ -309,6 +325,8 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	traffic.restart(at, anew)
 	people.restart(anew)
 	await world.load_now()
+	if not flies:
+		await light_field.wait_here()
 	var under := is_instance_valid(intro) and not intro.over
 	if under:
 		await intro.done
