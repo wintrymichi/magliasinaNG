@@ -478,9 +478,9 @@ func _apply_reach(q: int) -> void:
 	var long := _long and q == 3
 	var to := RANGE if mountains else LONG if long else near
 	sun.directional_shadow_max_distance = to
-	# A low sun sees all fronts of a town face on, and filling 8192 x 8192 with them took 5 ms more than 4096 (Lugano, 19:00, 44 instead of 59 fps)
-	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 4096 if mountains else 8192][q], true)
-	_shadow_soft = [1.0, 1.3, 2.2, 2.2 if mountains else 2.6][q]
+	# A low sun sees all fronts of a town face on, and filling 8192 x 8192 with them took 5 ms more than 4096 (Lugano, 19:00, 44 instead of 59 fps; 45 at 8:39)
+	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 4096 if mountains or long else 8192][q], true)
+	_shadow_soft = [1.0, 1.3, 2.2, 2.2 if mountains or long else 2.6][q]
 	if mountains:
 		sun.directional_shadow_split_1 = [near, 20.0, 20.0, 20.0][q] / to
 		sun.directional_shadow_split_2 = [near, 65.0, 70.0, 75.0][q] / to
