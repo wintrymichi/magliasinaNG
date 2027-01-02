@@ -224,6 +224,10 @@ wall_tex={
 "type": "sampler2DArray",
 "value": ""
 }
+crag_tex={
+"type": "sampler2D",
+"value": ""
+}
 house_colour={
 "type": "sampler2DArray",
 "value": ""

@@ -19,6 +19,8 @@ const SOUNDS := 5                          ## cars that are heard
 const RUSH := 17.5
 const TILE := 384.0
 
+var _known: Array = []                  ## the list that _by_agent was made from
+var _by_agent := {}
 var game: Game
 var sim: TrafficSim
 var bodies: TrafficBodies
@@ -409,26 +411,37 @@ func _place() -> void:
 		_nodes[k].position = WorldOrigin.to_scene(base)
 
 
-## The cars that something flying from `a` to `b` in `seconds` may meet: [copy, squared distance from the line].
+## The cars that something flying from `a` to `b` in `seconds` may meet: [m along the way, agent], the nearest first.
 func along(a: Vector3, b: Vector3, seconds: float) -> Array:
 	var out := []
 	var o := WorldOrigin.to_scene(base)
-	var slack := 6.0 + 30.0 * seconds
+	var slack := reach(seconds)
 	var way := b - a
 	var long2 := maxf(way.length_squared(), 1.0)
+	var long := sqrt(long2)
 	for q: Array in all:
 		var p: Vector3 = q[3] + o - a
-		if (p - way * clampf(p.dot(way) / long2, 0.0, 1.0)).length_squared() < slack * slack:
-			out.append(q[0])
+		var part := clampf(p.dot(way) / long2, 0.0, 1.0)
+		if (p - way * part).length_squared() < slack * slack:
+			out.append([part * long, q[0]])
+	out.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	return out
+
+
+## m: so far a car gets in that time, and its own length.
+static func reach(seconds: float) -> float:
+	return 6.0 + 30.0 * seconds
 
 
 ## The copy of a car in this step, [] when it is no longer drawn.
 func copy_of(a: TrafficAgent) -> Array:
-	for q: Array in all:
-		if q[0] == a:
-			return q
-	return []
+	# every round of the jet's cannon asks for every car along its way in every step
+	if not is_same(_known, all):
+		_known = all
+		_by_agent.clear()
+		for q: Array in all:
+			_by_agent[q[0]] = q
+	return _by_agent.get(a, [])
 
 
 ## Where a near car is now, in the scene.

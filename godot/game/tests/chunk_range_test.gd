@@ -21,7 +21,7 @@ func _look(where: String) -> void:
 				all += 1
 				var far: float = c.global_position.distance_to(g.world.focus) - c.visibility_range_end
 				missing += int(far < 0.0 and c.multimesh == null)
-				idle += int(far > 400.0 and c.multimesh != null)
+				idle += int(far > 400.0 and c.multimesh != null and not c.has_meta("hidden"))      # the car has knocked something over
 	_ok("%s: of %d with an end, %d missing where they are drawn, %d kept far away" % [where, all, missing, idle], all > 100 and missing == 0 and idle == 0)
 
 

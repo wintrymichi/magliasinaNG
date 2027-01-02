@@ -781,6 +781,8 @@
   "/levels/ticino/art/shapes/roads/t_kerb_stone*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/kerb_textures.py"},
   "/levels/ticino/art/shapes/roads/t_yard*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/kerb_textures.py"},
   "/levels/ticino/art/shapes/roads/t_walk*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/kerb_textures.py"},
+  "/levels/ticino/art/shapes/roads/t_slab*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/kerb_textures.py"},
+  "/levels/ticino/art/shapes/roads/t_wear_gutter*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/kerb_textures.py"},
   "/levels/ticino/art/shapes/roads/t_joint*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/surface_textures.py"},
   "/levels/ticino/art/shapes/roads/t_patch*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/surface_textures.py"},
   "/levels/ticino/art/shapes/roads/t_road_gravel*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/surface_textures.py"},

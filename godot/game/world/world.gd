@@ -17,6 +17,12 @@ const MESHES_A_FRAME := 30
 const MESHES_STANDING := 90
 const JOBS_STANDING := 16
 const JOBS_FLYING := 8
+## But not at the cost of the picture: with frames longer than this a standing car's map comes as on a drive.
+const EASE_MS := 24.0
+## While the card is full (CardLimit) the things further away than this wait; the far view stands there instead.
+const FULL_M := 500.0
+## After the whole map was let go the new one waits these frames: the card gives the memory back only when it has drawn what it was told.
+const REST_FRAMES := 4
 ## Flying: from this height over the ground on the car's collision, grass and undergrowth are not needed; how far ahead (s) the
 ## ground is loaded all the same, for the jet looks for it; and from this speed on nobody sees the small things.
 const LOW_M := 160.0
@@ -66,6 +72,9 @@ var took: Array[int] = [0, 0, 0, 0]     ## us of the last frame: tiles, far view
 var _loaders := int(Game.option("loaders", "0"))      # tests: at most so many pieces read and sent to the card side by side
 var _meshes_left := MESHES_A_FRAME
 var _look_again := false                 # the far view has changed: tiles that waited for it may go
+var _rest := 0
+var card_full := false                   ## CardLimit: no more room on the graphics card
+var _frame_ms := 0.0                     ## of late
 var gentle := false                      ## load_now takes no more of a frame than driving: a video plays
 var _near_all := 0                       # pieces load_now waits for
 var _near_m := 0.0
@@ -128,6 +137,7 @@ func _ready() -> void:
 		_far_materials[kind] = ShaderMaterial.new()
 		_far_materials[kind].shader = preload("res://shaders/far.gdshader")
 		_far_materials[kind].set_shader_parameter("last", 0.0 if kind == "ground" else 384.0 * index.far.near[kind])
+	_far_materials.ground.set_shader_parameter("ground", true)
 	_far_materials.trees.set_shader_parameter("crowns", load("res://trees/textures/far_wood.webp"))
 	_far_materials.trees.set_shader_parameter("wood", true)
 	RenderingServer.global_shader_parameter_set("view_m", 384.0 * terrain_radius)
@@ -419,7 +429,8 @@ func _keep(j: Dictionary) -> bool:
 
 
 # ---------------------------------------------------------------- frames
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	_frame_ms = lerpf(_frame_ms, dt * 1000.0, 0.1)
 	if index.zones.is_empty():
 		return
 	_shift(SHIFT_US)
@@ -524,10 +535,21 @@ func _exit_tree() -> void:
 
 
 func _stands() -> bool:
-	return velocity.length_squared() < 1.0
+	return velocity.length_squared() < 1.0 and _frame_ms < EASE_MS
+
+
+## The first of the queue that may come now, -1: none. The ground always may.
+func _next() -> int:
+	if not card_full:
+		return -1 if _queue.is_empty() else 0
+	var most := maxf(_near_m, FULL_M) if budget_ms > ADD_BUDGET_MS else FULL_M
+	return _queue.find_custom(func(j: Dictionary) -> bool: return j.kind != "objects" or j.prio <= most)
 
 
 func _start_jobs() -> void:
+	if _rest > 0:
+		_rest -= 1
+		return
 	var most := (JOBS_STANDING if _stands() else JOBS_FLYING if flight else MAX_JOBS) if budget_ms <= ADD_BUDGET_MS else 24
 	if _loaders > 0:
 		most = mini(most, _loaders)
@@ -536,8 +558,11 @@ func _start_jobs() -> void:
 		if not _near_queue.is_empty():
 			_start(_near_queue.pop_front())
 			continue
-		var far: bool = _queue.is_empty() or not index.far.queue.is_empty() and index.far.queue[0].prio < _queue[0].prio
-		_start(index.far.next() if far else _queue.pop_front())
+		var i := _next()
+		if index.far.queue.is_empty() and i < 0:
+			break
+		var far: bool = i < 0 or not index.far.queue.is_empty() and index.far.queue[0].prio < _queue[i].prio
+		_start(index.far.next() if far else _queue.pop_at(i))
 	for t: int in _works.duplicate():
 		if WorkerThreadPool.is_task_completed(t):
 			Pool.wait(t)
@@ -737,6 +762,7 @@ static func _near(jobs: Array, dist: float) -> bool:
 ## Forgets everything; what the workers still make is thrown away when it comes.
 func clear() -> void:
 	_run += 1
+	_rest = REST_FRAMES
 	_look_again = false
 	if _tiles_task >= 0:
 		Pool.wait(_tiles_task)
@@ -899,6 +925,10 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	verge.resize(32)
 	var dry := PackedFloat32Array()
 	dry.resize(32)
+	var crag := PackedFloat32Array()
+	crag.resize(32)
+	var alp := PackedFloat32Array()
+	alp.resize(32)
 	var kinds := PackedInt32Array()
 	var shade := PackedFloat32Array()
 	shade.resize(32)
@@ -916,6 +946,8 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 		kinds[i] = Surfaces.kind_of(str(m.layers[i].material))
 		shade[i] = Surfaces.under_trees(str(m.layers[i].name))
 		dry[i] = 1.0 if str(m.layers[i].material).begins_with("ter_grass") else 0.0
+		crag[i] = {"Rock": 1.0, "Gravel": 0.85}.get(str(m.layers[i].name), 0.0)
+		alp[i] = 1.0 if Surfaces.is_alp(str(m.layers[i].name)) else 0.0
 		rough[i] = mat.get_shader_parameter("roughness_k")
 		# a whole number of repeats in a tile: no seam and no global coordinate
 		rep[i] = roundf(384.0 / float(m.layers[i].get("world_m", 6.0)))
@@ -936,7 +968,7 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array) -> void:
 	var arr := Texture2DArray.new()
 	arr.create_from_images((res[1] as TerrainLayers).images)
 	_shaders[zone] = {"albedo": arr, "layer_tint": tint,
-			"layer_repeat": rep, "layer_rough": rough, "layer_kind": kinds, "layer_verge": verge, "layer_dry": dry, "layer_wood": shade}
+			"layer_repeat": rep, "layer_rough": rough, "layer_kind": kinds, "layer_verge": verge, "layer_dry": dry, "layer_wood": shade, "layer_crag": crag, "layer_alp": alp}
 
 
 func _step_for(t: Vector2i) -> int:

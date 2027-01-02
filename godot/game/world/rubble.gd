@@ -33,6 +33,7 @@ var _tints := {}
 var _dust: Array[GPUParticles3D] = []
 var _flakes: Array[GPUParticles3D] = []
 var _next := 0
+var is_cut := Callable()                 ## (body, place) -> bool: this floor is solid there, but what is seen of it was blown away
 var _look := 0                          # the piece asked next whether something still holds it
 
 
@@ -411,13 +412,14 @@ func _rest(p: Piece, origin := WorldOrigin.tile) -> void:
 			b.remove_child(c)
 			n.add_child(c)
 	b.queue_free()
-	if b.get_meta("stuff", "") == "stone" and b.has_meta("size"):
+	if b.has_meta("size"):
 		n.set_meta("lies", b.get_meta("size") / 2.0)
 	n.transform = t
 	lay(n, at)
 
 
-## One piece a step: what came to rest jammed in the opening, or on a wall that has gone since, hung in the air. It falls to what is below.
+## One piece a step: what came to rest jammed in the opening, or on a wall or a floor that has gone since, hung in the air. It falls
+## to what is below.
 func _held_up() -> void:
 	if kept.is_empty():
 		return
@@ -426,20 +428,39 @@ func _held_up() -> void:
 	if not is_instance_valid(n) or not n.is_inside_tree() or not n.has_meta("lies") or n.global_position.distance_squared_to(car.global_position) > 3600.0:
 		return
 	var r: float = n.get_meta("lies")
-	var space := get_world_3d().direct_space_state
-	var at := n.global_position
 	var down := INF
-	for o: Vector3 in [Vector3.ZERO, Vector3(r, 0, 0), Vector3(-r, 0, 0), Vector3(0, 0, r), Vector3(0, 0, -r)]:
-		var q := PhysicsRayQueryParameters3D.create(at + o * 0.6, at + o * 0.6 + Vector3.DOWN * 30.0, Car.GROUND | Car.FIXED | Car.LOOSE)
-		if n is StaticBody3D:
-			q.exclude = [n.get_rid()]
-		var hit := space.intersect_ray(q)
-		if hit:
-			down = minf(down, at.y - hit.position.y)
-	if down == INF or down < r + 0.3:
+	var holds := 0
+	for m in under(n):
+		if m < r + 0.3:
+			holds += 1
+		else:
+			down = minf(down, m)
+	if holds > 1 or down == INF:             # one corner on an edge is not enough
 		return
 	var fall := down - r * 0.6
 	n.create_tween().tween_property(n, "position:y", n.position.y - fall, sqrt(fall / 4.9)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+## m from its middle down to what is there and seen, at five places of a piece at rest; INF: nothing within 30 m.
+func under(n: Node3D) -> Array[float]:
+	var r: float = n.get_meta("lies") * 0.6
+	var space := get_world_3d().direct_space_state
+	var at := n.global_position
+	var out: Array[float] = []
+	for o: Vector3 in [Vector3.ZERO, Vector3(r, 0, 0), Vector3(-r, 0, 0), Vector3(0, 0, r), Vector3(0, 0, -r)]:
+		var q := PhysicsRayQueryParameters3D.create(at + o, at + o + Vector3.DOWN * 30.0, Car.GROUND | Car.FIXED | Car.LOOSE)
+		if n is StaticBody3D:
+			q.exclude = [n.get_rid()]
+		out.append(INF)
+		for k in 4:
+			var hit := space.intersect_ray(q)
+			if hit.is_empty():
+				break
+			if not (is_cut.is_valid() and is_cut.call(hit.collider, hit.position)):
+				out[-1] = at.y - hit.position.y
+				break
+			q.exclude = q.exclude + [hit.rid]
+	return out
 
 
 ## The oldest that nobody sees go first.

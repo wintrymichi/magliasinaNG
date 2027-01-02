@@ -21,7 +21,8 @@ class Round:
 	var at := Vector3.ZERO
 	var v := Vector3.ZERO
 	var age := 0.0
-	var cars: Array = []               ## of the traffic that it may meet: TrafficAgent
+	var cars: Array = []               ## of the traffic that it may meet: [m from where it was fired, TrafficAgent], the nearest first
+	var passed := 0                     ## so many of them lie behind it
 
 var jet: Jet
 var trigger := false
@@ -144,19 +145,25 @@ func _watch(at: Vector3) -> void:
 ## Every physics step.
 func tick(dt: float) -> void:
 	clock += dt
+	var t0 := Time.get_ticks_usec()
 	var t := jet.game.car.global_transform
 	_look_in -= dt
 	if _look_in <= 0.0:
 		_look_in = 0.05
 		_look(t)
+		SlowFrames.note("jet, aim", t0)
 	fires = trigger and jet.over <= 0.0
 	_next_in = _next_in - dt if fires else maxf(_next_in - dt, 0.0)
 	while fires and _next_in <= 0.0:
 		_next_in += 1.0 / RATE
+		t0 = Time.get_ticks_usec()
 		_shoot(t)
+		SlowFrames.note("jet, shot", t0)
+	t0 = Time.get_ticks_usec()
 	for i in range(rounds.size() - 1, -1, -1):
 		if _fly(rounds[i], dt):
 			rounds.remove_at(i)
+	SlowFrames.note("jet, rounds", t0)
 
 
 func _way(t: Transform3D) -> Vector3:
@@ -201,7 +208,15 @@ func _fly(r: Round, dt: float) -> bool:
 			normal = Vector3.UP
 			what = "ground"
 	var traffic := jet.game.traffic
-	for c: TrafficAgent in r.cars:
+	# only the cars that it can be near to now: along a motorway 34 rounds had a hundred cars each, in every step
+	var gone := r.age * r.v.length()
+	var slack := Traffic.reach(LIFE) + a.distance_to(b)
+	while r.passed < r.cars.size() and r.cars[r.passed][0] < gone - slack:
+		r.passed += 1
+	for i in range(r.passed, r.cars.size()):
+		if r.cars[i][0] > gone + slack:
+			break
+		var c: TrafficAgent = r.cars[i][1]
 		var q := traffic.copy_of(c)
 		if q.is_empty() or traffic.bodies.taken.has(c):
 			continue
@@ -225,7 +240,9 @@ func _fly(r: Round, dt: float) -> bool:
 		hits[what] += 1
 		if what == "car":
 			hit_at = clock
+		var t0 := Time.get_ticks_usec()
 		jet.game.explosions.blow(a.lerp(b, best), RADIUS, 1.0, normal)
+		SlowFrames.note("jet, blast", t0)
 	return true
 
 

@@ -87,6 +87,7 @@ holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the p
 | `godot/cars/traffic/*.glb`: the vehicles of the traffic before they are packed | MagliasinaNG | CC BY-NC 4.0 | made of curves by `godot/cars/traffic/make_traffic.py`, no model read, no brand |
 | `godot/cars/blend/*.blend`: the three cars as Blender files (only in the repository Ticino-Drive) | MagliasinaNG | CC BY-NC 4.0 | written by `godot/cars/export.py`, `one(car, blend=<folder>)` |
 | `godot/game/textures/surfaces.png`, `godot/game/textures/weather.png`, `godot/game/textures/walls.png` | MagliasinaNG | CC BY-NC 4.0 | drawn by our Rust tool `godot/texgen`, no picture read |
+| `godot/game/textures/crag.png`: broken rock of the mountains | MagliasinaNG | CC BY-NC 4.0 | drawn by `godot/game/tools/make_crag.py`, no picture read |
 | `godot/game/textures/walk_*.png`: asphalt of the pavements | MagliasinaNG | CC BY-NC 4.0 | drawn by `beamng/pipeline/kerb_textures.py`, no picture read |
 | `godot/game/air/models/*`: the fighter and its paint | our own work | CC BY-NC 4.0, as the rest of the map | made of curves and painted by `godot/jet/`, no real type, no maker's sign |
 | `godot/game/audio/jet/`: its sounds | Work With Sounds / Torsten Nilsson; Joseph Sardin (BigSoundBank) | CC BY 4.0; free | cut and changed, see `godot/game/audio/CREDITS.md` |

@@ -1301,6 +1301,20 @@ Mistakes on the way:
   `tests/far_wood_look.tscn` (no car, no menu): one minute for a place in the cloud.
 - A second `build_pack.py` into the same folder left materials out of the pack: clear `game/zones` and `game/common` first when only one zone is made for a trial.
 
+## Grass across the asphalt (2027-01-02)
+- Strips of tall grass, half a metre to two wide, lay across roads in straight lines (michi's picture near Andermatt). They lie at the borders of the 64 m cells: the
+  collision keeps a triangle in the cell of its MIDDLE, and the grass mask of a cell was made from that cell's file alone. Long road triangles reach up to 15 m into the next
+  cell. Whatever reads a `col/` cell to know what covers the ground there must also read the triangles of the eight cells round it that reach in (`GrassField.over_edge`).
+- grass_test could not see it: it asked the mask only about triangles whose middle lies in the cell.
+
+## A zone packed twice in one checkout (2027-01-02)
+
+- build_pack.gd keeps what it made in `godot/game/zones/<zone>` and makes only what changed. A second trial of ti_1_m1 with other houses, packed over the
+  first one's folder, gave a pack without some materials ("Cannot open file ... materials/scissor_many_2s_....res", "could not load objects_31_3_3"):
+  Melide was drawn with ground and trees and not one house, and the run still ended well. With the folder moved away the same package gave a whole pack
+  (2,846 files made). Why the material files were missing was not looked into. For a trial: move `godot/game/zones/<zone>` away first, and search the log
+  of the picture for "Cannot open file" before you trust it.
+
 ## Motorbikes (`godot/game/bike/`, `godot/bikes/`, 2027-01-02)
 
 - Nothing holds the bike up but the front tyre and a small torque of the rider. Two hidden side wheels or a fixed upright torque would have been
@@ -1438,10 +1452,69 @@ michi, build 41: 13 to 17 fps at 170 to 200 km/h in Lugano, 70 standing. Not rep
 - The first step of a picture also holds what a test does after `await physics_frame`: 430 ms of "step game" were the test's own loading of the road net.
 - Still open: the first wall broken where the collision cell was not read yet (40 to 390 ms, now "body not ready" in the log of --slow).
 - The same 64 KB a buffer hold for a MultiMesh: the new hedges and potted plants made 3,300 more lists in central Lugano, 210 MB for 2 MB of places. Three quarters of all lists belonged to detail levels drawn to 50 m,
-  in tiles out to 1.5 km. `ChunkRange` keeps them off the card until the car comes near: 5,600 to 1,340 lists, 265 MB less, so the plants cost nothing. New repeated things should go through InstanceChunk.
+  in tiles out to 1.5 km. `ChunkRange` keeps them off the card until the car comes near: 5,600 to 1,340 lists, 265 MB less by this count. On the PC it did NOT show: 42 takes as much
+  as 41d (centre 9,045 and 9,040 MB, lap 10,099 and 10,116). So count by 64 KB a buffer only to find what is many, and believe only the number of the PC. New repeated things should go through InstanceChunk.
 - What `SlowFrames` called "sound" (450 ms after a jump) was the jump itself: code after an `await` runs before the first script. It has a name of its own now, "after waiting".
 - Lumps of a broken wall hung in the air: jammed in the opening, or lying on what was broken later. `Rubble._held_up` asks one piece a step whether anything is under it and lets it fall.
 - Credits for files of the game are read with `*` only: a line with `{a,b}` names nothing for `shared/assets/check.py --repo`, and the build and the push stop. Write each path.
+
+## Far levels in one mesh a tile, one value a house (2027-01-02, pack format 2, BUILDER 17)
+
+- 100 tiles round central Lugano, Ultra, `tests/card_memory.tscn`: 41,347 buffers in 2,976 MB before, 28,234 in 2,387 MB after: 589 MB less. Draw calls 20 % fewer, triangles 8 % more (a joined
+  mesh is not culled piece by piece). On the 25 innermost tiles alone it was only 163 MB: the fine levels stay there. Measure such a change with the outer tiles in.
+- What is left: the fine levels of houses have 5 to 7 surfaces in two levels, because pictures outside the shared arrays need a surface of their own.
+- White dots on far houses: the dissolve took its grain from the pixel, wall, roof and window parts each for themselves. Now from the house's place in the plan (`uv2.x`), the same in all its parts.
+  Parts without a wall near count as a house of their own only from 30 m on; before that 20,925 "houses" came out of 3,649.
+- `ivec4[index]` with a changing index in a shader: "OpVectorExtractDynamic is not supported yet", Godot's shader optimizer gives up on the whole shader. Write the choice out. The line is in the log only
+  with a renderer (xvfb-run), never headless: look for it after each change of a shader.
+- "Children name does not match parent name in hashtable" and "already has a parent" when jumping: the packs held the engine's own names ("@MeshInstance3D@4729"), and the running game gives the same
+  number again. The builder now names every node. Packs up to BUILDER 16 still have them.
+- `card_limit_test` needs `--quality=3` (4 checks fail otherwise); `destruction_test --what=wall` finds no free wall at spot_lugano_terminale, take ti_1_0_spawn_ligiaun.
+- A trial of some tiles without the package `far` prints SCRIPT ERRORs from far_view.gd: not a fault of the change.
+
+## The jet at 15 fps, and a card that is full (2027-01-02, for build 44)
+
+- michi's log, build 41d: 15 fps at 515 km/h, 52 ms of steps in a picture, "step game" 10 ms a step. It was the jet's cannon: every round asked, in every step, for the place of every car along its
+  whole line, and each answer was a linear search through the traffic. 34 rounds with a hundred cars each (firing along a motorway): 26.5 ms a step. Now `Traffic.along` sorts them by
+  the way, a round looks only at those it can be near to, and the copy comes from a dictionary: 1.6 ms. Measured headless in the cloud with a made-up row of cars; the log does not
+  say that michi was firing, the two wrecks and the rubble in it do.
+- `jet_test --only=gun` in Agno never showed it (1.5 ms): a cost that grows with rounds times cars needs a test with many of both.
+- Destruction asked for walls within `speed * 0.5 s`: 78 m for the jet. At most 46 m now.
+- After a jump or the way back from the free camera the map of a "standing" car is read with 16 jobs at once: 14 to 21 fps for 15 s on the PC. Now only while the frames stay below 24 ms.
+- The card went to 13.6 GB of 12.3 in a jump: the new map came while the old one was not given back. Now four frames' rest after `clear()`, and above 95 % objects further than 500 m wait
+  (`card_full`), the far view stands there. A step taken back that is needed again within two minutes waits twice as long the next time, so it does not swing between 80 and 45 %.
+  The effect on the card itself can only be measured on the PC.
+- Via Ruvigliana, tiles (39,18) and (39,19): two frames of half a second on the PC (build 42, first pass: sync + rest, then physics 495 ms), 127 ms on the second pass. Not reproduced headless: carried
+  over 1.5 km from (40,16) to (39,18) at 100 km/h no frame was above 41 ms and physics stayed at 0.3 ms, but that drive stopped before (39,19). Cause open.
+- "RID allocations of InstanceE leaked" at exit came already in tests of 1 January, before build 42, and not in every run (0 in five tries at quitting during and after a jump, 97 in one older run
+  of `jump_test`). It is written after the game has ended; cause not found.
+- Rubble hung in the air although `Rubble._held_up` looked under it (build 42, a house after five blasts): it lay on floors of rooms made behind a hole, whose picture a later blast had cut while the
+  floor's box stays for the wheels. `_floor_cut` compares the two. 7 such pieces before, 0 after (`tests/hanging_test.tscn`). A check that asks the physics only cannot see this: ask what is drawn.
+- A piece with one corner over an edge counted as held: now two of its five places must be. `get_meta(name, null)` prints an error when the mark is missing, 5,325 times in one test: ask `has_meta` first.
+- Panels and railings blown off had no "lies" mark and were never looked at again when they jammed, such as the white plate at the cornice. They have it now.
+- 42 is not slower than 41d: paired runs on the PC gave 65 / 67.6 / 63.6 fps, and single runs differ by 2 to 3 fps. Compare builds in pairs of runs only.
+
+## Rock and meadows of the mountains (2027-01-02)
+
+Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for everything high up: `shaders/mountain.gdshaderinc`, `tools/make_crag.py`. No new zone packs.
+
+- One rule (`bare_rock`: share of the map's rock layer around, steepness, altitude, noise) for near ground, blades and far view. With three rules grass grew on rock and the ground changed colour
+  where the far view begins.
+- Everything starts at 1,300 m and is complete at 1,700 m (`alpine`): the valleys keep their ground. Only the Rock layer looks new lower down too.
+- The fine stripes on all slopes were in the normals, not in a texture: a 2 m height grid laid on 1.5 m squares has a beat of 6 m. The normals of four neighbours are averaged high up.
+- Cliffs were a texture laid from above and drawn long. Now it is laid from three sides, in four sizes (12, 48, 192, 384 m).
+- Far peaks looked like salt and pepper: at 9 m a pixel each block of the texture is one pixel. Less contrast and flatter normals changed hardly anything; what helped was to fade the
+  192 m size out there and read the 384 m one softer (gradient x 1.8). Then ridges and gullies can be seen.
+- Light blue specks on far ridges were holes: near tiles and far ground fade into each other by leaving out opposite pixels, but they don't have the same height, and on a crest the one pixel
+  could miss both. Now one is whole before the other begins to go (`fade_comes`, `fade_goes`).
+- The layer Mud is not ground up here but the bed of the lakes: plants and meadow on it grew in the water.
+- The map has birches and round bushes up to the peaks: bushes above 1,600 m are small spruces, no tree above 2,250 m (`TREES_END`, in three places: tree_library.gd, far_wood, mountain.gdshaderinc).
+- A tree that is taken away keeps its number and gets a size of zero. Code that makes a body of it must skip it (`NearSolids.nothing`): a size of zero has no rotation.
+- On slopes of 45 degrees two of the three sides lay over each other like a net: the exponent of the weights is 14 instead of 6.
+- The jagged dark strip beside the line is the sloping edge of the road's own mesh where the ground (1.5 m squares) cuts it: that is in the zone files. The shader only gives it gravel (`lip`).
+- Trying colours: `tests/far_wood_look --grass=3 --watch=<file>` loads once (4 minutes in the cloud) and then draws the list in that file again with the shaders on the disk.
+  `look.tscn` with sky and clouds had not drawn after 7 minutes there.
+- Not measured in the cloud: fps and card memory (one more texture, 1024 x 1024; more reads for rock and grass above 1,300 m).
 
 ## The sun behind the mountains (2027-01-02, build 41d)
 
