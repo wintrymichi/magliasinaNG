@@ -78,6 +78,17 @@ static func _plain(material: String) -> String:
 	return material
 
 
+## How much of a layer of the ground lies under trees, by its name: from afar it is as dark as their shade (shaders/terrain.gdshader).
+static func under_trees(layer: String) -> float:
+	if layer.ends_with("Verge"):
+		return 0.5 if layer.begins_with("ForestFloor") else 0.0
+	if layer == "ForestRock" or layer.begins_with("BankFall"):
+		return 0.85
+	if layer == "Bank":
+		return 0.65
+	return 1.0 if layer.begins_with("ForestFloor") or layer == "BankWood" else 0.0
+
+
 ## -1: none.
 static func kind_of(material: String) -> int:
 	material = _plain(material)

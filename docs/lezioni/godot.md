@@ -1080,3 +1080,9 @@ Mistakes on the way:
 - A picture test with the whole game drew for 10 minutes and made no picture (the loading screen switches the 3D view on again). For places of the map take
   `tests/far_wood_look.tscn` (no car, no menu): one minute for a place in the cloud.
 - A second `build_pack.py` into the same folder left materials out of the pack: clear `game/zones` and `game/common` first when only one zone is made for a trial.
+
+## Grass across the asphalt (2027-01-02)
+- Strips of tall grass, half a metre to two wide, lay across roads in straight lines (michi's picture near Andermatt). They lie at the borders of the 64 m cells: the
+  collision keeps a triangle in the cell of its MIDDLE, and the grass mask of a cell was made from that cell's file alone. Long road triangles reach up to 15 m into the next
+  cell. Whatever reads a `col/` cell to know what covers the ground there must also read the triangles of the eight cells round it that reach in (`GrassField.over_edge`).
+- grass_test could not see it: it asked the mask only about triangles whose middle lies in the cell.

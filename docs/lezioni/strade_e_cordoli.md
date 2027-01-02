@@ -225,6 +225,11 @@ nothing changed for good) and the loading by the mod's modScript are still to be
   on a plane cut through both. The middle reaches out to that island ring, the road faces under it go, and the top
   never goes under the highest terrain vertex round each point. The mean of an OSM ring arc is off-centre: use the
   box of the joined ways.
+- "The highest terrain vertex round each point" made the greens a heap of broken faces up to 80 degrees steep, and in San Vittore the setts too (michi's picture,
+  2027-01-02): a jump of half a metre from one 1.5 m square to the next. 84 of the 157 middles of Ticino. `round_greens.py` turns it round: the foot of the
+  kerb gives the plane, the green is one even dome on it, and the ground goes down below (`clean_ground` only lowers, so it stays there).
+  Measure: `round_greens.faults` (greens with a face over 30 degrees), 0 after the step.
+- What a hand-made place builds on a middle (Manno's column, Cadenazzo's letters) fits the old green: those middles stay.
 
 ## Paved edges and drivable ground
 

@@ -27,6 +27,7 @@ ZONE_ONLY = {
     "lugano_corsie": "four places of Lugano by hand; none in the Malcantone",
     "low_tubes": "railway tunnels under a street or a square with a mound over them; the Malcantone has no tunnels",
     "calm_lines": "walls, pavements and yards of the zones; the look of the Malcantone Nightly is approved as it is",
+    "round_greens": "the middles of the roundabouts of the Ticino map; the look of the Malcantone Nightly is approved as it is",
     "clean_ground": "ground through floors and blades before walls, in the zones; the look of the Malcantone Nightly is approved as it is",
     "drive_check": "a report on the roads of a zone; the Malcantone has check_level.py and drive_test.py",
     "citta": "the blocks of the cities in dati/citta.json; the Malcantone has villages and its shapes are streamed",
