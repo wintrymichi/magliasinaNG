@@ -1145,3 +1145,16 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - An overview alone must not stand in for the close scales: 40 m a pixel blown up fifteen times looked broken. `MapTiles.sharp(m)` says when the
   printed map is good enough; otherwise the roads are drawn. Look at the pictures with AND without `ticino.tmap`.
 - swissNAMES3D gives a place once per language at the same point (Lugano and Ligiaun). The search keeps them all, a label takes the post's name.
+
+## The people on the street and the player on foot (2027-01-02)
+
+- Cloth under cloth came through as soon as a figure bent: what lies under another piece for good is cut out at the export (`covered` in `godot/people/export.py`),
+  with two rings of triangles left along the edges. Two thin shells so near each other cannot be kept apart by weights.
+- Bone weights by the distance to the bones alone gave the sides of stout figures to the arms: walking pulled the jacket off the shirt. `wear._arms` has a line between sleeve and side.
+- A shell thinner than the marching cubes' cell (5 mm) tears. Jackets reach a little into the body now; that inside is then cut out.
+- Blender's joints came into Godot with Blender's axes (z up) under turned hips: a pose in the game's axes is `BLENDER_BACK * q * BLENDER` (`Person._turn`).
+- Arms by angles never found hips or chin. Gestures name where the wrist is and where the elbow points, two bones are solved (`Person._reach`).
+- `TrafficNet.limit` counts thirds of m/s (50 km/h is 42): taken for m/s, no road was slow enough and nobody appeared, without an error.
+- `Parked.door()` looks for a free side: the player's own body, which stands there, is no wall for it.
+- A test that switches `RenderingServer.render_loop_enabled` off hangs here: the warm-up of the shaders and the loading screen wait for `frame_post_draw`.
+- The software renderer needs minutes for one picture of the whole game at full quality. For figures alone a tiny project with links to `people/` and the shader gives one in ten seconds.

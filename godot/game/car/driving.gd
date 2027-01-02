@@ -30,6 +30,8 @@ const OPTIONS := {
 			"Muri delle case, guardrail, alberi, pali e cartelli si rompono se l'urto è abbastanza forte."],
 	"traffic": ["Traffico", ["No", "Poco", "Normale", "Tanto", "Ora di punta"], 2,
 			"Cambia con l'ora del giorno. Ora di punta: sempre come alle 17:30, con la coda alla dogana di Ponte Tresa. Nelle gare la strada è chiusa."],
+	"people": ["Gente per strada", ["Nessuno", "Poca", "Normale", "Tanta"], 2,
+			"Passanti sui marciapiedi: parlano, si spaventano, rispondono al clacson. A piedi ci si può fermare a chiacchierare."],
 }
 
 var _cfg := ConfigFile.new()
