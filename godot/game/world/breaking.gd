@@ -493,7 +493,7 @@ func _flatten(b: Node3D, e: Dictionary, i: int, v: Vector3) -> void:
 	var t := b.global_transform
 	d.solids.hide_one(e, i, "gone")
 	b.queue_free()
-	var mesh: Mesh = e.chunk.mesh
+	var mesh: Mesh = RoadPlants.near() if e.chunk.kinds else e.chunk.mesh
 	var size := NearSolids._xf(e.chunk, i).basis.get_scale().x
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh

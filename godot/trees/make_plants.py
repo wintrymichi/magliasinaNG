@@ -89,7 +89,7 @@ def skin(s, x, seed):
 
 def hedge(rng):
     levels = []
-    for cards, size, far in ((1150, 0.30, False), (230, 0.56, True)):
+    for cards, size, far in ((1150, 0.30, False), (560, 0.39, True), (165, 0.64, True)):
         g = Part()
         g.far = Out() if far else None
         k = 1 if far else 2
@@ -140,6 +140,17 @@ def hedge(rng):
                 foot[1] = 0.02 + 0.05 * rng.random()
             card(g, foot, a, face, L, int(rng.integers(4)), 0.0, (light, light, 0.0), n, bend=rng.uniform(-0.05, 0.12), soft=0.62, sway=0.15)
         levels.append([("leaf", g.far if far else g)])
+    # from 150 m on only its skin, in the mean colour of the leaves (blue 0.4: shaders/plants.gdshaderinc)
+    g = Part()
+    ss = np.array([0.0, 0.36, 0.42, 0.58, 0.64, 1.0])
+    P, N = (np.stack(a, 1) for a in zip(*(skin(ss, np.full(len(ss), x), 1.0) for x in (-LONG / 2, LONG / 2))))
+    C = np.empty(P.shape[:2] + (4,))
+    C[..., 0], C[..., 1], C[..., 2], C[..., 3] = np.interp(P[..., 1], (0, TALL), (0.55, 1.0)), 0, 0.4, 0
+    g.quad_grid(P, N, C)
+    for e, sx in ((0, -1), (-1, 1)):
+        ring = P[:, e]
+        g.quad_grid(np.stack([ring, np.broadcast_to(ring.mean(0), ring.shape)], 1), np.array([sx, 0.0, 0.0]), np.stack([C[:, e]] * 2, 1), flip=sx < 0)
+    levels.append([("leaf", g)])
     return levels
 
 

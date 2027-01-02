@@ -448,7 +448,9 @@ func _shape(mesh: Mesh, r: Dictionary, size: float) -> Shape3D:
 func _rule(mesh: Mesh) -> Dictionary:
 	if _rules.has(mesh):
 		return _rules[mesh]
-	var r := rule_for(mesh.resource_path.get_file().get_basename(), mesh.get_aabb())
+	var file := mesh.resource_path.get_file().get_basename()
+	var near := RoadPlants.near() if RoadPlants.HEDGE in file else null
+	var r := rule_for(file, (near if near else mesh).get_aabb())
 	_rules[mesh] = r
 	# what bends when it is hit: its triangles must be there then, and the disk may be slow
 	if r.get("rail", false) or r.get("kind") == "post" and r.stuff == "metal":

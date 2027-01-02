@@ -12,11 +12,16 @@ const HEDGE := "cypress_hedge"
 const KINDS := ["laurel", "beech", "cypress", "box"]
 const SHARE := [0.42, 0.68, 1.0]
 const LOW := 1.0                       ## m: lower ones are of box
+## m: up to where our three finer models of a hedge are drawn, the fourth from there on; and the side of the squares in which each is drawn.
+## The packages have one list for a whole tile, and the card takes every triangle of a list, also of what is too far for this level.
+const SPANS := [24.0, 70.0, 150.0]
+const SQUARES := [16.0, 48.0, 96.0]
 const LINK := 1.25                     ## pieces nearer than this many lengths are one hedge, and of one kind
 
 static var _lock := Mutex.new()
 static var _mats := {}
 static var _hedge: ShaderMaterial
+static var _finer: Array[ArrayMesh] = []          # our first three models; the packages' own mesh gets the fourth
 
 
 ## On the main thread, before the map loads.
@@ -46,6 +51,10 @@ static func setup() -> void:
 	for i in KINDS.size():
 		_hedge.set_shader_parameter("albedo_%d" % i, load("res://trees/textures/leaf_%s.webp" % KINDS[i]))
 		_hedge.set_shader_parameter("normal_%d" % i, load("res://trees/textures/leaf_%s_n.webp" % KINDS[i]))
+	for l in SPANS.size():
+		var b := ArrayMesh.new()
+		_dress(b, ["hedge"], l)
+		_finer.append(b)
 
 
 ## On a worker thread, before the mesh is shown. False if it is no pot or hedge of ours.
@@ -65,7 +74,8 @@ static func dress(mesh: Mesh) -> bool:
 	_lock.lock()
 	if not m.has_meta("dressed"):
 		m.set_meta("dressed", true)
-		_dress(m, what, mini(n.get_slice("_", n.get_slice_count("_") - 1).to_int(), 1 if what[0] == "hedge" else 2))
+		var level := n.get_slice("_", n.get_slice_count("_") - 1).to_int()
+		_dress(m, what, SPANS.size() if what[0] == "hedge" else mini(level, 2))
 	_lock.unlock()
 	return true
 
@@ -159,3 +169,45 @@ static func hedges(root: Node3D, tile: Vector2i) -> void:
 		for i in range(0, c.xf.size(), 12):
 			out.append(kinds[of[Vector2i(roundi((c.position.x + c.xf[i + 3]) * 10.0), roundi((c.position.z + c.xf[i + 11]) * 10.0))]])
 		c.kinds = out
+		if _finer.is_empty():
+			continue
+		if c.get_meta("level", 0) > 0:
+			root.remove_child(c)
+			c.free()
+			continue
+		c.lod = Vector3(SPANS[-1], 0, 0)
+		c.visibility_range_begin = SPANS[-1]
+		for l in range(SPANS.size() - 1, -1, -1):
+			_squares(c, l)
+
+
+## The pieces of c once more, as the finer model l, in small squares. They come right after c, as further levels of the same things (NearSolids._things).
+static func _squares(c: InstanceChunk, l: int) -> void:
+	var side: float = SQUARES[l]
+	var of := {}
+	for i in range(0, c.xf.size(), 12):
+		of.get_or_add(Vector3i(floori(c.xf[i + 3] / side), 0, floori(c.xf[i + 11] / side)), []).append(i)
+	for q: Vector3i in of:
+		var n := InstanceChunk.new()
+		var mid := Vector3(q.x + 0.5, 0, q.z + 0.5) * side
+		for i: int in of[q]:
+			mid.y += c.xf[i + 7] / of[q].size()
+		for i: int in of[q]:
+			var row := c.xf.slice(i, i + 12)
+			row[3] -= mid.x
+			row[7] -= mid.y
+			row[11] -= mid.z
+			n.xf.append_array(row)
+			n.kinds.append(c.kinds[i / 12])
+			n.half = maxf(n.half, Vector3(row[3], row[7], row[11]).length() + 2.5)
+		n.mesh = _finer[l]
+		n.position = c.position + mid
+		n.set_meta("level", l + 1)
+		n.lod = Vector3(SPANS[l - 1] if l > 0 else 0.0, SPANS[l], 0)
+		n.visibility_range_end = SPANS[l]           # InstanceChunk.apply() leaves alone what has none
+		c.add_sibling(n)
+
+
+## For one that lies on the ground (Breaking), and for the size of the solid (NearSolids).
+static func near() -> Mesh:
+	return _finer[0] if _finer else null
