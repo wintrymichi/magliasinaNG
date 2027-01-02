@@ -23,6 +23,7 @@ static func load_all() -> void:
 	c.resize(16)
 	material.set_shader_parameter("paints", c)
 	material.set_shader_parameter("glyphs", load("res://traffic/plates.png"))
+	material.set_shader_parameter("liveries", load("res://traffic/liveries.webp"))
 	glass = ShaderMaterial.new()
 	glass.shader = load("res://shaders/traffic_glass.gdshader")
 	glass.render_priority = CarShade.GLASS

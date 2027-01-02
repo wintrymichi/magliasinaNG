@@ -1,4 +1,4 @@
-"""A twelve-metre bus."""
+"""A twelve-metre bus with a low floor: the yellow one of the towns. Its colours are a picture (make_liveries.py)."""
 import numpy as np
 
 import carlib as c
@@ -33,14 +33,14 @@ class Bus(Vehicle):
     def set(self):
         ws = view("front", [(0, 1.02), (1.10, 1.02), (1.10, 2.48), (0, 2.50)], .09, front=-5.4)
         sign = view("front", [(0, 2.56), (1.02, 2.56), (1.02, 2.80), (0, 2.82)], .04, front=-5.4)
-        band = view("side", [(-5.42, 1.16), (5.45, 1.16), (5.45, 2.46), (-5.42, 2.46)], .07, out=.9)
+        band = view("side", [(-5.42, .98), (-4.30, .98), (-4.02, 1.16), (5.05, 1.16), (5.05, 2.50), (-5.42, 2.50)], .07, out=.9)
         rw = view("front", [(0, 1.72), (.98, 1.72), (.94, 2.46), (0, 2.46)], .07, back=5.2)
         head = view("front", [(.70, .66), (1.10, .68), (1.12, .88), (.80, .88)], .03, front=-5.4)
         tail = view("front", [(1.00, .84), (1.14, .84), (1.14, 1.42), (1.00, 1.42)], .02, back=5.2)
         gaps = lambda P: .035 - np.min([np.abs(P[:, 2] - q) for q in self.posts], axis=0)
         self.cuts = (
             ("seal", band, "body"), ("glass.a", lambda P: np.maximum(grown(band, -.025)(P), gaps(P)), "seal"),
-            ("frit", grown(ws, .025), "body"), ("glass.s", ws, "frit"), ("panel", sign, "body"),
+            ("frit", grown(ws, .025), "body"), ("glass.s", ws, "frit"), ("display", sign, "body"),
             ("frit", grown(rw, .02), "body"), ("glass.r", rw, "frit"),
             ("head", head, "body"), ("blink_f", lambda P: 1.00 - P[:, 0], "head"), ("core", grown(head, -.024), "head"),
             ("ring", grown(tail, .010), "body"), ("tail", tail, "ring"), ("blink_r", lambda P: 1.25 - P[:, 1], "tail"),
@@ -78,7 +78,8 @@ class Bus(Vehicle):
             c.tube("metal", [(x, .62, z), (x, 2.85, z)], .017, 5, m, caps=False)
 
     def more(self, m, k, level):
-        block(m, "paint", (0, 3.03, -.9), (.82, .07, 1.7), level, .05)
+        for z, long, high in ((-1.9, 1.15, .13), (3.9, 1.45, .10)):            # cooling, and what the engine needs
+            block(m, "paint", (0, 2.97 + high / 2, z), (.84, high / 2 + .05, long), level, .05)
         if level < 2:
             for z in (-4.80, -.15):                          # doors, on the right side only
                 x = float(k.on_side([z], [1.0])[0][0])
