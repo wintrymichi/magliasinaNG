@@ -145,11 +145,23 @@ func _headlights() -> void:
 		_back.light_specular = 0.0                 # it shone in the dials
 		_back.light_volumetric_fog_energy = 0.0
 		car.add_child(_back)
+		# the red of the rear lamps on the road behind
+		_tail = SpotLight3D.new()
+		_tail.light_color = Color(1.0, 0.055, 0.03)
+		_tail.spot_range = 5.5
+		_tail.spot_attenuation = 1.2
+		_tail.spot_angle = 62.0
+		_tail.spot_angle_attenuation = 0.9
+		_tail.rotation_degrees = Vector3(-48, 180, 0)
+		_tail.light_volumetric_fog_energy = 0.3
+		car.add_child(_tail)
+		_place_tail()
 	if _head:
 		_head.visible = on
 		if not on:
 			RenderingServer.global_shader_parameter_set("headlight_at", Vector4.ZERO)
 		_back.visible = on
+		_tail.visible = on
 		var fine: bool = Graphics.get_option("lights") >= 2
 		_head.shadow_enabled = fine
 		_head.light_projector = beam(high) if fine else null
@@ -163,6 +175,23 @@ func _headlights() -> void:
 
 
 var _heads_at := Vector3(0, HEADS_HIGH, -2.08)
+var _tail: SpotLight3D
+
+
+func _brakes() -> bool:
+	var m: StandardMaterial3D = null
+	if car is CarBody:
+		m = (car as CarBody).brake_lights
+	elif car is BikeBody:
+		m = (car as BikeBody).mats.lamp_rear
+	return m != null and m.emission_energy_multiplier > 2.5
+
+
+## Behind a car two lamps, behind a motorbike one: a narrower patch.
+func _place_tail() -> void:
+	var bike := _heads_at.z > -1.5
+	_tail.position = Vector3(0, 0.85, 1.05) if bike else Vector3(0, 0.75, 2.25)
+	_tail.spot_angle = 44.0 if bike else 54.0
 
 
 ## The headlights hang on this from now on: the car, or a ride with lamps of its own (then `at` is their place).
@@ -173,6 +202,8 @@ func carry(what: Node3D, at := Vector3(0, HEADS_HIGH, -2.08)) -> void:
 		_head.reparent(car, false)
 		_head.position = at
 		_back.reparent(car, false)
+		_tail.reparent(car, false)
+		_place_tail()
 	_headlights()
 
 
@@ -225,6 +256,8 @@ func _process(dt: float) -> void:
 		var f := -car.global_basis.z
 		var beam := Vector2(f.x, f.z).normalized() * (2.0 if high else 1.0) if on else Vector2.ZERO
 		RenderingServer.global_shader_parameter_set("headlight", Vector4(car.global_position.x, car.global_position.z, beam.x, beam.y))
+	if on and _tail:
+		_tail.light_energy = move_toward(_tail.light_energy, 5.0 if _brakes() else 1.8, dt * 40.0)
 	if on and _head and _head.is_inside_tree():
 		_look_ahead(dt)
 		var at := _head.global_position

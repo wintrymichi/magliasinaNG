@@ -18,7 +18,8 @@ import numpy as np
 
 SIDE = 4.0
 # how many ranks each coarser level keeps; what `keep` in the shader still wants where the level begins, and a little more
-KEPT = [1.0, 0.62, 0.27]
+KEPT = [1.0, 0.62, 0.22, 0.12, 0.046]
+FLAT = 2                       # from this level on a blade is one triangle; the levels after it differ only in KEPT
 
 
 class Out:
@@ -101,6 +102,7 @@ FLOWERS = [([0.80, 0.78, 0.70], 0.013), ([0.78, 0.55, 0.03], 0.011), ([0.30, 0.1
 
 def meadow(level, seed=3):
     rng = np.random.default_rng(seed)
+    kept, level = KEPT[level], min(level, FLAT)
     o, n = Out(), 3600
     foot = spread(rng, n, 420, 0.065)
     rank = rng.permutation((np.arange(n) + 0.5) / n) * 0.94
@@ -109,7 +111,7 @@ def meadow(level, seed=3):
         s, way = r.random(), r.uniform(0, 2 * np.pi)
         tall = r.uniform(0.55, 1.0)
         lean = r.uniform(0.15, 0.75)
-        if rank[k] > KEPT[level]:
+        if rank[k] > kept:
             continue
         kind = r.random()
         if kind < 0.018:                                      # a flower on its stalk
@@ -162,13 +164,14 @@ def fern(o, r, foot, rank, s, level):
 def wood(level, seed=8):
     """The floor of a wood: ferns, saplings' leaves, thin grass."""
     rng = np.random.default_rng(seed)
+    kept, level = KEPT[level], min(level, FLAT)
     o, n = Out(), 480
     foot = spread(rng, n, 60, 0.16)
     rank = rng.permutation((np.arange(n) + 0.5) / n) * 0.94
     for k in range(n):
         r = np.random.default_rng(seed * 100003 + k)
         s, way, kind = r.random(), r.uniform(0, 2 * np.pi), r.random()
-        if rank[k] > KEPT[level]:
+        if rank[k] > kept:
             continue
         if kind < 0.045:
             fern(o, r, foot[k], rank[k], s, level)
@@ -183,6 +186,7 @@ def wood(level, seed=8):
 def tall(level, seed=21):
     """Grass that nobody mows: long blades and stalks with loose seed heads, in tufts of mixed length."""
     rng = np.random.default_rng(seed)
+    kept, level = KEPT[level], min(level, FLAT)
     o, n = Out(), 2100
     foot = spread(rng, n, 260, 0.085)
     rank = rng.permutation((np.arange(n) + 0.5) / n) * 0.94
@@ -190,7 +194,7 @@ def tall(level, seed=21):
     for k in range(n):
         r = np.random.default_rng(seed * 100003 + k)
         s, way, kind = r.random(), r.uniform(0, 2 * np.pi), r.random()
-        if rank[k] > KEPT[level]:
+        if rank[k] > kept:
             continue
         if kind < 0.62:
             blade(o, r, foot[k], rank[k], s, r.uniform(0.5, 0.95), r.uniform(0.009, 0.016), r.uniform(0.25, 0.8), way, [3, 2, 1][level])
@@ -224,7 +228,7 @@ if __name__ == "__main__":
     out = sys.argv[sys.argv.index("--") + 1]
     os.makedirs(out, exist_ok=True)
     for name, make in (("meadow", meadow), ("wood", wood), ("tall", tall)):
-        for level in range(3):
+        for level in range(len(KEPT)):
             o = make(level)
             with open(os.path.join(out, f"{name}_{level}.patch"), "wb") as f:
                 o.write(f, {"name": name, "level": level})

@@ -21,6 +21,9 @@ var _reading := {}                       # path -> Array of [chain, place in it]
 var _tiles: Array = []                   # nodes of tiles still to look at in this round
 var _at := 0
 var _near := 0                           # wanted and not there, near the car, seen in the round so far
+const WAIT_M := 500.0
+var missing_here := 0                    ## of these, nearer than WAIT_M: a loading screen waits for them only. Tiles farther away keep coming with new ones
+var _here_now := 0
 var missing := 0                         ## the same for the last whole round
 var rounds := 0
 var _counts := false                     # a whole round has been looked at since again()
@@ -135,8 +138,10 @@ func step(world: TicinoWorld, most: int) -> int:
 		if _tiles.is_empty():
 			if _counts:
 				missing = _near
+				missing_here = _here_now
 			_counts = true
 			_near = 0
+			_here_now = 0
 			rounds += 1
 			for k: String in world.loaded:
 				if world.loaded[k].has_meta("levels"):
@@ -173,6 +178,7 @@ func step(world: TicinoWorld, most: int) -> int:
 				elif far < ahead:
 					if far < 0.0:
 						_near += 1
+						_here_now += int(l.mid.distance_squared_to(here) < WAIT_M * WAIT_M)
 					if _reading.has(l.path):
 						if not _reading[l.path].any(func(e: Array) -> bool: return is_same(e[1], l)):
 							_reading[l.path].append([chain, l, tile])
@@ -217,6 +223,8 @@ func again() -> void:
 	_tiles.clear()
 	_near = 0
 	missing = 1 << 20
+	_here_now = 0
+	missing_here = missing
 	_counts = false
 
 

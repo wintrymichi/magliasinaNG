@@ -1508,8 +1508,7 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
 - Everything starts at 1,300 m and is complete at 1,700 m (`alpine`): the valleys keep their ground. Only the Rock layer looks new lower down too.
 - The fine stripes on all slopes were in the normals, not in a texture: a 2 m height grid laid on 1.5 m squares has a beat of 6 m. The normals of four neighbours are averaged high up.
 - Cliffs were a texture laid from above and drawn long. Now it is laid from three sides, in four sizes (12, 48, 192, 384 m).
-- Far peaks looked like salt and pepper: at 9 m a pixel each block of the texture is one pixel. Less contrast and flatter normals changed hardly anything; what helped was to fade the
-  192 m size out there and read the 384 m one softer (gradient x 1.8). Then ridges and gullies can be seen.
+- Far peaks looked like salt and pepper. First taken for too much contrast, then for too fine a size; the cause was the picture without mipmaps (see below). The 384 m size, read softer, stays.
 - Light blue specks on far ridges were holes: near tiles and far ground fade into each other by leaving out opposite pixels, but they don't have the same height, and on a crest the one pixel
   could miss both. Now one is whole before the other begins to go (`fade_comes`, `fade_goes`).
 - The layer Mud is not ground up here but the bed of the lakes: plants and meadow on it grew in the water.
@@ -1524,7 +1523,13 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
 - Loose stones are part of the meadow's patch mesh (`GrassField._with_stones`, rank 2 and more) and cost no draw; the shader hides them below 1,300 m. Adding to a loaded mesh: set its tangents to null,
   they were made for the old number of corners and the mesh comes out empty.
 - The road's side gets gravel with tufts of grass. The mesh has no value across the road (its uv are the map's), so "more grass towards the lower edge" can only follow the steepness.
-- Not measured in the cloud: fps and card memory (one more texture, 1024 x 1024; more reads for rock and grass above 1,300 m).
+- On the card the mountains cost 4 to 5 ms at 1440p (96 to 70 and 80 to 55 fps), and 0.5 to 0.7 ms in Lugano. What was wrong, found by reading:
+  - `crag.png` was imported as Godot does it by default: no mipmaps and not compressed. Each far pixel read a texel of its own out of 4 MB, and that was also the salt and pepper of the far peaks.
+    Look at the .import file of every new picture (`compress/mode=2`, `high_quality=true`, `mipmaps/generate=true`, `fix_alpha_border=false`), against one that is right (weather.png).
+  - Rock and meadow were both worked out and then mixed, and under both the map's own layers, up to eight reads that nobody saw.
+  - Each vertex of each blade read heights, layers and noise, also the blades that its rank hides at that distance. Now the rank is looked at first; that helps in the valleys too.
+  - In town every pixel of the ground asked four layers whether they are rock, and every pixel of a road read two noises for its sloping side. Now a tile knows (`mountains`) whether it has any of that,
+    and the noises are read on the slope only.
 
 ## The sun behind the mountains (2027-01-02, build 41d)
 
@@ -1538,3 +1543,42 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
   with hard edges beside sky, and a straight vertical edge. Beyond the steps the line of the mountains says what is mirrored, softly.
 - `tests/boat_water.tscn --ridge=1100 --hour=18.9` has a mountain 6 km away before the sun: seconds instead of the map's minutes.
 - Two runs of the map at once, or the map and an editor import, are too much for 16 GB here: the kernel kills one. One at a time.
+
+## Loading screens and the way back from the free camera (2027-01-02, for build 45)
+
+- Every loading screen drew its map anew in each frame: 50,857 draw calls for the canton, 18,941 for a place, 45 to 50 ms, so the map loaded at 18 fps (found by the PC thread in the log: the same number
+  of draws in 365 lines with no tile there). `MapSheet` now draws roads and names once into a SubViewport: 39 and 25 draws, 0.15 % of the pixels differ visibly. Godot keeps the list of a
+  CanvasItem, but draws it again in every frame: thousands of lines belong in a picture or one mesh.
+- 3D was off the whole time, as it should be. "draws" in the log counts the 2D of the screen too.
+- A transparent SubViewport holds colours with their alpha multiplied in. Blended as premultiplied, it does not fade with `modulate` (only the alpha goes): `picture_over.gdshader` takes it out again.
+  `MODULATE` is no name in a canvas shader of 4.8.
+- The way back from the free camera took everything away and loaded it again. Now what both places need stays (up to 7 km). From 1.2 km it took 4.1 s headless; the gain from farther away is not proven, the PC must tell. In the first version the
+  guess was that tiles were still waiting to be freed after the flight: counted, there were none.
+- `TicinoWorld.clear()` freed 47,000 nodes in one frame (2.7 s on the PC), and new ones came before the card had given anything back. Now they go 20 ms a frame behind the screen, and nothing new
+  starts until they are gone.
+- The same jump took 7 s in one run and 13 in the next, with old and new code: the loading screen waited until no fine level was missing anywhere, and every tile that came meanwhile brought new ones.
+  It waits for those nearer than 500 m now (`Levels.missing_here`); three runs then ended with the same 376 tiles. Measure a time twice before calling a change faster.
+
+### The dark night of Agno, and the shade on the roads (same day)
+
+- The ground had twice the light of the owner's picture, and the towns' glow reached halfway up the sky: `NIGHT_LIFT`, the moon and the sky's `towns()` are down.
+  Half the light alone changed little: auto exposure opened by 1.45 and took it back. At night it may open by 1.1 only.
+- By night the eye sees no straw: grass and meadows turn dark green in the shader (global `dark`).
+- Lamps of a village on a far ridge, one behind the other, added up to one white patch: far ones have weaker cores and no white in them (`lamp_halo`, `far_lights`).
+- Cars and bikes throw the red of their rear lamps on the road (`NightLights._tail`).
+- The darker asphalt (0.060) made the shade on roads nearly black and blue: 0.079 now, more of the sunlit ground's light in the shade (`FILL` 0.50), less of the blue sky's.
+- The middle of Lugano no longer fits into the cloud's 16 GB with the software renderer: Melide and Agno do.
+
+## The windows at night (2.1.2027)
+
+- **Houses near by were dark at night.** Only windows whose material the map calls lit (`bld_house_lit`) shone: a few per cent of the houses; `bld_openings_lit`, the
+  town blocks (`mp_citta_*`) and every hand-made place had none. A wrong belief in `surfaces.gd` hid it: a comment said that build_pack.gd does `bld_openings_lit`.
+- Now each window decides for itself in the shader (`home_light.gdshaderinc`): from the uv and its change to the next pixel it finds the middle of its window in
+  the world, and from that place come the numbers for lit or not, colour, drawn curtains, stairwell. `HomeLights.SHARE`: how many by the hour. No new zones, no lights.
+- A number that is rounded from a place jumps when the last digit does, and a window flickers: the numbers here go up and down without a step (`there_and_back`).
+- `HomeWindows` lists the windows of 142 materials of the hand-made houses. It was made by running the `textures()` of the map's steps and keeping each cell of which 18 % or
+  more is a pane (dark, blue a tenth above red). An atlas that changes needs its row again; about 25 mostly of shops in the Malcantone are missing (they stay dark).
+- `const X: Array[PackedInt32Array] = [[...], ...]` gives arrays of which only some have their content when read at run time, without an error. A plain `const X := [...]` works.
+- `Game.option` cuts at a second `=`: a `--list=` with `hour=22` in it must be read from the arguments themselves.
+- `tests/windows_look.tscn`: the tiles round one place at night in a minute or two, also in the centre of Lugano, whose whole map does not fit into the cloud's memory.
+  `--find=zurigo` prints where the meshes of a name are, `--count=1` the triangles by material.
