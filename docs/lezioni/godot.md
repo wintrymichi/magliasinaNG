@@ -209,6 +209,7 @@
   drew every car without wheels since the body has a mirror; it is a scene now.
 - Long soft springs: the wheel rests 18 cm above its lowest point and 26 cm under its highest. With 0.86 of the grip and the centre of mass at 0.70 m the
   car slides before it tips over (half the track over the height: 1.3 g, the tyres give 0.94 g).
+- The spare wheel's holder had three arms; inside the round rim that read as a real maker's badge. Now five. Look at round parts from afar for such likenesses.
 - After a jump its springs went 20 cm past their end. What helped: the rubber stop begins earlier on a long travel, more damping on the way in, and a limit
   of the wheel's load that grows with the car's mass. A higher and shorter box that collides made it worse: the box had caught part of the blow.
 - `use_car` from one car to another sends no `ready_to_drive`: a test that waits for it must `jump_to` first, or it waits for ever.

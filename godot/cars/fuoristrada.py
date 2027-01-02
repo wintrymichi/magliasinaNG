@@ -517,7 +517,7 @@ def rear(parts):
     mid = (a + b) / 2 + up * .205 + along * .02
     S.merge(wheel(), np.stack([up, np.cross(along, up), along], 1), mid)
     between(S, "alu", mid - up * .16, mid + up * .075, .020, 14)
-    for t in (30, 150, 270):
+    for t in range(18, 378, 72):                                            # five arms: three in the round rim read as a maker's badge
         d = np.cross(up, along) * np.cos(np.radians(t)) + along * np.sin(np.radians(t))
         p = mid + up * .082
         c.slab("alu", p + d * .050, (.060, .006, .013), .004, np.stack([d, up, np.cross(d, up)], 1), S, 1)
