@@ -30,6 +30,13 @@ var _open := Button.new()
 var _world: TicinoWorld
 var _fade: Tween
 var _had_3d := true
+## While the video at the start covers this, and a moment longer: all Ticino stays, the sheet on which the video ends.
+## Nothing of it is drawn under the video: its map costs time that the video needs.
+var hold := false:
+	set(v):
+		hold = v
+		_root.visible = not v
+var _held: Array = []                    # the place to show after it
 
 
 func _init() -> void:
@@ -127,6 +134,11 @@ static func _grid(m: float) -> String:
 
 ## `place` is "" while it is not known yet; `world` tells how far it is, `spot` ({tile, p}) what the map shows.
 func begin(place: String, world: TicinoWorld, version := "", spot := {}) -> void:
+	_held = []
+	if hold and spot:
+		_held = [place, world, version, spot]
+		_world = world
+		return
 	if _fade:
 		_fade.kill()
 	if not visible or _place.text == "":
@@ -158,6 +170,14 @@ func begin(place: String, world: TicinoWorld, version := "", spot := {}) -> void
 	_root.modulate.a = 1.0
 	visible = true
 	get_viewport().disable_3d = true         # nobody sees it: all the time goes to the loading
+
+
+## The video is over: its last picture is still fading, then the place comes, unless it is loaded by then.
+func let_go() -> void:
+	hold = false
+	await get_tree().create_timer(1.2).timeout
+	if _held and visible and _world:
+		begin.callv(_held)
 
 
 func _process(_dt: float) -> void:

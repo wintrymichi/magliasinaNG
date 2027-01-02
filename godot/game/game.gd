@@ -172,6 +172,8 @@ func _ready() -> void:
 	var video := Intro.find() if alone else null
 	if video:
 		intro = Intro.new(video)
+		loading.hold = true
+		intro.done.connect(loading.let_go)
 		add_child(intro)
 	Settings.hide_mouse()
 	car.ground_of = world.ground_name

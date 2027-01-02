@@ -18,7 +18,7 @@ run/flush_stdout_on_print=true
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://ui/brand/icon.png"
 config/windows_native_icon="res://ui/brand/icon.ico"
-boot_splash/bg_color=Color(0.0627451, 0.101961, 0.133333, 1)
+boot_splash/bg_color=Color(0.933333, 0.937255, 0.913725, 1)
 boot_splash/show_image=false
 
 [autoload]
