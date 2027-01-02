@@ -31,13 +31,13 @@ func _ready() -> void:
 	var out := Game.option("out", "/tmp")
 	var holder := Node3D.new()
 	add_child(holder)
-	var paint := [0, 5, 2, 1, 4, 0, 3, 11]
+	var paint := [0, 5, 2, 1, 4, 0, 3, 18, 16, 17, 20]
 	RenderingServer.render_loop_enabled = false
 	for shot: Array in [] if Game.option("near") != "" or Game.option("night") != "" else [["front", 0, 0.65], ["back", 0, PI - 0.6], ["side", 0, PI / 2], ["level1", 1, 0.65], ["level2", 2, 0.65]]:
 		for c in holder.get_children():
 			c.free()
 		var x := 0.0
-		for k in 8:
+		for k in TrafficKinds.ALL.size():
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_colors = true
@@ -68,11 +68,11 @@ func _ready() -> void:
 		env.environment.ambient_light_energy = 0.12
 		env.environment.glow_enabled = true
 		RenderingServer.global_shader_parameter_set("lamps", 1.0)
-	for near: int in [int(Game.option("near"))] if Game.option("near") != "" else range(8):
+	for near: int in [int(Game.option("near"))] if Game.option("near") != "" else range(TrafficKinds.ALL.size()):
 		for c in holder.get_children():
 			c.free()
 		var long: float = TrafficKinds.ALL[near].long
-		var paint_ := [[5, 0], [4, 0], [0, 6], [2, 1], [3, 8], [0, 2], [0, 4], [11, 11]][near] as Array
+		var paint_ := [[5, 0], [4, 0], [0, 6], [2, 1], [3, 8], [0, 2], [0, 4], [18, 18], [16, 16], [17, 17], [20, 19]][near] as Array
 		for k in 2:
 			var one := MultiMeshInstance3D.new()
 			var hurt := k == 1 and Game.option("dent") != ""
@@ -80,7 +80,7 @@ func _ready() -> void:
 					paint_[k], 8.0 * (123456 + 1000000 * k) + (1.0 if night else 0.0), 0.0)
 			one.transform = Transform3D(Basis(Vector3.UP, [PI - 0.6, 0.55][k]), Vector3((k - 0.5) * long * 0.85, 0, 0))
 			holder.add_child(one)
-		cam.position = Vector3(0, 0.6 + long * 0.26, 1.0 + long * 2.0)
+		cam.position = Vector3(0, 0.6 + long * 0.26, 1.0 + long * (2.0 if long < 10.0 else 2.3))
 		cam.look_at(Vector3(0, TrafficKinds.ALL[near].high * 0.45, 0))
 		RenderingServer.render_loop_enabled = true
 		for i in 3:

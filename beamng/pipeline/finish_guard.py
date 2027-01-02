@@ -288,6 +288,7 @@ STEPS = {
     "stone_kerbs": step(True, after=["*", "perf_race", "citta", "mouth_ramps", "lugano_corsie", "lines_orto", "dirt_roads", "clean_ground", "street_ground", "piazze"]),
     "grancia_portale": step(True, after=["*", "tunnels", "perf_race", "calm_lines", "low_tubes", "clean_ground"]),
     "wall_looks": step(True, after=["*", "perf_race", "citta", "lugano_corsie", "calm_lines", "clean_ground", "piazze", "stone_kerbs"]),
+    "shop_pictures": step(True, after=["*", "sign_names", "hand_signs", "perf_race", "citta", "house_looks", "piazze", "stone_kerbs"]),
     "road_lamps": step(True, after=["*", "perf_race", "citta", "mouth_ramps", "lugano_corsie", "clean_ground", "piazze", "stone_kerbs"]),
     "shared_edits": step(True, after=["*", "perf_race", "citta", "house_looks", "street_ground", "stone_kerbs", "road_lamps", "mouth_ramps", "one_tree", "trees_off_houses", "entrance_signs", "dirt_roads",
                                       "clean_ground", "piazze"]),

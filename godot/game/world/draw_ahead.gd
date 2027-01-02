@@ -84,6 +84,28 @@ static func smoke() -> Array:
 
 
 ## What the jet shows later: its flame, a band of smoke, the fire of a crash and its pieces.
+## What an explosion shows, and the round before it.
+static func explosion(x: Explosions) -> Array:
+	var out := []
+	for m: Mesh in [JetGun.tracer(), JetGun.flash()]:
+		var f := MeshInstance3D.new()
+		f.mesh = m
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.append(f)
+	if TrafficModels.meshes:
+		var w := MultiMeshInstance3D.new()
+		w.multimesh = TrafficBodies.one_of(TrafficModels.wrecked(1, []), 0.0, 0.0, 0.0)
+		out.append(w)
+	var b := x._bursts[0]
+	for p: GPUParticles3D in [b._fire, b._smoke]:
+		var q := p.duplicate() as GPUParticles3D
+		q.amount = 2
+		q.one_shot = false
+		q.emitting = true
+		out.append(q)
+	return out
+
+
 static func jet(j: Jet) -> Array:
 	var out := []
 	for k in 2:

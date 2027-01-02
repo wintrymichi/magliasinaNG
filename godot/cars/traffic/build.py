@@ -10,13 +10,13 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
-KINDS = ("city", "hatch", "estate", "saloon", "suv", "van", "lorry", "bus")
+KINDS = ("city", "hatch", "estate", "saloon", "suv", "van", "lorry", "bus", "police_estate", "police_suv", "coach")
 # only for pictures in Blender: linear colour, roughness, metal, alpha
 LOOK = {"paint": (.45, .46, .47, .2, 0, 1), "glass": (.012, .016, .017, .03, 0, .45), "black": (.014, .014, .014, .6, 0, 1), "head": (.9, .92, .95, .1, 0, 1),
         "tail": (.35, .008, .01, .12, 0, 1), "blink_left": (.6, .2, .02, .2, 0, 1), "blink_right": (.6, .2, .02, .2, 0, 1), "tyre": (.012, .012, .012, .85, 0, 1),
         "rim": (.42, .43, .45, .3, .9, 1), "metal": (.5, .5, .52, .2, 1, 1), "under": (.008, .008, .008, .95, 0, 1), "plate": (.8, .8, .79, .4, 0, 1),
         "box": (.7, .71, .71, .45, 0, 1), "gap": (.004, .004, .004, .95, 0, 1), "interior": (.045, .045, .048, .8, 0, 1), "seat": (.08, .082, .09, .95, 0, 1),
-        "driver": (.45, .26, .18, .6, 0, 1)}
+        "blue": (.01, .07, .45, .08, 0, 1), "display": (.3, .12, .01, .4, 0, 1), "driver": (.45, .26, .18, .6, 0, 1)}
 
 
 def material(name):

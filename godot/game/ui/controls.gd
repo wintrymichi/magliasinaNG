@@ -24,6 +24,8 @@ const ACTIONS := {
 	"gearbox": ["Tipo di cambio", ["k:G", "b:11"]],
 	"camera": ["Cambia visuale", ["k:C", "b:3"]],
 	"horn": ["Clacson", ["k:H", "b:7"]],
+	"radio": ["Radio: altra stazione / spenta", ["k:K", "b:15", "b:20"]],
+	"radio_next": ["Radio: prossima canzone", ["k:J"]],
 	"high_beam": ["Abbaglianti sì / no", ["k:L", "b:14"]],
 	"next_car": ["Cambia auto", ["k:V"]],
 	"assists": ["Aiuti alla guida sì / no", ["k:T", "b:13"]],
@@ -33,7 +35,9 @@ const ACTIONS := {
 	"look_right": ["Muovi la visuale a destra (o mouse)", ["a:2+"]],
 	"look_up": ["Muovi la visuale in su (o mouse)", ["a:3-"]],
 	"look_down": ["Muovi la visuale in giù (o mouse)", ["a:3+"]],
-	"reset": ["Rimetti in strada", ["k:R", "b:4"]],
+	"enter": ["Scendi / sali", ["k:N"]],
+	"reset": ["Sulla strada più vicina", ["k:R", "b:4"]],
+	"map": ["Mappa", ["k:M"]],
 	"race": ["Cronoscalata: parti / ricomincia", ["k:Enter", "b:12"]],
 	"menu": ["Menu", ["k:Escape", "b:6"]],
 	"jet_throttle_up": ["Caccia: più motore", ["k:W", "a:5+"]],
@@ -46,12 +50,30 @@ const ACTIONS := {
 	"jet_rudder_left": ["Caccia: timone a sinistra", ["k:Q", "b:9"]],
 	"jet_rudder_right": ["Caccia: timone a destra", ["k:E", "b:10"]],
 	"jet_brake": ["Caccia: freno", ["k:Space", "b:1"]],
+	"jet_fire": ["Caccia: cannone (o tasto sinistro del mouse)", ["k:Ctrl", "m:1", "b:2"]],
 	"jet_gear": ["Caccia: carrello", ["k:G", "b:11"]],
-	"jet_smoke": ["Caccia: fumo", ["k:F", "b:2"]],
+	"jet_smoke": ["Caccia: fumo", ["k:F", "b:14"]],
 	"jet_assist": ["Caccia: aiuto al volo sì / no", ["k:T", "b:12"]],
+	"bike_back": ["Moto: peso indietro (impennata)", ["k:Shift", "a:1+"]],
+	"bike_front": ["Moto: peso avanti (stoppie)", ["k:Ctrl", "a:1-"]],
+	"bike_aid": ["Moto: aiuto alla guida sì / no", ["k:F", "b:2"]],
+	"boat_gas": ["Barca: gas", ["k:W", "k:Up", "a:5+"]],
+	"boat_back": ["Barca: indietro / frena", ["k:S", "k:Down", "a:4+"]],
+	"boat_left": ["Barca: timone a sinistra", ["k:A", "k:Left", "a:0-"]],
+	"boat_right": ["Barca: timone a destra", ["k:D", "k:Right", "a:0+"]],
+	"boat_horn": ["Barca: sirena", ["k:H", "b:7"]],
+	"foot_forward": ["A piedi: avanti", ["k:W", "k:Up", "a:1-"]],
+	"foot_back": ["A piedi: indietro", ["k:S", "k:Down", "a:1+"]],
+	"foot_left": ["A piedi: a sinistra", ["k:A", "k:Left", "a:0-"]],
+	"foot_right": ["A piedi: a destra", ["k:D", "k:Right", "a:0+"]],
+	"foot_run": ["A piedi: corri", ["k:Shift", "a:5+"]],
+	"foot_jump": ["A piedi: salta", ["k:Space", "b:0"]],
+	"foot_talk": ["A piedi: parla", ["k:E", "b:2"]],
 }
-## These work in the car and in the jet; the others only in one of the two, so a key can have a meaning in each.
-const BOTH := ["camera", "next_car", "look_back", "reset", "menu", "look_left", "look_right", "look_up", "look_down"]
+## What an action of a Ride begins with (garage/README.md); the others are the car's. A key can have a meaning in each.
+const GROUPS := ["jet_", "boat_", "bike_", "foot_"]
+## These work in all of them.
+const BOTH := ["enter", "camera", "next_car", "look_back", "reset", "map", "menu", "look_left", "look_right", "look_up", "look_down", "radio", "radio_next"]
 const DEADZONE := 0.08
 const LOOK_DEADZONE := 0.15                ## a worn stick must not turn the view by itself
 const LOOK_STICK := 2.6                    ## radians a second with the stick at its end
@@ -153,7 +175,14 @@ func codes(action: String) -> Array:
 
 ## Do both listen at one time, in the car or in the jet?
 static func _same_time(a: String, b: String) -> bool:
-	return a in BOTH or b in BOTH or a.begins_with("jet_") == b.begins_with("jet_")
+	return a in BOTH or b in BOTH or group_of(a) == group_of(b)
+
+
+static func group_of(a: String) -> String:
+	for g: String in GROUPS:
+		if a.begins_with(g):
+			return g
+	return ""
 
 
 ## Gives `event` to `action` in place of its input of the same kind (keyboard or gamepad), and takes it away from any
@@ -167,8 +196,8 @@ func rebind(action: String, event: InputEvent) -> String:
 		if a != action and code in codes(a) and _same_time(a, action):
 			lost = ACTIONS[a][0]
 			_set_events(a, codes(a).filter(func(c: String) -> bool: return c != code))
-	var pad := not code.begins_with("k:")
-	var rest := codes(action).filter(func(c: String) -> bool: return pad == c.begins_with("k:"))
+	var pad := not code.left(2) in ["k:", "m:"]
+	var rest := codes(action).filter(func(c: String) -> bool: return c.left(2) in ["k:", "m:"] if pad else c.left(2) != code.left(2))
 	_set_events(action, ([code] + rest) if not pad else (rest + [code]))
 	var cfg := ConfigFile.new()
 	for a: String in ACTIONS:
@@ -184,6 +213,8 @@ static func to_code(e: InputEvent) -> String:
 		return "k:" + OS.get_keycode_string(k)
 	if e is InputEventJoypadButton:
 		return "b:%d" % e.button_index
+	if e is InputEventMouseButton:
+		return "m:%d" % e.button_index
 	if e is InputEventJoypadMotion:
 		return "a:%d%s" % [e.axis, "+" if e.axis_value >= 0.0 else "-"]
 	return ""
@@ -195,6 +226,11 @@ static func from_code(c: String) -> InputEvent:
 		"k:":
 			var e := InputEventKey.new()
 			e.physical_keycode = OS.find_keycode_from_string(v)
+			return e
+		"m:":
+			var e := InputEventMouseButton.new()
+			e.button_index = int(v) as MouseButton
+			e.device = -1
 			return e
 		"b:":
 			var e := InputEventJoypadButton.new()
@@ -221,6 +257,8 @@ static func label(c: String) -> String:
 				return v
 			var k := DisplayServer.keyboard_get_label_from_physical(OS.find_keycode_from_string(v))
 			return OS.get_keycode_string(k) if k != KEY_NONE else v
+		"m:":
+			return ["", "Mouse sinistro", "Mouse destro", "Rotella"][int(v)] if int(v) < 4 else "Mouse " + v
 		"b:":
 			return PAD[int(v)] if int(v) < PAD.size() else "Tasto " + v
 		"a:":

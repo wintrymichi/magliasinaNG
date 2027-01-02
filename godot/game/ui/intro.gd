@@ -10,6 +10,7 @@ extends CanvasLayer
 ## Command line (after --): --intro=0 no video, --intro=<file.ogv> another one, to try it.
 
 const FILE := "res://ui/brand/intro.ogv"
+const GROUND := Color("101a22")           ## of the video itself, and of Godot's boot picture
 const LONGEST_S := 30.0                  ## a broken file must not keep the player out
 
 signal done
@@ -46,7 +47,7 @@ func _ready() -> void:
 	add_child(_group)
 	_group.add_child(_root)
 	var ground := ColorRect.new()
-	ground.color = UiTheme.INK
+	ground.color = GROUND
 	ground.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(ground)
 	_player.expand = true

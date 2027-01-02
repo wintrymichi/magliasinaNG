@@ -10,3 +10,6 @@ Needs godot-cpp (tag `godot-4.5-stable`), cmake, and for Windows the mingw-w64 c
     godot/engine_sim/build.sh <gc> linux windows
 
 The libraries go to `godot/game/bin/` and are kept in git, so nobody needs a compiler to run the game.
+
+`ourEngines()` in `engine_sim.cpp` adds engines that firing-order does not have: the singles of 350 and 125 cc, the two-strokes of 125 and 300 cc
+and a 600 four, all for the motorbikes. A new one is a few lines there and a build for both systems; `tests/bike_sound_test.gd` checks its beat.

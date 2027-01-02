@@ -15,6 +15,7 @@ const SMOKE_BEFORE := 20
 
 static var _mat: ShaderMaterial
 var car: Car
+var _narrow := false
 
 
 func _init(c: Car) -> void:
@@ -74,7 +75,13 @@ func _process(_dt: float) -> void:
 			on += 1
 			mid += w.point
 			up += w.normal
-	visible = on >= 3 and car.is_visible_in_tree()
+	var bike := car.spec.kind == "bike"
+	if bike != _narrow:                    # a sheet of its own size
+		_narrow = bike
+		var m := ArrayMesh.new()
+		add_to(m, 0.45 if bike else 1.80, 1.75 if bike else 4.25)
+		mesh = m
+	visible = on >= (2 if bike else 3) and car.is_visible_in_tree()
 	if not visible:
 		return
 	var shown := car.get_global_transform_interpolated()

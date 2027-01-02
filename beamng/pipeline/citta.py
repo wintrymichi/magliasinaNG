@@ -57,6 +57,7 @@ TILE = 192.0                        # m (128 m made three times the draw calls o
 NEAR, MID = 200.0, 450.0            # m from the middle of a tile
 WALLS = ("bld_plaster", "bld_stone", "bld_ashlar")
 PIECES = ("buildings/case_auto", "buildings/relief", "buildings/details", "buildings/extras")
+DARK = 0.55                         # a wall darker than this (its brightest channel) shows its windows one by one from afar
 CHROMA = 0.42                       # (max - min) / max of a wall's colour
 GABLE = 3.0                         # m2: a plaster piece of the relief this large is a wall, not trim
 REACH = 2.7                         # m in front of a wall: its balconies, frames, pipes
@@ -89,7 +90,9 @@ PARAPET = _hex("e8e6e0", "d6d2c8", "c4beb0", "ebe9e4", "b7a68c", "8f9a94", "a77c
 # version 2 (michi 2026-12-31, on a street of Lugano: "sono troppi uguali le case aggiungi più varietà")
 STRONG = _hex("d6bb86", "d59a72", "c98468", "a9b08e", "a3aeb4", "b5aca0", "f2f0ea", "c9ab74", "d8b8a0", "9f8f80", "e8d9a8", "bcc4b4")
 MODERN = _hex("f1efe9", "6a6d70", "b0705a", "cbbfa8", "8f959a", "dcd6ca", "a88f74", "e6e4de")
-PERSIANA = _hex("3f5f47", "55684f", "6b4a34", "7f3f34", "5f7380", "8a6a48", "8b9389", "d8d4c6", "4d5a55")
+# mostly the dark green of the region: light ones cannot be told from a pale wall. All nine differ and stand in the order of version 2: unlike()
+# compares them, so the houses keep the walls they had
+PERSIANA = _hex("26422e", "27432f", "2a4832", "2b4933", "324e3a", "3a543c", "2e4634", "5c3a26", "405258")
 TOP = _hex("6f6a64", "8a5a44", "a59f96", "d6cfc2", "55595c", "b89a78")
 SHOP = _hex("a8322c", "2f5a46", "d8d2c0", "35506e", "c8743c", "6b2f3a", "d0a53c", "3e4144")
 # Slabs and bricks have their look in the name of the material: (colour, grey of the vertices). The Godot game draws them itself and takes only light
@@ -100,7 +103,7 @@ LOOKS = {"bld_panel_gneiss": ((133, 138, 141), 0.755), "bld_panel_travertine": (
 ORANGE = "bld_brick_orange"          # the bricks with the colour of the house
 WALL_TILE.update({k: WALL_TILE[k[:9]] for k in (*LOOKS, ORANGE)})
 MEAN[ORANGE] = MEAN["bld_brick"]
-VERSION = 2
+VERSION = 3
 NEXT = 26.0                 # m between the plans of two houses that must not look alike
 AWNING = _hex("c8743c", "b84f3a", "d8b46a", "6f8a78", "c9b89a", "8a5a44")
 RAIL = _hex("3a3c3e", "4a4c4c", "8c9092", "e4e4e0", "55605a")
@@ -206,11 +209,15 @@ def vary(s, dice):
             s["tone"] = dice.of(MODERN if kind in ("nuovo", "ufficio") else STRONG, "strongtone")
         elif old and c(0.35, "strong"):
             s["tone"] = dice.of(STRONG, "strongtone")
+    if old or kind == "dopoguerra":                             # every window of an older house has a frame of stone, or one in the colour of it
+        s["surround"] = dice.of(((206, 201, 190), (188, 183, 172), (168, 164, 154), (158, 154, 145)), "framestone")
     if s["shutters"] or kind in ("dopoguerra", "condominio") and s["win"][0] == "quad" and c(0.35, "moreshutters"):
         s["shutters"] = dice.of(PERSIANA, "persiana")
+    if s["wall"] in ("bld_panel_dark", "bld_brick_dark"):       # the edges of the floors in concrete: without them a dark house is a black box
+        s["band"], s["bands"] = (158, 156, 150), "all"
     white = (236, 234, 228)
     light = min(s["tone"]) > 200
-    if kind == "dopoguerra" and c(0.45, "frames"):
+    if kind == "dopoguerra" and c(0.30, "frames"):
         s["surround"] = white if not light else (178, 172, 160)
     if kind in ("dopoguerra", "condominio", "mattone") and not s["base"] and c(0.6, "groundfloor"):
         s["base"], s["base_col"] = dice.of((("bld_panel", (150, 146, 138)), ("bld_panel", (188, 180, 164)), ("bld_plaster", (122, 116, 108)),
@@ -440,9 +447,9 @@ class Sheet:
         return np.concatenate([xy, q[..., 1:2]], -1)
 
     def add(self, level, mat, W, uv, col):
-        """Beyond the near level all but the railings goes on the picture of the storeys (its white: the colour alone), so
+        """Beyond the near level all but the railings and the glass of balconies goes on the picture of the storeys (its white: the colour alone), so
         a tile is one or two draw calls."""
-        if level and mat not in ("mp_citta_rows", "mp_citta_rails"):
+        if level and mat not in ("mp_citta_rows", "mp_citta_rails", "mp_citta_glass"):
             col = seen(col, mat)
             uv, mat = np.broadcast_to(WHITE, np.asarray(uv).shape), "mp_citta_rows"
         self.parts[level, mat].append((W, uv, col))
@@ -769,8 +776,18 @@ class House:
             return seen(t_, m_)
         for r_, u0, u1, z, z1, nw in strips:
             v0, v1 = art.row_v(r_)
+            if max(far_tone(z)) < DARK:                        # the tone darkens the panes of the strip too: a black box. Windows one by one
+                continue
             sh.rects((1,), "mp_citta_rows", [(u0, z, u1, z1)], (0, v0, nw / 4, v1), far_tone(z), 0.08)
             sh.rects((2,), "mp_citta_rows", [(u0, z, u1, z1)], (0, v0, nw / 4, v1), far_tone(z), 0.15)
+        if wins:
+            W = np.array([w[:4] for w in wins])
+            dark = np.array([max(far_tone(w[1])) < DARK for w in wins])
+            uv = [art.window_uv(w[4], int(d.u(f"v{idx}/{i}") * 4)) for i, w in enumerate(wins)]
+            k = np.flatnonzero(dark & np.array([v is not None for v in uv]))
+            if len(k):
+                for lv, out in ((1, 0.08), (2, 0.15)):
+                    sh.rects((lv,), "mp_citta_rows", W[k], np.array([uv[i] for i in k]), (1, 1, 1), out)
         self.balconies(sh, balc, s, d, bw, idx)
         # bands, cornice, plinth
         clear = near < zt - 1.0
@@ -1224,7 +1241,8 @@ def materials():
         return bng.material(name, color_map=f"{L}/{pic}.color.png", roughness=None if "roughness_map" in k else rough, vert_color=True, **k)
     out = [m("mp_citta_atlas", "t_citta_atlas", roughness_map=f"{L}/t_citta_atlas_r.data.png"),
            m("mp_citta_lit", "t_citta_atlas", roughness_map=f"{L}/t_citta_atlas_r.data.png"),
-           m("mp_citta_glass", "t_citta_glass", 0.2, double_sided=True),
+           m("mp_citta_glass", "t_citta_glass", 0.08, double_sided=True,
+             extra={"translucent": True, "translucentBlendOp": "LerpAlpha", "translucentZWrite": False, "castShadows": False}),
            m("mp_citta_rows", "t_citta_rows", 0.6, double_sided=True),
            m("mp_citta_rails", "t_citta_rails", 0.5, alpha_test=90, double_sided=True, ground_type="METAL"),
            m("mp_citta_cloth", "t_citta_cloth", 0.9, double_sided=True),
@@ -1235,6 +1253,7 @@ def materials():
             for k in (*LOOKS, ORANGE)]
     for q, pic in ((out[1], "t_citta_atlas_e"), (out[3], "t_citta_rows_e")):
         q["Stages"][0].update(emissiveMap=f"{L}/{pic}.color.png", emissiveFactor=[1, 1, 1], instanceEmissive=True)
+    out[2]["Stages"][0]["opacityMap"] = f"{L}/t_citta_glass_o.data.png"
     out[4]["Stages"][0]["opacityMap"] = f"{L}/t_citta_rails_o.data.png"
     return out
 
@@ -1246,12 +1265,12 @@ def pictures(folder):
     c, o = art.rails()
     b, bn = art.bricks()
     p, pn = art.panels()
-    glass = art.balustrade()
+    glass, clear = art.balustrade()
     cloth = Image.new("RGB", (64, 64), (236, 236, 232))
     for name, im in (("t_citta_atlas.color", a), ("t_citta_atlas_e.color", e), ("t_citta_atlas_r.data", r), ("t_citta_rows.color", w),
                      ("t_citta_rows_e.color", we), ("t_citta_rails.color", c), ("t_citta_rails_o.data", o), ("t_bld_brick_b.color", b),
                      ("t_bld_brick_nm.normal", bn), ("t_bld_panel_b.color", p), ("t_bld_panel_nm.normal", pn), ("t_citta_cloth.color", cloth),
-                     ("t_citta_glass.color", glass)):
+                     ("t_citta_glass.color", glass), ("t_citta_glass_o.data", clear)):
         im.save(f"{folder}/{name}.png")
     for k, (look, grey) in LOOKS.items():
         im = b if "brick" in k else p

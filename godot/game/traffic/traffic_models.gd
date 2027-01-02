@@ -8,6 +8,7 @@ static var meshes: Array = []              ## [kind][level]
 static var signals: Array[ArrayMesh]       ## the poles of the traffic lights by their kind
 static var halo: ArrayMesh                 ## the points of light of a car at night: four squares, UV2.x says which lamp
 static var material: ShaderMaterial
+static var burnt: ShaderMaterial        ## of the cars that went up
 static var glass: ShaderMaterial           ## see-through, only near by
 static var _arrays: Array = []             ## the surfaces of the finest level, for the dents
 
@@ -23,6 +24,9 @@ static func load_all() -> void:
 	c.resize(16)
 	material.set_shader_parameter("paints", c)
 	material.set_shader_parameter("glyphs", load("res://traffic/plates.png"))
+	material.set_shader_parameter("liveries", load("res://traffic/liveries.webp"))
+	burnt = material.duplicate()
+	burnt.set_shader_parameter("burnt", 1.0)
 	glass = ShaderMaterial.new()
 	glass.shader = load("res://shaders/traffic_glass.gdshader")
 	glass.render_priority = CarShade.GLASS
@@ -66,6 +70,14 @@ static func _mesh(parts: Array) -> ArrayMesh:
 ## A model with dents: [[place, direction times depth]]. For a worker thread, it takes some ms.
 static func dented(kind: int, dents: Array) -> ArrayMesh:
 	return _mesh(_arrays[kind].map(func(a: Array) -> Array: return _dent(a, dents)))
+
+
+## What is left of a car that went up: bent all over, burnt out, without its windows. For a worker thread.
+static func wrecked(kind: int, dents: Array) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _dent(_arrays[kind][0], dents))
+	mesh.surface_set_material(0, burnt)
+	return mesh
 
 
 static func _dent(from: Array, dents: Array) -> Array:
