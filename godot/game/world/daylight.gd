@@ -266,8 +266,8 @@ func _apply_hour() -> void:
 	var top := maxf(maxf(light.x, light.y), maxf(light.z, 1e-5))
 	var tone := Color(light.x / top, light.y / top, light.z / top)
 	sun.light_color = tone.linear_to_srgb()
-	# a high sun a little weaker than it really is: road and plaster in the sun were a sixth too bright beside a right sky and right shade
-	sun.light_energy = top * dim * lerpf(1.0, 0.80, smoothstep(0.35, 0.60, s.y) * (1.0 - smoothstep(0.55, 0.86, cover)))
+	# a high sun a little weaker than it really is, for what FILL adds to road and plaster in the sun
+	sun.light_energy = top * dim * lerpf(1.0, 0.94, smoothstep(0.35, 0.60, s.y) * (1.0 - smoothstep(0.55, 0.86, cover)))
 	sun.visible = top > 0.002
 	# nobody sees the shadows of the moon, and they cost as much as the sun's: everything drawn four more times
 	sun.shadow_enabled = top * dim > 0.05
