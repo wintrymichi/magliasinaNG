@@ -11,10 +11,17 @@ const SIDE := 33                         ## corners of the 12 m squares of a til
 const BLOCK := 48.0                      ## m: places of a square without a wood are left out
 const BLOCKS := 8
 const SPECIES := ["chestnut", "oak", "robinia", "beech", "birch", "spruce", "larch"]      ## the order of far_wood.gdshaderinc
-const SHADOW_END := 4600.0               ## m, as in tree_shadow.gdshaderinc
+static var shadow_end := float(Game.option("far_shadow_end", "3300"))      ## m
+const LONE_FROM_M := 3.0                 ## lower trees outside the woods are left out
+## Farther out fewer trees stand for the wood, each a little bigger (far_keep in far_wood.gdshaderinc): from and to (m), the share that is left.
+static var keep := Vector3(1700, 4600, 0.34)
+## Of their shadows: in a closed wood they fall on ground that is dark already (SHADE). Trees outside the woods keep theirs to shadow_end.
+static var shade_keep := Vector3(1536, 2300, 0.12)
 const SHADE := 0.42                      ## of the ground's colour (sRGB) under a wood, WOOD_SHADE in terrain.gdshader
 const GAPS: Array[float] = [0.80, 1.0, 0.93]                     ## WOOD_GAPS there
-const LONE_FROM_M := 3.0                 ## lower trees outside the woods are left out
+const STEPS := 16                        ## parts of the ranks, by which a tile's list is cut
+const A_FRAME := 48                      ## tiles whose distance is looked at in a frame
+static var thinned := Game.option("far_thin", "1") != "0"                 ## only to measure
 const SHADOW_FROM_M := 4.0               ## lower trees and bushes throw none out there
 
 ## Only to measure: --far_trees=0 draws the surface as it was, --far_shadows=0 leaves out the shadows,
@@ -23,7 +30,10 @@ static var singles := Game.option("far_trees", "1") != "0"
 static var lone := Game.option("far_lone", "1") != "0"
 static var shaded := Game.option("far_shadows", "1") != "0"
 
-static var _places: Array[PackedFloat32Array] = []      # of each block: 8 numbers a tree
+static var _places := PackedFloat32Array()              # 8 numbers a tree, by rank
+static var _block := PackedByteArray()                  # of each: its block
+static var _here := []                                 # the tiles whose lists are cut by distance, looked at in turn. Not typed: a typed list takes no freed node
+static var _next := 0
 static var _kinds: Array[Vector4] = []
 static var _every: Array[Vector4] = []
 static var _tall := {}                   # mesh of a packaged tree -> its height
@@ -40,13 +50,11 @@ static var _near_shade: ShaderMaterial
 static func setup() -> void:
 	if not _places.is_empty():
 		return
-	for i in BLOCKS * BLOCKS:
-		_places.append(PackedFloat32Array())
 	var p: Array = JSON.parse_string(FileAccess.get_file_as_string("res://trees/far_wood.json")).trees
 	for i in range(0, p.size(), 4):
 		# the rows of a flat transform: see far_wood.gdshaderinc
-		_places[mini(int(p[i + 1] / BLOCK), BLOCKS - 1) * BLOCKS + mini(int(p[i] / BLOCK), BLOCKS - 1)].append_array(
-				[p[i], p[i + 2], 0.0, 0.0, p[i + 1], p[i + 3], 0.0, 0.0])
+		_block.append(mini(int(p[i + 1] / BLOCK), BLOCKS - 1) * BLOCKS + mini(int(p[i] / BLOCK), BLOCKS - 1))
+		_places.append_array([p[i], p[i + 2], 0.0, 0.0, p[i + 1], p[i + 3], 0.0, 0.0])
 	for s: String in SPECIES:
 		var list: Array = TreeLibrary.by_species.get(s + "_f", TreeLibrary.by_species[s])
 		for k in 3:
@@ -61,6 +69,7 @@ static func setup() -> void:
 	_near_shade.shader = load("res://shaders/tree_shadow.gdshader")
 	_near_shade.set_shader_parameter("albedo_tex", TreeLibrary.far_material.get_shader_parameter("albedo_tex"))
 	_near_shade.set_shader_parameter("last", 384.0 * TicinoWorld.TREES_R)
+	_near_shade.set_shader_parameter("shadow_end", shadow_end)
 
 
 static func shaders() -> Array[Shader]:
@@ -115,10 +124,11 @@ static func tile(wood_file: String, ground_file: String, objects_file: String, a
 			if w[k] == -INF:
 				pix[k * 4] = low
 	var buf := PackedFloat32Array()
-	for b in BLOCKS * BLOCKS:
-		if thick[b]:
-			buf.append_array(_places[b])
-	var late := lone and FileAccess.file_exists(objects_file)
+	if thick.has(1):
+		for i in _block.size():
+			if thick[_block[i]]:
+				buf.append_array(_places.slice(i * 8, i * 8 + 8))
+	var late := lone and FileAccess.file_exists(objects_file) or not buf.is_empty()
 	if buf.is_empty() and not late:
 		return null
 	if high == -INF:
@@ -139,7 +149,7 @@ static func tile(wood_file: String, ground_file: String, objects_file: String, a
 	if not shaded:
 		return out
 	var shade := _node(m, box, _shade, tex)
-	shade.visibility_range_end = SHADOW_END + 300.0         # from the middle of the tile
+	shade.visibility_range_end = shadow_end + 300.0         # from the middle of the tile
 	out.add_child(shade)
 	return out
 
@@ -151,6 +161,29 @@ static func later(n: Node3D) -> void:
 		n.remove_meta("late")
 		j.node = weakref(n)
 		_late.append(j)
+
+
+## On the main thread, every frame: how much of their lists the next tiles draw, by their distance. The shader lets a tree shrink before
+## it is left out, so the cut itself is never seen; `eye` may be a little old, hence the reserve.
+static func thin(eye: Vector3) -> void:
+	for i in mini(A_FRAME, _here.size()):
+		if _next >= _here.size():
+			_next = 0
+		var n: Variant = _here[_next]
+		if not is_instance_valid(n):
+			_here[_next] = _here[-1]
+			_here.pop_back()
+			if _here.is_empty():
+				return
+			continue
+		_next += 1
+		var p: Vector3 = n.global_position
+		var away := Vector2(maxf(maxf(p.x - eye.x, eye.x - p.x - 384.0), 0.0), maxf(maxf(p.z - 384.0 - eye.z, eye.z - p.z), 0.0)).length() - 250.0
+		var part := lerpf(1.0, keep.z, clampf((away - keep.x) / (keep.y - keep.x), 0.0, 1.0))
+		var steps: PackedInt32Array = n.get_meta("steps")
+		var count := steps[mini(ceili(part * STEPS), STEPS)]
+		if n.multimesh.visible_instance_count != count:
+			n.multimesh.visible_instance_count = count
 
 
 ## On the main thread, every frame: reads the trees outside the woods for the next tiles, `most` at once.
@@ -168,6 +201,9 @@ static func more(most: int) -> void:
 		for c: MultiMeshInstance3D in n.get_children():
 			c.multimesh = j.made
 			c.custom_aabb = j.made.custom_aabb
+		if thinned:
+			n.set_meta("steps", j.steps)
+			_here.append(n)
 	while _late_now.size() < most and not _late.is_empty():
 		var j: Dictionary = _late.pop_front()
 		if j.node.get_ref() == null:
@@ -190,17 +226,42 @@ static func finish() -> void:
 
 static func _read_late(j: Dictionary) -> void:
 	var buf := PackedFloat32Array()
-	var reach := _lone(buf, j.pix, j.file, j.at)
+	var reach := _lone(buf, j.pix, j.file, j.at) if lone and FileAccess.file_exists(j.file) else Vector2(INF, -INF)
+	var box: AABB = j.box
+	if not buf.is_empty():
+		box = AABB(Vector3(-10, reach.x - 25, -394), Vector3(404, reach.y - reach.x + 45, 404))
+		if j.box.size.y > 45.0:
+			box = box.merge(j.box)
+	# of the pattern only the places where a tree grows (far_tree in the shader says the same): the others would run there for nothing.
+	# They are in the order of their rank, `steps`: how many up to each part of the ranks
+	var steps := PackedInt32Array()
+	var pix: PackedFloat32Array = j.pix
+	for i in _block.size() if (j.thick as PackedByteArray).has(1) else 0:
+		var a := i * 8
+		var rank := _places[a + 1]
+		while steps.size() <= int(rank * STEPS):
+			steps.append(buf.size() / 8)
+		if not j.thick[_block[i]]:
+			continue
+		var x := _places[a]
+		var y := _places[a + 4]
+		var k := int(y / 12.0) * SIDE + int(x / 12.0)
+		var fx := fmod(x, 12.0) / 12.0
+		var fy := fmod(y, 12.0) / 12.0
+		var inside := _between(pix, k, 2, fx, fy)
+		if thinned and (inside < 0.299 or rank > 0.861 and rank > lerpf(1.0, 0.86, smoothstep(8.0, 22.0, _between(pix, k, 1, fx, fy) / maxf(inside, 0.01))) + 0.001):
+			continue
+		buf.append_array(_places.slice(a, a + 8))
+	while steps.size() <= STEPS:
+		steps.append(buf.size() / 8)
+	j.steps = steps
 	if buf.is_empty():
-		return
-	for b in BLOCKS * BLOCKS:
-		if j.thick[b]:
-			buf.append_array(_places[b])
-	var box := AABB(Vector3(-10, reach.x - 25, -394), Vector3(404, reach.y - reach.x + 45, 404))
+		buf.resize(8)
+		buf[1] = 2.0                             # a rank over all: nothing grows
 	var m := MultiMesh.new()
 	m.transform_format = MultiMesh.TRANSFORM_2D
 	m.mesh = _quad
-	m.custom_aabb = box if j.box.size.y <= 45.0 else box.merge(j.box)
+	m.custom_aabb = box
 	m.instance_count = buf.size() / 8
 	m.buffer = buf
 	j.made = m
@@ -267,6 +328,9 @@ static func _node(m: MultiMesh, box: AABB, shader: Shader, tex: Texture2D) -> Mu
 	if shader == _trees:
 		mat.set_shader_parameter("normal_tex", TreeLibrary.far_material.get_shader_parameter("normal_tex"))
 	mat.set_shader_parameter("last", 384.0 * TicinoWorld.TREES_R)
+	mat.set_shader_parameter("keep_by", Vector3(1, 2, 1) if not thinned else shade_keep if shader == _shade else keep)
+	if shader == _shade:
+		mat.set_shader_parameter("shadow_end", shadow_end)
 	return _dress(MultiMeshInstance3D.new(), m, box, mat)
 
 

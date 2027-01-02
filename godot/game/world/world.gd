@@ -394,6 +394,7 @@ func _process(_dt: float) -> void:
 	_add_ready(minf(budget_ms, ADD_BUDGET_MS) if gentle else budget_ms)
 	# one at a time while nearer things are on their way
 	FarWood.more(3 if _running == 0 else 0 if budget_ms > ADD_BUDGET_MS else 1)
+	FarWood.thin(focus)
 	took = [t1 - t0, t2 - t1, t3 - t2, Time.get_ticks_usec() - t3]
 
 

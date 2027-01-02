@@ -21,7 +21,7 @@ void vertex() {
 	vec3 p = vec3(0.0);
 	NORMAL = vec3(0.0, 0.0, 1.0);
 	comes = 0.0;
-	if (far_tree(MODEL_MATRIX, t)) {
+	if (far_tree(MODEL_MATRIX, INV_VIEW_MATRIX[3].xyz, t)) {
 		comes = both ? tile_fade(t.root.xz - MAIN_CAM_INV_VIEW_MATRIX[3].xz, last) : 1.0;
 		clump = fade_patch(t.root.xz);
 		seed = t.seed;

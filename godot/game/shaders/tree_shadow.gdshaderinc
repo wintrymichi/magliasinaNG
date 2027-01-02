@@ -2,7 +2,7 @@
 // out while driving, and it turns and stretches with the hour. It multiplies what is there; the stencil lets a pixel be darkened once only.
 
 uniform sampler2DArray albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
-const float SHADOW_END = 4600.0;       // m, FarWood.SHADOW_END: a shadow is a pixel there
+uniform float shadow_end = 3300.0;     // m, FarWood.shadow_end: a shadow is a pixel there
 uniform float last = 1536.0;
 global uniform vec4 sun_to;
 global uniform float shadow_to;        // m: so far the sun's own shadows reach
@@ -20,7 +20,7 @@ vec3 shadow_corner(FarTree t, vec2 corner, vec3 eye, float depth, out float how,
 	// nearly along the slope it would be a streak many times as long as the tree, straight through hills and valleys.
 	// None on ground seen from the side: beyond a crest it would hang in the sky.
 	// Under the haze the ground's darkness is hidden with the ground
-	how = min(sun_to.w, 1.0) * smoothstep(0.03, 0.15, dot(t.slope, normalize(eye - t.root))) * smoothstep(0.16, 0.42, on) * smoothstep(0.80, 1.0, depth / shadow_to) * exp(-depth * 0.00006) * smoothstep(SHADOW_END, SHADOW_END * 0.75, depth);
+	how = min(sun_to.w, 1.0) * smoothstep(0.03, 0.15, dot(t.slope, normalize(eye - t.root))) * smoothstep(0.16, 0.42, on) * smoothstep(0.80, 1.0, depth / shadow_to) * exp(-depth * 0.00006) * smoothstep(shadow_end, shadow_end * 0.75, depth);
 	float high;
 	seen = mod(tree_picture(sun, t.turn, high), vec2(8.0, 3.0));
 	vec3 c = vec3(0.0, t.kind.z * t.size, 0.0) + tree_corner(sun, high, corner) * t.kind.y * t.size;
