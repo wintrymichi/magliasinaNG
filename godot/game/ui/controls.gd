@@ -33,6 +33,7 @@ const ACTIONS := {
 	"look_right": ["Muovi la visuale a destra (o mouse)", ["a:2+"]],
 	"look_up": ["Muovi la visuale in su (o mouse)", ["a:3-"]],
 	"look_down": ["Muovi la visuale in giù (o mouse)", ["a:3+"]],
+	"enter": ["Scendi / sali", ["k:N"]],
 	"reset": ["Sulla strada più vicina", ["k:R", "b:4"]],
 	"map": ["Mappa", ["k:M"]],
 	"race": ["Cronoscalata: parti / ricomincia", ["k:Enter", "b:12"]],
@@ -51,8 +52,10 @@ const ACTIONS := {
 	"jet_smoke": ["Caccia: fumo", ["k:F", "b:2"]],
 	"jet_assist": ["Caccia: aiuto al volo sì / no", ["k:T", "b:12"]],
 }
-## These work in the car and in the jet; the others only in one of the two, so a key can have a meaning in each.
-const BOTH := ["camera", "next_car", "look_back", "reset", "map", "menu", "look_left", "look_right", "look_up", "look_down"]
+## What an action of a Ride begins with (garage/README.md); the others are the car's. A key can have a meaning in each.
+const GROUPS := ["jet_", "boat_", "bike_", "foot_"]
+## These work in all of them.
+const BOTH := ["enter", "camera", "next_car", "look_back", "reset", "map", "menu", "look_left", "look_right", "look_up", "look_down"]
 const DEADZONE := 0.08
 const LOOK_DEADZONE := 0.15                ## a worn stick must not turn the view by itself
 const LOOK_STICK := 2.6                    ## radians a second with the stick at its end
@@ -154,7 +157,14 @@ func codes(action: String) -> Array:
 
 ## Do both listen at one time, in the car or in the jet?
 static func _same_time(a: String, b: String) -> bool:
-	return a in BOTH or b in BOTH or a.begins_with("jet_") == b.begins_with("jet_")
+	return a in BOTH or b in BOTH or group_of(a) == group_of(b)
+
+
+static func group_of(a: String) -> String:
+	for g: String in GROUPS:
+		if a.begins_with(g):
+			return g
+	return ""
 
 
 ## Gives `event` to `action` in place of its input of the same kind (keyboard or gamepad), and takes it away from any

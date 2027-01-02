@@ -256,6 +256,19 @@
 - Under the video the map loads in steps of 3 ms a frame (`world.gentle`): longest frame 91 ms without a graphics card, and
   Airolo (one tile) was loaded before the 5 s were over.
 
+## The look of menu and loading screen (ui/ui_theme.gd, ui/map_sheet.gd)
+
+- michi, 1.1.2027: the dark blue screens looked like generic AI design. Now: a printed Swiss map sheet, with the yellow plates of the hiking
+  signs for what is chosen. Blue and orange are for the logo only. No rounded boxes, no glass, no gradients.
+- The loading map needs no data of its own: `terrain/*.res` (heights, layers) goes to the card as two small pictures and a shader draws
+  height lines, shade, woods and lakes; roads come from `traffic/ticino.net`. 80 tiles are read by a worker, 0.3 to 0.9 s in the cloud.
+- Lakes are "below the lake's level", so the level must depend on the place: the Magadino plain lies lower than Lake Lugano.
+- `TrafficNet.flags` tells a motorway (FAST), the speed limit does not: pass roads have 80 too.
+- The edge of the known ground looked like a cliff with height lines: the shader leaves out a pixel that has no ground near it.
+- The menu with the whole world is slow on the software renderer (over 5 minutes since volumetric fog): `menu_look` shows all pages in 5 s.
+- `garage_test` headless in the cloud: "from foot into the jet" and "out of the jet" fail also on 8546ca38, not because of the menu.
+- `intro_test` waits for a drawn picture and never ends with `--headless`.
+
 ## The car page of the menu (ui/cars_page.gd)
 
 - The preview is the car in the scene, not a SubViewport: no second copy of the body to keep equal, and the light is the
@@ -1042,6 +1055,26 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - The three shaders of the far woods came in DrawAhead and in the kept list, but not in ShaderWarmup.SHADERS, and shaders_test said nothing: it only asks for the `world_*` ones. Every new shader that a loading thread can need goes into that list.
 - tests/kinds.gd after the far woods: the flat tree's quad has tangents (format 0x17), DrawAhead had been told a quad without (0x13). Copy the format that kinds.gd prints, don't guess it.
 - The crowns that fill a wood from afar (TreeLibrary._fill) were only in the flat pictures. NearSolids makes these anew from the lists of the near trees when one breaks, so one felled tree took the fillers of 192 x 192 m with it. destruction_test found it ("906 trees near, 1029 far"): whatever is put into the flat pictures must also go to _far_again (meta "fill").
+
+## The garage: new vehicles without a shared list (2.1.2027)
+
+- Sizes of the compact car stood as numbers in nine files (rays of the wheels, crush, guard rails, breaking, traffic, grass, camera, dials). They are in `CarSpec` now, and
+  `Car.half` is what collides. A new place that needs the car's size asks those, never a number. tests/garage_test drives a car of 0.49 m wheels to find what is left.
+- GDScript: `breaking.gd` has no `car` of its own in every function; a replace by script over several files needs the import run at once, which names each such place.
+- A person on foot is the game's one body too (`Mover`), and the car left behind is a `Parked`. The other way round (car stays the body, person a second one) would have
+  asked map, origin, breaking, traffic and sound to follow two things.
+- far_test said "1 twice" in two full runs of the tests (three games at once) and never in six runs of its own. While driving, a coarse cell always stays until what
+  takes its place is there, so cells lie double for some pictures by design; `load_now` can end in such a picture. The test now gives it up to 120 pictures, then counts.
+
+## Exhaust bangs and tyre marks (2027-01-02)
+
+- An additive, unshaded box that is marched through (`exhaust_fire.gdshader`) showed as a pale box at night: the scene's fog is added to every pixel of it.
+  Such a shader needs `fog_disabled`.
+- The same fire is orange by day and a white spot at night, when the exposure is wide open: `Exhaust` takes `daylight.night` into account.
+- `engine.throttle` is no measure of the driver's foot, the traction control and the shifts cut it: the bangs of a lift look at `car.gas`.
+- A tyre mark must not end when the wheel grips for a moment: the ABS cut one braking into dozens of pieces (one node each). `SkidMarks.GAP`.
+- The sources of the recordings in the draft `godot-recordings`: its `sources.json` only has the last fetch. The licences of the exhaust recordings are in
+  `git show 4eda261a:godot/game/audio/source/sources.json`. The loud hits in "Renault Clio IV RS Trophy" are the drums of its music, not pops.
 
 ## Map, search, minimap (`godot/game/ui/map/`, `godot/export/map/`)
 

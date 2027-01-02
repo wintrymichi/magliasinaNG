@@ -59,6 +59,8 @@ player's PC).
 | `world/car_mirror.gd` | What the player's car mirrors: a small picture to all sides of the houses, trees and hills round it, one side a picture and only while it moves (option `paint_mirror`) |
 | `world/film.gd` | The camera's part of the picture, each a row of the menu: motion blur (`blur_effect.gd`, `shaders/motion_blur.glsl`: a compute step from depth and the camera's way; the own car stays sharp), exposure that follows the light, focus, film colours with dark corners and grain (`shaders/film.gdshader`, under the panels) |
 | `world/tyre_smoke.gd` | Smoke of sliding tyres, dust on loose ground, spray on a wet road, from the wheels' numbers; `shaders/smoke.gdshader`, `smoke_move.gdshader` |
+| `world/skid_marks.gd`, `shaders/skid_mark.gdshader` | The rubber that sliding tyres leave on asphalt, concrete and cobbles: strips that keep their tile, so they stay until the game ends (the oldest go after some 9 km). On a wet road hardly any |
+| `car/exhaust.gd`, `shaders/exhaust_fire.gdshader`, `exhaust_smoke.gdshader` | Pops of the exhaust when the foot leaves the gas, in fast shifts up and at the limiter: a tongue of fire and small clouds that the eye's ray goes through, a flash on the road, the sound (`CarSound.pop`). How much each car bangs: `CarSpec.pops` |
 | `shaders/surface.gdshaderinc` | The wet road and its puddles (menu row "Strade"), called last in the world's and the terrain's shader. Only the look: the grip does not change |
 | `world/lake_mirror.gd` | The lake as a true mirror (menu row "Lago a specchio", off at first): the scene once more from under the water at half the size, only while a lake is in the picture |
 | `world/graphics.gd` | Autoload Graphics: the player's choices for the picture (`OPTIONS`, `get_option`, `set_option`), kept in `user://graphics.cfg`. The four levels are `PRESETS`; changing a single row makes it "Personalizzata" |
@@ -87,12 +89,14 @@ player's PC).
 | `car/models/`, `car/car_materials.gd` | The cars' models, made by the scripts in `godot/cars` (ours, no brand, no foreign textures): never edit them by hand. Part names are those of the damage; every material name is a row of the table in `car_materials.gd`. The normal maps hold what the triangles leave out of the true surface, so keep their scale. `tests/car_look.gd` and `tests/car_place.tscn` take pictures |
 | `car/car_damage.gd`, `car/car_cage.gd`, `shaders/car_bent*` | Damage: a cage of 9 x 6 x 17 points round the car takes the blows and bends every mesh in the vertex shader; parts with known names (`bonnet`, `door_fl`, `headlight_l`...: `PARTS`, `LAMPS`, `PANES`) get loose, fall off or break; steering, tyres and engine suffer. `Car.struck` tells what was hit, `Car.give_back()` is for things that break. A reset repairs all |
 | `car/driving.gd` | The player's choices for gearbox, clutch, each aid and the drift mode (autoload `Driving`, saved in `user://driving.cfg`). `Driving.apply(car)` puts them on a car |
-| `ui/game_menu.gd` | The menu, at the start and in a pause; mouse, keyboard and gamepad. Its pages are made from the autoloads: `Controls.ACTIONS`, `Settings.OPTIONS`, and `Sound.VOLUMES`, `Graphics.OPTIONS` and `Driving.OPTIONS` (gearbox and assists; a 4th entry of a row is its explanation) when there |
+| `ui/game_menu.gd` | The menu, at the start and in a pause; mouse, keyboard and gamepad. Its pages are made from the autoloads: `Controls.ACTIONS`, `Settings.OPTIONS`, and `Sound.VOLUMES`, `Graphics.OPTIONS` and `Driving.OPTIONS` (gearbox and assists; a 4th entry of a row is its explanation) when there. `Graphics.ENVIRONMENT` lists what goes on the page "Ambiente" instead of "Video" |
 | `ui/cars_page.gd` | The page "Auto": a card for each car of `CarSpec.all()` and the colours. The preview is the car itself, in the place behind the menu, so it shows whatever body it has (`CarBody.fit(spec)`, when there, gives each car its own); drag or right stick to turn. The choice is kept in `user://settings.cfg` |
 | `ui/intro.gd` | The video at the start: `ui/brand/intro.ogv` (Ogg Theora), only when the file is there; any key skips it, the map loads under it. `--intro=<file.ogv>` tries another one, `--intro=0` none; it can be turned off in the menu. It begins on the ground #101a22, as the boot picture, and ends on the sign of the loading screen |
-| `ui/loading_screen.gd` | At the start and when a place is chosen, never while driving. The 3D picture is off meanwhile |
+| `ui/loading_screen.gd` | At the start and when a place is chosen, never while driving. The 3D picture is off meanwhile. A map sheet: the whole canton until the place is known, then the place; the scale bar fills up |
+| `ui/map_sheet.gd`, `shaders/map_sheet.gdshader` | That map, drawn while loading from the zones' own terrain, the traffic's roads and the places; no picture of a map is in the game |
+| `ui/ui_theme.gd`, `ui/sign_plate.gd`, `ui/neat_line.gd` | The look: `UiTheme.sheet()` (paper, ink, hiking-sign yellow) for menu and loading, `UiTheme.make()` (dark) over the moving picture. `UiTheme.label` with PAPER or MUTED takes the theme's own colour |
 | `ui/credits.gd` | The credits page. Godot's licence and the font's must stay in it: Godot's own boot picture is off |
-| `tools/make_logo.py`, `tools/make_contours.py` | Draw `ui/brand/` (sign, icon; height lines behind the loading screen) |
+| `tools/make_logo.py` | Draws `ui/brand/` (sign, icon) |
 | `air/jet.gd` | The fighter: takes the car's place (`Car.wings`), hands, views, start at Lugano-Agno, crash and restart in the air, end of the map |
 | `air/flight.gd` | How it flies: the stick asks for a pull or a bank, never for a rudder angle, so it cannot spin; the assist comes back to level flight, pulls up before the ground and flares by itself. Wheels on three rays |
 | `air/jet_body.gd`, `air/models/`, `air/jet_materials.gd` | The model, made by [`../jet`](../jet/README.md), and what moves on it |
@@ -112,12 +116,15 @@ player's PC).
 | `tools/build_pack.gd` | Exported zone to Godot resources and `.pck`; stops at a material without a licence or from BeamNG |
 | `tools/make_synth.py` | A small made-up zone, to work without the map |
 
+New vehicles (cars, boats, motorbikes, on foot) and getting in and out: [garage/README.md](garage/README.md).
+
 ## Tests
 
 ```
 godot --headless --fixed-fps 120 --path godot/game --script res://tests/flat_test.gd -- --car=0      # a car (0, 1, 2) on a plane
 godot --headless --fixed-fps 120 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno   # the fighter (needs ti_0_0); --only=start, turn, crash, land, car
 godot --headless --max-fps 100 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno --only=fast   # does the map keep up at 900 km/h
+godot --headless --fixed-fps 120 --path godot/game res://tests/garage_test.tscn -- --packages=<f> --spawn=agno --traffic=1   # every vehicle fits its sizes; getting out, in, from one into another
 xvfb-run godot --fixed-fps 30 --path godot/game res://tests/jet_look.tscn -- --packages=<f> --spawn=agno --list="runway;air,350,140"   # pictures of it
 godot --headless --fixed-fps 120 --path godot/game --script res://tests/drift_test.gd -- --part=gears  # gearbox, clutch, aids; --part=drift: the drift mode
 xvfb-run godot --fixed-fps 60 --path godot/game res://tests/driving_test.tscn -- --packages=<f>          # the keys of all that in the game
@@ -143,12 +150,15 @@ godot --headless --path godot/game res://tests/map_data_test.tscn               
 godot --headless --max-fps 60 --path godot/game res://tests/map_test.tscn -- --packages=<f> --spawn=magliaso_paese   # the map in the game: type, go there, R, click
 xvfb-run godot --rendering-method gl_compatibility --resolution 1600x900 --path godot/game res://tests/map_look.tscn -- --out=<folder> --dirs=<folder of ticino.tmap>   # its pictures, seconds
 godot --headless --path godot/game res://tests/menu_test.tscn -- --packages=<f>                      # menu and controls (needs Magliaso)
+xvfb-run godot --path godot/game res://tests/menu_look.tscn -- --out=<folder> --behind=<picture>         # every page of the menu in seconds, no map loaded
+xvfb-run godot --path godot/game res://tests/sheet_look.tscn -- --packages=<f> --spawn=<name> --out=<folder>   # the loading screen, no map loaded
 xvfb-run godot --path godot/game res://tests/intro_test.tscn -- --packages=<f> --intro=<v.ogv> --mode=play   # the video at the start; also --mode=skip, and --mode=none --intro=0
 godot --path godot/game --disable-vsync res://tests/bench.tscn -- --packages=<f> --spawn=x --road=<j>  # speed on a recorded road, pictures, flicker (its header)
 godot --path godot/game --disable-vsync res://tests/jet_tour.tscn -- --packages=<f> --spawn=agno --traffic=1  # the jet flies by itself: Agno, low rounds over Lugano, full power, landing; fps and card memory of each part (its header; --car=1: the car there)
 xvfb-run godot --path godot/game res://tests/far_wood_look.tscn -- --packages=<f> --out=<folder> "--list=air,27,47,100,1786,-200,25,-24,68"   # the map from any height without car and menu, 1 minute; triangles and draws
 xvfb-run godot --path godot/game res://tests/tree_gallery.tscn -- --out=<folder>                       # every tree from several distances
 xvfb-run godot --fixed-fps 30 --path godot/game res://tests/effects.tscn -- --packages=<f> --spawn=magliaso --list="slide,60,1,ASPHALT"   # pictures while driving: blur, smoke, dust, spray
+godot --headless --fixed-fps 120 --path godot/game res://tests/exhaust_look.tscn -- --drive=1 --car=1   # bangs and tyre marks, no map; with xvfb-run, --out=<folder> and without --drive: pictures, --hour=22 at night
 xvfb-run godot --path godot/game res://tests/shaders_test.tscn 2>&1 | grep -E "SHADER ERROR|drawn"    # every variant of every shader compiles; after each change of a .gdshaderinc
 xvfb-run godot --path godot/game res://tests/graphics_test.tscn -- --packages=<f> --spawn=magliaso     # every graphics setting, picture of the page
 xvfb-run godot --path godot/game res://tests/cars_test.tscn -- --packages=<f> --out=<folder>         # car, colour, gearbox and assists in the menu
@@ -157,6 +167,9 @@ xvfb-run godot --path godot/game res://tests/shots.tscn -- --packages=<f> --spaw
 xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=magliaso "--list=day;hour=20.7/evening;hour=23/night"
 godot --headless --fixed-fps 120 --path godot/game res://tests/race_test.tscn -- --packages=<f> --race=105 --times=<empty folder> --runs=2 --recover=1   # a car drives a race
 xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=carabietta --place=27,5,297.65,532.6,-75.1,164 --list="a/cam=297.29,532.95,-65.86,-14,1,65"   # any place: tile, position, yaw
+# --more=<file>: the game stays, and every list written to that file is drawn as soon as it is there (an empty one ends it); in a list
+#   shaders=<folder with | for /> takes world.gdshaderinc and house.gdshaderinc of that folder: a look is tried in 1 minute, not 6
+xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=lugano --place=35,16,255,277,-262,80 --reach=500 --more=/tmp/more "--list=hour=12/now/cam=269.14,276.30,-286.98,120.64,-7.38,61.9"   # the Pensilina in Lugano, michi's target view
 xvfb-run godot --path godot/game res://tests/sky.tscn -- "--list=weather=1/cam=0,18,75;hour=20.5"     # the sky alone, no map
 xvfb-run godot --path godot/game res://tests/night.tscn -- "--list=mist=1;mist=2/tone=2;mist=3/hour=7"     # lamps and fog on a road of boxes, no map
 xvfb-run godot --path godot/game --fixed-fps 30 res://tests/race_look.tscn -- --packages=<f> --race=101 --times=<folder> --menu=1 --at=280,1650      # its pictures

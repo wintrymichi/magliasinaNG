@@ -37,6 +37,9 @@ var day := 258:                          ## of the year: the middle of September
 		_dirty = true
 var time_speed := 0.0                    ## game seconds a second
 
+const RANGE := 4000.0                     ## m, of the shadows while the sun is low
+const LOW_SUN := 0.24                    ## the sine of its height: 14 degrees
+static var mountains := false             ## the far ground throws shadows too (world.gd)
 static var wet := 0.0                     ## how wet the roads are, 0 dry, 1 with puddles
 var sun := DirectionalLight3D.new()      ## the moon at night
 var env := Environment.new()
@@ -240,6 +243,10 @@ func _apply_hour() -> void:
 	_dirty = false
 	_shown_hour = hour
 	var s := sun_at(hour, day)
+	var was := mountains
+	mountains = s.y < LOW_SUN and s.y > -0.03
+	if was != mountains:
+		_apply_reach(Graphics.get_option("shadows"))
 	var cover: float = COVERAGE[Graphics.get_option("weather")]
 	var haze := 1.0 + 0.9 * cover + 1.2 * smoothstep(8.4, 7.0, hour) * smoothstep(5.0, 6.5, hour)
 	night = smoothstep(-0.03, -0.17, s.y)
@@ -277,7 +284,8 @@ func _apply_hour() -> void:
 	sky_mat.set_shader_parameter("haze", haze)
 	sky_mat.set_shader_parameter("night", night)
 	sky_mat.set_shader_parameter("coverage", cover)
-	sky_mat.set_shader_parameter("cirrus", ICE[Graphics.get_option("weather")])
+	# a clear day has a clean sky; the threads of ice come towards the evening, when they glow
+	sky_mat.set_shader_parameter("cirrus", ICE[Graphics.get_option("weather")] * lerpf(1.0, 1.9 if cover < 0.1 else 1.1, smoothstep(0.35, 0.12, s.y)) * (smoothstep(0.50, 0.25, s.y) if cover < 0.1 else 1.0))
 	# the clouds are higher and see the sun a little longer
 	var high := sunlight(s.y + 0.03, haze * 0.6) * SUN_POWER / PI
 	var hp := maxf(maxf(high.x, high.y), high.z)
@@ -293,17 +301,19 @@ func _apply_hour() -> void:
 	var given := tone.lerp(Color.WHITE, 0.4) * (top * dim * maxf(dir.y, 0.0) * FILL)
 	# with a low sun, and in the blue hour, a dark road has only the sky, and was nearly black: what the eye makes of the shade then
 	var low := smoothstep(0.55, 0.15, s.y) * smoothstep(-0.36, -0.14, s.y)
-	var lift := (Vector3(0.20, 0.19, 0.19) * smoothstep(-0.06, 0.20, s.y) + Vector3(0.060, 0.066, 0.085) * smoothstep(-0.36, -0.10, s.y)) * DUSK_LIFT
+	var lift := (Vector3(0.100, 0.115, 0.140) * smoothstep(-0.06, 0.20, s.y) + Vector3(0.060, 0.066, 0.085) * smoothstep(-0.36, -0.10, s.y)) * DUSK_LIFT
 	lift *= lerpf(1.0, 0.40, smoothstep(0.04, 0.22, s.y) * (1.0 - closed))      # not while the sun itself gives the contrast
 	var of_things := maxf(maxf(0.7 * fill, 0.3 * low), 0.5 * night)
 	env.ambient_light_sky_contribution = 1.0 - of_things
 	sky_mat.set_shader_parameter("clear", fill)
 	var light_of_things := (Vector3(given.r, given.g, given.b) * 0.7 * fill + lift * 0.3 * low * (1.0 - night) + NIGHT_LIFT * night) / maxf(of_things, 0.001)
+	env.ambient_light_energy = lerpf(1.0, 0.64, smoothstep(0.25, 0.09, s.y) * smoothstep(-0.17, -0.03, s.y))
 	env.ambient_light_color = Color(light_of_things.x, light_of_things.y, light_of_things.z).linear_to_srgb()
 	env.tonemap_agx_contrast = lerpf(lerpf(1.25, lerpf(1.38, 1.32, smoothstep(0.30, 0.66, s.y)), fill), 1.10, low * smoothstep(0.22, 0.02, s.y))
 	# a white wall in the sun is nearly white: the curve's own value, 16, kept it at 180 of 255, and the day looked grey
 	env.tonemap_agx_white = lerpf(16.3, 4.5, fill)
-	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE * lerpf(0.84, 1.0, smoothstep(0.30, 0.66, s.y)), 0.80, closed), 1.9, smoothstep(0.25, -0.05, s.y)), 1.9, night)
+	# opened late: with the sun behind the mountain white houses in the shade shone as if lit from within
+	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE * lerpf(0.84, 1.0, smoothstep(0.30, 0.66, s.y)), 0.80, closed), 1.9, smoothstep(0.12, -0.12, s.y)), 1.9, night)
 	env.fog_density = 0.000045 * haze * lerpf(1.0, lerpf(0.25, 0.6, smoothstep(0.30, 0.66, s.y)), fill)
 	if _attributes:
 		# how bright a street is on average at this hour (measured), and how far the eye may go from it
@@ -376,8 +386,7 @@ func _apply_shadows(q: int) -> void:
 			RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][q])      # Ultra has the finer map: 16 samples on it look like 8
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == 0 else \
 			DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = [150.0, 300.0, 500.0, 500.0][q]
-	RenderingServer.global_shader_parameter_set("shadow_to", sun.directional_shadow_max_distance if q > 0 else 1e9)      # from there on FarWood's; the lowest level has none
+	RenderingServer.global_shader_parameter_set("shadow_to", [1e9, 300.0, 500.0, 500.0][q] if q > 0 else 1e9)      # from there on FarWood's; the lowest level has none
 	sun.directional_shadow_blend_splits = q >= 2
 	# Edges that widen with the distance (light_angular_distance) cost 1 to 2 ms at 1440p: every pixel first looks for what shades it.
 	# One width for all, set with the hour in _apply_hour, gives leaves their soft spots for nothing.
@@ -386,9 +395,23 @@ func _apply_shadows(q: int) -> void:
 	sun.shadow_bias = [0.10, 0.05, 0.04, 0.04][q]
 	sun.shadow_normal_bias = [3.0, 1.6, 1.3, 1.3][q]
 	_dirty = true
-	sun.directional_shadow_split_1 = [0.12, 0.05, 0.035, 0.040][q]
-	sun.directional_shadow_split_2 = [0.3, 0.15, 0.12, 0.14][q]
-	sun.directional_shadow_split_3 = [0.5, 0.4, 0.35, 0.40][q]
+	_apply_reach(q)
+
+
+## How far the shadows reach. With a low sun the last of the four maps takes in the mountains: a hillside beyond the end of the shadows
+## was lit through the mountain, in bright slivers, while its foot lay in the shade.
+func _apply_reach(q: int) -> void:
+	var near: float = [150.0, 300.0, 500.0, 500.0][q]
+	var to := RANGE if mountains else near
+	sun.directional_shadow_max_distance = to
+	if mountains:
+		sun.directional_shadow_split_1 = [near, 20.0, 20.0, 20.0][q] / to
+		sun.directional_shadow_split_2 = [near, 65.0, 70.0, 75.0][q] / to
+		sun.directional_shadow_split_3 = [near, near, 380.0, 380.0][q] / to
+	else:
+		sun.directional_shadow_split_1 = [0.12, 0.05, 0.035, 0.040][q]
+		sun.directional_shadow_split_2 = [0.3, 0.15, 0.12, 0.14][q]
+		sun.directional_shadow_split_3 = [0.5, 0.4, 0.35, 0.40][q]
 
 
 ## The screen space effects of the engine. Traced reflections switch its own off: both would change the same picture.
