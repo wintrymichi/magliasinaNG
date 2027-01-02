@@ -7,7 +7,7 @@ La mappa è libera per uso non commerciale, con licenza CC BY-NC 4.0.
 Nel gioco non c'è nessun file di BeamNG.drive.
 
 [font_size=20][b]Dati della mappa[/b][/font_size]
-© swisstopo: swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissBUILDINGS3D 3.0, swissTLM3D, swissNAMES3D
+© swisstopo: swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissBUILDINGS3D 3.0, swissTLM3D, swissNAMES3D, Carta nazionale, elenco ufficiale degli indirizzi degli edifici
 Misurazione ufficiale: Ufficio del catasto e dei riordini fondiari, Cantone Ticino (geodienste.ch)
 Registro federale degli edifici e delle abitazioni (Ufficio federale di statistica)
 © OpenStreetMap contributors, ODbL 1.0

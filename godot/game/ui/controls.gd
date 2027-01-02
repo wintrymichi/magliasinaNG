@@ -36,7 +36,8 @@ const ACTIONS := {
 	"look_up": ["Muovi la visuale in su (o mouse)", ["a:3-"]],
 	"look_down": ["Muovi la visuale in giù (o mouse)", ["a:3+"]],
 	"enter": ["Scendi / sali", ["k:N"]],
-	"reset": ["Rimetti in strada", ["k:R", "b:4"]],
+	"reset": ["Sulla strada più vicina", ["k:R", "b:4"]],
+	"map": ["Mappa", ["k:M"]],
 	"race": ["Cronoscalata: parti / ricomincia", ["k:Enter", "b:12"]],
 	"menu": ["Menu", ["k:Escape", "b:6"]],
 	"jet_throttle_up": ["Caccia: più motore", ["k:W", "a:5+"]],
@@ -52,6 +53,11 @@ const ACTIONS := {
 	"jet_gear": ["Caccia: carrello", ["k:G", "b:11"]],
 	"jet_smoke": ["Caccia: fumo", ["k:F", "b:2"]],
 	"jet_assist": ["Caccia: aiuto al volo sì / no", ["k:T", "b:12"]],
+	"boat_gas": ["Barca: gas", ["k:W", "k:Up", "a:5+"]],
+	"boat_back": ["Barca: indietro / frena", ["k:S", "k:Down", "a:4+"]],
+	"boat_left": ["Barca: timone a sinistra", ["k:A", "k:Left", "a:0-"]],
+	"boat_right": ["Barca: timone a destra", ["k:D", "k:Right", "a:0+"]],
+	"boat_horn": ["Barca: sirena", ["k:H", "b:7"]],
 	"foot_forward": ["A piedi: avanti", ["k:W", "k:Up", "a:1-"]],
 	"foot_back": ["A piedi: indietro", ["k:S", "k:Down", "a:1+"]],
 	"foot_left": ["A piedi: a sinistra", ["k:A", "k:Left", "a:0-"]],
@@ -63,7 +69,7 @@ const ACTIONS := {
 ## What an action of a Ride begins with (garage/README.md); the others are the car's. A key can have a meaning in each.
 const GROUPS := ["jet_", "boat_", "bike_", "foot_"]
 ## These work in all of them.
-const BOTH := ["enter", "camera", "next_car", "look_back", "reset", "menu", "look_left", "look_right", "look_up", "look_down", "radio", "radio_next"]
+const BOTH := ["enter", "camera", "next_car", "look_back", "reset", "map", "menu", "look_left", "look_right", "look_up", "look_down", "radio", "radio_next"]
 const DEADZONE := 0.08
 const LOOK_DEADZONE := 0.15                ## a worn stick must not turn the view by itself
 const LOOK_STICK := 2.6                    ## radians a second with the stick at its end

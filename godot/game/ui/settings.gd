@@ -8,6 +8,7 @@ const OPTIONS := {
 	"window": ["Schermo", ["In finestra", "Intero"], 0],
 	"vsync": ["Sincronia verticale", ["No", "Sì"], 1],
 	"fps": ["Limite di fotogrammi", ["Nessuno", "30", "60", "120", "144"], 0],
+	"minimap": ["Minimappa", ["No", "Sì"], 1],
 	"intro": ["Video all'avvio", ["No", "Sì"], 1],
 	"driver": ["Grafica con (dal prossimo avvio)", ["Automatico", "Vulkan", "Direct3D 12"], 0],
 	"look_speed": ["Velocità della visuale", ["Lenta", "Normale", "Veloce"], 1],
@@ -24,6 +25,7 @@ var _calm := true
 var _changes := 0
 
 var last_place := ""
+var last_spot := {}                      ## the place itself when it was chosen on the map: it is in no list
 var _cfg := ConfigFile.new()
 
 
@@ -33,6 +35,7 @@ func _ready() -> void:
 		get_window().unfocusable = true
 		get_window().mouse_passthrough = true
 	last_place = str(_cfg.get_value("game", "last_place", ""))
+	last_spot = _cfg.get_value("game", "last_spot", {})
 	for k: String in OPTIONS:
 		if _cfg.has_section_key("display", k):
 			_apply(k)
@@ -48,8 +51,10 @@ func set_option(key: String, choice: int) -> void:
 	_apply(key)
 
 
-func remember_place(spawn_name: String) -> void:
+func remember_place(spawn_name: String, spot := {}) -> void:
 	last_place = spawn_name
+	last_spot = spot
+	_cfg.set_value("game", "last_spot", spot)
 	_cfg.set_value("game", "last_place", spawn_name)
 	_cfg.save(FILE)
 

@@ -23,6 +23,7 @@ var _result := PanelContainer.new()
 var _game: Game
 var _again := Button.new()
 var _left := 0.0
+var _low: PanelContainer                 # the climb, above the minimap
 
 
 ## Three red lights, then green.
@@ -108,6 +109,7 @@ func _ready() -> void:
 		v.add_child(c)
 	_gap.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	var low := _card(Control.PRESET_BOTTOM_LEFT)
+	_low = low
 	var w := VBoxContainer.new()
 	low.add_child(w)
 	w.add_child(_climb)
@@ -191,6 +193,12 @@ func lights(left: float) -> void:
 		var t := create_tween()
 		t.tween_interval(1.1)
 		t.tween_callback(func() -> void: _lamps.visible = false)
+
+
+## Something of this height stands in the corner at the bottom left.
+func make_room(px: float) -> void:
+	_low.offset_bottom = -28.0 - px
+	_low.offset_top = _low.offset_bottom - _low.get_combined_minimum_size().y
 
 
 func flash(text: String, colour := UiTheme.PAPER) -> void:

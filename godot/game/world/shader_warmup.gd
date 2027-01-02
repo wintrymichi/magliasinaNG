@@ -11,7 +11,7 @@ const SHADERS := ["world_opaque", "world_opaque_2s", "world_scissor", "world_sci
 		"grass", "dust", "smoke", "far_lights", "ghost", "traffic", "traffic_halo", "traffic_glass", "jet_flame", "jet_trail",
 		"jet_fire", "jet_screen", "shop_light", "skid_mark", "exhaust_fire", "exhaust_smoke", "far_wood", "far_wood_shadow", "tree_shadow",
 		"world_opaque_many", "world_opaque_many_2s", "world_scissor_many", "world_scissor_many_2s", "world_blend_many",
-		"world_blend_many_2s", "person"]
+		"world_blend_many_2s", "spray", "boat_flag", "person"]
 
 
 static func run(host: Node) -> void:

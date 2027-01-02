@@ -256,6 +256,19 @@
 - Under the video the map loads in steps of 3 ms a frame (`world.gentle`): longest frame 91 ms without a graphics card, and
   Airolo (one tile) was loaded before the 5 s were over.
 
+## The look of menu and loading screen (ui/ui_theme.gd, ui/map_sheet.gd)
+
+- michi, 1.1.2027: the dark blue screens looked like generic AI design. Now: a printed Swiss map sheet, with the yellow plates of the hiking
+  signs for what is chosen. Blue and orange are for the logo only. No rounded boxes, no glass, no gradients.
+- The loading map needs no data of its own: `terrain/*.res` (heights, layers) goes to the card as two small pictures and a shader draws
+  height lines, shade, woods and lakes; roads come from `traffic/ticino.net`. 80 tiles are read by a worker, 0.3 to 0.9 s in the cloud.
+- Lakes are "below the lake's level", so the level must depend on the place: the Magadino plain lies lower than Lake Lugano.
+- `TrafficNet.flags` tells a motorway (FAST), the speed limit does not: pass roads have 80 too.
+- The edge of the known ground looked like a cliff with height lines: the shader leaves out a pixel that has no ground near it.
+- The menu with the whole world is slow on the software renderer (over 5 minutes since volumetric fog): `menu_look` shows all pages in 5 s.
+- `garage_test` headless in the cloud: "from foot into the jet" and "out of the jet" fail also on 8546ca38, not because of the menu.
+- `intro_test` waits for a drawn picture and never ends with `--headless`.
+
 ## The car page of the menu (ui/cars_page.gd)
 
 - The preview is the car in the scene, not a SubViewport: no second copy of the body to keep equal, and the light is the
@@ -1043,6 +1056,22 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - tests/kinds.gd after the far woods: the flat tree's quad has tangents (format 0x17), DrawAhead had been told a quad without (0x13). Copy the format that kinds.gd prints, don't guess it.
 - The crowns that fill a wood from afar (TreeLibrary._fill) were only in the flat pictures. NearSolids makes these anew from the lists of the near trees when one breaks, so one felled tree took the fillers of 192 x 192 m with it. destruction_test found it ("906 trees near, 1029 far"): whatever is put into the flat pictures must also go to _far_again (meta "fill").
 
+### Crashes and breaking: the sounds (2.1.2027)
+- Licence before push: 80 of the 94 recordings come from the Sonniss bundles, allowed inside a finished game, not as single files, and this repository is public. They were pushed to a
+  branch before anybody asked that. Now they stay out of git: `tools/put_blows.sh` lays them into `audio/blows/` (ignored) before a build; that branch is never merged, only its code.
+- michi on the first ones: "tipo delle merde". Why, measured with `tests/blow_test.tscn`: each was one cut of 0.5 to 0.9 s (a car door, a bin, an axe), so head-on at 60 km/h
+  was a click of 0.2 s and a house wall that came down had no sound of its own. Now a blow is up to five recordings laid over each other, and what breaks goes on for 2 to 4 s.
+- A car that lies against a guard rail is "hit" in every physics step. The old wait of 0.16 s made a machine gun of it. `BlowSound._felt` keeps the last blow, fading: only a harder one is new.
+- What breaks must not be a child of the car: one drives on, and the wall fell beside one's ear. `top_level` players that follow `WorldOrigin.shifted`.
+- Forty things that break in one step (an explosion) all want the same kind of sound at the same time: each kind has 3 voices and 0.07 s between two, and they are spread over 0.9 s.
+- Old film libraries (USC, CC0) have real car crashes but no treble above 5 kHz, hiss, and often an engine or a skid in front. Under a modern recording they give body, alone they sound like a television.
+- A recording of a collapse does not die away like a blow (the next wall follows). `"dies"` in make_blows.py fades it. Cuts were checked as spectrograms: second blows, hum and late starts show there at once.
+- To test sounds without importing all textures: copy the project without pictures, models and `.import` files and import that, 9 s instead of an hour on a small machine; blow_test and sound_test run there.
+- A new workflow of a thread needs its own branch in `branches:`; the first push of the branch with [skip ci], then a push that changes only the list starts it.
+- `world.ground_name` failed on a body that had just been taken out of the tree (a guard rail that parted: no parent). Blows ask for the ground of what they hit, so ask for the parent first.
+- `destruction_test` runs with `--headless` (a minute, no Vulkan needed). `--what=rail` finds nothing from most places: rails are far from the villages and the ground there is not solid
+  yet. From `--spawn=manno` the next ones are 490 m away; jump the car there first (`jump_to` with tile and p of the rail), then look for free ground.
+
 ## The radio (`godot/game/audio/radio/`)
 
 - Songs are read by `voices.gd` on a thread of its own, not by `ResourceLoader`. Their `.import` says `importer="keep"`: only then does the export put the raw file in the pack, and
@@ -1059,6 +1088,24 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - GDScript: `breaking.gd` has no `car` of its own in every function; a replace by script over several files needs the import run at once, which names each such place.
 - A person on foot is the game's one body too (`Mover`), and the car left behind is a `Parked`. The other way round (car stays the body, person a second one) would have
   asked map, origin, breaking, traffic and sound to follow two things.
+
+## The boats (2.1.2027)
+
+- One function gives the waves (`Lake.wave`), for the physics and, with the same numbers, for the shader. Wave lengths and times go whole times into 384 m and 384 s, as
+  the water's small ripples do: else a move of the origin or the clock's new start is a jolt under the hull.
+- Steering had the wrong sign twice at once (force at the stern and lean), so the boat leaned outwards and ran straight. Check the circle and the lean by numbers
+  (tests/boat_pool) before looking at pictures.
+- Planing lift as a plain force shakes at 120 Hz: it needs its damping worked out within the step (implicit), as a tyre's spring does.
+- Without gas the sports boat ran on for 215 m: a propeller that is not driven is a brake and has to be in the model.
+- Blender merges equal material slots in a boolean cut, and the numbers of the faces' materials then mean others: give the materials once, after the cuts.
+- `_set` is a method of every Object: a helper with that name and other arguments is a parse error, and then the whole vehicle is missing from the menu while
+  garage_test still says "all passed". Look for SCRIPT ERROR too.
+- Particles do not move while `disable_3d` is on, and the wake's compute steps do. A test that saves time so has to draw the last second in a small window.
+- The map in the software renderer takes minutes for one picture of the lake. tests/boat_water.gd shows sky, water and boat without the map in 30 s.
+- What the player left last is "the car's place" only on land: a boat boarded from foot stored a place in the water, and the car would have come back in the lake (Boat._in_lake).
+- `height_at` and the lake's rectangles are missing for a moment after a jump. "No ground known" is not "shallow": tests must ask for both before they call a place a shore.
+- Zones in two parts (`.part1.pck`): with only one of them the middle of Lake Lugano was dry for the search of the moorings.
+
 - far_test said "1 twice" in two full runs of the tests (three games at once) and never in six runs of its own. While driving, a coarse cell always stays until what
   takes its place is there, so cells lie double for some pictures by design; `load_now` can end in such a picture. The test now gives it up to 120 pictures, then counts.
 
@@ -1071,6 +1118,17 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - A tyre mark must not end when the wheel grips for a moment: the ABS cut one braking into dozens of pieces (one node each). `SkidMarks.GAP`.
 - The sources of the recordings in the draft `godot-recordings`: its `sources.json` only has the last fetch. The licences of the exhaust recordings are in
   `git show 4eda261a:godot/game/audio/source/sources.json`. The loud hits in "Renault Clio IV RS Trophy" are the drums of its music, not pops.
+
+## Map, search, minimap (`godot/game/ui/map/`, `godot/export/map/`)
+
+- The traffic's net leaves out quiet streets (`QUIET`), so a house there had no road: the map has a file of its own with every road of `ai/roads.json`.
+- OpenStreetMap names 57 % of the roads' length; the official addresses beside a road name some of the others (63 %).
+- The official list has 63,000 entries without a number (sheds, garages): left out, except where a street has no number at all.
+- 85 % of the addresses are within 72 m of a road of the level; the rest are mostly huts on the alps, and the signpost says how far the road ends.
+- `LineEdit` takes Esc for itself (it only stops writing): the map reads Esc in `_input`. It also gets the repeats of the key that opened the map.
+- `set_anchors_preset(FULL_RECT)` on a control that is already in the tree keeps its size, here zero, and nothing is drawn: `set_anchors_and_offsets_preset`.
+- `--import` of a fresh clone takes some four minutes; stopped halfway, every test fails at pictures that are missing. Run it in the background.
+- Pictures of a page need no world: `tests/map_look.tscn` takes 4 s with `gl_compatibility`, the whole game minutes.
 
 ## The people on the street and the player on foot (2027-01-02)
 
