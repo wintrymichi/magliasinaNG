@@ -191,6 +191,7 @@ func _tune() -> void:
 		w.bump = s.bump[a]
 		w.rebound = s.rebound[a]
 		w.grip = grip.x if i < 2 else grip.y
+		w.loose = s.loose
 		_shaft_give += w.share * w.share / w.inertia
 
 
@@ -537,8 +538,9 @@ func _suspension(xf: Transform3D, dt: float) -> void:
 		w.compression = spec.travel - w.length
 		var rate := clampf((before - w.length) / dt, -4.0, 4.0)
 		var f := w.spring * w.compression + (w.bump if rate > 0.0 else w.rebound) * rate
-		if w.length < 0.03:
-			f += (0.03 - w.length) * 160000.0
+		var stop := spec.travel * 0.15           # the rubber at the end of the travel
+		if w.length < stop:
+			f += (stop - w.length) * 160000.0
 		w.load = f
 		if ground_of.is_valid():
 			w.ground = ground_of.call(hit.collider, hit.position)
@@ -548,4 +550,4 @@ func _suspension(xf: Transform3D, dt: float) -> void:
 		wheels[a + 1].load -= bar
 	for w in wheels:
 		# the force stays along the ground's normal and never pulls
-		w.load = clampf(w.load * maxf(w.normal.dot(xf.basis.y), 0.0), 0.0, 30000.0) if w.contact else 0.0
+		w.load = clampf(w.load * maxf(w.normal.dot(xf.basis.y), 0.0), 0.0, maxf(30000.0, spec.mass * 28.0)) if w.contact else 0.0

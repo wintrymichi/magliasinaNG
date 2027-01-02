@@ -1,6 +1,6 @@
-extends SceneTree
-## Pictures of a car model, by day in the open: godot --path godot/game --script res://tests/car_look.gd -- <out folder>
-## [--car=0|1|2] [--views=front,rear,...] [--size=1280x720] [--brake=1] [--steer=degrees]
+extends Node
+## Pictures of a car model, by day in the open: godot --path godot/game res://tests/car_look.tscn -- <out folder>
+## [--car=0|1|2|<file in garage/>] [--travel=0.15: the right wheels up by so much, the left ones down; of cars with links] [--views=front,rear,...] [--size=1280x720] [--brake=1] [--steer=degrees]
 
 const VIEWS := {
 	"front": [Vector3(-3.9, 1.35, -5.2), Vector3(0, 0.62, -0.1), 34.0], "rear": [Vector3(3.9, 1.6, 5.2), Vector3(0, 0.66, 0.1), 34.0],
@@ -13,7 +13,7 @@ const VIEWS := {
 }
 
 
-func _initialize() -> void:
+func _ready() -> void:
 	_run.call_deferred()
 
 
@@ -26,8 +26,9 @@ func _option(n: String, fallback: String) -> String:
 
 func _run() -> void:
 	var wh := _option("size", "1280x720").split("x")
+	var root := get_tree().root
 	root.size = Vector2i(int(wh[0]), int(wh[1]))
-	# plain light: a --script test must not touch what uses an autoload, as Daylight does
+	# plain light, no map. A scene and not a --script: the body's mirror needs the autoloads
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-42, -140, 0)
 	sun.shadow_enabled = true
@@ -49,10 +50,16 @@ func _run() -> void:
 	root.add_child(floor_mi)
 	var body := CarBody.new()
 	root.add_child(body)
-	var spec := CarSpec.all()[int(_option("car", "0"))]
+	var which := _option("car", "0")
+	var spec: CarSpec = CarSpec.all()[int(which)] if which.is_valid_int() else load("res://garage/%s.gd" % which).spec()
+	var far := spec.circle.x / 6.6 * (1.0 if spec.file == "" else 1.08)
 	body.fit(spec)
 	for i in 2:
 		body.wheels[i].rotation_degrees.y = float(_option("steer", "0"))
+	for i in 4:
+		body.wheels[i].position.y += float(_option("travel", "0")) * (1.0 if i % 2 == 1 else -1.0)
+	if body.links:
+		body.links.pose(body.wheels)
 	if _option("brake", "") != "":
 		body.brake_lights.emission_energy_multiplier = 3.5
 	if _option("lamps", "") != "":
@@ -63,10 +70,12 @@ func _run() -> void:
 	var out := OS.get_cmdline_user_args()[0]
 	for v: String in _option("views", "front,rear,side").split(","):
 		cam.fov = VIEWS[v][2]
-		cam.look_at_from_position(VIEWS[v][0], VIEWS[v][1])
+		var at: Vector3 = VIEWS[v][0]
+		var to: Vector3 = VIEWS[v][1] * (1.0 if far == 1.0 else 1.25)
+		cam.look_at_from_position(to + (at - VIEWS[v][1]) * far, to)
 		for f in 4:
-			await process_frame
+			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("%s/%s_%s.png" % [out, body.file, v])
 	print("drawn: %d triangles in the last view" % RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
-	quit()
+	get_tree().quit()

@@ -1,6 +1,6 @@
 extends Node
 ## Pictures of the cars in the real map, and what drawing them costs (GPU ms with the car and without). Needs a display.
-##   godot --path godot/game res://tests/car_place.tscn -- --packages=<f> --spawn=magliaso_paese --out=<folder> --cars=0,1,2 \
+##   godot --path godot/game res://tests/car_place.tscn -- --packages=<f> --spawn=magliaso_paese --out=<folder> --cars=0,1,2 (or names: Fuoristrada) \
 ##       --hours=16.5,23 --size=1920x1080
 
 const VIEWS := {"front": [Vector3(-3.6, 1.15, -4.9), Vector3(0, 0.62, -0.1), 36.0], "rear": [Vector3(3.6, 1.5, 4.9), Vector3(0, 0.66, 0.1), 36.0],
@@ -40,7 +40,7 @@ func _run() -> void:
 	for h in Game.option("hours", "16.5").split(","):
 		g.daylight.hour = float(h)
 		for i in Game.option("cars", "0").split(","):
-			var s: CarSpec = CarSpec.all()[int(i)]
+			var s: CarSpec = Garage.cars()[int(i)] if i.is_valid_int() else Garage.find(i.replace("_", " "))
 			g.use_car(s, s.paint)
 			for k in 90:
 				await get_tree().physics_frame
@@ -48,7 +48,8 @@ func _run() -> void:
 				if VIEWS.has(v):
 					var at: Transform3D = g.body.global_transform
 					cam.fov = VIEWS[v][2]
-					cam.look_at_from_position(at * VIEWS[v][0], at * VIEWS[v][1])
+					var far := s.circle.x / 6.6
+					cam.look_at_from_position(at * (VIEWS[v][0] * far), at * (VIEWS[v][1] * far))
 					cam.make_current()
 				else:
 					g.camera.mode = {"chase": 0, "bonnet": 1, "driver": 2}[v]

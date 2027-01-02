@@ -35,6 +35,7 @@ var inertia := 1.1
 var steers := false
 var share := 0.0               ## of the engine's torque
 var grip := 1.0                ## of the tyre itself
+var loose := 1.0               ## more of it on loose ground
 var toe := 0.0                 ## rad, + to the right: bent by a blow
 var flat := false
 var spring := 33000.0
@@ -73,7 +74,8 @@ func bumps(dt: float, v: float) -> float:
 	if rough <= 0.0:
 		return 0.0
 	# whole numbers per 2 pi x 1000 m, so that the wrap does not show
-	return rough * (sin(way * 1.303 + hub.x * 5.0) + 0.7 * sin(way * 3.419 + hub.x * 9.0) + 0.45 * sin(way * 8.707 + hub.x * 3.0))
+	# a big wheel rolls over what a small one falls into
+	return rough * minf(0.32 / radius, 1.0) * (sin(way * 1.303 + hub.x * 5.0) + 0.7 * sin(way * 3.419 + hub.x * 9.0) + 0.45 * sin(way * 8.707 + hub.x * 3.0))
 
 
 ## One substep. `v` is the velocity of the car at the contact (along, across), `drive` and `brake` torques in Nm.
@@ -87,7 +89,7 @@ func step(dt: float, v: Vector2, drive: float, brake: float) -> Vector2:
 		spin = move_toward(spin, 0.0, (brake / inertia + 0.2) * dt)
 		return Vector2.ZERO
 	var g: Array = GROUND.get(ground, GROUND.default)
-	var most: float = grip * (0.6 if flat else 1.0) * g[0] * (1.0 - 0.08 * clampf(load / NOMINAL_LOAD - 1.0, -1.0, 2.5)) * load
+	var most: float = grip * (loose if g[2] > 1.4 else 1.0) * (0.6 if flat else 1.0) * g[0] * (1.0 - 0.08 * clampf(load / NOMINAL_LOAD - 1.0, -1.0, 2.5)) * load
 	if wet > 0.0:
 		most *= lerpf(1.0, WET.get(ground, WET_ROAD), wet)
 	var vs := Vector2(spin * radius - v.x, -v.y)
