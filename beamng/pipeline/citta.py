@@ -92,7 +92,7 @@ STRONG = _hex("d6bb86", "d59a72", "c98468", "a9b08e", "a3aeb4", "b5aca0", "f2f0e
 MODERN = _hex("f1efe9", "6a6d70", "b0705a", "cbbfa8", "8f959a", "dcd6ca", "a88f74", "e6e4de")
 # mostly the dark green of the region: light ones cannot be told from a pale wall. All nine differ and stand in the order of version 2: unlike()
 # compares them, so the houses keep the walls they had
-PERSIANA = _hex("26422e", "27432f", "2a4832", "2b4933", "324e3a", "3a543c", "4e3222", "5c3a26", "405258")
+PERSIANA = _hex("26422e", "27432f", "2a4832", "2b4933", "324e3a", "3a543c", "2e4634", "5c3a26", "405258")
 TOP = _hex("6f6a64", "8a5a44", "a59f96", "d6cfc2", "55595c", "b89a78")
 SHOP = _hex("a8322c", "2f5a46", "d8d2c0", "35506e", "c8743c", "6b2f3a", "d0a53c", "3e4144")
 # Slabs and bricks have their look in the name of the material: (colour, grey of the vertices). The Godot game draws them itself and takes only light
