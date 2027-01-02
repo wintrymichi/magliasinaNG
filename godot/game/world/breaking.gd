@@ -416,6 +416,8 @@ func _flatten(b: Node3D, e: Dictionary, i: int, v: Vector3) -> void:
 	var size := NearSolids._xf(e.chunk, i).basis.get_scale().x
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
+	if e.chunk.kinds:
+		mi.set_instance_shader_parameter("run", e.chunk.kinds[i])
 	# run over: low, and laid over in the car's direction
 	var lie := t.basis.orthonormalized().scaled(Vector3(size, size * 0.32, size))
 	var tile := WorldOrigin.tile_at(t.origin)

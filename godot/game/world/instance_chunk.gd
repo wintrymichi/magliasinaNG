@@ -17,6 +17,8 @@ var last := 0.0
 
 ## Kept for the collision only: something else is drawn in its place (TreeLibrary.plant).
 var silent := false
+## Of every instance one number for its shader (INSTANCE_CUSTOM.z), or empty: RoadPlants.hedges.
+var kinds := PackedFloat32Array()
 ## What build(true) made; it is drawn from when the node enters the scene (TicinoWorld.MESHES_A_FRAME).
 var made: MultiMesh
 const SOFT := 0.1                      ## part of the distance, before and behind a change of level, in which both are drawn
@@ -94,7 +96,7 @@ func build(later := false) -> void:
 		return
 	var m := MultiMesh.new()
 	m.transform_format = MultiMesh.TRANSFORM_3D
-	m.use_custom_data = lod != Vector3.ZERO or last > 0.0
+	m.use_custom_data = lod != Vector3.ZERO or last > 0.0 or not kinds.is_empty()
 	m.mesh = mesh
 	m.instance_count = xf.size() / 12
 	if m.use_custom_data:
@@ -102,6 +104,8 @@ func build(later := false) -> void:
 		var tail := PackedFloat32Array([lod.x, lod.y, lod.z, last])
 		for i in m.instance_count:
 			buf.append_array(xf.slice(i * 12, i * 12 + 12))
+			if kinds:
+				tail[2] = kinds[i]
 			buf.append_array(tail)
 		m.buffer = buf
 	else:

@@ -37,11 +37,22 @@ void vertex() {
 	across = normalize((MODELVIEW_MATRIX * vec4(TANGENT, 0.0)).xyz);
 }
 
+// Near by the leaves are olive and darker: seen from afar the air and the gaps between them do that (the owner's second picture of Terrani).
+// Goes out before the flat picture takes over, whose colours are those of the whole crown.
+const float NEAR_GREY = 0.24;
+const vec3 NEAR_TINT = vec3(0.80, 0.72, 0.90);
+
+vec3 near_green(vec3 c, float away) {
+	vec3 q = mix(c, vec3(dot(c, vec3(0.25, 0.65, 0.10))), NEAR_GREY) * NEAR_TINT;
+	return mix(q, c, smoothstep(60.0, 135.0, away));
+}
+
 void fragment() {
 	// one step sharper than the engine would: small leaves ran together into green paper some 20 m away
 	vec4 c = texture(albedo_tex, UV, -0.8) * vec4(look, 1.0);
 	if (fade < 1.0 && fade <= grain(FRAGCOORD.xy)) discard;
 	vec3 col = c.rgb * (bake > 0 ? vec3(1.0) : tree_tint(seed, -VERTEX.z));
+	if (bake == 0) col = near_green(col, -VERTEX.z / detail);
 	ALBEDO = col * LEAF_LIFT * mix(0.74, 1.0, COLOR.r);
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.52;

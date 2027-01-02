@@ -1,0 +1,64 @@
+{
+	"camellia_0": [
+		"solid",
+		"bark",
+		"leaf"
+	],
+	"camellia_1": [
+		"solid",
+		"bark",
+		"leaf"
+	],
+	"camellia_2": [
+		"solid",
+		"bark",
+		"leaf"
+	],
+	"hedge_0": [
+		"leaf"
+	],
+	"hedge_1": [
+		"leaf"
+	],
+	"oleander_0": [
+		"solid",
+		"bark",
+		"leaf"
+	],
+	"oleander_1": [
+		"solid",
+		"bark",
+		"leaf"
+	],
+	"oleander_2": [
+		"solid",
+		"bark",
+		"leaf"
+	],
+	"planter_0": [
+		"leaf"
+	],
+	"planter_1": [
+		"leaf"
+	],
+	"planter_2": [
+		"leaf"
+	],
+	"tub_0": [
+		"solid",
+		"bark",
+		"leaf",
+		"flower"
+	],
+	"tub_1": [
+		"solid",
+		"bark",
+		"leaf",
+		"flower"
+	],
+	"tub_2": [
+		"solid",
+		"bark",
+		"leaf"
+	]
+}

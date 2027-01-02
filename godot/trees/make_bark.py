@@ -1,6 +1,6 @@
 """Bark pictures of the trees, 1024 px: CC0 photographs brought to the species' colour.
 
-  python godot/trees/make_bark.py <CC0 textures folder> <twigs folder> <game folder>
+  python godot/trees/make_bark.py <CC0 textures folder> <twigs folder> <game folder> [name ...]
 
 Also writes the leaf pictures of make_twigs.py as WebP into <game folder>/trees/textures.
 """
@@ -11,6 +11,7 @@ import numpy as np
 from PIL import Image
 
 SRC, TWIGS, GAME = sys.argv[1:4]
+ONLY = sys.argv[4:]
 OUT = os.path.join(GAME, "trees", "textures")
 # folder, mean colour (sRGB), contrast, saturation
 BARK = {
@@ -22,7 +23,9 @@ BARK = {
     "spruce": ("Bark014", (0.36, 0.295, 0.24), 0.95, 0.9),
     "larch": ("pine_bark", (0.42, 0.325, 0.265), 0.95, 0.9),
     "palm": ("palm_bark", (0.34, 0.27, 0.20), 0.9, 1.0),
+    "cypress": ("Bark007", (0.27, 0.235, 0.20), 0.75, 0.6),
 }
+LEAVES = ["laurel", "box", "camellia", "oleander", "geranium"]          # have no bark of their own
 
 
 def find(folder, parts):
@@ -40,6 +43,8 @@ def save(a, name, q=90):
 
 os.makedirs(OUT, exist_ok=True)
 for name, (folder, tone, contrast, sat) in BARK.items():
+    if ONLY and name not in ONLY:
+        continue
     c = np.asarray(find(folder, ("_color", "_diff")).resize((1024, 1024), Image.LANCZOS), np.float32) / 255
     n = find(folder, ("normalgl", "nor_gl")).resize((1024, 1024), Image.LANCZOS)
     m = c.reshape(-1, 3).mean(0)
@@ -61,7 +66,9 @@ for name, (folder, tone, contrast, sat) in BARK.items():
         c = c * (1 - dark[..., None] * 0.80) + np.array([0.035, 0.03, 0.03]) * dark[..., None]
     save(c, f"bark_{name}")
     save(n, f"bark_{name}_n")
-for name in BARK:
+for name in [*BARK, *LEAVES]:
+    if ONLY and name not in ONLY:
+        continue
     a = Image.open(os.path.join(TWIGS, name + "_albedo.png")).convert("RGBA")
     n = Image.open(os.path.join(TWIGS, name + "_normal.png")).convert("RGB").resize((1024, 1024), Image.LANCZOS)
     save(a, f"leaf_{name}", 88)
