@@ -24,9 +24,9 @@ SQ = 512
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLAN = os.path.join(HERE, "..", "..", "..", "beamng", "ticino", "zones")
 # metres a pixel in the game, the map drawn for about that size on a screen, its own metres a pixel
-LEVELS = [(40.0, "pk500", 25.0), (20.0, "pk200", 10.0), (10.0, "pk100", 5.0), (5.0, "pk50", 2.5), (2.5, "pk25", 1.25), (1.25, "pk25", 1.25)]
+LEVELS = [(100.0, "pk1000", 50.0), (40.0, "pk500", 25.0), (20.0, "pk200", 10.0), (10.0, "pk100", 5.0), (5.0, "pk50", 2.5), (2.5, "pk25", 1.25), (1.25, "pk25", 1.25)]
 HOMES = 350.0                                            # the finest level only this near to an address
-AROUND = {40.0: 12000.0, 20.0: 6000.0, 10.0: 3000.0, 5.0: 1200.0, 2.5: 400.0, 1.25: 0.0}      # m beyond the zones
+AROUND = {100.0: 40000.0, 40.0: 12000.0, 20.0: 6000.0, 10.0: 3000.0, 5.0: 1200.0, 2.5: 400.0, 1.25: 0.0}      # m beyond the zones
 
 
 def get(url, **kw):
@@ -122,7 +122,7 @@ def picture_of(item):
 def probe():
     box = lonlat_box(400)
     print("box", box)
-    for pk in ("pk25", "pk50", "pk100", "pk200", "pk500"):
+    for pk in ("pk25", "pk50", "pk100", "pk200", "pk500", "pk1000"):
         try:
             its = items(coll(pk), box)
             new = newest(its)
