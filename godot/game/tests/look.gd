@@ -3,6 +3,8 @@ extends Node
 ##   xvfb-run godot --path godot/game res://tests/look.tscn -- --packages=<f> --spawn=magliaso --out=/tmp/shots \
 ##       --size=1280x720 --list="day;hour=20.8;hour=23;cam=100,280,-50,180,-5,60"
 ## Each picture: name or hour=20.5 or option=index of Graphics, or a property of the daylight as env:glow_intensity=1, joined by "/" ; cam as in shots.gd, ball=x,y,z a mirror ball, cards=x,y,z grey cards in the sun and in the shade,
+## --more=<file>: afterwards it waits for that file, whose first line is a further list, draws it and waits again ("quit" ends): the map stays loaded.
+## shader=sky and script=daylight take the changed file of shaders/ or world/ on the way.
 ## debug=N a Viewport.DebugDraw view, debug=rt the traced occlusion alone, shift=x,y moves the origin. eye=2 the driver's seat, high=1 the high beam. `car` goes back to the car's camera.
 
 
@@ -41,6 +43,9 @@ func _run() -> void:
 		for s: CarSpec in CarSpec.all():
 			if s.name.to_lower() == Game.option("car"):
 				await g.use_car(s, s.paint)
+	if Game.option("hold") != "":                    # nothing more comes: without a graphics card every frame that loads takes seconds
+		g.world._queue.clear()
+		g.world.index.far.queue.clear()
 	for i in 60:
 		await get_tree().physics_frame
 	RenderingServer.render_loop_enabled = true
@@ -51,7 +56,20 @@ func _run() -> void:
 	cam.far = 30000
 	add_child(cam)
 	var n := 0
-	for item in _list().split(";"):
+	var items := Array(_list().split(";"))
+	while true:
+		if items.is_empty():
+			var more := Game.option("more")
+			if more == "":
+				break
+			RenderingServer.render_loop_enabled = false
+			while not FileAccess.file_exists(more):
+				await get_tree().create_timer(0.5).timeout
+			items = Array(FileAccess.get_file_as_string(more).strip_edges().split(";"))
+			DirAccess.remove_absolute(more)
+			if items[0] == "quit":
+				break
+		var item: String = items.pop_front()
 		var name := "%s_%d" % [Game.option("tag", "look"), n]
 		n += 1
 		var at_once := false
@@ -110,6 +128,16 @@ func _run() -> void:
 				cam.position = WorldOrigin.to_scene(g._safe.tile, Vector3(v[0], v[1], v[2]))
 				cam.rotation_degrees = Vector3(v[4], v[3], 0)
 				cam.make_current()
+			elif part.begins_with("shader="):
+				var sh: Shader = load("res://shaders/%s.gdshader" % part.substr(7))
+				sh.code = FileAccess.get_file_as_string("res://shaders/%s.gdshader" % part.substr(7))
+			elif part.begins_with("script="):
+				var sc: GDScript = load("res://world/%s.gd" % part.substr(7))
+				sc.source_code = FileAccess.get_file_as_string("res://world/%s.gd" % part.substr(7))
+				print("   script again: ", error_string(sc.reload(true)))
+				for k: String in ["shadows", "film", "time_flow"]:
+					g.daylight._on_option(k)
+				g.daylight.set_indexed("_dirty", true)
 			elif part.begins_with("clock="):
 				clock = float(part.substr(6))
 			elif "=" in part:

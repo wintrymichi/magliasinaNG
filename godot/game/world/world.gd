@@ -75,6 +75,7 @@ var trees: TreeField
 var grass: GrassField
 var levels := Levels.new()
 var casters := Casters.new()
+var _far_casts := false
 var _last_focus := Vector3.INF
 var _last_cell := Vector2i(1 << 30, 0)
 var stats := {"added": 0, "worst_add_ms": 0.0, "worst_kind": ""}
@@ -391,6 +392,10 @@ func _process(_dt: float) -> void:
 		_meshes_left = MESHES_STANDING if not gentle and _stands() else MESHES_A_FRAME
 	_meshes_left -= levels.step(self, _meshes_left)
 	casters.step(self)
+	if _far_casts != Daylight.mountains:         # with a low sun the mountains throw their shadow over the valleys
+		_far_casts = Daylight.mountains
+		for k: String in index.far.nodes:
+			_far_cast(k, index.far.nodes[k])
 	_add_ready(minf(budget_ms, ADD_BUDGET_MS) if gentle else budget_ms)
 	took = [t1 - t0, t2 - t1, t3 - t2, Time.get_ticks_usec() - t3]
 
@@ -543,6 +548,7 @@ func _add_ready(limit_ms: float) -> void:
 			if not index.far.add(j, n, loaded):
 				n.free()
 				continue
+			_far_cast(j.key, n)
 			for key: String in j.frees:
 				if loaded.has(key) and not _want_now.has(key):
 					_drop(key)
@@ -758,6 +764,11 @@ func _work(j: Dictionary) -> void:
 	else:
 		_ready_list.append(j)
 	_lock.unlock()
+
+
+func _far_cast(key: String, n: Node3D) -> void:
+	if key.begins_with("far_ground") and n is GeometryInstance3D:
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _far_casts else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _terrain_node(d: TerrainTileData, par: Dictionary) -> Node3D:
