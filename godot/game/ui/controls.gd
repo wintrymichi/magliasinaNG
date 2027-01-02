@@ -24,6 +24,8 @@ const ACTIONS := {
 	"gearbox": ["Tipo di cambio", ["k:G", "b:11"]],
 	"camera": ["Cambia visuale", ["k:C", "b:3"]],
 	"horn": ["Clacson", ["k:H", "b:7"]],
+	"radio": ["Radio: altra stazione / spenta", ["k:K", "b:15", "b:20"]],
+	"radio_next": ["Radio: prossima canzone", ["k:J"]],
 	"high_beam": ["Abbaglianti sì / no", ["k:L", "b:14"]],
 	"next_car": ["Cambia auto", ["k:V"]],
 	"assists": ["Aiuti alla guida sì / no", ["k:T", "b:13"]],
@@ -50,11 +52,18 @@ const ACTIONS := {
 	"jet_gear": ["Caccia: carrello", ["k:G", "b:11"]],
 	"jet_smoke": ["Caccia: fumo", ["k:F", "b:2"]],
 	"jet_assist": ["Caccia: aiuto al volo sì / no", ["k:T", "b:12"]],
+	"foot_forward": ["A piedi: avanti", ["k:W", "k:Up", "a:1-"]],
+	"foot_back": ["A piedi: indietro", ["k:S", "k:Down", "a:1+"]],
+	"foot_left": ["A piedi: a sinistra", ["k:A", "k:Left", "a:0-"]],
+	"foot_right": ["A piedi: a destra", ["k:D", "k:Right", "a:0+"]],
+	"foot_run": ["A piedi: corri", ["k:Shift", "a:5+"]],
+	"foot_jump": ["A piedi: salta", ["k:Space", "b:0"]],
+	"foot_talk": ["A piedi: parla", ["k:E", "b:2"]],
 }
 ## What an action of a Ride begins with (garage/README.md); the others are the car's. A key can have a meaning in each.
 const GROUPS := ["jet_", "boat_", "bike_", "foot_"]
 ## These work in all of them.
-const BOTH := ["enter", "camera", "next_car", "look_back", "reset", "menu", "look_left", "look_right", "look_up", "look_down"]
+const BOTH := ["enter", "camera", "next_car", "look_back", "reset", "menu", "look_left", "look_right", "look_up", "look_down", "radio", "radio_next"]
 const DEADZONE := 0.08
 const LOOK_DEADZONE := 0.15                ## a worn stick must not turn the view by itself
 const LOOK_STICK := 2.6                    ## radians a second with the stick at its end

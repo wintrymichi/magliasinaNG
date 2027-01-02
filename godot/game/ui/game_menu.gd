@@ -432,6 +432,8 @@ func _sound_page(sound: Node) -> Control:
 		s.custom_minimum_size = Vector2(320, 34)
 		s.value_changed.connect(func(v: float) -> void: sound.call("set_volume", k, v))
 		grid.add_child(s)
+	if has_node("/root/Radio"):
+		_options(grid, get_node("/root/Radio"))
 	return _scroll(grid)
 
 

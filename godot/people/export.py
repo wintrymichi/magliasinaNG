@@ -63,8 +63,8 @@ def write(name):
     me = bpy.data.meshes.new(name)
     me.from_pydata(p.tolist(), [], f.tolist())
     me.polygons.foreach_set("use_smooth", np.ones(len(f), bool))
-    lin = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
-    me.color_attributes.new("Color", "FLOAT_COLOR", "POINT").data.foreach_set("color", np.concatenate([lin, ao[:, None]], 1).astype(np.float32).ravel())
+    # as sRGB numbers, the shader makes them linear: eight bits are too few for dark linear colours
+    me.color_attributes.new("Color", "FLOAT_COLOR", "POINT").data.foreach_set("color", np.concatenate([c, ao[:, None]], 1).astype(np.float32).ravel())
     li = np.empty(len(me.loops), np.int32)
     me.loops.foreach_get("vertex_index", li)
     u0 = me.uv_layers.new(name="UVMap")
