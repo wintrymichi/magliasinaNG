@@ -1508,8 +1508,7 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
 - Everything starts at 1,300 m and is complete at 1,700 m (`alpine`): the valleys keep their ground. Only the Rock layer looks new lower down too.
 - The fine stripes on all slopes were in the normals, not in a texture: a 2 m height grid laid on 1.5 m squares has a beat of 6 m. The normals of four neighbours are averaged high up.
 - Cliffs were a texture laid from above and drawn long. Now it is laid from three sides, in four sizes (12, 48, 192, 384 m).
-- Far peaks looked like salt and pepper: at 9 m a pixel each block of the texture is one pixel. Less contrast and flatter normals changed hardly anything; what helped was to fade the
-  192 m size out there and read the 384 m one softer (gradient x 1.8). Then ridges and gullies can be seen.
+- Far peaks looked like salt and pepper. First taken for too much contrast, then for too fine a size; the cause was the picture without mipmaps (see below). The 384 m size, read softer, stays.
 - Light blue specks on far ridges were holes: near tiles and far ground fade into each other by leaving out opposite pixels, but they don't have the same height, and on a crest the one pixel
   could miss both. Now one is whole before the other begins to go (`fade_comes`, `fade_goes`).
 - The layer Mud is not ground up here but the bed of the lakes: plants and meadow on it grew in the water.
@@ -1524,7 +1523,13 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
 - Loose stones are part of the meadow's patch mesh (`GrassField._with_stones`, rank 2 and more) and cost no draw; the shader hides them below 1,300 m. Adding to a loaded mesh: set its tangents to null,
   they were made for the old number of corners and the mesh comes out empty.
 - The road's side gets gravel with tufts of grass. The mesh has no value across the road (its uv are the map's), so "more grass towards the lower edge" can only follow the steepness.
-- Not measured in the cloud: fps and card memory (one more texture, 1024 x 1024; more reads for rock and grass above 1,300 m).
+- On the card the mountains cost 4 to 5 ms at 1440p (96 to 70 and 80 to 55 fps), and 0.5 to 0.7 ms in Lugano. What was wrong, found by reading:
+  - `crag.png` was imported as Godot does it by default: no mipmaps and not compressed. Each far pixel read a texel of its own out of 4 MB, and that was also the salt and pepper of the far peaks.
+    Look at the .import file of every new picture (`compress/mode=2`, `high_quality=true`, `mipmaps/generate=true`, `fix_alpha_border=false`), against one that is right (weather.png).
+  - Rock and meadow were both worked out and then mixed, and under both the map's own layers, up to eight reads that nobody saw.
+  - Each vertex of each blade read heights, layers and noise, also the blades that its rank hides at that distance. Now the rank is looked at first; that helps in the valleys too.
+  - In town every pixel of the ground asked four layers whether they are rock, and every pixel of a road read two noises for its sloping side. Now a tile knows (`mountains`) whether it has any of that,
+    and the noises are read on the slope only.
 
 ## The sun behind the mountains (2027-01-02, build 41d)
 

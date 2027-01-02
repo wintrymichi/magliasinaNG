@@ -71,6 +71,14 @@ void vertex() {
 	int under = int(texelFetch(layers, i + 1, 0).r * 255.0 + 0.5);
 	vec2 plant = l > 31 || under > 31 ? vec2(0.0) : plants[l];
 	if (under < 32 && plants[under].y <= 0.0) plant = vec2(0.0);         // never on asphalt or water
+	// Most blades stand back at a distance. Those are left out before anything else is read (the distance over the ground is never the longer one)
+	stone = step(1.5, CUSTOM0.z);
+	float pick = hash(floor(foot * 8.0) + 0.5);
+	float beyond = distance((MODEL_MATRIX * vec4(foot.x - at.x, 0.0, at.y - foot.y, 1.0)).xz, eye.xz);
+	here = here && plant.y > 0.0 && (stone > 0.5 ? pick < 0.40 : CUSTOM0.z < plant.y * share * clamp(spans.y * 0.5 / max(beyond, 1.0), 0.09, 1.0));
+	if (!here) {
+		VERTEX = vec3(0.0, -1e4, 0.0);
+	} else {
 	ivec2 square = ivec2((foot - mask_from) * 2.0);
 	bool closed = texelFetch(mask, clamp(square, ivec2(0), ivec2(127)), 0).r > 0.5;
 	float kept = texture(mown, ((foot - mask_from) / 4.0 + 0.5) / 17.0).r;
@@ -90,7 +98,6 @@ void vertex() {
 
 	// the mountains: one meadow of middling height, and no blade on the bare rock (terrain.gdshader has the same rule)
 	float ground_up = texelFetch(heights, i, 0).r;
-	stone = step(1.5, CUSTOM0.z);
 	float near_rock = 0.0;
 	float alp = here && !closed && plant.y > 0.0 ? alpine(ground_up) * layer_alp[l] : 0.0;
 	if (l < 32 && layer_crag[l] > 0.0) plant.y *= alp;
@@ -109,7 +116,6 @@ void vertex() {
 	}
 
 	// few stones on the open meadow, more by the rocks; most are small
-	float pick = hash(floor(foot * 8.0) + 0.5);
 	if (stone > 0.5 && pick > alp * mix(0.09, 0.40, near_rock)) here = false;
 	if (!here || closed || plant.y <= 0.0) {
 		VERTEX = vec3(0.0, -1e4, 0.0);
@@ -188,6 +194,7 @@ void vertex() {
 		vec3 own = vec3(turned(NORMAL.xz, turn), 0.0);
 		own = vec3(own.x, NORMAL.y, -own.y);
 		lit = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(normalize(mix(own, ground, stone > 0.5 ? 0.1 : mix(0.62, 1.0, gone))), 0.0)).xyz);
+	}
 	}
 }
 
