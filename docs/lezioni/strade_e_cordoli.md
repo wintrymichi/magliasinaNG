@@ -495,3 +495,7 @@ michi's two pictures of Viale Cattaneo in Lugano (level 6797, 1678; how it is, h
   (6375, -4010), was wrong. Ask for the street name on the picture's map before drawing anything.
 - A new part of a step tried alone (`fills` on a finished level) says nothing about the line that calls it: walk_slabs stopped there in every zone with 2b7ddd36
   (the middles of the faces handed over, not the faces), and the unit tests passed. Run the whole step on one small zone (Melide, 64 s) before pushing.
+- lawn_kerbs was killed for memory in Lugano (more than 15 GB): a list of all roofs within 50 m of every edge of a road. A raster of 5 m gives the same answer, and
+  only the faces near the edges asked about are kept: 8.9 GB (Melide 2.5 GB, 2,249 runs of stone against 2,235). Try a new step in ti_1_0 too, the largest zone.
+- Open: a border between asphalt and setts stays as it was in a shape that has only one of the two materials (`no_model` in the report of sett_edges: 31 shapes in
+  Lugano, 2 in Melide, 3 in ti_m3_9); a mesh can only be given a material it has (level_shapes.mended).
