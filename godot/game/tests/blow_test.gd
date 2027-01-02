@@ -55,6 +55,12 @@ func _ready() -> void:
 			sound.blows.broke(["wall", "metal", "wood", "glass", "stone"][i % 5], Vector3(randf_range(-20, 20), 1, randf_range(-30, -5)), 0.0)
 		print("forty at once: %d us, %d played, %d left out" % [Time.get_ticks_usec() - t, sound.blows.stats.played - before.played, sound.blows.stats.dropped - before.dropped])
 		await _for(4.0)
+		before = sound.blows.stats.duplicate()
+		for i in 6:
+			sound.blows.broke("rail", Vector3(i * 4.0 - 10.0, 1, -12), 0.0)
+		await _for(2.0)
+		print("six rails torn off at once: %d sounds" % (sound.blows.stats.played - before.played))
+		assert(Sound.count("rail_break") == 0 or sound.blows.stats.played - before.played >= 5)   # a build without the recordings
 		print(sound.blows.stats, "; slowest blow %d us" % worst)
 		assert(sound.blows.stats.most <= BlowSound.MOST)
 	_mark("end")
