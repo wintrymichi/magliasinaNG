@@ -183,6 +183,7 @@ godot --headless --fixed-fps 60 --path godot/game res://tests/far_test.tscn -- -
 xvfb-run godot --path godot/game res://tests/flicker.tscn -- --packages=<f> --step=0.002                # pixels that flicker; --order
 godot --headless --path godot/game res://tests/holes_test.tscn -- --packages=<f>                     # collision of tiles with holes
 xvfb-run godot --rendering-method gl_compatibility --fixed-fps 60 --path godot/game res://tests/free_camera_test.tscn -- --packages=<f> --spawn=magliaso_paese --photos=<folder>   # the free camera (ti_0_0)
+godot --headless --fixed-fps 60 --path godot/game res://tests/tunnel_test.tscn -- --packages=<f>     # drives in tunnels deep under a mountain (zone ti_1_m1): nobody has "fallen" there
 xvfb-run godot --rendering-method gl_compatibility --fixed-fps 60 --path godot/game res://tests/look_around_test.tscn -- --packages=<f> --spawn=magliaso_paese --jet=1   # mouse and right stick move the view; without the rendering method and with --out=<folder>: pictures
 godot --headless --path godot/game res://tests/map_data_test.tscn                                       # search, nearest road, way to the door; no map packs
 godot --headless --max-fps 60 --path godot/game res://tests/map_test.tscn -- --packages=<f> --spawn=magliaso_paese   # the map in the game: type, go there, R, click

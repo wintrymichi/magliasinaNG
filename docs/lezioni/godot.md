@@ -1393,3 +1393,10 @@ sunlit ground and walls throw back.
 - A ride's `takes()` swallows every key that is not its own: a key for all vehicles has to be read before it (P did nothing in the jet at first).
 - Back from farther than 800 m the map is cleared and loaded round the car (`load_round_car`); its place and speed are kept.
 - In a test with `--fixed-fps` the game's clock outruns the loading, which needs real time: wait for the ground, not for a number of pictures.
+- "Sei caduto sotto il terreno" in a tunnel (michi, build 41, tile (31, 3)): the question was "40 m below the lowest ground of the tile", and under a mountain the road lies there (121 m at
+  that place, 274 m in the next tile; in the six packages looked at nine named roads in eleven tiles). `TicinoWorld.fell_out` also asks whether there is nothing to land on. Cars, bikes and walkers had it.
+  `tests/tunnel_test.tscn` drives there. A check by height alone is wrong wherever a road has ground above it.
+- Lamps in tunnels were the street lamps' (off by day), their glass did not shine, and with a street lamp's range (10 m, one every 20 m) the tube had dark rings. `Surfaces.BURNS` and
+  `NightLights.TUNNEL`: by day and night, range 21 m.
+- look.tscn with a whole zone did not finish loading in 10 minutes here (4.5 s a picture). One tile's scenes in an empty scene with the same lamps took under a minute and was enough.
+- A PackedArray read as `dictionary.key[i]` in a loop over 100,000 entries is copied each time: take it into a typed variable first.
