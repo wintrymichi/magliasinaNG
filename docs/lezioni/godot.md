@@ -1086,3 +1086,11 @@ Mistakes on the way:
   collision keeps a triangle in the cell of its MIDDLE, and the grass mask of a cell was made from that cell's file alone. Long road triangles reach up to 15 m into the next
   cell. Whatever reads a `col/` cell to know what covers the ground there must also read the triangles of the eight cells round it that reach in (`GrassField.over_edge`).
 - grass_test could not see it: it asked the mask only about triangles whose middle lies in the cell.
+
+## A zone packed twice in one checkout (2027-01-02)
+
+- build_pack.gd keeps what it made in `godot/game/zones/<zone>` and makes only what changed. A second trial of ti_1_m1 with other houses, packed over the
+  first one's folder, gave a pack without some materials ("Cannot open file ... materials/scissor_many_2s_....res", "could not load objects_31_3_3"):
+  Melide was drawn with ground and trees and not one house, and the run still ended well. With the folder moved away the same package gave a whole pack
+  (2,846 files made). Why the material files were missing was not looked into. For a trial: move `godot/game/zones/<zone>` away first, and search the log
+  of the picture for "Cannot open file" before you trust it.
