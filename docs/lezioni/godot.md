@@ -1272,3 +1272,8 @@ Mistakes on the way:
 - A picture of the real map costs about 5 minutes in the cloud: look at drops with `tests/rain.tscn`, at a whole storm with `tests/storm_test.tscn`.
 - A test scene with a parse error does not end, it waits for the timeout: look at the first lines of its log at once.
 - `graphics_test` needs the folder /tmp/shots, else only its picture fails.
+- First pictures on the real card (Lugano, Ultra, 1440p; a storm costs about 0.2 ms more than a fair day, 4 samples only). Repaired after them, NOT yet seen
+  on the PC again: the rear window seen from behind was grey noise (drops under two pixels now fade), rings by a street lamp at night looked like blisters
+  (thinner, flatter), TAA swallowed the streaks (`strong` 2.5 in `rain_drops.gdshader`), the mirrors showed a dry green road, a storm by day was too dark.
+- Open: fps (mean, slowest 1 %, first lightning) not measured; no picture under a real bridge; `tests/rain.tscn` twice did not end after its last picture
+  (cloud, killed by the timeout), cause unknown; `shaders_test` not run again since these repairs.

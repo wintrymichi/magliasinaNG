@@ -29,7 +29,7 @@ float rain_hash(vec2 p) {
 // Where drops hit a level surface: xy the slope of the rings, z the white of the splash. `k`: how many, 0 to 1; `px`: m in a pixel.
 vec3 rain_rings(vec2 p, float k, float px) {
 	vec3 sum = vec3(0.0);
-	float seen = 1.0 - smoothstep(0.006, 0.030, px);
+	float seen = 1.0 - smoothstep(0.004, 0.018, px);
 	if (seen <= 0.0 || k <= 0.0) return sum;
 	for (float l = 0.0; l < 2.0; l++) {
 		// whole squares in 384 m
@@ -42,7 +42,7 @@ vec3 rain_rings(vec2 p, float k, float px) {
 		vec2 at = 0.3 + 0.4 * vec2(rain_hash(wrap + turn * 3.7 + 11.0), rain_hash(wrap + turn * 5.1 + 23.0));
 		vec2 d = g - cell - at;
 		float r = length(d);
-		float wave = (r - t * 0.30) * 42.0;
+		float wave = (r - t * 0.30) * 74.0;
 		float ring = sin(wave) * exp(-wave * wave * 0.10) * (1.0 - t) * smoothstep(0.30, 0.22, r);
 		vec2 s = d / max(r, 1e-3) * ring;
 		sum.xy += l == 0.0 ? s : vec2(-s.y, s.x);

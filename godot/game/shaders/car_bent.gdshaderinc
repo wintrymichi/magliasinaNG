@@ -128,9 +128,13 @@ vec3 behind(vec2 at, float side) {
 	float hills = 0.075 + 0.035 * sin(way * 3.0 + 0.5) + 0.012 * sin(way * 11.0);
 	vec3 sky = mix(vec3(0.62, 0.68, 0.74), vec3(0.20, 0.34, 0.60), clamp(d.y * 4.0, 0.0, 1.0)) * (day_light.a * 0.55 + 0.010 + 0.30 * dusk);
 	vec3 far = mix(vec3(0.030, 0.045, 0.028) * light, sky, 0.30);
+	// in rain the sky behind is as grey as the one in front, the woods are pale with haze
+	float grey = smoothstep(0.0, 0.25, rain_fall.x);
+	sky = mix(sky, vec3(0.50, 0.53, 0.57) * (day_light.a * 0.5 + 0.006 + 0.10 * dusk) * (1.0 - 0.35 * rain_fall.x), grey);
+	far = mix(far, sky, 0.55 * grey);
 	float soft = fwidth(d.y) + 0.002;
 	vec3 c = mix(far, sky, smoothstep(hills - soft, hills + soft, d.y));
-	c = mix(vec3(0.030, 0.045, 0.018) * light, c, smoothstep(woods - soft, woods + soft, d.y));
+	c = mix(mix(vec3(0.030, 0.045, 0.018) * light, sky, 0.28 * grey), c, smoothstep(woods - soft, woods + soft, d.y));
 	if (d.y < -0.004) {
 		float z = 1.15 / -d.y * d.z;
 		float x = side * 0.95 + d.x / -d.y * 1.15 - road.y * z * min(z, 60.0) * 0.5;
@@ -143,7 +147,9 @@ vec3 behind(vec2 at, float side) {
 		ground = mix(ground, vec3(0.55), clamp(lines_, 0.0, 1.0) * thin_ * on);
 		// the red of the own rear lamps on the asphalt
 		vec3 lit = light + vec3(0.10, 0.006, 0.004) * lamps * exp(-z / 5.0) * exp(-x * x * 0.25);
-		c = mix(ground * lit, c, smoothstep(60.0, 260.0, z));
+		// a wet road is dark and has the sky in it, the more the flatter one looks
+		vec3 soaked = ground * lit * mix(1.0, on > 0.5 ? 0.5 : 0.7, grey) + sky * grey * on * 0.45 * exp(d.y * 14.0) + vec3(0.10, 0.006, 0.004) * lamps * 0.25 * grey * on * exp(-x * x) * exp(-z / 14.0);
+		c = mix(soaked, c, smoothstep(mix(60.0, 25.0, grey), mix(260.0, 140.0, grey), z));
 	}
 	return c;
 }
@@ -176,7 +182,7 @@ vec3 wiped(vec2 p) {
 		if (r < 0.10 || r > (i == 0 ? 0.62 : 0.52) || a < 0.0 || a > WIDE) continue;
 		float up_ = SWEEP * acos(clamp(1.0 - 2.0 * a / WIDE, -1.0, 1.0)) / TAU, down_ = SWEEP - up_;
 		float since = t > down_ ? t - down_ : t > up_ ? t - up_ : t + rain_fall.w - down_;
-		back.x = min(back.x, since * mix(0.10, 0.75, rain_fall.x));
+		back.x = min(back.x, since * mix(0.08, 0.42, rain_fall.x));
 		back.z = turn + (t > down_ ? 0.5 : t > up_ ? 0.25 : -0.5);
 		back.y = max(back.y, smoothstep(0.009, 0.006, abs(a - now_) * r));
 	}
@@ -333,13 +339,16 @@ void fragment() {
 		float full = clamp(w.x, 0.0, 1.0) * rain_fall.z;
 		vec3 b = drops_on(at, 0.014, 0.55 * full, w.z);
 		if (b.z <= 0.0) b = drops_on(at + 0.31, 0.006, 0.60 * full, w.z + 5.0);
-		b.z *= 1.0 - smoothstep(0.003, 0.008, px);
+		// from behind the car a drop is smaller than two pixels: no grey noise, only glass that is a little dull
+		float fine = 1.0 - smoothstep(0.0012, 0.0030, px);
+		b.z *= fine;
 		// a drop shows the world on its head: the sky at its foot, the dark road at its top
 		vec3 sky_ = day_light.rgb * day_light.a * 0.45 + vec3(0.004, 0.005, 0.007);
 		float foot = smoothstep(0.35, -0.75, b.y);
 		ALBEDO *= 1.0 - b.z;
 		EMISSION += sky_ * mix(0.06, 0.85, foot * foot) * b.z * 0.62;
 		ALPHA = mix(ALPHA, 0.62, b.z);
+		EMISSION += sky_ * 0.05 * full * (1.0 - fine);
 		ALBEDO = mix(ALBEDO, vec3(0.008), w.y);
 		EMISSION *= 1.0 - w.y;
 		ALPHA = mix(ALPHA, 1.0, w.y);

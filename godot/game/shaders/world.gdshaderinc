@@ -426,7 +426,7 @@ void fragment() {
 			vec3 up_ = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 			float level = smoothstep(0.90, 0.97, dot(flat_n, up_)) * open_;
 			vec3 hit = rain_rings(place.xz, rain_fall.x, -VERTEX.z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y)) * level;
-			n = normalize(n + (VIEW_MATRIX * vec4(hit.x, 0.0, hit.y, 0.0)).xyz * 0.42);
+			n = normalize(n + (VIEW_MATRIX * vec4(hit.x, 0.0, hit.y, 0.0)).xyz * 0.28);
 			al = mix(al, vec3(0.45), hit.z * 0.5);
 		}
 		ALBEDO = al; ROUGHNESS = ro; NORMAL = n; SPECULAR = sp;

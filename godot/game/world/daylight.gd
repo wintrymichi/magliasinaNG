@@ -331,7 +331,7 @@ func _apply_hour() -> void:
 	env.tonemap_agx_white = lerpf(16.3, 4.5, fill)
 	# opened late: with the sun behind the mountain white houses in the shade shone as if lit from within
 	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE * lerpf(0.94, 1.0, smoothstep(0.30, 0.66, s.y)), 0.80, closed), 1.9, smoothstep(0.12, -0.12, s.y)), 1.9, night)
-	env.tonemap_exposure *= 1.0 + 0.25 * gloom * (1.0 - night)
+	env.tonemap_exposure *= 1.0 + 0.50 * gloom * (1.0 - night)
 	env.fog_density = 0.0011 * RAIN[Graphics.get_option("weather")] + 0.000045 * haze * lerpf(1.0, lerpf(0.25, 0.6, smoothstep(0.30, 0.66, s.y)), fill)
 	# by day only the sun itself and what it glints on glow: white walls in the sun laid a milky veil over the street
 	env.glow_hdr_threshold = lerpf(1.6, 6.0, fill)

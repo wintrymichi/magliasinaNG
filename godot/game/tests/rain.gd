@@ -64,7 +64,15 @@ func _ready() -> void:
 	beam.spot_angle = 30
 	beam.light_energy = 14.0
 	add_child(beam)
-	g.daylight.lamps_changed.connect(func(on: bool) -> void: beam.visible = on)
+	var lamp := OmniLight3D.new()            # a street lamp
+	lamp.position = Vector3(3.5, 6.0, -5)
+	lamp.omni_range = 25
+	lamp.light_energy = 6.0
+	lamp.visible = false
+	add_child(lamp)
+	g.daylight.lamps_changed.connect(func(on: bool) -> void:
+		beam.visible = on
+		lamp.visible = on)
 	beam.visible = false
 	var list := "weather=5"
 	for a in OS.get_cmdline_user_args():
