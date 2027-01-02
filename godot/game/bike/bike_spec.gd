@@ -28,6 +28,7 @@ func _init() -> void:
 	races = false
 	order = 40
 	track = 0.5
+	tread = 0.085
 	hull = [Vector3(0.62, 0.50, 1.90), Vector3(0, 0.62, 0)]
 	chase = Vector2(4.1, 1.05)
 	circle = Vector2(4.2, 0.65)
@@ -52,6 +53,8 @@ static func single_350() -> BikeSpec:
 	var s := BikeSpec.new()
 	s.name = "Gekko 350"
 	s.file = "gekko"
+	s.pipes = [Vector3(0.178, 0.440, 0.58)]
+	s.pops = 0.35
 	s.wheelbase = 1.39
 	s.sub = "Neo-retrò, monocilindrica"
 	s.about = "Monocilindrica da 39 CV, leggera e sincera. Per impennare serve il corpo indietro: ci pensa la frizione."
@@ -85,6 +88,8 @@ static func naked_125() -> BikeSpec:
 	var s := BikeSpec.new()
 	s.name = "Grillo 125"
 	s.file = "grillo"
+	s.pipes = [Vector3(0.168, 0.420, 0.54)]
+	s.pops = 0.1
 	s.order = 41
 	s.sub = "Naked, quattro tempi"
 	s.about = "15 CV e 140 chili: si guida tenendola sempre su di giri. Perfetta per cominciare."
@@ -136,6 +141,8 @@ static func sport_125() -> BikeSpec:
 	var s := BikeSpec.new()
 	s.name = "Zanzara 125"
 	s.file = "zanzara"
+	s.pipes = [Vector3(0.178, 0.700, 0.76)]
+	s.pops = 0.3
 	s.order = 42
 	s.sub = "Sportiva anni '90, due tempi"
 	s.about = "34 CV da un 125 due tempi: sotto i 7000 giri dorme, sopra punge. Da tenere in coppia col cambio."
@@ -188,6 +195,8 @@ static func motard_300() -> BikeSpec:
 	var s := BikeSpec.new()
 	s.name = "Calabrone 300"
 	s.file = "calabrone"
+	s.pipes = [Vector3(0.118, 0.845, 0.64)]
+	s.pops = 0.35
 	s.order = 43
 	s.sub = "Motard, due tempi"
 	s.about = "50 CV per 112 chili, molle lunghe e ruote da strada. Si alza da sola: la regina delle impennate."
@@ -239,6 +248,8 @@ static func naked_800() -> BikeSpec:
 	var s := BikeSpec.new()
 	s.name = "Lince 800"
 	s.file = "lince"
+	s.pipes = [Vector3(0.170, 0.285, 0.36)]
+	s.pops = 0.55
 	s.order = 44
 	s.sub = "Naked, tre cilindri"
 	s.about = "Tre cilindri e 118 CV: coppia ovunque e manubrio largo. Impennate lunghe, curve svelte."
@@ -289,6 +300,8 @@ static func sport_600() -> BikeSpec:
 	var s := BikeSpec.new()
 	s.name = "Saetta 600"
 	s.file = "saetta"
+	s.pipes = [Vector3(0.185, 0.470, 0.60)]
+	s.pops = 0.55
 	s.order = 45
 	s.sub = "Supersport, quattro cilindri"
 	s.about = "120 CV che arrivano in alto, a 13 500 giri. In curva è un bisturi."
@@ -341,6 +354,8 @@ static func sport_1000() -> BikeSpec:
 	var s := BikeSpec.new()
 	s.name = "Tempesta 1000"
 	s.file = "tempesta"
+	s.pipes = [Vector3(-0.062, 0.815, 0.67), Vector3(0.062, 0.815, 0.67)]
+	s.pops = 0.8
 	s.order = 46
 	s.sub = "Superbike, quattro cilindri"
 	s.about = "205 CV per 199 chili, 299 all'ora. In prima, seconda e terza il limite è la ruota davanti che si alza."

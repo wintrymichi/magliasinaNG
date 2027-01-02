@@ -148,6 +148,7 @@ func _lay_down(car: Car, down: bool) -> void:
 
 func reset() -> void:
 	state = RIDES
+	rolls = true
 	for v: String in ["lean", "lean_rate", "want", "nose", "nose_rate", "bars", "tuck", "up_s", "air_s", "pegs_touch", "wobble", "clutch_trick", "_want_rate", "_wobble_v", "_last_hit", "_steady"]:
 		set(v, 0.0)
 	rider = Vector3.ZERO
@@ -605,6 +606,7 @@ func fall(car: Car, why: String, velocity: Vector3) -> void:
 	if state == DOWN:
 		return
 	state = DOWN
+	rolls = false
 	wheelie = false
 	stoppie = false
 	_lay_down(car, true)

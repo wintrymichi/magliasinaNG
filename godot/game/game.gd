@@ -30,6 +30,7 @@ var _wanted: CarSpec                     # the last choice: reading a ride's fil
 var _coat := Color.WHITE                 # the paint of what is driven
 var testing := false                    # the inputs come from a test
 var menu: GameMenu
+var minimap: MiniMap
 var loading: LoadingScreen
 var intro: Intro                         # only while the video at the start is there
 var _turn := 0.7                         # of the camera round the car, in the menu at the start
@@ -67,6 +68,8 @@ func _ready() -> void:
 	add_child(destruction)
 	add_child(DrawAhead.new(DrawAhead.rubble.bind(destruction.rubble)))
 	add_child(DrawAhead.new(DrawAhead.smoke))
+	add_child(DrawAhead.new(SkidMarks.sample))
+	add_child(DrawAhead.new(Exhaust.samples))
 	if option("cold") == "":                # tests: without it, the programs are built while driving
 		add_child(DrawAhead.new(DrawAhead.world))
 	add_child(BlackBox.new(self))
@@ -97,12 +100,19 @@ func _ready() -> void:
 	add_child(hud)
 	menu = GameMenu.new()
 	add_child(menu)
+	menu.map_asked.connect(_open_map)
+	minimap = MiniMap.new(self)
+	add_child(minimap)
 	add_child(Film.new(self))
 	_on_lake()
 	Graphics.changed.connect(func(key: String) -> void:
 		if key == "lake":
 			_on_lake())
 	add_child(TyreSmoke.new(car))
+	add_child(SkidMarks.new(car))
+	var exhaust := Exhaust.new(car, body, car_sound)
+	exhaust.daylight = daylight
+	add_child(exhaust)
 	add_child(CarShade.new(car))
 	add_child(CarMirror.new(body, daylight))
 	jet = Jet.new(self)
@@ -160,6 +170,8 @@ func _ready() -> void:
 		await _last_car()
 	if intro and not start:
 		intro.end()
+	TicinoMap.one().start(dirs)
+	menu.map.index = world.index
 	if world.index.load_from(dirs) == 0:
 		if intro:
 			intro.end()
@@ -168,7 +180,8 @@ func _ready() -> void:
 		car.freeze = true
 		return
 	var t1 := Time.get_ticks_msec()
-	menu.set_spawns(world.index.spawns, map_version())
+	menu.set_version(map_version())
+	TicinoMap.one().places.set_spots(world.index.spawns)
 	var ahead := ReadAhead.new()
 	ahead.world = world
 	add_child(ahead)
@@ -191,7 +204,10 @@ func _ready() -> void:
 	if first and trial.book.playable(first, world.index):
 		trial.start.call_deferred(first)
 	else:
-		jump_to.call_deferred(ride.home() if ride and start else _find_spawn(where), true)
+		var spot := _find_spawn(where)
+		if start and Settings.last_spot and world.index.tiles.has(Settings.last_spot.tile):
+			spot = Settings.last_spot
+		jump_to.call_deferred(ride.home() if ride and start else spot, true)
 	if option("shot") != "":
 		await ready_to_drive
 		await world.load_now(1e9)
@@ -258,9 +274,9 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	_jump += 1
 	var mine := _jump
 	if screen:
-		loading.begin(GameMenu.pretty(place.get("name", "")), world, "Mappa " + map_version())
+		loading.begin(GameMenu.pretty(place.get("name", "")), world, "Mappa " + map_version(), place)
 		if get_tree().current_scene == self and not place.has("race") and not place.has("jet") and place.has("name"):
-			Settings.remember_place(place.name)
+			Settings.remember_place(place.name, {} if "_" in place.name else place)
 		await get_tree().process_frame
 		if mine != _jump:
 			return
@@ -362,14 +378,44 @@ func is_moving() -> bool:
 	return _moving
 
 
-## Back to the last good place; in a race to its last checkpoint.
+## Out of the woods or off its roof: onto the nearest road, the way the car looks; in a race to its last checkpoint.
 func _rescue() -> void:
 	if ride:
 		ride.back()
 	elif trial.state == TimeTrial.RUN:
 		trial.recover()
-	elif _safe and not trial.holds():
-		jump_to(_safe)
+	elif not trial.holds():
+		var to := nearest_road()
+		if to:
+			jump_to(to)
+		elif _safe:
+			jump_to(_safe)
+
+
+## The place for jump_to on the road nearest to the car, {} where there is none on the map.
+func nearest_road() -> Dictionary:
+	var p := _now.origin
+	var f := -_now.basis.z
+	# fallen under the ground it asks as if it stood on it, or a tunnel would be the nearest
+	var ground := world.height_at(p)
+	var high := ground if not is_nan(ground) and p.y < ground - 12.0 and not _in_tunnel() else p.y
+	var road := TicinoMap.one().roads.nearest(MapRoads.from_scene(p), 4000.0, high, Vector2(f.x, -f.z))
+	if road.is_empty():
+		return {}
+	var to := MapRoads.place(road, "strada")
+	return to if world.index.tiles.has(to.tile) else {}
+
+
+## In a tunnel the car stands on its road with the mountain above.
+func _in_tunnel() -> bool:
+	return car.wheels.any(func(w: Tyre) -> bool: return w.contact)
+
+
+func _open_map() -> void:
+	menu.map.you = MapRoads.from_scene(_now.origin) if not world.loaded.is_empty() else Vector2.INF
+	var f := -_now.basis.z
+	menu.map.you_turn = atan2(f.x, -f.z)
+	menu.open_map()
 
 
 func _on_shifted(delta: Vector3) -> void:
@@ -396,7 +442,7 @@ func _physics_process(dt: float) -> void:
 	if not world.index.tiles.has(t) and not _safe.is_empty():
 		hud.message("Qui finisce la mappa installata.")
 		_safe.yaw += PI
-		_rescue()
+		jump_to(_safe)
 	elif _now.origin.y < world.lowest_at(_now.origin) - 40.0:
 		hud.message("Sei caduto sotto il terreno: segnala il punto, tile %s." % t)
 		_rescue()
@@ -463,7 +509,10 @@ func _process(dt: float) -> void:
 	world.velocity = car.linear_velocity
 	hud.high_beam = night_lights.on and night_lights.high
 	hud.update(car, world)
+	minimap.update(t, car.linear_velocity.length(), dt)
+	trial.panel.make_room(minimap.height())
 	Sound.hush(_moving or menu.visible)
+	Radio.run(not quiet and not (ride and ride.spec.kind == "foot") and (get_tree().current_scene == self or option("radio") == "1"))
 	Sound.place(1.0 if camera.mode == 2 else 0.0, world_sound.update(camera.global_position, car.linear_velocity.length(), dt), dt)
 	if trial.holds():
 		# at the lights and after the finish; the foot leaves the brake before the gearbox takes it for reverse
@@ -492,6 +541,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e.is_action_pressed("menu"):
 		menu.open()
+	elif e.is_action_pressed("map"):
+		_open_map()
 	elif e.is_action_pressed("camera"):
 		camera.next_mode()
 		hud.message(ChaseCamera.NAMES[camera.mode])
@@ -520,6 +571,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		enter()
 	elif e.is_action_pressed("next_car"):
 		next_car()
+	elif e.is_action_pressed("radio") and Radio.runs():
+		Radio.turn()
+	elif e.is_action_pressed("radio_next") and Radio.runs():
+		Radio.next_song()
 
 
 ## The switch of the high beam. A stick counts once each time it is pushed well out, and the pedals of a steering wheel do not count.

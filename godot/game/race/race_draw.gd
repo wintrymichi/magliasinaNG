@@ -64,8 +64,8 @@ func _draw() -> void:
 		var under := _shape.duplicate()
 		under.append(Vector2(_shape[-1].x, size.y))
 		under.append(Vector2(_shape[0].x, size.y))
-		draw_colored_polygon(under, Color(UiTheme.BLUE, 0.45))
-	draw_polyline(_shape, UiTheme.PAPER, wide, true)
+		draw_colored_polygon(under, Color(UiTheme.SIGN, 0.55))
+	draw_polyline(_shape, get_theme_color("font_color", "Label"), wide, true)
 	if at >= 0.0 and kind == CLIMB:
 		var done := PackedVector2Array()
 		for i in _shape.size():
@@ -79,10 +79,10 @@ func _draw() -> void:
 	if at >= 0.0:
 		_dot(_spot(at), UiTheme.ORANGE.lightened(0.15), 6.5)
 	else:
-		_dot(_shape[0], UiTheme.ORANGE, 6.0)
-		_dot(_shape[-1], Color("1b1d20"), 6.0)
+		_dot(_shape[0], UiTheme.MARK, 6.0)
+		_dot(_shape[-1], UiTheme.SIGN, 6.0)
 
 
 func _dot(p: Vector2, c: Color, r: float) -> void:
-	draw_circle(p, r + 2.0, UiTheme.PAPER, true, -1.0, true)
+	draw_circle(p, r + 2.0, get_theme_color("font_color", "Label"), true, -1.0, true)
 	draw_circle(p, r, c, true, -1.0, true)

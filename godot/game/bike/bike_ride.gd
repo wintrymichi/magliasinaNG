@@ -184,6 +184,7 @@ func show_at(t: Transform3D, dt: float) -> void:
 	if body == null:
 		return
 	body.global_transform = t
+	game.body.global_transform = t           # hidden, but the tyres' sounds and the exhaust hang on it
 	body.pose(mover)
 	if game.night_lights.on != _lit:
 		_lit = game.night_lights.on
