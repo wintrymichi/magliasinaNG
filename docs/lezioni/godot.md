@@ -1042,3 +1042,9 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - The three shaders of the far woods came in DrawAhead and in the kept list, but not in ShaderWarmup.SHADERS, and shaders_test said nothing: it only asks for the `world_*` ones. Every new shader that a loading thread can need goes into that list.
 - tests/kinds.gd after the far woods: the flat tree's quad has tangents (format 0x17), DrawAhead had been told a quad without (0x13). Copy the format that kinds.gd prints, don't guess it.
 - The crowns that fill a wood from afar (TreeLibrary._fill) were only in the flat pictures. NearSolids makes these anew from the lists of the near trees when one breaks, so one felled tree took the fillers of 192 x 192 m with it. destruction_test found it ("906 trees near, 1029 far"): whatever is put into the flat pictures must also go to _far_again (meta "fill").
+
+## Grass across the asphalt (2027-01-02)
+- Strips of tall grass, half a metre to two wide, lay across roads in straight lines (michi's picture near Andermatt). They lie at the borders of the 64 m cells: the
+  collision keeps a triangle in the cell of its MIDDLE, and the grass mask of a cell was made from that cell's file alone. Long road triangles reach up to 15 m into the next
+  cell. Whatever reads a `col/` cell to know what covers the ground there must also read the triangles of the eight cells round it that reach in (`GrassField.over_edge`).
+- grass_test could not see it: it asked the mask only about triangles whose middle lies in the cell.

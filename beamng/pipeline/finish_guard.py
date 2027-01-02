@@ -280,6 +280,7 @@ STEPS = {
     "entrance_signs": step(True, after=["*", "perf_race", "citta"]),
     "house_looks": step(False, after=["*", "perf_race", "citta", "under_decks", "trees_off_houses"]),
     "calm_lines": step(True, after=["*", "perf_race", "citta", "mouth_ramps", "lugano_corsie", "lines_orto", "dirt_roads", "house_looks"]),
+    "round_greens": step(True, after=["*", "perf_race", "citta", "dirt_roads", "calm_lines"]),
     "low_tubes": step(True, after=["*", "perf_race", "tunnels", "mouth_ramps", "dirt_roads", "calm_lines"]),
     "clean_ground": step(True, after=["*", "perf_race", "citta", "mouth_ramps", "lugano_corsie", "dirt_roads", "calm_lines", "low_tubes"]),
     "street_ground": step(True, after=["*", "perf_race", "citta", "mouth_ramps", "lugano_corsie", "lines_orto", "dirt_roads", "clean_ground"]),
