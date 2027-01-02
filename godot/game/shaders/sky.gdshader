@@ -205,14 +205,19 @@ vec4 ice(vec3 d, vec3 behind, vec3 around) {
 	float lod = max(log2(t / 14000.0), 0.0);
 	float wide = textureLod(cirrus_map, p.yx, 3.0).r;
 	float bend = 0.035 * sin(TAU * (p.x + p.y)) + 0.015 * sin(TAU * (2.0 * p.x - p.y) + 1.0);
+	// along the wind and across it; whole numbers, so that the pattern closes
 	vec2 q = vec2(p.x + p.y, (p.y - p.x) * 2.0 + bend * 2.0);
-	float thread = textureLod(cirrus_map, q, lod + 0.5).g * 0.65 + textureLod(cirrus_map, q * vec2(1.0, 3.0) + 0.37, lod + 1.0).g * 0.35;
-	float there = smoothstep(0.62 - 0.45 * cirrus, 1.15 - 0.45 * cirrus, wide + 0.25 * (thread - 0.5));
-	float a = there * (smoothstep(0.20, 0.95, thread) * 0.48 + 0.08);
+	float soft = textureLod(cirrus_map, q * 2.0 + 0.53, max(lod, 2.5)).r;      // tufts, torn out of the large banks
+	float thread = textureLod(cirrus_map, q, lod + 1.2).g * 0.50 + textureLod(cirrus_map, q * vec2(1.0, 2.0) + 0.37, lod + 2.2).g * 0.30
+			+ textureLod(cirrus_map, q * vec2(3.0, 5.0) + 0.71, lod + 3.0).g * 0.20;
+	float there = smoothstep(0.60 - 0.45 * cirrus, 1.20 - 0.45 * cirrus, wide + 0.55 * (soft - 0.5) + 0.35 * (thread - 0.5));
+	float a = there * (0.10 + 1.10 * smoothstep(0.25, 0.85, thread)) * (0.35 + 0.65 * there);
+	a = 1.0 - exp(-1.6 * a);
 	a *= smoothstep(0.03, 0.16, d.y);
 	float mu = dot(d, cloud_light_dir);
 	vec3 c = cloud_light * cloud_light_power * (0.17 + 0.35 * hg(mu, 0.7)) + around * 0.75;
-	c *= mix(1.0, 1.7, clear);
+	c = mix(c, vec3(dot(c, vec3(0.25, 0.60, 0.15))) * vec3(0.97, 1.0, 1.06), 0.7 * clear);      // white by day, whatever shines on them
+	c *= mix(1.0, 2.1, clear);
 	c = mix(c, cloud_light * vec3(1.0, 0.72, 0.85) * cloud_light_power * 0.42, red_hour() * 0.8);      // lit from below
 	return vec4(mix(behind, c, exp(-t / 60000.0)) * a, 1.0 - a);
 }
@@ -268,6 +273,8 @@ void sky() {
 			float mu = dot(EYEDIR, sun_dir);
 			// The film curve takes the colour out of bright blue. Only what one sees: the light of the sky stays as it is.
 			col *= mix(vec3(1.0), vec3(0.72, 0.98, 2.05), clear * (1.0 - smoothstep(0.55, 0.97, mu)) * smoothstep(-0.02, 0.25, EYEDIR.y + 0.10));
+			// a deeper blue overhead while the sun is low
+			col *= mix(vec3(1.0), vec3(0.20, 0.44, 0.64), clear * (1.0 - smoothstep(0.30, 0.60, sun_dir.y)) * smoothstep(-0.06, 0.45, EYEDIR.y));
 			// the glow of a low sun in the damp air of the valleys, wider and warmer than one layer of clean air gives
 			float low = (1.0 - smoothstep(0.25, 0.60, sun_dir.y)) * smoothstep(-0.06, 0.06, sun_dir.y);
 			col += to_sun(sky_clouds.y, sun_dir.y) * vec3(1.0, 0.80, 0.52) * sun_power * low * (0.10 * exp((mu - 1.0) * 60.0) + 0.45 * exp((mu - 1.0) * 700.0));

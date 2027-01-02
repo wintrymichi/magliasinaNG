@@ -73,6 +73,10 @@ func _ready() -> void:
 	add_child(tile)
 	_world.loaded = {"a": tile}
 	var car := Node3D.new()
+	if Game.option("car") != "":                 # a real one, by its name in the garage, instead of a box
+		var b := CarBody.new()
+		b.fit(Garage.find(Game.option("car")))
+		car = b
 	car.position = Vector3(1.8, 0, 2.0)
 	add_child(car)
 	# a traffic light 30 m ahead, as TrafficGlow would show it
@@ -95,7 +99,8 @@ func _ready() -> void:
 	_lights = NightLights.new()
 	_lights.world = _world
 	_lights.car = car
-	_box(Vector3(1.8, 0.75, 2.1), Vector3(1.75, 1.1, 4.0), 0.06)
+	if Game.option("car") == "":
+		_box(Vector3(1.8, 0.75, 2.1), Vector3(1.75, 1.1, 4.0), 0.06)
 	add_child(_lights)
 	_lamps(0)
 	day.lamps_changed.connect(_lights.set_on)
@@ -121,6 +126,8 @@ func _ready() -> void:
 				_wall.position = Vector3(0, 2.5, -float(kv[1]) - 0.3)
 			elif kv[0] == "high":
 				_lights.high = kv[1] == "1"
+			elif kv[0] == "brake":            # the rear lamps' red with the brakes on or off: the box has no lamps of its own
+				_lights._tail.light_energy = NightLights.TAIL_BRAKE if kv[1] == "1" else NightLights.TAIL_POWER
 			elif kv[0] == "hour":
 				day.hour = float(kv[1])
 			elif kv[0] == "tone":

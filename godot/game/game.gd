@@ -100,6 +100,7 @@ func _ready() -> void:
 	body.add_child(car_sound)
 	damage = CarDamage.new(car, body, car_sound)
 	add_child(damage)
+	night_lights.broken = damage.broken
 	damage.set_mode(Driving.get_option("damage"))
 	damage.spoilt.connect(func() -> void: hud.message("Auto danneggiata: %s la ripara" % Controls.label(Controls.codes("reset")[0])))
 	world_sound = WorldSound.new(world, solids)
