@@ -509,9 +509,6 @@ func update(dt: float) -> void:
 			var push := cage.at(w.hub - Vector3(0, 0.2, 0))
 			body.wheels[i].position += (push * 0.5).limit_length(0.10) - Vector3(0, 0.035 if w.flat else 0.0, 0)
 			body.wheels[i].rotation.z = clampf(w.toe * 1.6, -0.14, 0.14)
-	for l in body.get_children():
-		if l is SpotLight3D and broken.has("headlight_l" if l.position.x < 0.0 else "headlight_r"):
-			l.light_energy = 0.0
 	_smoke(mode == FULL and car.engine.health < 0.75)
 	_swing(minf(dt, 0.03))
 

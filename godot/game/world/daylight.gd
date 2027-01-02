@@ -44,6 +44,7 @@ var time_speed := 0.0                    ## game seconds a second
 
 const RANGE := 4000.0                     ## m, of the shadows while the sun is low
 const LOW_SUN := 0.24                    ## the sine of its height: 14 degrees
+const LONG := 1300.0                      ## m, of the shadows in Ultra while the sun is under 27 degrees
 static var mountains := false             ## the far ground throws shadows too (world.gd)
 static var wet := 0.0                     ## how wet the roads are, 0 dry, 1 with puddles
 static var soaked := 0.0                  ## the same without the dew of fog, which wets neither tyres nor grip
@@ -75,6 +76,7 @@ var _surface: Texture2D
 var _clock := 0.0
 var _drift := Vector2.ZERO
 var _shown_hour := -1.0
+var _long := false                       ## the sun so low that the shadows reach LONG
 var _high_up := 0.0                      ## 1 in the mountains, where thin threads of ice stand over the passes also at noon
 var _frame := 0
 
@@ -264,7 +266,9 @@ func _apply_hour() -> void:
 	var s := sun_at(hour, day)
 	var was := mountains
 	mountains = s.y < LOW_SUN and s.y > -0.03
-	if was != mountains:
+	var was_long := _long
+	_long = s.y > 0.0 and s.y < (0.47 if _long else 0.45) and not mountains
+	if was != mountains or was_long != _long:
 		_apply_reach(Graphics.get_option("shadows"))
 	var cover: float = COVERAGE[Graphics.get_option("weather")]
 	var haze := 1.0 + 0.9 * cover + 1.2 * smoothstep(8.4, 7.0, hour) * smoothstep(5.0, 6.5, hour)
@@ -280,8 +284,9 @@ func _apply_hour() -> void:
 		light = Vector3(0.68, 0.80, 1.0) * MOON * night
 	# dust and damp over the valleys take more of the blue from a low sun than clean air does
 	var warm := smoothstep(0.75, 0.15, s.y) * (1.0 - night)
-	var fill_of_day := smoothstep(0.35, 0.60, s.y)      # before noon walls are not yellow any more
-	light *= Vector3.ONE.lerp(Vector3(1.08, 0.97, lerpf(0.74, 0.84, fill_of_day)), warm) if s.y > -0.03 else Vector3.ONE
+	# that holds for the last hour before sunset. Higher up it only made the whole picture yellow: a white wall in the sun is a warm white
+	var white := smoothstep(0.10, 0.23, s.y)
+	light *= Vector3.ONE.lerp(Vector3(1.08, 0.97, 0.74).lerp(Vector3(0.98, 1.06, 1.16), white), warm) if s.y > -0.03 else Vector3.ONE
 	var top := maxf(maxf(light.x, light.y), maxf(light.z, 1e-5))
 	var tone := Color(light.x / top, light.y / top, light.z / top)
 	sun.light_color = tone.linear_to_srgb()
@@ -323,7 +328,7 @@ func _apply_hour() -> void:
 	# in a street about half of what lights a shadow is no sky but sunlit ground and walls: without it shadows had four times more
 	# blue than red and 1/16 of the sun's light. Not under a closed sky, whose light is white, and not by night
 	var fill := smoothstep(0.0, 0.25, s.y) * (1.0 - closed)
-	var given := tone.lerp(Color.WHITE, 0.4) * (top * dim * maxf(dir.y, 0.0) * FILL)
+	var given := tone.lerp(Color.WHITE, lerpf(0.4, 0.8, white)) * (top * dim * maxf(dir.y, 0.0) * FILL)
 	# with a low sun, and in the blue hour, a dark road has only the sky, and was nearly black: what the eye makes of the shade then
 	var low := smoothstep(0.55, 0.15, s.y) * smoothstep(-0.36, -0.14, s.y)
 	var lift := (Vector3(0.100, 0.115, 0.140) * smoothstep(-0.06, 0.20, s.y) + Vector3(0.060, 0.066, 0.085) * smoothstep(-0.36, -0.10, s.y)) * DUSK_LIFT
@@ -340,7 +345,7 @@ func _apply_hour() -> void:
 	# opened late: with the sun behind the mountain white houses in the shade shone as if lit from within
 	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE * lerpf(1.15, 1.0, smoothstep(0.30, 0.66, s.y)), 0.80, closed), 1.9, smoothstep(0.12, -0.12, s.y)), 1.9, night)
 	env.tonemap_exposure *= 1.0 + 0.50 * gloom * (1.0 - night)
-	env.fog_density = 0.0011 * RAIN[Graphics.get_option("weather")] + 0.000045 * haze * lerpf(1.0, lerpf(0.25, 0.6, smoothstep(0.30, 0.66, s.y)), fill)
+	env.fog_density = 0.0011 * RAIN[Graphics.get_option("weather")] + 0.000045 * haze * lerpf(1.0, lerpf(0.45, 0.6, smoothstep(0.30, 0.66, s.y)), fill)
 	# by day only the sun itself and what it glints on glow: white walls in the sun laid a milky veil over the street
 	env.glow_hdr_threshold = lerpf(1.6, 6.0, fill)
 	if _attributes:
@@ -361,10 +366,12 @@ func _apply_hour() -> void:
 	for e in _effects:
 		if e is ReflectionEffect:
 			e.light = _light
-	_scatter = lerpf(0.12, 0.04, fill) * (1.0 - night) * (1.0 if gloom == 0.0 else 0.0)
+	_scatter = lerpf(0.12, 0.010, fill) * (1.0 - night) * (1.0 if gloom == 0.0 else 0.0)
 	_to_sun = s
 	# the haze in a mountain's shade has the light of the sky only
-	env.fog_light_color = Color(up_light.x, up_light.y, up_light.z).linear_to_srgb() if s.y < 0.5 else Color(0.62, 0.70, 0.80)
+	# and by day far hills are blue, not grey
+	var far_blue := Vector3.ONE.lerp(Vector3(0.72, 0.98, 1.28), smoothstep(0.10, 0.23, s.y) * (1.0 - closed))
+	env.fog_light_color = Color(up_light.x * far_blue.x, up_light.y * far_blue.y, up_light.z * far_blue.z).linear_to_srgb() if s.y < 0.5 else Color(0.62, 0.70, 0.80)
 	_haze()
 	_apply_mist(s.y, haze)
 	var sound := get_node_or_null("/root/Sound")
@@ -464,9 +471,12 @@ func _apply_shadows(q: int) -> void:
 
 ## How far the shadows reach. With a low sun the last of the four maps takes in the mountains: a hillside beyond the end of the shadows
 ## was lit through the mountain, in bright slivers, while its foot lay in the shade.
+## In the morning and in the afternoon the shadows of the houses are long, and a town seen from above looked flat from 500 m on: Ultra has them
+## as far as LONG.
 func _apply_reach(q: int) -> void:
 	var near: float = [150.0, 300.0, 500.0, 500.0][q]
-	var to := RANGE if mountains else near
+	var long := _long and q == 3
+	var to := RANGE if mountains else LONG if long else near
 	sun.directional_shadow_max_distance = to
 	# A low sun sees all fronts of a town face on, and filling 8192 x 8192 with them took 5 ms more than 4096 (Lugano, 19:00, 44 instead of 59 fps)
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 4096 if mountains else 8192][q], true)
@@ -475,6 +485,10 @@ func _apply_reach(q: int) -> void:
 		sun.directional_shadow_split_1 = [near, 20.0, 20.0, 20.0][q] / to
 		sun.directional_shadow_split_2 = [near, 65.0, 70.0, 75.0][q] / to
 		sun.directional_shadow_split_3 = [near, near, 380.0, 380.0][q] / to
+	elif long:
+		sun.directional_shadow_split_1 = 20.0 / to
+		sun.directional_shadow_split_2 = 70.0 / to
+		sun.directional_shadow_split_3 = 350.0 / to
 	else:
 		sun.directional_shadow_split_1 = [0.12, 0.05, 0.035, 0.040][q]
 		sun.directional_shadow_split_2 = [0.3, 0.15, 0.12, 0.14][q]

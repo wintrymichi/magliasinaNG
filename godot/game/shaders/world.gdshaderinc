@@ -502,4 +502,10 @@ void fragment() {
 	ALBEDO *= glare;
 	SPECULAR *= glare;
 	LIGHT_OF_THE_PLACE(place)
+	// At the edge of a triangle smaller than a pixel everything is read beyond its corners (MSAA), where a normal can be nothing at all. What came of
+	// it was no number: one pixel, and through the glow a white spot many metres wide.
+	if (!(dot(NORMAL, NORMAL) > 0.25)) NORMAL = vec3(0.0, 0.0, 1.0);
+	if (!(dot(ALBEDO, ALBEDO) < 100.0)) ALBEDO = vec3(0.1);
+	if (!(dot(EMISSION, EMISSION) < 1e8)) EMISSION = vec3(0.0);
+	if (!(ROUGHNESS * SPECULAR < 100.0)) { ROUGHNESS = 0.9; SPECULAR = 0.3; }
 }

@@ -1562,3 +1562,19 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
 - `Game.option` cuts at a second `=`: a `--list=` with `hour=22` in it must be read from the arguments themselves.
 - `tests/windows_look.tscn`: the tiles round one place at night in a minute or two, also in the centre of Lugano, whose whole map does not fit into the cloud's memory.
   `--find=zurigo` prints where the meshes of a name are, `--count=1` the triangles by material.
+
+## Morning in Bioggio, rear lamps, the bus station at night (2.1.2027)
+
+- michi's target picture (town from above, 8:40): the yellow-brown veil came from `fog_sun_scatter` (0.04, now 0.010) and from a sun tinted yellow up to 45 degrees; the
+  tint is now for the last hour only. Deeper sky overhead while the sun is low: measured against the target, within 10 of 255 in six heights.
+- Shadows in Ultra reach 1300 m while the sun is between 14 and 27 degrees (`Daylight.LONG`), before 500 m: from above the far town looked flat. The cost on a card is NOT measured.
+- One pixel without a number (NaN) is a black point with a white spot many metres wide round it, through the glow. Seen at a fixed place in Bioggio by day. The end of
+  `world.gdshaderinc` now catches normals, colours, light and roughness that are no numbers. Clamping the vertex colour of the shop windows or repairing the normal at the start
+  of `fragment` did not help, the exact source is not known: the painted test said ALBEDO, of a pixel at the edge of a far, tiny triangle.
+- Wasted an hour: shadows seemed to be missing in the test scene. They were there, only pale: this scene has no indirect light (`light_field.gd`), which makes the shade darker. Judge
+  the shade only in the whole game.
+- Cirrus drawn with threads of slope and curl looked like worms. The old straight threads, torn by soft tufts and with coarser mipmaps (finer ones gave steps like a comb), do.
+- The red of the rear lamps was a narrow cone: a round spot with a dark gap behind the bumper. Now wide, pointing almost straight down, a third as strong.
+- A broken right headlight put out every spot light of the car, the rear one too, and a broken tail lamp none: `NightLights.broken` is the list of CarDamage now, half the light a lamp.
+- The Pensilina in Lugano was black because the zone has no lamp within 30 m. `NightLights.HANGING` and `POSTS` add some by tile; a post gives way to a lamp of the map within 18 m.
+  Left out of what breaks: the posts have no collision.
