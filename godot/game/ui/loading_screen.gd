@@ -140,9 +140,11 @@ func begin(place: String, world: TicinoWorld, version := "", spot := {}) -> void
 		_had_3d = false
 	_world = world
 	# an address: the street large, its town in the line below
-	var town := place.get_slice(", ", 1) if ", " in place else ""
-	_place.text = place.get_slice(", ", 0) if place != "" else "Ticino"
-	_map.mark_name = place.get_slice(", ", 0)
+	var town := place.get_slice(", ", 1)
+	if not town.left(4).is_valid_int():      # "Lugano, lungolago" stays whole
+		town = ""
+	_place.text = (place.get_slice(", ", 0) if town else place) if place != "" else "Ticino"
+	_map.mark_name = place
 	if world and spot:
 		_map.show_place(world.index, spot.tile, spot.p)
 	else:

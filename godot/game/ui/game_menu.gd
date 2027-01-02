@@ -297,13 +297,15 @@ func set_version(map_version: String) -> void:
 	_version.text = "Gioco %s\nMappa %s" % [ProjectSettings.get_setting("application/config/version"), map_version]
 
 
-## "ti_0_0_spawn_magliaso_paese" -> "Magliaso Paese"
+## "ti_0_0_spawn_magliaso_paese" -> "Magliaso Paese", "spot_lugano_lac" -> "Lugano, LAC"
 static func pretty(n: String) -> String:
 	if "_" not in n:                     # a name as it is, chosen on the map
 		return n
 	for mark: String in ["_spawn_", "spot_"]:
 		if mark in n:
 			n = n.get_slice(mark, 1)
+			if mark == "spot_" and MapPlaces.SPOTS.has(n):
+				return MapPlaces.SPOTS[n]
 	return n.replace("_", " ").capitalize()
 
 
