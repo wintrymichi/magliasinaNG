@@ -28,6 +28,12 @@ vec2 turned_b(vec2 p) {
 	return vec2(0.3420 * p.x + 0.9397 * p.y, -0.9397 * p.x + 0.3420 * p.y);
 }
 
+// Metres by which a slope is lifted out of its own shadow where it asks for the sun. The squares of the sun's map get wider with the distance, and a
+// slope that the sun only brushes lay partly under itself: with the soft edge's raster the meadow was cloth, in upright and level threads.
+float shade_lift(float far_m) {
+	return clamp(0.010 * (far_m - 20.0), 0.0, 8.0);
+}
+
 // The map's layer as rock: 1 its rock, 0.85 its scree, which is rock only up here and a gravel yard below
 float crag_low(float layer) {
 	return step(0.9, layer);
