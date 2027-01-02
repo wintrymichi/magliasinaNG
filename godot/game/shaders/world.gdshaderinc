@@ -396,6 +396,16 @@ void fragment() {
 #endif
 		NORMAL = normalize(TANGENT * t.x + BINORMAL * t.y + NORMAL * sqrt(max(0.0, 1.0 - dot(t, t))));
 	}
+#ifdef BLEND
+	if (surface < 0 && ROUGHNESS < 0.12 && ALPHA < 0.9) {
+		// clear glass (balustrades): what it reflects does not fade with what shows through it. The share of the mirror grows from 4 % seen
+		// straight on to all of it along the pane (Schlick)
+		float mirror = 0.05 + 0.95 * pow(1.0 - clamp(abs(dot(normalize(VERTEX), NORMAL)), 0.0, 1.0), 5.0);
+		ALPHA = mix(ALPHA, 1.0, mirror);
+		METALLIC = mirror / max(ALPHA, 0.01);
+		ALBEDO = mix(ALBEDO, vec3(1.0), METALLIC);
+	}
+#endif
 #ifdef SCISSOR
 	ALBEDO *= 1.0 - 0.28 * wet;
 #else

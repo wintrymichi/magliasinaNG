@@ -1192,6 +1192,17 @@ def pavement_step(root, name, report=None):
     fg.save(lv, reg)
 
 
+def shop_pictures(root, report=None):
+    """The step shop_pictures on the finished level; windows that have their new picture stay as they are."""
+    import finish_guard as fg
+    import shop_pictures as sp
+    lv = os.path.join(root, "levels", LEVEL_NAME)
+    reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
+    sp.shop_pictures_step(root, report)
+    fg.mark(reg, "shop_pictures", "done", note="swapped in on the finished level (swap_buildings.py)")
+    fg.save(lv, reg)
+
+
 def road_lamps(root, report=None):
     """The step road_lamps on the finished level; a second run finds a lamp everywhere."""
     import finish_guard as fg
@@ -1244,7 +1255,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         hand = [n for n in a.steps if n not in ("zebra_photo", "lines_orto", "citta", "under_decks", "mouth_ramps", "lugano_corsie", "acqua", "one_tree", "trees_off_houses",
-                                                "entrance_signs", "dirt_roads", *BRANDS, "house_looks", "calm_lines", "round_greens", "low_tubes", "clean_ground", "street_ground", "piazze", "stone_kerbs", "walk_slabs", "lawn_kerbs", "sett_edges", "street_order",
+                                                "entrance_signs", "dirt_roads", *BRANDS, "house_looks", "calm_lines", "round_greens", "low_tubes", "clean_ground", "street_ground", "piazze", "stone_kerbs", "walk_slabs", "lawn_kerbs", "sett_edges", "street_order", "shop_pictures",
                                                 "traffic_lights", "road_lamps", "shared_edits",
                                                 "textures_dds")]      # these after the others, in this order
         import fault_count
@@ -1295,6 +1306,8 @@ def main(argv=None):
         for name in ("walk_slabs", "lawn_kerbs", "sett_edges", "street_order"):          # on the stones of stone_kerbs
             if name in a.steps:
                 apart(pavement_step, a.root, name, a.report.replace(".json", f"_{name}.json") if a.report else None)
+        if "shop_pictures" in a.steps:                       # after every step that knows an atlas by what is drawn in it
+            apart(shop_pictures, a.root, a.report.replace(".json", "_shop_pictures.json") if a.report else None)
         if "traffic_lights" in a.steps:                      # on the final roads, paint and pavements, before the lamps look for free places
             apart(traffic_lights, a.root, a.report.replace(".json", "_traffic_lights.json") if a.report else None)
         if "road_lamps" in a.steps:                          # beside the finished pavements and walls
