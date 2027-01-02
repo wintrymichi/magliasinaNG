@@ -44,6 +44,8 @@ func _run() -> void:
 					await get_tree().process_frame
 				if v == 1:                   # the whole grid is made again
 					await _finish()
+					for i in 60:
+						await get_tree().process_frame
 					g.light_field.clear()
 					var work := await _measure(8.0, func(_s: float) -> bool: return not g.light_field.done())
 					_tell(p + " 1 WORKING", work)
@@ -51,6 +53,10 @@ func _run() -> void:
 				for i in 30:
 					await get_tree().process_frame
 				_tell("%s %d" % [p, v], await _measure(float(Game.option("seconds", "5")), Callable()))
+				if Game.option("hours") != "":           # the sun goes on by half an hour: all tiles get new light
+					await _finish()
+					g.daylight.hour += 0.5 if g.daylight.hour < 14.0 else -0.5
+					_tell("%s %d OTHER HOUR" % [p, v], await _measure(4.0, Callable()))
 	g.light_field.pieces = 2
 	if Game.option("road") != "":
 		g.car.freeze = true
