@@ -17,6 +17,7 @@ const LOOKS := {"hazel": ["beech", Color(1.0, 1.0, 0.92)], "bramble": ["beech", 
 ## verges' layers), so undergrowth and more trees can go there without looking for them.
 const IN_WOOD := 2.0                  ## added to the seed of a tree that stands in a wood (shaders/tree.gdshaderinc, tree_tint)
 const FILLED := 0.92                   ## share of a wood's empty places that get a crown from afar (_fill)
+const FILLED_ROCK := 0.88              ## the same on rocks and banks inside a wood (_rock_has_crown)
 static var filled := Game.option("fill_woods", "1") != "0"                 ## only to measure
 const WOODS := ["ForestFloor", "BankWood"]
 
@@ -172,7 +173,7 @@ static func _more_trees(chunk: InstanceChunk, tile: Vector2i, ground: TerrainTil
 ## showed more ground than leaves. Near by the undergrowth stands there. Nothing bumps into them or breaks them: they are in no cell.
 static func _fill(tile: Vector2i, ground: TerrainTileData, woods: PackedByteArray, cells: Dictionary) -> Dictionary:
 	var out := {}                            # square of FAR_SIDE -> [rows]
-	const SPOTS := 80
+	const SPOTS := 96
 	const SIDE := 384.0 / SPOTS
 	var taken := PackedByteArray()
 	taken.resize(SPOTS * SPOTS)
@@ -192,9 +193,12 @@ static func _fill(tile: Vector2i, ground: TerrainTileData, woods: PackedByteArra
 			var two := _hash(j, i, ty * 2.1 + tx * 0.9)
 			var x := (i + 0.15 + 0.7 * one) * SIDE
 			var n := (j + 0.15 + 0.7 * two) * SIDE
-			if two > FILLED or woods[lay[(int(n / 1.5) + 1) * 258 + int(x / 1.5) + 1]] != 1:
+			var on := woods[lay[(int(n / 1.5) + 1) * 258 + int(x / 1.5) + 1]]
+			if two > FILLED or on == 0:
 				continue
 			var up := ground.height_at(x, n)
+			if on == 2 and not _rock_has_crown(ground, lay, woods, x, n, up, one, _hash(floorf((x + tx * 384.0) / 22.0), floorf((ty * 384.0 + n) / 22.0), 3.0)):
+				continue
 			var h := 8.0 + 7.5 * fposmod(one * 37.0, 1.0)
 			var stand := _hash(floorf((x + tx * 384.0) / 70.0), floorf((ty * 384.0 + n) / 70.0), 5.0)
 			var v := _variant(species_for("douglasfir" if up > 1100.0 and one < 0.6 else "oak", up, h, true, stand if two < 0.6 else one), h, true, one, two)
@@ -202,6 +206,19 @@ static func _fill(tile: Vector2i, ground: TerrainTileData, woods: PackedByteArra
 			(out.get_or_add(Vector2i(floori(x / FAR_SIDE), floori(-n / FAR_SIDE)), [PackedFloat32Array()]) as Array)[0].append_array(
 					[b.x.x, b.y.x, b.z.x, x, b.x.y, b.y.y, b.z.y, up - 0.3, b.x.z, b.y.z, b.z.z, -n, one + IN_WOOD * 2.0, v])
 	return out
+
+
+## Rocks, banks and verges in the middle of a wood get crowns from afar too, or they shine pale through it. Some stay bare (`patch`, one number for
+## some 22 m), and so do cliffs and whatever is near a road, a meadow or a house: these are on other layers.
+static func _rock_has_crown(ground: TerrainTileData, lay: PackedByteArray, woods: PackedByteArray, x: float, n: float, up: float, one: float, patch: float) -> bool:
+	if one > FILLED_ROCK or patch < 0.12:
+		return false
+	for off: Vector2 in [Vector2(5, 0), Vector2(-5, 0), Vector2(0, 5), Vector2(0, -5)]:
+		var ax := clampf(x + off.x, 0.0, 383.9)
+		var an := clampf(n + off.y, 0.0, 383.9)
+		if woods[lay[(int(an / 1.5) + 1) * 258 + int(ax / 1.5) + 1]] == 0 or absf(ground.height_at(ax, an) - up) > 9.0:
+			return false
+	return true
 
 
 ## The undergrowth of one square (CELL) of a tile: rows like those of the trees. `thick`: share of the places that have a bush.

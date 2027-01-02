@@ -26,6 +26,7 @@ void vertex() {
 		clump = fade_patch(t.root.xz);
 		seed = t.seed;
 		layer = t.kind.x;
+		t.size *= wood_size(t.seed, distance(t.root, INV_VIEW_MATRIX[3].xyz));
 		vec3 mid = t.root + vec3(0.0, t.kind.z * t.size, 0.0);
 		vec3 to = normalize(INV_VIEW_MATRIX[3].xyz - mid);
 		float high;
@@ -43,7 +44,8 @@ void fragment() {
 	if (comes < 1.0 && fade_far(clump, FRAGCOORD.xy) >= comes) discard;
 	vec2 cell = vec2(1.0 / 8.0, 1.0 / 3.0);
 	vec3 at = vec3((pick + clamp(UV, vec2(0.004), vec2(0.996))) * cell, layer);
-	vec2 dx = dFdx(UV) * cell, dy = dFdy(UV) * cell;
+	vec2 soft = cell * wood_soft(seed, -VERTEX.z);
+	vec2 dx = dFdx(UV) * soft, dy = dFdy(UV) * soft;
 	vec4 c = textureGrad(albedo_tex, at, dx, dy);
 	vec4 n = textureGrad(normal_tex, at, dx, dy);
 	vec2 px = vec2(textureSize(albedo_tex, 0).xy);
@@ -55,7 +57,7 @@ void fragment() {
 	ALPHA_ANTIALIASING_EDGE = 0.3;
 	ALPHA_TEXTURE_COORDINATE = UV * px * cell;
 	vec3 m = n.rgb * 2.0 - 1.0;
-	NORMAL = normalize(mat3(VIEW_MATRIX) * vec3(m.x * spin.y + m.z * spin.x, m.y, m.z * spin.y - m.x * spin.x));
+	NORMAL = wood_round(seed, UV, -VERTEX.z, normalize(mat3(VIEW_MATRIX) * vec3(m.x * spin.y + m.z * spin.x, m.y, m.z * spin.y - m.x * spin.x)));
 	AO = mix(0.12, 0.85, n.a);
 	AO_LIGHT_AFFECT = 0.55;
 	ROUGHNESS = 0.75;

@@ -41,6 +41,16 @@ float sun_gap(vec3 root, vec3 at) {
 const float TREE_FULL = 21.0;
 const float FADE_FROM = 112.0;
 const float FADE_TO = 140.0;
+// the woods from afar, after the owner's picture of Melide: the tint of cold and warm trees, of dark and light ones, top and foot of a crown
+const vec3 WOOD_COLD = vec3(0.66, 0.84, 3.7);
+const vec3 WOOD_WARM = vec3(0.92, 0.94, 2.9);
+const float WOOD_DARK = 0.27;
+const float WOOD_LIGHT = 0.68;
+const float WOOD_TOP = 1.12;
+const float WOOD_FOOT = 0.22;
+const float WOOD_SMALLER = 0.94;
+const float WOOD_SOFT = 1.1;
+const float WOOD_ROUND = 0.2;       // more, and they are balls of plastic
 const float LEAF_LIFT = 0.96;          // the photographs of single leaves are darker than a crown in the light
 
 varying float fade;
@@ -68,7 +78,25 @@ float grain(vec2 p) {
 // How much light a tree of a wood has at `down` (0 top, 1 foot of its picture): the lower half stands among its neighbours. The sun's shadow map
 // says so near by, the flat pictures have to know it. It makes the crowns round and the gaps between them deep.
 float among(float s, float down, float away) {
-	return s < 2.0 ? 1.0 : mix(1.0, mix(1.12, 0.22, smoothstep(0.08, 0.62, down)), smoothstep(150.0, 400.0, away));
+	return s < 2.0 ? 1.0 : mix(1.0, mix(WOOD_TOP, WOOD_FOOT, smoothstep(0.08, 0.62, down)), smoothstep(150.0, 400.0, away));
+}
+
+// From afar a wood is many small round crowns: how big one is drawn there, as a share of its size
+float wood_size(float s, float away) {
+	return s < 2.0 ? 1.0 : mix(1.0, WOOD_SMALLER, smoothstep(170.0, 420.0, away));
+}
+
+// How much coarser the flat picture of a wood's tree is read: 1 as it is; over 1.5 the leaves are gone
+float wood_soft(float s, float away) {
+	return s < 2.0 ? 1.0 : mix(1.0, WOOD_SOFT, smoothstep(150.0, 400.0, away));
+}
+
+// The normal (view space) of a wood's crown at `uv` of its picture: a little of that of a ball, so that each has a light and a dark side
+vec3 wood_round(float s, vec2 uv, float away, vec3 n) {
+	if (s < 2.0) return n;
+	vec2 q = (uv - vec2(0.5, 0.42)) / vec2(0.46, 0.48);
+	float r = min(dot(q, q), 1.0);
+	return normalize(mix(n, vec3(q.x, -q.y, sqrt(1.0 - r) + 0.05), WOOD_ROUND * smoothstep(150.0, 400.0, away)));
 }
 
 // brighter, darker, yellower trees; the same formula for the flat picture. Trees of a wood have 2 more as seed (TreeLibrary.IN_WOOD):
@@ -78,7 +106,7 @@ float among(float s, float down, float away) {
 vec3 tree_tint(float s, float away) {
 	if (s >= 2.0) {
 		float d = fract(s * 7.13), e = fract(s * 31.7);
-		return mix(0.27, 0.68, d * d * 0.5 + d * 0.5) * mix(1.5, 1.0, smoothstep(60.0, 500.0, away)) * (s >= 4.0 ? 0.85 : 1.0) * mix(vec3(0.66, 0.84, 2.3), vec3(0.92, 0.94, 1.7), e);
+		return mix(WOOD_DARK, WOOD_LIGHT, d * d * 0.5 + d * 0.5) * mix(1.5, 1.0, smoothstep(60.0, 500.0, away)) * (s >= 4.0 ? 0.85 : 1.0) * mix(WOOD_COLD, WOOD_WARM, e);
 	}
 	float a = fract(s * 7.13), b = fract(s * 31.7);
 	return mix(0.64, 1.16, a) * mix(vec3(0.84, 0.97, 0.94), vec3(1.07, 1.0, 0.82), b);

@@ -4,7 +4,7 @@
 
 uniform sampler2D ground : filter_nearest, repeat_disable;   // 33 x 33, every 12 m from the south-west: height, the wood's height, in the wood (0, 1), conifers
 uniform vec4 kinds[21];                                     // three trees of each species: layer, height of the picture, height of its middle, of the tree (m)
-uniform vec4 every[32];                                     // the same of every tree of trees/library.json
+uniform vec4 every[64];                                     // the same of every tree of trees/library.json
 instance uniform bool both = false;                          // the real tile is there too
 
 const int CHESTNUT = 0, OAK = 1, ROBINIA = 2, BEECH = 3, BIRCH = 4, SPRUCE = 5, LARCH = 6;
