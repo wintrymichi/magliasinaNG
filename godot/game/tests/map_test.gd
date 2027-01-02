@@ -37,7 +37,7 @@ func _click(at: Vector2) -> void:
 		e.pressed = down
 		e.position = at
 		e.global_position = at
-		Input.parse_input_event(e)
+		get_viewport().push_input(e, true)
 		for i in 2:
 			await get_tree().process_frame
 
@@ -74,13 +74,16 @@ func _ready() -> void:
 	_ok("M opens the map, the drive waits", map.visible and g.menu.visible and g.car.freeze and not g.minimap.visible)
 	_ok("the map begins where the car is", map.mid.distance_to(_where()) < 5.0 and map._search.text == "")
 	await _shot("aperta")
-	var want := Game.option("address", "via cantonale 53 mag")
+	var want := Game.option("address", "piazza vicari 12 ag")
 	await _type(want)
 	_ok("what is typed is looked for: %s" % map._search.text, map._finds.size() > 0 and map._search.text.length() == want.length())
 	await _shot("ricerca")
 	var f: Dictionary = map._finds[0] if map._finds else {}
 	await _key(KEY_ENTER)
 	_ok("Enter chooses the first: %s" % str(f.get("title")), map.picked.has("place") and map._post.visible and map._post.has_focus())
+	if not map.picked.has("place"):
+		get_tree().quit(1)
+		return
 	await _shot("scelta")
 	var road: Vector2 = map.picked.at
 	await _key(KEY_ENTER)

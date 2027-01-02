@@ -192,7 +192,7 @@ func numbers_in(r: Rect2, most := 400) -> Array:
 		for cx in range(floori(r.position.x / 256.0), floori(r.end.x / 256.0) + 1):
 			for n: int in _grid.get(Vector2i(cx, cy), PackedInt32Array()):
 				var at := _address_at(n)
-				if r.has_point(at) and _numbers[n]:
+				if r.has_point(at) and _numbers[n] and not "." in _numbers[n]:      # 960b.99 is a shed
 					out.append([at, _numbers[n]])
 					if out.size() >= most:
 						return out

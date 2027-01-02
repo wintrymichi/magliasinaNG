@@ -9,7 +9,8 @@ signal left                              ## closed without going anywhere
 const MARGIN := 46.0                     ## the sheet's white border, with the coordinates
 const NEAREST := 0.35                    ## metres a pixel
 const FARTHEST := 115.0
-const PLATES := 1.0                      ## below this the houses have their numbers
+const PLATES := 0.85                     ## below this the houses have their numbers
+const NAMES := 1.7                       ## and below this the streets their names
 const REACH := 6000.0                    ## m from a click to a road
 const CLICK := 6.0                       ## px the mouse may move and it is still a click
 
@@ -262,6 +263,9 @@ func _input(e: InputEvent) -> void:
 		_over.queue_redraw()
 	if e is InputEventKey and e.echo and e.is_action("map") and _search.text == "":
 		get_viewport().set_input_as_handled()        # the key that opened the map is still down
+	elif e is InputEventKey and e.pressed and not e.echo and (e.physical_keycode == KEY_ESCAPE or e.is_action("menu") and not _search.has_focus()):
+		get_viewport().set_input_as_handled()        # before the line of the search, which would only stop its writing
+		_back()
 	elif e is InputEventJoypadButton and e.pressed:
 		# all of them here: the focus of the letters must not take the cross and the button
 		get_viewport().set_input_as_handled()
@@ -281,9 +285,7 @@ func _input(e: InputEvent) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if not visible:
 		return
-	if e.is_action_pressed("menu") or e.is_action_pressed("ui_cancel"):
-		_back()
-	elif e.is_action_pressed("map"):
+	if e.is_action_pressed("map"):
 		close()
 		left.emit()
 	elif e is InputEventKey and e.pressed and e.keycode in [KEY_PLUS, KEY_KP_ADD, KEY_EQUAL]:
@@ -464,7 +466,7 @@ func _draw() -> void:
 	var end := "%d m" % roundi(long * 4) if long < 250.0 else "%s km" % str(snappedf(long * 4 / 1000.0, 0.1)).trim_suffix(".0").replace(".", ",")
 	var name_m: float = _map.tiles.levels[_map.tiles.level_for(m)].m if _map.tiles.levels else 0.0
 	draw_string(f, at + Vector2(long / m * 4 + 12, 8), end, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, MapStyle.INK)
-	draw_string(UiTheme.font(500, 88), at + Vector2(long / m * 4 + 90, 8), "Carta nazionale %s, © swisstopo" % TicinoMap.scale_name(name_m),
+	draw_string(UiTheme.font(500, 88), at + Vector2(long / m * 4 + 90, 8), "Carta nazionale %s, © swisstopo" % TicinoMap.scale_name(name_m) if name_m else "© swisstopo",
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 15, MapStyle.SOFT)
 
 
@@ -502,11 +504,56 @@ static func draw_roads(on: CanvasItem, roads: MapRoads, mid_at: Vector2, r: Rect
 			on.draw_multiline(l[i], MapStyle.WHITE if i == 0 else Color("f8dd6a"), maxf(w, scale_m))
 
 
+## The names of the streets along them: the printed map has none. Each once in a third of the screen, where its straight piece is longest.
+func _draw_names(r: Rect2, taken: Dictionary, cell: float) -> void:
+	var f := UiTheme.font(650, 82)
+	var best := {}                               # [name, part of the map] -> [length, middle, direction]
+	for p: Array in _map.roads.named_in(r):
+		var mid_of: Vector2 = (p[1] + p[2]) / 2.0
+		var k := [p[0], Vector2i((mid_of / (m * 520.0)).floor())]
+		var l: float = p[1].distance_to(p[2])
+		if not best.has(k) or l > best[k][0]:
+			best[k] = [l, mid_of, p[2] - p[1]]
+	var put: Array[Vector3] = []
+	for k: Array in best:
+		var size_px := 15
+		var w := f.get_string_size(k[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
+		var at := to_view(best[k][1])
+		if best[k][0] / m < w * 0.35 or put.any(func(q: Vector3) -> bool: return Vector2(q.x, q.y).distance_to(at) < (q.z + w) * 0.5):
+			continue
+		put.append(Vector3(at.x, at.y, w))
+		var d: Vector2 = best[k][2]
+		var a := atan2(-d.y, d.x)
+		if absf(a) > PI / 2.0:
+			a -= PI * signf(a)
+		for i in range(-ceili(w / cell / 2.0), ceili(w / cell / 2.0) + 1):
+			taken[Vector2i(((at + Vector2(i * cell, 0).rotated(a)) / cell).floor())] = true
+		_over.draw_set_transform(at, a)
+		_over.draw_string_outline(f, Vector2(-w / 2.0, 5.5), k[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 7, Color(MapStyle.WHITE, 0.9))
+		_over.draw_string(f, Vector2(-w / 2.0, 5.5), k[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, MapStyle.INK)
+	_over.draw_set_transform(Vector2.ZERO)
+
+
 func _draw_marks() -> void:
+	var seen := Rect2(to_map(Vector2(0, _view.size.y)), _view.size * m)
+	var s := roundi(clampf(8.0 / m, 11.0, 17.0))
+	var taken := {}                              # squares of less than a plate: where houses stand close not one over the other, nor over a name
+	if m < NAMES and _map.roads.ready():
+		_draw_names(seen, taken, s * 0.8)
 	if m < PLATES and _map.places.ready():
-		var s := clampf(8.0 / m, 10.0, 17.0)
-		for n: Array in _map.places.numbers_in(Rect2(to_map(Vector2(0, _view.size.y)), _view.size * m)):
-			MapStyle.plate(_over, to_view(n[0]), n[1], roundi(s))
+		for n: Array in _map.places.numbers_in(seen):
+			var at := to_view(n[0])
+			var half := Vector2(s * (0.5 + 0.3 * n[1].length()), s * 0.8)
+			var free := true
+			var cells := []
+			for d: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2.ZERO]:
+				var c := Vector2i(((at + d * half) / (s * 0.8)).floor())
+				free = free and not taken.has(c)
+				cells.append(c)
+			if free:
+				for c: Vector2i in cells:
+					taken[c] = true
+				MapStyle.plate(_over, at, n[1], s)
 	if picked:
 		var at := to_view(picked.at)
 		var goal := to_view(picked.goal)

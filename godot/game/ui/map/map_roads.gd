@@ -146,6 +146,19 @@ func lines(r: Rect2, most := 6000) -> Array[PackedVector2Array]:
 	return out
 
 
+## The pieces with a name in a rectangle: [name, one end, the other], tunnels left out.
+func named_in(r: Rect2, most := 2500) -> Array:
+	var out := []
+	for cy in range(floori(r.position.y / CELL), floori(r.end.y / CELL) + 1):
+		for cx in range(floori(r.position.x / CELL), floori(r.end.x / CELL) + 1):
+			var span := _in_cell(cx, cy)
+			for i in range(span.x, mini(span.y, span.x + most - out.size())):
+				var n := name_of(i)
+				if n and not _a.kind[i] & TUNNEL:
+					out.append([n, Vector2(_a.ax[i] * 0.01, -_a.az[i] * 0.01), Vector2(_a.bx[i] * 0.01, -_a.bz[i] * 0.01)])
+	return out
+
+
 ## A name as it is compared: small letters, no accents, no marks, short words written out.
 static func bare(s: String) -> String:
 	s = s.to_lower()

@@ -32,17 +32,18 @@ func _init(the_game: Game) -> void:
 
 func _ready() -> void:
 	add_child(_root)
-	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for c: Control in [_paper, _sheet]:
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		c.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 		_root.add_child(c)
-	_paper.size = SIZE + Vector2(0, STRIP)
-	_paper.position = Vector2(EDGE, -EDGE - _paper.size.y)
+	for c: Array in [[_paper, SIZE.y + STRIP, 0.0], [_sheet, SIZE.y + STRIP, STRIP]]:
+		c[0].offset_left = EDGE
+		c[0].offset_right = EDGE + SIZE.x
+		c[0].offset_top = -EDGE - c[1]
+		c[0].offset_bottom = -EDGE - c[2]
 	_paper.draw.connect(_draw_paper)
-	_sheet.size = SIZE
-	_sheet.position = _paper.position
 	_sheet.clip_contents = true
 	_sheet.draw.connect(_draw_sheet)
 	_marks.size = SIZE
