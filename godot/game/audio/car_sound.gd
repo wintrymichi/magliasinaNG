@@ -28,19 +28,23 @@ var _dead := false                       # the engine has stalled
 var _loops := {}                         # name -> player
 var _shots: Array[AudioStreamPlayer3D] = []
 var _next_shot := 0
+var _pops: Array[AudioStreamPlayer3D] = []      # the exhaust's own players: a salvo must not cut off a blow
+var _next_pop := 0
 var _rpm := 900.0
 var _gas := 0.0
 var _start := 0.0                        # seconds since the starter began
 var _started := false
 var _loads := PackedFloat32Array([0, 0, 0, 0])
 var _quiet := PackedFloat32Array([0, 0, 0, 0])
-var _hit_wait := 0.0
+var blows: BlowSound                     ## crashes and what breaks
 var _scrape := 0.0
+var _rubs := "stone"                     # what the car lies against
 var _hand := false
 
 
 func _init(c: Car) -> void:
 	car = c
+	blows = BlowSound.new(c)
 
 
 func _ready() -> void:
@@ -52,9 +56,13 @@ func _ready() -> void:
 	_loop("skid_gravel", Vector3(0, 0.1, 0), "Strada")
 	_loop("wind", Vector3(0, 1.2, -0.3), "Strada")
 	_loop("scrape", Vector3(0, 0.5, 0), "Strada")
+	_loop("scrape_stone" if Sound._files.has("scrape_stone") else "scrape", Vector3(0, 0.5, 0), "Strada", "scrape_stone")
 	_loop("horn", BONNET, "Strada")
+	add_child(blows)
 	for i in 12:
 		_shots.append(_player(Vector3.ZERO, "Strada"))
+	for i in 6:
+		_pops.append(_player(Vector3.ZERO, "Motore"))
 	_fit()
 
 
@@ -92,6 +100,8 @@ static func _voice(p: AudioStreamPlayer3D, volume: float, pitch := 1.0) -> void:
 
 ## The engine that the car has now. Making one takes a moment, so its thread does it.
 func _fit() -> void:
+	if _engine and _engine.shifted.is_connected(_on_shifted):
+		_engine.shifted.disconnect(_on_shifted)
 	_engine = car.engine
 	_engine.shifted.connect(_on_shifted)
 	_lock.lock()
@@ -204,6 +214,17 @@ func shot(file: String, at: Vector3, volume: float, pitch := 1.0, bus := "Strada
 	p.play()
 
 
+## A bang of the exhaust at a tail pipe (car/exhaust.gd): cut out of recordings of a real one. Inside the car it is duller and softer.
+func pop(at: Vector3, strength: float) -> void:
+	var p := _pops[_next_pop]
+	_next_pop = (_next_pop + 1) % _pops.size()
+	p.stream = Sound.stream(_any("bang" if strength > 0.62 else "pop"))
+	p.position = at
+	p.volume_db = linear_to_db((0.22 + 0.68 * strength) * lerpf(1.0, 0.55, Sound.inside_now))
+	p.pitch_scale = lerpf(1.18, 0.92, clampf(strength, 0.0, 1.0)) * randf_range(0.90, 1.10) * lerpf(1.0, 0.85, Sound.inside_now)
+	p.play()
+
+
 func _any(file: String) -> String:
 	return "%s_%d" % [file, randi() % Sound.count(file)]
 
@@ -290,22 +311,13 @@ func _physics_process(dt: float) -> void:
 		if jump > 1.0 and _quiet[i] <= 0.0 and absf(car.speed) + absf(car.linear_velocity.y) > 1.0:
 			_quiet[i] = 0.14
 			shot(_any("hit_thump"), w.hub - Vector3(0, 0.3, 0), clampf((jump - 0.7) * 0.32, 0.05, 0.9))
-	_hit_wait -= dt
-	var h := car.hit
-	if h > 0.22 and (_hit_wait <= 0.0 or h > 3.0 and _hit_wait < 0.1):
-		_hit_wait = 0.16
-		var at := car.hit_at * global_basis
-		var loud := clampf(pow(h / 7.0, 0.6), 0.0, 1.3)
-		var stuff := _stuff()
-		if stuff != "leaves":
-			shot(_any("hit_body"), at, loud * (0.45 if stuff == "thump" else 0.95), lerpf(1.25, 0.85, clampf(h / 9.0, 0.0, 1.0)))
-		shot(_any("hit_" + stuff), at, loud, lerpf(1.1, 0.9, clampf(h / 9.0, 0.0, 1.0)))
-		if h > 3.0:
-			shot(_any("hit_thump"), at, loud, 0.8)
-		if h > 5.0:
-			shot(_any("hit_glass"), at, 0.5 * loud)
+	var stuff := _stuff() if car.hit > 0.0 else _rubs
+	blows.hit(car.hit_at * global_basis, car.hit, stuff)
+	_rubs = stuff
 	_scrape = lerpf(_scrape, clampf(car.scrape / 9.0, 0.0, 1.0) if car.hit > 0.0 else 0.0, minf(dt * 14.0, 1.0))
-	_voice(_loops.scrape, 0.5 * _scrape, 0.75 + 0.5 * _scrape)
+	var hard := stuff in ["metal", "stone", "glass"]
+	_voice(_loops.scrape, (0.55 if stuff == "metal" else 0.25) * _scrape if hard else 0.0, 0.8 + 0.4 * _scrape)
+	_voice(_loops.scrape_stone, 0.6 * _scrape if stuff == "stone" else 0.0, 0.8 + 0.4 * _scrape)
 
 
 func _stuff() -> String:

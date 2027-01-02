@@ -141,8 +141,8 @@ func _ready() -> void:
 	cam.fov = 34
 	add_child(cam)
 	cam.make_current()
-	var which := int(Game.option("car", "0"))
-	car.spec = CarSpec.all()[which]
+	var which := Game.option("car", "0")       # a number or a name of the garage
+	car.spec = CarSpec.all()[int(which)] if which.is_valid_int() else Garage.find(which)
 	car.ground_of = func(_b: Object, _p: Vector3) -> String: return "ASPHALT"
 	add_child(car)
 	add_child(body)

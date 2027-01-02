@@ -61,8 +61,9 @@ func press(near: Array, dt: float) -> void:
 			continue
 		var inv := t.affine_inverse()
 		var side := signf((inv * com).z)
-		for c: Vector3 in [Vector3(-0.84, 0.6, -1.97), Vector3(0.84, 0.6, -1.97), Vector3(-0.84, 0.6, 1.97), Vector3(0.84, 0.6, 1.97),
-				Vector3(0, 0.6, -1.97), Vector3(0, 0.6, 1.97), Vector3(-0.84, 0.6, -0.95), Vector3(0.84, 0.6, -0.95), Vector3(-0.84, 0.6, 0.95), Vector3(0.84, 0.6, 0.95)]:
+		var h := car.half
+		for c: Vector3 in [Vector3(-h.x, 0.6, -h.z), Vector3(h.x, 0.6, -h.z), Vector3(-h.x, 0.6, h.z), Vector3(h.x, 0.6, h.z), Vector3(0, 0.6, -h.z),
+				Vector3(0, 0.6, h.z), Vector3(-h.x, 0.6, -h.z * 0.48), Vector3(h.x, 0.6, -h.z * 0.48), Vector3(-h.x, 0.6, h.z * 0.48), Vector3(h.x, 0.6, h.z * 0.48)]:
 			var q := xf * c
 			var l := inv * q
 			if absf(l.x) > LONG / 2.0 or l.y > 1.25 or l.y < -0.2:
@@ -244,26 +245,53 @@ func _part(near: Array, q: Vector3, v: Vector3) -> void:
 		var l := t.affine_inverse() * q
 		if absf(l.x) > LONG / 2.0 + 1.0 or absf(l.z) > 2.0:
 			continue
-		var key := _key(r)
-		var p: Piece = pieces.get(key)
-		if p == null:
-			p = _new(r, key)
-		if p.gone:
-			continue
-		p.gone = true
-		var mesh := _bent(p)
-		p.drawn.queue_free()
-		d.solids.hide_one(r[0], r[1], "gone")
-		var box := BoxShape3D.new()
-		var b := mesh.get_aabb()
-		box.size = Vector3(b.size.x, 0.34, 0.12)
-		var middle := _at(p, 0.0)
-		var rb := d.rubble.body(mesh, box, 48.0, t.orthonormalized(), v * randf_range(0.55, 0.85) + Vector3(0, 1.5, 0))
-		rb.get_child(1).position = Vector3(0, 0.58, middle)
-		rb.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-		rb.center_of_mass = Vector3(0, 0.5, middle)
-		rb.angular_velocity = Vector3(randf_range(-2, 2), randf_range(-2.5, 2.5), randf_range(-1, 1))
-		rb.set_meta("stuff", "metal")
-		d.rubble.add(rb, false)
+		_off(r, v * randf_range(0.55, 0.85) + Vector3(0, 1.5, 0))
 	d.rubble.dust(q, v * 0.2, Vector3(1.2, 0.3, 1.2), Color(0.55, 0.48, 0.38, 0.3), 0.8)
 	d.hit_heard(2.5, q, "metal")
+
+
+## An explosion: the piece bends away from it, and close by it flies off. `push`: m/s, `hard`: 1 at the middle, 0 at the border.
+func blast(r: Array, push: Vector3, hard: float) -> void:
+	if hard > 0.35 * r[0].rule.get("give", 1.0):
+		if not pieces.has(_key(r)) or not pieces[_key(r)].gone:
+			_off(r, push)
+			d.broke.emit("rail", r[2].origin, 0.0)
+		return
+	var t: Transform3D = r[2]
+	var key := _key(r)
+	var p: Piece = pieces.get(key)
+	if p == null:
+		p = _new(r, key)
+	if p.gone:
+		return
+	var to := signf(t.basis.z.dot(push))
+	for s in STATIONS:
+		p.bend[s] = clampf(p.bend[s] + to * hard * 1.8, -MOST, MOST)
+	p.dirty = true
+	_redraw()
+
+
+## One piece flies off.
+func _off(r: Array, v: Vector3) -> void:
+	var t: Transform3D = r[2]
+	var key := _key(r)
+	var p: Piece = pieces.get(key)
+	if p == null:
+		p = _new(r, key)
+	if p.gone:
+		return
+	p.gone = true
+	var mesh := _bent(p)
+	p.drawn.queue_free()
+	d.solids.hide_one(r[0], r[1], "gone")
+	var box := BoxShape3D.new()
+	var b := mesh.get_aabb()
+	box.size = Vector3(b.size.x, 0.34, 0.12)
+	var middle := _at(p, 0.0)
+	var rb := d.rubble.body(mesh, box, 48.0, t.orthonormalized(), v)
+	rb.get_child(1).position = Vector3(0, 0.58, middle)
+	rb.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	rb.center_of_mass = Vector3(0, 0.5, middle)
+	rb.angular_velocity = Vector3(randf_range(-2, 2), randf_range(-2.5, 2.5), randf_range(-1, 1))
+	rb.set_meta("stuff", "metal")
+	d.rubble.add(rb, false)

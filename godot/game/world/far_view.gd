@@ -248,6 +248,11 @@ func _apply(loaded: Dictionary) -> void:
 	for i in range(queue.size() - 1, -1, -1):
 		if _asked.has(queue[i].key):
 			queue.remove_at(i)
+	# a real tile that waited for a cell which is not wanted any more would stay for ever, over what is drawn there now
+	for key: String in _held.keys():
+		if not _want.has(key):
+			_held.erase(key)
+			_unsure = true
 	var both := _both
 	_both = _made.both
 	for key: String in both:

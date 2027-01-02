@@ -11,6 +11,8 @@ var _cabin: AudioStreamPlayer
 var _wind: AudioStreamPlayer
 var _blast: AudioStreamPlayer
 var _bumps: AudioStreamPlayer
+var _gun: AudioStreamPlayer
+var _gun_end: AudioStreamPlayer
 var _rolled := 0
 
 
@@ -26,6 +28,8 @@ func _ready() -> void:
 	_wind = _near("wind", "Motore", true)
 	_blast = _near("jet_blast", "Strada", false)
 	_bumps = _near("hit_thump_0", "Strada", false)
+	_gun = _near("jet_gun", "Motore", true)
+	_gun_end = _near("jet_gun_end", "Motore", false)
 
 
 func _far(file: String, at: Vector3, size: float) -> AudioStreamPlayer3D:
@@ -75,6 +79,17 @@ func update(_dt: float, playing: bool) -> void:
 	_voice(_roar, pow(e, 1.6) * 1.5 * out, 0.72 + 0.36 * e)
 	_voice(_burner, (0.35 * pow(e, 2.0) + 1.6 * f.heat) * out * (1.0 + 0.6 * into) if on else 0.0, 0.9 + 0.15 * f.heat)
 	_voice(_cabin, 0.30 * (0.4 + 0.6 * e) * into if on else 0.0, 0.5 + 0.3 * e)
+	var shoots := on and jet.gun.fires
+	if shoots != _gun.playing:
+		if shoots:
+			_gun.play()
+		else:
+			_gun.stop()
+			if on:
+				_gun_end.volume_db = _gun.volume_db
+				_gun_end.play()
+	if shoots:
+		Sound.loud(_gun, linear_to_db(0.9 * (1.0 - 0.45 * into)))
 	var v := f.speed
 	_voice(_wind, (0.7 * pow(clampf(v / 230.0, 0.0, 1.2), 1.6) + 0.25 * f.gear * smoothstep(30.0, 90.0, v) + 0.35 * f.plate * smoothstep(40.0, 130.0, v)) if on else 0.0,
 			0.6 + v / 260.0)

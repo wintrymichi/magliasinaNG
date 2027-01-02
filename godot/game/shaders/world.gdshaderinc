@@ -4,6 +4,7 @@
 
 #include "res://shaders/fade.gdshaderinc"
 #include "res://shaders/surface.gdshaderinc"
+#include "res://shaders/light_field.gdshaderinc"
 #include "res://shaders/headlight.gdshaderinc"
 #include "res://shaders/detail.gdshaderinc"
 #include "res://shaders/house.gdshaderinc"
@@ -33,6 +34,7 @@ varying flat vec4 tint;
 varying flat vec4 numbers;             // roughness, metallic, cutoff, slope_earth (1) or the age of plaster (2 to 4)
 varying flat vec4 pictures;            // albedo, normal, orm: -1 none, a layer, 1000 + a big layer, 2000 the surface's own; kind of surface
 varying flat vec3 glow;
+const float burns = 0.0;
 #endif
 #define roughness_k numbers.x
 #define metallic_k numbers.y
@@ -71,6 +73,7 @@ global uniform vec4 headlight;         // the car's place in the scene (x, z) an
 global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disable;
 #ifndef MANY
 uniform vec3 glow : source_color = vec3(0.0);
+uniform float burns = 0.0;             // shines by day and night (Surfaces.BURNS)
 uniform vec2 uv_scale = vec2(1.0);
 uniform int surface = -1;              // the kind of detail.gdshaderinc, set by world/surfaces.gd; -1: none
 uniform int made = 0;                  // of plaster: 2 to 4, how old the house is (Surfaces.AGES)
@@ -97,6 +100,7 @@ varying vec2 marks;                    // of a wall: metres over the ground and 
 
 // sRGB, as the exporter writes them
 vec4 vertex_colour_of(vec4 c) {
+	c = clamp(c, 0.0, 1.0);                    // at the edge of a tiny triangle a pixel reads beyond its corners (MSAA), and the power makes thousands of it
 	return vec4(mix(pow((c.rgb + 0.055) / 1.055, vec3(2.4)), c.rgb / 12.92, lessThan(c.rgb, vec3(0.04045))), c.a);
 }
 
@@ -167,6 +171,7 @@ void fragment() {
 	vec4 numbers = texelFetch(table, ivec2(1, row), 0);
 	vec4 pictures = texelFetch(table, ivec2(2, row), 0);
 	vec4 more = texelFetch(table, ivec2(3, row), 0);
+	float burns = more.w;
 	vec3 glow = lamps > 0.0 ? texelFetch(table, ivec2(4, row), 0).rgb : vec3(0.0);
 	vec2 uv = UV * more.xy;
 	vec4 vcol = more.z > 0.5 ? vertex_colour_of(COLOR) : vec4(1.0);
@@ -265,6 +270,7 @@ void fragment() {
 	ROUGHNESS = orm.g * roughness_k;
 	METALLIC = orm.b * metallic_k;
 	SPECULAR = 0.4;
+	if (burns > 0.0) EMISSION = c.rgb * burns;
 	if (lamps > 0.0 && glow.r > 0.0) {
 		if (glow.g > 0.0) EMISSION = glow * lamps * (1.0 - smoothstep(0.10, 0.25, orm.g)) * (0.35 + 2.5 * c.rgb);
 		else EMISSION = (c.rgb * c.rgb * 1.6 + c.rgb * 0.3) * glow.r * lamps;                  // a lit sign: its own picture
@@ -299,7 +305,11 @@ void fragment() {
 		vec3 colour = ALBEDO;
 		float rough = 0.9;
 		if (surface == WALL || surface == PLINTH) {
+			// no plaster gives back more than about 0.6 of the light: the palest ones lost their tone in full sun
+			float pale = max(colour.r, max(colour.g, colour.b));
+			float plain = pale > 0.40 ? (0.40 + 0.22 * (1.0 - exp((0.40 - pale) / 0.22))) / pale : 1.0;
 			wall_add(surface == PLINTH, made, place, vcol.rgb, marks.x, marks.y, length(VERTEX), n, colour, rough);
+			colour *= plain;
 		} else if (surface == BRICK || surface == PANEL) {
 			colour *= surface == BRICK ? 0.62 : 0.84;              // the mean of the pictures of the packs, linear
 			block_add(surface == BRICK, made, place, vcol.rgb, marks.x, marks.y, length(VERTEX), n, colour, rough);
@@ -356,7 +366,7 @@ void fragment() {
 			}
 			surface_add(surface, place, length(VERTEX), n, colour, rough);
 			if (surface == 0) asphalt_add(place, n, colour);
-			if (surface == 0) SPECULAR = 0.27;          // asphalt: rough down into its pores, or it is white against the sun
+			if (surface == 0) { SPECULAR = 0.42; rough *= 0.84; }          // asphalt: rough down into its pores, or it is white against the sun
 		}
 #endif
 		ALBEDO = colour;
@@ -410,16 +420,25 @@ void fragment() {
 	}
 #endif
 #ifdef SCISSOR
-	ALBEDO *= 1.0 - 0.28 * wet;
+	if (wet > 0.0) ALBEDO *= 1.0 - 0.28 * wet * open_sky(place);
 #else
 	if (wet > 0.0) {
 		vec3 al = ALBEDO, n = NORMAL;
 		float ro = ROUGHNESS, sp = SPECULAR;
-		make_wet(place.xz, dot(flat_n, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz), flat_n, 1.0, al, ro, n, sp);
+		float open_ = open_sky(place);
+		make_wet(place.xz, open_, dot(flat_n, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz), flat_n, 1.0, al, ro, n, sp);
+		if (rain_fall.x > 0.0) {
+			vec3 up_ = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+			float level = smoothstep(0.90, 0.97, dot(flat_n, up_)) * open_;
+			vec3 hit = rain_rings(place.xz, rain_fall.x, -VERTEX.z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y)) * level;
+			n = normalize(n + (VIEW_MATRIX * vec4(hit.x, 0.0, hit.y, 0.0)).xyz * 0.28);
+			al = mix(al, vec3(0.45), hit.z * 0.5);
+		}
 		ALBEDO = al; ROUGHNESS = ro; NORMAL = n; SPECULAR = sp;
 	}
 #endif
 	float glare = in_beam(place, normalize((INV_VIEW_MATRIX * vec4(flat_n, 0.0)).xyz));
 	ALBEDO *= glare;
 	SPECULAR *= glare;
+	LIGHT_OF_THE_PLACE(place)
 }

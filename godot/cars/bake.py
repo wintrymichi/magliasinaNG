@@ -8,6 +8,7 @@ import carlib as c
 
 DEPTH = .35
 Z = 4.24                                    # metres that fit the width
+SHADE = (.25, .985)                         # a dark place in the picture of the gaps, for edges that turn in
 SPAN = {0: (-2.12, .10, 1.42, 0.0), 1: (-2.12, -.02, 1.02, 1.42), 2: (-.02, .10, 1.42, 2.44), 3: (-.02, .10, 1.42, 2.44)}
 
 
@@ -45,9 +46,50 @@ def tangent(N, v_axis):
     return c.unit(np.cross(a, N))
 
 
-def bake(items, f, path, size=2048, frame=None):
-    """items: (P, N, T, uv, chart). Writes the map."""
+def gaps(pos, who, seams, size, path, full=.0011, fade=.0036):
+    """The picture of the panel gaps: white, dark along the seams (A, B: ends of pieces of line in space). As a picture the fine
+    lines fade with distance; as holes of 3 mm they were smaller than a pixel and broke up into dots."""
+    A, B = seams
+    cut = np.maximum(np.ceil(np.linalg.norm(B - A, axis=1) / .012).astype(int), 1)
+    k = np.repeat(np.arange(len(A)), cut)
+    i = np.concatenate([np.arange(n) for n in cut])
+    t0, t1 = (i / cut[k])[:, None], ((i + 1) / cut[k])[:, None]
+    A, B = A[k] + (B[k] - A[k]) * t0, A[k] + (B[k] - A[k]) * t1
+    far = np.full((size, size), 9.0, np.float32)
+    r = int(np.ceil((full + fade) * size / Z)) + 1
+    for ch in SPAN:
+        qa, qb = body_uv(A, ch) * size - .5, body_uv(B, ch) * size - .5
+        lo = np.clip(np.floor(np.minimum(qa, qb)).astype(int) - r, 0, size - 1)
+        hi = np.clip(np.ceil(np.maximum(qa, qb)).astype(int) + r, 0, size - 1)
+        for a, b, (x0, y0), (x1, y1) in zip(A, B, lo, hi):
+            s = (slice(y0, y1 + 1), slice(x0, x1 + 1))
+            m = who[s] == ch
+            if not m.any():
+                continue
+            p = pos[s][m] - a
+            e = b - a
+            t = np.clip(p @ e / max(e @ e, 1e-12), 0, 1)
+            w = far[s]
+            w[m] = np.minimum(w[m], np.linalg.norm(p - t[:, None] * e, axis=1))
+    v = .05 + .95 * c.smooth(full, full + fade, far)
+    x, y = int(SHADE[0] * size), int(SHADE[1] * size)
+    v[y - 28:, x - 60:x + 60] = .05
+    save(np.dstack([v, v, v, np.ones_like(v)]).astype(np.float32), path)
+
+
+def save(px, path):
     import bpy
+    im = bpy.data.images.new("bake", px.shape[1], px.shape[0], alpha=False, float_buffer=False)
+    im.colorspace_settings.name = "Non-Color"
+    im.pixels.foreach_set(px.ravel())
+    im.filepath_raw = path
+    im.file_format = "PNG"
+    im.save()
+    bpy.data.images.remove(im)
+
+
+def bake(items, f, path, size=2048, frame=None, seams=None):
+    """items: (P, N, T, uv, chart). Writes the map, and with seams the picture of the gaps."""
     pos = np.zeros((size, size, 3), np.float32)
     nor = np.zeros((size, size, 3), np.float32)
     who = np.full((size, size), -1, np.int8)
@@ -85,6 +127,8 @@ def bake(items, f, path, size=2048, frame=None):
             who[m] = w2[m]
             pos[m] = np.roll(pos, (dy, dx), (0, 1))[m]
             nor[m] = np.roll(nor, (dy, dx), (0, 1))[m]
+    if seams is not None:
+        gaps(pos, who, seams, size, path.replace("_n.png", "_gap.png"))
     out = np.zeros((size, size, 4), np.float32)
     out[..., 0:2] = .5
     out[..., 2:] = 1
@@ -111,11 +155,5 @@ def bake(items, f, path, size=2048, frame=None):
             s = r * (1 - DEPTH + DEPTH * np.sqrt(np.maximum(1 - (s ** 2).sum(1), 0)))[:, None] / DEPTH
             s *= np.minimum(1, .999 / np.maximum(np.linalg.norm(s, axis=1), 1e-9))[:, None]
         out[..., :2][m] = s * .5 + .5
-    im = bpy.data.images.new("bake", size, size, alpha=False, float_buffer=False)
-    im.colorspace_settings.name = "Non-Color"
-    im.pixels.foreach_set(out.ravel())
-    im.filepath_raw = path
-    im.file_format = "PNG"
-    im.save()
-    bpy.data.images.remove(im)
+    save(out, path)
     return float(np.degrees(np.arctan(worst)))

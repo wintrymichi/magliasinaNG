@@ -51,7 +51,7 @@ def build(h=.0165, out=None):
     k.arches()
 
     # --- windows
-    dlo = view("side", [(-.95, .888), (1.02, .925), (1.17, .968), (1.02, 1.085), (.68, 1.182), (.25, 1.224), (-.15, 1.220), (-.7, 1.05)], .022, out=.4)
+    dlo = view("side", [(-.95, .888), *c.loop([(.70, .916), (1.00, .926), (1.160, .970), (1.02, 1.085), (.68, 1.182), (.25, 1.224), (-.15, 1.220), (-.7, 1.05)], 6, False)], .010, out=.4)
     dlo = kit.behind_screen(b, dlo, .060)
     k.cut("seal", grown(dlo, .012))
     k.cut("pillar", dlo, "seal")
@@ -78,7 +78,7 @@ def build(h=.0165, out=None):
     duct = corner_view([(.66, .240), (.92, .270), (.99, .440), (.90, .455), (.74, .375)], .018, -1.93, .62)
     k.cut("duct", duct)
     k.cut("lip", lambda P: np.maximum(P[:, 1] - .192 - .03 * smooth(-1.95, -1.6, P[:, 2]), P[:, 2] + 1.45))
-    vent = view("side", [(-.875, .400), (-.800, .400), (-.715, .620), (-.790, .640)], .012, out=.4)
+    vent = view("side", [(-.806, .372), (-.772, .378), (-.765, .655), (-.915, .640)], .007, out=.4)
     k.cut("vent", vent)
     k.cut("scoop", view("top", [(.345, -1.44), (.535, -1.375), (.545, -1.30), (.355, -1.355)], .012, over=.6))
     # --- and of the back
@@ -137,29 +137,34 @@ def build(h=.0165, out=None):
     # --- tail lamps: an open loop each side of a black band
     L = k["taillight_"]
     P, T = c.reduce(*k.s.part("tail"), b, 9, .08)
-    kit.pocket(L, P, T, b, .055, .93, "bowl_red", "bowl", (-.1, 0, -1))
+    kit.pocket(L, P, T, b, .085, .88, "bowl_red", "bowl_red", (-.1, 0, -1))
     k.pane("taillight_", "tail", "tail_lens", 0)
     x2 = np.linspace(.365, .835, 18)
     kit.ribbon(L, "lamp_rear", k.on_rear(x2, .787 + .006 * smooth(.5, .8, x2), .013), .0095, normal=(0, 0, 1))
     kit.ribbon(L, "lamp_rear", k.on_rear(x2[:9], .7455 + 0 * x2[:9], .013), .0095, normal=(0, 0, 1))
     kit.ribbon(L, "lamp_rear", k.on_rear(np.full(5, .3675), np.linspace(.7455, .787, 5), .013), .0095, normal=(0, 0, 1))
-    x2 = np.linspace(.645, .745, 5)
-    kit.ribbon(L, "clear", k.on_rear(x2, .752 + 0 * x2, .016), .013, normal=(0, 0, 1))
+    x2 = np.linspace(.400, .800, 14)
+    for y, sink in ((.776, .036), (.766, .052)):                           # two more steps of light deep in the lamp
+        kit.ribbon(L, "lamp_rear", k.on_rear(x2, y + 0 * x2, sink), .0045, normal=(0, 0, 1))
+    x2 = np.linspace(.645, .825, 9)
+    kit.ribbon(L, "clear", k.on_rear(x2, .7465 + 0 * x2, .015), .011, normal=(0, 0, 1))
     k.panel("bumper_rear", "reflector", "reflector", gap=.001, depth=.006)
 
     # --- grilles and vents
     F, R, B = k["+bumper_front"], k["+bumper_rear"], k["+boot"]
     for n, d, into, way in (("grille", .075, "bumper_front", (0, 0, 1)), ("duct", .06, "bumper_front", (0, 0, 1)),
-                            ("vent", .05, "wing_f", (-1, 0, -.6)), ("scoop", .035, "bonnet", (0, -1, -.5))):
+                            ("vent", .065, "wing_f", (-1, 0, -.6)), ("scoop", .035, "bonnet", (0, -1, -.5))):
         P, T = c.reduce(*k.s.part(n), b, 12, .10)
         kit.pocket(k[into], P, T, b, d, .95, "black", "under", way)
     edge = lambda y: np.interp(y, [.23, .285, .44], [.44, .525, .435])
     kit.bars(F, "gloss", k, (.262, .309, .356, .403), edge, .0065, .020, n=20)
     p = k.on_front([0], [.40])[0]
     kit.plate(F, b, p + (0, -.075, 0))
-    for z, y in ((-.842, .47), (-.815, .54), (-.790, .60)):                 # slats of the side vent
-        q = k.on_side([z], [y], .010)[0]
-        c.slab("black", q, (.012, .004, .034), .003, c.rot(18), k["wing_f"], 1)
+    for z, y in ((-.812, .47), (-.822, .54)):                               # slats of the side vent
+        q = k.on_side([z], [y], .026)[0]
+        c.slab("black", q, (.010, .004, .018 + .2 * (y - .47)), .003, c.rot(6), k["wing_f"], 1)
+    q = k.on_side([-.836], [.612], .002)[0]                                # a blade of metal over it
+    c.slab("alu", q, (.007, .0085, .056), .004, c.rot(4), k["wing_f"], 1)
     for i in range(3):                                                      # and of the bonnet's
         q = c.march(b, np.array([[.445, 1.4, -1.392 + .025 * i]]), (0, -1, 0))[0]
         c.slab("black", q + (0, -.010, 0), (.088, .0025, .009), .002, c.rot(-28) @ c.rot(0, -19, 0), k["bonnet"], 1)

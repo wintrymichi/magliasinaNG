@@ -1,4 +1,7 @@
+#include "res://shaders/light_field.gdshaderinc"
 // The car's materials, bent by its cage (car/car_cage.gd). The numbers in dmg_at are CarCage.LO, HI - LO and N.
+#include "res://shaders/rain.gdshaderinc"
+global uniform vec4 day_light : source_color;
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
 uniform float roughness = 0.5;
@@ -109,7 +112,6 @@ vec3 needle_turn(vec3 v, vec3 at, float by) {
 
 #ifdef MIRROR
 // What a mirror shows is drawn here and not the world a second time: the road one comes from, its verges, woods and the sky.
-global uniform vec4 day_light : source_color;
 global uniform float lamps;
 uniform vec3 road = vec3(0.0);                         // m driven, how the road bends behind the car (1/m), the car's heading
 uniform float glass_y = 1.295;                          // the middle of the cabin's mirror
@@ -126,24 +128,66 @@ vec3 behind(vec2 at, float side) {
 	float hills = 0.075 + 0.035 * sin(way * 3.0 + 0.5) + 0.012 * sin(way * 11.0);
 	vec3 sky = mix(vec3(0.62, 0.68, 0.74), vec3(0.20, 0.34, 0.60), clamp(d.y * 4.0, 0.0, 1.0)) * (day_light.a * 0.55 + 0.010 + 0.30 * dusk);
 	vec3 far = mix(vec3(0.030, 0.045, 0.028) * light, sky, 0.30);
+	// in rain the sky behind is as grey as the one in front, the woods are pale with haze
+	float grey = smoothstep(0.0, 0.25, rain_fall.x);
+	sky = mix(sky, vec3(0.50, 0.53, 0.57) * (day_light.a * 0.5 + 0.006 + 0.10 * dusk) * (1.0 - 0.35 * rain_fall.x), grey);
+	far = mix(far, sky, 0.60 * grey);
 	float soft = fwidth(d.y) + 0.002;
 	vec3 c = mix(far, sky, smoothstep(hills - soft, hills + soft, d.y));
-	c = mix(vec3(0.030, 0.045, 0.018) * light, c, smoothstep(woods - soft, woods + soft, d.y));
+	c = mix(mix(mix(vec3(0.030, 0.045, 0.018), vec3(0.030, 0.034, 0.028), grey) * light, sky, 0.35 * grey), c, smoothstep(woods - soft, woods + soft, d.y));
 	if (d.y < -0.004) {
 		float z = 1.15 / -d.y * d.z;
 		float x = side * 0.95 + d.x / -d.y * 1.15 - road.y * z * min(z, 60.0) * 0.5;
 		float w = fwidth(x) + 0.02;
 		float on = smoothstep(-5.3 - w, -5.3 + w, x) * (1.0 - smoothstep(1.9 - w, 1.9 + w, x));
-		vec3 ground = mix(vec3(0.060, 0.080, 0.032), vec3(0.105, 0.105, 0.108), on);
+		vec3 ground = mix(mix(vec3(0.060, 0.080, 0.032), vec3(0.046, 0.052, 0.036), grey), vec3(0.105, 0.105, 0.108), on);
 		float thin_ = min(1.0, 0.12 / w);
 		float dash_ = mix(smoothstep(0.0, 0.05, 0.33 - abs(fract((z - road.x) / 9.0) - 0.5)), 0.5, smoothstep(40.0, 90.0, z));
 		float lines_ = (1.0 - smoothstep(0.06, 0.06 + w, abs(x + 1.75))) * dash_ + 1.0 - smoothstep(0.06, 0.06 + w, abs(x - 1.65));
 		ground = mix(ground, vec3(0.55), clamp(lines_, 0.0, 1.0) * thin_ * on);
 		// the red of the own rear lamps on the asphalt
 		vec3 lit = light + vec3(0.10, 0.006, 0.004) * lamps * exp(-z / 5.0) * exp(-x * x * 0.25);
-		c = mix(ground * lit, c, smoothstep(60.0, 260.0, z));
+		// a wet road is dark and has the sky in it, the more the flatter one looks
+		vec3 soaked = ground * lit * mix(1.0, on > 0.5 ? 0.5 : 0.7, grey) + sky * grey * on * 0.45 * exp(d.y * 14.0) + vec3(0.10, 0.006, 0.004) * lamps * 0.25 * grey * on * exp(-x * x) * exp(-z / 14.0);
+		c = mix(soaked, c, smoothstep(mix(60.0, 25.0, grey), mix(260.0, 140.0, grey), z));
 	}
+	c = mix(c, vec3(0.94, 1.0, 1.05) * dot(c, vec3(0.25, 0.65, 0.10)), 0.85 * grey);
 	return c;
+}
+#endif
+
+// Drops that stand on paint and glass: xy how far their face leans, z 1 inside one. `p` in m on the surface, `k` how many of them.
+vec3 drops_on(vec2 p, float size, float k, float turn, float grown) {
+	vec2 g = p / size, cell = floor(g);
+	float h = rain_hash(cell + turn * 17.3);
+	if (h > k) return vec3(0.0);
+	float r = mix(0.16, 0.42, rain_hash(cell + turn * 9.1 + 40.0)) * grown;
+	vec2 d = g - cell - 0.5 - (0.48 - r) * (vec2(rain_hash(cell + turn + 3.0), rain_hash(cell + turn + 71.0)) * 2.0 - 1.0);
+	float q = length(d) / r;
+	return q < 1.0 ? vec3(d / r, smoothstep(1.0, 0.8, q)) : vec3(0.0);
+}
+
+#ifdef BLEND
+// The windscreen: what the two wipers left. x: how full of drops it is at `p` (across, up the glass from the wipers' axles), y: 1 on a
+// blade, z: a number that changes with each sweep.
+const float SWEEP = 0.9;                       // s, there and back
+const float WIDE = 1.85;                       // rad
+vec3 wiped(vec2 p) {
+	vec3 back = vec3(1.0, 0.0, 0.0);
+	if (rain_fall.w <= 0.0) return back;
+	float t = mod(rain_fall.y, rain_fall.w), turn = floor(rain_fall.y / rain_fall.w);
+	float now_ = t < SWEEP ? WIDE * 0.5 * (1.0 - cos(TAU * t / SWEEP)) : 0.0;
+	for (int i = 0; i < 2; i++) {
+		vec2 d = p - vec2(i == 0 ? -0.02 : 0.56, 0.0);
+		float r = length(d), a = atan(d.y, -d.x);
+		if (r < 0.10 || r > (i == 0 ? 0.74 : 0.66) || a < 0.0 || a > WIDE) continue;
+		float up_ = SWEEP * acos(clamp(1.0 - 2.0 * a / WIDE, -1.0, 1.0)) / TAU, down_ = SWEEP - up_;
+		float since = t > down_ ? t - down_ : t > up_ ? t - up_ : t + rain_fall.w - down_;
+		back.x = min(back.x, since * mix(0.06, 0.26, rain_fall.x));
+		back.z = turn + (t > down_ ? 0.5 : t > up_ ? 0.25 : -0.5);
+		back.y = max(back.y, smoothstep(0.009, 0.006, abs(a - now_) * r));
+	}
+	return back;
 }
 #endif
 
@@ -167,7 +211,8 @@ void vertex() {
 #endif
 	dmg_v = vec4(0.0);
 	dmg_n = vec3(0.0, 1.0, 0.0);
-	if (flake > 0.0) {
+	if (flake > 0.0 || rain_fall.z > 0.0) {
+		dmg_n = vec3(dot(dmg_x.xyz, NORMAL), dot(dmg_y.xyz, NORMAL), dot(dmg_z.xyz, NORMAL));
 		dmg_v.xyz = vec3(dot(dmg_x, vec4(VERTEX, 1.0)), dot(dmg_y, vec4(VERTEX, 1.0)), dot(dmg_z, vec4(VERTEX, 1.0)));
 	}
 	if (dmg_on > 0.0) {
@@ -206,8 +251,10 @@ void fragment() {
 #endif
 	}
 	if (has_normal_map) {
-		NORMAL_MAP = texture(normal_map, UV).rgb;
-		NORMAL_MAP_DEPTH = normal_scale;
+		// By hand: the engine lights the clear coat with the plain normal of the triangles, and the houses in it got ragged edges.
+		vec3 t = vec3(texture(normal_map, UV).rg * 2.0 - 1.0, 0.0);
+		t.z = sqrt(max(0.0, 1.0 - dot(t.xy, t.xy)));
+		NORMAL = normalize(mix(NORMAL, TANGENT * t.x + BINORMAL * t.y + NORMAL * t.z, normal_scale));
 	}
 	float px = -VERTEX.z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);        // metres in one pixel
 	if (flake > 0.0) {
@@ -238,6 +285,28 @@ void fragment() {
 		ALBEDO = mix(beside.rgb * 0.55, ALBEDO + beside.rgb * 0.05, clamp(thin / px, 0.0, 1.0));
 		ROUGHNESS = mix(0.4, ROUGHNESS, clamp(thin / px, 0.0, 1.0));
 	}
+	float gap = flake > 0.0 ? 1.0 - texture(albedo_map, UV).r : 0.0;      // the lines between the panels: nothing shines in them
+	if (flake > 0.0) {
+		SPECULAR *= 1.0 - gap;
+		METALLIC *= 1.0 - gap;
+		ROUGHNESS = mix(ROUGHNESS, 0.9, gap);
+	}
+#ifndef BLEND
+	if (flake > 0.0 && rain_fall.z > 0.0) {
+		float near = 1.0 - smoothstep(0.0015, 0.0045, px);
+		ROUGHNESS = mix(ROUGHNESS, 0.05, rain_fall.z);
+		if (near > 0.0) {
+			vec3 f = abs(dmg_n);
+			bool top = f.y > max(f.x, f.z), side = f.x > f.z;
+			vec2 at = top ? dmg_v.xz : side ? dmg_v.zy : dmg_v.xy;
+			vec3 b = drops_on(at, 0.011, 0.75 * rain_fall.z, 0.0, 1.0) + drops_on(at + 0.37, 0.006, 0.5 * rain_fall.z, 1.0, 1.0);
+			vec3 lean = top ? vec3(b.x, 0.0, b.y) : side ? vec3(0.0, b.y, b.x) : vec3(b.xy, 0.0);
+			NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(mat3(dmg_x.xyz, dmg_y.xyz, dmg_z.xyz) * lean, 0.0)).xyz * 0.6 * near * min(b.z, 1.0));
+			METALLIC *= 1.0 - 0.7 * near * min(b.z, 1.0);
+			CLEARCOAT_ROUGHNESS = 0.05;
+		}
+	}
+#endif
 	EMISSION = emission.rgb * texture(emission_map, UV).rgb * emission_energy;
 #ifdef MIRROR
 	ALBEDO = vec3(0.0);
@@ -246,7 +315,7 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	EMISSION = behind(glass_at, sign(dmg_x.w)) * 0.85;
 #endif
-	CLEARCOAT = clearcoat;
+	CLEARCOAT = clearcoat * (1.0 - gap);
 	CLEARCOAT_ROUGHNESS = clearcoat_roughness;
 	if (clearcoat > 0.0 && car_mirror > 0.0) {
 		// the rounded edge of a panel is narrower than a pixel and mirrors the sky or not by chance: a row of white dots
@@ -263,6 +332,30 @@ void fragment() {
 	ALBEDO *= a.a;
 	EMISSION *= a.a;
 	SPECULAR = FRONT_FACING ? max(SPECULAR, mix(SPECULAR, 0.55, car_mirror)) : SPECULAR * a.a;
+	if (rain_fall.z > 0.0 && a.a < 0.9 && dmg_v.y > 0.7) {
+		vec3 f = abs(dmg_n);
+		bool screen_ = dmg_n.z * (dmg_n.y < 0.0 ? -1.0 : 1.0) < -0.2 && dmg_v.z < 0.3 && f.x < 0.6;
+		vec2 at = f.x > 0.6 ? dmg_v.zy : vec2(dmg_v.x, (dmg_v.y - 0.945) / max(sqrt(1.0 - f.y * f.y), 0.3));
+		vec3 w = screen_ ? wiped(at) : vec3(1.0, 0.0, 0.0);
+		float full = clamp(w.x, 0.0, 1.0) * rain_fall.z;
+		float grown = mix(0.35, 1.0, smoothstep(0.0, 0.8, full));       // just after a wiper they are small
+		vec3 b = drops_on(at, 0.014, 0.55 * full, w.z, grown);
+		if (b.z <= 0.0) b = drops_on(at + 0.31, 0.006, 0.60 * full, w.z + 5.0, grown);
+		// from behind the car a drop is smaller than two pixels: no grey noise, only glass that is a little dull
+		float fine = 1.0 - smoothstep(0.0012, 0.0030, px);
+		b.z *= fine;
+		// a drop shows the world on its head: the sky at its foot, the dark road at its top
+		vec3 sky_ = day_light.rgb * day_light.a * 0.45 + vec3(0.004, 0.005, 0.007);
+		float foot = smoothstep(0.35, -0.75, b.y);
+		ALBEDO *= 1.0 - b.z;
+		EMISSION += sky_ * mix(0.06, 0.85, foot * foot) * b.z * 0.62;
+		ALPHA = mix(ALPHA, 0.62, b.z);
+		EMISSION += sky_ * 0.05 * full * (1.0 - fine);
+		ALBEDO = mix(ALBEDO, vec3(0.008), w.y);
+		EMISSION *= 1.0 - w.y;
+		ALPHA = mix(ALPHA, 1.0, w.y);
+		ROUGHNESS = mix(ROUGHNESS, 0.6, w.y);
+	}
 #endif
 	if (dmg_paint > 0.0 && dmg_v.w > 0.01) {
 		// paint chips along the folds, and what scraped past leaves fine lines
@@ -273,4 +366,5 @@ void fragment() {
 		ROUGHNESS = mix(ROUGHNESS, 0.6, dmg_paint * deep * max(max(chips, lines), 0.35));
 		CLEARCOAT *= 1.0 - dmg_paint * deep * max(chips, lines);
 	}
+	LIGHT_OF_THE_PLACE_DULL((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)
 }

@@ -106,6 +106,7 @@ class Skin:
         self.s = c.Shell(body, body.lo, body.hi, h)
         self.parts = {}
         self.baked = []
+        self.seams = []
 
     def __getitem__(self, name):
         return self.parts.setdefault(name, Mesh())
@@ -144,7 +145,12 @@ class Skin:
         P, T = self.s.part(label)
         if not len(T):
             raise RuntimeError("no surface with label " + str(label))
-        P, T = c.reduce(P, T, self.f, turn or (11.0 if mat == "paint" else 7.0), longest)
+        P, T = c.reduce(P, T, self.f, turn or 7.0, longest)
+        if mat == "paint":
+            b = c.border(T)
+            b = b[~((P[b[:, 0], 0] < 1e-9) & (P[b[:, 1], 0] < 1e-9))]
+            self.seams.append((P[b[:, 0]], P[b[:, 1]]))
+            kw = {"gap": .0004, "soft": .0009, "shade": bake.SHADE, **kw}
         c.panel(self[into], mat, P, T, self.f, mapped=self._mapped if mat == "paint" else None, **kw)
 
     def _mapped(self, mesh, mat, P, N, T):
@@ -154,8 +160,8 @@ class Skin:
             self.baked.append((p, n, t, uv, ch))
 
     def bake(self, path):
-        """The normal map of the paint."""
-        return bake.bake(self.baked, self.f, path, SIZE)
+        """The normal map of the paint, and the picture of the gaps."""
+        return bake.bake(self.baked, self.f, path, SIZE, seams=[np.concatenate(s) for s in zip(*self.seams)])
 
     def pane(self, into, label, mat="glass", sink=.003, turn=7.0):
         P, T = self.s.part(label)
@@ -359,11 +365,13 @@ def handle(mesh, skin, z, y, w=.105, mat="paint"):
     mid = p.mean(0)
     yaw = np.degrees(np.arctan2(p[2, 0] - p[0, 0], 2 * w))
     R = rot(0, yaw, 0)
-    c.slab("gap", mid + np.array([-.001, -.004, 0]), (.004, .022, w * .92), .004, R, mesh, 1)
-    path = [(-.004, 0, -w), (.022, 0, -w * .9), (.032, 0, -w * .5), (.033, 0, 0), (.032, 0, w * .5), (.022, 0, w * .9), (-.004, 0, w)]
+    cup = mid + np.array([-.002, .007, 0])
+    c.solid("gap", lambda P: ball((P - cup) @ R, (0, 0, 0), (.007, .027, w * .84)), cup - (.03, .04, w), cup + (.03, .04, w), .0075, mesh)
+    path = [(-.004, 0, -w), (.022, 0, -w * .92), (.034, 0, -w * .6), (.036, 0, 0), (.034, 0, w * .6), (.022, 0, w * .92), (-.004, 0, w)]
     q = c.loop(path, 4, False) @ R.T + mid
-    f = lambda P: np.linalg.norm((P[:, None] - q[None]) * np.array([1.5, 1, 1]), axis=2).min(1) - .0145
-    c.solid(mat, f, q.min(0) - .02, q.max(0) + .02, .0065, mesh)
+    flat = np.array([1.4, 1, 1])
+    f = lambda P: np.min([rod(P * flat, a, b, .0165) for a, b in zip(q[:-1] * flat, q[1:] * flat)], 0)
+    c.solid(mat, f, q.min(0) - .022, q.max(0) + .022, .005, mesh, turn=12)
 
 
 def wiper(mesh, f, a, b, piv, mat="black"):
