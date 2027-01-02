@@ -1191,6 +1191,8 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - `tests/look.tscn` hung for ever at "jobs 24": the jump was drawn by the software renderer, and the workers wait for a drawn frame (5 s) for every step. The 3D view is now
   off before the jump as well: 70 s instead of never. In the cloud add `indirect=0`: the light grid needs more than 10 minutes there.
 - Streets in the shade were nearly black and blue (13 22 34 of 255 against 48 51 60 in the target): FILL 0.16 to 0.26, and the morning is exposed 12 % more.
+- Lugano at 19:00 ran at 44 fps against 59 at noon: all of it in the shadow pass (7.8 against 2.2 ms), nothing in lamps, fog or beams. With a low sun Ultra now uses a map of 4096
+  instead of 8192 (3.0 ms). Measure passes with `--gpu-profile` and switch one thing off at a time: the lamps had been the first guess.
 - TAA (`aa=6`) is killed for lack of memory in the cloud; test it on a graphics card only.
 - On the card (Direct3D 12): TAA, TAA + MSAA 2x and FSR 2 run without errors. TAA smooths leaves but loses thin far road lines, FSR 2 at 67 % is restless in woods, MSAA 4x
   is the calmest when nothing moves: it stays the default. The first switch to TAA while driving stops the picture for some seconds (new pipelines).
