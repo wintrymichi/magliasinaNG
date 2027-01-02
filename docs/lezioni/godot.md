@@ -1427,6 +1427,9 @@ Menu row `rays` (off at first): `world/ray_tracing.gd` says what is near, `ray_b
 - First run on the card (2.1.2027): the rays took 28.6 ms a picture at the Pensilina, estimated were 5 to 15. A ray visited 350 nodes, 25 meshes each: the boxes of whole
   tiles' meshes overlap, and with these even the best tree needs 250. Each large mesh now goes into the tree of things as 16 pieces (225 nodes). The card says only
   how long it takes: count the nodes (`probe` in a list of look.tscn) before guessing a time. `raydump=` writes the triangles, to try other trees outside the game.
+- After a jump to the same place the rays stayed off: with nothing loaded they are switched off, and the same list as before then counted as "nothing new".
+- On the card (1440p, Pensilina) the pass takes 13.3 ms with a path for every ninth pixel and 29.3 ms for every fourth: nearly all of it is searching the trees, about 100
+  million rays a second. The tree in pieces (36 % fewer nodes) alone brought nothing there: nodes counted in the cloud are not milliseconds on the card.
 - `debug=rt` in a list of look.tscn stays on: write `debug=0` in the next item.
 
 ## Build 40 was 5 to 8 % slower than 39 everywhere, with 1 GB more on the card (2027-01-02)

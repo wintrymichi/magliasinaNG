@@ -307,6 +307,7 @@ func _build() -> void:
 	if late:
 		_in = 0.0                        # more is waiting: go on in the next frame
 	if what.is_empty():
+		_last = []                       # or the same list after a jump to the same place counts as known, and the rays stay off
 		_ready_to_trace(false)
 		return
 	if what.size() == _last.size() and eye.distance_to(_last_eye) < 12.0 and what.hash() == _last.hash():
