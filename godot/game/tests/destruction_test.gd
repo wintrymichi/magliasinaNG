@@ -102,20 +102,20 @@ func _find(what: String, nth: int) -> Dictionary:
 						if part.box.size.y > 1.6:
 							list.append([p.distance_to(home), p, Vector3.ZERO])
 	else:
-		var part: String = {"rail": "guardrails_basic_0", "tree": "tree_", "hedge": "cypress_hedge"}.get(what, what)
+		var part: String = {"rail": "guardrail_0", "tree": "tree_", "hedge": "cypress_hedge"}.get(what, what)
 		for t: Variant in g.solids._tiles:
 			for e: Dictionary in g.solids._tiles[t]:
 				if part in e.chunk.mesh.resource_path:
 					for i in e.chunk.xf.size() / 12:
 						var x := NearSolids._xf(e.chunk, i)
 						var p: Vector3 = t.position + e.chunk.position + x.origin
-						list.append([p.distance_to(home), p, x.basis.z.normalized() if what == "rail" else Vector3.ZERO])
+						list.append([p.distance_to(home), p, x.basis.z.normalized() if "rail" in what else Vector3.ZERO])
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	print("%d of %s" % [list.size(), what])
 	var run := float(Game.option("run", "16"))
 	var skew := deg_to_rad(float(Game.option("angle", "0")))
 	for l: Array in list.slice(0, 1500):
-		for a in 1 if l[2] != Vector3.ZERO and what != "rail" else (1 if what == "rail" else 12):
+		for a in 1 if l[2] != Vector3.ZERO else 12:
 			var n: Vector3 = l[2] if l[2] != Vector3.ZERO else Vector3(sin(a * TAU / 12), 0, cos(a * TAU / 12))
 			var dir := (-Vector3(n.x, 0, n.z).normalized()).rotated(Vector3.UP, skew)
 			var p: Vector3 = l[1]
@@ -266,6 +266,9 @@ func _run(s: Dictionary, what: String) -> void:
 	print("last wall, microseconds: ", d.stats.get("last"), " slowest mesh ", d.stats.get("slowest"), " not ready ", d.stats.get("late"), "; held by ", d.stats.get("held"), "; worst step in parts ", d.stats.get("worst"))
 	print("our step: mean %.2f, worst %.2f ms; frame median %.1f, 99%% %.1f, longest %.1f ms; pieces moving %d, lying %d, rooms %d, rails bent %d, fallen %d" % [d.stats.step_ms, d.stats.worst_ms,
 			frames[frames.size() / 2], frames[int(frames.size() * 0.99)], frames[-1], d.rubble.live.size(), d.rubble.kept.size(), d._rooms.size(), d.rails.pieces.size(), d.breaking.fallen])
+	for k: String in d.stats.get("parts", {}):
+		if d.stats.parts[k][2] > 2.5:
+			print("   %-28s %4d times, %6.1f ms in all, longest %5.1f" % ([k] + d.stats.parts[k]))
 	if solid.is_empty() != (Game.option("holds") != ""):
 		fails += 1
 	if Game.option("again") != "":
@@ -305,12 +308,15 @@ func _again(s: Dictionary, eye: Vector3, aim: Vector3) -> void:
 	await g.jump_to({"tile": t + Vector2i(0, 4), "p": Vector3(190, s.from.y, -190), "yaw": 0.0, "name": "far"})
 	print("   far away: %d tiles watched" % g.destruction._holders.size())
 	await g.jump_to({"tile": t, "p": keep[0], "yaw": 0.0, "name": "back"})
-	for i in 900:
-		await get_tree().physics_frame
-		if i > 60 and g.destruction._tasks.is_empty():
-			break
 	var from := WorldOrigin.to_scene(t, keep[0])
 	var after := _state(from, s.dir)
+	var steps := 0
+	while steps < 900 and before.keys().any(func(k: String) -> bool: return absf(float(before[k]) - float(after[k])) > 0.3):
+		for i in 20:
+			await get_tree().physics_frame
+		steps += 20
+		after = _state(from, s.dir)
+	print("   as before %d steps after coming back" % steps)
 	print("   before %s, after %s" % [before, after])
 	for k: String in before:
 		if absf(float(before[k]) - float(after[k])) > 0.3:

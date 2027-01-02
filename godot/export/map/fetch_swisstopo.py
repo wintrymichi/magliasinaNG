@@ -12,7 +12,7 @@ The .tmap: "TMAP", uint32 length of a JSON header, the header, then WebP picture
 m (metres a pixel), x0, y0 (the level's west and NORTH edge, metres from the corner of tile 0_0, y to the north), cols, rows, and "at":
 for each square, row by row from the north, [offset from the end of the header, length], length 0 where there is none.
 """
-import csv, gzip, io, json, os, struct, sys, time, zipfile
+import csv, gzip, io, json, os, struct, sys, threading, time, zipfile
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import requests
@@ -204,7 +204,7 @@ class Sheets:
     def __init__(self, pk, work, box):
         from PIL import Image
         Image.MAX_IMAGE_PIXELS = None
-        self.Image, self.all, self.open = Image, [], {}
+        self.Image, self.all, self.open, self.lock = Image, [], {}, threading.Lock()
         urls = [u for u in (picture_of(f) for f in newest(items(coll(pk), box)).values()) if u]
         with ThreadPoolExecutor(3) as ex:
             paths = list(ex.map(lambda u: fetch(u, os.path.join(work, pk)), urls))
@@ -217,13 +217,14 @@ class Sheets:
         print(pk, len(self.all), "sheets, m a pixel", sorted({s[4] for s in self.all}), flush=True)
 
     def picture(self, p):
-        if p not in self.open:
-            while len(self.open) > 5:
-                self.open.pop(next(iter(self.open)))
-            self.open[p] = self.Image.open(p).convert("RGB")
-        else:
-            self.open[p] = self.open.pop(p)                   # the newest at the end
-        return self.open[p]
+        with self.lock:
+            if p not in self.open:
+                while len(self.open) > 5:
+                    self.open.pop(next(iter(self.open)))
+                self.open[p] = self.Image.open(p).convert("RGB")
+            else:
+                self.open[p] = self.open.pop(p)               # the newest at the end
+            return self.open[p]
 
     def square(self, e0, n1, size):
         """`size` metres of LV95 from (e0, n1) to the south-east, as a picture of SQ pixels, or None."""
@@ -232,20 +233,20 @@ class Sheets:
             if w < e0 + size and e > e0 and s < n1 and n > n1 - size:
                 im = self.picture(p)
                 box = ((e0 - w) / res, (n - n1) / res, (e0 - w + size) / res, (n - n1 + size) / res)
-                big = max(1, round(size / res / SQ))           # first at a whole part of the size, then made smaller evenly
-                a = (box[2] - box[0]) / (SQ * big)
-                part = im.transform((SQ * big, SQ * big), self.Image.Transform.AFFINE, (a, 0, box[0], 0, a, box[1]),
+                px = SQ * max(1, round(size / res / SQ))       # first at a whole part of the size, then made smaller evenly
+                a = (box[2] - box[0]) / px
+                part = im.transform((px, px), self.Image.Transform.AFFINE, (a, 0, box[0], 0, a, box[1]),
                                     self.Image.Resampling.BILINEAR, fillcolor=(255, 255, 255))
-                inside = self.Image.new("L", (1, 1), 255).transform((SQ * big, SQ * big), self.Image.Transform.EXTENT,
+                inside = self.Image.new("L", (1, 1), 255).transform((px, px), self.Image.Transform.EXTENT,
                                     (box[0] / im.width, box[1] / im.height, box[2] / im.width, box[3] / im.height), fillcolor=0)
-                if big > 1:
-                    part = part.resize((SQ, SQ), self.Image.Resampling.LANCZOS)
-                    inside = inside.resize((SQ, SQ), self.Image.Resampling.NEAREST)
                 if out is None:
-                    out, mask = self.Image.new("RGB", (SQ, SQ), (255, 255, 255)), self.Image.new("L", (SQ, SQ), 0)
+                    out, mask = self.Image.new("RGB", (px, px), (255, 255, 255)), self.Image.new("L", (px, px), 0)
                 out.paste(part, (0, 0), inside)
                 mask.paste(255, (0, 0), inside)
-        return out if out is not None and mask.getextrema()[1] else None
+        if out is None or not mask.getextrema()[1]:
+            return None
+        # made smaller only when all sheets are in, or the white beyond a sheet's edge would show as a pale line at every joint
+        return out if out.width == SQ else out.resize((SQ, SQ), self.Image.Resampling.LANCZOS)
 
 
 def map_file(work, to):
@@ -279,19 +280,23 @@ def map_file(work, to):
         index, t0, n0 = [[0, 0]] * (rows * cols), time.time(), at
         # sheet by sheet, so that few are open at once
         order = sorted(want, key=lambda q: (int((x0 + q[1] * size) // 17500), int((y0 - q[0] * size) // 12000), q))
-        for i, (r, c) in enumerate(order):
-            e0 = E0 + (x0 + c * size + CORNER[0]) * K
-            n1 = N0 + (y0 - r * size + CORNER[1]) * K
-            im = sheets.square(e0, n1, size * K)
+
+        def webp(q):
+            im = sheets.square(E0 + (x0 + q[1] * size + CORNER[0]) * K, N0 + (y0 - q[0] * size + CORNER[1]) * K, size * K)
             if im is None:
-                continue
+                return b""
             b = io.BytesIO()
             im.save(b, "WEBP", quality=80, method=4)
-            blob.write(b.getvalue())
-            index[r * cols + c] = [at, b.tell()]
-            at += b.tell()
-            if i % 200 == 0:
-                print("%s m: %d of %d, %.0f MB, %.0f s" % (m, i, len(order), at / 1e6, time.time() - t0), flush=True)
+            return b.getvalue()
+
+        with ThreadPoolExecutor(4) as ex:
+            for i, ((r, c), b) in enumerate(zip(order, ex.map(webp, order))):
+                if b:
+                    blob.write(b)
+                    index[r * cols + c] = [at, len(b)]
+                    at += len(b)
+                if i % 200 == 0:
+                    print("%s m: %d of %d, %.0f MB, %.0f s" % (m, i, len(order), at / 1e6, time.time() - t0), flush=True)
         head.append({"m": m, "x0": float(x0), "y0": float(y0), "cols": cols, "rows": rows, "at": index})
         print("level %s m done: %d squares, %.1f MB" % (m, len(order), (at - n0) / 1e6), flush=True)
     blob.close()

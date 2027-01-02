@@ -4,9 +4,11 @@
 
 #include "res://shaders/fade.gdshaderinc"
 #include "res://shaders/surface.gdshaderinc"
+#include "res://shaders/light_field.gdshaderinc"
 #include "res://shaders/headlight.gdshaderinc"
 #include "res://shaders/detail.gdshaderinc"
 #include "res://shaders/house.gdshaderinc"
+#include "res://shaders/roadwall.gdshaderinc"
 #if defined(MANY) && !defined(BLEND) && !defined(SCISSOR)
 #define SHOPS                          // only the packs of many materials have them
 #include "res://shaders/shopwin.gdshaderinc"
@@ -96,6 +98,7 @@ varying vec2 marks;                    // of a wall: metres over the ground and 
 
 // sRGB, as the exporter writes them
 vec4 vertex_colour_of(vec4 c) {
+	c = clamp(c, 0.0, 1.0);                    // at the edge of a tiny triangle a pixel reads beyond its corners (MSAA), and the power makes thousands of it
 	return vec4(mix(pow((c.rgb + 0.055) / 1.055, vec3(2.4)), c.rgb / 12.92, lessThan(c.rgb, vec3(0.04045))), c.a);
 }
 
@@ -298,10 +301,16 @@ void fragment() {
 		vec3 colour = ALBEDO;
 		float rough = 0.9;
 		if (surface == WALL || surface == PLINTH) {
+			// no plaster gives back more than about 0.6 of the light: the palest ones lost their tone in full sun
+			float pale = max(colour.r, max(colour.g, colour.b));
+			float plain = pale > 0.40 ? (0.40 + 0.22 * (1.0 - exp((0.40 - pale) / 0.22))) / pale : 1.0;
 			wall_add(surface == PLINTH, made, place, vcol.rgb, marks.x, marks.y, length(VERTEX), n, colour, rough);
+			colour *= plain;
 		} else if (surface == BRICK || surface == PANEL) {
 			colour *= surface == BRICK ? 0.62 : 0.84;              // the mean of the pictures of the packs, linear
 			block_add(surface == BRICK, made, place, vcol.rgb, marks.x, marks.y, length(VERTEX), n, colour, rough);
+		} else if (surface >= MASONRY) {
+			roadwall_add(surface == CAST, made, uv, place, marks.x, marks.y, length(VERTEX), n, colour, rough);
 		} else {
 			house_add(surface, uv, vcol.rgb, place, (INV_VIEW_MATRIX * vec4(TANGENT, 0.0)).xyz, (INV_VIEW_MATRIX * vec4(BINORMAL, 0.0)).xyz,
 					length(VERTEX), n, colour, rough);
@@ -353,7 +362,7 @@ void fragment() {
 			}
 			surface_add(surface, place, length(VERTEX), n, colour, rough);
 			if (surface == 0) asphalt_add(place, n, colour);
-			if (surface == 0) SPECULAR = 0.27;          // asphalt: rough down into its pores, or it is white against the sun
+			if (surface == 0) { SPECULAR = 0.42; rough *= 0.84; }          // asphalt: rough down into its pores, or it is white against the sun
 		}
 #endif
 		ALBEDO = colour;
@@ -396,17 +405,36 @@ void fragment() {
 #endif
 		NORMAL = normalize(TANGENT * t.x + BINORMAL * t.y + NORMAL * sqrt(max(0.0, 1.0 - dot(t, t))));
 	}
+#ifdef BLEND
+	if (surface < 0 && ROUGHNESS < 0.12 && ALPHA < 0.9) {
+		// clear glass (balustrades): what it reflects does not fade with what shows through it. The share of the mirror grows from 4 % seen
+		// straight on to all of it along the pane (Schlick)
+		float mirror = 0.05 + 0.95 * pow(1.0 - clamp(abs(dot(normalize(VERTEX), NORMAL)), 0.0, 1.0), 5.0);
+		ALPHA = mix(ALPHA, 1.0, mirror);
+		METALLIC = mirror / max(ALPHA, 0.01);
+		ALBEDO = mix(ALBEDO, vec3(1.0), METALLIC);
+	}
+#endif
 #ifdef SCISSOR
-	ALBEDO *= 1.0 - 0.28 * wet;
+	if (wet > 0.0) ALBEDO *= 1.0 - 0.28 * wet * open_sky(place);
 #else
 	if (wet > 0.0) {
 		vec3 al = ALBEDO, n = NORMAL;
 		float ro = ROUGHNESS, sp = SPECULAR;
-		make_wet(place.xz, dot(flat_n, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz), flat_n, 1.0, al, ro, n, sp);
+		float open_ = open_sky(place);
+		make_wet(place.xz, open_, dot(flat_n, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz), flat_n, 1.0, al, ro, n, sp);
+		if (rain_fall.x > 0.0) {
+			vec3 up_ = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+			float level = smoothstep(0.90, 0.97, dot(flat_n, up_)) * open_;
+			vec3 hit = rain_rings(place.xz, rain_fall.x, -VERTEX.z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y)) * level;
+			n = normalize(n + (VIEW_MATRIX * vec4(hit.x, 0.0, hit.y, 0.0)).xyz * 0.42);
+			al = mix(al, vec3(0.45), hit.z * 0.5);
+		}
 		ALBEDO = al; ROUGHNESS = ro; NORMAL = n; SPECULAR = sp;
 	}
 #endif
 	float glare = in_beam(place, normalize((INV_VIEW_MATRIX * vec4(flat_n, 0.0)).xyz));
 	ALBEDO *= glare;
 	SPECULAR *= glare;
+	LIGHT_OF_THE_PLACE(place)
 }

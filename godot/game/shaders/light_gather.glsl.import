@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://v06b8dqwtv50"
+path="res://.godot/imported/light_gather.glsl-f55b0dbd5b91a4bb994416fdda71acfe.res"
+
+[deps]
+
+source_file="res://shaders/light_gather.glsl"
+dest_files=["res://.godot/imported/light_gather.glsl-f55b0dbd5b91a4bb994416fdda71acfe.res"]
+
+[params]
+

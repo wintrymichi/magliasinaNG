@@ -33,6 +33,7 @@ var car: Car
 var stats := {"played": 0, "dropped": 0, "most": 0}
 var _voices: Array[Dictionary] = []      # {player, kind, loud, since, on_car}
 var _later: Array[Dictionary] = []       # what is still to come: {left, kind, at, loud, pitch, on_car, far}
+var _rail := -100                       # physics frame of the last rail that was heard at once
 var _last := {}                          # kind -> s since the last one
 var _was := {}                           # kind -> number of the last file: never the same twice running
 var _felt := 0.0                         # the last blows, fading: a car that lies against a rail is hit in every step
@@ -119,7 +120,11 @@ func broke(what: String, at: Vector3, lost: float) -> void:
 	if lost > 0.0 or what == "rail":
 		_broke = 0.12
 	# an explosion breaks everything in one step: heard one after the other it is a street that falls apart, at once it is one bang
-	var wait := randf_range(0.05, 0.9) if lost <= 0.0 and what != "rail" else 0.0
+	# a rail that a car tears off also comes with lost = 0: the first one is heard at once, those of the same moment after it
+	var first := what == "rail" and Engine.get_physics_frames() - _rail > 8
+	if first:
+		_rail = Engine.get_physics_frames()
+	var wait := randf_range(0.05, 0.9) if lost <= 0.0 and not first else 0.0
 	play(b[0], at, b[1] * loud, 1.0, wait)
 	if b[2]:
 		play(b[2], at, b[3] * loud, 1.0, wait + b[4] * randf_range(0.8, 1.3))

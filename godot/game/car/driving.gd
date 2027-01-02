@@ -22,6 +22,8 @@ const OPTIONS := {
 	"stability": ["Controllo di stabilità", ["No", "Sì"], 1, "Frena una ruota quando l'auto comincia a girarsi."],
 	"steer_help": ["Aiuto al controsterzo", ["No", "Sì"], 1,
 			"Quando il retro scivola, lo sterzo gira un po' da solo dalla parte giusta. Utile con la tastiera."],
+	"wet_grip": ["Strada bagnata più scivolosa", ["No", "Sì"], 1,
+			"Con la pioggia si frena più lungo e si tiene meno in curva. In galleria la strada resta asciutta."],
 	"jet_assist": ["Aiuto al volo (caccia)", ["No", "Sì"], 1,
 			"Il caccia si raddrizza da solo, non va in stallo e tira su prima di toccare terra. Senza, si possono fare le acrobazie."],
 	"bike_aid": ["Aiuto alla guida (moto)", ["No", "Sì"], 1,
@@ -32,6 +34,8 @@ const OPTIONS := {
 			"Muri delle case, guardrail, alberi, pali e cartelli si rompono se l'urto è abbastanza forte."],
 	"traffic": ["Traffico", ["No", "Poco", "Normale", "Tanto", "Ora di punta"], 2,
 			"Cambia con l'ora del giorno. Ora di punta: sempre come alle 17:30, con la coda alla dogana di Ponte Tresa. Nelle gare la strada è chiusa."],
+	"people": ["Gente per strada", ["Nessuno", "Poca", "Normale", "Tanta"], 2,
+			"Passanti sui marciapiedi: parlano, si spaventano, rispondono al clacson. A piedi ci si può fermare a chiacchierare."],
 }
 
 var _cfg := ConfigFile.new()

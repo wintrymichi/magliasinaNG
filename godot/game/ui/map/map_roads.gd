@@ -125,12 +125,12 @@ func _place_on(i: int, t: float, p: Vector2, heading: Vector2) -> Dictionary:
 			dir = -dir
 		if wide >= 4.4:
 			aside = wide / 4.0
-	return {"piece": i, "at": mid + Vector2(dir.y, -dir.x) * aside, "high": lerpf(_a.ay[i], _a.by[i], t) * 0.01, "dir": dir,
+	return {"piece": i, "at": mid + Vector2(dir.y, -dir.x) * aside, "high": lerpf(_a.ay[i], _a.by[i], t) * 0.01, "dir": dir, "aside": aside,
 			"dist": mid.distance_to(p), "name": name_of(i)}
 
 
-## The roads in a rectangle as pairs of points, for a place where the printed map is missing: [thin ones, wide ones].
-func lines(r: Rect2, most := 6000) -> Array[PackedVector2Array]:
+## The roads of class `least` and above in a rectangle as pairs of points, where the printed map is missing: [thin ones, wide ones].
+func lines(r: Rect2, most := 6000, least := 0) -> Array[PackedVector2Array]:
 	var out: Array[PackedVector2Array] = [PackedVector2Array(), PackedVector2Array()]
 	if not ready():
 		return out
@@ -138,6 +138,8 @@ func lines(r: Rect2, most := 6000) -> Array[PackedVector2Array]:
 		for cx in range(floori(r.position.x / CELL), floori(r.end.x / CELL) + 1):
 			var span := _in_cell(cx, cy)
 			for i in range(span.x, span.y):
+				if _a.kind[i] >> 2 < least:
+					continue
 				var to := out[1 if _a.kind[i] >> 2 >= 2 else 0]
 				to.append(Vector2(_a.ax[i] * 0.01, -_a.az[i] * 0.01))
 				to.append(Vector2(_a.bx[i] * 0.01, -_a.bz[i] * 0.01))
@@ -186,4 +188,4 @@ static func place(road: Dictionary, called: String) -> Dictionary:
 	var at: Vector2 = road.at
 	var tile := Vector2i(floori(at.x / 384.0), floori(at.y / 384.0))
 	return {"name": called, "tile": tile, "p": Vector3(at.x - tile.x * 384.0, road.high + 0.3, -(at.y - tile.y * 384.0)),
-			"yaw": atan2(-road.dir.x, road.dir.y)}
+			"yaw": atan2(-road.dir.x, road.dir.y), "aside": road.aside}

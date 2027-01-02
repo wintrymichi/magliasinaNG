@@ -1,7 +1,7 @@
 // A tongue of fire out of a tail pipe (car/exhaust.gd): the eye's ray goes through a box and adds up the light of a burning cloud.
 // The box: x and y across (-0.5 to 0.5), the pipe's end at z = -0.5, the tip at z = 0.5. INSTANCE_CUSTOM: age (0 to 1), seed, strength.
 shader_type spatial;
-render_mode blend_add, unshaded, depth_draw_never, cull_front, depth_test_disabled, shadows_disabled, fog_disabled;     // with fog the whole box showed at night
+render_mode blend_premul_alpha, unshaded, depth_draw_never, cull_front, depth_test_disabled, shadows_disabled, fog_disabled;     // with fog the whole box showed at night
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler3D billows : filter_linear, repeat_enable, hint_default_white;
@@ -34,6 +34,7 @@ void fragment() {
 	float age = state.x;
 	vec3 sum = vec3(0.0);
 	float deep = length(way) * go;
+	float body = 0.0;
 	for (int i = 0; i < N; i++) {
 		vec3 q = eye + way * t;
 		t += go;
@@ -43,13 +44,17 @@ void fragment() {
 		// narrow at the pipe, a ball farther out that goes away from it with its age
 		float ball = 0.25 + 0.38 * age;
 		float wide = mix(0.26, 0.66, smoothstep(0.0, ball + 0.15, s)) * (1.0 - smoothstep(ball + 0.05, 1.0, s) * 0.9);
-		float d = clamp((wide - r + f * 1.5) * 3.0, 0.0, 1.0) * smoothstep(1.0, 0.8, s) * smoothstep(1.0, 0.85, r);
+		float d = clamp((wide - r + f * (1.5 + age) - 0.35 * age * age) * 3.0, 0.0, 1.0) * smoothstep(1.0, 0.8, s) * smoothstep(1.0, 0.85, r);
 		d *= smoothstep(age * 0.9 - 0.45, age * 0.9 - 0.15, s);           // it lets go of the pipe
 		float hot = clamp(d * 1.2 - age * 0.75 - s * 0.35 + 0.25, 0.0, 1.0);
-		vec3 c = mix(vec3(0.95, 0.16, 0.02), vec3(1.0, 0.33, 0.05), smoothstep(0.05, 0.45, hot));
-		c = mix(c, vec3(1.0, 0.58, 0.18), smoothstep(0.60, 1.0, hot));
+		vec3 c = mix(vec3(0.95, 0.10, 0.01), vec3(1.0, 0.24, 0.025), smoothstep(0.05, 0.45, hot));
+		c = mix(c, vec3(1.0, 0.48, 0.10), smoothstep(0.65, 1.0, hot));
 		c += vec3(0.05, 0.12, 0.55) * smoothstep(0.22, 0.0, s) * (1.0 - age);          // blue right at the pipe
+		body += d * deep;
 		sum += c * d * (0.25 + 2.2 * hot) * deep;
 	}
-	ALBEDO = sum * 3.4 * bright * state.z * pow(max(1.0 - age, 0.0), 1.3);
+	float fade = state.z * pow(max(1.0 - age, 0.0), 1.3);
+	// it covers what is behind it: only added to a sunlit road, the orange turned to cream
+	ALPHA = clamp((1.0 - exp(-body * 14.0)) * fade, 0.0, 1.0) * 0.92;
+	ALBEDO = sum * 3.4 * bright * fade;
 }

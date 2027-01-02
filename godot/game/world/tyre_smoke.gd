@@ -86,7 +86,7 @@ func _process(dt: float) -> void:
 	if _emitters.is_empty():
 		return
 	var speed := car.linear_velocity.length()
-	var wet := Graphics.get_option("road") / 2.0
+	var wet := Daylight.soaked * Weather.open_air
 	var inside := Projection(car.global_transform.affine_inverse())
 	_lingers = move_toward(_lingers, 0.12 if _quiet > 0.3 and speed < 3.0 else 1.0, dt / (1.4 if _quiet > 0.3 else 0.4))
 	for m in _looks:

@@ -3,6 +3,7 @@ extends Node
 ##
 ##   Master (limiter) <- Mondo (echo in tunnels) <- Motore, Cabina (these know themselves how it sounds inside the car)
 ##                                               <- Fuori (muffled inside the car) <- Strada <- Urti (BlowSound), Ambiente
+##                                               <- Gente (people on the street)
 ##                    <- Menu
 ##                    <- Radio (radio.gd fades itself in the menu)
 ##
@@ -12,7 +13,7 @@ const FILE := "user://sound.cfg"
 const PRE := 0.1                         ## seconds before the loop in every loop file (make_sounds.py)
 ## key -> [name for the settings page, bus]
 const BUSES := {"generale": ["Generale", "Master"], "motore": ["Motore", "Motore"], "strada": ["Gomme, vento e urti", "Strada"],
-		"ambiente": ["Ambiente", "Ambiente"], "radio": ["Radio", "Radio"], "menu": ["Menu", "Menu"]}
+		"ambiente": ["Ambiente", "Ambiente"], "radio": ["Radio", "Radio"], "gente": ["Voci della gente", "Gente"], "menu": ["Menu", "Menu"]}
 ## key -> name for the settings page
 var VOLUMES := {}
 
@@ -32,7 +33,7 @@ var _reverb := AudioEffectReverb.new()
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for b: Array in [["Mondo", "Master"], ["Fuori", "Mondo"], ["Motore", "Mondo"], ["Strada", "Fuori"], ["Ambiente", "Fuori"], ["Menu", "Master"], ["Cabina", "Mondo"], ["Urti", "Strada"], ["Radio", "Master"]]:
+	for b: Array in [["Mondo", "Master"], ["Fuori", "Mondo"], ["Motore", "Mondo"], ["Strada", "Fuori"], ["Ambiente", "Fuori"], ["Menu", "Master"], ["Cabina", "Mondo"], ["Urti", "Strada"], ["Radio", "Master"], ["Gente", "Mondo"]]:
 		var i := AudioServer.bus_count
 		AudioServer.add_bus(i)
 		AudioServer.set_bus_name(i, b[0])
@@ -71,7 +72,7 @@ func _ready() -> void:
 		_apply(k)
 	# blows/ comes last: its files take the place of the older ones of car/ with the same name; they are not in git (audio/CREDITS.md)
 	# everything is read now: a load() later could wait for ever for the map's threads (world.gd)
-	for dir in ["car", "world", "menu", "jet", "blows"]:
+	for dir in ["car", "world", "menu", "jet", "rain", "blows"]:
 		for f in ResourceLoader.list_directory("res://audio/" + dir):
 			if f.ends_with(".ogg"):
 				var s: AudioStreamOggVorbis = load("res://audio/%s/%s" % [dir, f])

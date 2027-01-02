@@ -6,6 +6,7 @@ const SIZE := Vector2(300, 212)
 const EDGE := 28.0                       ## px from the corner of the screen
 const STRIP := 32.0                      ## px, the name of the road
 const CAR_AT := Vector2(0.5, 0.64)       ## of SIZE: more of what comes than of what was
+const TOWN := 2500.0                     ## m, how far a village may be whose name stands there on a road without one
 const LOOK_S := 0.35                     ## s between two looks for the road's name
 
 var game: Game
@@ -22,6 +23,8 @@ var _name_w := 0.0
 var _look_in := 0.0
 var _task := -1                          # the worker that looks for the road
 var _found := {}
+var _town := ""                          # the village near it
+var _by_town := false                    # the name that stands there is the village's
 var _reach := 0.0
 
 
@@ -84,8 +87,12 @@ func update(at: Transform3D, speed: float, dt: float) -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 		var n: String = _found.get("name", "") if _found.get("dist", INF) < 14.0 and not game.jet.on else ""
-		if n != _name:
+		var by_town := n == ""
+		if by_town:
+			n = _town
+		if n != _name or by_town != _by_town:
 			_name = n
+			_by_town = by_town
 			_paper.queue_redraw()
 
 
@@ -96,15 +103,18 @@ func _exit_tree() -> void:
 
 func _look(p: Vector2, high: float, way: Vector2) -> void:
 	_found = _map.roads.nearest(p, 30.0, high, way)
+	_town = _map.places.town_near(p, TOWN) if _map.places.ready() else ""
 
 
 func _draw_paper() -> void:
-	var r := Rect2(Vector2.ZERO, _paper.size)
+	# far from any name there is no strip for it either
+	var r := Rect2(Vector2.ZERO, _paper.size if _name else SIZE)
 	_paper.draw_rect(r.grow(5.0), MapStyle.PAPER)
 	_paper.draw_rect(r.grow(5.0), MapStyle.INK, false, 1.0)
 	_paper.draw_rect(Rect2(Vector2.ZERO, SIZE).grow(1.0), MapStyle.INK, false, 1.5)
-	var f := UiTheme.font(700, 82)
-	_paper.draw_string(f, Vector2(6, SIZE.y + 23), _name if _name else "", HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - 12, 19, MapStyle.INK)
+	if _name:
+		_paper.draw_string(UiTheme.font(500 if _by_town else 700, 82), Vector2(6, SIZE.y + 23), _name, HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - 12, 19,
+				MapStyle.SOFT if _by_town else MapStyle.INK)
 
 
 func _draw_sheet() -> void:
@@ -113,8 +123,9 @@ func _draw_sheet() -> void:
 		return
 	_sheet.draw_set_transform(SIZE * CAR_AT, -_turn, Vector2.ONE / _m)
 	var reach := Vector2.ONE * _reach * _m
-	_map.tiles.draw(_sheet, _mid, reach, _m)
-	if _map.tiles.levels.is_empty() or _map.tiles.levels[-1].m > 8.0:
+	if _map.tiles.sharp(_m):
+		_map.tiles.draw(_sheet, _mid, reach, _m)
+	else:
 		MapPage.draw_roads(_sheet, _map.roads, _mid, Rect2(_mid - reach, reach * 2.0), _m)
 	_sheet.draw_set_transform(Vector2.ZERO)
 

@@ -10,8 +10,11 @@ var car := Car.new()
 var body := CarBody.new()
 var camera := ChaseCamera.new()
 var daylight := Daylight.new()
+var weather: Weather
+var light_field: LightField
 var night_lights := NightLights.new()
 var _stick_out := false            # the stick of the high beam is pushed
+var _held := -1.0                  # s since the gamepad's Y went down, -1: it is up
 var _lamp := OmniLight3D.new()       # lights the car at night while it is being chosen in the menu
 var solids: NearSolids
 var destruction: Destruction
@@ -19,9 +22,11 @@ var car_sound: CarSound
 var damage: CarDamage
 var world_sound: WorldSound
 var traffic: Traffic
+var people: People
 var trial: TimeTrial                     # the hill climbs
 var ray_tracing: RayTracing              # only while it is switched on and the card can do it
 var hud: Hud
+var explosions: Explosions
 var jet: Jet
 var ride: Ride                           # what is moved instead of a car: the jet, a boat, a person (garage/README.md); null: a car
 const PARKED_MOST := 6                  # vehicles that the player left standing
@@ -95,6 +100,8 @@ func _ready() -> void:
 	camera.add_child(_lamp)
 	add_child(night_lights)
 	add_child(daylight)
+	light_field = LightField.new(world, daylight)
+	add_child(light_field)
 	camera.make_current()
 	hud = Hud.new()
 	add_child(hud)
@@ -108,6 +115,8 @@ func _ready() -> void:
 	Graphics.changed.connect(func(key: String) -> void:
 		if key == "lake":
 			_on_lake())
+	weather = Weather.new(self)
+	add_child(weather)
 	add_child(TyreSmoke.new(car))
 	add_child(SkidMarks.new(car))
 	var exhaust := Exhaust.new(car, body, car_sound)
@@ -115,6 +124,8 @@ func _ready() -> void:
 	add_child(exhaust)
 	add_child(CarShade.new(car))
 	add_child(CarMirror.new(body, daylight))
+	explosions = Explosions.new(self)
+	add_child(explosions)
 	jet = Jet.new(self)
 	add_child(jet)
 	menu.jump.connect(func(place: Dictionary) -> void:
@@ -138,6 +149,9 @@ func _ready() -> void:
 	traffic.on = option("traffic") != "0" and (get_tree().current_scene == self or option("traffic") != "")
 	add_child(traffic)
 	night_lights.traffic = traffic
+	people = People.new(self)
+	people.on = option("people") != "0" and (get_tree().current_scene == self or option("people") != "")
+	add_child(people)
 	loading = LoadingScreen.new()
 	add_child(loading)
 	loading.begin("", null)
@@ -189,7 +203,7 @@ func _ready() -> void:
 	print("start: packages open at %d ms, first shaders in %d ms" % [t1, Time.get_ticks_msec() - t1])
 	ready_to_drive.connect(_tell_first_picture, CONNECT_ONE_SHOT)
 	Graphics.changed.connect(_on_graphics)
-	for k: String in ["ao", "view", "detail"]:
+	for k: String in ["ao", "view", "detail", "indirect"]:
 		_on_graphics(k)
 	var where := option("spawn", "magliaso_paese")
 	if start and Settings.last_place != "":
@@ -232,6 +246,8 @@ func _on_graphics(key: String) -> void:
 			world.set_view([6, 8, 10][Graphics.get_option(key)])
 		"relief":
 			Surfaces.apply()
+		"indirect":
+			light_field.set_on(Graphics.get_option(key) == 1)
 		"detail", "grass", "tall", "woods":
 			world.set_detail([0.6, 1.0, 1.6][Graphics.get_option("detail")])
 			world.set_plants(Graphics.get_option("grass"), Graphics.get_option("woods"), Graphics.get_option("tall"))
@@ -263,6 +279,9 @@ func map_version() -> String:
 
 
 func _find_spawn(part: String) -> Dictionary:
+	if part.count(",") == 5:               # tests: any place as tile, position, yaw in degrees
+		var at := part.split_floats(",")
+		return {"name": "place", "tile": Vector2i(int(at[0]), int(at[1])), "p": Vector3(at[2], at[3], at[4]), "yaw": deg_to_rad(at[5])}
 	for s in world.index.spawns:
 		if part.to_lower() in str(s.name).to_lower():
 			return s
@@ -284,6 +303,7 @@ func jump_to(place: Dictionary, screen := false) -> void:
 		if not place.has("here"):
 			place = ride.place_for(place)
 		ride.before_jump(place)
+	explosions.clear()
 	var flies := place.has("air")
 	# close by (a reset) what is loaded stays, and so does the origin
 	var at := WorldOrigin.to_scene(place.tile, place.p)
@@ -293,6 +313,7 @@ func jump_to(place: Dictionary, screen := false) -> void:
 			if p is Parked:
 				p.queue_free()               # its ground goes
 		world.clear()
+		light_field.clear()
 		WorldOrigin.reset(place.tile)
 		at = place.p
 	world.focus = at
@@ -302,7 +323,10 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	car.set_physics_process(true)
 	_speeds = []
 	traffic.restart(at, anew)
+	people.restart(anew)
 	await world.load_now()
+	if not flies:
+		await light_field.wait_here()
 	var under := is_instance_valid(intro) and not intro.over
 	if under:
 		await intro.done
@@ -316,6 +340,8 @@ func jump_to(place: Dictionary, screen := false) -> void:
 		car.set_physics_process(false)
 		_land(place, under)
 		return
+	if place.has("aside") and not ride:
+		at = _room_near(at, place.yaw, place.aside)
 	var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, 1.0 if place.has("here") else 3.0, 0), at - Vector3(0, 30, 0), 1, [car.get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	var up := Vector3.UP
@@ -328,6 +354,23 @@ func jump_to(place: Dictionary, screen := false) -> void:
 		car.place(at, place.yaw, up)
 	_safe = {"tile": WorldOrigin.tile_at(at), "p": WorldOrigin.local_at(at), "yaw": place.yaw}
 	_land(place, under)
+
+
+## Beside a narrow road a wall can stand in the lane: the place on the road nearest to `at` where the car touches nothing, its middle
+## (`aside` m to the left) or some metres along. `at` itself where there is none.
+func _room_near(at: Vector3, yaw: float, aside: float) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var b := Basis(Vector3.UP, yaw)
+	for along: float in [0.0, 3.0, -3.0, 6.0, -6.0, 9.0, -9.0]:
+		for left: float in ([0.0, aside * 0.5, aside] if aside > 0.0 else [0.0]):
+			var p := at + b * Vector3(-left, 0, -along)
+			var ground := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 3, 0), p - Vector3(0, 3, 0), 1, [car.get_rid()]))
+			if ground.is_empty():
+				continue
+			var t := Transform3D(Basis(Quaternion(Vector3.UP, _ground_up(ground.position, yaw))) * b, ground.position + Vector3(0, 0.12, 0))
+			if car.fits(t):
+				return ground.position
+	return at
 
 
 ## The end of a jump: the car, or the jet, is there.
@@ -473,6 +516,7 @@ func _remember(dt: float) -> void:
 
 
 func _process(dt: float) -> void:
+	_hold_y(dt)
 	# drawn between the last two physics steps, so any frame rate looks smooth
 	var t := _before.interpolate_with(_now, Engine.get_physics_interpolation_fraction())
 	if ride:
@@ -537,7 +581,13 @@ func _process(dt: float) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if menu.visible or _moving or ride and ride.takes(e) or not ride and _gears(e):
+	if menu.visible or _moving:
+		_held = -1.0
+		return
+	if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_Y and not e.has_meta("short"):
+		_on_y(e)
+		return
+	if ride and ride.takes(e) or not ride and _gears(e):
 		return
 	if e.is_action_pressed("menu"):
 		menu.open()
@@ -575,6 +625,37 @@ func _unhandled_input(e: InputEvent) -> void:
 		Radio.turn()
 	elif e.is_action_pressed("radio_next") and Radio.runs():
 		Radio.next_song()
+
+
+const HOLD_S := 0.4
+
+
+## The gamepad's Y: held it is "get out / in", a short press is what the button has in the list of keys (the view). On foot beside a vehicle a short
+## press gets in too.
+func _on_y(e: InputEventJoypadButton) -> void:
+	if e.pressed:
+		_held = 0.0
+		return
+	var short := _held >= 0.0
+	_held = -1.0
+	if not short:
+		return
+	if ride and ride.spec.kind == "foot" and nearest_to_enter():
+		enter()
+		return
+	var tap: InputEventJoypadButton = e.duplicate()
+	tap.pressed = true
+	tap.set_meta("short", true)
+	_unhandled_input(tap)
+
+
+func _hold_y(dt: float) -> void:
+	if _held < 0.0:
+		return
+	_held += dt
+	if _held > HOLD_S:
+		_held = -1.0
+		enter()
 
 
 ## The switch of the high beam. A stick counts once each time it is pushed well out, and the pedals of a steering wheel do not count.
@@ -749,6 +830,7 @@ func step_out() -> bool:
 		return false
 	var left := Parked.new(car.spec, _coat, car.boxes(), _standing())
 	left.transform = car.global_transform
+	left.player = car.get_rid()
 	add_child(left)
 	_forget_parked()
 	var out := Transform3D(Basis(Vector3.UP, car.global_rotation.y), left.door())

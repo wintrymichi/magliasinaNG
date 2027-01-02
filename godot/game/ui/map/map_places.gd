@@ -6,6 +6,19 @@ extends RefCounted
 const FILE := "res://ui/map/places.bin"
 const SHORT := {"v": "via", "pza": "piazza", "pzza": "piazza", "vle": "viale", "str": "strada", "sta": "santa", "s": "san"}
 
+## The starting places of the map (beamng/ticino/dati/spots.json) as a traveller writes them.
+const SPOTS := {"lugano_lungolago": "Lugano, lungolago", "lugano_lac": "Lugano, LAC", "lugano_terminale": "Lugano, terminale dei bus",
+	"lugano_cornaredo": "Lugano, Cornaredo", "paradiso": "Paradiso", "gandria": "Gandria", "melide": "Melide", "morcote": "Morcote",
+	"riva_san_vitale": "Riva San Vitale", "mendrisio": "Mendrisio, centro storico", "foxtown": "Mendrisio, outlet", "serfontana": "Morbio, Serfontana",
+	"chiasso": "Chiasso, corso e dogana", "agno_aeroporto": "Agno, aeroporto", "manno": "Manno", "rivera": "Rivera", "cadenazzo": "Cadenazzo, semafori",
+	"bellinzona_castelgrande": "Bellinzona, Castelgrande", "bellinzona_collegiata": "Bellinzona, Collegiata", "montebello": "Bellinzona, Montebello",
+	"sasso_corbaro": "Bellinzona, Sasso Corbaro", "locarno": "Locarno, Piazza Grande", "locarno_castello": "Locarno, Castello Visconteo",
+	"madonna_del_sasso": "Orselina, Madonna del Sasso", "ascona": "Ascona", "verzasca": "Diga della Verzasca", "corippo": "Corippo",
+	"lavertezzo": "Lavertezzo", "sonogno": "Sonogno", "foroglio": "Foroglio", "bosco_gurin": "Bosco Gurin", "mogno": "Mogno", "biasca": "Biasca",
+	"giornico": "Giornico", "faido": "Faido", "ambri": "Ambrì, Gottardo Arena", "airolo": "Airolo", "gottardo": "Passo del San Gottardo"}
+## How the name of a mountain begins in Italian: the register has many in dialect or German beside it.
+const PEAKS := ["Monte ", "Pizzo ", "Piz ", "Cima ", "Poncione ", "Motto ", "Madone ", "Corno ", "Punta ", "Sasso ", "Denti "]
+
 var _a := {}
 var _streets := PackedStringArray()
 var _towns := PackedStringArray()        # "6983 Magliaso"
@@ -52,12 +65,16 @@ func load_file() -> bool:
 		_keys.append(" %s %s" % [_bare_streets[i], bare_towns[_a.town[i]]])
 	for n in _names:
 		_name_keys.append(" " + MapRoads.bare(n))
+	towns()                                  # here, or two threads might fill the list at once
 	return true
 
 
 func set_spots(spawns: Array[Dictionary]) -> void:
 	_spots.clear()
 	for s in spawns:
+		# only the chosen ones: the villages are in the list of names, and the others have names of the building ("mid", "race_101")
+		if not s.name.begins_with("spot_"):
+			continue
 		var t := GameMenu.pretty(s.name)
 		_spots.append({"title": t, "key": " " + MapRoads.bare(t), "at": MapRoads.from_tile(s.tile, s.p), "place": s})
 
@@ -154,6 +171,56 @@ const WIDE := {"Lago": 15.0, "Valle": 10.0, "Regione": 20.0, "Montagna": 5.0, "G
 
 func _place_at(i: int) -> Vector2:
 	return Vector2(_a.px[i], _a.py[i]) * 0.1
+
+
+## The villages and lakes of Ticino, each once: [map metres, name, lake or not], for a map without the printed sheet. Of the several names a
+## place has in the register (Lugano, Ligiaun) the one the post uses.
+func towns() -> Array:
+	if _labels.is_empty():
+		var post := {}
+		for t in _towns:
+			post[t.get_slice("\t", 0).substr(5)] = true
+		for i in _names.size():
+			var kind := _kinds[_a.kind[i]]
+			if post.has(_names[i]) and kind == "Paese" or kind == "Lago" and _names[i].begins_with("Lago "):
+				_labels.append([_place_at(i), _names[i], kind == "Lago", _a.rank[i]])
+				post.erase(_names[i])
+		_labels.sort_custom(func(a: Array, b: Array) -> bool: return a[3] > b[3])
+	return _labels
+
+
+var _labels := []
+
+
+## What a map of a few kilometres shows by name, the most important first: [map metres, name, "town", "lake", "part" or "peak"].
+func labels(r: Rect2) -> Array:
+	var out := []
+	for t: Array in _labels:
+		if r.has_point(t[0]):
+			out.append([t[0], t[1], "lake" if t[2] else "town"])
+	var rest := []
+	for i in _names.size():
+		var kind := _kinds[_a.kind[i]]
+		if kind != "Quartiere" and (kind != "Montagna" and kind != "Collina" or _a.rank[i] < 3):
+			continue
+		if r.has_point(_place_at(i)) and (kind == "Quartiere" or PEAKS.any(func(b: String) -> bool: return _names[i].begins_with(b))):
+			rest.append([_place_at(i), _names[i], "part" if kind == "Quartiere" else "peak", _a.rank[i] + (0 if kind == "Quartiere" else 2)])
+	rest.sort_custom(func(a: Array, b: Array) -> bool: return a[3] > b[3])
+	var seen := {}                               # a part of a town can have two points
+	return (out + rest).filter(func(l: Array) -> bool:
+		var first := not seen.has(l[1])
+		seen[l[1]] = true
+		return first)
+
+
+## The village nearest to `p`, "" where there is none for `reach` metres.
+func town_near(p: Vector2, reach: float) -> String:
+	var out := ""
+	for t: Array in _labels:
+		if not t[2] and p.distance_to(t[0]) < reach:
+			reach = p.distance_to(t[0])
+			out = t[1]
+	return out
 
 
 func _address_at(n: int) -> Vector2:

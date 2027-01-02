@@ -7,6 +7,7 @@ render_mode cull_disabled, specular_schlick_ggx;
 global uniform sampler2D wave_normals : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform vec4 day_light : source_color;                // of the sun and the sky on level ground; a: strength
 #include "res://shaders/fade.gdshaderinc"
+#include "res://shaders/rain.gdshaderinc"
 global uniform float wave_clock;             // seconds, starts again every 384 s
 
 // the scene drawn from under the lake, on its head (world/lake_mirror.gd); x: the lake's height, y: 1 when it is there
@@ -119,9 +120,12 @@ void fragment() {
 			slope(p * 13.0 + vec2(7.0, 4.0) * t) * 0.40 + slope(p.yx * 41.0 - vec2(17.0, 11.0) * t) * 0.35
 			+ slope((p + p.yx * vec2(1.0, -1.0)) * 90.0 + vec2(31.0, -23.0) * t) * 0.30;
 	float dist = length(VERTEX);
+	// seen from a boat the water is near: the small ripples too, until they are finer than a pixel
+	if (patch_on) s += (slope(p * 410.0 + vec2(-61.0, 47.0) * t) * 0.55 + slope((p.yx * vec2(1.0, -1.0) + p) * 690.0 + vec2(83.0, 59.0) * t) * 0.35) * (1.0 - smoothstep(8.0, 70.0, dist));
 	// calm and rough patches, as the wind makes them
 	float gust = 0.45 + 0.9 * texture(wave_normals, p * 3.0 + vec2(1.0, 0.0) * t).r;
 	s *= wave * gust * 0.16;
+	if (rain_fall.x > 0.0) s += rain_rings(at.xz, rain_fall.x, dist * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y)).xy * 0.35;
 	s -= swell.xy;
 	vec3 n = normalize(vec3(s.x, 1.0, s.y));
 	vec3 nv = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
@@ -189,15 +193,17 @@ void fragment() {
 		// foam in flakes and threads: where there is less of it only the thickest places stay white
 		float f1 = texture(wave_normals, at.xz / 384.0 * 110.0).r, f2 = texture(wave_normals, at.zx / 384.0 * 37.0 + 0.3).g;
 		float n1 = clamp((f1 * 0.6 + f2 * 0.4 - 0.5) * 2.2 + 0.5, 0.0, 1.0);
+		float f3 = texture(wave_normals, at.xz / 384.0 * 410.0 + 0.7).r;
+		n1 = clamp(n1 * 0.72 + clamp((f3 - 0.5) * 2.4 + 0.5, 0.0, 1.0) * 0.28, 0.0, 1.0);
 		float much = clamp(trail.w, 0.0, 1.0);
 		fizz = smoothstep(1.0 - much, 1.35 - much * 0.9, n1 + 0.12) * smoothstep(0.02, 0.25, much);
-		foam = max(foam, fizz * 0.92);
+		foam = max(foam, fizz * mix(0.55, 0.95, smoothstep(0.25, 0.75, n1)));        // thick and thin places
 		milk = much * much * (1.0 - foam);
 	}
 	// light goes sideways under water: a shadow on it is only half a shadow
 	ALBEDO = mix(tint.rgb * (vec3(1.0) - left) * 0.45, vec3(0.75), foam);
 	EMISSION = seen * left * (1.0 - f) * (1.0 - foam) + tint.rgb * (vec3(1.0) - left) * day_light.rgb * day_light.a * 0.55;
-	ROUGHNESS = mix(mix(0.04, 0.22, smoothstep(60.0, 1500.0, dist)), 0.75, fizz);
+	ROUGHNESS = mix(mix(0.04, 0.22, smoothstep(60.0, 1500.0, dist)) + 0.16 * rain_fall.x * smoothstep(8.0, 60.0, dist), 0.75, fizz);      // far rings are only a dull mirror
 	SPECULAR = 0.26;                         // 2 %
 	METALLIC = 0.0;
 	RADIANCE = vec4(hit.rgb, hit.a) * (1.0 - fizz);

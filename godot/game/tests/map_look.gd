@@ -55,11 +55,13 @@ func _ready() -> void:
 	var mini := MiniMap.new(null)
 	mini.layer = 50
 	add_child(mini)
-	for s: Array in [["mini_paese", Vector2(9485, 5250), 0.6, 1.9, "Via Cantonale"], ["mini_lugano", Vector2(13570, 6170), -1.2, 2.4, "Riva Giocondo Albertolli"]]:
+	for s: Array in [["mini_paese", Vector2(9485, 5250), 0.6, 1.9, "Via Cantonale"], ["mini_senza_via", Vector2(9485, 5250), 0.6, 1.9, "", "Agno"], ["mini_vuoto", Vector2(9485, 5250), 0.6, 1.9, ""],
+			["mini_lugano", Vector2(13570, 6170), -1.2, 2.4, "Riva Giocondo Albertolli"]]:
 		mini._mid = s[1]
 		mini._turn = s[2]
 		mini._m = s[3]
-		mini._name = s[4]
+		mini._by_town = s.size() > 5
+		mini._name = s[5] if mini._by_town else s[4]
 		for i in 200:
 			mini._map.tiles.tick()
 			mini._sheet.queue_redraw()

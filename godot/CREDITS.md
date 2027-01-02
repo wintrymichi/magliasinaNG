@@ -39,10 +39,12 @@ holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the p
 | `godot/game/world/rubble/rubble*.jpg`: rubble | Amal Kumar (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/rubble |
 | the other `textures/*.png` drawn by `shared/assets/make.py` (leaves, grass blades, fern, birch bark, wire mesh, road wear) | MagliasinaNG | CC BY-NC 4.0 | our code, no picture read |
 | `meshes/*.tdm` drawn by `shared/assets/make.py` (trees, bushes, rocks, guard rails, street furniture) | MagliasinaNG | CC BY-NC 4.0 | our code; only the outer sizes of the replaced models were measured |
+| `godot/game/rails/mesh/guardrail_0.res`, `godot/game/rails/mesh/guardrail_1.res`, `godot/game/rails/mesh/guardrail_2.res`, `godot/game/rails/mesh/guardrail_end_ccw_0.res`, `godot/game/rails/mesh/guardrail_end_ccw_1.res`, `godot/game/rails/mesh/guardrail_end_ccw_2.res`, `godot/game/rails/mesh/guardrail_end_cw_0.res`, `godot/game/rails/mesh/guardrail_end_cw_1.res`, `godot/game/rails/mesh/guardrail_end_cw_2.res`, `godot/game/rails/mesh/railing_bars_0.res`, `godot/game/rails/mesh/railing_bars_1.res`, `godot/game/rails/mesh/railing_bars_2.res`, `godot/game/rails/mesh/railing_pipes_0.res`, `godot/game/rails/mesh/railing_pipes_1.res`, `godot/game/rails/mesh/railing_pipes_2.res`, `godot/game/rails/zinc_albedo.png`, `godot/game/rails/zinc_orm.png` (guard rail, its ends, two railings, their zinc; `godot/rails/make_rails.py`, modelled in Blender) | MagliasinaNG | CC BY-NC 4.0 | our code, no picture or model of others |
 | Textures of buildings, signs, walls, tracks and shops of the level (list in `shared/asset_map.json`, "textures") | MagliasinaNG | CC BY-NC 4.0 | drawn by `beamng/pipeline`, checked writer by writer |
 | `godot/game/traffic/models.bin`: the eight vehicles of the traffic | MagliasinaNG | CC BY-NC 4.0 | made of curves by `godot/cars/traffic/make_traffic.py`, no model read, no brand |
 | `godot/game/traffic/plates.png`: letters and arms of the number plates | MagliasinaNG; letters from Archivo | CC BY-NC 4.0; font OFL 1.1 | drawn by `godot/cars/traffic/make_plates.py`; the numbers are made up |
-| `godot/game/car/models/*.glb`, `godot/game/car/models/*_n.png`: the three cars and their normal maps | MagliasinaNG | CC BY-NC 4.0 | made of curves in Blender by `godot/cars/`, no copied car, no brand, no foreign texture or mesh |
+| `godot/game/traffic/liveries.webp`: stripes and colours of police cars and buses | MagliasinaNG; letters from Archivo | CC BY-NC 4.0; font OFL 1.1 | drawn by `godot/cars/traffic/make_liveries.py` |
+| `godot/game/car/models/*.glb`, `godot/game/car/models/*_n.png`, `godot/game/car/models/*_paint_gap.png`: the three cars, their normal maps and the lines of their panel gaps | MagliasinaNG | CC BY-NC 4.0 | made of curves in Blender by `godot/cars/`, no copied car, no brand, no foreign texture or mesh |
 | `godot/game/car/models/number_plate.png` | MagliasinaNG; letters from Archivo | CC BY-NC 4.0; font OFL 1.1 | drawn by `godot/cars/number_plate.py` |
 | `godot/game/textures/shop_room.jpg`, `godot/game/textures/shop_front.webp`: the scenes of the shop windows | MagliasinaNG | CC BY-NC 4.0 | built and rendered by `beamng/blender/shop_scenes.py`; the pictures on posters and screens are our own of the game (`beamng/blender/shop_views/`); all names and packets are invented; with the models below |
 | models in the scenes of the shop windows: hamburger_buns | Alexander Shulha (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/hamburger_buns |
@@ -84,7 +86,7 @@ holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the p
 | models in the scenes of the shop windows: round_wooden_table_01, small_wooden_table_01, steel_frame_shelves_03 | Ulan Cabanilla (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/ and the name; files and hashes in `shared/assets/cc0.json` |
 | `godot/cars/traffic/*.glb`: the vehicles of the traffic before they are packed | MagliasinaNG | CC BY-NC 4.0 | made of curves by `godot/cars/traffic/make_traffic.py`, no model read, no brand |
 | `godot/cars/blend/*.blend`: the three cars as Blender files (only in the repository Ticino-Drive) | MagliasinaNG | CC BY-NC 4.0 | written by `godot/cars/export.py`, `one(car, blend=<folder>)` |
-| `godot/game/textures/surfaces.png`, `godot/game/textures/weather.png` | MagliasinaNG | CC BY-NC 4.0 | drawn by our Rust tool `godot/texgen`, no picture read |
+| `godot/game/textures/surfaces.png`, `godot/game/textures/weather.png`, `godot/game/textures/walls.png` | MagliasinaNG | CC BY-NC 4.0 | drawn by our Rust tool `godot/texgen`, no picture read |
 | `godot/game/textures/walk_*.png`: asphalt of the pavements | MagliasinaNG | CC BY-NC 4.0 | drawn by `beamng/pipeline/kerb_textures.py`, no picture read |
 | `godot/game/air/models/*`: the fighter and its paint | our own work | CC BY-NC 4.0, as the rest of the map | made of curves and painted by `godot/jet/`, no real type, no maker's sign |
 | `godot/game/audio/jet/`: its sounds | Work With Sounds / Torsten Nilsson; Joseph Sardin (BigSoundBank) | CC BY 4.0; free | cut and changed, see `godot/game/audio/CREDITS.md` |
@@ -97,6 +99,7 @@ holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the p
 | `godot/game/audio/*/*.ogg` (tyres, blows, birds, bells, water) | Joseph Sardin, BigSoundBank.com, cut by `godot/game/audio/make_sounds.py` | free of rights, commercial use allowed | every recording and its page in `godot/game/audio/CREDITS.md` |
 | `godot/game/bin/engine_sim.*`: engine sound simulation firing-order, linked with godot-cpp | Meenic; Godot Engine contributors | MIT, both texts in `godot/game/audio/CREDITS.md` (they must ship with the game) | https://github.com/Meenic/firing-order, https://github.com/godotengine/godot-cpp |
 | `godot/game/ui/fonts/archivo.woff2`: Archivo | The Archivo Project Authors (Omnibus-Type) | SIL OFL 1.1, text in `godot/game/ui/fonts/OFL.txt` | https://github.com/Omnibus-Type/Archivo |
+| `godot/game/people/models/*`: the people on the street and the player | our own work | CC BY-NC 4.0, as the rest of the map | modelled by code in `godot/people/`; invented characters, no real person |
 | `godot/game/ui/brand/intro.ogv` (the video at the start) | picture: MagliasinaNG, letters in Archivo; sound: Joseph Sardin, BigSoundBank.com | picture CC BY-NC 4.0, letters SIL OFL 1.1, sound free of rights (commercial use allowed) | our own renderer; every recording in `godot/game/ui/brand/INTRO_SOURCES.md` |
 | `godot/game/ui/brand/*` (logo, icon) | MagliasinaNG | CC BY-NC 4.0 | our code, `godot/game/tools/make_logo.py` |
 | `godot/game/ui/map/overview.tmap` and `ticino.tmap` beside the zones | © swisstopo (national map 1:25 000 to 1:1 000 000) | open geodata of the Confederation, also for commercial use, source to be named | `godot/export/map/fetch_swisstopo.py` |
@@ -134,7 +137,7 @@ CC0 asks for no credit: we give it anyway. Allowed licences: CC0, CC BY, OFL (fo
 no "royalty free" library that forbids sharing the file.
 Shop signs and posters carry the map's parody names, not real brands.
 
-The relief and weathering of the surfaces (`godot/game/textures/surfaces.png`, `weather.png`) are drawn by our own Rust tool, `godot/texgen`: no foreign picture is in them.
+The relief and weathering of the surfaces (`godot/game/textures/surfaces.png`, `weather.png`, `walls.png`) are drawn by our own Rust tool, `godot/texgen`: no foreign picture is in them.
 Walls and roofs of the houses (`house_colour.jpg`, `house_relief.jpg` there) are made from the CC0 photos `t_casa_*` listed above. Windows, shutters and doors
 (`openings_*`, `cells_*`) are modelled and baked in Blender by our own scripts (`beamng/blender/openings.py`, `house_cells.py`): no foreign picture is in them.
 Slabs and bricks are drawn by the shader.

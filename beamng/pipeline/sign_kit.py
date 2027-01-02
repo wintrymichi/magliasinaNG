@@ -50,6 +50,16 @@ def _lines(text, n):
     return min(([" ".join(w[:k]), " ".join(w[k:])] for k in range(1, len(w))), key=lambda p: max(map(len, p)))
 
 
+ROWS = "large"                          # a name on one or two lines, as its letters get larger; "before": the drawings up to 2027-01-01
+
+
+def _tall(rows, second, w, h):
+    """About how high the letters of the name get in a box w x h; one line wins where two gain little"""
+    names = rows[:-1] if second else rows
+    high = h / (len(names) + 0.55 * second) * 0.84
+    return min(high, w / (0.68 * max(map(len, names)))) * (1 if len(names) == 1 else 0.95)
+
+
 def draw(sk, box, key, bg, fg, ac, text=None, second=None, mark=True):
     """Mark and name in the box of a Sketch: side by side in a wide box, one over the other in a high one."""
     title, sec, _, _, _, style, mk = look(key)
@@ -77,6 +87,8 @@ def draw(sk, box, key, bg, fg, ac, text=None, second=None, mark=True):
         sf.icon(sk, mk, (x0, y0 + (h - s) / 2, x0 + s, y0 + (h + s) / 2), ac, bg)
         left = x0 + s + h * 0.18
     rows = _lines(text, 2 if (x1 - left) < 3.2 * h and len(text) > 9 else 1) + ([sec] if sec else [])
+    if ROWS == "large":
+        rows = max((_lines(text, n) + ([sec] if sec else []) for n in (1, 2)), key=lambda r: _tall(r, bool(sec), x1 - left, h))
     part = [1.0] * len(rows)
     if sec:
         part[-1] = 0.55
@@ -98,7 +110,7 @@ def sign(key, w, h, cut=False, light=False, vertical=False, text=None, second=No
         light = light and not colour
         ground, fg, ac = (*c, 0), (*c, 255), ((*(ac if light else c), 255))
     else:
-        ground, fg, ac = (*bg, 255), (*fg, 255), (*ac, 255)
+        ground, fg, ac = (*bg, 255), (*sf.board_ink(bg, fg, ac), 255), (*ac, 255)
     sk = sf.Sketch(w, h, ground, "RGBA")
     if frame:
         t = max(3, h * 0.03)

@@ -61,6 +61,14 @@ evened out, laid over each other, made deeper.
 `jet_blast.ogg`: [explosion-2-s1808](https://bigsoundbank.com/explosion-2-s1808.html) and
 [explosion-far-away-s1023](https://bigsoundbank.com/explosion-far-away-s1023.html), Joseph Sardin, BigSoundBank.com.
 
+`jet_gun.ogg`, its cannon: the first burst of an F-35A's GAU-22/A, U.S. Air Force video by Jon Zanone,
+[F-35A first GAU-22-A use](https://commons.wikimedia.org/wiki/File:F-35A_first_GAU-22-A_use.webm), public domain (a work of the U.S. government; no endorsement is meant),
+and over it, as `jet_gun_end.ogg`, [shot-of-winchester-magnum-xtr-s0397](https://bigsoundbank.com/shot-of-winchester-magnum-xtr-s0397.html), Joseph Sardin, BigSoundBank.com.
+
+`blast_round_0` to `2` and `blast_car_0` and `1`, rounds and cars that go up: [explosion-1-s1807](https://bigsoundbank.com/explosion-1-s1807.html),
+[explosion-2-s1808](https://bigsoundbank.com/explosion-2-s1808.html), [explosion-far-away-2-s1806](https://bigsoundbank.com/explosion-far-away-2-s1806.html) and
+[explosion-far-away-s1023](https://bigsoundbank.com/explosion-far-away-s1023.html), Joseph Sardin, BigSoundBank.com.
+
 ## Crashes and what breaks
 
 `blows/` is cut and laid together by `make_blows.py` out of 94 recordings. Address and
@@ -148,6 +156,7 @@ him is not asked for but welcome.
 - [ax-on-log-s0705](https://bigsoundbank.com/ax-on-log-s0705.html)
 - [ax-on-wood-s0536](https://bigsoundbank.com/ax-on-wood-s0536.html)
 - [bell-1-o-clock-s3446](https://bigsoundbank.com/bell-1-o-clock-s3446.html)
+- [big-rain-on-car-roof-s1294](https://bigsoundbank.com/big-rain-on-car-roof-s1294.html)
 - [bike-on-gravel-mtb-1-s1284](https://bigsoundbank.com/bike-on-gravel-mtb-1-s1284.html)
 - [bike-on-gravel-mtb-2-s1285](https://bigsoundbank.com/bike-on-gravel-mtb-2-s1285.html)
 - [body-fall-1-s2452](https://bigsoundbank.com/body-fall-1-s2452.html)
@@ -190,6 +199,7 @@ him is not asked for but welcome.
 - [plastic-bottle-crushed-1-s0775](https://bigsoundbank.com/plastic-bottle-crushed-1-s0775.html)
 - [plastic-suitcase-s0801](https://bigsoundbank.com/plastic-suitcase-s0801.html)
 - [plastic-tube-s0628](https://bigsoundbank.com/plastic-tube-s0628.html)
+- [rain-on-puddle-s1290](https://bigsoundbank.com/rain-on-puddle-s1290.html)
 - [recent-car-horn-1-s0257](https://bigsoundbank.com/recent-car-horn-1-s0257.html)
 - [robin-1-s1667](https://bigsoundbank.com/robin-1-s1667.html)
 - [robin-3-s1669](https://bigsoundbank.com/robin-3-s1669.html)
@@ -201,11 +211,23 @@ him is not asked for but welcome.
 - [steps-on-the-twigs-s1301](https://bigsoundbank.com/steps-on-the-twigs-s1301.html)
 - [strong-wind-1-s0146](https://bigsoundbank.com/strong-wind-1-s0146.html)
 - [strong-wind-2-s0152](https://bigsoundbank.com/strong-wind-2-s0152.html)
+- [summer-rain-on-terrace-s1019](https://bigsoundbank.com/summer-rain-on-terrace-s1019.html)
 - [switch-5-s0321](https://bigsoundbank.com/switch-5-s0321.html)
 - [tawny-owl-1-s1763](https://bigsoundbank.com/tawny-owl-1-s1763.html)
 - [tawny-owl-3-s3459](https://bigsoundbank.com/tawny-owl-3-s3459.html)
+- [thunder-10-s3183](https://bigsoundbank.com/thunder-10-s3183.html)
+- [thunder-11-s3184](https://bigsoundbank.com/thunder-11-s3184.html)
+- [thunder-3-s3114](https://bigsoundbank.com/thunder-3-s3114.html)
+- [thunder-4-s3115](https://bigsoundbank.com/thunder-4-s3115.html)
+- [thunder-5-s3116](https://bigsoundbank.com/thunder-5-s3116.html)
+- [thunder-6-s3179](https://bigsoundbank.com/thunder-6-s3179.html)
+- [thunder-9-s3182](https://bigsoundbank.com/thunder-9-s3182.html)
+- [thunder-s2718](https://bigsoundbank.com/thunder-s2718.html)
 - [trash-can-rolling-on-a-road-1-s1287](https://bigsoundbank.com/trash-can-rolling-on-a-road-1-s1287.html)
+- [truck-passage-on-a-wet-floor-s0574](https://bigsoundbank.com/truck-passage-on-a-wet-floor-s0574.html)
 - [village-city-center-1-s1346](https://bigsoundbank.com/village-city-center-1-s1346.html)
+- [windshield-wipers-slow-2-s3111](https://bigsoundbank.com/windshield-wipers-slow-2-s3111.html)
+- [windshield-wipers-slow-s1509](https://bigsoundbank.com/windshield-wipers-slow-s1509.html)
 
 ## The radio
 

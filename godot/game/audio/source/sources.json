@@ -20,6 +20,13 @@
   "title": "bell-1-o-clock-s3446",
   "sha256": "29d82355ff8e37830a36fd6593c6e91d0b3206d5bcfa16bfc6a0d351c02f0b19"
  },
+ "big-rain-on-car-roof-s1294.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/big-rain-on-car-roof-s1294.html",
+  "title": "big-rain-on-car-roof-s1294",
+  "sha256": "937deb7bf6679e57652885da479b647aec854a3f81501bd58282be1333224b49"
+ },
  "bike-on-gravel-mtb-1-s1284.mp3": {
   "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
   "author": "Joseph Sardin (BigSoundBank)",
@@ -314,6 +321,13 @@
   "title": "plastic-tube-s0628",
   "sha256": "7df1763c902d6a02c7f8d09f2f0ce337f72b7cdf54a97104b00dd7866ef96fd5"
  },
+ "rain-on-puddle-s1290.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/rain-on-puddle-s1290.html",
+  "title": "rain-on-puddle-s1290",
+  "sha256": "aa5a6824c92440431ec38b3de692a941b61fdfa3c29c69b14307651000269360"
+ },
  "recent-car-horn-1-s0257.mp3": {
   "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
   "author": "Joseph Sardin (BigSoundBank)",
@@ -391,6 +405,13 @@
   "title": "strong-wind-2-s0152",
   "sha256": "76ae713df33510591b83e079bc0843bfb64579862ce2f59aa04acc0e5e5ead44"
  },
+ "summer-rain-on-terrace-s1019.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/summer-rain-on-terrace-s1019.html",
+  "title": "summer-rain-on-terrace-s1019",
+  "sha256": "b3050713d6303cde08379b0e45db568a216ca9d8068d2b93eb37c38a3edbe979"
+ },
  "switch-5-s0321.mp3": {
   "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
   "author": "Joseph Sardin (BigSoundBank)",
@@ -412,12 +433,75 @@
   "title": "tawny-owl-3-s3459",
   "sha256": "c2c69a6a75359fdafffed39fa2aac08b12b54b001eef035c48c658989fdda15e"
  },
+ "thunder-10-s3183.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/thunder-10-s3183.html",
+  "title": "thunder-10-s3183",
+  "sha256": "5ee568517e933e6785888c7dcfa4d18dd4520f3eb3a5bd624d0a9d1b81a7c858"
+ },
+ "thunder-11-s3184.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/thunder-11-s3184.html",
+  "title": "thunder-11-s3184",
+  "sha256": "4cdba4c08f37500c2cd1b9472410e37d996e0e28a8345d49fae106db434784f6"
+ },
+ "thunder-3-s3114.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/thunder-3-s3114.html",
+  "title": "thunder-3-s3114",
+  "sha256": "d862ed33b63c95ba546d94e4eb7919c2e5d8c2f6b5bb314b407ff006efc69f2a"
+ },
+ "thunder-4-s3115.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/thunder-4-s3115.html",
+  "title": "thunder-4-s3115",
+  "sha256": "96d47d6d94d1e2cb8455a662e0e36af9084a5b33a100acc8e05dc3f58be64eab"
+ },
+ "thunder-5-s3116.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/thunder-5-s3116.html",
+  "title": "thunder-5-s3116",
+  "sha256": "f554820e919f13fe133fc86a3c8c484d5bee488a1f26dff6fbf66ce6cd1c7f5d"
+ },
+ "thunder-6-s3179.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/thunder-6-s3179.html",
+  "title": "thunder-6-s3179",
+  "sha256": "1208860d747a32d321e01f7d77995c06f712f9aace11b139e03e804f97d395fd"
+ },
+ "thunder-9-s3182.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/thunder-9-s3182.html",
+  "title": "thunder-9-s3182",
+  "sha256": "e0b247663e7522ab5085647ee9ab867c25c14c4652b84cc8907ff3ffe7d14363"
+ },
+ "thunder-s2718.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/thunder-s2718.html",
+  "title": "thunder-s2718",
+  "sha256": "3716987e4152483cf595c202ee1e8962a9689b32f6b62a730526e3f5b1acd7db"
+ },
  "trash-can-rolling-on-a-road-1-s1287.mp3": {
   "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
   "author": "Joseph Sardin (BigSoundBank)",
   "page": "https://bigsoundbank.com/trash-can-rolling-on-a-road-1-s1287.html",
   "title": "trash-can-rolling-on-a-road-1-s1287",
   "sha256": "aef087b6c8e747498f01c4ca8790a6640d0ce99b87529a6ac492f8b8e370d2a1"
+ },
+ "truck-passage-on-a-wet-floor-s0574.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/truck-passage-on-a-wet-floor-s0574.html",
+  "title": "truck-passage-on-a-wet-floor-s0574",
+  "sha256": "ea428e395a5f2c3c0d7110c4741a60a714c61372675be6ed5ef84c2ce9728cb3"
  },
  "village-city-center-1-s1346.mp3": {
   "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
@@ -426,11 +510,81 @@
   "title": "village-city-center-1-s1346",
   "sha256": "5b0c66b46a3973eb25db7ee40e16a93a6afbd275b767a579bd6715b71109d771"
  },
+ "windshield-wipers-slow-2-s3111.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/windshield-wipers-slow-2-s3111.html",
+  "title": "windshield-wipers-slow-2-s3111",
+  "sha256": "d63c9a4e08a858711a11bd7948f837ab9de6faf670a8469fb706e982a22357fa"
+ },
+ "windshield-wipers-slow-s1509.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/windshield-wipers-slow-s1509.html",
+  "title": "windshield-wipers-slow-s1509",
+  "sha256": "5046ab207d9d93d1ead37db9b4360c9af44af483c6f2e5d0ad93470088c2b03b"
+ },
  "Volkswagen_Golf_Mk7_with_Armytrix_exhaust_engine_and_exhaust_sound_YouTube_bmz77UUEUqc_.opus": {
   "licence": "cc-by-3.0",
   "author": "ARMYTRIX OFFICIAL SECOND CHANNEL (YouTube)",
   "page": "https://commons.wikimedia.org/wiki/File:Volkswagen_Golf_Mk7_with_Armytrix_exhaust_-_engine_and_exhaust_sound_(YouTube_bmz77UUEUqc).opus",
   "title": "File:Volkswagen Golf Mk7 with Armytrix exhaust - engine and exhaust sound (YouTube bmz77UUEUqc).opus",
   "sha256": "77e7879dc8686a2c6bb4d00be881459ad4293aa9b8f35a7403296d6b232b7a02"
+ },
+ "WWS_SaabJ35DDrakenstartengineandtaxiing.ogg": {
+  "licence": "cc-by-4.0",
+  "author": "Work With Sounds / Torsten Nilsson",
+  "page": "https://commons.wikimedia.org/wiki/File:WWS_SaabJ35DDrakenstartengineandtaxiing.ogg",
+  "title": "File:WWS SaabJ35DDrakenstartengineandtaxiing.ogg",
+  "sha256": "4162d7c726e51f507b953bcfd032e70d91e0aaee2f0ac593d9192d9442c084e4"
+ },
+ "WWS_SaabJ35DDraken8211passingtwotimes.ogg": {
+  "licence": "cc-by-4.0",
+  "author": "Work With Sounds / Torsten Nilsson",
+  "page": "https://commons.wikimedia.org/wiki/File:WWS_SaabJ35DDraken8211passingtwotimes.ogg",
+  "title": "File:WWS SaabJ35DDraken8211passingtwotimes.ogg",
+  "sha256": "56adda772ca255ff60fe18ab93880e23c368fc70ff65a54260070aab33037f62"
+ },
+ "F_35A_first_GAU_22_A_use.webm": {
+  "licence": "pd",
+  "author": "Jon Zanone",
+  "page": "https://commons.wikimedia.org/wiki/File:F-35A_first_GAU-22-A_use.webm",
+  "title": "File:F-35A first GAU-22-A use.webm",
+  "sha256": "45b3d53d84fd9c731fecbdec01a749944d8359eabdf0177618960b530a19e1c4"
+ },
+ "explosion-1-s1807.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/explosion-1-s1807.html",
+  "title": "explosion-1-s1807",
+  "sha256": "16c01f11104fd8cbf489f7769f7312287160efd5de00ef094f31de1c12dcd148"
+ },
+ "explosion-2-s1808.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/explosion-2-s1808.html",
+  "title": "explosion-2-s1808",
+  "sha256": "52c79b1598be53f2b33a066a0bac950051b028ec1a85b6722d1f4e058f158020"
+ },
+ "explosion-far-away-s1023.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/explosion-far-away-s1023.html",
+  "title": "explosion-far-away-s1023",
+  "sha256": "bb688dcc913c630ac7f0c22f3065954a9627af32fba902a957c3a251e6ad3c94"
+ },
+ "explosion-far-away-2-s1806.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/explosion-far-away-2-s1806.html",
+  "title": "explosion-far-away-2-s1806",
+  "sha256": "c060619e5870c4140f92e9ad55e5e9cd31fdc2fdb44dab17850a523dd7b0fc88"
+ },
+ "shot-of-winchester-magnum-xtr-s0397.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/shot-of-winchester-magnum-xtr-s0397.html",
+  "title": "shot-of-winchester-magnum-xtr-s0397",
+  "sha256": "98f5de40d9d346272cbcc8efe5d7d72ef3f47ba60c3bfdc6166908267523d971"
  }
 }

@@ -50,8 +50,9 @@ const ACTIONS := {
 	"jet_rudder_left": ["Caccia: timone a sinistra", ["k:Q", "b:9"]],
 	"jet_rudder_right": ["Caccia: timone a destra", ["k:E", "b:10"]],
 	"jet_brake": ["Caccia: freno", ["k:Space", "b:1"]],
+	"jet_fire": ["Caccia: cannone (o tasto sinistro del mouse)", ["k:Ctrl", "m:1", "b:2"]],
 	"jet_gear": ["Caccia: carrello", ["k:G", "b:11"]],
-	"jet_smoke": ["Caccia: fumo", ["k:F", "b:2"]],
+	"jet_smoke": ["Caccia: fumo", ["k:F", "b:14"]],
 	"jet_assist": ["Caccia: aiuto al volo sì / no", ["k:T", "b:12"]],
 	"bike_back": ["Moto: peso indietro (impennata)", ["k:Shift", "a:1+"]],
 	"bike_front": ["Moto: peso avanti (stoppie)", ["k:Ctrl", "a:1-"]],
@@ -61,6 +62,13 @@ const ACTIONS := {
 	"boat_left": ["Barca: timone a sinistra", ["k:A", "k:Left", "a:0-"]],
 	"boat_right": ["Barca: timone a destra", ["k:D", "k:Right", "a:0+"]],
 	"boat_horn": ["Barca: sirena", ["k:H", "b:7"]],
+	"foot_forward": ["A piedi: avanti", ["k:W", "k:Up", "a:1-"]],
+	"foot_back": ["A piedi: indietro", ["k:S", "k:Down", "a:1+"]],
+	"foot_left": ["A piedi: a sinistra", ["k:A", "k:Left", "a:0-"]],
+	"foot_right": ["A piedi: a destra", ["k:D", "k:Right", "a:0+"]],
+	"foot_run": ["A piedi: corri", ["k:Shift", "a:5+"]],
+	"foot_jump": ["A piedi: salta", ["k:Space", "b:0"]],
+	"foot_talk": ["A piedi: parla", ["k:E", "b:2"]],
 }
 ## What an action of a Ride begins with (garage/README.md); the others are the car's. A key can have a meaning in each.
 const GROUPS := ["jet_", "boat_", "bike_", "foot_"]
@@ -188,8 +196,8 @@ func rebind(action: String, event: InputEvent) -> String:
 		if a != action and code in codes(a) and _same_time(a, action):
 			lost = ACTIONS[a][0]
 			_set_events(a, codes(a).filter(func(c: String) -> bool: return c != code))
-	var pad := not code.begins_with("k:")
-	var rest := codes(action).filter(func(c: String) -> bool: return pad == c.begins_with("k:"))
+	var pad := not code.left(2) in ["k:", "m:"]
+	var rest := codes(action).filter(func(c: String) -> bool: return c.left(2) in ["k:", "m:"] if pad else c.left(2) != code.left(2))
 	_set_events(action, ([code] + rest) if not pad else (rest + [code]))
 	var cfg := ConfigFile.new()
 	for a: String in ACTIONS:
@@ -205,6 +213,8 @@ static func to_code(e: InputEvent) -> String:
 		return "k:" + OS.get_keycode_string(k)
 	if e is InputEventJoypadButton:
 		return "b:%d" % e.button_index
+	if e is InputEventMouseButton:
+		return "m:%d" % e.button_index
 	if e is InputEventJoypadMotion:
 		return "a:%d%s" % [e.axis, "+" if e.axis_value >= 0.0 else "-"]
 	return ""
@@ -216,6 +226,11 @@ static func from_code(c: String) -> InputEvent:
 		"k:":
 			var e := InputEventKey.new()
 			e.physical_keycode = OS.find_keycode_from_string(v)
+			return e
+		"m:":
+			var e := InputEventMouseButton.new()
+			e.button_index = int(v) as MouseButton
+			e.device = -1
 			return e
 		"b:":
 			var e := InputEventJoypadButton.new()
@@ -242,6 +257,8 @@ static func label(c: String) -> String:
 				return v
 			var k := DisplayServer.keyboard_get_label_from_physical(OS.find_keycode_from_string(v))
 			return OS.get_keycode_string(k) if k != KEY_NONE else v
+		"m:":
+			return ["", "Mouse sinistro", "Mouse destro", "Rotella"][int(v)] if int(v) < 4 else "Mouse " + v
 		"b:":
 			return PAD[int(v)] if int(v) < PAD.size() else "Tasto " + v
 		"a:":
