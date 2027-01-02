@@ -1060,6 +1060,8 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - Fire that is only added (`blend_add`) to a sunlit road turns to cream: the grey of the road comes on top of the orange (seen on the main PC, 2027-01-02).
   `blend_premul_alpha` with the fire's thickness in ALPHA covers part of what is behind it.
 - The same fire is orange by day and a white spot at night, when the exposure is wide open: `Exhaust` takes `daylight.night` into account.
+- Cost on the main PC (Ultra, 1440p, 99a0696c, one run): standing 14.53 ms, a full bang every 0.12 s 14.99, slide with tyre smoke 15.33, among the marks 14.46.
+  One picture of 90 ms during the bangs (43 ms standing): not explained. The first bang builds no programs and takes 0.06 ms of script (`exhaust_look -- --first=1`).
 - `engine.throttle` is no measure of the driver's foot, the traction control and the shifts cut it: the bangs of a lift look at `car.gas`.
 - A tyre mark must not end when the wheel grips for a moment: the ABS cut one braking into dozens of pieces (one node each). `SkidMarks.GAP`.
 - The sources of the recordings in the draft `godot-recordings`: its `sources.json` only has the last fetch. The licences of the exhaust recordings are in

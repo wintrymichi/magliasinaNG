@@ -2,6 +2,7 @@ extends Node
 ## The exhaust's bangs and the tyres' marks, on a road without a map: counts and pictures. With --drive=1 (headless is enough) no pictures but a
 ## check: a car drives, lifts, shifts, brakes, spins its wheels; the marks must lie on the road, stay after an origin move and be as many as asked.
 ##   xvfb-run godot --fixed-fps 60 --path godot/game res://tests/exhaust_look.tscn -- --out=<folder> [--hour=12] [--car=1] [--only=pop,marks]
+##   with --first=1: does the first bang build programs for the card?
 ##   godot --headless --fixed-fps 120 --path godot/game res://tests/exhaust_look.tscn -- --drive=1
 
 var car := Car.new()
@@ -14,7 +15,7 @@ var _pops := []
 
 
 func _ready() -> void:
-	get_window().size = Vector2i(1280, 720)
+	get_window().size = Vector2i(1280, 720) if Game.option("first") == "" else Vector2i(240, 136)
 	var day := Daylight.new()
 	add_child(day)
 	Sound.hour = float(Game.option("hour", "12"))
@@ -46,6 +47,8 @@ func _ready() -> void:
 	WorldOrigin.shifted.connect(func(d: Vector3) -> void: car.shift(d))
 	if Game.option("drive") == "1":
 		_drive.call_deferred()
+	elif Game.option("first") == "1":
+		_first.call_deferred()
 	else:
 		_look.call_deferred()
 
@@ -175,6 +178,34 @@ func _shot(name: String) -> void:
 
 func _view(from: Vector3, to: Vector3) -> void:
 	cam.look_at_from_position(from, to)
+
+
+## Does the first bang make the card build programs, in spite of DrawAhead? That would be a long picture while driving.
+func _first() -> void:
+	add_child(DrawAhead.new(Exhaust.samples))
+	add_child(DrawAhead.new(SkidMarks.sample))
+	await _go(0)
+	_view(car.global_position + Vector3(0, 2.1, 6.4), car.global_position + Vector3(0, 0.9, 0))
+	for i in DrawAhead.PICTURES + 10:
+		await RenderingServer.frame_post_draw
+	for what: String in ["nothing", "bang", "bang again"]:
+		var was := _built()
+		var t := Time.get_ticks_usec()
+		if what != "nothing":
+			exhaust.pop(1.0)
+		var ms := (Time.get_ticks_usec() - t) / 1000.0
+		for i in 6:
+			await RenderingServer.frame_post_draw
+		var now := _built()
+		print("%-11s pop() %.2f ms, programs built (canvas, mesh, surface, draw, special): %s" % [what, ms, range(5).map(func(i: int) -> int: return now[i] - was[i])])
+		await _for(0.2)
+	get_tree().quit()
+
+
+func _built() -> Array:
+	return [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH,
+			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW,
+			RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION].map(func(k: int) -> int: return RenderingServer.get_rendering_info(k))
 
 
 func _look() -> void:
