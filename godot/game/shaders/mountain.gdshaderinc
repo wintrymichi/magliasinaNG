@@ -7,7 +7,7 @@ global uniform sampler2D crag_tex : filter_linear_mipmap_anisotropic, repeat_ena
 const float CRAG_M = 12.0;                                       // and four and sixteen times as much, for farther away
 const float CRAG_SLOPE = 1.15;
 const vec3 ROCK_COLD = vec3(0.128, 0.131, 0.134);
-const vec3 ROCK_WARM = vec3(0.152, 0.126, 0.090);
+const vec3 ROCK_WARM = vec3(0.146, 0.126, 0.097);
 const vec3 ALP_GREEN = vec3(0.052, 0.078, 0.018);
 const vec3 ALP_DRY = vec3(0.112, 0.096, 0.036);
 const float TREES_END = 2250.0;                                  // m above the sea, as TreeLibrary.TREES_END
@@ -40,10 +40,14 @@ vec3 alp_meadow(vec2 at, float south, float lod) {
 	return mix(ALP_GREEN, ALP_DRY, clamp(0.30 + n + 0.55 * south, 0.0, 1.0)) * clamp(1.0 + deep, 0.45, 1.5);
 }
 
-vec4 crag_read(vec2 q, vec2 dx, vec2 dy, vec3 share) {
+// four sizes: 12, 48, 192 and 384 m, the last one softer than a pixel needs
+vec4 crag_read(vec2 q, vec2 dx, vec2 dy, vec4 share) {
 	vec4 sum = vec4(0.0, 0.0, 1.0, 0.0);
 	float k = 1.0 / CRAG_M;
-	for (int i = 0; i < 3; i++) {
+	for (int i = 0; i < 4; i++) {
+		if (i == 3) {
+			k *= 2.0; dx *= 1.8; dy *= 1.8;
+		}
 		if (share[i] > 0.01) {
 			vec4 t = textureGrad(crag_tex, q * k, dx * k, dy * k);
 			sum.xy += (t.rg * 2.0 - 1.0) * share[i];
@@ -64,7 +68,9 @@ vec3 crag(vec3 p, vec3 dx, vec3 dy, vec3 flat_n, float up, inout vec3 n) {
 	float pixel = sqrt(length(dx) * length(dy));
 	float l = 0.5 * log2(max(pixel, 1e-4) / 0.030);
 	// near by the stones and the big forms under them, far away the big forms alone
-	vec3 share = vec3(1.0 - clamp(l, 0.0, 1.0), mix(0.55, 1.0, clamp(l + 0.5, 0.0, 1.0)) * (1.0 - 0.6 * clamp(l - 1.0, 0.0, 1.0)), mix(0.30, 1.15, clamp(l, 0.0, 1.0)));
+	float peaks = clamp(l - 2.7, 0.0, 1.0);
+	vec4 share = vec4(1.3 - 1.3 * clamp(l, 0.0, 1.0), mix(0.35, 0.9, clamp(l + 0.5, 0.0, 1.0)) * (1.0 - clamp(l - 0.7, 0.0, 1.0)), mix(0.22, 1.0, clamp(l, 0.0, 1.0)) * (1.0 - peaks), 1.2 * peaks);
+	float away = clamp(l - 0.8, 0.0, 1.0);                     // kilometres off each block is a pixel: with its full contrast the mountain is salt and pepper
 	float light = 0.0, number = 0.0;
 	vec3 add = vec3(0.0);
 	if (w.y > 0.03) {
@@ -79,6 +85,8 @@ vec3 crag(vec3 p, vec3 dx, vec3 dy, vec3 flat_n, float up, inout vec3 n) {
 		vec4 t = crag_read(vec2(p.x, -p.y), vec2(dx.x, -dx.y), vec2(dy.x, -dy.y), share);
 		add += w.z * vec3(t.x, t.y, 0.0); light += w.z * t.z; number += w.z * t.w;
 	}
+	light = mix(light, 0.5 + 0.5 * light, away);
+	number *= 1.0 - 0.75 * away;
 	n = normalize(n + add * CRAG_SLOPE);
 	vec2 at = vec2(p.x, -p.z);
 	float lod = clamp(log2(max(pixel, 1e-4) * 20.0), 0.0, 8.0);

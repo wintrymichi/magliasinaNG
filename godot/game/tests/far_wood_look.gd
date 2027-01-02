@@ -98,6 +98,8 @@ func _variants(what: String) -> void:
 			list = a.substr(11)
 	if list == "":                           # or from a file beside the pictures, which can still change while the run waits for its turn
 		list = FileAccess.get_file_as_string("%s/variants.txt" % Game.option("out", "/tmp/shots")).strip_edges()
+	if list == "":
+		return
 	var files := ["tree.gdshaderinc", "terrain.gdshader", "far.gdshader"].map(func(f: String) -> Resource: return load("res://shaders/" + f))
 	var was := files.map(func(f: Resource) -> String: return f.code)
 	for one in list.split(";", false):
