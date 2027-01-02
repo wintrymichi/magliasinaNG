@@ -70,14 +70,13 @@ func fetch() -> void:
 
 ## What comes into the picture with the first shot.
 func _ahead() -> Array:
-	var out := []
-	for p: GPUParticles3D in [_smoke, gun._puffs[0]._fire]:
-		var q := p.duplicate() as GPUParticles3D
-		q.amount = 2
-		q.one_shot = false
-		q.emitting = true
-		out.append(q)
-	return out
+	var q := _smoke.duplicate() as GPUParticles3D
+	q.amount = 2
+	q.emitting = true
+	var blast := MeshInstance3D.new()
+	blast.mesh = gun._puffs[0].mesh
+	blast.material_override = gun._puffs[0].material_override
+	return [q, blast]
 
 
 func board() -> void:

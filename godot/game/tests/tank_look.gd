@@ -1,9 +1,9 @@
 extends Node3D
 ## Pictures of the tank on a grey plane, driven by the real physics: standing, close, turning, with the gun to the side.
-##   xvfb-run godot --fixed-fps 60 --path godot/game res://tests/tank_look.tscn -- --out=<folder> [--only=front,back,side,close,tracks,turn,step]
+##   xvfb-run godot --fixed-fps 60 --path godot/game res://tests/tank_look.tscn -- --out=<folder> [--only=front,back,side,close,tracks,turn,step,shot]
 
 const SHOTS := {"front": [Vector3(-7.5, 2.6, -9.5), 38.0], "back": [Vector3(7.0, 3.2, 10.0), 38.0], "side": [Vector3(-13.0, 1.6, 0.0), 36.0], "close": [Vector3(-3.6, 2.9, -2.9), 50.0],
-	"tracks": [Vector3(-4.6, 0.9, -4.6), 40.0], "turn": [Vector3(7.0, 5.0, -9.0), 40.0], "step": [Vector3(-12.0, 1.8, -2.0), 40.0]}
+	"tracks": [Vector3(-4.6, 0.9, -4.6), 40.0], "turn": [Vector3(7.0, 5.0, -9.0), 40.0], "step": [Vector3(-12.0, 1.8, -2.0), 40.0], "shot": [Vector3(-15.0, 2.6, -9.0), 48.0]}
 
 var car := Car.new()
 var mover: TankMover
@@ -49,12 +49,42 @@ func _ready() -> void:
 		cam.fov = SHOTS[n][1]
 		cam.look_at(x * Vector3(0, 1.1, -0.6 if n != "close" else 0.3))
 		RenderingServer.render_loop_enabled = true
+		if n == "shot":
+			await _shot(out)
+			continue
 		for i in 5:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_window().get_texture().get_image().save_jpg("%s/look_%s.jpg" % [out, n], 0.93)
 		print("saved ", n)
 	get_tree().quit()
+
+
+## The shot without the game round it: fire, smoke and dust as TankGun makes them.
+func _shot(out: String) -> void:
+	if Daylight.soft_noise == null:          # as Daylight makes it
+		var n := FastNoiseLite.new()
+		n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		n.frequency = 0.06
+		n.fractal_octaves = 4
+		Daylight.soft_noise = Daylight._volume(n, 32)
+	var smoke := TankSmoke.new()
+	add_child(smoke)
+	cam.look_at(Vector3(0, 1.8, -5.5))
+	for i in 3:
+		await get_tree().process_frame
+	var m := body.muzzle()
+	smoke.start(m, Vector3.ZERO, 0.0)
+	mover.kick(-m.basis.z, m.origin, TankGun.KICK)
+	for i in 100:
+		var slid := maxf(TankGun.SLIDES - i / 60.0 * 0.55, 0.0)
+		body.global_transform = car.global_transform
+		body.roll(mover.run, mover.lift)
+		body.aim(0.0, 0.0, slid)
+		await get_tree().process_frame
+		if i in [2, 6, 14, 30, 60, 99]:
+			await RenderingServer.frame_post_draw
+			get_window().get_texture().get_image().save_jpg("%s/look_shot_%02d.jpg" % [out, i], 0.93)
 
 
 func _for(s: float) -> void:

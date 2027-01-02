@@ -1606,3 +1606,7 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
 - `np.convolve` with a window of 26,000 samples takes minutes for a few seconds of sound: `recordings.steady` goes by the spectrum now, same result, 2 s for all of the tank's sounds.
 - A car of the traffic that was only touched drives on after 2.5 s and its body is freed: a test that holds on to one must set `pushed`.
 - bpy: a turned part whose outline does not close at the axis was capped; rings (tyres) need `ring=True` in `lathe`, or the wheels are black discs.
+- The gun's smoke was made of puffs at first: outside the game, without `surface_noise`, they were round balls, and the star of the jet's cannon looked drawn. It is one volume now
+  (`muzzle_blast.gdshader`): a box, 32 to 44 steps, shapes that grow with the age, the noise carried along with the gas. `LIGHT_VERTEX` must be set to the cloud's depth, or the light is that
+  of the box's far side. Not measured on the card yet.
+- `ps aux | grep "[G]odot_v4.8"` kills its own shell when the same command line holds the path of Godot further on.
