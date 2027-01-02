@@ -94,7 +94,7 @@ func _process(_dt: float) -> void:
 
 func _physics_process(dt: float) -> void:
 	_follow_origin()
-	var wet := Graphics.get_option("road") / 2.0
+	var wet := maxf(Graphics.get_option("road") / 2.0, Daylight.soaked * Weather.open_air)
 	var drives := not car.freeze and car.wings == null
 	for i in 4:
 		var w := car.wheels[i]

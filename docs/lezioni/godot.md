@@ -1075,3 +1075,18 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - A tyre mark must not end when the wheel grips for a moment: the ABS cut one braking into dozens of pieces (one node each). `SkidMarks.GAP`.
 - The sources of the recordings in the draft `godot-recordings`: its `sources.json` only has the last fetch. The licences of the exhaust recordings are in
   `git show 4eda261a:godot/game/audio/source/sources.json`. The loud hits in "Renault Clio IV RS Trophy" are the drums of its music, not pops.
+
+## Rain and thunderstorms (2027-01-02)
+
+- Patterns of drops, rings and streaks live in world coordinates and the origin moves by 384 m: every period must divide 384, or all drops jump.
+- `ivec2 & int` does not compile in a Godot shader: `& ivec2(63)`.
+- Looped rain normalised by its mean loudness clipped (peaks up to 3 times full scale, single drops on the microphone): `make_sounds.py` has a "soft" limiter.
+- A closed sky with fog made the far trees yellow-brown: `fog_sun_scatter` must be 0 in rain, there is no sun to scatter.
+- A flash as strong at night as by day burns the picture out, the exposure is wide open then: a quarter of it is enough.
+- The flash uses the sun's own light. One more light would be another program for every material, and a long picture at the first lightning.
+- Rain eased in over some seconds at first. The player chooses it in the menu and wants to see it: it is there at once now.
+- Flashes: at most three lights in a second, and the row "Lampi" turns them down or off (photosensitive players).
+- Wet grip 0.72 of the dry: 100 to 0 km/h takes 1.34 to 1.38 times the dry way (`flat_test`). Under a roof or in a tunnel the road is dry.
+- A picture of the real map costs about 5 minutes in the cloud: look at drops with `tests/rain.tscn`, at a whole storm with `tests/storm_test.tscn`.
+- A test scene with a parse error does not end, it waits for the timeout: look at the first lines of its log at once.
+- `graphics_test` needs the folder /tmp/shots, else only its picture fails.
