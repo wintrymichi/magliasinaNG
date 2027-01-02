@@ -17,7 +17,8 @@ func _shot(name: String) -> void:
 
 
 func _ready() -> void:
-	get_window().size = Vector2i(640, 360)      # small: without a graphics card the menu's 3D is slow
+	if Game.option("size") == "":
+		get_window().size = Vector2i(640, 360)  # small: without a graphics card the menu's 3D is slow
 	_run.call_deferred()
 
 
@@ -43,6 +44,8 @@ func _run() -> void:
 			var t := Time.get_ticks_usec()
 			await get_tree().process_frame
 			slow = maxf(slow, (Time.get_ticks_usec() - t) / 1000.0)
+			if Time.get_ticks_usec() - t > 60000:
+				printerr("         %.0f ms at %.2f s of the video" % [(Time.get_ticks_usec() - t) / 1000.0, intro._player.stream_position if is_instance_valid(intro) else -1.0])
 			if intro._player.stream_position > 1.5 and not shot:
 				shot = true
 				await _shot(mode + "_video")
@@ -61,6 +64,15 @@ func _run() -> void:
 				await get_tree().process_frame
 			await _shot("play_fade")
 			Engine.time_scale = 1.0
+			if g.loading.visible:            # not loaded yet: the sheet on which the video ended, then the place
+				_ok("all Ticino is under the video", g.loading._place.text == "Ticino" and g.loading._map.metres_px > 20.0)
+				while is_instance_valid(intro):
+					await get_tree().process_frame
+				await _shot("play_sheet")
+				await get_tree().create_timer(1.6).timeout
+				if g.loading.visible:
+					_ok("then the place", g.loading._place.text != "Ticino")
+					await _shot("play_place")
 		_ok("full speed again", not g.world.gentle)
 	while not g.menu.visible:
 		await get_tree().process_frame

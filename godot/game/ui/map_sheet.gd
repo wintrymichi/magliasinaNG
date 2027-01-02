@@ -328,7 +328,7 @@ func _draw_over() -> void:
 			p.x -= w / 2.0
 		var box := Rect2(p - Vector2(0, px), Vector2(w, px + 4.0))
 		if n[0] == mark_name or small >= 8 and (kind == "part" or kind == "peak") or not Rect2(Vector2.ZERO, _over.size).grow(-4.0).encloses(box) \
-				or taken.any(func(t: Rect2) -> bool: return t.intersects(box.grow(14.0))):
+				or taken.any(func(t: Rect2) -> bool: return t.intersects(box.grow(14.0 if _grid_m <= 1000.0 else 2.0))):
 			continue
 		taken.append(box)
 		small += int(kind == "part" or kind == "peak")
