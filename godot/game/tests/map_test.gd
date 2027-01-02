@@ -84,6 +84,20 @@ func _ready() -> void:
 	for i in 90:
 		await get_tree().process_frame
 	_ok("the minimap is there while driving", g.minimap.visible)
+	var mini := g.minimap
+	for i in 1500:
+		await get_tree().process_frame
+		if not mini.ground.busy():
+			break
+	var here := Vector2i((mini._mid / 384.0).floor())
+	_ok("the minimap has painted the ground here: %d tiles" % mini.ground.near.size(), mini.ground.near.has(here) and mini.ground.near[here][0] != null)
+	_ok("and the large picture under it", mini.ground.far.size() > 0)
+	var t0 := Time.get_ticks_usec()
+	for i in 200:
+		mini.look(0.0 if i % 2 else 0.5)
+	var us := (Time.get_ticks_usec() - t0) / 200.0
+	_ok("moving it costs little: %.0f us a frame" % us, us < 1000.0)
+	print("     road \"%s\", limit %d, %.0f m" % [mini._name, mini._limit, mini._high])
 	await _shot("minimappa")
 	await _key(KEY_M, 109)
 	_ok("M opens the map, the drive waits", map.visible and g.menu.visible and g.car.freeze and not g.minimap.visible)

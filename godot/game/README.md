@@ -136,7 +136,7 @@ player's PC).
 | `ui/map/map_tiles.gd` | The printed map in squares out of `.tmap` files: `ui/map/overview.tmap` is in the game, `ticino.tmap` with every scale (866 MB) lies in `zones` beside the packs (without it the roads and village names are drawn from 10 m a pixel on). Made by [`../export/map/fetch_swisstopo.py`](../export/map/fetch_swisstopo.py) where swisstopo can be reached |
 | `ui/map/map_roads.gd`, `roads.bin` | Every road with its name; `nearest()` is used by the R key, the map and the minimap. Made by `../export/map/roads.py`: again when the level's roads change |
 | `ui/map/map_places.gd`, `places.bin` | Addresses and names, and the search. Made by `../export/map/places.py` |
-| `ui/map/minimap.gd` | The minimap at the bottom left (option "Minimappa"); the climb of a race stands above it |
+| `ui/map/minimap.gd`, `map_ground.gd`, `shaders/mini_*.gdshader` | The minimap at the bottom left (option "Minimappa"), a relief model from above: ground out of the zones' terrain, roads, houses in the colours of their roofs, the road's name, its speed limit, above 650 m the altitude. A tile of 384 m at a time is made on a worker, a frame only moves it. `roofs.bin` by [`../export/map/roofs.py`](../export/map/roofs.py), `ground.bin` (lakes, the whole map at 24 m a pixel for the jet) by [`../export/map/ground.py`](../export/map/ground.py): both again when the level changes. The climb of a race stands above it |
 | `tools/build_pack.gd` | Exported zone to Godot resources and `.pck`; stops at a material without a licence or from BeamNG |
 | `tools/make_synth.py` | A small made-up zone, to work without the map |
 
@@ -195,7 +195,7 @@ xvfb-run godot --rendering-method gl_compatibility --fixed-fps 60 --path godot/g
 godot --headless --path godot/game res://tests/map_data_test.tscn                                       # search, nearest road, way to the door; no map packs
 godot --headless --max-fps 60 --path godot/game res://tests/map_test.tscn -- --packages=<f> --spawn=magliaso_paese   # the map in the game: type, go there, R, click
 godot --headless --max-fps 120 --path godot/game res://tests/map_play.tscn -- --packages=<f> --part=rescue --spawn=paradiso --traffic=0   # R from meadows, slopes, upside down; with a card --part=fps, pictures (its header)
-xvfb-run godot --rendering-method gl_compatibility --resolution 1600x900 --path godot/game res://tests/map_look.tscn -- --out=<folder> --dirs=<folder of ticino.tmap>   # its pictures, seconds
+xvfb-run godot --rendering-method gl_compatibility --resolution 1600x900 --path godot/game res://tests/map_look.tscn -- --out=<folder> --dirs=<folder of ticino.tmap>   # its pictures, seconds; the minimap's ground with --terrain=<folder of <column>_<row>.res out of a pack's terrain/>, --list= leaves the large map out
 godot --headless --path godot/game res://tests/controls_test.tscn                                       # files of keys saved by older versions, no map, 5 s
 godot --headless --path godot/game res://tests/menu_test.tscn -- --packages=<f>                      # menu and controls (needs Magliaso); --radio=1: the radio too
 xvfb-run godot --path godot/game res://tests/menu_look.tscn -- --out=<folder> --behind=<picture>         # every page of the menu in seconds, no map loaded
