@@ -749,6 +749,8 @@ Where things are: `shaders/house.gdshaderinc` (plaster of three ages, slabs, bri
 - Fire over a blue sky turned pink: weak red light over blue. The cool rim glows less (power 2.6) and has no blue in it.
 - In `--fixed-fps` tests the game runs faster than the map loads and holds the jet: count only steps in which it is not frozen, or no round is ever fired.
 - Pictures of particles need drawn frames: 30 frames a second with the software renderer took minutes, 10 to 15 are enough.
+- With `Destruction.explode`: houses 300 to 1,500 m away get holes (`jet_test --only=house`, with `--max-fps 100`, not `--fixed-fps`: walls get their bodies by the clock, and in fast time
+  the rounds fly through the house into the ground). No picture over 20 ms headless when the test runs alone; beside two other tests 30 pictures were over 33 ms: measure alone.
 - A search-only run of the recordings workflow overwrites `sources.json` of the draft release: the run that fetches must list every file again.
 
 ## Daylight after free photos of Lugano (31.12.2026)

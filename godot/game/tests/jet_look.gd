@@ -5,6 +5,7 @@ extends Node
 ## Each: name, m over the runway, m/s, then what is done, joined by "/": mode (view), bank, pull, burner, smoke, gear, back (m before
 ## the runway), secs (flown before the picture), crash (secs after it), turn (of the camera on the runway), shoot (m to the car of the
 ## traffic that it shoots at; --traffic=3), for (secs of it), near (the picture from that many m beside the car), after (secs after the last shot).
+## --house=64,278.5,-404,1.2: it shoots at that wall instead.
 
 var g: Game
 
@@ -117,11 +118,17 @@ func _shoot(how: Dictionary) -> Camera3D:
 		print("no car to shoot at")
 		return null
 	var who: TrafficAgent = all[0][0]
+	var house := Game.option("house").split_floats(",")       # x,y,z in tile 26_14, and the yaw from which it is shot at
 	var at := [g.traffic.pose(all[0]).origin, 0]
 	var along: Vector3 = all[0][4]
 	var out := (-along * 0.9 + Vector3(0, 0.34, 0) + along.cross(Vector3.UP) * 0.25).normalized()
+	if house.size() == 4:
+		who = null
+		at[0] = WorldOrigin.to_scene(Jet.RUNWAY.tile, Vector3(house[0], house[1], house[2]))
+		out = -Vector3(1.0, -0.4, 0.25).rotated(Vector3.UP, house[3]).normalized()
+		along = out.slide(Vector3.UP).normalized()
 	_hold = func() -> void:
-		var q := g.traffic.copy_of(who)
+		var q := g.traffic.copy_of(who) if who else []
 		if q and not g.traffic.bodies.taken.has(who):
 			at[0] = g.traffic.pose(q).origin
 		var p: Vector3 = at[0] + Vector3(0, 0.6, 0)
@@ -132,11 +139,14 @@ func _shoot(how: Dictionary) -> Camera3D:
 		g.car.hit = 0.0
 		g.jet.gun.trigger = at[1] > 0 and at[1] < how.get("for", 1.0) * 120
 		at[1] += int(at[1] > 0)
-	for i in 30:
+	for i in 30 if who else 200:
 		await get_tree().physics_frame
 	g._moving = true
 	await g.world.load_now(float(Game.option("reach", "1500")))
 	g._moving = false
+	var until := Time.get_ticks_msec() + 6000           # the walls there get their bodies by the clock, not by the test's fast time
+	while Time.get_ticks_msec() < until:
+		await get_tree().physics_frame
 	at[1] = 1
 	var eye: Camera3D = null
 	if how.has("near"):
@@ -147,6 +157,7 @@ func _shoot(how: Dictionary) -> Camera3D:
 		eye.look_at(at[0] + Vector3(0, 1.5, 0))
 		eye.fov = 55.0
 		eye.make_current()
+		Settings._cfg.set_value("display", "minimap", 0)        # not saved
 		g.jet.hud._view.hide()
 	var quiet: float = how.get("for", 1.0) + how.get("after", 0.0) - 1.0
 	while at[1] < quiet * 120:
@@ -160,6 +171,11 @@ func _shoot(how: Dictionary) -> Camera3D:
 				eye.global_position = w.now.origin + Vector3(0.75, 0.0, 0.55).normalized() * how.near + Vector3(0, 2.0, 0)
 				eye.look_at(w.now.origin + Vector3(0, 1.0, 0))
 				break
+		if eye and who == null and g.jet.gun.aim.is_finite():      # down the line on which the rounds come: nothing hides it
+			if at.size() == 2:
+				at.append(g.jet.gun.aim)
+			eye.global_position = at[2] + out.rotated(Vector3.UP, 0.25) * how.near
+			eye.look_at(at[2])
 		print("  small picture at %d ms, %.2f s" % [Time.get_ticks_msec(), at[1] / 120.0])
 	print("  fired %d, %s, %s" % [g.jet.gun.fired, g.jet.gun.hits, g.explosions.stats])
 	for w in g.traffic.bodies.wrecks:
