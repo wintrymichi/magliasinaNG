@@ -2,7 +2,7 @@
 
   python godot/trees/make_far.py <raw pictures> <game folder>
 
-far_albedo.webp and far_normal.webp hold 5 x 6 layers, each with 8 sides and 3 heights. Alpha of the first: the tree's
+far_albedo.webp and far_normal.webp hold 5 x 7 layers, each with 8 sides and 3 heights. Alpha of the first: the tree's
 outline; of the second: the shade inside the crown.
 """
 import glob
@@ -15,7 +15,7 @@ from PIL import Image
 
 RAW, GAME = sys.argv[1:3]
 W, H, K = 192 * 8, 256 * 3, 3
-COLS, ROWS = 5, 6
+COLS, ROWS = 5, 7
 Image.MAX_IMAGE_PIXELS = None
 
 

@@ -17,8 +17,12 @@ var last := 0.0
 
 ## Kept for the collision only: something else is drawn in its place (TreeLibrary.plant).
 var silent := false
+## Of every instance one number for its shader (INSTANCE_CUSTOM.z), or empty: RoadPlants.hedges.
+var kinds := PackedFloat32Array()
 ## What build(true) made; it is drawn from when the node enters the scene (TicinoWorld.MESHES_A_FRAME).
 var made: MultiMesh
+## Too far away to be drawn: its list of places is not on the card (ChunkRange).
+var waits := false
 const SOFT := 0.1                      ## part of the distance, before and behind a change of level, in which both are drawn
 ## The same numbers as in the shader's global parameters; the second is the player's choice (Graphics "detail").
 static var grass := 1.0
@@ -30,12 +34,12 @@ static var detail_was := 1.0
 ## Sets the distances of anything of a tile that has detail levels. `n` keeps the packaged ones as meta.
 static func apply(n: GeometryInstance3D) -> void:
 	var own: Vector2 = n.get_meta("span", Vector2(n.visibility_range_begin, n.visibility_range_end))
-	if own == Vector2.ZERO and not n.has_meta("span"):      # with "span": the last level, standing in for all the finer ones
+	if own == Vector2.ZERO and not n.has_meta("span") and not n.has_meta("cells"):      # with "span": the last level, standing in for all the finer ones
 		return
 	n.set_meta("span", own)
 	var k := minf(detail, detail_was)
 	var k_end := maxf(detail, detail_was)
-	var h := 0.0
+	var h: float = n.get_meta("half", 0.0)               # of a mesh that holds pieces of a whole tile: each measures by its own middle
 	var c := n as InstanceChunk
 	if c:
 		h = c.half
@@ -94,11 +98,11 @@ static func set_last(n: GeometryInstance3D, m: float) -> void:
 
 ## May run on a worker thread, before the node is in the scene.
 func build(later := false) -> void:
-	if multimesh != null or made != null or silent:
+	if multimesh != null or made != null or silent or waits:
 		return
 	var m := MultiMesh.new()
 	m.transform_format = MultiMesh.TRANSFORM_3D
-	m.use_custom_data = lod != Vector3.ZERO or last > 0.0
+	m.use_custom_data = lod != Vector3.ZERO or last > 0.0 or not kinds.is_empty()
 	m.mesh = mesh
 	m.instance_count = xf.size() / 12
 	if m.use_custom_data:
@@ -106,6 +110,8 @@ func build(later := false) -> void:
 		var tail := PackedFloat32Array([lod.x, lod.y, lod.z, last])
 		for i in m.instance_count:
 			buf.append_array(xf.slice(i * 12, i * 12 + 12))
+			if kinds:
+				tail[2] = kinds[i]
 			buf.append_array(tail)
 		m.buffer = buf
 	else:
@@ -114,6 +120,16 @@ func build(later := false) -> void:
 		made = m
 	else:
 		multimesh = m
+
+
+func come() -> void:
+	waits = false
+	build()
+
+
+func leave() -> void:
+	waits = true
+	multimesh = null
 
 
 func _enter_tree() -> void:

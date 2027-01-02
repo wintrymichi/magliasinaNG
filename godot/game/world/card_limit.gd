@@ -13,10 +13,10 @@ extends Node
 
 const MARKS: Array[float] = [0.84, 0.88, 0.92]          ## parts of the card's memory
 const KEEP: Array[float] = [1.0, 0.8, 0.62, 0.45]       ## what is left of the distances of the detail levels
-const SLACK := 0.10                                     ## so far below its mark a step is taken back
+const SLACK := 0.07                                     ## so far below its mark a step is taken back
 const LOOK_S := 1.0
 const DOWN_S := 6.0                                     ## after a step the next one waits: the tiles need some time to go
-const UP_S := 60.0
+const UP_S := 30.0
 const UNKNOWN_MB := 12288.0
 const KEY := "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}"
 

@@ -71,7 +71,7 @@ static func materials(species: String) -> Array:
 			m.set_shader_parameter("albedo_tex", load("res://trees/textures/%s.webp" % f))
 			m.set_shader_parameter("normal_tex", load("res://trees/textures/%s_n.webp" % f))
 			out.append(m)
-		if species in ["spruce", "palm"]:
+		if species in ["spruce", "palm", "cypress"]:
 			out[1].set_shader_parameter("through", 0.2)
 		_materials[species] = out
 	return _materials[species]
@@ -82,7 +82,7 @@ const CELL := 48.0                     ## m: the near trees are kept in squares,
 const FLOATS := 14                     ## of a tree: the rows of its transform, seed, variant
 const FAR_SIDE := 192.0
 
-static var _kind := RegEx.create_from_string("tree_(oak|beech|aspen|douglasfir)_(forest|large|small|sml)|(holm_oak)_\\d|(palm)|(fluffy_bush|generibush|tree_\\w+_bush)")
+static var _kind := RegEx.create_from_string("tree_(oak|beech|aspen|douglasfir)_(forest|large|small|sml)|(holm_oak)_\\d|(palm|cypress_tree)|(fluffy_bush|generibush|tree_\\w+_bush)")
 
 
 ## Takes the packaged trees out of a tile's scene and puts the game's own in their place. The finest chunks stay, not drawn:
@@ -315,6 +315,8 @@ static func species_for(kind: String, high: float, h: float, wood: bool, pick: f
 	match kind:
 		"palm":
 			return "palm"
+		"cypress_tree":
+			return "cypress"
 		"douglasfir":
 			return "larch" if pick < smoothstep(1250.0, 1800.0, high) * 0.8 + 0.04 else "spruce"
 		"holm_oak":

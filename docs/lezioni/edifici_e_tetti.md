@@ -447,3 +447,9 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
     holes for windows. The step refuses such a level now; a swap is not touched by this, it starts from the last full build.
   - Plaster that has come off and mended pieces are gone from the game's shader altogether: kept for the oldest houses only, they were still the first thing
     one saw on the tall house at Melide, which michi's picture shows clean.
+  - **Black lines on the round tower at the Pensilina** (seen on the PC, 2027-01-02). First guess: holes lower than close_walls' 2 m; looking for edges of
+    20 cm gave ten times as many strips in Lugano (about 140,000) and the same lines in the picture. What it was, found by sending rays through the
+    pixels of the line and listing the triangles round the place: the slit is a wedge, 15 cm at the foot and nothing at the top, and the strip that closed it had
+    an upright far side, so a saw tooth stayed open at every step; below 3 cm the slit counted as closed. Strips may lean now (one trapezoid a wedge),
+    wall against wall closes from 6 mm, and a free edge that leans up to 10 cm a metre gets a strip too. About 42,000 strips in Lugano instead of
+    14,000 (counted on every eighth shape): 0.3 % more triangles. Ask the geometry first, then change the rule.

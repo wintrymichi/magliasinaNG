@@ -29,9 +29,12 @@ FACE_M = 0.5                                 # m from the top of the picture: he
 GUTTER_AT, GUTTER_M = 0.62, 0.28
 TOP_M, EDGE_M = 0.15, 0.03
 JOINT_M = 0.008
-STONE_TONE = (146.0, 145.0, 141.0)           # mean sRGB
+STONE_TONE = (134.0, 132.0, 127.0)           # mean sRGB
 WALK_M, WALK_PX = 6.0, 2048
-WALK_TONE = (126.0, 125.0, 122.5)            # paler than the road (0.21 of the light against 0.115), as fine asphalt under feet turns grey
+WALK_TONE = (106.0, 104.5, 101.5)            # paler than the road (0.14 of the light against 0.085), as fine asphalt under feet turns grey
+SLAB_TONE = (101.0, 97.0, 91.0)              # grey-brown gneiss, 0.12 of the light
+SLAB_ALONG, SLAB_ACROSS = 1.5, 1.0           # m
+GUTTER_PX = (128, 1024)                      # across the band of road_wear (0.55 m), along 8 m
 YARD_M, YARD_PX, LANE_M = 12.0, 2048, 4.0
 YARD_TONE = (113.0, 111.5, 108.5)          # between the road and the pavement (0.165 of the light)
 SEED = 311
@@ -78,7 +81,7 @@ def stone(dst):
     earth = np.array([0.215, 0.195, 0.165]) * (1 + 0.16 * grain + 0.10 * speck)[..., None]
     moss = np.clip(noise(h, w, 9, rng) + 0.7 * noise(h, w, 50, rng) - 1.1, 0, 1) * np.clip(2.2 * t - 1.1, 0, 1)
     leaf = np.clip((noise(h, w, 2.6, rng) - 2.1) * 4, 0, 1) * np.clip(2 * t - 0.6, 0, 1)
-    low = walk_ * (1 - 0.8 * fringe[..., None]) + earth * 0.8 * fringe[..., None]
+    low = walk_ * (1 - 0.5 * fringe[..., None]) + earth * 0.5 * fringe[..., None]
     low = low * (1 - moss[..., None]) + np.array([0.21, 0.225, 0.13]) * (1 + 0.2 * grain[..., None]) * moss[..., None]
     low = low * (1 - leaf[..., None]) + np.array([0.34, 0.27, 0.18]) * (1 + 0.1 * grain[..., None]) * leaf[..., None]
     under = y > FACE_M + 0.02
@@ -97,21 +100,14 @@ def walk(dst):
     grain, chip, lumps, wob = noise(n, n, 0.7, rng), noise(n, n, 1.2, rng), noise(n, n, 7, rng), noise(n, n, 22, rng)
     wrap = lambda d: (d + WALK_M / 2) % WALK_M - WALK_M / 2
     line = lambda d, w: np.clip((w / 2 + 0.004 - np.abs(d)) / 0.004, 0, 1)
-    # the strips between two joints, each laid on another day
-    joints = np.array([0.55, 3.45])
-    k = (np.searchsorted(joints, (y + 0.006 * wob).ravel()) % 2).reshape(n, n)
-    g = np.array([1.0, 0.95])[k] * (1 + 0.075 * grain + 0.05 * chip + 0.02 * lumps)
+    # no strips of another tone and no trenches right across: repeated every 6 m they were bands (michi, 2027-01-01). Two thin joints
+    joints = np.array([0.0, 3.0])
+    g = 1 + 0.075 * grain + 0.05 * chip + 0.02 * lumps
     g = np.where(chip > 2.0, g * 1.22, np.where(chip < -2.0, g * 0.74, g))             # pale chips, open pores
     hgt = 0.35 * grain + 0.35 * chip + 0.8 * lumps
     tar, fresh = np.zeros((n, n), np.float32), np.zeros((n, n), bool)
     for j in joints:
-        tar = np.maximum(tar, line(wrap(y - j) + 0.006 * wob, 0.012) * np.clip(1.0 + 0.6 * lumps, 0.2, 1))
-    # trenches: one right across, one for a house, a small square round a valve
-    for cx, cy, w, h, tone in ((3.0, 4.75, 9.0, 0.62, 0.86), (1.35, 1.9, 0.85, 1.25, 0.90), (4.7, 2.35, 0.55, 0.55, 1.10)):
-        sd = np.maximum(np.abs(wrap(x - cx)) - w / 2 if w < WALK_M else -1.0, np.abs(wrap(y - cy)) - h / 2) + 0.004 * wob
-        g, fresh = np.where(sd < 0, g * tone, g), fresh | (sd < 0.01)
-        tar = np.maximum(tar, line(sd, 0.028) * np.clip(1.2 + 0.7 * lumps, 0.25, 1))
-        hgt = np.where(sd < 0, hgt - 1.0, hgt)
+        tar = np.maximum(tar, line(wrap(y - j) + 0.002 * wob, 0.010))
     slow = noise(n, n, 110, rng) + 0.05 * noise(n, n, 9, rng)      # hair cracks: the zero lines of a slow noise, only here and there
     gy, gx = np.gradient(slow)
     away = np.abs(slow) / np.maximum(np.hypot(gx, gy), 1e-4)
@@ -130,6 +126,56 @@ def walk(dst):
     save(os.path.join(dst, "t_walk_nm.normal.png"), normal_map(hgt, 0.45))
     save(os.path.join(dst, "t_walk_r.data.png"), to8(np.clip(0.90 + 0.04 * grain - 0.22 * tar, 0, 1)))
     save(os.path.join(dst, "t_walk_ao.data.png"), ao_map(hgt, 3, 0.10))
+
+
+def slab(dst):
+    """Slabs of sawn and flamed gneiss, SLAB_ALONG x SLAB_ACROSS m, in rows along the kerb (v), every second row moved by half a slab."""
+    rng = np.random.default_rng(SEED + 3)
+    n, px = WALK_PX, WALK_M / WALK_PX
+    x, y = np.meshgrid((np.arange(n) + 0.5) * px, (np.arange(n) + 0.5) * px)
+    grain, speck, lumps = noise(n, n, 0.7, rng), noise(n, n, 1.1, rng), noise(n, n, 8, rng)
+    bands = aniso_noise(n, n, 60, 2.5, rng)                       # the layers of the gneiss, along the slab
+    rows, cols = int(round(WALK_M / SLAB_ACROSS)), int(round(WALK_M / SLAB_ALONG))
+    i = np.minimum((x / SLAB_ACROSS).astype(int), rows - 1)
+    ys = (y + (i % 2) * SLAB_ALONG / 2) % WALK_M
+    j = np.minimum((ys / SLAB_ALONG).astype(int), cols - 1)
+    # every slab from another place of the quarry: tone, warmth, how much the layers show
+    tone = 1 + 0.032 * np.clip(rng.standard_normal((rows, cols)), -1.6, 1.6)
+    warm = 0.006 * np.clip(rng.standard_normal((rows, cols)), -1.5, 1.5)
+    seen = rng.uniform(0.0, 0.03, (rows, cols))
+    g = tone[i, j] * (1 + 0.085 * grain + 0.06 * speck + seen[i, j] * bands + 0.015 * lumps)
+    g = np.where(speck > 1.5, g * 0.72, np.where(speck < -1.7, g * 1.22, g))           # biotite, feldspar
+    d = np.minimum(np.abs((x / SLAB_ACROSS + 0.5) % 1 - 0.5) * SLAB_ACROSS, np.abs((ys / SLAB_ALONG + 0.5) % 1 - 0.5) * SLAB_ALONG) + 0.0006 * lumps
+    joint = np.clip((0.0055 - d) / 0.003, 0, 1)
+    worn = np.exp(-(d / 0.016) ** 2)
+    g = g * (1 - 0.10 * worn)
+    w = warm[i, j]
+    col = _mean(np.stack([g * (1 + w), g, g * (1 - 1.4 * w)], -1).astype(np.float32), SLAB_TONE)
+    for cx, cy, r in zip(rng.uniform(0, WALK_M, 40), rng.uniform(0, WALK_M, 40), rng.uniform(0.008, 0.016, 40)):       # chewing gum
+        a, b = np.ix_(np.arange(int(cy / px) - 9, int(cy / px) + 10) % n, np.arange(int(cx / px) - 9, int(cx / px) + 10) % n)
+        q = np.hypot((x[a, b] - cx + WALK_M / 2) % WALK_M - WALK_M / 2, (y[a, b] - cy + WALK_M / 2) % WALK_M - WALK_M / 2)
+        col[a, b] *= np.where(q < r, 0.78, 1.0)[..., None]
+    col = col * (1 - joint[..., None]) + np.array([0.185, 0.175, 0.16]) * (1 + 0.10 * grain[..., None]) * joint[..., None]
+    hgt = 0.40 * grain + 0.35 * speck + 0.4 * lumps - 0.9 * worn - 3.5 * joint
+    save(os.path.join(dst, "t_slab_b.color.png"), to8(np.clip(col, 0, 1)))
+    save(os.path.join(dst, "t_slab_nm.normal.png"), normal_map(hgt, 0.5))
+    save(os.path.join(dst, "t_slab_r.data.png"), to8(np.clip(0.78 + 0.05 * grain + 0.04 * lumps + 0.12 * joint, 0, 1)))
+    save(os.path.join(dst, "t_slab_ao.data.png"), ao_map(hgt, 3, 0.10))
+
+
+def gutter(dst):
+    """The foot of a kerb on the asphalt, on the band that road_wear lays along every edge (u 0 at the kerb, 1 inside): water runs there and leaves
+    the asphalt dark and smooth for 0.2 m; a thin line of sand in the corner. Colour and opacity apart, as the other wear."""
+    rng = np.random.default_rng(SEED + 4)
+    w, h = GUTTER_PX
+    x = np.broadcast_to((np.arange(w) + 0.5) / w, (h, w)) * 0.55
+    wave, fine = noise(h, w, 30, rng), noise(h, w, 1.5, rng)
+    dark = 1 / (1 + np.exp((x - 0.19 - 0.015 * wave) / 0.018))
+    line = np.exp(-(x / 0.014) ** 2)
+    a = np.clip(0.50 * dark + 0.30 * line + 0.03 * fine * dark, 0, 1)
+    a[:, -3:] = 0
+    save(os.path.join(dst, "t_wear_gutter_b.color.png"), to8(np.clip(np.array([0.155, 0.155, 0.16]) * (1 + 0.06 * fine[..., None]), 0, 1)))
+    save(os.path.join(dst, "t_wear_gutter_o.data.png"), to8(a))
 
 
 def yard(dst):
@@ -175,3 +221,5 @@ def build(dst):
 if __name__ == "__main__":
     build(sys.argv[1])
     yard(sys.argv[1])
+    slab(sys.argv[1])
+    gutter(sys.argv[1])

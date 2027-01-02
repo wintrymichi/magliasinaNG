@@ -20,14 +20,24 @@ PX = 2048
 # leaf: atlas and its rows/columns of leaves; long: leaf length (m); wide: width over length, None = as in the picture
 # card: height of the cell (m); take: which leaves of the atlas; fit: part of the cell the branch may fill; shoots, gap: side shoots and distance between leaves; tone: mean colour (sRGB)
 KINDS = {
-    "chestnut": dict(leaf=("LeafSet014", 2, 3), long=0.20, wide=0.34, card=1.25, shoots=10, gap=0.045, tone=(0.285, 0.375, 0.135)),
+    "chestnut": dict(leaf=("LeafSet014", 2, 3), long=0.150, wide=0.35, card=1.25, shoots=14, gap=0.034, tone=(0.285, 0.375, 0.135)),
     "beech": dict(leaf=("LeafSet024", 3, 3), long=0.098, wide=None, card=1.05, shoots=15, gap=0.034, tone=(0.255, 0.355, 0.125)),
     "birch": dict(leaf=("LeafSet001", 2, 3), long=0.070, wide=0.66, card=1.0, shoots=15, gap=0.031, tone=(0.335, 0.435, 0.165), hang=0.5),
-    "oak": dict(leaf=("LeafSet016", 2, 3), long=0.125, wide=None, card=1.05, shoots=12, gap=0.036, tone=(0.265, 0.345, 0.125)),
+    "oak": dict(leaf=("LeafSet016", 2, 3), long=0.098, wide=None, card=1.05, shoots=15, gap=0.029, tone=(0.265, 0.345, 0.125)),
     "robinia": dict(leaf=("LeafSet022", 2, 3), long=0.050, wide=0.50, card=1.15, shoots=9, gap=0.062, tone=(0.315, 0.415, 0.170), pinnate=0.23, take=(1, 2, 4, 5), fit=0.80),
     "spruce": dict(needles=True, card=1.5, tone=(0.170, 0.245, 0.125), wood=(0.24, 0.17, 0.11)),
     "larch": dict(needles=True, card=1.3, tone=(0.325, 0.425, 0.185), wood=(0.36, 0.28, 0.19), tufts=True),
     "palm": dict(palm=True, card=1.5, tone=(0.255, 0.345, 0.150)),
+    # hedges, pots and the cypress
+    "cypress": dict(scales=True, card=0.95, tone=(0.190, 0.255, 0.130), wood=(0.25, 0.19, 0.13)),
+    "laurel": dict(leaf=("LeafSet018", 1, 3), long=0.125, wide=0.38, card=0.72, shoots=10, gap=0.040, tone=(0.185, 0.290, 0.100)),
+    "box": dict(leaf=("LeafSet002", 2, 3), long=0.085, wide=0.42, card=0.50, shoots=12, gap=0.030, tone=(0.190, 0.270, 0.100)),
+    "camellia": dict(leaf=("LeafSet018", 1, 3), long=0.078, wide=0.50, card=0.50, shoots=9, gap=0.027, tone=(0.160, 0.255, 0.095),
+                     flowers=dict(n=5, kind="rose", size=0.036, tones=((0.80, 0.13, 0.22), (0.86, 0.30, 0.42), (0.74, 0.08, 0.15)))),
+    "oleander": dict(leaf=("LeafSet018", 1, 3), long=0.125, wide=0.17, card=0.62, shoots=9, gap=0.030, tone=(0.245, 0.335, 0.165),
+                     flowers=dict(n=5, kind="cluster", size=0.021, tones=((0.88, 0.45, 0.60), (0.92, 0.62, 0.72), (0.83, 0.33, 0.50)))),
+    "geranium": dict(leaf=("LeafSet024", 3, 3), long=0.050, wide=1.05, card=0.36, shoots=9, gap=0.030, tone=(0.265, 0.385, 0.135),
+                     flowers=dict(n=6, kind="ball", size=0.013, tones=((0.82, 0.07, 0.06), (0.88, 0.14, 0.10), (0.76, 0.05, 0.09)))),
 }
 
 
@@ -326,6 +336,91 @@ def palm(k, rng, wood, green, _bx, at, cell):
             green.quads(np.stack([p[:-1], e[:-1], e[1:], p[1:]], 1), np.zeros((4, 2)), np.stack([cc[:-1], cc[:-1], cc[1:], cc[1:]], 1))
 
 
+def scales(k, rng, wood, green, _bx, at):
+    """Cypress and thuja: flat sprays of small cords covered with scale leaves, all pointing forward."""
+    H = k["card"]
+    base = linear(k["tone"])
+
+    def cord(P, r, z):
+        d = np.gradient(P, axis=0)
+        d /= np.linalg.norm(d, axis=1, keepdims=True)
+        side = np.column_stack([d[:, 1], -d[:, 0], np.zeros(len(P))])
+        w = np.linspace(r, r * 0.55, len(P))[:, None]
+        # beads: the pairs of scales
+        w = w * (1 + 0.22 * np.cos(np.arange(len(P)) * np.pi))[:, None]
+        light = rng.uniform(0.70, 1.25) * (0.85 + 2.0 * z) * np.linspace(0.85, 1.25, len(P))
+        c = base[None] * light[:, None] * (1 + np.array([0.9, 0.2, 0.0]) * rng.normal(0, 0.10))
+        for sd, l in ((1, 1.12), (-1, 0.84)):
+            e = P + side * w * sd
+            t = P + [0, 0, r]
+            cc = np.clip(c * l, 0, 1)
+            green.quads(np.stack([t[:-1], e[:-1], e[1:], t[1:]], 1), np.zeros((4, 2)), np.stack([cc[:-1], cc[:-1], cc[1:], cc[1:]], 1))
+
+    main, ang = path(rng, np.array([0, 0, 0.0]) + at, 0.0, H * 0.92, rng.uniform(-0.15, 0.15), 24)
+    stick(wood, main, 0.007, 0.002, linear(k["wood"]))
+    for i in range(30):
+        s = 0.03 + 0.95 * i / 30
+        j = min(int(s * 23), 22)
+        side = 1 if i % 2 else -1
+        z = rng.uniform(-0.05, 0.05)
+        L = H * (0.40 * (1 - s) ** 0.6 * min(1, 0.55 + 2 * s) + 0.05) * rng.uniform(0.7, 1.08)
+        q, a = path(rng, main[j] + [0, 0, z], ang[j] + side * rng.uniform(0.38, 0.72), L, -side * rng.uniform(0.05, 0.35), 18)
+        cord(q, 0.0032, z)
+        for h in range(2, 17):
+            for sd in (-1, 1):
+                L2 = (0.34 * L * (1 - h / 18) ** 0.8 + 0.018) * rng.uniform(0.7, 1.15)
+                q2, a2 = path(rng, q[h], a[h] + sd * rng.uniform(0.45, 0.80), L2, -sd * 0.25, 9)
+                cord(q2, 0.0026, z)
+                for g in (2, 4, 6):
+                    if L2 > 0.035:
+                        q3, _ = path(rng, q2[g], a2[g] + (1 if g != 4 else -1) * sd * rng.uniform(0.45, 0.75), L2 * 0.42, 0.0, 6)
+                        cord(q3, 0.0022, z)
+
+
+def petal(soup, c, ang, r0, r1, wide, z0, z1, tone):
+    """A rounded petal from the middle outwards, lighter at its edge, hollow along its middle."""
+    n = 5
+    s = np.linspace(0, 1, n)
+    w = wide * np.sin(np.pi * np.clip(0.12 + 0.80 * s, 0, 1)) ** 0.6
+    d, sd = np.array([math.sin(ang), math.cos(ang), 0]), np.array([math.cos(ang), -math.sin(ang), 0])
+    mid = c + d * (r0 + (r1 - r0) * s)[:, None] + np.array([0, 0, 1]) * (z0 + (z1 - z0) * s ** 1.6)[:, None]
+    col = np.clip(np.asarray(tone)[None] * np.linspace(0.45, 1.15, n)[:, None], 0, 1)
+    for k, l in ((1, 1.06), (-1, 0.90)):
+        e = mid + sd * (w * k)[:, None] + [0, 0, 0.35 * wide]
+        soup.quads(np.stack([mid[:-1], e[:-1], e[1:], mid[1:]], 1), np.zeros((4, 2)), np.clip(np.stack([col[:-1], col[:-1], col[1:], col[1:]], 1) * l, 0, 1))
+
+
+def bloom(soup, rng, kind, c, size, tone):
+    if kind == "rose":                                        # a full camellia: rings of petals, the inner ones upright
+        for ring, (r, n) in enumerate(((1.0, 7), (0.78, 6), (0.55, 5), (0.33, 4))):
+            a0 = rng.uniform(0, 6.28)
+            for i in range(n):
+                petal(soup, c, a0 + 2 * np.pi * i / n + rng.normal(0, 0.08), 0.05 * size, size * r * rng.uniform(0.92, 1.06), size * r * 0.52,
+                      0.010 + 0.004 * ring, 0.006 + 0.009 * ring, tone * rng.uniform(0.85, 1.12) * (1 - 0.07 * ring))
+        for i in range(7):                                    # stamens
+            a = rng.uniform(0, 6.28)
+            petal(soup, c, a, 0, size * 0.13, size * 0.05, 0.05, 0.055, linear((0.90, 0.70, 0.20)))
+    else:                                                     # five petals; many of them make the head
+        a0 = rng.uniform(0, 6.28)
+        for i in range(5):
+            petal(soup, c, a0 + 2 * np.pi * i / 5, 0.0, size * rng.uniform(0.9, 1.1), size * 0.42, 0.0, 0.004, tone * rng.uniform(0.85, 1.12))
+
+
+def flowers(f, rng, wood, at, H):
+    """Flower heads over the leaves, more of them towards the branch's end."""
+    for i in range(f["n"]):
+        s = 0.30 + 0.60 * (i + rng.uniform(0.1, 0.9)) / f["n"]
+        c = at + np.array([(1 if i % 2 else -1) * rng.uniform(0.02, 0.30) * H * outline(s), s * H, 0.11])
+        tone = linear(f["tones"][rng.integers(len(f["tones"]))])
+        if f["kind"] == "rose":
+            bloom(wood, rng, "rose", c, f["size"] * rng.uniform(0.75, 1.15), tone)
+            continue
+        n, r = (9, 2.3) if f["kind"] == "cluster" else (22, 2.4)
+        for j in range(n):
+            q, a = math.sqrt((j + 0.4) / n) * r * f["size"], 2.4 * j
+            bloom(wood, rng, "five", c + np.array([q * math.cos(a), q * math.sin(a), 0.03 - 0.25 * q + 0.0006 * j]), f["size"] * rng.uniform(0.85, 1.1), tone)
+
+
 def make(name):
     k = KINDS[name]
     for o in list(bpy.data.objects):
@@ -343,8 +438,12 @@ def make(name):
         at = np.array([(cell % 2 - 0.5) * H, (cell // 2 - 1) * H, 0.0])
         if "leaf" in k:
             broad(k, rng, wood, green, bx, at)
+            if "flowers" in k:
+                flowers(k["flowers"], rng, wood, at, H * 0.92)
         elif "palm" in k:
             palm(k, rng, wood, green, bx, at, cell)
+        elif "scales" in k:
+            scales(k, rng, wood, green, bx, at)
         else:
             needle(k, rng, wood, green, bx, at)
     mats = [(material("w"), material("wn", normals=True)), (material("g", col, al), material("gn", None, al, True))]
@@ -387,7 +486,8 @@ def make(name):
     rgb = got[0][..., :3] / np.maximum(a, 1e-4)
     solid = a[..., 0] > 0.5
     if "leaf" in k:                                           # the photographs brought to the species' mean colour
-        rgb = rgb * (linear(k["tone"]) / rgb[solid].mean(0))
+        leafy = solid & ~(rgb[..., 0] > 1.35 * rgb[..., 1]) if "flowers" in k else solid
+        rgb = np.where(leafy[..., None] | ~solid[..., None], rgb * (linear(k["tone"]) / rgb[leafy].mean(0)), rgb)
     mean = rgb[solid].mean(0)
     rgb = spread(rgb, a[..., 0], mean)
     srgb = np.where(rgb < 0.0031308, rgb * 12.92, 1.055 * np.maximum(rgb, 1e-6) ** (1 / 2.4) - 0.055)

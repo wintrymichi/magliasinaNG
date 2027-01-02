@@ -33,6 +33,7 @@ var _tints := {}
 var _dust: Array[GPUParticles3D] = []
 var _flakes: Array[GPUParticles3D] = []
 var _next := 0
+var _look := 0                          # the piece asked next whether something still holds it
 
 
 func _init(c: Car) -> void:
@@ -317,6 +318,7 @@ func wall(at: Vector3, side: Vector3, n: Vector3, size: Vector2, along: Vector3,
 		var b := body(d.mesh, d.shape, maxf(d.kg, 1.0), Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, randf() * TAU), p), v)
 		b.angular_velocity = Vector3(randf_range(-4, 4), randf_range(-3, 3), randf_range(-4, 4))
 		b.set_meta("stuff", "stone")
+		b.set_meta("size", d.size)
 		if i < lumps:
 			(b.get_child(0) as MeshInstance3D).set_surface_override_material(0, skin)
 		add(b, d.size < 0.42)
@@ -354,6 +356,7 @@ func lay(n: Node3D, tile: Vector2i) -> void:
 
 
 func _physics_process(dt: float) -> void:
+	_held_up()
 	if WorldOrigin.tile != _origin:
 		# a jump: the origin was set without a move. What still flew stays behind where it was
 		var was := _origin
@@ -408,8 +411,35 @@ func _rest(p: Piece, origin := WorldOrigin.tile) -> void:
 			b.remove_child(c)
 			n.add_child(c)
 	b.queue_free()
+	if b.get_meta("stuff", "") == "stone" and b.has_meta("size"):
+		n.set_meta("lies", b.get_meta("size") / 2.0)
 	n.transform = t
 	lay(n, at)
+
+
+## One piece a step: what came to rest jammed in the opening, or on a wall that has gone since, hung in the air. It falls to what is below.
+func _held_up() -> void:
+	if kept.is_empty():
+		return
+	_look = (_look + 1) % kept.size()
+	var n := kept[_look]
+	if not is_instance_valid(n) or not n.is_inside_tree() or not n.has_meta("lies") or n.global_position.distance_squared_to(car.global_position) > 3600.0:
+		return
+	var r: float = n.get_meta("lies")
+	var space := get_world_3d().direct_space_state
+	var at := n.global_position
+	var down := INF
+	for o: Vector3 in [Vector3.ZERO, Vector3(r, 0, 0), Vector3(-r, 0, 0), Vector3(0, 0, r), Vector3(0, 0, -r)]:
+		var q := PhysicsRayQueryParameters3D.create(at + o * 0.6, at + o * 0.6 + Vector3.DOWN * 30.0, Car.GROUND | Car.FIXED | Car.LOOSE)
+		if n is StaticBody3D:
+			q.exclude = [n.get_rid()]
+		var hit := space.intersect_ray(q)
+		if hit:
+			down = minf(down, at.y - hit.position.y)
+	if down == INF or down < r + 0.3:
+		return
+	var fall := down - r * 0.6
+	n.create_tween().tween_property(n, "position:y", n.position.y - fall, sqrt(fall / 4.9)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
 ## The oldest that nobody sees go first.

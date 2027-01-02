@@ -14,11 +14,14 @@ TOUCH = 0.032           # m: nearer than this the walls meet (the flat window fr
 REACH = 0.35            # m: the widest slit; wider ones are meant (a passage, a recess)
 TALL = 2.0              # m: a shorter edge is a piece of trim
 STEP = 1.0              # m between the heights looked at
+MEET = 0.006            # m: the same as TOUCH for wall against wall when the slits are closed; 1 to 3 cm show as a black line on a white tower
+LEAN = 0.1              # m a metre: so far may a free edge lean when the slits are closed (a wall that lost one of its two triangles ends in a slope)
+BEND = 0.008            # m: so far may the far side of a slit stand off the straight side of its strip
 WALLS = ("bld_plaster", "bld_stone", "bld_panel", "bld_brick")
 SOLID = WALLS + ("bld_ashlar", "mp_citta_atlas", "mp_citta_lit", "mp_citta_glass")
 
 
-def edges(P, wall):
+def edges(P, wall, lean=0.0):
     """The upright edges of the wall triangles P (k, 3, 3) that only one triangle has: (low (n, 3), high (n, 3), triangle, corners)."""
     q = np.round(P / 0.005).astype(np.int64)
     pairs = ((0, 1), (1, 2), (2, 0))
@@ -26,7 +29,8 @@ def edges(P, wall):
     A, B = (np.concatenate([P[:, p[i]] for p in pairs]) for i in (0, 1))
     ca, cb = (np.repeat([p[i] for p in pairs], len(P)) for i in (0, 1))
     own = np.tile(np.arange(len(P)), 3)
-    k = (np.hypot(*(A - B)[:, :2].T) < 0.03) & (np.abs(A[:, 2] - B[:, 2]) > TALL)
+    tall = np.abs(A[:, 2] - B[:, 2])
+    k = (np.hypot(*(A - B)[:, :2].T) < np.maximum(0.03, lean * tall)) & (tall > TALL)
     turn = a[:, 2] > b[:, 2]
     a, b = np.where(turn[:, None], b, a)[k], np.where(turn[:, None], a, b)[k]
     if not len(a):
@@ -52,16 +56,16 @@ def section(P, z):
     return A, c == 2
 
 
-def find(P, wall):
+def find(P, wall, touch=TOUCH, lean=0.0):
     """The strips that close the walls P (level coordinates; wall: which triangles may get one):
-    [(triangle, its corner low, its corner high, plan of the edge, plan of the other side, z0, z1)]."""
+    [(triangle, its corner low, its corner high, plan of the edge, plan of the other side at z0 and at z1 (2, 2), z0, z1)]."""
     n = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
     ln = np.linalg.norm(n, axis=1)
     up = np.flatnonzero((ln > 1e-6) & (np.abs(n[:, 2]) < 0.1 * ln))
     if not len(up):
         return []
-    P = P[up]
-    e = edges(P, wall[up])
+    P, met = P[up], np.where(wall[up], touch, TOUCH)
+    e = edges(P, wall[up], lean)
     if e is None or not len(e[0]):
         return []
     lo, hi, own, cl, ch = e
@@ -85,7 +89,7 @@ def find(P, wall):
     r = np.hypot(*v.T)
     ok &= r < REACH
     closed = np.zeros(len(S), bool)
-    closed[s[ok & (r < TOUCH)]] = True
+    closed[s[ok & (r < met[t])]] = True
     # not back over the wall itself: the far side of a narrow pier is no neighbour
     back = P[own].mean(1)[:, :2] - lo[:, :2]
     back /= np.maximum(np.linalg.norm(back, axis=1, keepdims=True), 1e-9)
@@ -106,15 +110,21 @@ def find(P, wall):
             if np.isnan(to[rows[j], 0]):
                 j += 1
                 continue
-            e = j
-            while e + 1 < m and np.hypot(*(to[rows[e + 1]] - to[rows[j]])) < 0.05:      # (nan is not less)
+            e, side = j, np.tile(to[rows[j]], (2, 1))
+            while e + 1 < m and np.hypot(*(to[rows[e + 1]] - to[rows[e]])) < 0.05:          # (nan is not less)
+                u = np.arange(e + 2 - j)                                                    # the far side may lean: a slit as a wedge is usual
+                fit = np.polyfit(u, to[rows[j:e + 2]], 1)
+                if np.abs(u[:, None] * fit[0] + fit[1] - to[rows[j:e + 2]]).max() > BEND:
+                    break
                 e += 1
+                side = np.array([fit[1] - fit[0] / 2, fit[1] + fit[0] * (len(u) - 0.5)])
             z0, z1 = (a[2] + (b[2] - a[2]) * x / m for x in (j, e + 1))
-            mid = np.median(to[rows[j:e + 1]], 0)
-            key = (frozenset((tuple(np.round(a[:2] / 0.04).astype(int)), tuple(np.round(mid / 0.04).astype(int)))), round(z0))
+            mid = side.mean(0)
+            foot = a[:2] + (b[:2] - a[:2]) * (j + e + 1) / (2 * m)                              # the edge itself, half way up
+            key = (frozenset((tuple(np.round(foot / 0.04).astype(int)), tuple(np.round(mid / 0.04).astype(int)))), round(z0))
             if key not in seen:
                 seen.add(key)
-                out.append((int(up[own[i]]), int(cl[i]), int(ch[i]), a[:2], mid, z0, z1))
+                out.append((int(up[own[i]]), int(cl[i]), int(ch[i]), a[:2], side, z0, z1))
             j = e + 1
     return out
 
@@ -168,7 +178,7 @@ def close(d, pos, corners, plain):
         return 0
     P, wall, of = np.concatenate(P), np.concatenate(wall), np.concatenate(of)
     rows = {}
-    for t, cl, ch, a, b, z0, z1 in find(P, wall):
+    for t, cl, ch, a, b, z0, z1 in find(P, wall, MEET, LEAN):
         k, j = of[t]
         rows.setdefault(int(k), []).append((int(j), cl, ch, a, b, z0, z1))
     for k, todo in rows.items():
@@ -180,9 +190,10 @@ def close(d, pos, corners, plain):
             zl, zh = V[v0, 2] + pos[2], V[v1, 2] + pos[2]
             uv = [UV[v0] + (UV[v1] - UV[v0]) * (z - zl) / max(zh - zl, 1e-6) for z in (z0, z1)]
             e = (UV[v1] - UV[v0]) / max(zh - zl, 1e-6)                                               # the picture runs on round the corner
-            along = np.array([-e[1], e[0]]) * np.hypot(*(b - a))
-            q = np.array([[*a, z0], [*b, z0], [*b, z1], [*a, z1]]) - pos
-            u = np.array([uv[0], uv[0] + along, uv[1] + along, uv[1]])
+            own = [V[v0, :2] + (V[v1, :2] - V[v0, :2]) * (z - zl) / max(zh - zl, 1e-6) + pos[:2] for z in (z0, z1)]      # (the edge may lean too)
+            along = [np.array([-e[1], e[0]]) * np.hypot(*(p - w)) for p, w in zip(b, own)]
+            q = np.array([[*own[0], z0], [*b[0], z0], [*b[1], z1], [*own[1], z1]]) - pos
+            u = np.array([uv[0], uv[0] + along[0], uv[1] + along[1], uv[1]])
             out = np.cross(q[1] - q[0], q[3] - q[0]) @ N[v0]
             if out < 0:
                 q, u = q[[1, 0, 3, 2]], u[[1, 0, 3, 2]]
