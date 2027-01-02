@@ -110,6 +110,10 @@ player's PC).
 | `air/jet_gun.gd` | The cannon: 14 explosive rounds a second where the nose points, tracers, flash; the map and the cars of the traffic far ahead are made ready at the place aimed at (`World.aim`, `Traffic.everyone`) |
 | `world/explosions.gd` | `game.explosions.blow(at, radius, force, normal)`, for everybody: fire, smoke, light, sound (a far one later), soot; `TrafficBodies.blow` throws cars, which go up and burn; `Destruction.explode` breaks what stands there |
 | `air/jet_hud.gd`, `air/jet_sound.gd`, `air/jet_trail.gd`, `air/jet_blast.gd`, `shaders/jet_*` | Numbers and pilot's lines, sounds, smoke and vapour, the fire of a crash |
+| `bike/bike_ride.gd`, `garage/gekko.gd` and six more | The motorbikes: keys (weight back and forward, help on and off), views, falling off, getting up again |
+| `bike/bike_mover.gd`, `bike/bike_tyre.gd` | How a motorbike moves: two round tyres, springs, gyroscopes, a rider who steers the other way to lean, shifts the weight and holds the balance with a limited force. Wheelies, stoppies, slides and falls come out of it |
+| `bike/bike_spec.gd` | The numbers of the seven bikes |
+| `bike/bike_rider.gd`, `bike/bike_body.gd`, `bike/models/`, `bike/bike_materials.gd` | The rider (arms and legs follow the bars and pegs; thrown off, eleven bodies with joints), the models, made by [`../bikes`](../bikes/README.md) |
 | `boat/boat.gd`, `garage/barca_*.gd`, `garage/motoscafo_*.gd` | The boats: start at the nearest mooring (`boat/moorings.gd`), hands, views, sounds, getting out at the shore |
 | `boat/boat_physics.gd`, `boat/boat_kind.gd`, `boat/boat_lines.gd` | How a boat swims: the hull in strips, each with buoyancy, planing lift and drag from its own piece of water; engine and propeller |
 | `boat/lake.gd` | Where the water is and how high its waves are at this moment: the one source for physics and picture |
@@ -143,6 +147,10 @@ godot --headless --fixed-fps 120 --path godot/game res://tests/garage_test.tscn 
 godot --headless --fixed-fps 60 --path godot/game res://tests/people_test.tscn -- --packages=<f> --spawn=magliaso_paese --people=1   # the people: appear, walk, horn, dodge, hit, talk; the player on foot: step, jump
 godot --path godot/game res://tests/people_look.tscn -- --packages=<f> --spawn=magliaso_paese --people=1 --out=<folder>               # pictures of them (a graphics card; without one some minutes each)
 xvfb-run godot --fixed-fps 30 --path godot/game res://tests/jet_look.tscn -- --packages=<f> --spawn=agno --list="runway;air,350,140"   # pictures of it; shoot=350: at a car of the traffic
+godot --headless --fixed-fps 120 --path godot/game --script res://tests/bike_test.gd -- --bike=0 --only=sprint,wheelie   # a motorbike (0 to 6) on a plane; --trace=1, --history=1 (the two seconds before each fall)
+godot --headless --fixed-fps 120 --path godot/game res://tests/bike_ride_test.tscn -- --packages=<f> --spawn=magliaso --bike=Gekko   # on it, falling, up again, off (needs ti_0_0)
+godot --headless --path godot/game --script res://tests/bike_sound_test.gd                                    # every bike's engine
+xvfb-run godot --fixed-fps 120 --path godot/game res://tests/bike_look.tscn -- --bike=Gekko --out=<folder> --only=side,bend,wheelie   # pictures, no map
 godot --headless --fixed-fps 120 --path godot/game res://tests/boat_pool.tscn                               # the boats' physics on an endless lake, no map
 godot --headless --fixed-fps 120 --path godot/game res://tests/boat_test.tscn -- --packages=<f> --spawn=agno   # the boats in the game (needs ti_0_0); --boat=pesca
 xvfb-run godot --fixed-fps 30 --path godot/game res://tests/boat_water.tscn -- --out=<folder> --list="chase,classica,secs=8/back=8.5/up=2.8"   # waves, wake, spray without the map, 30 s a picture; --wake=1

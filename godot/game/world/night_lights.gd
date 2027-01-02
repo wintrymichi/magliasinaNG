@@ -130,7 +130,7 @@ static func tint(a: PackedFloat32Array, i: int) -> Color:
 func _headlights() -> void:
 	if _head == null and on:
 		_head = SpotLight3D.new()
-		_head.position = Vector3(0, HEADS_HIGH, -2.08)
+		_head.position = _heads_at
 		_head.light_color = Color(1.0, 0.95, 0.86)
 		_head.spot_attenuation = 0.7
 		car.add_child(_head)
@@ -158,6 +158,20 @@ func _headlights() -> void:
 		_head.light_volumetric_fog_energy = 0.025 if fine else 0.05
 	if car is CarBody:
 		(car as CarBody).set_lamps(on)
+
+
+var _heads_at := Vector3(0, HEADS_HIGH, -2.08)
+
+
+## The headlights hang on this from now on: the car, or a ride with lamps of its own (then `at` is their place).
+func carry(what: Node3D, at := Vector3(0, HEADS_HIGH, -2.08)) -> void:
+	car = what
+	_heads_at = at
+	if _head:
+		_head.reparent(car, false)
+		_head.position = at
+		_back.reparent(car, false)
+	_headlights()
 
 
 static var _beams := {}
