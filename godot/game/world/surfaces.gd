@@ -33,7 +33,7 @@ const KINDS := {
 	PANEL: ["bld_panel*"],
 	SHOP: ["mp_shop_scene"],
 	MASONRY: ["mp_wall_stone*"],
-	CAST: ["mp_wall_concrete*", "mp_road_wall"],
+	CAST: ["mp_wall_concrete*", "mp_road_wall", "mp_tunnel_portal"],
 	CELLS: ["bld_house_atlas", "bld_house_lit", "mp_auto_atlas", "mp_auto_lit"],
 }
 
@@ -62,7 +62,7 @@ const AGES := {"mp_wear_gutter": 1,                                 # the band a
 		"bld_panel_gneiss": 1, "bld_panel_travertine": 2, "bld_panel_concrete": 3, "bld_panel_pale": 4, "bld_panel_dark": 5,
 		"mp_wall_stone_blocks": 1, "mp_wall_stone_rubble": 2, "mp_wall_stone_dry": 3, "mp_wall_stone_boulders": 4,
 		"mp_wall_concrete_boards": 1, "mp_wall_concrete_panels": 2, "mp_wall_concrete_ribs": 3, "mp_wall_concrete_worn": 4,
-		"mp_road_wall": 9,                                          # its uv is no length along the wall: laid by the place
+		"mp_road_wall": 9, "mp_tunnel_portal": 9,                                          # its uv is no length along the wall: laid by the place
 		"bld_brick_dark": 1, "bld_brick_red": 2, "bld_brick_orange": 3, "bld_brick_yellow": 4, "bld_brick_white": 5}
 
 ## Windows with somebody at home: they shine when the street lamps are on (build_pack.gd does it for bld_openings_lit).

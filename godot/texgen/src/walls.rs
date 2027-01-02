@@ -227,10 +227,10 @@ fn blocks(n: usize, variant: u32) -> Wall {
 
 /// Field stones of every shape in mortar.
 fn rubble(n: usize, variant: u32) -> Wall {
-    let m = Mason { joint: 0.011, lip: 0.055, stands: (0.016, 0.050), face: 0.020, chips: 12, tilt: 0.014, fill: 0.16, spread: 0.70 };
+    let m = Mason { joint: 0.010, lip: 0.045, stands: (0.014, 0.044), face: 0.020, chips: 12, tilt: 0.014, fill: 0.16, spread: 0.70 };
     masonry(n, &m, |u, v| {
         let (x, y) = warp(u, v, 0.035, 12, 421);
-        scattered(x / SIZE_M, y / SIZE_M, 9, 14, 0.95, 423, variant)
+        scattered(x / SIZE_M, y / SIZE_M, 12, 18, 0.95, 423, variant)
     })
 }
 
