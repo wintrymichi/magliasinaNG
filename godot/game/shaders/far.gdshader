@@ -63,14 +63,15 @@ void fragment() {
 		if (hill > 0.01) {
 			vec3 nn = normalize(lies);
 			vec2 m = vec2(at.x, at.y) * 384.0;
+			vec2 map = on_the_map(m);
 			vec3 p = vec3(m.x, up_m, -m.y);
 			vec3 px = dFdx(p), py = dFdy(p);
 			float lod = clamp(log2(max(sqrt(length(px) * length(py)), 1e-4) * 20.0), 0.0, 8.0);
-			float rock = bare_rock(grey, nn.y, m, up_m, lod);
+			float rock = bare_rock(grey, nn.y, map, up_m, lod);
 			vec3 rn = nn;
 			vec3 c = vec3(0.0);
-			if (rock < 1.0) c = alp_meadow(m, nn.z, lod) * (1.0 - rock);
-			if (rock > 0.0) c += crag(p, px, py, nn, up_m, rn) * rock;
+			if (rock < 1.0) c = alp_meadow(map, up_m, nn.z, lod) * (1.0 - rock);
+			if (rock > 0.0) c += crag(p, map, px, py, nn, up_m, rn) * rock;
 			ALBEDO = mix(ALBEDO, c, hill);
 			NORMAL = normalize((VIEW_MATRIX * vec4(mix(nn, rn, rock * hill), 0.0)).xyz);
 		}

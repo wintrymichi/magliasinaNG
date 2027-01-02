@@ -901,7 +901,11 @@ func _terrain_node(d: TerrainTileData, par: Dictionary) -> Node3D:
 	m.set_shader_parameter("heights", ImageTexture.create_from_image(
 			Image.create_from_data(257, 257, false, Image.FORMAT_RF, d.heights.to_byte_array())))
 	m.set_shader_parameter("drops", ImageTexture.create_from_image(d.drops))
-	m.set_shader_parameter("normals", ImageTexture.create_from_image(d.normals))
+	if not d.normals.has_mipmaps():
+		d.normals.generate_mipmaps()
+	var normals := ImageTexture.create_from_image(d.normals)
+	m.set_shader_parameter("normals", normals)
+	m.set_shader_parameter("soft_normals", normals)
 	m.set_shader_parameter("layers", ImageTexture.create_from_image(d.layers))
 	var hills := d.high > 1300.0
 	var crag: PackedFloat32Array = par.get("layer_crag", PackedFloat32Array())
@@ -1044,7 +1048,8 @@ func _zone_shader(zone: String, files: PackedStringArray, res: Array, arr: Textu
 		# a whole number of repeats in a tile: no seam and no global coordinate
 		rep[i] = roundf(384.0 / float(m.layers[i].get("world_m", 6.0)))
 	_shaders[zone] = {"albedo": arr, "layer_tint": tint,
-			"layer_repeat": rep, "layer_rough": rough, "layer_kind": kinds, "layer_verge": verge, "layer_dry": dry, "layer_wood": shade, "layer_crag": crag, "layer_alp": alp}
+			"layer_repeat": rep, "layer_rough": rough, "layer_kind": kinds, "layer_verge": verge, "layer_dry": dry, "layer_wood": shade, "layer_crag": crag, "layer_alp": alp,
+			"bed": m.layers.map(func(l: Dictionary) -> String: return str(l.name)).find("Mud")}
 
 
 func _step_for(t: Vector2i) -> int:

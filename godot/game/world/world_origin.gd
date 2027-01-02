@@ -17,7 +17,10 @@ const SHIFT_INSIDE_M := 830.0            # seen from the seat, half a millimetre
 const SHIFT_FLYING_M := 3800.0           # exact to a quarter of a millimetre up to 4,096 m; 1,800 m would be a long frame every 8 s
 const SHIFT_STANDING_M := 576.0          # more than half a tile plus a margin, so as not to go back and forth along an edge
 
-var tile := Vector2i.ZERO
+var tile := Vector2i.ZERO:
+	set(t):
+		tile = t
+		RenderingServer.global_shader_parameter_set("origin_m", Vector2(t) * TILE_M)
 var shifts := 0
 ## Tests only: never move.
 var pinned := false

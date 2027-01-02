@@ -164,6 +164,10 @@ lamps={
 "type": "float",
 "value": 0.0
 }
+origin_m={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
 view_m={
 "type": "float",
 "value": 3840.0

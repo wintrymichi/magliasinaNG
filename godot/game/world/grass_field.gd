@@ -180,7 +180,6 @@ static func _plants_of(names: Array) -> Array:
 # ---------------------------------------------------------------- worker thread
 func _fill(want: Array, which: int, talls: int) -> void:
 	var c: Array = CHOICES[which]
-	var ends := PackedFloat32Array([0.0]) + PackedFloat32Array(c.slice(1))
 	var lists := {}
 	var used := {}
 	var fresh := 0
@@ -194,6 +193,11 @@ func _fill(want: Array, which: int, talls: int) -> void:
 			_cells[w.cell] = _make_cell(w)
 		used[w.cell] = true
 		var one: Dictionary = _cells[w.cell]
+		# The meadow of the mountains is short and grows on every slope: seen over its whole width it cost more than the valley's, and ends sooner.
+		var reach := lerpf(1.0, 0.55, smoothstep(1300.0, 1700.0, one.low)) if one.low != INF else 1.0
+		var ends := PackedFloat32Array([0.0])
+		for e: float in c.slice(1):
+			ends.append(e * reach)
 		var eye: Vector2 = w.eye - w.corner
 		# all of the cell in one level, as it was the last time: nothing to count
 		var least := eye.distance_to(eye.clamp(Vector2.ZERO, Vector2(CELL, CELL)))
