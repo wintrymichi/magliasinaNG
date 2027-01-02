@@ -1042,3 +1042,22 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - The three shaders of the far woods came in DrawAhead and in the kept list, but not in ShaderWarmup.SHADERS, and shaders_test said nothing: it only asks for the `world_*` ones. Every new shader that a loading thread can need goes into that list.
 - tests/kinds.gd after the far woods: the flat tree's quad has tangents (format 0x17), DrawAhead had been told a quad without (0x13). Copy the format that kinds.gd prints, don't guess it.
 - The crowns that fill a wood from afar (TreeLibrary._fill) were only in the flat pictures. NearSolids makes these anew from the lists of the near trees when one breaks, so one felled tree took the fillers of 192 x 192 m with it. destruction_test found it ("906 trees near, 1029 far"): whatever is put into the flat pictures must also go to _far_again (meta "fill").
+
+## Sunset and daylight after all the owner's target pictures (2027-01-02)
+
+- Houses in the valley glowed at sunset: the sun was behind a mountain 2 to 4 km away that cast no shadow, and the exposure had opened already.
+  With a low sun the shadow cascades reach 4 km (`Daylight.RANGE`, `LOW_SUN`), the far ground casts too, and the exposure opens after the sun is down.
+- The milky veil over sunlit walls was glow: its threshold of 1.6 lay below a white wall in the sun. By day it is 6, only the sun and its glints glow.
+- Cone-shaped clouds came from a height profile that narrowed from the base up; a dome (`tall`, smoothstep over the depth) makes them round.
+- "Dark corners" and grain in the owner's pictures were the film look "Forti" (corners 0.42). Now 0 / 0 and 0.12 / 0.02.
+- Measure the same fields in the target and in our picture and compare numbers. A single picture misleads: what fitted in Magliaso was a third of a stop
+  too bright in Melide, where more walls face the sun.
+- Walls: pale plaster (albedo near 0.8) burnt out with any exposure that kept the road right. `world.gdshaderinc` holds it at about 0.6. Take the factor from
+  the colour BEFORE the stains: after them it flattened the stains too.
+- The indirect light was merged but never on at the start: `game.gd` applies a fixed list of options there, and a new one has to be added to it.
+  `light_field.done()` said yes right after switching on, because it still looked at the old place.
+- All pictures white on Windows, no fault on Linux: git wrote CRLF, and Godot's shader preprocessor then loses the second line of a macro that ends with a
+  backslash. `godot/.gitattributes` keeps LF.
+- `tests/look.tscn` hung for ever at "jobs 24": the jump was drawn by the software renderer, and the workers wait for a drawn frame (5 s) for every step. The 3D view is now
+  off before the jump as well: 70 s instead of never. In the cloud add `indirect=0`: the light grid needs more than 10 minutes there.
+- TAA (`aa=6`) is killed for lack of memory in the cloud; test it on a graphics card only.

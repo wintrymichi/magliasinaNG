@@ -261,7 +261,8 @@ func _apply_hour() -> void:
 		light = Vector3(0.55, 0.72, 1.0) * MOON * night
 	# dust and damp over the valleys take more of the blue from a low sun than clean air does
 	var warm := smoothstep(0.75, 0.15, s.y) * (1.0 - night)
-	light *= Vector3.ONE.lerp(Vector3(1.10, 0.97, 0.74), warm) if s.y > -0.03 else Vector3.ONE
+	var fill_of_day := smoothstep(0.35, 0.60, s.y)      # before noon walls are not yellow any more
+	light *= Vector3.ONE.lerp(Vector3(1.08, 0.97, lerpf(0.74, 0.84, fill_of_day)), warm) if s.y > -0.03 else Vector3.ONE
 	var top := maxf(maxf(light.x, light.y), maxf(light.z, 1e-5))
 	var tone := Color(light.x / top, light.y / top, light.z / top)
 	sun.light_color = tone.linear_to_srgb()
