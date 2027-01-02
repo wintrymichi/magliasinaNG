@@ -1739,3 +1739,18 @@ Island posts stayed in the air because their solid box still stood in the island
   (`muzzle_blast.gdshader`): a box, 32 to 44 steps, shapes that grow with the age, the noise carried along with the gas. `LIGHT_VERTEX` must be set to the cloud's depth, or the light is that
   of the box's far side. Not measured on the card yet.
 - `ps aux | grep "[G]odot_v4.8"` kills its own shell when the same command line holds the path of Godot further on.
+
+## The recorded voices (`godot/voices/`, 2027-01-02)
+
+- 466 lines one by one would have been 466 calls. Instead about 30 lines of a voice go in one text with `[pause]` between them (2,000 to 2,500 characters, 2 minutes), and are cut here. Same cost,
+  the voice stays the same through the batch. Lines without a direction first: a `[shouting]` holds until the next direction.
+- The times of the words that the service gives back come for some takes only (one of eight). A recogniser on the own machine gives them for all: parakeet-tdt-0.6b-v3 int8 with sherpa-onnx, its
+  model is a GitHub release (Hugging Face and OpenAI's models are blocked in the cloud). The service's own transcription costs 5 credits a second, more than the speech itself.
+- Each cut line is heard again. Wrong are only odd ones: dialect, and lines of one or two words ("Un buco." came back in Cyrillic) lower the likeness without a fault.
+- The recogniser writes numbers in digits, so a line that ended in "Ottanta." lost that word to the next line. `cut.py` turns digits back into words before it compares.
+- Loudness: one voice is 9 LU from another, and a whisper 20 LU under a shout of the same voice. Half of the difference kept was still too much (a muttered line at -26 LUFS): now at most 2.5 dB.
+- The first version of `batches.py` read only `lines` of `lines.json` and left out the 72 lines of the `scenes`. The cutter did not stop, it put wrong words under the ids; the check by hearing showed it.
+  Count the lines against the script before generating.
+- Previews of designed voices lie on a host that the cloud cannot reach, and as links in a page they did not play for the owner. What works: save the design as a voice, generate one real line, put
+  the file into the page. Generate calls take the text only inline, so compare the charged credits with the length `batches.py` prints: equal means nothing got lost on the way.
+- A file in a folder that `DirAccess` lists must be in the pack under its own name: `importer="keep"` and `include_filter` (checked with a small project, `--export-pack` and `--main-pack`: all found and opened).
