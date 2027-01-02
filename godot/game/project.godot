@@ -141,6 +141,22 @@ lake_mirror={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+rain_fall={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+rain_at={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+rain_roof={
+"type": "sampler2D",
+"value": ""
+}
+lightning={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 0)
+}
 wet={
 "type": "float",
 "value": 0.0

@@ -350,12 +350,20 @@ void fragment() {
 		NORMAL = normalize(TANGENT * t.x + BINORMAL * t.y + NORMAL * sqrt(max(0.0, 1.0 - dot(t, t))));
 	}
 #ifdef SCISSOR
-	ALBEDO *= 1.0 - 0.28 * wet;
+	if (wet > 0.0) ALBEDO *= 1.0 - 0.28 * wet * open_sky(place);
 #else
 	if (wet > 0.0) {
 		vec3 al = ALBEDO, n = NORMAL;
 		float ro = ROUGHNESS, sp = SPECULAR;
-		make_wet(place.xz, dot(flat_n, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz), flat_n, 1.0, al, ro, n, sp);
+		float open_ = open_sky(place);
+		make_wet(place.xz, open_, dot(flat_n, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz), flat_n, 1.0, al, ro, n, sp);
+		if (rain_fall.x > 0.0) {
+			vec3 up_ = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+			float level = smoothstep(0.90, 0.97, dot(flat_n, up_)) * open_;
+			vec3 hit = rain_rings(place.xz, rain_fall.x, -VERTEX.z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y)) * level;
+			n = normalize(n + (VIEW_MATRIX * vec4(hit.x, 0.0, hit.y, 0.0)).xyz * 0.42);
+			al = mix(al, vec3(0.45), hit.z * 0.5);
+		}
 		ALBEDO = al; ROUGHNESS = ro; NORMAL = n; SPECULAR = sp;
 	}
 #endif

@@ -60,7 +60,7 @@ func _ready() -> void:
 		_volume[k] = clampf(float(cfg.get_value("volume", k, 0.8)), 0.0, 1.0)
 		_apply(k)
 	# everything is read now: a load() later could wait for ever for the map's threads (world.gd)
-	for dir in ["car", "world", "menu", "jet"]:
+	for dir in ["car", "world", "menu", "jet", "rain"]:
 		for f in ResourceLoader.list_directory("res://audio/" + dir):
 			if f.ends_with(".ogg"):
 				var s: AudioStreamOggVorbis = load("res://audio/%s/%s" % [dir, f])

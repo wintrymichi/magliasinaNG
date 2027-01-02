@@ -4,8 +4,11 @@ extends Node3D
 
 signal lamps_changed(on: bool)           ## street lamps and headlights
 
-const COVERAGE := [0.0, 0.33, 0.56, 0.86]                 ## of the sky, by Graphics' weather
-const ICE := [0.25, 0.55, 0.45, 0.0]                       ## clouds of ice high above the others, by the same
+const COVERAGE := [0.0, 0.33, 0.56, 0.86, 0.90, 0.94, 1.0]   ## of the sky, by Graphics' weather
+const ICE := [0.25, 0.55, 0.45, 0.0, 0.0, 0.0, 0.0]                       ## clouds of ice high above the others, by the same
+const RAIN := [0.0, 0.0, 0.0, 0.0, 0.30, 0.65, 1.0]         ## how hard it rains, by the same
+const GLOOM := [0.0, 0.0, 0.0, 0.0, 0.25, 0.50, 0.85]       ## how dark the clouds are then
+const SOAKED := [0.0, 0.0, 0.0, 0.0, 0.70, 0.90, 1.0]       ## how wet the roads get
 const HOURS := [7.45, 8.65, 13.4, 17.2, 19.0, 19.95, 23.5]   ## by Graphics' time, summer time
 const SPEEDS := [0.0, 12.0, 60.0]
 const LAT := 46.0
@@ -41,6 +44,15 @@ const RANGE := 4000.0                     ## m, of the shadows while the sun is 
 const LOW_SUN := 0.24                    ## the sine of its height: 14 degrees
 static var mountains := false             ## the far ground throws shadows too (world.gd)
 static var wet := 0.0                     ## how wet the roads are, 0 dry, 1 with puddles
+static var soaked := 0.0                  ## the same without the dew of fog, which wets neither tyres nor grip
+static var rain := 0.0                    ## how hard it rains now, 0 to 1
+var flash := 0.0:                         ## of lightning (world/weather.gd), 0 to about 1
+	set(v):
+		if v != flash:
+			flash = v
+			_light_up()
+var _dew := 0.0
+var _plain := [0.0, Color.WHITE, true, 1.0]    # the light without a flash
 var sun := DirectionalLight3D.new()      ## the moon at night
 var env := Environment.new()
 var sky_mat := ShaderMaterial.new()
@@ -254,7 +266,8 @@ func _apply_hour() -> void:
 	var moon := Vector3(-s.x, maxf(-s.y, 0.0) * 0.8 + 0.25, -s.z).normalized()
 	var light := sunlight(s.y, haze) * SUN_POWER / PI
 	var dir := s
-	var dim := lerpf(1.0, 0.16, smoothstep(0.55, 0.86, cover))    # under a closed sky
+	var gloom: float = GLOOM[Graphics.get_option("weather")]
+	var dim := lerpf(1.0, 0.16, smoothstep(0.55, 0.86, cover)) * (1.0 - 0.75 * gloom)    # under a closed sky
 	if light.length() < 0.01:
 		dir = moon
 		light = Vector3(0.55, 0.72, 1.0) * MOON * night
@@ -265,7 +278,6 @@ func _apply_hour() -> void:
 	var tone := Color(light.x / top, light.y / top, light.z / top)
 	sun.light_color = tone.linear_to_srgb()
 	sun.light_energy = top * dim
-	sun.visible = top > 0.002
 	# nobody sees the shadows of the moon, and they cost as much as the sun's: everything drawn four more times
 	sun.shadow_enabled = top * dim > 0.05
 	# a closed sky: the light comes from everywhere, so shadows are pale with wide edges, and nothing glints
@@ -284,6 +296,7 @@ func _apply_hour() -> void:
 	sky_mat.set_shader_parameter("haze", haze)
 	sky_mat.set_shader_parameter("night", night)
 	sky_mat.set_shader_parameter("coverage", cover)
+	sky_mat.set_shader_parameter("gloom", gloom)
 	# a clear day has a clean sky; the threads of ice come towards the evening, when they glow
 	sky_mat.set_shader_parameter("cirrus", ICE[Graphics.get_option("weather")] * lerpf(1.0, 1.9 if cover < 0.1 else 1.1, smoothstep(0.35, 0.12, s.y)) * (smoothstep(0.50, 0.25, s.y) if cover < 0.1 else 1.0))
 	# the clouds are higher and see the sun a little longer
@@ -314,13 +327,16 @@ func _apply_hour() -> void:
 	env.tonemap_agx_white = lerpf(16.3, 4.5, fill)
 	# opened late: with the sun behind the mountain white houses in the shade shone as if lit from within
 	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE * lerpf(0.84, 1.0, smoothstep(0.30, 0.66, s.y)), 0.80, closed), 1.9, smoothstep(0.12, -0.12, s.y)), 1.9, night)
-	env.fog_density = 0.000045 * haze * lerpf(1.0, lerpf(0.25, 0.6, smoothstep(0.30, 0.66, s.y)), fill)
+	env.tonemap_exposure *= 1.0 + 0.25 * gloom * (1.0 - night)
+	env.fog_density = 0.0011 * RAIN[Graphics.get_option("weather")] + 0.000045 * haze * lerpf(1.0, lerpf(0.25, 0.6, smoothstep(0.30, 0.66, s.y)), fill)
 	if _attributes:
 		# how bright a street is on average at this hour (measured), and how far the eye may go from it
-		var usual := lerpf(lerpf(0.09, 0.55, smoothstep(0.0, 0.35, s.y)), 0.015, night) * lerpf(1.0, 0.87, smoothstep(0.6, 0.86, cover))
+		var usual := lerpf(lerpf(0.09, 0.55, smoothstep(0.0, 0.35, s.y)), 0.015, night) * lerpf(1.0, 0.87, smoothstep(0.6, 0.86, cover)) * lerpf(1.0, 0.62, gloom * (1.0 - night))
 		_attributes.auto_exposure_scale = usual
 		_attributes.auto_exposure_min_sensitivity = usual / lerpf(EYE_OPEN, 1.25, fill) / 0.00125
 		_attributes.auto_exposure_max_sensitivity = usual / EYE_CLOSED / 0.00125
+	_plain = [sun.light_energy, sun.light_color, top > 0.002, env.ambient_light_energy]
+	_light_up()
 	changed_at = Time.get_ticks_msec()
 	var up_light := Vector3(0.20, 0.30, 0.48) * smoothstep(-0.12, 0.5, s.y) + Vector3(0.012, 0.018, 0.034) * (0.3 + night)
 	_light = {"sun_dir": dir, "sun": Vector3(tone.r, tone.g, tone.b) * top * dim, "up": up_light,
@@ -330,7 +346,7 @@ func _apply_hour() -> void:
 		if e is ReflectionEffect:
 			e.light = _light
 	env.fog_aerial_perspective = 1.0
-	env.fog_sun_scatter = lerpf(0.12, 0.04, fill) * (1.0 - night)
+	env.fog_sun_scatter = lerpf(0.12, 0.04, fill) * (1.0 - night) * (1.0 if gloom == 0.0 else 0.0)
 	env.fog_light_color = Color(0.62, 0.70, 0.80)
 	_apply_mist(s.y, haze)
 	var sound := get_node_or_null("/root/Sound")
@@ -362,8 +378,25 @@ func _apply_mist(up: float, haze: float) -> void:
 	RenderingServer.global_shader_parameter_set("night_haze", dark * [0.0, 0.7, 1.0, 1.0][i])
 	RenderingServer.global_shader_parameter_set("fog_near", 1.0 if i > 1 else 0.0)
 	# dew: a road is a little damp in thick fog. Only the look, as the option itself
-	wet = maxf(Graphics.get_option("road") / 2.0, [0.0, 0.0, 0.08, 0.34][i] * thick)
+	_dew = [0.0, 0.0, 0.08, 0.34][i] * thick
+	_rain_on()
+
+
+## Chosen by the player, so it is there at once, roads and all: nobody wants to wait for puddles.
+func _rain_on() -> void:
+	var w := Graphics.get_option("weather")
+	rain = RAIN[w]
+	soaked = maxf(Graphics.get_option("road") / 2.0, SOAKED[w])
+	wet = maxf(soaked, _dew)
 	RenderingServer.global_shader_parameter_set("wet", wet)
+
+
+## Lightning lights the street through the lamp that is there anyway: one more would be another program for every material.
+func _light_up() -> void:
+	sun.light_energy = _plain[0] + lerpf(2.2, 0.55, night) * flash
+	sun.light_color = (_plain[1] as Color).lerp(Color(0.80, 0.87, 1.0), clampf(3.0 * flash / (_plain[0] + 0.05), 0.0, 1.0))
+	sun.visible = _plain[2] or flash > 0.0
+	env.ambient_light_energy = _plain[3] * (1.0 + 1.2 * flash)
 
 
 # ---------------------------------------------------------------- quality

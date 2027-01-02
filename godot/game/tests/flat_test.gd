@@ -80,6 +80,23 @@ func _run() -> void:
 		t += 1
 	_check("100-0 km/h (m)", car.position.distance_to(at), want[2], want[3])
 	car.brake = 0.0
+	# the same on a road that is wet through (Tyre.wet): longer, but it still stops straight
+	var dry := car.position.distance_to(at)
+	await _new_car()
+	car.gas = 1.0
+	while car.speed < 100 / 3.6 and t < 12000:
+		await physics_frame
+		t += 1
+	Tyre.wet = 1.0
+	at = car.position
+	car.gas = 0.0
+	car.brake = 1.0
+	while car.speed > 0.3 and t < 12000:
+		await physics_frame
+		t += 1
+	Tyre.wet = 0.0
+	_check("100-0 km/h in the rain, times the dry", car.position.distance_to(at) / dry, 1.25, 1.55)
+	_check("side drift while braking wet (m)", absf(car.position.x), 0.0, 0.5)
 
 	await _new_car()
 	car.gas = 1.0

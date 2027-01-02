@@ -77,17 +77,17 @@ func update(ear: Vector3, speed: float, dt: float) -> float:
 	var open := 1.0 - tunnel
 	var night := _night()
 	# at speed the wind and the tyres cover it all, and the birds of a wood would fly past the ear
-	var calm := 1.0 - smoothstep(8.0, 32.0, speed)
-	_voice(_loops.leaves, 0.42 * pow(forest, 0.7) * open * (0.35 + 0.65 * calm))
-	_voice(_loops.day_birds, 0.6 * forest * open * (1.0 - night) * calm)
-	_voice(_loops.mountain_wind, 0.55 * smoothstep(700.0, 2000.0, height) * open * (1.0 - 0.5 * forest))
-	_voice(_loops.town, 0.30 * town * open * (1.0 - 0.6 * night))
-	_voice(_loops.crickets, 0.22 * night * (1.0 - smoothstep(900.0, 1500.0, height)) * (1.0 - 0.6 * town) * open * calm)
-	_voice(_loops.tunnel, 0.55 * tunnel)
+	var calm := (1.0 - smoothstep(8.0, 32.0, speed)) * (1.0 - 0.92 * smoothstep(0.0, 0.5, Daylight.rain))      # birds are silent in the rain
+	voice(_loops.leaves, 0.42 * pow(forest, 0.7) * open * (0.35 + 0.65 * calm))
+	voice(_loops.day_birds, 0.6 * forest * open * (1.0 - night) * calm)
+	voice(_loops.mountain_wind, 0.55 * smoothstep(700.0, 2000.0, height) * open * (1.0 - 0.5 * forest))
+	voice(_loops.town, 0.30 * town * open * (1.0 - 0.6 * night))
+	voice(_loops.crickets, 0.22 * night * (1.0 - smoothstep(900.0, 1500.0, height)) * (1.0 - 0.6 * town) * open * calm)
+	voice(_loops.tunnel, 0.55 * tunnel)
 	_loops.lake.position = _water_at
 	_loops.stream.position = _water_at
-	_voice(_loops.lake, 0.8 * water * (1.0 - wild) * open)
-	_voice(_loops.stream, 0.9 * water * wild * open)
+	voice(_loops.lake, 0.8 * water * (1.0 - wild) * open)
+	voice(_loops.stream, 0.9 * water * wild * open)
 	if open > 0.6:
 		_birds(dt, night, calm)
 		_bells(dt)
@@ -99,7 +99,7 @@ func _night() -> float:
 	return clampf(maxf(1.0 - (h - 5.0) / 1.2, (h - 20.5) / 1.2), 0.0, 1.0)
 
 
-static func _voice(p: Node, volume: float) -> void:
+static func voice(p: Node, volume: float) -> void:
 	if volume < 0.003:
 		if p.playing:
 			p.stop()

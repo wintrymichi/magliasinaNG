@@ -13,6 +13,8 @@ uniform float haze = 1.0;                    // amount of aerosol, 1 = a clear d
 uniform float clear = 0.0;                   // 1 by day under an open sky: the light scattered many times counts fully
 uniform float night = 0.0;                   // 0 day, 1 night
 uniform float veil = 0.0;                    // how much night fog hides clouds and stars: the engine's fog brightens only the air behind them
+uniform float gloom = 0.0;                   // how dark rain clouds are, 0 none
+global uniform vec4 lightning;               // where a flash is, how bright now
 uniform vec3 cloud_light : source_color = vec3(1.0);     // sun or moon at the clouds
 uniform float cloud_light_power = 1.0;
 uniform vec3 cloud_light_dir = vec3(0.0, 1.0, 0.0);
@@ -233,6 +235,19 @@ void sky() {
 		}
 		// by night they are seen against the light of the towns, not in that of the moon
 		c.rgb = mix(c.rgb, (1.0 - c.a) * mix(vec3(0.0065, 0.0055, 0.0065), vec3(0.030, 0.019, 0.016), exp(-4.0 * max(EYEDIR.y, 0.0))) * 0.95 + c.rgb * 0.25, night);
+		if (gloom > 0.0) {
+			// under rain clouds: dark and grey, darker patches, and a pale band low down where the rain hides the end of the clouds
+			float patch_ = textureLod(cloud_map, sky_clouds.xz / PATTERN + EYEDIR.xz / max(EYEDIR.y + 0.12, 0.05) * 0.12, 0.0).r;
+			float grey = dot(up + near, vec3(0.11, 0.30, 0.09)) * mix(1.3, 0.34, gloom) * mix(1.0, 0.016 / max(dot(up + near, vec3(0.11, 0.30, 0.09)), 0.016), night);
+			float low = exp(-5.0 * max(EYEDIR.y, 0.0));
+			vec3 rain_sky = grey * vec3(0.93, 0.98, 1.06) * mix(mix(0.62, 1.25, patch_), 1.25, low);
+			float over = clamp(mix(0.55, 0.92, gloom) + low + night, 0.0, 1.0);
+			c = mix(c, vec4(rain_sky, 0.0), over);
+			if (!AT_CUBEMAP_PASS && lightning.w > 0.0) {
+				float by = dot(EYEDIR, lightning.xyz);
+				c.rgb += vec3(0.72, 0.80, 1.0) * lightning.w * mix(0.35, 1.3, patch_) * (0.10 + 0.9 * exp((by - 1.0) * 9.0));
+			}
+		}
 		COLOR = c.rgb * (1.0 - veil);
 		ALPHA = mix(c.a, 1.0, veil);
 	} else {

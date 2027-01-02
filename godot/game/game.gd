@@ -10,6 +10,7 @@ var car := Car.new()
 var body := CarBody.new()
 var camera := ChaseCamera.new()
 var daylight := Daylight.new()
+var weather: Weather
 var night_lights := NightLights.new()
 var _stick_out := false            # the stick of the high beam is pushed
 var _lamp := OmniLight3D.new()       # lights the car at night while it is being chosen in the menu
@@ -97,6 +98,8 @@ func _ready() -> void:
 	Graphics.changed.connect(func(key: String) -> void:
 		if key == "lake":
 			_on_lake())
+	weather = Weather.new(self)
+	add_child(weather)
 	add_child(TyreSmoke.new(car))
 	add_child(CarShade.new(car))
 	add_child(CarMirror.new(body, daylight))
