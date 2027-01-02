@@ -9,6 +9,7 @@ layout(set = 0, binding = 4, std140) uniform Frame {
 	vec4 down;                           // and from the ground
 	vec4 fill;                           // the Environment's one colour; w: of the sky
 	vec4 fill2;                          // m to where it is traced; the brightest path; how many pictures are mixed; 1: the camera stands still
+	vec4 tint;                           // of the sky's light
 	ivec4 size;                          // of the whole picture, pixels a step, number of the picture
 	ivec4 opts;                          // bounces, -, lamps, 1: windows are lit
 } f;

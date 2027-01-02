@@ -14,9 +14,11 @@ var paths := false
 var sky: Texture2D
 var light := {}                          ## set by Daylight, see ReflectionEffect
 var fill := Color()                      ## the Environment's one colour times its share; a: the sky's share
+var tint := Color.WHITE                  ## of the sky's light
 var lamps := PackedFloat32Array()        ## 8 numbers each: place, reach, colour, 0
 var moved := Vector3.ZERO                ## by which the scene's zero has moved since the last picture
 var gathered := 0                        ## pictures since the camera stands still
+const SHADE := Color(0.82, 0.97, 1.25)   ## by day: the drawn sky is nearly white as a whole, and shade was browner than in the target pictures
 static var sky_gain := 1.15              ## of the sky by day
 static var bounce_gain := 1.25           ## of what sunlit things throw back
 var halves := 2                          ## a path for every so many pixels each way
@@ -40,7 +42,7 @@ var _stood := Transform3D()
 var _lit := Vector3.INF
 
 const MAX_LAMPS := 64
-const FRAME_BYTES := 64 * 3 + 16 * 8
+const FRAME_BYTES := 64 * 3 + 16 * 9
 
 
 func setup(r: Dictionary) -> void:
@@ -133,7 +135,7 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	moved = Vector3.ZERO
 	bytes.append_array([l.sun_dir.x, l.sun_dir.y, l.sun_dir.z, RayTracing.RADIUS, l.sun.x, l.sun.y, l.sun.z, 2.5,
 			l.up.x, l.up.y, l.up.z, bounce_gain, l.down.x, l.down.y, l.down.z, 0.0, fill.r, fill.g, fill.b, fill.a,
-			FAR, 6.0 if gathered < 8 else 30.0, 65536.0 if paths and still else MIXED, 1.0 if still else 0.0])
+			FAR, 6.0 if gathered < 8 else 30.0, 65536.0 if paths and still else MIXED, 1.0 if still else 0.0, tint.r, tint.g, tint.b, 0.0])
 	var many := mini(lamps.size() / 8, MAX_LAMPS)
 	var all := bytes.to_byte_array() + PackedInt32Array([size.x, size.y, step, _count, bounces if paths else 1, 0, many, int(l.lamps)]).to_byte_array()
 	_rd.buffer_update(_frame, 0, all.size(), all)

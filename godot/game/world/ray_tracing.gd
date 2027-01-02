@@ -169,6 +169,7 @@ func _process(dt: float) -> void:
 		# By day that colour stands for sunlit ground and walls, which the rays find themselves; the sky then counts in full.
 		var day: float = daylight.sky_mat.get_shader_parameter("clear")
 		c *= 1.0 - day
+		light.tint = Color.WHITE.lerp(RayLight.SHADE, day)
 		light.fill = Color(c.r, c.g, c.b, lerpf(e.ambient_light_sky_contribution, RayLight.sky_gain, day) * e.ambient_light_energy)
 	_in -= dt
 	if _in <= 0.0:

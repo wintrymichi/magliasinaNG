@@ -146,6 +146,7 @@ New vehicles (cars, boats, motorbikes, on foot) and getting in and out: [garage/
 ## Tests
 
 ```
+xvfb-run godot --path godot/game res://tests/sky_mean.tscn    # the light of the baked sky on level ground by the hour
 xvfb-run godot --path godot/game res://tests/rays_test.tscn   # our search trees for rays against a search through all triangles; must say WRONG: 0
 godot --headless --fixed-fps 120 --path godot/game --script res://tests/flat_test.gd -- --car=0      # a car (0, 1, 2, or a file of garage/: fuoristrada) on a plane
 godot --headless --fixed-fps 120 --path godot/game --script res://tests/bank_test.gd -- --car=fuoristrada  # a car of the garage up a bank of 2 m

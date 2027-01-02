@@ -23,7 +23,7 @@ float random() {
 vec3 sky(vec3 d) {
 	vec2 uv = vec2(atan(-d.x, -d.z) / 6.2831853, acos(clamp(d.y, -1.0, 1.0)) / 3.1415927);
 	vec3 c = min(textureLod(sky_tex, uv, 0.0).rgb, f.sun.w);       // without the sun's disc, whose light the engine gives
-	c = f.fill.rgb + c * f.fill.w;
+	c = f.fill.rgb + c * f.fill.w * f.tint.rgb;
 	return d.y > 0.0 ? c : mix(c, f.down.rgb, smoothstep(0.0, -0.12, d.y));
 }
 
