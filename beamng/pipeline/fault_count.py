@@ -19,7 +19,7 @@ import time
 
 import tilepool
 
-COUNTERS = ["marking_sense", "cartelloni", "sign_names", "hand_signs", "house_faults", "calm_lines", "piazze", "stone_kerbs"]         # module names, in the order of build_level.FINISH
+COUNTERS = ["marking_sense", "cartelloni", "sign_names", "hand_signs", "house_faults", "calm_lines", "piazze", "stone_kerbs", "shop_pictures"]         # module names, in the order of build_level.FINISH
 
 
 def _child(name, root, pipe):

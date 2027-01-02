@@ -1,8 +1,11 @@
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 #include "res://shaders/traffic_move.gdshaderinc"
+#include "res://shaders/light_field.gdshaderinc"
 
 global uniform float lamps;
+global uniform sampler2D surface_noise : filter_linear_mipmap, repeat_enable;     // see daylight.gd
+uniform float burnt = 0.0;
 uniform vec4 paints[16] : source_color;
 uniform sampler2D glyphs : source_color, filter_linear_mipmap_anisotropic, repeat_disable;     // 0-9, A-Z, the two arms, a dot, nothing
 
@@ -125,4 +128,16 @@ void fragment() {
 		ROUGHNESS = 0.95;
 		SPECULAR = 0.1;
 	}
+	if (burnt > 0.0) {
+		// soot, bare metal that has gone brown, and a little glow in the folds
+		vec2 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz - NODE_POSITION_WORLD.xz + VERTEX.yy * 0.7;
+		float n = texture(surface_noise, w * 0.23).a * 0.6 + texture(surface_noise, w * 0.9 + 0.4).a * 0.4;
+		ALBEDO = mix(vec3(0.012, 0.011, 0.010), vec3(0.085, 0.045, 0.028), smoothstep(0.52, 0.72, n)) * (part == 2 || part == 7 ? 0.5 : 1.0);
+		ROUGHNESS = 0.95;
+		METALLIC = 0.0;
+		SPECULAR = 0.2;
+		CLEARCOAT = 0.0;
+		EMISSION = vec3(0.0);
+	}
+	LIGHT_OF_THE_PLACE((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)
 }

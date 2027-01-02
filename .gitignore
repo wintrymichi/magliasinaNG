@@ -26,3 +26,5 @@ docs/pc_locali.md
 # raw data windows and photo packs of one-off reference workflows (only on their own branch, never on main)
 beamng/verifica/ponte_magliaso/rif/
 beamng/verifica/street/devpack/
+# crash sounds whose licence allows them in the finished game only (godot/game/audio/CREDITS.md)
+godot/game/audio/blows/

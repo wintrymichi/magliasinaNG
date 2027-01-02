@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cuts every sound of the game except the engine (godot/engine_sim) out of the free recordings named in source/sources.json.
 
-    python3 godot/game/audio/make_sounds.py RECORDINGS [OUT] [--only car|world|menu|jet]
+    python3 godot/game/audio/make_sounds.py RECORDINGS [OUT] [--only car|world|menu|jet|exhaust]
 
 RECORDINGS: the folder with the files of the draft release godot-recordings (source/fetch.py). Needs numpy and ffmpeg. The tools are in recordings.py.
 """
@@ -163,16 +163,85 @@ def jet(rec, out):
     x[:len(y)] += 0.8 * y[:len(x)]
     x = np.tanh(x * 6 / np.abs(x).max())             # the bang is short and high: the thunder after it must be heard too
     R.save(out, "jet", "jet_blast", R.fade(x * 0.95 / np.abs(x).max(), 0.002, 0.8), q=5)
+    cannon(rec, out)
+
+
+ROUNDS = 14                                          # a second: air/jet_gun.gd, RATE
+
+
+def cannon(rec, out):
+    """The jet's cannon (air/jet_sound.gd) and what its rounds do (world/explosions.gd)."""
+    # the roar of the first burst of an F-35A's cannon, some 60 rounds a second, and over it a shot for each round of the game
+    real = R.steady(R.high(R.load(rec, "first_GAU_22", 17.9, 19.15), 40), 0.2, 6)
+    roar = R.bed(real, 0.25)[:R.FS]
+    shot = R.high(R.load(rec, "shot-of-winchester"), 45)
+    shot = R.speed(shot[R.onsets(shot, 1)[0]:], 0.62)
+    shot = R.fade(shot[:int(0.3 * R.FS)], 0.001, 0.2)
+    beat = np.zeros(R.FS)
+    for i in range(ROUNDS):
+        y = R.speed(shot, (1.0, 1.06, 0.95, 1.02, 0.98)[i % 5])
+        beat[(i * R.FS // ROUNDS + np.arange(len(y))) % R.FS] += y * (1.0, 0.86, 0.95, 0.9)[i % 4]
+    x = np.tanh(1.5 * beat / np.abs(beat).max()) + 0.9 * roar / np.abs(roar).max()
+    R.save(out, "jet", "jet_gun", x * 0.20 / R.heard(x), looped=True, q=5)
+    end = R.speed(R.load(rec, "shot-of-winchester"), 0.55)
+    end = end[R.onsets(end, 1)[0]:]
+    R.save(out, "jet", "jet_gun_end", R.fade(end[:int(1.4 * R.FS)] * 0.55 / np.abs(end).max(), 0.002, 0.7), q=5)
+    # a round that goes off: a bang, and the thunder of a far one under it
+    far = R.load(rec, "explosion-far-away-s1023")
+    far = far[R.onsets(far, 1)[0]:]
+    for i, (name, k, low) in enumerate((("explosion-1-s1807", 0.45, 0.75), ("explosion-2-s1808", 0.52, 0.68), ("explosion-far-away-2-s1806", 0.5, 0.82))):
+        bang, under = R.speed(R.load(rec, name), k), R.speed(far, low)[:int(1.5 * R.FS)]
+        bang = bang[R.onsets(bang, 1)[0]:]
+        x = under / np.abs(under).max() * 0.9
+        x[:len(bang)] += bang[:len(x)] / np.abs(bang).max()
+        x = np.tanh(x * 3.5 / np.abs(x).max())
+        R.save(out, "jet", f"blast_round_{i}", R.fade(x * 0.85 / np.abs(x).max(), 0.001, 0.9), q=5)
+    # a car that goes up: deeper and longer
+    for i, (name, k, low) in enumerate((("explosion-1-s1807", 0.32, 0.5), ("explosion-2-s1808", 0.36, 0.43))):
+        bang, under = R.speed(R.load(rec, name), k), R.speed(far, low)[:int(3.2 * R.FS)]
+        bang = bang[R.onsets(bang, 1)[0]:]
+        x = under / np.abs(under).max()
+        x[:len(bang)] += 0.9 * bang[:len(x)] / np.abs(bang).max()
+        x = np.tanh(x * 6.0 / np.abs(x).max())
+        R.save(out, "jet", f"blast_car_{i}", R.fade(x * 0.95 / np.abs(x).max(), 0.001, 1.6), q=5)
+
+
+def exhaust(rec, out):
+    """Pops of the tail pipe (car/exhaust.gd). The sports exhaust of a Golf on the overrun, one pop after the other with the engine far below
+    them, from the draft release godot-recordings; the body of the big bangs is an explosion of godot-recordings-jet."""
+    cuts = []
+    for a, b, n in ((3.6, 4.4, 5), (5.95, 6.6, 3), (9.2, 9.7, 2), (11.1, 11.5, 2), (13.1, 13.7, 4), (17.95, 18.45, 3)):
+        x = R.high(R.load(rec, "Golf_Mk7_with_Armytrix", a, b), 70)
+        for i in R.onsets(x, n, 0.07, True, lead=0.001):
+            # the next pop must not be in it
+            y = x[i:i + int(0.085 * R.FS)]
+            if len(y) > 0.08 * R.FS:
+                cuts.append(R.fade(y / np.abs(y).max(), 0.0005, 0.045))
+    # the sharpest first: most of their strength in the first hundredth of a second
+    cuts.sort(key=lambda y: -(y[:R.FS // 50] ** 2).sum() / (y ** 2).sum())
+    for k, y in enumerate(cuts[:8]):
+        R.save(out, "car", f"pop_{k}", y * 0.85, q=5)
+    low = R.load(rec, "explosion-1-s1807")
+    low = R.tint(R.speed(low[R.onsets(low, 1)[0]:], 0.62), -5.0 * np.maximum(np.log2(R.MID / 400), 0))
+    low = low / np.abs(low).max()
+    for k, y in enumerate(cuts[:5]):
+        y = R.speed(np.pad(y, (0, int(0.01 * R.FS))), 0.62)
+        x = np.zeros(max(len(y), len(low)))
+        x[:len(y)] += y
+        x[:len(low)] += 0.75 * low
+        x = np.tanh(1.6 * x / np.abs(x).max())
+        R.save(out, "car", f"bang_{k}", R.fade(x * 0.95 / np.abs(x).max(), 0.0005, 0.08), q=5)
+    print(f"   {len(cuts)} pops found")
 
 
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("recordings")
     a.add_argument("out", nargs="?", default=HERE)
-    a.add_argument("--only", choices=["car", "world", "menu", "jet"])
+    a.add_argument("--only", choices=["car", "world", "menu", "jet", "exhaust"])
     a = a.parse_args()
-    for k, f in (("car", car), ("world", world), ("menu", menu), ("jet", jet)):
-        if a.only == k or a.only is None and k != "jet":
+    for k, f in (("car", car), ("world", world), ("menu", menu), ("jet", jet), ("exhaust", exhaust)):
+        if a.only == k or a.only is None and k not in ("jet", "exhaust"):
             print(k)
             f(a.recordings, a.out)
 

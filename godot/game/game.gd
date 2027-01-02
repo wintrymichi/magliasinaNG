@@ -10,8 +10,10 @@ var car := Car.new()
 var body := CarBody.new()
 var camera := ChaseCamera.new()
 var daylight := Daylight.new()
+var light_field: LightField
 var night_lights := NightLights.new()
 var _stick_out := false            # the stick of the high beam is pushed
+var _held := -1.0                  # s since the gamepad's Y went down, -1: it is up
 var _lamp := OmniLight3D.new()       # lights the car at night while it is being chosen in the menu
 var solids: NearSolids
 var destruction: Destruction
@@ -19,9 +21,11 @@ var car_sound: CarSound
 var damage: CarDamage
 var world_sound: WorldSound
 var traffic: Traffic
+var people: People
 var trial: TimeTrial                     # the hill climbs
 var ray_tracing: RayTracing              # only while it is switched on and the card can do it
 var hud: Hud
+var explosions: Explosions
 var jet: Jet
 var ride: Ride                           # what is moved instead of a car: the jet, a boat, a person (garage/README.md); null: a car
 const PARKED_MOST := 6                  # vehicles that the player left standing
@@ -30,6 +34,7 @@ var _wanted: CarSpec                     # the last choice: reading a ride's fil
 var _coat := Color.WHITE                 # the paint of what is driven
 var testing := false                    # the inputs come from a test
 var menu: GameMenu
+var minimap: MiniMap
 var loading: LoadingScreen
 var intro: Intro                         # only while the video at the start is there
 var _turn := 0.7                         # of the camera round the car, in the menu at the start
@@ -67,6 +72,8 @@ func _ready() -> void:
 	add_child(destruction)
 	add_child(DrawAhead.new(DrawAhead.rubble.bind(destruction.rubble)))
 	add_child(DrawAhead.new(DrawAhead.smoke))
+	add_child(DrawAhead.new(SkidMarks.sample))
+	add_child(DrawAhead.new(Exhaust.samples))
 	if option("cold") == "":                # tests: without it, the programs are built while driving
 		add_child(DrawAhead.new(DrawAhead.world))
 	add_child(BlackBox.new(self))
@@ -92,19 +99,30 @@ func _ready() -> void:
 	camera.add_child(_lamp)
 	add_child(night_lights)
 	add_child(daylight)
+	light_field = LightField.new(world, daylight)
+	add_child(light_field)
 	camera.make_current()
 	hud = Hud.new()
 	add_child(hud)
 	menu = GameMenu.new()
 	add_child(menu)
+	menu.map_asked.connect(_open_map)
+	minimap = MiniMap.new(self)
+	add_child(minimap)
 	add_child(Film.new(self))
 	_on_lake()
 	Graphics.changed.connect(func(key: String) -> void:
 		if key == "lake":
 			_on_lake())
 	add_child(TyreSmoke.new(car))
+	add_child(SkidMarks.new(car))
+	var exhaust := Exhaust.new(car, body, car_sound)
+	exhaust.daylight = daylight
+	add_child(exhaust)
 	add_child(CarShade.new(car))
 	add_child(CarMirror.new(body, daylight))
+	explosions = Explosions.new(self)
+	add_child(explosions)
 	jet = Jet.new(self)
 	add_child(jet)
 	menu.jump.connect(func(place: Dictionary) -> void:
@@ -128,6 +146,9 @@ func _ready() -> void:
 	traffic.on = option("traffic") != "0" and (get_tree().current_scene == self or option("traffic") != "")
 	add_child(traffic)
 	night_lights.traffic = traffic
+	people = People.new(self)
+	people.on = option("people") != "0" and (get_tree().current_scene == self or option("people") != "")
+	add_child(people)
 	loading = LoadingScreen.new()
 	add_child(loading)
 	loading.begin("", null)
@@ -160,6 +181,8 @@ func _ready() -> void:
 		await _last_car()
 	if intro and not start:
 		intro.end()
+	TicinoMap.one().start(dirs)
+	menu.map.index = world.index
 	if world.index.load_from(dirs) == 0:
 		if intro:
 			intro.end()
@@ -168,7 +191,8 @@ func _ready() -> void:
 		car.freeze = true
 		return
 	var t1 := Time.get_ticks_msec()
-	menu.set_spawns(world.index.spawns, map_version())
+	menu.set_version(map_version())
+	TicinoMap.one().places.set_spots(world.index.spawns)
 	var ahead := ReadAhead.new()
 	ahead.world = world
 	add_child(ahead)
@@ -176,7 +200,7 @@ func _ready() -> void:
 	print("start: packages open at %d ms, first shaders in %d ms" % [t1, Time.get_ticks_msec() - t1])
 	ready_to_drive.connect(_tell_first_picture, CONNECT_ONE_SHOT)
 	Graphics.changed.connect(_on_graphics)
-	for k: String in ["ao", "view", "detail"]:
+	for k: String in ["ao", "view", "detail", "indirect"]:
 		_on_graphics(k)
 	var where := option("spawn", "magliaso_paese")
 	if start and Settings.last_place != "":
@@ -191,7 +215,10 @@ func _ready() -> void:
 	if first and trial.book.playable(first, world.index):
 		trial.start.call_deferred(first)
 	else:
-		jump_to.call_deferred(ride.home() if ride and start else _find_spawn(where), true)
+		var spot := _find_spawn(where)
+		if start and Settings.last_spot and world.index.tiles.has(Settings.last_spot.tile):
+			spot = Settings.last_spot
+		jump_to.call_deferred(ride.home() if ride and start else spot, true)
 	if option("shot") != "":
 		await ready_to_drive
 		await world.load_now(1e9)
@@ -216,6 +243,8 @@ func _on_graphics(key: String) -> void:
 			world.set_view([6, 8, 10][Graphics.get_option(key)])
 		"relief":
 			Surfaces.apply()
+		"indirect":
+			light_field.set_on(Graphics.get_option(key) == 1)
 		"detail", "grass", "tall", "woods":
 			world.set_detail([0.6, 1.0, 1.6][Graphics.get_option("detail")])
 			world.set_plants(Graphics.get_option("grass"), Graphics.get_option("woods"), Graphics.get_option("tall"))
@@ -247,6 +276,9 @@ func map_version() -> String:
 
 
 func _find_spawn(part: String) -> Dictionary:
+	if part.count(",") == 5:               # tests: any place as tile, position, yaw in degrees
+		var at := part.split_floats(",")
+		return {"name": "place", "tile": Vector2i(int(at[0]), int(at[1])), "p": Vector3(at[2], at[3], at[4]), "yaw": deg_to_rad(at[5])}
 	for s in world.index.spawns:
 		if part.to_lower() in str(s.name).to_lower():
 			return s
@@ -258,9 +290,9 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	_jump += 1
 	var mine := _jump
 	if screen:
-		loading.begin(GameMenu.pretty(place.get("name", "")), world, "Mappa " + map_version())
+		loading.begin(GameMenu.pretty(place.get("name", "")), world, "Mappa " + map_version(), place)
 		if get_tree().current_scene == self and not place.has("race") and not place.has("jet") and place.has("name"):
-			Settings.remember_place(place.name)
+			Settings.remember_place(place.name, {} if "_" in place.name else place)
 		await get_tree().process_frame
 		if mine != _jump:
 			return
@@ -268,6 +300,7 @@ func jump_to(place: Dictionary, screen := false) -> void:
 		if not place.has("here"):
 			place = ride.place_for(place)
 		ride.before_jump(place)
+	explosions.clear()
 	var flies := place.has("air")
 	# close by (a reset) what is loaded stays, and so does the origin
 	var at := WorldOrigin.to_scene(place.tile, place.p)
@@ -277,6 +310,7 @@ func jump_to(place: Dictionary, screen := false) -> void:
 			if p is Parked:
 				p.queue_free()               # its ground goes
 		world.clear()
+		light_field.clear()
 		WorldOrigin.reset(place.tile)
 		at = place.p
 	world.focus = at
@@ -286,6 +320,7 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	car.set_physics_process(true)
 	_speeds = []
 	traffic.restart(at, anew)
+	people.restart(anew)
 	await world.load_now()
 	var under := is_instance_valid(intro) and not intro.over
 	if under:
@@ -362,14 +397,44 @@ func is_moving() -> bool:
 	return _moving
 
 
-## Back to the last good place; in a race to its last checkpoint.
+## Out of the woods or off its roof: onto the nearest road, the way the car looks; in a race to its last checkpoint.
 func _rescue() -> void:
 	if ride:
 		ride.back()
 	elif trial.state == TimeTrial.RUN:
 		trial.recover()
-	elif _safe and not trial.holds():
-		jump_to(_safe)
+	elif not trial.holds():
+		var to := nearest_road()
+		if to:
+			jump_to(to)
+		elif _safe:
+			jump_to(_safe)
+
+
+## The place for jump_to on the road nearest to the car, {} where there is none on the map.
+func nearest_road() -> Dictionary:
+	var p := _now.origin
+	var f := -_now.basis.z
+	# fallen under the ground it asks as if it stood on it, or a tunnel would be the nearest
+	var ground := world.height_at(p)
+	var high := ground if not is_nan(ground) and p.y < ground - 12.0 and not _in_tunnel() else p.y
+	var road := TicinoMap.one().roads.nearest(MapRoads.from_scene(p), 4000.0, high, Vector2(f.x, -f.z))
+	if road.is_empty():
+		return {}
+	var to := MapRoads.place(road, "strada")
+	return to if world.index.tiles.has(to.tile) else {}
+
+
+## In a tunnel the car stands on its road with the mountain above.
+func _in_tunnel() -> bool:
+	return car.wheels.any(func(w: Tyre) -> bool: return w.contact)
+
+
+func _open_map() -> void:
+	menu.map.you = MapRoads.from_scene(_now.origin) if not world.loaded.is_empty() else Vector2.INF
+	var f := -_now.basis.z
+	menu.map.you_turn = atan2(f.x, -f.z)
+	menu.open_map()
 
 
 func _on_shifted(delta: Vector3) -> void:
@@ -396,7 +461,7 @@ func _physics_process(dt: float) -> void:
 	if not world.index.tiles.has(t) and not _safe.is_empty():
 		hud.message("Qui finisce la mappa installata.")
 		_safe.yaw += PI
-		_rescue()
+		jump_to(_safe)
 	elif _now.origin.y < world.lowest_at(_now.origin) - 40.0:
 		hud.message("Sei caduto sotto il terreno: segnala il punto, tile %s." % t)
 		_rescue()
@@ -427,6 +492,7 @@ func _remember(dt: float) -> void:
 
 
 func _process(dt: float) -> void:
+	_hold_y(dt)
 	# drawn between the last two physics steps, so any frame rate looks smooth
 	var t := _before.interpolate_with(_now, Engine.get_physics_interpolation_fraction())
 	if ride:
@@ -463,7 +529,10 @@ func _process(dt: float) -> void:
 	world.velocity = car.linear_velocity
 	hud.high_beam = night_lights.on and night_lights.high
 	hud.update(car, world)
+	minimap.update(t, car.linear_velocity.length(), dt)
+	trial.panel.make_room(minimap.height())
 	Sound.hush(_moving or menu.visible)
+	Radio.run(not quiet and not (ride and ride.spec.kind == "foot") and (get_tree().current_scene == self or option("radio") == "1"))
 	Sound.place(1.0 if camera.mode == 2 else 0.0, world_sound.update(camera.global_position, car.linear_velocity.length(), dt), dt)
 	if trial.holds():
 		# at the lights and after the finish; the foot leaves the brake before the gearbox takes it for reverse
@@ -488,10 +557,18 @@ func _process(dt: float) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if menu.visible or _moving or ride and ride.takes(e) or not ride and _gears(e):
+	if menu.visible or _moving:
+		_held = -1.0
+		return
+	if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_Y and not e.has_meta("short"):
+		_on_y(e)
+		return
+	if ride and ride.takes(e) or not ride and _gears(e):
 		return
 	if e.is_action_pressed("menu"):
 		menu.open()
+	elif e.is_action_pressed("map"):
+		_open_map()
 	elif e.is_action_pressed("camera"):
 		camera.next_mode()
 		hud.message(ChaseCamera.NAMES[camera.mode])
@@ -520,6 +597,41 @@ func _unhandled_input(e: InputEvent) -> void:
 		enter()
 	elif e.is_action_pressed("next_car"):
 		next_car()
+	elif e.is_action_pressed("radio") and Radio.runs():
+		Radio.turn()
+	elif e.is_action_pressed("radio_next") and Radio.runs():
+		Radio.next_song()
+
+
+const HOLD_S := 0.4
+
+
+## The gamepad's Y: held it is "get out / in", a short press is what the button has in the list of keys (the view). On foot beside a vehicle a short
+## press gets in too.
+func _on_y(e: InputEventJoypadButton) -> void:
+	if e.pressed:
+		_held = 0.0
+		return
+	var short := _held >= 0.0
+	_held = -1.0
+	if not short:
+		return
+	if ride and ride.spec.kind == "foot" and nearest_to_enter():
+		enter()
+		return
+	var tap: InputEventJoypadButton = e.duplicate()
+	tap.pressed = true
+	tap.set_meta("short", true)
+	_unhandled_input(tap)
+
+
+func _hold_y(dt: float) -> void:
+	if _held < 0.0:
+		return
+	_held += dt
+	if _held > HOLD_S:
+		_held = -1.0
+		enter()
 
 
 ## The switch of the high beam. A stick counts once each time it is pushed well out, and the pedals of a steering wheel do not count.
@@ -694,6 +806,7 @@ func step_out() -> bool:
 		return false
 	var left := Parked.new(car.spec, _coat, car.boxes(), _standing())
 	left.transform = car.global_transform
+	left.player = car.get_rid()
 	add_child(left)
 	_forget_parked()
 	var out := Transform3D(Basis(Vector3.UP, car.global_rotation.y), left.door())

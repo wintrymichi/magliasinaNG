@@ -3,7 +3,8 @@ extends Node
 ##   xvfb-run godot --fixed-fps 30 --path godot/game res://tests/jet_look.tscn -- --packages=<f> --spawn=agno --out=/tmp/shots \
 ##       --list="runway;air,300,130;seat,300,130,mode=2;turn,400,150,bank=0.9/burner=1;crash,200,130,crash=1;menu" [--hour=19] [--frames=10] [--set=aa:4/ao:1]
 ## Each: name, m over the runway, m/s, then what is done, joined by "/": mode (view), bank, pull, burner, smoke, gear, back (m before
-## the runway), secs (flown before the picture), crash (secs after it), turn (of the camera on the runway).
+## the runway), secs (flown before the picture), crash (secs after it), turn (of the camera on the runway), shoot (m to the car of the
+## traffic that it shoots at; --traffic=3), for (secs of it), near (the picture from that many m beside the car), after (secs after the last shot).
 
 var g: Game
 
@@ -16,7 +17,7 @@ func _run() -> void:
 	var size := Game.option("size", "1280x720").split("x")
 	get_window().size = Vector2i(320, 180)
 	get_viewport().disable_3d = true
-	for o in Game.option("set", "aa:1/ao:0/reflections:0/bounce:0/shadows:0/clouds:0/grass:0/woods:0/view:0/detail:0/exposure:0/film:0/glow:0").split("/", false):
+	for o in Game.option("set", "aa:1/ao:0/reflections:0/bounce:0/shadows:0/clouds:0/grass:0/woods:0/view:0/detail:0/exposure:0/film:0/glow:0/motion_blur:0/focus:0/mist:0/relief:0").split("/", false):
 		Graphics.set_option(o.get_slice(":", 0), int(o.get_slice(":", 1)), false)      # the software renderer is slow
 	g = load("res://scenes/main.tscn").instantiate()
 	g.testing = true
@@ -75,6 +76,9 @@ func _run() -> void:
 			g.jet.crash("Hai toccato terra.")
 			for i in int(how.crash * 120):
 				await get_tree().physics_frame
+		var eye: Camera3D = null
+		if how.has("shoot"):
+			eye = await _shoot(how)
 		print("draws ", v[0])
 		if v[0].begins_with("menu"):
 			g.menu.open(true)
@@ -88,8 +92,79 @@ func _run() -> void:
 			await RenderingServer.frame_post_draw
 			print("  picture at ", Time.get_ticks_msec() / 1000)
 		get_window().get_texture().get_image().save_png("%s/jet_%s.png" % [Game.option("out", "/tmp/shots"), v[0]])
+		if eye:
+			eye.queue_free()
+			g.camera.make_current()
+			g.jet.hud._view.show()
+		_hold = Callable()
 		print("jet_%s: %d km/h, %d m over the ground" % [v[0], f.speed * 3.6, g.jet.above])
 	get_tree().quit()
+
+
+var _hold := Callable()                    ## keeps the jet on its target
+
+
+func _physics_process(_dt: float) -> void:
+	if _hold.is_valid():
+		_hold.call()
+
+
+## The jet dives at a car of the traffic and shoots; the last second is drawn, small, for the fire and the smoke live in the pictures.
+func _shoot(how: Dictionary) -> Camera3D:
+	var all := g.traffic.all.filter(func(q: Array) -> bool: return q[0].v > 3.0 and g.world.index.tiles.has(WorldOrigin.tile_at(g.traffic.pose(q).origin)))
+	all.sort_custom(func(a: Array, b: Array) -> bool: return a[1].distance_squared_to(g.car.global_position) < b[1].distance_squared_to(g.car.global_position))
+	if all.is_empty():
+		print("no car to shoot at")
+		return null
+	var who: TrafficAgent = all[0][0]
+	var at := [g.traffic.pose(all[0]).origin, 0]
+	var along: Vector3 = all[0][4]
+	var out := (-along * 0.9 + Vector3(0, 0.34, 0) + along.cross(Vector3.UP) * 0.25).normalized()
+	_hold = func() -> void:
+		var q := g.traffic.copy_of(who)
+		if q and not g.traffic.bodies.taken.has(who):
+			at[0] = g.traffic.pose(q).origin
+		var p: Vector3 = at[0] + Vector3(0, 0.6, 0)
+		var far: float = maxf(how.shoot - 110.0 * at[1] / 120.0, 120.0)
+		g.car.global_transform = Transform3D(Basis.looking_at(-out), p + out * far) * Transform3D(Basis(), -Jet.NOSE)
+		g.car.linear_velocity = -out * 110.0
+		g.car.angular_velocity = Vector3.ZERO
+		g.car.hit = 0.0
+		g.jet.gun.trigger = at[1] > 0 and at[1] < how.get("for", 1.0) * 120
+		at[1] += int(at[1] > 0)
+	for i in 30:
+		await get_tree().physics_frame
+	g._moving = true
+	await g.world.load_now(float(Game.option("reach", "1500")))
+	g._moving = false
+	at[1] = 1
+	var eye: Camera3D = null
+	if how.has("near"):
+		eye = Camera3D.new()
+		add_child(eye)
+		var side := along.cross(Vector3.UP).normalized()
+		eye.global_position = at[0] + side * how.near * 0.5 + along * how.near * 0.86 + Vector3(0, 2.2, 0)
+		eye.look_at(at[0] + Vector3(0, 1.5, 0))
+		eye.fov = 55.0
+		eye.make_current()
+		g.jet.hud._view.hide()
+	var quiet: float = how.get("for", 1.0) + how.get("after", 0.0) - 1.0
+	while at[1] < quiet * 120:
+		await get_tree().physics_frame
+	get_viewport().disable_3d = false
+	RenderingServer.render_loop_enabled = true
+	while at[1] < (quiet + 1.0) * 120:
+		await RenderingServer.frame_post_draw
+		for w in g.traffic.bodies.wrecks:
+			if eye and w.burnt:                             # where it came down
+				eye.global_position = w.now.origin + Vector3(0.75, 0.0, 0.55).normalized() * how.near + Vector3(0, 2.0, 0)
+				eye.look_at(w.now.origin + Vector3(0, 1.0, 0))
+				break
+		print("  small picture at %d ms, %.2f s" % [Time.get_ticks_msec(), at[1] / 120.0])
+	print("  fired %d, %s, %s" % [g.jet.gun.fired, g.jet.gun.hits, g.explosions.stats])
+	for w in g.traffic.bodies.wrecks:
+		print("  wreck %s at %s, %.1f m/s, burnt %s, hangs %s" % [TrafficKinds.ALL[w.agent.kind].name, w.now.origin, w.body.linear_velocity.length(), w.burnt, w.hangs])
+	return eye
 
 
 func _jump(place: Dictionary) -> void:

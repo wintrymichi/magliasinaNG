@@ -1,3 +1,4 @@
+#include "res://shaders/light_field.gdshaderinc"
 // The car's materials, bent by its cage (car/car_cage.gd). The numbers in dmg_at are CarCage.LO, HI - LO and N.
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
@@ -206,8 +207,10 @@ void fragment() {
 #endif
 	}
 	if (has_normal_map) {
-		NORMAL_MAP = texture(normal_map, UV).rgb;
-		NORMAL_MAP_DEPTH = normal_scale;
+		// By hand: the engine lights the clear coat with the plain normal of the triangles, and the houses in it got ragged edges.
+		vec3 t = vec3(texture(normal_map, UV).rg * 2.0 - 1.0, 0.0);
+		t.z = sqrt(max(0.0, 1.0 - dot(t.xy, t.xy)));
+		NORMAL = normalize(mix(NORMAL, TANGENT * t.x + BINORMAL * t.y + NORMAL * t.z, normal_scale));
 	}
 	float px = -VERTEX.z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);        // metres in one pixel
 	if (flake > 0.0) {
@@ -238,6 +241,12 @@ void fragment() {
 		ALBEDO = mix(beside.rgb * 0.55, ALBEDO + beside.rgb * 0.05, clamp(thin / px, 0.0, 1.0));
 		ROUGHNESS = mix(0.4, ROUGHNESS, clamp(thin / px, 0.0, 1.0));
 	}
+	float gap = flake > 0.0 ? 1.0 - texture(albedo_map, UV).r : 0.0;      // the lines between the panels: nothing shines in them
+	if (flake > 0.0) {
+		SPECULAR *= 1.0 - gap;
+		METALLIC *= 1.0 - gap;
+		ROUGHNESS = mix(ROUGHNESS, 0.9, gap);
+	}
 	EMISSION = emission.rgb * texture(emission_map, UV).rgb * emission_energy;
 #ifdef MIRROR
 	ALBEDO = vec3(0.0);
@@ -246,7 +255,7 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	EMISSION = behind(glass_at, sign(dmg_x.w)) * 0.85;
 #endif
-	CLEARCOAT = clearcoat;
+	CLEARCOAT = clearcoat * (1.0 - gap);
 	CLEARCOAT_ROUGHNESS = clearcoat_roughness;
 	if (clearcoat > 0.0 && car_mirror > 0.0) {
 		// the rounded edge of a panel is narrower than a pixel and mirrors the sky or not by chance: a row of white dots
@@ -273,4 +282,5 @@ void fragment() {
 		ROUGHNESS = mix(ROUGHNESS, 0.6, dmg_paint * deep * max(max(chips, lines), 0.35));
 		CLEARCOAT *= 1.0 - dmg_paint * deep * max(chips, lines);
 	}
+	LIGHT_OF_THE_PLACE_DULL((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)
 }

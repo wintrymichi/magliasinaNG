@@ -12,7 +12,7 @@ const AXLE := 1.30
 const WHEEL_TURNS := 7.0                ## how much more the steering wheel turns than the wheels
 const LOD_BIAS := 16.0                  ## the normal maps belong to the full mesh: coarser ones only farther away
 const DRL := 1.4                        ## light of the front lamps by day
-const TAIL := 0.30                      ## and of the rear ones, the brakes let go
+const TAIL := 0.60                      ## and of the rear ones, the brakes let go
 
 var wheels: Array[Node3D] = []          ## front left, front right, rear left, rear right: steer (this) > spin (child 0)
 var brake_lights: StandardMaterial3D
@@ -119,6 +119,12 @@ func _build(f: String, s: CarSpec) -> void:
 		if m.normal_enabled:
 			m.normal_texture = load(map)
 			m.normal_scale = CarMaterials.NORMAL_SCALE
+	# the gaps between the panels are fine dark lines in a picture: as holes they were thinner than a pixel and broke up into dots
+	var lines: String = FOLDER + f + "_paint_gap.png"
+	_mats.paint.albedo_texture = load(lines) if ResourceLoader.exists(lines) else null
+	_mats.paint.ao_texture = _mats.paint.albedo_texture
+	_mats.paint.ao_enabled = _mats.paint.ao_texture != null
+	_mats.paint.ao_light_affect = 1.0
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
 			var was := mi.mesh.surface_get_material(i)

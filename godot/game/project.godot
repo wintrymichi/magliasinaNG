@@ -29,6 +29,8 @@ Driving="*res://car/driving.gd"
 Graphics="*res://world/graphics.gd"
 Sound="*res://audio/sound.gd"
 Settings="*res://ui/settings.gd"
+Voices="*res://audio/voices.gd"
+Radio="*res://audio/radio.gd"
 
 [display]
 
@@ -48,6 +50,43 @@ common/max_physics_steps_per_frame=12
 3d/physics_engine="Jolt Physics"
 
 [shader_globals]
+
+light_at={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+light_middle={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 0)
+}
+light_all={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+light_there={
+"type": "int",
+"value": 0
+}
+light_tune={
+"type": "vec4",
+"value": Vector4(1, 0, 1, 0)
+}
+light_ground={
+"type": "sampler2D",
+"value": ""
+}
+light_a={
+"type": "sampler3D",
+"value": ""
+}
+light_b={
+"type": "sampler3D",
+"value": ""
+}
+light_c={
+"type": "sampler3D",
+"value": ""
+}
 
 shadow_to={
 "type": "float",
@@ -141,6 +180,10 @@ lake_mirror={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+lake_patch={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 wet={
 "type": "float",
 "value": 0.0
@@ -151,6 +194,10 @@ surface_tex={
 }
 weather_tex={
 "type": "sampler2D",
+"value": ""
+}
+wall_tex={
+"type": "sampler2DArray",
 "value": ""
 }
 house_colour={

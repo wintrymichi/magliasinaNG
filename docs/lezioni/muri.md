@@ -113,3 +113,28 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   (ends of walls). A camera between two walls looks as if both had gone: look at the tops (8285, 5688) before believing it.
 - Walls that touch have no stone faces between them: with one of them gone the other is open to look through (4542, 1115). They both stay and get one top.
 - One wall can have two outlines (a ring): compare the connected pieces of the tops, not the outlines, or a wall is its own double.
+
+## Notches in the tops, and walls that are not all alike (2027-01-02)
+
+- michi's picture of the road above Caslano (641, -1054): a wall fell into a V 12 m wide. The survey had one single low corner there (325.4 m instead
+  of 327.2); our own `calm_lines.calm_ring`, which may only lower a top by 0.30 a metre, had made the V of it. A limiter that only lowers spreads
+  each fault of the survey: `fill_ring` fills the notches first (an opening takes the spikes off before, or a spike counts as a shoulder).
+- Filled only where the ground does not fall with the notch, and never for a wall whose top is under the ground. Counted over four zones (notches filled,
+  left): ti_0_0 581, 26; ti_0_m1 455, 35; ti_1_m1 479, 51; ti_m1_0 38, 0. Right after the filling there are MORE waves (378 to 480 in ti_0_0), for the
+  filled top is long and rough: the calm turn that follows takes them (box of 1.2 km in ti_0_m1: 16 to 4).
+- `wall_looks`: eight kinds of masonry and concrete, drawn by rules in godot/texgen (src/walls.rs) for both games. The kind is in the material's name;
+  a wall keeps its kind in all detail levels because the choice is read from the finest one. Zones without the step get the kind by squares of 96 m in the
+  Godot shader, so the same wall can change there; with the step it cannot.
+- Stone walls had 3 m of uv to a repeat, concrete ones 4 m. The new pictures are all 4 m: the step rescales the uv, the shader tells the two apart by the name.
+- A stone wall turned to concrete kept its slabs on top: the top of the same piece of wall goes with it.
+
+## The underpass of Grancia (`grancia_portale.py`, 2027-01-02)
+
+- render3d did not draw the group `tunnels` at all, and the picture without the crooked headwall sent the search to the walls. With `render3d.GROUPS` plus
+  "tunnels" it shows what the game shows.
+- tunnels.py sets a headwall square to its road. Where a road goes askew under a motorway the real slab ends beside the motorway instead, and the headwall
+  stands out of the bank as a slab of its own. Here it is mended by hand; other oblique mouths are not searched for yet.
+- To cut a tube off at a plane: take out the triangles wholly in front of it and slide the vertices of the others back along the tube's axis into the plane.
+  No new vertices, and the prism stays exact.
+- With the head gone the floor had gaps and the ground came through the carriageway: lower the ground first, then lay a floor just under the asphalt.
+- Free photos: 46 of Panoramax, all from the motorway; none shows the mouth. Shape and size come from SWISSIMAGE and the swisstopo heights.

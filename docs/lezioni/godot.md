@@ -271,6 +271,19 @@
 - Under the video the map loads in steps of 3 ms a frame (`world.gentle`): longest frame 91 ms without a graphics card, and
   Airolo (one tile) was loaded before the 5 s were over.
 
+## The look of menu and loading screen (ui/ui_theme.gd, ui/map_sheet.gd)
+
+- michi, 1.1.2027: the dark blue screens looked like generic AI design. Now: a printed Swiss map sheet, with the yellow plates of the hiking
+  signs for what is chosen. Blue and orange are for the logo only. No rounded boxes, no glass, no gradients.
+- The loading map needs no data of its own: `terrain/*.res` (heights, layers) goes to the card as two small pictures and a shader draws
+  height lines, shade, woods and lakes; roads come from `traffic/ticino.net`. 80 tiles are read by a worker, 0.3 to 0.9 s in the cloud.
+- Lakes are "below the lake's level", so the level must depend on the place: the Magadino plain lies lower than Lake Lugano.
+- `TrafficNet.flags` tells a motorway (FAST), the speed limit does not: pass roads have 80 too.
+- The edge of the known ground looked like a cliff with height lines: the shader leaves out a pixel that has no ground near it.
+- The menu with the whole world is slow on the software renderer (over 5 minutes since volumetric fog): `menu_look` shows all pages in 5 s.
+- `garage_test` headless in the cloud: "from foot into the jet" and "out of the jet" fail also on 8546ca38, not because of the menu.
+- `intro_test` waits for a drawn picture and never ends with `--headless`.
+
 ## The car page of the menu (ui/cars_page.gd)
 
 - The preview is the car in the scene, not a SubViewport: no second copy of the body to keep equal, and the light is the
@@ -742,6 +755,17 @@ Where things are: `shaders/house.gdshaderinc` (plaster of three ages, slabs, bri
 - With anti-aliasing "Nessuno" or "FXAA" the motion blur prints "CAN_COPY_TO_BIT" at every frame and does nothing (`blur_effect.gd`, the resolved picture of a scene without MSAA cannot be
   copied to). Seen in the pictures of the jet, not from it, not repaired here.
 
+### Its cannon and the cars that go up (2.1.2027)
+- Far from the jet nothing has a body: `World.aim` loads ground and houses at the place aimed at, and the traffic hands out copies of all drawn cars while somebody can shoot (`Traffic.everyone`).
+  A car that is hit gets its body at that moment. Where no ground is loaded its body is held still (`Wreck.hangs`), or it falls through the map.
+- The shared smoke shader draws only puffs nearer than the car (`car_at`), so the smoke of an explosion vanished: explosions use `jet_fire.gdshader` with `glow` 0.
+- First wrecks flew 25 m up and 60 m along the road: three rounds and their own tank each pushed them. The upward speed is capped (`UP_MOST`), its own blast leaves a wreck alone, and it loses half its speed.
+- A tracer as wide as its tip's distance asks for was a white beam over the whole view from the nose: the width goes by the end that is nearest to the eye, and the end stays well ahead.
+- Fire over a blue sky turned pink: weak red light over blue. The cool rim glows less (power 2.6) and has no blue in it.
+- In `--fixed-fps` tests the game runs faster than the map loads and holds the jet: count only steps in which it is not frozen, or no round is ever fired.
+- Pictures of particles need drawn frames: 30 frames a second with the software renderer took minutes, 10 to 15 are enough.
+- A search-only run of the recordings workflow overwrites `sources.json` of the draft release: the run that fetches must list every file again.
+
 ## Daylight after free photos of Lugano (31.12.2026)
 
 - michi's screenshots of build eleven: road 163 to 171 of 255, shadows with four times more blue than red and only 1/16 of the sun's
@@ -1058,6 +1082,31 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - tests/kinds.gd after the far woods: the flat tree's quad has tangents (format 0x17), DrawAhead had been told a quad without (0x13). Copy the format that kinds.gd prints, don't guess it.
 - The crowns that fill a wood from afar (TreeLibrary._fill) were only in the flat pictures. NearSolids makes these anew from the lists of the near trees when one breaks, so one felled tree took the fillers of 192 x 192 m with it. destruction_test found it ("906 trees near, 1029 far"): whatever is put into the flat pictures must also go to _far_again (meta "fill").
 
+### Crashes and breaking: the sounds (2.1.2027)
+- Licence before push: 80 of the 94 recordings come from the Sonniss bundles, allowed inside a finished game, not as single files, and this repository is public. They were pushed to a
+  branch before anybody asked that. Now they stay out of git: `tools/put_blows.sh` lays them into `audio/blows/` (ignored) before a build; that branch is never merged, only its code.
+- michi on the first ones: "tipo delle merde". Why, measured with `tests/blow_test.tscn`: each was one cut of 0.5 to 0.9 s (a car door, a bin, an axe), so head-on at 60 km/h
+  was a click of 0.2 s and a house wall that came down had no sound of its own. Now a blow is up to five recordings laid over each other, and what breaks goes on for 2 to 4 s.
+- A car that lies against a guard rail is "hit" in every physics step. The old wait of 0.16 s made a machine gun of it. `BlowSound._felt` keeps the last blow, fading: only a harder one is new.
+- What breaks must not be a child of the car: one drives on, and the wall fell beside one's ear. `top_level` players that follow `WorldOrigin.shifted`.
+- Forty things that break in one step (an explosion) all want the same kind of sound at the same time: each kind has 3 voices and 0.07 s between two, and they are spread over 0.9 s.
+- Old film libraries (USC, CC0) have real car crashes but no treble above 5 kHz, hiss, and often an engine or a skid in front. Under a modern recording they give body, alone they sound like a television.
+- A recording of a collapse does not die away like a blow (the next wall follows). `"dies"` in make_blows.py fades it. Cuts were checked as spectrograms: second blows, hum and late starts show there at once.
+- To test sounds without importing all textures: copy the project without pictures, models and `.import` files and import that, 9 s instead of an hour on a small machine; blow_test and sound_test run there.
+- A new workflow of a thread needs its own branch in `branches:`; the first push of the branch with [skip ci], then a push that changes only the list starts it.
+- `world.ground_name` failed on a body that had just been taken out of the tree (a guard rail that parted: no parent). Blows ask for the ground of what they hit, so ask for the parent first.
+- `destruction_test` runs with `--headless` (a minute, no Vulkan needed). `--what=rail` finds nothing from most places: rails are far from the villages and the ground there is not solid
+  yet. From `--spawn=manno` the next ones are 490 m away; jump the car there first (`jump_to` with tile and p of the rail), then look for free ground.
+
+## The radio (`godot/game/audio/radio/`)
+
+- Songs are read by `voices.gd` on a thread of its own, not by `ResourceLoader`. Their `.import` says `importer="keep"`: only then does the export put the raw file in the pack, and
+  only through `include_filter`. New folders of songs need a line there.
+- No free recording from Ticino itself was found (Commons, archive.org, incompetech, Jamendo copies, 2027-01-02): no bandella, no choir. Free Music Archive wants a login, freepd.com is closed.
+- On archive.org a commercial record put up as "CC0" by somebody else is not free. Records count only when published before 1927 and the composer died before 1957 or is unknown.
+- The sources differ by 27 dB in loudness: one peak of a click fooled a peak level, so everything is set by LUFS (`make_music.py`). Nobody had listened to the cleaned records by then.
+- `menu_test` with the made-up zone runs headless in a minute; only its search for "Magliaso" fails there. The old packages in the project files (30.12.2026) no longer build.
+
 ## The garage: new vehicles without a shared list (2.1.2027)
 
 - Sizes of the compact car stood as numbers in nine files (rays of the wheels, crush, guard rails, breaking, traffic, grass, camera, dials). They are in `CarSpec` now, and
@@ -1065,3 +1114,88 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - GDScript: `breaking.gd` has no `car` of its own in every function; a replace by script over several files needs the import run at once, which names each such place.
 - A person on foot is the game's one body too (`Mover`), and the car left behind is a `Parked`. The other way round (car stays the body, person a second one) would have
   asked map, origin, breaking, traffic and sound to follow two things.
+
+## The boats (2.1.2027)
+
+- One function gives the waves (`Lake.wave`), for the physics and, with the same numbers, for the shader. Wave lengths and times go whole times into 384 m and 384 s, as
+  the water's small ripples do: else a move of the origin or the clock's new start is a jolt under the hull.
+- Steering had the wrong sign twice at once (force at the stern and lean), so the boat leaned outwards and ran straight. Check the circle and the lean by numbers
+  (tests/boat_pool) before looking at pictures.
+- Planing lift as a plain force shakes at 120 Hz: it needs its damping worked out within the step (implicit), as a tyre's spring does.
+- Without gas the sports boat ran on for 215 m: a propeller that is not driven is a brake and has to be in the model.
+- Blender merges equal material slots in a boolean cut, and the numbers of the faces' materials then mean others: give the materials once, after the cuts.
+- `_set` is a method of every Object: a helper with that name and other arguments is a parse error, and then the whole vehicle is missing from the menu while
+  garage_test still says "all passed". Look for SCRIPT ERROR too.
+- Particles do not move while `disable_3d` is on, and the wake's compute steps do. A test that saves time so has to draw the last second in a small window.
+- The map in the software renderer takes minutes for one picture of the lake. tests/boat_water.gd shows sky, water and boat without the map in 30 s.
+- What the player left last is "the car's place" only on land: a boat boarded from foot stored a place in the water, and the car would have come back in the lake (Boat._in_lake).
+- `height_at` and the lake's rectangles are missing for a moment after a jump. "No ground known" is not "shallow": tests must ask for both before they call a place a shore.
+- boat_test failed once in four at the shore: on the waves the mahogany boat drifts up to 0.7 m in two seconds, and the place had been chosen 0.2 m from the limit. The
+  place now has 0.5 m to spare, and one may get out in water up to 1.5 m.
+- Zones in two parts (`.part1.pck`): with only one of them the middle of Lake Lugano was dry for the search of the moorings.
+
+- far_test said "1 twice" in 3 of about 14 runs. First explanation, wrong: "`load_now` can end in a picture with a cell still double by design"; waiting 120 more
+  pictures in the test did not help. Real cause: a real tile that waits for its far cell (`FarView._held`) was never let go when the player had moved on and that
+  cell was no longer wanted, so it stayed over the far ground for ever. `_apply` now drops such entries.
+  After 9 good runs it came back once in 8, second cause: a real tile whose files were still being read when the player moved on was added though no longer wanted, and nothing
+  looked at the tiles again until the next crossing (`TicinoWorld._add_ready`). A fault that shows once in eight runs is not repaired because nine runs pass: print what is double (`--dbg`).
+- people_test passed in its own container and failed after the merges, 3 of 3. Nothing was broken: the car had come to rest with a tree in front, and people step
+  0.8 m aside from a tree (out of reach of the talk); the step to climb was laid along the world's axes, not away from the car; and walkers were counted only
+  if present at one moment, by net distance. A test that puts things down should first go to free ground (`nearest_road()`) and measure from there.
+- jet_test's gun part needs `--traffic=1`; without traffic it is left out.
+
+## Exhaust bangs and tyre marks (2027-01-02)
+
+- An additive, unshaded box that is marched through (`exhaust_fire.gdshader`) showed as a pale box at night: the scene's fog is added to every pixel of it.
+  Such a shader needs `fog_disabled`.
+- The same fire is orange by day and a white spot at night, when the exposure is wide open: `Exhaust` takes `daylight.night` into account.
+- `engine.throttle` is no measure of the driver's foot, the traction control and the shifts cut it: the bangs of a lift look at `car.gas`.
+- A tyre mark must not end when the wheel grips for a moment: the ABS cut one braking into dozens of pieces (one node each). `SkidMarks.GAP`.
+- The sources of the recordings in the draft `godot-recordings`: its `sources.json` only has the last fetch. The licences of the exhaust recordings are in
+  `git show 4eda261a:godot/game/audio/source/sources.json`. The loud hits in "Renault Clio IV RS Trophy" are the drums of its music, not pops.
+
+## Map, search, minimap (`godot/game/ui/map/`, `godot/export/map/`)
+
+- The traffic's net leaves out quiet streets (`QUIET`), so a house there had no road: the map has a file of its own with every road of `ai/roads.json`.
+- OpenStreetMap names 57 % of the roads' length; the official addresses beside a road name some of the others (63 %).
+- The official list has 63,000 entries without a number (sheds, garages): left out, except where a street has no number at all.
+- 85 % of the addresses are within 72 m of a road of the level; the rest are mostly huts on the alps, and the signpost says how far the road ends.
+- `LineEdit` takes Esc for itself (it only stops writing): the map reads Esc in `_input`. It also gets the repeats of the key that opened the map.
+- `set_anchors_preset(FULL_RECT)` on a control that is already in the tree keeps its size, here zero, and nothing is drawn: `set_anchors_and_offsets_preset`.
+- `--import` of a fresh clone takes some four minutes; stopped halfway, every test fails at pictures that are missing. Run it in the background.
+- Pictures of a page need no world: `tests/map_look.tscn` takes 4 s with `gl_compatibility`, the whole game minutes.
+- An overview alone must not stand in for the close scales: 40 m a pixel blown up fifteen times looked broken. `MapTiles.sharp(m)` says when the
+  printed map is good enough; otherwise the roads are drawn. Look at the pictures with AND without `ticino.tmap`.
+- swissNAMES3D gives a place once per language at the same point (Lugano and Ligiaun). The search keeps them all, a label takes the post's name.
+
+## The people on the street and the player on foot (2027-01-02)
+
+- Cloth under cloth came through as soon as a figure bent: what lies under another piece for good is cut out at the export (`covered` in `godot/people/export.py`),
+  with two rings of triangles left along the edges. Two thin shells so near each other cannot be kept apart by weights.
+- Bone weights by the distance to the bones alone gave the sides of stout figures to the arms: walking pulled the jacket off the shirt. `wear._arms` has a line between sleeve and side.
+- A shell thinner than the marching cubes' cell (5 mm) tears. Jackets reach a little into the body now; that inside is then cut out.
+- Blender's joints came into Godot with Blender's axes (z up) under turned hips: a pose in the game's axes is `BLENDER_BACK * q * BLENDER` (`Person._turn`).
+- Arms by angles never found hips or chin. Gestures name where the wrist is and where the elbow points, two bones are solved (`Person._reach`).
+- `TrafficNet.limit` counts thirds of m/s (50 km/h is 42): taken for m/s, no road was slow enough and nobody appeared, without an error.
+- `Parked.door()` looks for a free side: the player's own body, which stands there, is no wall for it.
+- A test that switches `RenderingServer.render_loop_enabled` off hangs here: the warm-up of the shaders and the loading screen wait for `frame_post_draw`.
+- The software renderer needs minutes for one picture of the whole game at full quality. For figures alone a tiny project with links to `people/` and the shader gives one in ten seconds.
+
+## Sunset and daylight after all the owner's target pictures (2027-01-02)
+
+- Houses in the valley glowed at sunset: the sun was behind a mountain 2 to 4 km away that cast no shadow, and the exposure had opened already.
+  With a low sun the shadow cascades reach 4 km (`Daylight.RANGE`, `LOW_SUN`), the far ground casts too, and the exposure opens after the sun is down.
+- The milky veil over sunlit walls was glow: its threshold of 1.6 lay below a white wall in the sun. By day it is 6, only the sun and its glints glow.
+- Cone-shaped clouds came from a height profile that narrowed from the base up; a dome (`tall`, smoothstep over the depth) makes them round.
+- "Dark corners" and grain in the owner's pictures were the film look "Forti" (corners 0.42). Now 0 / 0 and 0.12 / 0.02.
+- Measure the same fields in the target and in our picture and compare numbers. A single picture misleads: what fitted in Magliaso was a third of a stop
+  too bright in Melide, where more walls face the sun.
+- Walls: pale plaster (albedo near 0.8) burnt out with any exposure that kept the road right. `world.gdshaderinc` holds it at about 0.6. Take the factor from
+  the colour BEFORE the stains: after them it flattened the stains too.
+- The indirect light was merged but never on at the start: `game.gd` applies a fixed list of options there, and a new one has to be added to it.
+  `light_field.done()` said yes right after switching on, because it still looked at the old place.
+- All pictures white on Windows, no fault on Linux: git wrote CRLF, and Godot's shader preprocessor then loses the second line of a macro that ends with a
+  backslash. `godot/.gitattributes` keeps LF.
+- `tests/look.tscn` hung for ever at "jobs 24": the jump was drawn by the software renderer, and the workers wait for a drawn frame (5 s) for every step. The 3D view is now
+  off before the jump as well: 70 s instead of never. In the cloud add `indirect=0`: the light grid needs more than 10 minutes there.
+- TAA (`aa=6`) is killed for lack of memory in the cloud; test it on a graphics card only.

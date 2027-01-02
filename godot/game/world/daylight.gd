@@ -5,7 +5,7 @@ extends Node3D
 signal lamps_changed(on: bool)           ## street lamps and headlights
 
 const COVERAGE := [0.0, 0.33, 0.56, 0.86]                 ## of the sky, by Graphics' weather
-const ICE := [0.25, 0.55, 0.45, 0.0]                       ## clouds of ice high above the others, by the same
+const ICE := [0.25, 0.14, 0.30, 0.0]                       ## clouds of ice high above the others, by the same
 const HOURS := [7.45, 8.65, 13.4, 17.2, 19.0, 19.95, 23.5]   ## by Graphics' time, summer time
 const SPEEDS := [0.0, 12.0, 60.0]
 const LAT := 46.0
@@ -18,7 +18,8 @@ const EYE_CLOSED := 0.8
 const FILL := 0.16                       ## of the sun's light on level ground that lit things give back to the shadows
 const NIGHT_LIFT := Vector3(0.050, 0.046, 0.050)      ## what the towns' sky gives the dark beyond the lamps: shapes, no more
 const DUSK_LIFT := 3.6                    ## how much light the shade gets with a low sun and in the blue hour
-const DAY_EXPOSURE := 1.12               ## asphalt of 0.12 in the sun is a middle grey, 130 to 145 of 255
+const DAY_EXPOSURE := 0.83               ## asphalt of 0.12 in the sun is a middle grey, 130 to 145 of 255
+const TAA := 6                            ## the first of Graphics' edge smoothings that works over time
 const WIND := Vector2(6.5, 2.5)
 
 static var soft_noise: ImageTexture3D    ## also in the smoke (tyre_smoke.gd)
@@ -260,7 +261,8 @@ func _apply_hour() -> void:
 		light = Vector3(0.55, 0.72, 1.0) * MOON * night
 	# dust and damp over the valleys take more of the blue from a low sun than clean air does
 	var warm := smoothstep(0.75, 0.15, s.y) * (1.0 - night)
-	light *= Vector3.ONE.lerp(Vector3(1.10, 0.97, 0.74), warm) if s.y > -0.03 else Vector3.ONE
+	var fill_of_day := smoothstep(0.35, 0.60, s.y)      # before noon walls are not yellow any more
+	light *= Vector3.ONE.lerp(Vector3(1.08, 0.97, lerpf(0.74, 0.84, fill_of_day)), warm) if s.y > -0.03 else Vector3.ONE
 	var top := maxf(maxf(light.x, light.y), maxf(light.z, 1e-5))
 	var tone := Color(light.x / top, light.y / top, light.z / top)
 	sun.light_color = tone.linear_to_srgb()
@@ -309,11 +311,13 @@ func _apply_hour() -> void:
 	var light_of_things := (Vector3(given.r, given.g, given.b) * 0.7 * fill + lift * 0.3 * low * (1.0 - night) + NIGHT_LIFT * night) / maxf(of_things, 0.001)
 	env.ambient_light_energy = lerpf(1.0, 0.64, smoothstep(0.25, 0.09, s.y) * smoothstep(-0.17, -0.03, s.y))
 	env.ambient_light_color = Color(light_of_things.x, light_of_things.y, light_of_things.z).linear_to_srgb()
-	env.tonemap_agx_contrast = lerpf(lerpf(1.25, lerpf(1.38, 1.32, smoothstep(0.30, 0.66, s.y)), fill), 1.10, low * smoothstep(0.22, 0.02, s.y))
+	env.tonemap_agx_contrast = lerpf(lerpf(1.25, lerpf(1.28, 1.15, smoothstep(0.30, 0.66, s.y)), fill), 1.10, low * smoothstep(0.22, 0.02, s.y))
 	# a white wall in the sun is nearly white: the curve's own value, 16, kept it at 180 of 255, and the day looked grey
 	env.tonemap_agx_white = lerpf(16.3, 4.5, fill)
 	# opened late: with the sun behind the mountain white houses in the shade shone as if lit from within
 	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE * lerpf(0.84, 1.0, smoothstep(0.30, 0.66, s.y)), 0.80, closed), 1.9, smoothstep(0.12, -0.12, s.y)), 1.9, night)
+	# by day only the sun itself and what it glints on glow: white walls in the sun laid a milky veil over the street
+	env.glow_hdr_threshold = lerpf(1.6, 6.0, fill)
 	env.fog_density = 0.000045 * haze * lerpf(1.0, lerpf(0.25, 0.6, smoothstep(0.30, 0.66, s.y)), fill)
 	if _attributes:
 		# how bright a street is on average at this hour (measured), and how far the eye may go from it
@@ -370,10 +374,16 @@ func _apply_mist(up: float, haze: float) -> void:
 func _apply_picture() -> void:
 	var vp := get_viewport()
 	var aa := Graphics.get_option("aa")
-	vp.msaa_3d = [0, 0, 0, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_8X][aa]
-	vp.screen_space_aa = [0, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA, 0, 0, 0][aa]
+	vp.msaa_3d = [0, 0, 0, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_8X, 0, Viewport.MSAA_2X][aa]
+	vp.screen_space_aa = [0, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA, 0, 0, 0, 0, 0][aa]
 	var k: float = [0.5, 0.59, 0.67, 0.77, 1.0][Graphics.get_option("scale")]
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if k < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+	# TAA gathers the last pictures, each drawn a fraction of a pixel aside. With less than the full size FSR 2 does both, smoothing and enlarging
+	var over_time := aa >= TAA
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if k >= 1.0 else \
+			Viewport.SCALING_3D_MODE_FSR2 if over_time else Viewport.SCALING_3D_MODE_FSR
+	vp.use_taa = over_time and k >= 1.0
+	if over_time and k < 1.0:
+		vp.msaa_3d = Viewport.MSAA_DISABLED
 	vp.scaling_3d_scale = k
 	vp.anisotropic_filtering_level = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X,
 			Viewport.ANISOTROPY_16X][Graphics.get_option("textures")]

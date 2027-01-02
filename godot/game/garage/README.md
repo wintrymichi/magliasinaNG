@@ -21,7 +21,7 @@ static func ride(game: Game) -> Ride:    # only for what does not drive on four 
 ## With four wheels (kind "car")
 
 Everything is in `CarSpec`: engine and drive as always, and the size: `wheelbase`, `track`, `hub`, `radius`, `travel`, `wheel_inertia`, `hull`, `cab`
-(what collides), `file` (car/models/<file>.glb), `eyes`, `dials`, `rim`, `blocks`, `rim_colour`, `chase`, `circle`. Left alone they are the compact
+(what collides), `file` (car/models/<file>.glb), `eyes`, `dials`, `rim`, `blocks`, `rim_colour`, `pipes`, `pops`, `tread`, `chase`, `circle`. Left alone they are the compact
 car's. `races = false` keeps it out of the hill climbs.
 
 ## All else: a `Ride` (car/ride.gd)

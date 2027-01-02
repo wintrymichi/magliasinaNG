@@ -4,9 +4,11 @@
 
 #include "res://shaders/fade.gdshaderinc"
 #include "res://shaders/surface.gdshaderinc"
+#include "res://shaders/light_field.gdshaderinc"
 #include "res://shaders/headlight.gdshaderinc"
 #include "res://shaders/detail.gdshaderinc"
 #include "res://shaders/house.gdshaderinc"
+#include "res://shaders/roadwall.gdshaderinc"
 #if defined(MANY) && !defined(BLEND) && !defined(SCISSOR)
 #define SHOPS                          // only the packs of many materials have them
 #include "res://shaders/shopwin.gdshaderinc"
@@ -53,6 +55,10 @@ uniform vec4 tint : source_color = vec4(1.0);
 uniform sampler2D albedo_tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D orm_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+#if !defined(BLEND) && !defined(SCISSOR)
+#define STONES                         // `made` 7: setts, 8: cobbles (Surfaces.AGES), laid by stones_uv
+#define STONE(to, at, small, big, own) if (at < 999.5) { to = textureGrad(small, vec3(uv, at), sx, sy); } else if (at < 1999.5) { to = textureGrad(big, vec3(uv, at - 1000.0), sx, sy); } else { to = textureGrad(own, uv, sx, sy); }
+#endif
 #ifndef MANY
 uniform bool has_normal = false;
 uniform bool has_orm = false;
@@ -168,6 +174,15 @@ void fragment() {
 #else
 	vec2 uv = UV;
 #endif
+#ifdef STONES
+	bool stones = made >= 7 && surface < 0;
+	vec2 sx = vec2(0.0), sy = vec2(0.0);
+	if (stones) {
+		sx = dFdx(place.xz) * 0.5;
+		sy = dFdy(place.xz) * 0.5;
+		uv = stones_uv(place.xz, made == 8);
+	}
+#endif
 	bool house = surface >= WALL && surface != CELLS && surface != SHOP;
 #ifndef BLEND
 #ifdef SCISSOR
@@ -181,8 +196,13 @@ void fragment() {
 #ifdef MANY
 	vec4 c = tint * vcol;
 	vec4 p = vec4(1.0);
+#ifdef STONES
+	if (stones) { STONE(p, pictures.x, albedo_small, albedo_big, albedo_tex) } else
+#endif
 	if (pictures.x > -0.5) { PICK(p, pictures.x, albedo_small, albedo_big, albedo_tex) }
 	c *= p;
+#elif defined(STONES)
+	vec4 c = (stones ? textureGrad(albedo_tex, uv, sx, sy) : texture(albedo_tex, uv)) * tint * vcol;
 #else
 	vec4 c = texture(albedo_tex, uv) * tint * vcol;
 #endif
@@ -229,8 +249,13 @@ void fragment() {
 #endif
 #ifdef MANY
 	p = vec4(1.0);
+#ifdef STONES
+	if (stones && has_orm) { STONE(p, pictures.z, orm_small, orm_big, orm_tex) } else
+#endif
 	if (has_orm) { PICK(p, pictures.z, orm_small, orm_big, orm_tex) }
 	vec3 orm = p.rgb;
+#elif defined(STONES)
+	vec3 orm = !has_orm ? vec3(1.0) : stones ? textureGrad(orm_tex, uv, sx, sy).rgb : texture(orm_tex, uv).rgb;
 #else
 	vec3 orm = has_orm ? texture(orm_tex, uv).rgb : vec3(1.0);
 #endif
@@ -275,10 +300,16 @@ void fragment() {
 		vec3 colour = ALBEDO;
 		float rough = 0.9;
 		if (surface == WALL || surface == PLINTH) {
+			// no plaster gives back more than about 0.6 of the light: the palest ones lost their tone in full sun
+			float pale = max(colour.r, max(colour.g, colour.b));
+			float plain = pale > 0.40 ? (0.40 + 0.22 * (1.0 - exp((0.40 - pale) / 0.22))) / pale : 1.0;
 			wall_add(surface == PLINTH, made, place, vcol.rgb, marks.x, marks.y, length(VERTEX), n, colour, rough);
+			colour *= plain;
 		} else if (surface == BRICK || surface == PANEL) {
 			colour *= surface == BRICK ? 0.62 : 0.84;              // the mean of the pictures of the packs, linear
 			block_add(surface == BRICK, made, place, vcol.rgb, marks.x, marks.y, length(VERTEX), n, colour, rough);
+		} else if (surface >= MASONRY) {
+			roadwall_add(surface == CAST, made, uv, place, marks.x, marks.y, length(VERTEX), n, colour, rough);
 		} else {
 			house_add(surface, uv, vcol.rgb, place, (INV_VIEW_MATRIX * vec4(TANGENT, 0.0)).xyz, (INV_VIEW_MATRIX * vec4(BINORMAL, 0.0)).xyz,
 					length(VERTEX), n, colour, rough);
@@ -308,13 +339,15 @@ void fragment() {
 		float rough = ROUGHNESS;
 #ifdef BLEND
 		if (surface == EDGE) {
-			float a;
+			// across the band from a whole number to the next, and a good fifth of the bands of the map begin at -6 to -1, not at 0
+			float a, across = fract(uv.x);
 			if (made == 1) {
-				gutter_add(place, uv.x, colour, rough, a);
+				gutter_add(place, across, colour, rough, a);
 			} else {
-				edge_add(place, uv.x, length(VERTEX), n, colour, rough, a);
+				edge_add(place, across, length(VERTEX), n, colour, rough, a);
 			}
-			ALPHA = a;
+			// where the band ends, a pixel can lie a hair past the whole number: no thread of earth there
+			ALPHA = a * smoothstep(0.0, clamp(fwidth(uv.x), 0.004, 0.06), across);
 		}
 #else
 		if (surface == PAINT) {
@@ -328,15 +361,37 @@ void fragment() {
 			}
 			surface_add(surface, place, length(VERTEX), n, colour, rough);
 			if (surface == 0) asphalt_add(place, n, colour);
-			if (surface == 0) SPECULAR = 0.27;          // asphalt: rough down into its pores, or it is white against the sun
+			if (surface == 0) { SPECULAR = 0.42; rough *= 0.84; }          // asphalt: rough down into its pores, or it is white against the sun
 		}
 #endif
 		ALBEDO = colour;
 		ROUGHNESS = rough;
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	}
+#ifdef STONES
+	if (stones) {
+		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), colour = ALBEDO;
+		vec2 t = vec2(0.0);
+		if (has_normal) {
+#ifdef MANY
+			STONE(p, pictures.y, normal_small, normal_big, normal_tex)
+			t = p.rg * 2.0 - 1.0;
+#else
+			t = textureGrad(normal_tex, uv, sx, sy).rg * 2.0 - 1.0;
+#endif
+		}
+		float rough = ROUGHNESS;
+		// patches trodden pale, patches with dirt in the joints, over many stones
+		if (surface_on > 0.0) weather_add(vec4(0.34, 0.22, 0.0, 0.0), 0.30, place.xz, false, dFdx(place.xz), dFdy(place.xz), colour, rough);
+		ALBEDO = colour;
+		ROUGHNESS = clamp(rough, 0.05, 1.0);
+		NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n + vec3(t.x, 0.0, -t.y)), 0.0)).xyz);
+	}
+#endif
 #ifdef BLEND
 	if (has_normal) {
+#elif defined(STONES)
+	if (has_normal && !opening && !stones) {
 #else
 	if (has_normal && !opening) {
 #endif
@@ -349,6 +404,16 @@ void fragment() {
 #endif
 		NORMAL = normalize(TANGENT * t.x + BINORMAL * t.y + NORMAL * sqrt(max(0.0, 1.0 - dot(t, t))));
 	}
+#ifdef BLEND
+	if (surface < 0 && ROUGHNESS < 0.12 && ALPHA < 0.9) {
+		// clear glass (balustrades): what it reflects does not fade with what shows through it. The share of the mirror grows from 4 % seen
+		// straight on to all of it along the pane (Schlick)
+		float mirror = 0.05 + 0.95 * pow(1.0 - clamp(abs(dot(normalize(VERTEX), NORMAL)), 0.0, 1.0), 5.0);
+		ALPHA = mix(ALPHA, 1.0, mirror);
+		METALLIC = mirror / max(ALPHA, 0.01);
+		ALBEDO = mix(ALBEDO, vec3(1.0), METALLIC);
+	}
+#endif
 #ifdef SCISSOR
 	ALBEDO *= 1.0 - 0.28 * wet;
 #else
@@ -362,4 +427,5 @@ void fragment() {
 	float glare = in_beam(place, normalize((INV_VIEW_MATRIX * vec4(flat_n, 0.0)).xyz));
 	ALBEDO *= glare;
 	SPECULAR *= glare;
+	LIGHT_OF_THE_PLACE(place)
 }

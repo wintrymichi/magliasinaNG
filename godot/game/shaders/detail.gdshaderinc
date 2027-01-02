@@ -57,6 +57,18 @@ void weather_add(vec4 amount, float patches, vec2 at, bool upright, vec2 dx, vec
 	rough = mix(rough, 0.95, m);
 }
 
+// Setts and cobbles: the picture is of one or two square metres, and a street of it shows the same brown stone again and again. Its stones
+// lie in rows of nearly one height, so every row on the map takes any row of the picture, pushed along by any length: no two places
+// are alike, and the rows meet in the joint between them. By the place and not the uv (the map lays them by the place too).
+vec2 stones_uv(vec2 at, bool cobble) {
+	float rows = cobble ? 5.0 : 12.0;              // in a metre; the picture is two metres wide
+	float first = cobble ? 0.016 : 0.0045;         // where its first joint lies
+	float v = at.y * rows;
+	float row = mod(floor(v), 384.0 * rows);
+	vec2 h = fract(sin(vec2(row, row + 0.5) * vec2(12.9898, 78.233)) * 43758.5453);
+	return vec2(at.x * 0.5 + h.x, (floor(h.y * rows * 2.0) + fract(v)) / (rows * 2.0) + first);
+}
+
 // For a mesh of the map: `place` in the scene's axes, `n` the smooth normal there; changes the normal too.
 void surface_add(int kind, vec3 place, float far_m, inout vec3 n, inout vec3 colour, inout float rough) {
 	vec3 px = dFdx(place), py = dFdy(place);
@@ -210,7 +222,7 @@ void gutter_add(vec3 place, float u, out vec3 colour, out float rough, out float
 	rough = 0.82;
 	// dry leaves and grit, swept together against the kerb: each one a small oval in a cell of 6 cm, in drifts some metres long
 	float drift = smoothstep(-0.06, 0.16, cloud_at(at, 12.0, dx, dy) + 0.5 * cloud_at(at.yx, 1.5, dx.yx, dy.yx));
-	float full = (0.2 + 0.65 * drift) * (1.0 - smoothstep(0.05, 0.10 + 0.12 * drift, m));
+	float full = (0.36 + 0.5 * drift) * (1.0 - smoothstep(0.06, 0.13 + 0.14 * drift, m));
 	float near = marks_left(dx, dy, 0.05);
 	vec2 c = TURN * at / 0.06, id = floor(c), cell = mod(id, 1280.0);
 	vec3 r = vec3(chance(cell, vec2(12.9898, 78.233)), chance(cell, vec2(39.346, 11.135)), chance(cell, vec2(73.156, 52.235)));

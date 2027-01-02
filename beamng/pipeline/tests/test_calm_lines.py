@@ -271,3 +271,38 @@ def test_a_shape_that_lost_all_its_faces_is_no_yard():
     s = types.SimpleNamespace(group="roads/surfaces")
     L = types.SimpleNamespace(materials=lambda s: ["mp_hard_asphalt"], tris=lambda s: [])
     assert cl.yard_of(L, s) is None and cl.scraps_of(L, s) is None
+
+
+def filled(top, foot=lambda x: 0.0, held=lambda x: 5.0):
+    xy = ring(61)
+    z, f, h = (np.array([float(g(x)) for x in xy[:, 0]]) for g in (top, foot, held))
+    return xy[:, 0], z, cl.fill_ring(xy, z, f, h)
+
+
+def notch(x):
+    return 3 - max(0, 2.5 - 0.5 * abs(x - 15))
+
+
+def test_a_notch_in_a_wall_that_holds_earth_is_filled():
+    x, z, y = filled(notch)
+    assert z.min() < 0.6 and y.min() > 2.95 and y.max() < 3.01
+
+
+def test_a_low_wall_at_a_way_through_stays_low():
+    x, z, y = filled(notch, held=lambda x: 0.0)
+    assert (y == z).all()
+
+
+def test_one_low_corner_is_filled_whatever_lies_behind():
+    x, z, y = filled(lambda x: 0.5 if abs(x - 15) < 0.1 else 3.0, held=lambda x: 0.0)
+    assert y.min() > 2.95
+
+
+def test_a_wall_that_goes_down_with_its_ground_is_left_alone():
+    x, z, y = filled(lambda x: notch(x), foot=lambda x: notch(x) - 2, held=lambda x: notch(x))
+    assert (y == z).all()
+
+
+def test_a_wall_under_the_ground_is_not_pulled_out():
+    x, z, y = filled(notch, foot=lambda x: notch(x) if abs(x - 15) < 5 else 0.0)
+    assert (y == z).all()

@@ -263,8 +263,13 @@ void house_add(int kind, vec2 uv, vec3 own, vec3 place, vec3 t, vec3 b, float fa
 	vec3 c = texture(house_colour, vec3(uv, l)).rgb;
 	colour *= c;
 	rough = clamp(0.55 + 0.5 * r.b, 0.6, 1.0);
-	vec2 s = (r.rg * 2.0 - 1.0) * 1.3 * (1.0 - smoothstep(60.0, 200.0, far_m));
-	bool roof = kind != RUBBLE;
+	bool roof = kind != RUBBLE, tiles = kind == COPPI || kind == TEGOLE;
+	vec2 s = (r.rg * 2.0 - 1.0) * (tiles ? 2.0 : 1.3) * (1.0 - smoothstep(tiles ? 120.0 : 60.0, tiles ? 320.0 : 200.0, far_m));
+	if (tiles) {
+		// curved tiles of clay: the channel between two rows lies in its own shade, and the clay is red under the dust of the photo
+		colour *= 1.0 - 0.62 * smoothstep(0.25, 0.95, length(r.rg * 2.0 - 1.0));
+		colour *= mix(vec3(1.0), vec3(0.98, 0.64, 0.47), 0.45 + 0.50 * hash_of(own, 5.0));
+	}
 	vec3 flat_n = n;
 	n = normalize(n * sqrt(max(0.04, 1.0 - dot(s, s))) + t * s.x + b * s.y);
 	if (surface_on <= 0.0) return;
