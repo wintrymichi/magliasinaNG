@@ -1,6 +1,6 @@
-# Ticino nightly: NOT TESTED IN THE GAME YET
+# Ticino nightly: HARDLY TESTED IN THE GAME YET
 
-**The next version of the Ticino, straight from the build.** Nobody has driven it so far. If you want the version that was tested, stay on the stable
+**The next version of the Ticino, straight from the build.** Of the new parts only the centre of Lugano has been driven so far, in a trial. If you want the version that was tested, stay on the stable
 one ([`ticino-nightly`](https://github.com/wintrymichi/magliasinaNG/releases/tag/ticino-nightly)).
 
 - {ZONES} zones, {SIZE} to download, about the same again free on the disk.
@@ -12,7 +12,10 @@ one ([`ticino-nightly`](https://github.com/wintrymichi/magliasinaNG/releases/tag
 
 Everything of the public version 5, and:
 
-- **New looks for the houses** everywhere: plaster, stone and roof tiles from photos, calmer colours, windows, chimneys, dormers, canopies and corner stones. Hand-made buildings stay as
+- **Squares** in the towns and villages are paved with stone slabs, porphyry or cobbles, with benches, fountains, lamps, tables and plants in pots. New since the nightly of 31 December.
+- **Signs and posters with invented names**: shops, petrol stations, billboards. No real brand should be left. New since the nightly of 31 December.
+- **Stone kerbs** and cleaner pavements; stray patches and lines of road paint are gone. New since the nightly of 31 December.
+- **New looks for the houses** everywhere, now also with brick and panel fronts: plaster, stone and roof tiles from photos, calmer colours, windows, chimneys, dormers, canopies and corner stones. Hand-made buildings stay as
   they were.
 - **Clean ground**: earth and grass no longer lie over roads, tracks and roofs, the teeth of ground before tall walls and the lone spikes are gone, and buried railway tubes no longer push up a hill.
 - **Road lines from the aerial photo**, in the whole canton: centre and edge lines, arrows, stop lines, give-way teeth and hatched areas now lie where the 10 cm photo of swisstopo
@@ -33,9 +36,10 @@ Both follow [BeamNG.Earth](https://github.com/TecnaGamer/BeamNG.Earth) by TecnaG
 
 - The multiplayer has not run in the game so far, only in tests outside it; nor has the larger number of cars. How many frames the traffic costs has not been measured.
 - To switch the traffic off for good: `"traffic": false` in `settings/ticino.json` in the game's user folder.
-- Houses, ground, lines, Lugano and Via Zurigo were checked with measures and renders only.
+- Squares, signs, kerbs, houses, ground, lines and Via Zurigo were checked with measures and renders only.
 - Two small places in Lugano got worse: the mouth of a side lane on the Brè side is 0.8 m under the road, and a road edge above Pregassona has a dent of 2 x 2 m.
-- The new houses hold more detail; what that costs in frames has not been measured.
+- The new houses and squares hold more detail. In the centre of Lugano, with traffic, our PC (RTX 4070) still made 65 to 69 frames a second on average; the other places were not measured.
+- Coming from the nightly of 31 December the launcher downloads only what changed, about 2.5 GB.
 - In one zone in the mountains of the far north the ground is still the old one.
 - On the A2 bridge at Mendrisio the dashes are missing for about 100 m.
 - The known limitations of the stable version hold here too, but for the missing traffic.

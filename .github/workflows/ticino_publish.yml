@@ -203,8 +203,15 @@ jobs:
           # the server program is only needed for server mode (the installer falls back to packs without it)
           if get "$t" server_ticino.zip; then files+=(server_ticino.zip); fi
           # the same program for the Ticino on a BeamMP server (the installer stays in packs mode)
-          if get "$t" online_ticino.zip; then files+=(online_ticino.zip); fi
-          mkdir inst && (cd inst && unzip -q ../installer_ticino.zip && printf '%s\n' "$TAG" > release.txt && rm ../installer_ticino.zip && zip -qr ../installer_ticino.zip .)
+          # online=no in publish.txt: a release without the multiplayer (not tested yet, michi 2027-01-01): no online_ticino.zip, and the
+          # installer without its start file. The mod's own part sleeps without a BeamMP session
+          drop=""
+          if grep -qE '^online=no' ../beamng/ticino/publish.txt; then
+            drop="Start Ticino Online.bat"
+            o=$(aid "$(rid "$TAG")" online_ticino.zip)
+            if [ -n "$o" ]; then gh api -X DELETE "repos/$GH_REPO/releases/assets/$o" < /dev/null; echo "online_ticino.zip taken off $TAG"; fi
+          elif get "$t" online_ticino.zip; then files+=(online_ticino.zip); fi
+          mkdir inst && (cd inst && unzip -q ../installer_ticino.zip && { [ -z "$drop" ] || find . -name "$drop" -delete; } && printf '%s\n' "$TAG" > release.txt && rm ../installer_ticino.zip && zip -qr ../installer_ticino.zip .)
           unzip -p installer_ticino.zip release.txt
           gh release upload "$TAG" "${files[@]}" --clobber
       - name: Every zip there, with the source's size and sha256
