@@ -10,7 +10,11 @@ const STILL_MS := 6000                   # no new picture for so long: the threa
 var game: Game
 var _in := 1.0
 var _beat := 0                           # ms, the last frame
-var _where := "at the start"
+var _where := "at the start":
+	set(v):
+		_where = v
+		last = v
+static var last := "at the start"        ## for CardLost
 var _thread := Thread.new()
 var _stop := false
 var _told := -1000
@@ -30,6 +34,7 @@ func _ready() -> void:
 	print("box: game %s, Godot %s, %s %s, %s, driver %s; %s" % [Time.get_datetime_string_from_unix_time(FileAccess.get_modified_time(OS.get_executable_path())),
 			Engine.get_version_info().string, RenderingServer.get_current_rendering_driver_name(), RenderingServer.get_video_adapter_api_version(),
 			RenderingServer.get_video_adapter_name(), " ".join(OS.get_video_adapter_driver_info()), ", ".join(s)])
+	CardLost.watch()
 	Graphics.changed.connect(func(k: String) -> void: print("box: %s is now %d" % [k, Graphics.get_option(k)]))
 	_beat = Time.get_ticks_msec()
 	_thread.start(_watch)

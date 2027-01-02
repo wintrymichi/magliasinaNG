@@ -1419,3 +1419,5 @@ michi, build 41: 13 to 17 fps at 170 to 200 km/h in Lugano, 70 standing. Not rep
   without moving; small rubble no longer touches other small rubble.
 - `max_resource_descriptors` of Direct3D 12 is 65,536 by default and was used up ("not enough room in the RESOURCES descriptor heap"): 262,144 now.
 - A test that counts loaded meshes right after `ready_to_drive` measures the loading: wait for `levels.settled()` and empty queues.
+- The driver was reset on the PC under Direct3D 12 too (build 41b, standing at Magliaso, tile (22, 9)); the game then wrote errors for seven minutes. `CardLost`, a Logger, knows the error by its text, holds the
+  thread that got it, shows a message and ends the game. All loops of the compute and picture shaders have a fixed end (looked through 2027-01-02); the first suspect is the full descriptor heap.
