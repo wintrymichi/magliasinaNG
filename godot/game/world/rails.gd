@@ -61,8 +61,9 @@ func press(near: Array, dt: float) -> void:
 			continue
 		var inv := t.affine_inverse()
 		var side := signf((inv * com).z)
-		for c: Vector3 in [Vector3(-0.84, 0.6, -1.97), Vector3(0.84, 0.6, -1.97), Vector3(-0.84, 0.6, 1.97), Vector3(0.84, 0.6, 1.97),
-				Vector3(0, 0.6, -1.97), Vector3(0, 0.6, 1.97), Vector3(-0.84, 0.6, -0.95), Vector3(0.84, 0.6, -0.95), Vector3(-0.84, 0.6, 0.95), Vector3(0.84, 0.6, 0.95)]:
+		var h := car.half
+		for c: Vector3 in [Vector3(-h.x, 0.6, -h.z), Vector3(h.x, 0.6, -h.z), Vector3(-h.x, 0.6, h.z), Vector3(h.x, 0.6, h.z), Vector3(0, 0.6, -h.z),
+				Vector3(0, 0.6, h.z), Vector3(-h.x, 0.6, -h.z * 0.48), Vector3(h.x, 0.6, -h.z * 0.48), Vector3(-h.x, 0.6, h.z * 0.48), Vector3(h.x, 0.6, h.z * 0.48)]:
 			var q := xf * c
 			var l := inv * q
 			if absf(l.x) > LONG / 2.0 or l.y > 1.25 or l.y < -0.2:

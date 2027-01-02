@@ -24,6 +24,11 @@ var trial: TimeTrial                     # the hill climbs
 var ray_tracing: RayTracing              # only while it is switched on and the card can do it
 var hud: Hud
 var jet: Jet
+var ride: Ride                           # what is moved instead of a car: the jet, a boat, a person (garage/README.md); null: a car
+const PARKED_MOST := 6                  # vehicles that the player left standing
+var _rides := {}                         # name of the spec -> Ride
+var _wanted: CarSpec                     # the last choice: reading a ride's files takes a while
+var _coat := Color.WHITE                 # the paint of what is driven
 var testing := false                    # the inputs come from a test
 var menu: GameMenu
 var loading: LoadingScreen
@@ -63,6 +68,8 @@ func _ready() -> void:
 	add_child(destruction)
 	add_child(DrawAhead.new(DrawAhead.rubble.bind(destruction.rubble)))
 	add_child(DrawAhead.new(DrawAhead.smoke))
+	add_child(DrawAhead.new(SkidMarks.sample))
+	add_child(DrawAhead.new(Exhaust.samples))
 	if option("cold") == "":                # tests: without it, the programs are built while driving
 		add_child(DrawAhead.new(DrawAhead.world))
 	add_child(BlackBox.new(self))
@@ -101,6 +108,10 @@ func _ready() -> void:
 	weather = Weather.new(self)
 	add_child(weather)
 	add_child(TyreSmoke.new(car))
+	add_child(SkidMarks.new(car))
+	var exhaust := Exhaust.new(car, body, car_sound)
+	exhaust.daylight = daylight
+	add_child(exhaust)
 	add_child(CarShade.new(car))
 	add_child(CarMirror.new(body, daylight))
 	jet = Jet.new(self)
@@ -113,7 +124,7 @@ func _ready() -> void:
 	add_child(trial)
 	menu.races.set_up(trial, world.index)
 	menu.race_chosen.connect(func(race: Dictionary) -> void:
-		if jet.on:                           # the races are for cars
+		if ride or not car.spec.races:       # the races are for cars
 			_to_car(CarSpec.compact())
 		trial.start(race))
 	menu.race_left.connect(trial.stop)
@@ -139,7 +150,7 @@ func _ready() -> void:
 	Driving.apply(car)
 	Driving.changed.connect(func(key: String) -> void:
 		Driving.apply(car)
-		if jet.on:
+		if ride:
 			return                       # leave() looks at the choices
 		if key == "damage":
 			damage.set_mode(Driving.get_option("damage"))
@@ -189,7 +200,7 @@ func _ready() -> void:
 	if first and trial.book.playable(first, world.index):
 		trial.start.call_deferred(first)
 	else:
-		jump_to.call_deferred(jet.runway() if jet.on and start else _find_spawn(where), true)
+		jump_to.call_deferred(ride.home() if ride and start else _find_spawn(where), true)
 	if option("shot") != "":
 		await ready_to_drive
 		await world.load_now(1e9)
@@ -256,20 +267,24 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	_jump += 1
 	var mine := _jump
 	if screen:
-		loading.begin(GameMenu.pretty(place.name), world, "Mappa " + map_version())
-		if get_tree().current_scene == self and not place.has("race") and not place.has("jet"):
+		loading.begin(GameMenu.pretty(place.get("name", "")), world, "Mappa " + map_version())
+		if get_tree().current_scene == self and not place.has("race") and not place.has("jet") and place.has("name"):
 			Settings.remember_place(place.name)
 		await get_tree().process_frame
 		if mine != _jump:
 			return
-	if jet.on:
-		place = jet.place_for(place)
-		jet.before_jump(place)
+	if ride:
+		if not place.has("here"):
+			place = ride.place_for(place)
+		ride.before_jump(place)
 	var flies := place.has("air")
 	# close by (a reset) what is loaded stays, and so does the origin
 	var at := WorldOrigin.to_scene(place.tile, place.p)
 	var anew := world.loaded.is_empty() or at.distance_to(world.focus) > (2500.0 if flies else 800.0) or not flies and not world.ready_at(at)
 	if anew:
+		for p in get_tree().get_nodes_in_group("enterable"):
+			if p is Parked:
+				p.queue_free()               # its ground goes
 		world.clear()
 		WorldOrigin.reset(place.tile)
 		at = place.p
@@ -290,18 +305,18 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	if mine != _jump:
 		return                              # another jump began meanwhile
 	if flies:
-		_speeds = jet.put(at, place)
+		_speeds = ride.put(at, place)
 		car.set_physics_process(false)
 		_land(place, under)
 		return
-	var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, 3, 0), at - Vector3(0, 30, 0), 1, [car.get_rid()])
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, 1.0 if place.has("here") else 3.0, 0), at - Vector3(0, 30, 0), 1, [car.get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	var up := Vector3.UP
 	if hit:
 		at = hit.position
 		up = _ground_up(at, place.yaw)
-	if jet.on:
-		jet.put(at, place)
+	if ride:
+		_speeds = ride.put(at, place)
 	else:
 		car.place(at, place.yaw, up)
 	_safe = {"tile": WorldOrigin.tile_at(at), "p": WorldOrigin.local_at(at), "yaw": place.yaw}
@@ -325,7 +340,9 @@ func _land(_place: Dictionary, under: bool) -> void:
 func _ground_up(at: Vector3, yaw: float) -> Vector3:
 	var b := Basis(Vector3.UP, yaw)
 	var p: Array[Vector3] = []
-	for c: Vector3 in [Vector3(-0.75, 0, -1.3), Vector3(0.75, 0, 1.3), Vector3(0.75, 0, -1.3), Vector3(-0.75, 0, 1.3)]:
+	var x := car.spec.track / 2.0 - 0.02
+	var z := car.spec.wheelbase / 2.0
+	for c: Vector3 in [Vector3(-x, 0, -z), Vector3(x, 0, z), Vector3(x, 0, -z), Vector3(-x, 0, z)]:
 		var o := at + b * c
 		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o + Vector3(0, 1, 0),
 				o - Vector3(0, 1, 0), 1, [car.get_rid()]))
@@ -356,8 +373,8 @@ func is_moving() -> bool:
 
 ## Back to the last good place; in a race to its last checkpoint.
 func _rescue() -> void:
-	if jet.on:
-		jet.back()
+	if ride:
+		ride.back()
 	elif trial.state == TimeTrial.RUN:
 		trial.recover()
 	elif _safe and not trial.holds():
@@ -375,13 +392,13 @@ func _physics_process(dt: float) -> void:
 	_now = car.global_transform
 	if _moving:
 		return
-	WorldOrigin.follow(_now.origin, car.linear_velocity.length_squared() < 0.1, camera.mode == 2, jet.airborne())
+	WorldOrigin.follow(_now.origin, car.linear_velocity.length_squared() < 0.1, camera.mode == 2, ride != null and ride.airborne())
 	# no ground there yet: wait for it instead of falling through
-	_hold((jet.must_wait() if jet.on else not world.ready_at(car.global_position)) or menu.visible)
+	_hold((ride.must_wait() if ride else not world.ready_at(car.global_position)) or menu.visible)
 	if car.freeze:
 		return
-	if jet.on:
-		jet.tick(dt)
+	if ride:
+		ride.tick(dt)
 		return
 	_remember(dt)
 	var t := WorldOrigin.tile_at(_now.origin)
@@ -421,12 +438,12 @@ func _remember(dt: float) -> void:
 func _process(dt: float) -> void:
 	# drawn between the last two physics steps, so any frame rate looks smooth
 	var t := _before.interpolate_with(_now, Engine.get_physics_interpolation_fraction())
-	if jet.on:
-		jet.show_at(t, dt)
+	if ride:
+		ride.show_at(t, dt)
 	else:
 		body.global_transform = t
 		body.pose(car)
-		world.grass.press(t, Vector2(0.95, Car.LONG / 2.0))
+		world.grass.press(t, Vector2(car.half.x + 0.11, car.half.z))
 		damage.update(dt)
 	hud.visible = not menu.visible
 	var quiet := _moving or menu.visible or loading.visible
@@ -440,7 +457,7 @@ func _process(dt: float) -> void:
 	if menu.at_start or menu.shows_car():
 		_turn += dt * 0.07 + menu.take_turn(dt)
 		camera.circle(t, _turn, get_world_3d().direct_space_state, car.get_rid(), menu.shows_car())
-	elif not jet.on:
+	elif not ride:
 		camera.follow(t, car.linear_velocity, dt, Input.is_action_pressed("look_back"),
 				get_world_3d().direct_space_state, car.get_rid())
 	if not _moving:
@@ -465,9 +482,9 @@ func _process(dt: float) -> void:
 		car.steer = 0.0
 	elif testing:
 		pass
-	elif jet.on:
+	elif ride:
 		if not quiet:
-			jet.hands(dt)
+			ride.hands(dt)
 	else:
 		car.gas = Input.get_action_strength("gas")
 		car.brake = Input.get_action_strength("brake")
@@ -480,7 +497,7 @@ func _process(dt: float) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if menu.visible or _moving or jet.on and jet.takes(e) or not jet.on and _gears(e):
+	if menu.visible or _moving or ride and ride.takes(e) or not ride and _gears(e):
 		return
 	if e.is_action_pressed("menu"):
 		menu.open()
@@ -502,12 +519,14 @@ func _unhandled_input(e: InputEvent) -> void:
 		var mode := Driving.turn("mode")
 		hud.message("Modalità %s%s" % [mode.to_lower(), ": questa auto scivola con il freno a mano"
 				if car.drift and car.spec.front_drive == 1.0 else ""])
-	elif not jet.on and _flicks(e):
+	elif not ride and _flicks(e):
 		if night_lights.on:
 			night_lights.high = not night_lights.high
 			hud.message("Abbaglianti " + ("accesi" if night_lights.high else "spenti"))
 		else:
 			hud.message("Abbaglianti: solo al buio")
+	elif e.is_action_pressed("enter"):
+		enter()
 	elif e.is_action_pressed("next_car"):
 		next_car()
 
@@ -555,68 +574,183 @@ func next_car() -> void:
 	if trial.active():
 		hud.message("In gara l'auto non si cambia.")
 		return
-	var all := CarSpec.all()
+	var all := Garage.cars()
 	var i := all.find_custom(func(s: CarSpec) -> bool: return s.name == car.spec.name)
 	var s := all[(i + 1) % all.size()]
 	use_car(s, s.paint)
 	hud.message(s.name)
 
 
-## Changes the car where it stands or drives, and keeps the choice for the next start.
+## Changes the car where it stands or drives, and keeps the choice for the next start. What is not a car begins at its home.
 func use_car(s: CarSpec, paint: Color) -> void:
-	if s.flies:
-		await _use_jet(s, paint)
+	_wanted = s
+	if s.kind != "car":
+		await _use_ride(s, paint)
 		return
-	if s.name != car.spec.name:
+	if s.name != car.spec.name or ride:
 		trial.stop()                         # another car, another race
 		var home := _to_car(s)
 		if home:
 			jump_to.call_deferred(home, true)
-	body.repaint(paint)
+	_paint(s, paint)
+
+
+func _paint(s: CarSpec, paint: Color) -> void:
+	if s.kind == "car":
+		body.repaint(paint)
+	_coat = paint
+	if s.kind == "foot":
+		return
 	menu.cars.show_car(s, paint)
 	if get_tree().current_scene == self:
 		Settings.remember_car(s.name, paint)
 
 
-## This car on the road, also after a flight. Returns where it must go then ({}: it can stay).
+## This car on the road, also after a ride. Returns where it must go then ({}: it can stay).
 func _to_car(s: CarSpec) -> Dictionary:
-	var home := jet.leave()
+	_wanted = s
+	var home := _leave_ride()
 	car.fit(s)
 	if body.has_method("fit"):
 		body.call("fit", s)
 		camera.eyes = body.eyes()
 	damage.bind()
+	_coat = s.paint
 	menu.cars.show_car(s, s.paint)
 	_shape_view()
 	return home
 
 
-## The fighter in place of the car: on its runway, or where the menu's place says (Jet.place_for).
-func _use_jet(s: CarSpec, paint: Color) -> void:
-	if jet.on:
+func _leave_ride() -> Dictionary:
+	if ride == null:
+		return {}
+	var was := ride
+	ride = null
+	return was.leave()
+
+
+## The ride in place of the car: at `place`, {}: at its home.
+func _use_ride(s: CarSpec, paint: Color, place := {}) -> void:
+	if ride and ride.spec.name == s.name and place.is_empty():
 		return
 	trial.stop()
-	menu.cars.show_car(s, paint)
-	await jet.fetch()
-	if menu.cars.spec != s or jet.on:        # another choice meanwhile
+	if s.kind != "foot":
+		menu.cars.show_car(s, paint)
+	if not _rides.has(s.name):
+		_rides[s.name] = Garage.make(self, s)
+	var r: Ride = _rides[s.name]
+	if r.get_parent() == null:
+		r.spec = s
+		add_child(r)
+	await r.fetch()
+	if _wanted != s or ride == r and place.is_empty():       # another choice meanwhile
 		return
-	jet.board()
+	_leave_ride()
+	ride = r
+	r.paint = paint
+	r.board()
 	_shape_view()
-	if get_tree().current_scene == self:
-		Settings.remember_car(s.name, paint)
-	if not world.index.zones.is_empty():     # else it is the start, which jumps itself
-		await jump_to(jet.runway(), true)
+	_paint(s, paint)
+	if place:
+		await jump_to(place)
+	elif not world.index.zones.is_empty():   # else it is the start, which jumps itself
+		var home := r.home()
+		await jump_to(home, home.has("name"))
+
+
+## Any vehicle on the spot: `at` in the scene, on the ground or a little above it.
+func board(s: CarSpec, paint: Color, at: Transform3D) -> void:
+	_wanted = s
+	var place := {"tile": WorldOrigin.tile_at(at.origin), "p": WorldOrigin.local_at(at.origin), "yaw": at.basis.get_euler().y, "here": true}
+	if s.kind != "car":
+		await _use_ride(s, paint, place)
+		return
+	trial.stop()
+	_to_car(s)
+	_paint(s, paint)
+	await jump_to(place)
+
+
+# ---------------------------------------------------------------- getting out and in (garage/README.md)
+## The key: out of what is driven, or on foot into what is near.
+func enter() -> void:
+	if ride == null or ride.spec.kind != "foot":
+		await step_out()
+		return
+	var near := nearest_to_enter()
+	if near:
+		await step_in(near)
+
+
+## What can be got into within `metres` of the body, or null.
+func nearest_to_enter(metres := 2.5) -> Node3D:
+	var best: Node3D = null
+	for n: Node3D in get_tree().get_nodes_in_group("enterable"):
+		var far: float = n.door().distance_to(car.global_position)
+		if far < metres and not n.is_queued_for_deletion():
+			best = n
+			metres = far
+	return best
+
+
+## The vehicle stays as a Parked and the player stands beside its door. False if that is not possible now.
+func step_out() -> bool:
+	var foot := Garage.of_kind("foot")
+	if foot == null or _moving or trial.active() or ride and ride.spec.kind == "foot":
+		return false
+	if not (ride.may_leave() if ride else car.linear_velocity.length() < 2.0):
+		hud.message("Prima fermati.")
+		return false
+	var left := Parked.new(car.spec, _coat, car.boxes(), _standing())
+	left.transform = car.global_transform
+	add_child(left)
+	_forget_parked()
+	var out := Transform3D(Basis(Vector3.UP, car.global_rotation.y), left.door())
+	await board(foot, foot.paint, out)
+	return true
+
+
+## Into a Parked, or anything else of the group "enterable", which goes: the player has it now.
+func step_in(what: Node3D) -> void:
+	if _moving:
+		return
+	var s: CarSpec = what.spec
+	var paint: Color = what.paint
+	var at := what.global_transform
+	what.remove_from_group("enterable")
+	if what is CollisionObject3D:
+		what.collision_layer = 0             # else the new one stands on it
+	what.queue_free()
+	await board(s, paint, at)
+
+
+## A model of what the player has now.
+func _standing() -> Node3D:
+	if ride:
+		return ride.standing(_coat)
+	var b := CarBody.new()
+	b.fit(car.spec)
+	b.repaint(_coat)
+	b.ready.connect(b.pose.bind(car), CONNECT_ONE_SHOT)
+	return b
+
+
+func _forget_parked() -> void:
+	var all: Array = get_tree().get_nodes_in_group("enterable").filter(func(n: Node) -> bool: return n is Parked)
+	for i in all.size() - PARKED_MOST:       # the oldest come first
+		all[i].queue_free()
 
 
 ## The view round the car in the menu, and which numbers are on the screen.
 func _shape_view() -> void:
-	camera.round_m = 15.0 if jet.on else 6.6
-	camera.round_up = 1.6 if jet.on else 0.75
-	hud.only_words = jet.on
+	camera.round_m = car.spec.circle.x
+	camera.round_up = car.spec.circle.y
+	camera.chase = car.spec.chase
+	hud.only_words = ride != null and ride.only_words
 
 
 func _last_car() -> void:
 	var last := Settings.last_car()
-	for s: CarSpec in CarSpec.all() + ([CarSpec.jet()] as Array[CarSpec]):
+	for s: CarSpec in Garage.specs():
 		if last and s.name == last[0]:
 			await use_car(s, last[1])
