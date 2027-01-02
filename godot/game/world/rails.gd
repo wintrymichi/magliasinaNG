@@ -92,10 +92,11 @@ func press(near: Array, dt: float) -> void:
 		var v := car.linear_velocity + car.angular_velocity.cross(r)
 		var into := -v.dot(n)
 		var bent := absf(_at(pieces.get(w[2]), w[3].x))
-		var most := YIELD + TIGHT * bent
-		var force: float = SPRING * w[0]
+		var give: float = w[1][0].rule.get("give", 1.0)
+		var most := (YIELD + TIGHT * bent) * give
+		var force: float = SPRING * give * w[0]
 		if force > most:
-			_push(near, w[5], n, w[0] - most / SPRING, w[4])
+			_push(near, w[5], n, w[0] - most / (SPRING * give), w[4])
 			force = most
 			if absf(_at(pieces.get(w[2]), w[3].x)) > MOST:
 				_tell()

@@ -1027,7 +1027,56 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - `sun_to.w` is the sun's strength and goes over 1: as a share it must be cut at 1. Without that the shadows multiplied by less than nothing: pitch black spots.
 - A shadow laid flat on the slope hangs in the sky beyond a crest and becomes a streak with a sun along the slope: none where the ground is seen from the side or the sun
   stands under some 10 degrees over it. Stencil (`compare_not_equal`) keeps overlapping shadows from adding up.
-- Not repaired: single trees in gardens and meadows, and woods too thin for the packages' surface, still end at 1.5 km. They would need their places in the packs.
+- Single trees in gardens, meadows and thin strips: their places ARE in the installed packs, in each tile's `_r4.scn` (I first wrote that new packs were needed
+  without looking there: wrong). `MeshFile.chunks` reads them without loading the scene, `FarWood._lone` puts them into the same draw as the wood of the tile:
+  +0.03 to 0.15 million triangles, no draws more. About 4 in 5 ms a tile are for reading: inside the far view's job that made a jump 4.0 s long instead of 2.4
+  (4 cores), so they are read after, a few tiles at once (`later`, `more`): 2.9 s. `--far_lone=0` to compare.
+- Wooded hillsides at 150 m to 1.5 km (michi's target for Melide): lime balls on beige ground. Three causes, none in the tree models: no shadow map reaches there, so
+  the ground between the crowns had full sun; the packs have a tree only every 9 m; all trees had the tint of street trees. Now `layer_wood` darkens the woods' layers
+  with the distance (terrain.gdshader), `TreeLibrary._fill` puts flat crowns into the empty 6 m squares (seen from 170 to 260 m on, +0.07 million triangles, no draw
+  more, `--fill_woods=0`), and trees on woods' layers carry 2 more in their seed (fillers 4), by which `tree_tint` makes them darker and more varied.
+- The tint must ease off near by: where the sun's shadow map works too, the same factor made the edge of the wood almost black. And the trees at the wood's edge stand on
+  other layers (Bank, ForestRock, verges): with the inside layers only, they stayed lime. Mean colour of the slope in the target 58 65 43, before 90 102 49, now about 59 67 42.
 - `render_loop_enabled = false` while the map loads: 460 s instead of 50, the workers wait for the drawing. `disable_3d` is enough.
 - Without VK_ICD_FILENAMES on a software Vulkan, `xvfb-run godot` falls back to OpenGL without a word, with other colours and no sky.
 - The three shaders of the far woods came in DrawAhead and in the kept list, but not in ShaderWarmup.SHADERS, and shaders_test said nothing: it only asks for the `world_*` ones. Every new shader that a loading thread can need goes into that list.
+- tests/kinds.gd after the far woods: the flat tree's quad has tangents (format 0x17), DrawAhead had been told a quad without (0x13). Copy the format that kinds.gd prints, don't guess it.
+- The crowns that fill a wood from afar (TreeLibrary._fill) were only in the flat pictures. NearSolids makes these anew from the lists of the near trees when one breaks, so one felled tree took the fillers of 192 x 192 m with it. destruction_test found it ("906 trees near, 1029 far"): whatever is put into the flat pictures must also go to _far_again (meta "fill").
+
+## Guard rails and railings (2027-01-02)
+
+The owner's pictures (1.1.2027): railings in the lane at the Magliasina, two rows side by side, guard rails that look poor.
+
+- **Where the faults come from.** The map's own guard rails are nearly clean after `rails_fix.py` (no crossing, a few metres near a lane in two zones). The faults
+  were railings baked into the meshes of hand-made places: `magliasina_caslano` has a box-beam rail over the bridge that already has the railing of `ponte_magliaso`,
+  `colomba` a pipe railing in the first hairpin's lane. Measure first which kind is at fault.
+- **Who repairs them.** The hand-made places stay as they are in the map (agreed with MagliasinaNG), so `godot/export/railings.py` works on the exported package, after
+  `shopwins.py`. It cuts the old ones from the meshes *and* from the collision cells and lays instances. `--count` only counts.
+- **The models** are made in Blender by `godot/rails/make_rails.py` and made into meshes by `game/tools/build_rails.gd`. The game puts them in the place of the packages' simple
+  ones when a tile is loaded (`world/road_rails.gd`), so packages that are already installed get them too; `--rails=old` shows the old ones.
+
+  | Step | Command |
+  |---|---|
+  | 1 | `python godot/rails/make_rails.py <folder>` (pip install bpy); copy `railing_*_1.json` to `godot/rails/pack/` when they changed |
+  | 2 | `godot --headless --path godot/game -s res://tools/build_rails.gd -- --from=<folder>` |
+  | look | `tests/rails_look.tscn` (models alone, seconds), `tests/far_wood_look.tscn` (places of the map, same views before and after) |
+
+- Names: `italy_guardrails_basic`, `_end_cw`, `_end_ccw`, `railing_bars`, `railing_pipes` in a package; `guardrail*`, `railing_*` in the game. `near_solids.gd` tells by the
+  name what gives when hit; a railing gives at a third of a guard rail's force (`give`).
+
+Mistakes on the way:
+- The coarser levels of a chunk must follow it at once among the tile's children: `NearSolids._things` ties a level to the chunk before it. `add_sibling`, not `add_child`.
+- The first meshes had no tangents. Then the vertex format is not one of `DrawAhead.WORLD` and the first guard rail in view would make its shader anew: a long picture.
+- Metallic zinc (0.55) was nearly black on its back and blue in the sky's reflection. Weathered zinc is a pale grey paint to the eye: metallic 0.28.
+- A box rail whose pieces jump up and down by 1.2 m (`magliasina_caslano`) was found only in bits while a run had to go on at the same height.
+- The spacers high on the posts counted as posts, so the feet seemed 0.7 m too high. A pipe with bends is one connected part: `straight()` cuts it at its bends.
+- Asphalt under a pavement or beyond a bridge's railing is no lane: what lies highest at the place counts, also the place's own stone. Without that the bridge's good railing was moved.
+- Platforms: without the place's own floor in the heights a station's railing "hung" 1 m over the road and would have come down to it.
+- The count was 0 and the railing of `colomba` still was wrong: the posts of a place are sunk by up to 0.7 m, the pavement lay higher over their feet than `judge` looked (0.4 m), and the
+  moved railing was buried with one slanting bar showing. Now it looks 0.8 m up and lifts too (`UP_M`). Look at the pictures, a count in plan does not see heights.
+- On a slope the new beams showed what the plain ones hid: the packages lay each piece by its own ground, one joint in ten is off by more than 8 cm, the worst by half a metre, like stairs.
+  `RoadRails.join` lets every piece go from joint to joint when a tile is loaded (`tests/rails_join_test.tscn`).
+- `destruction_test --what=rail` looked for the packages' mesh name and found "0 of rail"; it knows the new names, and `--what=railing_bars_0` works too.
+- A picture test with the whole game drew for 10 minutes and made no picture (the loading screen switches the 3D view on again). For places of the map take
+  `tests/far_wood_look.tscn` (no car, no menu): one minute for a place in the cloud.
+- A second `build_pack.py` into the same folder left materials out of the pack: clear `game/zones` and `game/common` first when only one zone is made for a trial.
