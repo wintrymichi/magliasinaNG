@@ -120,6 +120,8 @@ void fragment() {
 			slope(p * 13.0 + vec2(7.0, 4.0) * t) * 0.40 + slope(p.yx * 41.0 - vec2(17.0, 11.0) * t) * 0.35
 			+ slope((p + p.yx * vec2(1.0, -1.0)) * 90.0 + vec2(31.0, -23.0) * t) * 0.30;
 	float dist = length(VERTEX);
+	// seen from a boat the water is near: the small ripples too, until they are finer than a pixel
+	if (patch_on) s += (slope(p * 410.0 + vec2(-61.0, 47.0) * t) * 0.55 + slope((p.yx * vec2(1.0, -1.0) + p) * 690.0 + vec2(83.0, 59.0) * t) * 0.35) * (1.0 - smoothstep(8.0, 70.0, dist));
 	// calm and rough patches, as the wind makes them
 	float gust = 0.45 + 0.9 * texture(wave_normals, p * 3.0 + vec2(1.0, 0.0) * t).r;
 	s *= wave * gust * 0.16;
@@ -191,9 +193,11 @@ void fragment() {
 		// foam in flakes and threads: where there is less of it only the thickest places stay white
 		float f1 = texture(wave_normals, at.xz / 384.0 * 110.0).r, f2 = texture(wave_normals, at.zx / 384.0 * 37.0 + 0.3).g;
 		float n1 = clamp((f1 * 0.6 + f2 * 0.4 - 0.5) * 2.2 + 0.5, 0.0, 1.0);
+		float f3 = texture(wave_normals, at.xz / 384.0 * 410.0 + 0.7).r;
+		n1 = clamp(n1 * 0.72 + clamp((f3 - 0.5) * 2.4 + 0.5, 0.0, 1.0) * 0.28, 0.0, 1.0);
 		float much = clamp(trail.w, 0.0, 1.0);
 		fizz = smoothstep(1.0 - much, 1.35 - much * 0.9, n1 + 0.12) * smoothstep(0.02, 0.25, much);
-		foam = max(foam, fizz * 0.92);
+		foam = max(foam, fizz * mix(0.55, 0.95, smoothstep(0.25, 0.75, n1)));        // thick and thin places
 		milk = much * much * (1.0 - foam);
 	}
 	// light goes sideways under water: a shadow on it is only half a shadow
