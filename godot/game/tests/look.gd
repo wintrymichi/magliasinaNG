@@ -23,6 +23,11 @@ func _list() -> String:
 	return "day"
 
 
+func _place(text: String) -> Dictionary:
+	var at := text.split_floats(",")
+	return {"name": "place", "tile": Vector2i(int(at[0]), int(at[1])), "p": Vector3(at[2], at[3], at[4]), "yaw": deg_to_rad(at[5])}
+
+
 func _run() -> void:
 	var wh := Game.option("size", "1280x720").split("x")
 	get_window().size = Vector2i(int(wh[0]), int(wh[1]))
@@ -31,15 +36,16 @@ func _run() -> void:
 	g.testing = true
 	add_child(g)
 	g.light_field.steps_a_frame = 0       # without a graphics card each step takes long
+	if Game.option("place") != "":
+		# tile x, tile y, x, y, z, yaw in degrees: the car stands there, and cam= counts from that tile. It takes the place of the start
+		# before that has loaded: the map would load twice
+		while g._jump == 0:
+			await get_tree().process_frame
+		g.jump_to(_place(Game.option("place")), true)
 	await g.ready_to_drive
 	RenderingServer.render_loop_enabled = false      # nothing is drawn while things only load or need time
 	g.daylight.env.background_mode = Environment.BG_COLOR
 	get_viewport().disable_3d = true          # a jump that is drawn here waits for the software renderer and never ends
-	if Game.option("place") != "":
-		# tile x, tile y, x, y, z, yaw in degrees: the car stands there, and cam= counts from that tile
-		var at := Game.option("place").split_floats(",")
-		await g.jump_to({"name": "place", "tile": Vector2i(int(at[0]), int(at[1])), "p": Vector3(at[2], at[3], at[4]), "yaw": deg_to_rad(at[5])})
-		print("   placed at %d s" % (Time.get_ticks_msec() / 1000))
 	g.daylight.env.background_mode = Environment.BG_COLOR      # the software renderer needs seconds for the sky
 	get_viewport().disable_3d = true          # the loading screen has switched it on again
 	await g.world.load_now(float(Game.option("reach", "1500")))
@@ -88,8 +94,7 @@ func _run() -> void:
 			elif part.begins_with("place="):
 				var t := Time.get_ticks_msec()
 				RenderingServer.render_loop_enabled = false
-				var to := part.substr(6).split_floats(",")
-				await g.jump_to({"name": "place", "tile": Vector2i(int(to[0]), int(to[1])), "p": Vector3(to[2], to[3], to[4]), "yaw": deg_to_rad(to[5])})
+				await g.jump_to(_place(part.substr(6)))
 				await g.world.load_now(float(Game.option("reach", "1500")))
 				for i in 60:
 					await get_tree().physics_frame
@@ -182,8 +187,12 @@ func _run() -> void:
 		if g.light_field.on and not at_once:
 			var t0 := Time.get_ticks_msec()
 			g.light_field.steps_a_frame = 8
+			g.light_field.hurry = true
+			get_viewport().disable_3d = true          # the steps need frames, not the map in them
 			while not g.light_field.done():
 				await get_tree().process_frame
+			get_viewport().disable_3d = false
+			g.light_field.hurry = false
 			print("   light of the place after %d s" % ((Time.get_ticks_msec() - t0) / 1000))
 		if clock >= 0.0:
 			g.traffic.sim.time = clock
