@@ -1340,3 +1340,7 @@ sunlit ground and walls throw back.
   The same kind of switch: `hint_depth_texture`, `hint_screen_texture`. Search every merge for them: `git grep -nE "SSS_|hint_(depth|screen|normal)" -- '*.gdshader*'`.
 - The exhaust's fire and smoke read the depth and were "drawn" with 0 instances all the time. They are hidden now while there is nothing. What each of the two is worth on the card is not measured.
 - Pictures for 3D that were imported without compression and mipmaps (the boats' wood: 24 MB instead of 8): look at `compress/mode` in new `.import` files.
+- `tests/card_memory.tscn` (headless) lists pictures and meshes by size. Central Lugano with five packs: 1.8 GB, 490 of it the meshes of ti_1_0, and nothing of build 40 above 20 MB.
+  The card shows 9 GB and more, so most of it is buffers of the engine (the picture with MSAA, shadow maps, effects): look there first.
+- Open in build 41: `destruction_test --what=house --again=1` fails since the merge of b7a9d790. After driving away and coming back a broken front wall is solid again
+  (the ray hits a body with the meta "ground" and "box" at 16 m; before leaving it went through to the room at 22 m).
