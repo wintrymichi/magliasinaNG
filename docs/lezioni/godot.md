@@ -256,6 +256,19 @@
 - Under the video the map loads in steps of 3 ms a frame (`world.gentle`): longest frame 91 ms without a graphics card, and
   Airolo (one tile) was loaded before the 5 s were over.
 
+## The look of menu and loading screen (ui/ui_theme.gd, ui/map_sheet.gd)
+
+- michi, 1.1.2027: the dark blue screens looked like generic AI design. Now: a printed Swiss map sheet, with the yellow plates of the hiking
+  signs for what is chosen. Blue and orange are for the logo only. No rounded boxes, no glass, no gradients.
+- The loading map needs no data of its own: `terrain/*.res` (heights, layers) goes to the card as two small pictures and a shader draws
+  height lines, shade, woods and lakes; roads come from `traffic/ticino.net`. 80 tiles are read by a worker, 0.3 to 0.9 s in the cloud.
+- Lakes are "below the lake's level", so the level must depend on the place: the Magadino plain lies lower than Lake Lugano.
+- `TrafficNet.flags` tells a motorway (FAST), the speed limit does not: pass roads have 80 too.
+- The edge of the known ground looked like a cliff with height lines: the shader leaves out a pixel that has no ground near it.
+- The menu with the whole world is slow on the software renderer (over 5 minutes since volumetric fog): `menu_look` shows all pages in 5 s.
+- `garage_test` headless in the cloud: "from foot into the jet" and "out of the jet" fail also on 8546ca38, not because of the menu.
+- `intro_test` waits for a drawn picture and never ends with `--headless`.
+
 ## The car page of the menu (ui/cars_page.gd)
 
 - The preview is the car in the scene, not a SubViewport: no second copy of the body to keep equal, and the light is the
@@ -1096,3 +1109,14 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - A tyre mark must not end when the wheel grips for a moment: the ABS cut one braking into dozens of pieces (one node each). `SkidMarks.GAP`.
 - The sources of the recordings in the draft `godot-recordings`: its `sources.json` only has the last fetch. The licences of the exhaust recordings are in
   `git show 4eda261a:godot/game/audio/source/sources.json`. The loud hits in "Renault Clio IV RS Trophy" are the drums of its music, not pops.
+
+## Map, search, minimap (`godot/game/ui/map/`, `godot/export/map/`)
+
+- The traffic's net leaves out quiet streets (`QUIET`), so a house there had no road: the map has a file of its own with every road of `ai/roads.json`.
+- OpenStreetMap names 57 % of the roads' length; the official addresses beside a road name some of the others (63 %).
+- The official list has 63,000 entries without a number (sheds, garages): left out, except where a street has no number at all.
+- 85 % of the addresses are within 72 m of a road of the level; the rest are mostly huts on the alps, and the signpost says how far the road ends.
+- `LineEdit` takes Esc for itself (it only stops writing): the map reads Esc in `_input`. It also gets the repeats of the key that opened the map.
+- `set_anchors_preset(FULL_RECT)` on a control that is already in the tree keeps its size, here zero, and nothing is drawn: `set_anchors_and_offsets_preset`.
+- `--import` of a fresh clone takes some four minutes; stopped halfway, every test fails at pictures that are missing. Run it in the background.
+- Pictures of a page need no world: `tests/map_look.tscn` takes 4 s with `gl_compatibility`, the whole game minutes.

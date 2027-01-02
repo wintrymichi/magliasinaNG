@@ -73,13 +73,9 @@ func _ready() -> void:
 					_ok("%s and %s have both %s" % [a, b, c], false)
 			owner_of[c] = owner_of.get(c, []) + [a]
 	await _press(_key(KEY_ESCAPE))
-	g.menu._show_page("places")
+	g.menu._show_page("driving")
 	await _press(_key(KEY_ESCAPE))
 	_ok("Esc on a page goes back to the entries", g.menu.visible and g.menu._page == "")
-	g.menu._filter("nessuno si chiama così")
-	_ok("a place that is not there says so", g.menu._none.visible)
-	g.menu._filter("màgliaso")
-	_ok("the search finds a place without minding accents", not g.menu._none.visible)
 	var credits := CreditsText.full()
 	_ok("the credits have Godot's and the font's licence", "Permission is hereby granted" in credits
 			and "SIL OPEN FONT LICENSE" in credits and "swisstopo" in credits)
