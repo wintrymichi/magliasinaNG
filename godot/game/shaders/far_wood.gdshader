@@ -1,6 +1,7 @@
 shader_type spatial;
-render_mode cull_disabled, alpha_to_coverage, skip_vertex_transform;
-// A tree of the far woods, beyond the real tiles' trees: as tree_far.gdshader, with one picture and not the mixture of two.
+render_mode cull_disabled, skip_vertex_transform;
+// A tree of the far woods, beyond the real tiles' trees: as tree_far.gdshader, with one picture and not the mixture of two, and without its
+// softened edges: nobody sees them on a tree of some pixels, and they cost a third of what the far trees take.
 #include "res://shaders/tree.gdshaderinc"
 #include "res://shaders/fade.gdshaderinc"
 #include "res://shaders/far_wood.gdshaderinc"
@@ -54,8 +55,6 @@ void fragment() {
 	ALBEDO = c.rgb * LEAF_LIFT;
 	ALPHA = c.a * (1.0 + max(lod, 0.0) * 0.25);
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
-	ALPHA_ANTIALIASING_EDGE = 0.3;
-	ALPHA_TEXTURE_COORDINATE = UV * px * cell;
 	vec3 m = n.rgb * 2.0 - 1.0;
 	NORMAL = wood_round(seed, UV, -VERTEX.z, normalize(mat3(VIEW_MATRIX) * vec3(m.x * spin.y + m.z * spin.x, m.y, m.z * spin.y - m.x * spin.x)));
 	AO = mix(0.12, 0.85, n.a);
