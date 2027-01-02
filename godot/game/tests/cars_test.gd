@@ -44,7 +44,7 @@ func _ready() -> void:
 	g.menu.open(true)
 	g.menu._show_page("cars")
 	var page := g.menu.cars
-	_ok("a card for each car and the jet, the one in use marked", page._cards.size() == CarSpec.all().size() + 1
+	_ok("a card for each vehicle, the one in use marked", page._cards.size() == Garage.specs().filter(func(s: CarSpec) -> bool: return s.kind != "foot").size()
 			and page._cards[g.car.spec.name].button_pressed)
 	await _shot("cars_0")
 	for s in CarSpec.all():

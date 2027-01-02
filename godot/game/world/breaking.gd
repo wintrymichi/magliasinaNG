@@ -61,7 +61,7 @@ func look(dt: float) -> void:
 func _touch(p: Vector3) -> Array:
 	var xf := d.car.global_transform
 	var l := xf.affine_inverse() * p
-	var on := Vector3(clampf(l.x, -0.84, 0.84), 0.55, clampf(l.z, -1.97, 1.97))
+	var on := Vector3(clampf(l.x, -d.car.half.x, d.car.half.x), 0.55, clampf(l.z, -d.car.half.z, d.car.half.z))
 	var out := Vector3(on.x - l.x, 0, on.z - l.z)
 	if out.length_squared() < 1e-4:
 		# the thing is already inside the outline: the way against the car's motion
@@ -465,7 +465,7 @@ func _signs(dt: float) -> void:
 			var mid := box.get_center() + zero
 			var l := xf.affine_inverse() * (mid - v * dt * 1.6)
 			var reach := minf(maxf(box.size.x, box.size.z) / 2.0, 0.5)
-			if absf(l.x) > 0.84 + reach or absf(l.z) > 1.97 + reach:
+			if absf(l.x) > d.car.half.x + reach or absf(l.z) > d.car.half.z + reach:
 				continue
 			if box.position.y + zero.y > xf.origin.y + 1.2:
 				continue                     # it hangs higher than the car

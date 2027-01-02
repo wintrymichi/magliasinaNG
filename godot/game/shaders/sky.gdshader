@@ -97,6 +97,27 @@ vec3 air(vec3 d) {
 	return col;
 }
 
+/// What the evening and the morning paint on the sky: orange by the sun, pink above it, and on the other side the pink belt over the blue
+/// shadow of the earth. One layer of clean air gives only a pale yellow; the real colours come from ozone, dust and light scattered many times.
+float red_hour() {
+	return smoothstep(0.25, 0.09, sun_dir.y) * smoothstep(-0.17, -0.03, sun_dir.y);
+}
+
+vec3 sunset(vec3 d) {
+	float w = red_hour();
+	if (w <= 0.0 || d.y < -0.1) return vec3(0.0);
+	float e = max(d.y, 0.0);
+	float to = 0.5 + 0.5 * dot(d.xz, sun_dir.xz) / max(length(d.xz) * length(sun_dir.xz), 1e-4);
+	float side = to * to * mix(to, to * to * to, smoothstep(0.06, -0.08, sun_dir.y));      // later only low over where it went down
+	float later = smoothstep(0.10, -0.06, sun_dir.y);      // the lower the sun, the redder
+	vec3 c = mix(vec3(1.0, 0.36, 0.05), vec3(1.0, 0.25, 0.05), later) * side * exp(-e * 5.0) * 2.3;
+	c += vec3(1.0, 0.34, 0.36) * side * exp(-pow((e - 0.27) / 0.15, 2.0)) * mix(0.42, 0.26, later);
+	c += vec3(0.62, 0.34, 0.46) * (1.0 - to) * exp(-pow((e - 0.17) / 0.13, 2.0)) * 0.30;
+	// above it the blue of the evening comes back
+	c += vec3(0.05, 0.10, 0.24) * smoothstep(0.22, 0.65, e) * later;
+	return c * w * mix(1.0, 0.42, later) * (1.0 - night);
+}
+
 float hg(float mu, float g) {
 	return 0.0795775 * (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * mu, 1.5);
 }
@@ -161,7 +182,8 @@ vec4 clouds(vec3 d, float dither, int steps, vec3 behind, vec3 around) {
 		if (T < 0.02) { T = 0.0; break; }
 	}
 	// lit clouds are the whitest things of a clear day, two to three times brighter than the blue around them; not the haze before them
-	vec3 c = (cloud_light * cloud_light_power * sun + around * amb) * mix(1.0, 2.9, clear);
+	float red = red_hour();
+	vec3 c = (cloud_light * mix(vec3(1.0), vec3(1.5, 0.80, 0.55), red) * cloud_light_power * sun + around * mix(vec3(1.0), vec3(0.95, 0.72, 0.80), red) * amb) * mix(1.0, 2.9, clear);
 	// the haze between here and the cloud
 	return vec4(mix(behind * (1.0 - T), c, exp(-t0 / 26000.0)) * far, mix(1.0, T, far));
 }
@@ -183,6 +205,7 @@ vec4 ice(vec3 d, vec3 behind, vec3 around) {
 	float mu = dot(d, cloud_light_dir);
 	vec3 c = cloud_light * cloud_light_power * (0.17 + 0.35 * hg(mu, 0.7)) + around * 0.75;
 	c *= mix(1.0, 1.7, clear);
+	c = mix(c, cloud_light * vec3(1.0, 0.72, 0.85) * cloud_light_power * 0.42, red_hour() * 0.8);      // lit from below
 	return vec4(mix(behind, c, exp(-t / 60000.0)) * a, 1.0 - a);
 }
 
@@ -198,7 +221,7 @@ void sky() {
 		ALPHA = 1.0;
 	} else if (AT_HALF_RES_PASS) {
 		vec3 up = air(normalize(vec3(EYEDIR.x * 0.4, max(EYEDIR.y, 0.0) + 0.6, EYEDIR.z * 0.4)));
-		vec3 near = air(EYEDIR);
+		vec3 near = air(EYEDIR) + sunset(EYEDIR);
 		float closed = smoothstep(0.56, 0.86, coverage);
 		// inside a cloud the light of the sky is mixed until it is nearly white
 		vec3 around = mix(mix(near, up, 0.6), vec3(dot(near + up, vec3(0.11, 0.30, 0.09))), mix(0.55, 0.85, closed)) * mix(1.15, 2.1, closed);
@@ -214,6 +237,12 @@ void sky() {
 		ALPHA = mix(c.a, 1.0, veil);
 	} else {
 		vec3 col = QUARTER_RES_COLOR.rgb;
+		if (!AT_CUBEMAP_PASS) {
+			// the long way through the air leaves little blue there
+			float by = 0.5 + 0.5 * dot(EYEDIR.xz, sun_dir.xz) / max(length(EYEDIR.xz) * length(sun_dir.xz), 1e-4);
+			col *= mix(vec3(1.0), vec3(1.0, 0.70, 0.35), red_hour() * by * by * exp(-max(EYEDIR.y, 0.0) * 3.5));
+		}
+		col += sunset(EYEDIR) * (AT_CUBEMAP_PASS ? 0.22 : 1.0);      // less of it in the light it gives
 		if (!AT_CUBEMAP_PASS && EYEDIR.y > -0.03) {
 			float mu = dot(EYEDIR, sun_dir);
 			// The film curve takes the colour out of bright blue. Only what one sees: the light of the sky stays as it is.

@@ -13,6 +13,7 @@ uniform int steps = 0;
 uniform sampler3D billows : filter_linear, repeat_enable, hint_default_white;     // R: daylight.gd's soft noise
 uniform vec3 car_at;
 uniform mat4 car_in = mat4(1.0);       // from the scene to the car's own axes: no smoke inside it
+uniform float lingering = 1.0;         // less when the car stands and no tyre slides any more: the cloud of a stop hung before the camera
 uniform float nearer = 1.0;            // 1: this pass has the puffs nearer than the car, -1: the others
 
 varying float seed;
@@ -41,6 +42,7 @@ void vertex() {
 	float big = s / max(-mid.z, 0.1);
 	looks = max(2, int(float(steps) * clamp(1.15 - big * 0.55, 0.4, 1.0) + 0.5));
 	if (steps > 0 && -mid.z < 1.6) VERTEX = vec3(0.0);
+	COLOR.a *= lingering * smoothstep(1.0, 6.5, -mid.z);
 }
 
 void fragment() {

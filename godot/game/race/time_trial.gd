@@ -279,7 +279,7 @@ func _process(dt: float) -> void:
 
 # ---------------------------------------------------------------- driving about: the starts one comes by
 func _look_for_start(dt: float) -> void:
-	if game.jet.on:
+	if game.ride or not game.car.spec.races:
 		_drop_sign()
 		return
 	_near_in -= dt
