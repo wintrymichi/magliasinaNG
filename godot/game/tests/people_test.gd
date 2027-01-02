@@ -46,6 +46,7 @@ func _ready() -> void:
 	_ok("people appear", await _until(func() -> bool: return p.all.size() >= p.amount() * 0.5, 3600))
 	print("     %d of %d, %d tries, near " % [p.all.size(), p.amount(), p.stats.tried], p.region, ": ", ", ".join(p.all.map(func(o: People.One) -> String: return "%s %.0f m%s" % [o.person.who, o.at.distance_to(g.car.global_position), " with" if o.with_ else (" walks" if o.walks else "")])))
 	_ok("none on a lane, none in the air", p.all.all(func(o: People.One) -> bool: return p._off_road(o.at) > 1.6 and absf(o.at.y - o.ground) < 0.3))
+	await _until(func() -> bool: return p.all.any(func(o: People.One) -> bool: return o.walks), 3600)      # the first ones may all stand
 	var was := {}
 	for o in p.all:
 		was[o] = o.at
