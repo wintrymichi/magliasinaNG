@@ -11,12 +11,15 @@ extends Node
 ## The engine tells what its blocks take, not what is in them: what is let go leaves holes that the next tiles fill, and the
 ## number hardly falls. That is why it goes one step further only at the next, higher mark.
 
-const MARKS: Array[float] = [0.84, 0.88, 0.92]          ## parts of the card's memory
+const MARKS: Array[float] = [0.89, 0.92, 0.94]          ## parts of the card's memory
 const KEEP: Array[float] = [1.0, 0.8, 0.62, 0.45]       ## what is left of the distances of the detail levels
-const SLACK := 0.07                                     ## so far below its mark a step is taken back
+## So far below its mark a step is taken back. With 0.07 it never was: after some jumps the card stays at 87 %, for the blocks that are half
+## empty count as full, and the details stayed at 45 %. Against a swing there is AGAIN_S.
+const SLACK := 0.015
+const CALM_S := 12.0                                    ## after a loading screen: what the card holds then is partly still the old map
 const LOOK_S := 1.0
 const DOWN_S := 6.0                                     ## after a step the next one waits: the tiles need some time to go
-const UP_S := 30.0
+const UP_S := 20.0
 const AGAIN_S := 120.0                                  ## back at the mark this soon after a step was taken back: the next time it waits twice as long
 const UP_MOST_S := 480.0
 const FULL := 0.95                                      ## from here on only what is near is loaded, until it is below ROOM
@@ -31,6 +34,8 @@ var step := 0
 var full := false
 var card_mb := UNKNOWN_MB
 var used_mb := func() -> float: return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0
+var loads := func() -> bool: return false              ## a loading screen is there
+var _calm := 0.0
 var _wait := 0.0
 var _room := 0.0                         # s there has been room for the step before
 var _up_s := UP_S
@@ -85,10 +90,21 @@ func look(s: float) -> void:
 		full = not full
 		print("card: %.0f %% of %.0f MB in use, %s" % [part * 100.0, card_mb, "far things wait" if full else "far things come again"])
 		filled.emit(full)
+	if loads.call():
+		_calm = CALM_S
+		_up_s = UP_S                         # a new place is judged anew
+		_since = INF
+		_room = 0.0
+	else:
+		_calm -= s
+	if _calm > 0.0 and part <= 1.0:
+		return
 	if step < MARKS.size() and part > MARKS[step]:
 		_room = 0.0
 		if _since < AGAIN_S:
 			_up_s = minf(_up_s * 2.0, UP_MOST_S)
+		elif _since < INF:
+			_up_s = UP_S
 		_since = INF
 		_go(MARKS.size() if full else step + 1, part)
 		_wait = DOWN_S

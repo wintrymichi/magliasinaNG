@@ -85,6 +85,7 @@ func _ready() -> void:
 	add_child(BlackBox.new(self))
 	card_limit = CardLimit.new()
 	card_limit.changed.connect(func(_step: int) -> void: world.shift_detail(_detail()))
+	card_limit.loads = func() -> bool: return _moving
 	card_limit.filled.connect(func(full: bool) -> void: world.card_full = full)
 	add_child(card_limit)
 	if option("slow") != "":

@@ -1448,7 +1448,7 @@ michi, build 41: 13 to 17 fps at 170 to 200 km/h in Lugano, 70 standing. Not rep
   Pictures 3.5 GB and buffers 1.8 GB leave 6.6 GB that no counter names. `tests/card_memory.tscn` now counts the buffers: 57,555 in central Lugano on Ultra with five zones, 1,150 MB in
   4,089 MB of 64 KB blocks. So "the rest is the picture with MSAA" (above, build 40) was wrong: most of it is small meshes. 18,000 surfaces, three buffers each.
   Loading and unloading leaves nothing behind (objects, resources, nodes counted over several trips); the growth is holes between the tiles.
-- `CardLimit` shortens the distances of the detail levels at 84, 88 and 92 % of the card. From 1.6 (Ultra) to 1.0 is 1.4 GB, to 0.6 with a short view 2.4 GB. The engine does not know how large the card is:
+- `CardLimit` shortens the distances of the detail levels at 84, 88 and 92 % of the card (since 45b 89, 92 and 94 %). From 1.6 (Ultra) to 1.0 is 1.4 GB, to 0.6 with a short view 2.4 GB. The engine does not know how large the card is:
   Windows' registry does (`HardwareInformation.qwMemorySize`). The used number hardly falls after something was let go, so a step must not depend on it falling.
 - Changing those distances took 80 ms for ten thousand nodes: `TicinoWorld.shift_detail` does it a few nodes a frame, with both choices valid in between.
 - For the exporter, the real repair: `house_looks` and `citta` level 2 are 2,200 meshes of some 600 vertices near Lugano. One mesh a tile and material would save about 1 GB.
@@ -1590,3 +1590,6 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
 - `Game.option` cuts at a second `=`: a `--list=` with `hour=22` in it must be read from the arguments themselves.
 - `tests/windows_look.tscn`: the tiles round one place at night in a minute or two, also in the centre of Lugano, whose whole map does not fit into the cloud's memory.
   `--find=zurigo` prints where the meshes of a name are, `--count=1` the triangles by material.
+- PC, build 45: driving 3.4 s after leaving the camera 5 km away (44: 24.3 s), 5.9 s from 10 km, highest 93 and 96 % of the card. But the details never came back: a step was taken back only 7 % below its mark
+  for 30 s, and after jumps the card stays at 87 %, because half empty blocks count as full. Now the marks are 89, 92 and 94 %, a step comes back 1.5 % below its mark after 20 s, and nothing is
+  judged until 12 s after a loading screen unless the card is over 100 %. What keeps it from swinging is only the longer wait after a step that came back too early.
