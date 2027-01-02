@@ -23,6 +23,7 @@ from scipy.spatial import cKDTree
 
 import bng
 import kerb_textures as kt
+import false_kerbs as fk
 import low_kerbs as lk
 import stone_kerbs as sk
 import walk_slabs as ws
@@ -155,7 +156,7 @@ def raise_ground(ter, lines, solid):
     """The heights of the ground with the lawns up to the stones, and how many places went up."""
     q = ter.q.copy()
     unit = ter.maxh / 65535.0
-    want = {}
+    found = []
     for line in lines:
         ls = shapely.LineString(line[:, :2])
         d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line[:, :2], axis=0), axis=1))]
@@ -175,10 +176,14 @@ def raise_ground(ter, lines, solid):
         ahead = np.stack([np.interp(np.minimum(s + 0.05, d[-1]), d, line[:, k]) - np.interp(np.maximum(s - 0.05, 0), d, line[:, k]) for k in (0, 1)], 1)
         out = ahead[:, 1] * (xy[:, 0] - at[:, 0]) - ahead[:, 0] * (xy[:, 1] - at[:, 1]) > 0          # at the right: the lawn
         h = np.where(out & (away > 0.05), z + TALL - UNDER_TOP, z - UNDER_ROAD)
-        free = ~out | (on_faces(np.c_[xy, z], solid, -0.9, 0.6)[0] < 0)
-        for i in np.flatnonzero(free):
-            key = int(r[i]), int(c[i])
-            want[key] = min(want.get(key, np.inf), h[i])            # the lower of two
+        found.append(np.c_[r, c, xy, z, h, out])
+    if not found:
+        return q, 0
+    f = np.concatenate(found)                                     # one question for all: the faces are many
+    f = f[(f[:, 6] == 0) | (on_faces(f[:, 2:5], solid, -0.9, 0.6)[0] < 0)]
+    want = {}
+    for r, c, h in f[:, [0, 1, 5]].tolist():
+        want[int(r), int(c)] = min(want.get((int(r), int(c)), np.inf), h)            # the lower of two
     n = 0
     for (r, c), h in want.items():
         v = int(np.floor((h - ter.z0) / unit))
@@ -207,18 +212,28 @@ def lawn_kerbs_step(root, report=None):
     keep = [i for i, t in enumerate(tops) if len(t)]
     lines, tops = [lines[i] for i in keep], [tops[i] for i in keep]
     rep = {"runs": len(lines), "stone_m": round(float(sum(np.linalg.norm(np.diff(v[:, :2], axis=0), axis=1).sum() for v in lines)))}
-    if not lines:
+    redo, cut = fk.false_kerbs(L, road)
+    rep.update(cut)
+    out = fk.bridge_foot(zi, L)
+    if not lines and not redo:
+        write_files(zi, out)
         print("lawn_kerbs:", json.dumps(rep), flush=True)
         return 0
+    old = list(redo)
+    lines += [t.reshape(-1, 3) for t in redo.values()]                # they count as lines only for the feet and the shape they go to
+    new_lines = len(tops)
+    tops += list(redo.values())
     allp = np.concatenate(lines)
     feet = cKDTree(allp[:, :2]), allp[:, 2] - 0.35
     nothing = lambda xy: np.full(len(xy), np.nan)
     box = [L.bounds(s) for s in shapes]
     mid = np.array([(b[0][:2] + b[1][:2]) / 2 if b is not None else [1e9, 1e9] for b in box])
     of = np.array([int(np.argmin(np.hypot(*(mid - line[:, :2].mean(0)).T))) for line in lines])
-    out = {}
     names = (sk.STONE, sk.WALK, ws.SLAB)
-    for i in np.unique(of):
+    bounds = [shapely.box(*b[0][:2], *b[1][:2]) if b is not None else shapely.Polygon() for b in box]
+    hit = {i for i, b in enumerate(bounds) for g in old if b.intersects(g)}
+    wide = shapely.union_all([g.buffer(0.03) for g in old]) if old else None
+    for i in sorted({*of.tolist(), *hit}):
         s, det = shapes[i], []
         new = sk.Soup()
         for j in np.flatnonzero(of == i):
@@ -229,18 +244,22 @@ def lawn_kerbs_step(root, report=None):
             soup = sk.Soup()
             for k, m in enumerate(names):
                 for t, n, u in g.get((fine, m), []):
+                    if m == sk.STONE and i in hit:                    # the stones that are made again
+                        k_ = ~shapely.contains_xy(wide, *t.reshape(-1, 3)[:, :2].T).reshape(-1, 3).all(1)
+                        t, n, u = t[k_], n[k_], u[k_]
                     soup.add(k, t.reshape(-1, 3), n.reshape(-1, 3), u.reshape(-1, 2), np.arange(3 * len(t)).reshape(-1, 3))
             for p, n, u, t, m in zip(new.p, new.n, new.u, new.t, new.m):
                 soup.add(int(m[0]), p, n, u, t - t.min())
             det.append(soup.arrays(s.pos))
         r = 0.5 * float(np.linalg.norm(np.ptp(det[0]["positions"], axis=0))) * optimize_level.PIX_K
         out[s.file] = cdae.encode_details([(max(4, round(r / sk.NEAR)), det[0]), (2, det[1])], list(names), "sidewalks_a")
+    lines = lines[:new_lines]
     q, rep["ground_up"] = raise_ground(ter, lines, np.concatenate([road, other]))
     if rep["ground_up"]:
         out[ter.name] = ter.file(q)
     pts = np.concatenate([np.stack([np.interp(np.arange(0, d[-1], 0.25), d, v[:, c]) for c in (0, 1)], 1)
-                          for v in lines for d in [np.r_[0, np.cumsum(np.linalg.norm(np.diff(v[:, :2], axis=0), axis=1))]]])
-    rep.update(ws.gutters(zi, L, pts, np.zeros((0, 3, 3)), out))
+                          for v in lines for d in [np.r_[0, np.cumsum(np.linalg.norm(np.diff(v[:, :2], axis=0), axis=1))]]] + [np.zeros((0, 2))])
+    rep.update({} if not len(pts) else ws.gutters(zi, L, pts, np.zeros((0, 3, 3)), out))
     d = f"{lv}/art/shapes/roads/"
     for name, data in {**sk.pictures(), **ws.pictures()}.items():
         out[d + name] = data
