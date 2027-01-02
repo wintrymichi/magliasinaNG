@@ -1294,6 +1294,11 @@ Mistakes on the way:
 - A stop of hard rubber without damping threw the light bikes 1.5 m into the air from a ramp, and they came down on the rider: it gives back 40 %.
 - An engine with nothing below 7000 rpm (the 125 two-stroke) needs a clutch that slips at the revs of its power: `launch_rpm`.
   First I had it only in the branch of the clutch pedal, and the sprint did not change by a hundredth: the automatic has a branch of its own.
+- The pictures on the PC found what the random keys had missed: four strong bikes fell in every wheelie with the bars turned. On one wheel the
+  bike turned at half the rate its lean asks for, so it leaned more and more. Now the hips turn it harder and the front comes down before it
+  leans too far; `bike_test --only=liftbend` holds on to that.
+- A scene that drives `BikeRide` with `testing` on must reset gas, brake, steering and `mover.tilt` itself; the game shows the Hud again in
+  every picture, so hiding it once is not enough.
 - The pose for upright bars lies flat behind the bike when the bars are low: `bike_rider.gd` moves the hips less the lower the bars are (`low`).
 - `import bpy` must stand before `bmesh` and `mathutils`.
 - The test "and a car from the menu" wanted all four wheels on the ground where the bike had fallen, beside a slope: three will do.
