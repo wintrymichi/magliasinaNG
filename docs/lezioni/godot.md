@@ -1351,5 +1351,5 @@ sunlit ground and walls throw back.
 - Pictures for 3D that were imported without compression and mipmaps (the boats' wood: 24 MB instead of 8): look at `compress/mode` in new `.import` files.
 - `tests/card_memory.tscn` (headless) lists pictures and meshes by size. Central Lugano with five packs: 1.8 GB, 490 of it the meshes of ti_1_0, and nothing of build 40 above 20 MB.
   The card shows 9 GB and more, so most of it is buffers of the engine (the picture with MSAA, shadow maps, effects): look there first.
-- Open in build 41: `destruction_test --what=house --again=1` fails since the merge of b7a9d790. After driving away and coming back a broken front wall is solid again
-  (the ray hits a body with the meta "ground" and "box" at 16 m; before leaving it went through to the room at 22 m).
+- `destruction_test --what=house --again=1` failed after the merge of b7a9d790: a broken wall "solid again" after coming back. Nothing was wrong: more is read now than before, and the hole is
+  cut again after 1 to 2 s of test time, while the test looked after half a second. It waits for `_urgent` now. First let a failing check wait longer, then suspect the code.

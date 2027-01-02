@@ -310,7 +310,7 @@ func _again(s: Dictionary, eye: Vector3, aim: Vector3) -> void:
 	await g.jump_to({"tile": t, "p": keep[0], "yaw": 0.0, "name": "back"})
 	for i in 900:
 		await get_tree().physics_frame
-		if i > 60 and g.destruction._tasks.is_empty():
+		if i > 60 and g.destruction._urgent.is_empty():       # everything with a hole has been read and cut again
 			break
 	var from := WorldOrigin.to_scene(t, keep[0])
 	var after := _state(from, s.dir)
