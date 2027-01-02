@@ -1452,7 +1452,8 @@ michi, build 41: 13 to 17 fps at 170 to 200 km/h in Lugano, 70 standing. Not rep
 - The first step of a picture also holds what a test does after `await physics_frame`: 430 ms of "step game" were the test's own loading of the road net.
 - Still open: the first wall broken where the collision cell was not read yet (40 to 390 ms, now "body not ready" in the log of --slow).
 - The same 64 KB a buffer hold for a MultiMesh: the new hedges and potted plants made 3,300 more lists in central Lugano, 210 MB for 2 MB of places. Three quarters of all lists belonged to detail levels drawn to 50 m,
-  in tiles out to 1.5 km. `ChunkRange` keeps them off the card until the car comes near: 5,600 to 1,340 lists, 265 MB less, so the plants cost nothing. New repeated things should go through InstanceChunk.
+  in tiles out to 1.5 km. `ChunkRange` keeps them off the card until the car comes near: 5,600 to 1,340 lists, 265 MB less by this count. On the PC it did NOT show: 42 takes as much
+  as 41d (centre 9,045 and 9,040 MB, lap 10,099 and 10,116). So count by 64 KB a buffer only to find what is many, and believe only the number of the PC. New repeated things should go through InstanceChunk.
 - What `SlowFrames` called "sound" (450 ms after a jump) was the jump itself: code after an `await` runs before the first script. It has a name of its own now, "after waiting".
 - Lumps of a broken wall hung in the air: jammed in the opening, or lying on what was broken later. `Rubble._held_up` asks one piece a step whether anything is under it and lets it fall.
 - Credits for files of the game are read with `*` only: a line with `{a,b}` names nothing for `shared/assets/check.py --repo`, and the build and the push stop. Write each path.
@@ -1470,3 +1471,16 @@ michi, build 41: 13 to 17 fps at 170 to 200 km/h in Lugano, 70 standing. Not rep
   number again. The builder now names every node. Packs up to BUILDER 16 still have them.
 - `card_limit_test` needs `--quality=3` (4 checks fail otherwise); `destruction_test --what=wall` finds no free wall at spot_lugano_terminale, take ti_1_0_spawn_ligiaun.
 - A trial of some tiles without the package `far` prints SCRIPT ERRORs from far_view.gd: not a fault of the change.
+
+## The jet at 15 fps, and a card that is full (2027-01-02, for build 44)
+
+- michi's log, build 41d: 15 fps at 515 km/h, 52 ms of steps in a picture, "step game" 10 ms a step. It was the jet's cannon: every round asked, in every step, for the place of every car along its
+  whole line, and each answer was a linear search through the traffic. 34 rounds with a hundred cars each (firing along a motorway): 26.5 ms a step. Now `Traffic.along` sorts them by
+  the way, a round looks only at those it can be near to, and the copy comes from a dictionary: 1.6 ms. Measured headless in the cloud with a made-up row of cars; the log does not
+  say that michi was firing, the two wrecks and the rubble in it do.
+- `jet_test --only=gun` in Agno never showed it (1.5 ms): a cost that grows with rounds times cars needs a test with many of both.
+- Destruction asked for walls within `speed * 0.5 s`: 78 m for the jet. At most 46 m now.
+- After a jump or the way back from the free camera the map of a "standing" car is read with 16 jobs at once: 14 to 21 fps for 15 s on the PC. Now only while the frames stay below 24 ms.
+- The card went to 13.6 GB of 12.3 in a jump: the new map came while the old one was not given back. Now four frames' rest after `clear()`, and above 95 % objects further than 500 m wait
+  (`card_full`), the far view stands there. A step taken back that is needed again within two minutes waits twice as long the next time, so it does not swing between 80 and 45 %.
+  The effect on the card itself can only be measured on the PC.

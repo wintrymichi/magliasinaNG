@@ -256,7 +256,7 @@ func _watch() -> void:
 	SlowFrames.note("new tiles seen", t0)
 	t0 = Time.get_ticks_usec()
 	signs.clear()
-	var me := AABB(car.global_position, Vector3.ZERO).grow(6.0 + car.linear_velocity.length() * WATCH_S * 2.0)
+	var me := AABB(car.global_position, Vector3.ZERO).grow(6.0 + minf(car.linear_velocity.length() * WATCH_S * 2.0, 40.0))
 	for h in _near(me, true):                # asking all of them took up to 35 ms on the PC
 		if not h.coarse:
 			signs.append(h)

@@ -17,16 +17,24 @@ const SLACK := 0.07                                     ## so far below its mark
 const LOOK_S := 1.0
 const DOWN_S := 6.0                                     ## after a step the next one waits: the tiles need some time to go
 const UP_S := 30.0
+const AGAIN_S := 120.0                                  ## back at the mark this soon after a step was taken back: the next time it waits twice as long
+const UP_MOST_S := 480.0
+const FULL := 0.95                                      ## from here on only what is near is loaded, until it is below ROOM
+const ROOM := 0.91
 const UNKNOWN_MB := 12288.0
 const KEY := "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}"
 
 signal changed(step: int)
+signal filled(full: bool)
 
 var step := 0
+var full := false
 var card_mb := UNKNOWN_MB
 var used_mb := func() -> float: return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0
 var _wait := 0.0
 var _room := 0.0                         # s there has been room for the step before
+var _up_s := UP_S
+var _since := INF                        # s since a step was taken back
 var _asked := -1
 var _found := 0.0
 
@@ -64,22 +72,31 @@ func _process(dt: float) -> void:
 			card_mb = _found
 		print("card: %.0f MB%s, kept below %.0f" % [card_mb, "" if _found >= 1024.0 else " (not known)", card_mb * MARKS[-1]])
 	_wait -= dt
-	if _wait <= 0.0:
+	if _wait <= 0.0 or not full and used_mb.call() > card_mb * FULL:
 		look(LOOK_S)
 
 
 ## `s`: seconds since the last time.
 func look(s: float) -> void:
 	_wait = LOOK_S
+	_since += s
 	var part: float = used_mb.call() / card_mb
+	if part > (ROOM if full else FULL) != full:
+		full = not full
+		print("card: %.0f %% of %.0f MB in use, %s" % [part * 100.0, card_mb, "far things wait" if full else "far things come again"])
+		filled.emit(full)
 	if step < MARKS.size() and part > MARKS[step]:
 		_room = 0.0
-		_go(step + 1, part)
+		if _since < AGAIN_S:
+			_up_s = minf(_up_s * 2.0, UP_MOST_S)
+		_since = INF
+		_go(MARKS.size() if full else step + 1, part)
 		_wait = DOWN_S
 	elif step > 0 and part < MARKS[step - 1] - SLACK:
 		_room += s
-		if _room >= UP_S:
+		if _room >= _up_s:
 			_room = 0.0
+			_since = 0.0
 			_go(step - 1, part)
 	else:
 		_room = 0.0
