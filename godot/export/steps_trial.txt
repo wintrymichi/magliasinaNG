@@ -1,4 +1,2 @@
 # godot_steps_trial.yml: <zone> <draft its finished zip comes from> <draft of the package, godot-ticino-*-prova-*> <steps>
-ti_1_0 ticino-zones-swap godot-ticino-16-prova-lastre-2 walk_slabs,street_order,zone_names
-# 2027-01-01: Lugano with slabs, gutters and street order, for the PC test
-# second run: the first one's kerbs and asphalt had no material
+ti_1_m1 ticino-zones-swap godot-ticino-16-prova-melide walk_slabs,lawn_kerbs,sett_edges,street_order,zone_names
