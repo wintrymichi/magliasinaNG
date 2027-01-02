@@ -322,6 +322,8 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	traffic.restart(at, anew)
 	people.restart(anew)
 	await world.load_now()
+	if not flies:
+		await light_field.wait_here()
 	var under := is_instance_valid(intro) and not intro.over
 	if under:
 		await intro.done
