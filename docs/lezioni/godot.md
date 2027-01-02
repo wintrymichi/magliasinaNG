@@ -1430,6 +1430,11 @@ Menu row `rays` (off at first): `world/ray_tracing.gd` says what is near, `ray_b
 - After a jump to the same place the rays stayed off: with nothing loaded they are switched off, and the same list as before then counted as "nothing new".
 - On the card (1440p, Pensilina) the pass takes 13.3 ms with a path for every ninth pixel and 29.3 ms for every fourth: nearly all of it is searching the trees, about 100
   million rays a second. The tree in pieces (36 % fewer nodes) alone brought nothing there: nodes counted in the cloud are not milliseconds on the card.
+- michi's picture from the motorway at Rancate (build 46): glaring yellow-green spots in the distance. The grid's alpha can be negative; where it is mixed with the traced light
+  (180 to 220 m) the sum passed through 0 and was divided by max(sum, 0.0001): up to 330 times the light. Keep the sign when a divisor is kept from 0. In the test pictures
+  nothing stood at that distance: look also at a view with things 200 m away.
+- The same picture: road nearly black and blue in a mountain's shade. The rays had left out the lift of the normal light at a low sun. Now `RayTracing._process` measures the
+  mean of the baked sky and gives a level spot in the open what it has without rays (Melide 18:20: 50 59 70 without, 54 63 75 with).
 - `debug=rt` in a list of look.tscn stays on: write `debug=0` in the next item.
 
 ## Build 40 was 5 to 8 % slower than 39 everywhere, with 1 GB more on the card (2027-01-02)
