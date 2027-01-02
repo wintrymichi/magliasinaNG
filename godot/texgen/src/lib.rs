@@ -150,4 +150,24 @@ mod tests {
             assert_eq!(384.0 % k.size_m, 0.0, "{}", k.name);
         }
     }
+
+    /// Every wall goes on where its layer ends, and where its other variant lies beside it.
+    #[test]
+    fn walls_fit_beside_each_other() {
+        let all: Vec<Picture> = walls::ALL.par_iter().map(|k| wall(k, N)).collect();
+        let step = |p: &Picture, q: &Picture, x: usize, u: usize| (0..N).map(|y| (p.rgba[(y * N + x) * 4 + 3] as f64 - q.rgba[(y * N + u) * 4 + 3] as f64).abs()).sum::<f64>() / N as f64;
+        for (i, k) in walls::ALL.iter().enumerate() {
+            let p = &all[i];
+            let worst = (0..N - 1).map(|x| step(p, p, x, x + 1)).fold(0.0, f64::max);
+            for (j, q) in walls::ALL.iter().zip(&all).enumerate().filter(|(_, (o, _))| o.draw as usize == k.draw as usize).map(|(j, (_, q))| (j, q)) {
+                let s = step(p, q, N - 1, 0);
+                assert!(s <= worst * 1.25 + 1.0, "{} beside layer {j}: {s} at the side, {worst} inside", k.name);
+            }
+        }
+    }
+
+    #[test]
+    fn walls_same_every_time() {
+        walls::ALL.par_iter().for_each(|k| assert!(wall(k, 128).rgba == wall(k, 128).rgba, "{}", k.name));
+    }
 }

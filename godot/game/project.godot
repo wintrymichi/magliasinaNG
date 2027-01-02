@@ -153,6 +153,10 @@ weather_tex={
 "type": "sampler2D",
 "value": ""
 }
+wall_tex={
+"type": "sampler2DArray",
+"value": ""
+}
 house_colour={
 "type": "sampler2DArray",
 "value": ""
