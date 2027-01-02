@@ -1,26 +1,17 @@
 {
- "commons_search": [
-  "gunfire cannon burst",
-  "machine gun sound",
-  "autocannon",
-  "Gatling gun firing",
-  "minigun"
+ "commons": [
+  "File:WWS SaabJ35DDrakenstartengineandtaxiing.ogg",
+  "File:WWS SaabJ35DDraken8211passingtwotimes.ogg",
+  "File:F-35A first GAU-22-A use.webm",
+  "File:HH-60W GAU-21 Integration and Employment (968763).webm"
  ],
- "commons_video_search": [
-  "A-10 strafing",
-  "A-10 gun run",
-  "GAU-8",
-  "M61 Vulcan firing",
-  "25 mm Bushmaster firing",
-  "Phalanx CIWS firing",
-  "AC-130 gun"
- ],
- "bigsoundbank_search": [
-  "machine gun",
-  "gun",
-  "cannon",
-  "explosion",
-  "submachine",
-  "burst"
+ "bigsoundbank": [
+  "explosion-1-s1807",
+  "explosion-2-s1808",
+  "explosion-far-away-s1023",
+  "explosion-far-away-2-s1806",
+  "rifle-shot-1-s2853",
+  "shot-of-winchester-magnum-xtr-s0397",
+  "mascleta-valencia-spain-s0826"
  ]
 }
