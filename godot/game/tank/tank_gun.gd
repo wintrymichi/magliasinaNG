@@ -47,7 +47,6 @@ var _rise_v := 0.0
 var _look_in := 0.0
 var _ray := PhysicsRayQueryParameters3D.new()
 var _trail := MeshInstance3D.new()
-var _flash := MeshInstance3D.new()
 var _light := OmniLight3D.new()
 var _flash_s := 0.0
 var _puffs: Array[TankSmoke] = []
@@ -74,10 +73,6 @@ func _ready() -> void:
 	_trail.extra_cull_margin = 200.0
 	_trail.visible = false
 	add_child(_trail)
-	_flash.mesh = JetGun.flash()
-	_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_flash.visible = false
-	add_child(_flash)
 	_light.light_color = Color(1.0, 0.70, 0.38)
 	_light.omni_range = 38.0
 	_light.visible = false
@@ -97,7 +92,6 @@ func take(on: bool) -> void:
 	tank.game.destruction.watch(Vector3.INF)
 	tank.game.traffic.everyone = on
 	_trail.visible = false
-	_flash.visible = false
 	_light.visible = false
 	if on:
 		tank.game.explosions.arm()
@@ -279,13 +273,10 @@ func show_at(t: Transform3D, dt: float, playing: bool) -> void:
 	tank.body.aim(yaw, rise, slid * smoothstep(0.0, SLIDES, slid))
 	var m := muzzle(t)
 	_flash_s -= dt
-	_flash.visible = playing and _flash_s > 0.0
 	_light.visible = playing and _flash_s > -0.06
 	if _light.visible:
 		_light.global_position = m * Vector3(0, 0.3, -1.5)
 		_light.light_energy = 26.0 * clampf((_flash_s + 0.06) / 0.13, 0.0, 1.0)
-	if _flash.visible:
-		_flash.global_transform = m * Transform3D(Basis(Vector3.FORWARD, randf() * TAU).scaled(Vector3(2.2, 2.2, 1.7) * randf_range(0.85, 1.25)), Vector3.ZERO)
 	_trail.visible = playing and not shells.is_empty()
 	if _trail.visible:
 		var s: Shell = shells[-1]
