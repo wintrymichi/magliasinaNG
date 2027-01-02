@@ -1192,3 +1192,26 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
   is the calmest when nothing moves: it stays the default. The first switch to TAA while driving stops the picture for some seconds (new pipelines).
 - Sunlit road and walls were a sixth too bright while sky and shade were right. The cause was not the sun but the indirect light, mixed in several times over (repair 5a56dcb7).
   A weaker sun (20 %) against it had to be taken back to 6 %. First switch off what was added last, and measure again, before turning at the sun.
+
+
+## Indirect light by the place (2027-01-02)
+
+`world/light_field.gd`: a grid of 3 m cells round the player, made by compute shaders, tells every surface how much sky it sees and what
+sunlit ground and walls throw back.
+
+- `IRRADIANCE` and `RADIANCE` are mixed by the engine as `mix(its light, rgb, alpha)`. The shader gave rgb already multiplied by alpha: shade
+  came out brighter than with the option off (road in the shade 62 instead of 42), and the exposure was lowered to answer it. Check a new light
+  first at a level spot in the open: it has to look the same with the option on and off.
+- One wrong light is easily hidden by tuning another one. Two threads that work on light have to measure the same spots, off and on, and tell
+  each other the commit.
+- `#include` inside an included `.glsl` file is not followed: include all files in the outermost one.
+- A macro over several lines breaks in a clone with Windows line ends: pictures all white. Each macro on one line, and `godot/.gitattributes`.
+- `texture_get_data` gives nothing without `TEXTURE_USAGE_CAN_COPY_FROM_BIT`.
+- The grid is a ring of tiles, so a slot holds the data of the tile that was there before. `light_there` has a bit for each tile that is ready.
+- Cells inside houses see no sky and darkened the walls outside. Each cell has a weight, near 0 in the dark inside, and values are stored
+  multiplied by it, so the card's own filter leaves them out.
+- Laying a tile's walls in pieces over several frames did not shorten the longest step on the card (1.6 ms): the largest triangle decides it.
+- Without a graphics card `look.tscn` waited more than 10 minutes for the light, because each step waited for a drawn frame of the map. It now
+  switches the 3D view off meanwhile: 57 s. An unknown name in `--list` (`graphics=indirect:0`) is taken silently: the option is `indirect=0`.
+- After a change in a shader the software renderer needs 5 to 8 minutes for the first picture, then it has the shaders in its cache. Two places in one run
+  need more than 15 GB.
