@@ -72,7 +72,7 @@ func _ready() -> void:
 		_apply(k)
 	# blows/ comes last: its files take the place of the older ones of car/ with the same name; they are not in git (audio/CREDITS.md)
 	# everything is read now: a load() later could wait for ever for the map's threads (world.gd)
-	for dir in ["car", "world", "menu", "jet", "blows"]:
+	for dir in ["car", "world", "menu", "jet", "rain", "blows"]:
 		for f in ResourceLoader.list_directory("res://audio/" + dir):
 			if f.ends_with(".ogg"):
 				var s: AudioStreamOggVorbis = load("res://audio/%s/%s" % [dir, f])

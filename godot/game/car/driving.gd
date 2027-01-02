@@ -22,6 +22,8 @@ const OPTIONS := {
 	"stability": ["Controllo di stabilità", ["No", "Sì"], 1, "Frena una ruota quando l'auto comincia a girarsi."],
 	"steer_help": ["Aiuto al controsterzo", ["No", "Sì"], 1,
 			"Quando il retro scivola, lo sterzo gira un po' da solo dalla parte giusta. Utile con la tastiera."],
+	"wet_grip": ["Strada bagnata più scivolosa", ["No", "Sì"], 1,
+			"Con la pioggia si frena più lungo e si tiene meno in curva. In galleria la strada resta asciutta."],
 	"jet_assist": ["Aiuto al volo (caccia)", ["No", "Sì"], 1,
 			"Il caccia si raddrizza da solo, non va in stallo e tira su prima di toccare terra. Senza, si possono fare le acrobazie."],
 	"bike_aid": ["Aiuto alla guida (moto)", ["No", "Sì"], 1,

@@ -7,6 +7,7 @@ render_mode cull_disabled, specular_schlick_ggx;
 global uniform sampler2D wave_normals : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform vec4 day_light : source_color;                // of the sun and the sky on level ground; a: strength
 #include "res://shaders/fade.gdshaderinc"
+#include "res://shaders/rain.gdshaderinc"
 global uniform float wave_clock;             // seconds, starts again every 384 s
 
 // the scene drawn from under the lake, on its head (world/lake_mirror.gd); x: the lake's height, y: 1 when it is there
@@ -122,6 +123,7 @@ void fragment() {
 	// calm and rough patches, as the wind makes them
 	float gust = 0.45 + 0.9 * texture(wave_normals, p * 3.0 + vec2(1.0, 0.0) * t).r;
 	s *= wave * gust * 0.16;
+	if (rain_fall.x > 0.0) s += rain_rings(at.xz, rain_fall.x, dist * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y)).xy * 0.35;
 	s -= swell.xy;
 	vec3 n = normalize(vec3(s.x, 1.0, s.y));
 	vec3 nv = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
@@ -197,7 +199,7 @@ void fragment() {
 	// light goes sideways under water: a shadow on it is only half a shadow
 	ALBEDO = mix(tint.rgb * (vec3(1.0) - left) * 0.45, vec3(0.75), foam);
 	EMISSION = seen * left * (1.0 - f) * (1.0 - foam) + tint.rgb * (vec3(1.0) - left) * day_light.rgb * day_light.a * 0.55;
-	ROUGHNESS = mix(mix(0.04, 0.22, smoothstep(60.0, 1500.0, dist)), 0.75, fizz);
+	ROUGHNESS = mix(mix(0.04, 0.22, smoothstep(60.0, 1500.0, dist)) + 0.16 * rain_fall.x * smoothstep(8.0, 60.0, dist), 0.75, fizz);      // far rings are only a dull mirror
 	SPECULAR = 0.26;                         // 2 %
 	METALLIC = 0.0;
 	RADIANCE = vec4(hit.rgb, hit.a) * (1.0 - fizz);

@@ -10,6 +10,7 @@ var car := Car.new()
 var body := CarBody.new()
 var camera := ChaseCamera.new()
 var daylight := Daylight.new()
+var weather: Weather
 var light_field: LightField
 var night_lights := NightLights.new()
 var _stick_out := false            # the stick of the high beam is pushed
@@ -114,6 +115,8 @@ func _ready() -> void:
 	Graphics.changed.connect(func(key: String) -> void:
 		if key == "lake":
 			_on_lake())
+	weather = Weather.new(self)
+	add_child(weather)
 	add_child(TyreSmoke.new(car))
 	add_child(SkidMarks.new(car))
 	var exhaust := Exhaust.new(car, body, car_sound)
