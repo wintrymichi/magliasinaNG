@@ -492,5 +492,11 @@ michi's two pictures of Viale Cattaneo in Lugano (level 6797, 1678; how it is, h
   (the middles of the faces handed over, not the faces), and the unit tests passed. Run the whole step on one small zone (Melide, 64 s) before pushing.
 - lawn_kerbs was killed for memory in Lugano (more than 15 GB): a list of all roofs within 50 m of every edge of a road. A raster of 5 m gives the same answer, and
   only the faces near the edges asked about are kept: 8.9 GB (Melide 2.5 GB, 2,249 runs of stone against 2,235). Try a new step in ti_1_0 too, the largest zone.
+- **Kerb stones as black and white specks (Melide, 2027-01-02).** The picture in the package was right, the texture coordinates were not: low_kerbs takes the distance
+  to the outline as v, and a narrow top has all its corners on the outline, so one row of the picture was drawn over the whole width (65 % of the area of all tops in
+  Melide, 46 % in Lugano, the new lawn kerbs as well); faces deeper than 0.3 m were drawn out to their foot (82 % and 72 %). Some metres off such streaks are a pattern
+  of pixels, which looks like a fault of the picture: **look at it from 2 m first**. `kerb_grain.py` (end of lawn_kerbs, all zones, 4 to 13 s) lays them anew by strips of
+  triangles; left over: 5 % and 3 % of the tops, under 0.5 % of the faces, triangles more than half a metre wide. First try, sides of the strip by the two points of the outline that lie
+  farthest apart: wrong for walls that bend or fork (28 % left).
 - Open: a border between asphalt and setts stays as it was in a shape that has only one of the two materials (`no_model` in the report of sett_edges: 31 shapes in
   Lugano, 2 in Melide, 3 in ti_m3_9); a mesh can only be given a material it has (level_shapes.mended).
