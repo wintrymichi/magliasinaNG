@@ -4,8 +4,9 @@ extends Node
 ##       --size=1280x720 --list="day;hour=20.8;hour=23;cam=100,280,-50,180,-5,60"
 ## Each picture: name or hour=20.5 or option=index of Graphics, or a property of the daylight as env:glow_intensity=1, joined by "/" ; cam as in shots.gd, ball=x,y,z a mirror ball, cards=x,y,z grey cards in the sun and in the shade,
 ## --more=<file>: afterwards it waits for that file, whose first line is a further list, draws it and waits again ("quit" ends): the map stays loaded.
+## A file <out>/<tag>.list takes the place of --list: a start that waits in a queue can still be given another list.
 ## shader=sky and script=daylight take the changed file of shaders/ or world/ on the way.
-## debug=N a Viewport.DebugDraw view, debug=rt the traced occlusion alone, shift=x,y moves the origin. eye=2 the driver's seat, high=1 the high beam. `car` goes back to the car's camera.
+## debug=N a Viewport.DebugDraw view, debug=rt the traced occlusion alone, shift=x,y moves the origin. place=tx,ty,x,y,z,yaw goes to another place on the way (as --place), body=0 hides the car. eye=2 the driver's seat, high=1 the high beam. `car` goes back to the car's camera.
 
 
 func _ready() -> void:
@@ -13,6 +14,9 @@ func _ready() -> void:
 
 
 func _list() -> String:
+	var late := "%s/%s.list" % [Game.option("out", "/tmp/shots"), Game.option("tag", "look")]
+	if FileAccess.file_exists(late):
+		return FileAccess.get_file_as_string(late).strip_edges()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--list="):
 			return a.substr(7)
@@ -29,6 +33,8 @@ func _run() -> void:
 	g.light_field.steps_a_frame = 0       # without a graphics card each step takes long
 	await g.ready_to_drive
 	RenderingServer.render_loop_enabled = false      # nothing is drawn while things only load or need time
+	g.daylight.env.background_mode = Environment.BG_COLOR
+	get_viewport().disable_3d = true          # a jump that is drawn here waits for the software renderer and never ends
 	if Game.option("place") != "":
 		# tile x, tile y, x, y, z, yaw in degrees: the car stands there, and cam= counts from that tile
 		var at := Game.option("place").split_floats(",")
@@ -50,6 +56,7 @@ func _run() -> void:
 	for i in 60:
 		await get_tree().physics_frame
 	RenderingServer.render_loop_enabled = true
+	g.hud.offset.y = 1e5              # out of the picture: the game makes it visible again in every frame
 	g.hud.visible = false
 	get_viewport().disable_3d = false
 	g.daylight.env.background_mode = Environment.BG_SKY
@@ -78,6 +85,19 @@ func _run() -> void:
 		for part in item.split("/"):
 			if part == "car":
 				g.camera.make_current()
+			elif part.begins_with("place="):
+				var t := Time.get_ticks_msec()
+				RenderingServer.render_loop_enabled = false
+				var to := part.substr(6).split_floats(",")
+				await g.jump_to({"name": "place", "tile": Vector2i(int(to[0]), int(to[1])), "p": Vector3(to[2], to[3], to[4]), "yaw": deg_to_rad(to[5])})
+				await g.world.load_now(float(Game.option("reach", "1500")))
+				for i in 60:
+					await get_tree().physics_frame
+				get_viewport().disable_3d = false
+				RenderingServer.render_loop_enabled = true
+				print("   %s placed and loaded in %d s, car at %s, tile %s" % [part, (Time.get_ticks_msec() - t) / 1000, g.car.global_position, WorldOrigin.tile])
+			elif part.begins_with("body="):
+				g.body.visible = part != "body=0"
 			elif part.begins_with("eye="):        # 0 behind, 1 bonnet, 2 driver
 				g.camera.mode = int(part.substr(4))
 				g.camera.make_current()

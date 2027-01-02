@@ -45,6 +45,10 @@ func _ready() -> void:
 	f.rounds = int(Game.option("rounds", "1"))
 	t0 = Time.get_ticks_msec()
 	f.steps_a_frame = 0
+	if Game.option("clock") != "":
+		await _clock(f, tile)
+		get_tree().quit()
+		return
 	f._here = tile
 	f._look_at_the_sun()
 	while true:                                # the worker, then the card
@@ -78,3 +82,66 @@ func _ready() -> void:
 			FileAccess.open(Game.option("out") + "/" + k + ".bin", FileAccess.WRITE).store_buffer(f._rd.texture_get_data(f._tex[k], 0))
 		print("slot ", LightField._slot(tile))
 	get_tree().quit()
+
+
+## --clock=1,6,16: the card's own time for each step, one step a frame and nothing else drawn; the walls in so many pieces.
+func _clock(f: LightField, tile: Vector2i) -> void:
+	f._here = tile
+	f._look_at_the_sun()
+	var made := []
+	while true:
+		var t := f._wanting()
+		if t.x == 1 << 30:
+			break
+		f._start(t)
+		Pool.wait(f._task)
+		f._task = -1
+		made.append(f._made)
+		f._there[t] = true
+	f.clocked = true
+	var rd := f._rd
+	for k in Game.option("clock").split(","):
+		f.pieces = int(k)
+		var times := {}
+		for turn in 2:
+			for d: Dictionary in made:
+				f._begin(d)
+				await _read(rd, times if turn else {}, d.tile)
+				while not f._laying.is_empty():
+					f._lay()
+					await _read(rd, times if turn else {}, d.tile)
+		_tell("%s pieces" % k, times)
+	var times := {}
+	f._rounds.clear()
+	for i in 700:
+		if not f._step():
+			break
+		await _read(rd, times, tile)
+	_tell("light", times)
+
+
+func _read(rd: RenderingDevice, into: Dictionary, t: Vector2i) -> void:
+	for i in 4:                                # the frame must have come back from the card
+		await get_tree().process_frame
+		var from := {}
+		for j in rd.get_captured_timestamps_count():
+			var n := rd.get_captured_timestamp_name(j)
+			if n.begins_with("light<"):
+				from[n.substr(6)] = rd.get_captured_timestamp_gpu_time(j)
+			elif n.begins_with("light>") and from.has(n.substr(6)):
+				(into.get_or_add(n.substr(6), []) as Array).append([(rd.get_captured_timestamp_gpu_time(j) - from[n.substr(6)]) / 1e6, t])
+
+
+func _tell(what: String, times: Dictionary) -> void:
+	for k: String in times:
+		var l: Array = times[k]
+		var sum := 0.0
+		var by := {}
+		for e: Array in l:
+			sum += e[0]
+			by[e[1]] = by.get(e[1], 0.0) + e[0]
+		l.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+		var ts := by.keys()
+		ts.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return by[a] > by[b])
+		print("COST %s: %-7s mean %.3f ms, longest %.3f %.3f %.3f, of %d; tile with the most: %s %.2f ms" % [what, k, sum / l.size(), l[0][0], l[mini(1, l.size() - 1)][0], l[mini(2, l.size() - 1)][0],
+				l.size(), ts[0], by[ts[0]]])

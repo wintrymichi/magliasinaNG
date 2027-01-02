@@ -42,9 +42,7 @@ void field_light(vec3 at, vec3 n, vec3 mirror, inout vec4 irradiance, inout vec4
 	radiance = vec4(back * (1.0 - open) * in_it, (1.0 - open) * in_it);
 }
 
-// At the end of fragment(): NORMAL is the last one.
-#define LIGHT_OF_THE_PLACE(at) { vec4 li = vec4(0.0), lr = vec4(0.0); vec3 ln = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; \
-		field_light(at, ln, reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, ln), li, lr); IRRADIANCE = li; RADIANCE = lr; }
+// At the end of fragment(): NORMAL is the last one. Each on one line: a clone with Windows line ends breaks a "\" at the end of one.
+#define LIGHT_OF_THE_PLACE(at) { vec4 li = vec4(0.0), lr = vec4(0.0); vec3 ln = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; field_light(at, ln, reflect(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, ln), li, lr); IRRADIANCE = li; RADIANCE = lr; }
 // The same for what mirrors more than the sky (the player's car with its CarMirror).
-#define LIGHT_OF_THE_PLACE_DULL(at) { vec4 li = vec4(0.0), lr = vec4(0.0); vec3 ln = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; \
-		field_light(at, ln, ln, li, lr); IRRADIANCE = li; }
+#define LIGHT_OF_THE_PLACE_DULL(at) { vec4 li = vec4(0.0), lr = vec4(0.0); vec3 ln = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; field_light(at, ln, ln, li, lr); IRRADIANCE = li; }

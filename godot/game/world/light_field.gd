@@ -25,6 +25,8 @@ var daylight: Daylight
 var on := false
 var steps_a_frame := 1                   ## more behind the loading screen; 0: nothing at all (tests)
 var rounds := ROUNDS
+var pieces := 6                          ## frames over which the walls of a tile are laid into the grid
+var clocked := false                     ## tests: the card's clock before and after each piece of work (tests/light_cost.gd)
 var _rd: RenderingDevice
 var _pipes := {}                         # name -> [shader, pipeline]
 var _tex := {}                           # name -> RID
@@ -41,6 +43,8 @@ var _sun := Vector3.ZERO
 var _tones := {}                         # zone -> PackedFloat32Array of its layers' colours
 var _task := -1
 var _made := {}
+var _laid := Vector2i(1 << 30, 0)
+var _laying := {}                        # the tile whose walls are being laid: tile, parts, next, each (triangles a frame), set, corner, own
 var _doing := Vector2i(1 << 30, 0)
 var _here := Vector2i(1 << 30, 0)
 
@@ -118,6 +122,7 @@ func _let_go() -> void:
 		Pool.wait(_task)
 		_task = -1
 	_made = {}
+	_stop_laying()
 	for n: String in _shown:
 		RenderingServer.global_shader_parameter_set("light_" + n, null)
 	_shown.clear()
@@ -137,6 +142,8 @@ func _let_go() -> void:
 
 ## Everything has to be looked at again: another place (a jump).
 func clear() -> void:
+	if on:
+		_stop_laying()
 	_there.clear()
 	_rounds.clear()
 	_lit.clear()
@@ -171,17 +178,20 @@ func _process(_dt: float) -> void:
 				_rounds.erase(t)           # its neighbours may change: made anew when it comes back
 	_tell()
 	_look_at_the_sun()
+	if not _laying.is_empty():
+		if not _lay():
+			_stands(_laid)
+		return
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 		Pool.wait(_task)
 		_task = -1
-		if _made.get("tile") == _doing and maxi(absi(_doing.x - here.x), absi(_doing.y - here.y)) <= M / 2:
-			_put(_made)
-			_there[_doing] = true
-			for y in range(-1, 2):
-				for x in range(-1, 2):
-					_rounds.erase(_doing + Vector2i(x, y))
-			_sunny.clear()
+		var d := _made
 		_made = {}
+		if d.get("tile") == _doing and maxi(absi(_doing.x - here.x), absi(_doing.y - here.y)) <= M / 2:
+			_begin(d)
+			if _laying.is_empty():
+				_stands(_doing)
+			return
 	if _task < 0:
 		var t := _wanting()
 		if t.x != 1 << 30:
@@ -190,6 +200,17 @@ func _process(_dt: float) -> void:
 	for i in steps_a_frame:
 		if not _step():
 			break
+
+
+## A tile is in the grid: its neighbours and it get new light.
+func _stands(t: Vector2i) -> void:
+	if maxi(absi(t.x - _here.x), absi(t.y - _here.y)) > M / 2:
+		return
+	_there[t] = true
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			_rounds.erase(t + Vector2i(x, y))
+	_sunny.clear()
 
 
 ## The nearest tile that is missing in the grid and whose things the map has loaded.
@@ -322,7 +343,15 @@ func _sampled(binding: int, n: String, soft := true) -> RDUniform:
 	return ReflectionEffect._uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, binding, [_linear if soft else _nearest, _tex[n]])
 
 
+## A tile's things in one go (tests).
 func _put(d: Dictionary) -> void:
+	_begin(d)
+	while not _laying.is_empty():
+		_lay()
+
+
+## Ground and trees of a tile; its walls follow with _lay(), a part each frame.
+func _begin(d: Dictionary) -> void:
 	if d.heights.is_empty():
 		return
 	const BUF := RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
@@ -344,29 +373,67 @@ func _put(d: Dictionary) -> void:
 		set_ = _rd.uniform_set_create([_image(0, "solid"), _sampled(1, "ground"), ReflectionEffect._uniform(BUF, 2, [own[-1]])], _pipes.trees[0], 0)
 		var n: int = d.crowns.size() / 4
 		_run("trees", set_, PackedFloat32Array([corner.x, corner.y, SIDE]).to_byte_array() + PackedInt32Array([n]).to_byte_array(), Vector3i((n + 63) / 64, 1, 1))
-	if not d.parts.is_empty():
-		own.append(_rd.storage_buffer_create(d.bytes.size(), d.bytes))
-		set_ = _rd.uniform_set_create([_image(0, "solid"), _sampled(1, "ground"), _image(2, "floor"), ReflectionEffect._uniform(BUF, 3, [own[-1]])], _pipes.solid[0], 0)
-		var c := _rd.compute_list_begin()
-		_rd.compute_list_bind_compute_pipeline(c, _pipes.solid[1])
-		_rd.compute_list_bind_uniform_set(c, set_, 0)
-		for p: Array in d.parts:
-			var at: Vector2 = corner + p[0]
-			var push := PackedFloat32Array([at.x, at.y, p[1], SIDE]).to_byte_array() + PackedInt32Array([p[2], p[3], p[4], p[5]]).to_byte_array()
-			_rd.compute_list_set_push_constant(c, push, push.size())
-			_rd.compute_list_dispatch(c, (int(p[4]) + 63) / 64, 1, 1)
-		_rd.compute_list_end()
 	for r in own:
 		_rd.free_rid(r)                          # the sets that use them go too; the card keeps them until it is done
+	if d.parts.is_empty():
+		return
+	var bytes := _rd.storage_buffer_create(d.bytes.size(), d.bytes)
+	var all := 0
+	for p: Array in d.parts:
+		all += p[4]
+	_laying = {"tile": t, "parts": d.parts, "next": 0, "from": 0, "each": all / pieces + 64, "corner": corner, "bytes": bytes,
+			"set": _rd.uniform_set_create([_image(0, "solid"), _sampled(1, "ground"), _image(2, "floor"), ReflectionEffect._uniform(BUF, 3, [bytes])], _pipes.solid[0], 0)}
+
+
+## The next part of the walls. False when that was the last.
+func _lay() -> bool:
+	var l := _laying
+	var left: int = l.each
+	if clocked:
+		_rd.capture_timestamp("light<solid")
+	var c := _rd.compute_list_begin()
+	_rd.compute_list_bind_compute_pipeline(c, _pipes.solid[1])
+	_rd.compute_list_bind_uniform_set(c, l.set, 0)
+	while left > 0 and l.next < l.parts.size():
+		var p: Array = l.parts[l.next]
+		var n := mini(p[4] - l.from, left)
+		var at: Vector2 = l.corner + p[0]
+		var push := PackedFloat32Array([at.x, at.y, p[1], SIDE]).to_byte_array() + PackedInt32Array([p[2], p[3] + l.from * 6, n, p[5]]).to_byte_array()
+		if n > 0:
+			_rd.compute_list_set_push_constant(c, push, push.size())
+			_rd.compute_list_dispatch(c, (n + 63) / 64, 1, 1)
+		left -= n
+		l.from += n
+		if l.from >= p[4]:
+			l.from = 0
+			l.next += 1
+	_rd.compute_list_end()
+	if clocked:
+		_rd.capture_timestamp("light>solid")
+	if l.next < l.parts.size():
+		return true
+	_laid = l.tile
+	_stop_laying()
+	return false
+
+
+func _stop_laying() -> void:
+	if not _laying.is_empty():
+		_rd.free_rid(_laying.bytes)              # its set goes too
+	_laying = {}
 
 
 func _run(n: String, set_: RID, push: PackedByteArray, groups: Vector3i) -> void:
+	if clocked:
+		_rd.capture_timestamp("light<" + n)
 	var c := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(c, _pipes[n][1])
 	_rd.compute_list_bind_uniform_set(c, set_, 0)
 	_rd.compute_list_set_push_constant(c, push, push.size())
 	_rd.compute_list_dispatch(c, groups.x, groups.y, groups.z)
 	_rd.compute_list_end()
+	if clocked:
+		_rd.capture_timestamp("light>" + n)
 
 
 ## The sun's place and light: when they have changed enough, every tile gets new rounds.

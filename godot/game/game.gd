@@ -174,7 +174,7 @@ func _ready() -> void:
 	print("start: packages open at %d ms, first shaders in %d ms" % [t1, Time.get_ticks_msec() - t1])
 	ready_to_drive.connect(_tell_first_picture, CONNECT_ONE_SHOT)
 	Graphics.changed.connect(_on_graphics)
-	for k: String in ["ao", "view", "detail"]:
+	for k: String in ["ao", "view", "detail", "indirect"]:
 		_on_graphics(k)
 	var where := option("spawn", "magliaso_paese")
 	if start and Settings.last_place != "":
