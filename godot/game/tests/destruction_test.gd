@@ -257,6 +257,9 @@ func _run(s: Dictionary, what: String) -> void:
 	print("last wall, microseconds: ", d.stats.get("last"), " slowest mesh ", d.stats.get("slowest"), " not ready ", d.stats.get("late"), "; held by ", d.stats.get("held"), "; worst step in parts ", d.stats.get("worst"))
 	print("our step: mean %.2f, worst %.2f ms; frame median %.1f, 99%% %.1f, longest %.1f ms; pieces moving %d, lying %d, rooms %d, rails bent %d, fallen %d" % [d.stats.step_ms, d.stats.worst_ms,
 			frames[frames.size() / 2], frames[int(frames.size() * 0.99)], frames[-1], d.rubble.live.size(), d.rubble.kept.size(), d._rooms.size(), d.rails.pieces.size(), d.breaking.fallen])
+	for k: String in d.stats.get("parts", {}):
+		if d.stats.parts[k][2] > 2.5:
+			print("   %-28s %4d times, %6.1f ms in all, longest %5.1f" % ([k] + d.stats.parts[k]))
 	if solid.is_empty() != (Game.option("holds") != ""):
 		fails += 1
 	if Game.option("again") != "":

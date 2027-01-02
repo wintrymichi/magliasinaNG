@@ -13,6 +13,7 @@ class Piece:
 	var tile := Vector2i.ZERO            # once at rest: where it hangs
 	var small := true
 	var age := 0.0
+	var high := 0.0                      # where it began: far below that there is no ground
 	var still := 0.0
 	var clear := false                   # the car may touch it
 
@@ -110,44 +111,50 @@ func _emitter(soft: bool, n: int) -> GPUParticles3D:
 	return p
 
 
-## A lump of wall: an uneven slab with plaster on both faces and bricks at its sides.
+## A lump of wall, broken off all round: plaster on one face, bricks and mortar on the other and at the sides, which are as uneven as
+## a break is.
 func _lump(rng: RandomNumberGenerator, size: float) -> Dictionary:
-	var pts := PackedVector2Array()
-	var n := rng.randi_range(5, 7)
-	for i in n:
-		var a := TAU * (i + rng.randf_range(-0.3, 0.3)) / n
-		pts.append(Vector2(cos(a), sin(a)) * size * rng.randf_range(0.65, 1.1))
-	pts = Geometry2D.convex_hull(pts)
-	pts.resize(pts.size() - 1)
+	var n := rng.randi_range(9, 14)
+	var long := rng.randf_range(0.55, 1.0)
+	var turn := rng.randf() * TAU
 	var thick := minf(0.28, size * rng.randf_range(0.7, 1.2)) / 2.0
+	# three outlines, from the plaster to the back: {corners}
+	var rings: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+	for i in n:
+		var a := TAU * (i + rng.randf_range(-0.35, 0.35)) / n
+		var w := Vector2(cos(a), sin(a) * long).rotated(turn) * size * rng.randf_range(0.62, 1.08)
+		rings[0].append(Vector3(w.x, w.y, thick))
+		var m := w * rng.randf_range(0.82, 1.16)
+		rings[1].append(Vector3(m.x, m.y, thick * rng.randf_range(-0.45, 0.45)))
+		var b := w * rng.randf_range(0.55, 1.02)
+		rings[2].append(Vector3(b.x, b.y, -thick * rng.randf_range(0.55, 1.0)))
 	var face := _tool()
 	var side := _tool()
 	var all := PackedVector3Array()
-	for z: float in [thick, -thick]:
-		for i in range(1, pts.size() - 1):
-			var a := Vector3(pts[0].x, pts[0].y, z)
-			var b := Vector3(pts[i].x, pts[i].y, z)
-			var c := Vector3(pts[i + 1].x, pts[i + 1].y, z)
-			if (c - a).cross(b - a).z * z > 0.0:
-				_tri(face, a, b, c, 1.0)
-			else:
-				_tri(face, a, c, b, 1.0)
-	for i in pts.size():
-		var a := pts[i]
-		var b := pts[(i + 1) % pts.size()]
-		var q := [Vector3(a.x, a.y, thick), Vector3(b.x, b.y, thick), Vector3(b.x, b.y, -thick), Vector3(a.x, a.y, -thick)]
-		if (q[2] - q[0]).cross(q[1] - q[0]).dot(q[0] + q[2]) < 0.0:
-			q.reverse()
-		quad(side, q[0], q[1], q[2], q[3], 1.4)
-		all.append(Vector3(a.x, a.y, thick))
-		all.append(Vector3(a.x, a.y, -thick))
+	for i in n:
+		var j := (i + 1) % n
+		_out(face, Vector3(0, 0, thick), rings[0][i], rings[0][j], 1.0)
+		_out(side, Vector3(0, 0, -thick * 0.8), rings[2][i], rings[2][j], 1.4)
+		for r in 2:
+			_out(side, rings[r][i], rings[r][j], rings[r + 1][i], 1.4)
+			_out(side, rings[r][j], rings[r + 1][j], rings[r + 1][i], 1.4)
+		for r in rings:
+			all.append(r[i] * 0.94)
 	var m := _commit(face, null)
 	m = _commit(side, m)
 	m.surface_set_material(0, plaster)
 	m.surface_set_material(1, brick)
 	var s := ConvexPolygonShape3D.new()
 	s.points = all
-	return {"mesh": m, "shape": s, "size": size, "kg": PI * size * size * thick * 2.0 * 1500.0 * 0.6}
+	return {"mesh": m, "shape": s, "size": size, "kg": PI * size * size * long * thick * 2.0 * 1500.0 * 0.6}
+
+
+## A triangle that looks away from the middle of its lump.
+static func _out(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, m: float) -> void:
+	if (c - a).cross(b - a).dot(a + b + c) < 0.0:
+		_tri(st, a, c, b, m)
+	else:
+		_tri(st, a, b, c, m)
 
 
 func _brick(rng: RandomNumberGenerator) -> Dictionary:
@@ -215,6 +222,7 @@ func _on_shifted(delta: Vector3) -> void:
 	for p in live:
 		var t := p.body.global_transform
 		t.origin += delta
+		p.high += delta.y
 		p.body.global_transform = t
 		PhysicsServer3D.body_set_state(p.body.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, t)
 	for e: GPUParticles3D in _dust + _flakes:
@@ -238,6 +246,7 @@ func add(b: RigidBody3D, small: bool) -> Piece:
 	p.body = b
 	p.small = small
 	p.clear = small
+	p.high = b.position.y
 	if not small:
 		b.add_collision_exception_with(car)
 	add_child(b)
@@ -337,7 +346,7 @@ func _physics_process(dt: float) -> void:
 		if not p.clear and p.age > 0.5 and _apart(p.body):
 			p.clear = true
 			p.body.remove_collision_exception_with(car)
-		if p.still > 0.7 and p.age > 1.5 or p.age > (8.0 if p.small else 25.0) or p.body.position.y < car.global_position.y - 150.0:
+		if p.still > 0.7 and p.age > 1.5 or p.age > (8.0 if p.small else 25.0) or p.body.position.y < p.high - 150.0:
 			_rest(p)
 
 
