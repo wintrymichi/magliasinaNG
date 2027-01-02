@@ -46,7 +46,7 @@ enabled=PackedStringArray("res://addons/magliasinang/plugin.cfg")
 [physics]
 
 common/physics_ticks_per_second=120
-common/max_physics_steps_per_frame=12
+common/max_physics_steps_per_frame=4
 3d/physics_engine="Jolt Physics"
 
 [shader_globals]
@@ -263,6 +263,8 @@ wave_clock={
 
 [rendering]
 
+; the sets of what is loaded share one heap: 65,536 were too few in Lugano after 40 minutes (32 bytes each)
+rendering_device/d3d12/max_resource_descriptors=262144
 ; Vulkan lost the card on an RTX 4070 (docs/lezioni/godot.md); the menu can change it
 rendering_device/driver.windows="d3d12"
 

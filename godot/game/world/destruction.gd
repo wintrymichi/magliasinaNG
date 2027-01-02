@@ -24,6 +24,9 @@ const LATER_US := 2000                 ## for the rest of a blow in one frame
 const SLICE_US := 200                   ## for the search in one step
 const FIELD_M := 32.0
 const ANYWHERE := Vector2i(1 << 20, 0)
+const ASKS_US := 400.0                 ## a physics step, on average, for walls that the car only runs along (see _may_ask)
+const ASKS_MOST_US := 2000.0
+const HELD_STEPS := 30                 ## so long a wall that held is not asked again at the same place
 const STEPS_AT_WALLS := 3              ## physics steps in one picture while walls break
 const TASKS := 3                        ## meshes read at a time
 const DOWN := Vector3(0, 40, 0)
@@ -56,6 +59,8 @@ var _scan: Array = []                   # nodes of _holders that this round has 
 var _found: Array[Array] = []           # what it has found: [distance squared, holder]
 var _next: Array[Array] = []            # the same of the last round, the nearest at the end
 var _tasks := {}                        # MeshCut.Holder -> task that reads it
+var _asks := ASKS_MOST_US                 # us left to ask walls that the car runs along
+var _held: Array[Array] = []              # where walls held: [place, speed into it, physics step]
 var _urgent := {}                       # holders that wait for a hole, however far they are
 var _later: Array[Callable] = []        # the rest of a blow, a little every frame
 var _slack := 0.0                       # s for which fewer steps a picture are allowed
@@ -99,6 +104,7 @@ func _physics_process(dt: float) -> void:
 		if _slack <= 0.0:
 			Engine.max_physics_steps_per_frame = _steps
 	var drives := on and not car.freeze
+	_asks = minf(_asks + ASKS_US, ASKS_MOST_US)
 	if not drives and _aim == Vector3.INF and _blasts.is_empty() and _urgent.is_empty() and _tasks.is_empty():
 		return
 	var t := [Time.get_ticks_usec()]
@@ -776,8 +782,37 @@ func _ground(p: Vector3, up := 1.2) -> float:
 	return h.position.y if h and h.normal.y > 0.5 else -INF
 
 
+## A wall that holds is asked again in every step and by every ray while the car runs along it, 1 to 2 ms each time. In a street that made the
+## physics steps longer than the time they stand for, so that each picture asked for more of them: 8 pictures a second until the car stood.
+## So that has a share of the time. A wall across the way is asked all the same, unless it has just held there (_held) against a blow as hard.
+func _may_ask(at: Vector3, n: Vector3, v: Vector3) -> bool:
+	if _asks > 0.0:
+		return true
+	if -v.dot(n) <= 0.7 * v.length():
+		return false
+	var step := Engine.get_physics_frames()
+	return not _held.any(func(q: Array) -> bool:
+			return step - q[2] < HELD_STEPS and q[0].distance_squared_to(at) < 1.0 and -v.dot(n) < q[1] * 1.1)
+
+
 func _break_wall(at: Vector3, n: Vector3, v: Vector3, end_on := false) -> bool:
+	if not _may_ask(at, n, v):
+		return false
+	var since := Time.get_ticks_usec()
+	var yes := _try_wall(at, n, v, end_on)
+	if not yes:
+		_asks -= Time.get_ticks_usec() - since
+		_held.append([at, -v.dot(n), Engine.get_physics_frames()])
+		if _held.size() > 12:
+			_held.pop_front()
+	return yes
+
+
+func _try_wall(at: Vector3, n: Vector3, v: Vector3, end_on: bool) -> bool:
 	var t0 := Time.get_ticks_usec()
+	# what it hits with is not enough for the weakest wall there is, a pane of glass
+	if 0.5 * car.mass * v.dot(n) * v.dot(n) < J_M2.glass:
+		return false
 	var what := _what(at, Vector3.ZERO if end_on else n)
 	SlowFrames.note("wall, what", t0)
 	_took("wall, what", t0)

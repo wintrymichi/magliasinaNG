@@ -100,6 +100,8 @@ static func _voice(p: AudioStreamPlayer3D, volume: float, pitch := 1.0) -> void:
 
 ## The engine that the car has now. Making one takes a moment, so its thread does it.
 func _fit() -> void:
+	if _engine and _engine.shifted.is_connected(_on_shifted):
+		_engine.shifted.disconnect(_on_shifted)
 	_engine = car.engine
 	_engine.shifted.connect(_on_shifted)
 	_lock.lock()
