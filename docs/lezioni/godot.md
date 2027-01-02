@@ -1621,7 +1621,8 @@ added. The same piece of work would also be a hitch when driving into a new zone
   share 0.72, sky light by day 0.725, AgX contrast 1.25 with a low sun). Lawn in the shade at 8:39 in Bioggio 44 54 22 to 32 42 16 (target 28 36 14 to 34 40 16), road in the shade at the
   Pensilina 49 57 67 to 39 48 60. All the way would be 34 44 57 there. Sunlit roads (102 to 127, target 75 to 95) hardly move with it: that is the asphalt, not the shade.
 - Shadows to 1300 m against 500 m cost nothing on the card (8:39, Ultra, 1440p): Bioggio 55.7 and 54.7 fps, centre of Lugano 45.3 and 45.5. Lugano is slow at that hour either way;
-  the shadow map is 4096 there now, as in the evening. Its gain in the morning is not measured yet.
+  the shadow map is 4096 there now, as in the evening. Measured in turns at full detail: centre of Lugano 56.5 fps with 4096, 51.8 with
+  8192 (the 45 above were at lowered detail). A jump of the hour to sunset shows an orange glow before the mountain for some seconds; it goes by itself.
 - Lit windows in blotches like camouflage (arched windows of the hotel in the centre of Lugano): their panes are drawn grey-green, blue only 1.14 times red, just at the limit that tells a
   pane from a frame, so the noise of the picture decided. 166 of 712 windows have such grey panes: in `HomeWindows.CELLS` their kind is a quarter more (1.25, 2.25, 3.25) and the limit lower.
 - Frame rates: the game lowers its detail distances when the card's memory is full (96 %), so two places measured one after the other in a start can't be compared. Print the detail share.
