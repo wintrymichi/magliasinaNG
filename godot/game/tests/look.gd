@@ -75,7 +75,7 @@ func _run() -> void:
 				await get_tree().create_timer(0.5).timeout
 			items = Array(FileAccess.get_file_as_string(more).strip_edges().split(";"))
 			DirAccess.remove_absolute(more)
-			if items[0] == "quit":
+			if items[0] in ["", "quit"]:
 				break
 		var item: String = items.pop_front()
 		var name := "%s_%d" % [Game.option("tag", "look"), n]

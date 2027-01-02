@@ -103,6 +103,7 @@ class Set:
         G = [x for x in F if x[3] == "garage"]
         tree = cKDTree(np.array([g[0] for g in G])) if G else None
         F = [x for x in F if x[3] == "garage" or not _on_one(x, G, tree)]
+        F = even_rows(F, op.bal)
         self.F = F
         self.used = np.zeros(len(F), bool)
         n = len(op.P)
@@ -120,6 +121,34 @@ class Set:
         """(middles, directions, sizes) of the pictures of the openings drawn anew."""
         F = [self.F[i] for i in used]
         return np.array([x[8] for x in F]).reshape(-1, 3), np.array([x[1] for x in F]).reshape(-1, 3), np.array([x[9] for x in F], float).reshape(-1, 2)
+
+
+def even_rows(F, balconies):
+    """The pictures with French windows that hang among ordinary ones and open on nothing made as tall as those, their tops where they
+    were: the modules of the plain fronts come in any order, and a tall one here and there put the sills of a front out of line (the tall
+    house at Melide, michi 2027-01-01). One with a balcony under it stays. F: (middle, direction, (width, height), kind, ...)."""
+    i = [k for k, x in enumerate(F) if x[3] in ("win", "tall")]
+    if len(i) < 3:
+        return F
+    P, N, S = (np.array([F[k][c] for k in i], float) for c in (0, 1, 2))
+    tall = S[:, 1] > 1.9
+    tree = cKDTree(P)
+    bal = cKDTree(np.array([b[0] for b in balconies])) if len(balconies) else None
+    out = list(F)
+    for a in np.flatnonzero(tall):
+        d = P - P[a]
+        near = np.array(tree.query_ball_point(P[a], 15.0))
+        near = near[~tall[near] & (N[near] @ N[a] > 0.97) & (np.abs(d[near] @ N[a]) < 0.3)]
+        if len(near) < 2:
+            continue
+        foot = P[a] - [0, 0, S[a, 1] / 2]
+        if bal is not None and any(abs(balconies[b][0][2] - foot[2]) < 0.7 and balconies[b][1] @ N[a] > 0.9
+                                   and abs((balconies[b][0] - foot) @ [-N[a][1], N[a][0], 0]) < balconies[b][2] / 2 + 0.3 for b in bal.query_ball_point(foot, 6.0)):
+            continue
+        h = float(np.median(S[near, 1]))
+        x = F[i[a]]
+        out[i[a]] = (P[a] + [0, 0, (S[a, 1] - h) / 2], x[1], (x[2][0], h), *x[3:])
+    return out
 
 
 def on_pictures(boxes, tree, P):

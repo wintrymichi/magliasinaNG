@@ -240,6 +240,17 @@ def row_v(name):
     return 1 - (j + 1) / len(ROWS), 1 - j / len(ROWS)
 
 
+def window_uv(kind, bay):
+    """u0, v0, u1, v1 of one window alone in the picture of the storeys, None for a kind it does not hold."""
+    kind = {"portone": "vetrina", "vetro": "porta"}.get(kind, kind)
+    for j, name in enumerate(ROWS):
+        for c, x0, x1, z0, z1 in ROW_CELLS[name]:
+            if c == kind and name != "cortile":
+                n, e = len(ROWS), 0.004
+                return (bay % 4 + x0 + e) / 4, 1 - (j + 1 - z0) / n, (bay % 4 + x1 - e) / 4, 1 - (j + 1 - z1) / n
+    return None
+
+
 def rails():
     """(colour, opacity): 1 m of a railing with upright bars."""
     W, H = 256, 256
@@ -253,7 +264,7 @@ def rails():
 
 
 def balustrade():
-    """1 m of a glass balustrade: a pale pane between two posts, handrail on top."""
+    """(colour, opacity): 1 m of a glass balustrade: a clear pane between two posts, handrail on top."""
     S = 256
     y, x = np.mgrid[0:S, 0:S] / S
     f = np.clip(0.5 - 0.5 * y + 0.35 * np.sin(5 * x + 3 * y), 0, 1)[..., None]
@@ -263,7 +274,11 @@ def balustrade():
     d.rectangle([0, 0, S, 12], fill=(150, 152, 152))
     d.rectangle([0, 0, 5, S], fill=(120, 124, 126))
     d.rectangle([0, S - 18, S, S], fill=(170, 172, 172))
-    return im
+    o = Image.fromarray((62 + 46 * f[..., 0]).astype(np.uint8))         # what one sees of the pane itself: its green tint and the sky in it
+    d = ImageDraw.Draw(o)
+    for r in ((0, 0, S, 12), (0, 0, 5, S), (0, S - 18, S, S)):
+        d.rectangle(r, fill=255)
+    return im, o
 
 
 def _normal(height, k):
