@@ -128,6 +128,8 @@ def sample(nodes, step=1.0):
     if s[-1] < step:
         return None
     q = np.arange(0.0, s[-1], step)
+    if len(q) < 2:                       # a road exactly one step long has one point, and that has no direction (ti_0_2, 2027-01-02)
+        return None
     P = np.column_stack([np.interp(q, s, N[:, k]) for k in range(3)])
     w = np.interp(q, s, N[:, 3])
     T = np.gradient(P[:, :2], axis=0)

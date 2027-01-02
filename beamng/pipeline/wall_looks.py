@@ -259,7 +259,8 @@ def wall_looks_step(root, report=None, level=None, pics=True):
     L = ls.LevelShapes(zi, lv)
     S = [s for s in L.shapes + L.others if s.group == "walls" and (s.rot is None or np.allclose(s.rot, np.eye(3)))]
     d = f"{lv}/art/shapes/walls/"
-    defs = json.loads(zi.read(d + "main.materials.json"))
+    # a zone without walls has no such file (ti_1_9, in the mountains, 2027-01-02)
+    defs = json.loads(zi.read(d + "main.materials.json")) if d + "main.materials.json" in zi.NameToInfo else {}
     top, new_top = cap(defs)
     out, rows = {}, []
     for name, data, r in tilepool.imap(shape_job, S, {"zi": zi, "around": Around(), "cap": top}):

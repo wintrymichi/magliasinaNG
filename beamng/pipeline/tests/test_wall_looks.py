@@ -60,3 +60,14 @@ def test_the_cap_has_a_definition_in_every_level():
     assert wl.cap({"mp_wall_concrete_top": {}}) == ("mp_wall_concrete_top", None)
     name, d = wl.cap({"mp_wall_stone_top__aa11bb22": {"name": "mp_wall_stone_top__aa11bb22", "mapTo": "mp_wall_stone_top__aa11bb22", "Stages": [1]}})
     assert name == "mp_wall_concrete_top__aa11bb22" == d["name"] == d["mapTo"] and d["Stages"] == [1]
+
+
+def test_a_zone_without_walls(tmp_path, monkeypatch):
+    """ti_1_9: no wall, so no materials file of walls either."""
+    f = tmp_path / "levels" / "empty" / "main" / "MissionGroup" / "items.level.json"
+    f.parent.mkdir(parents=True)
+    f.write_text("")
+    monkeypatch.setattr(wl, "Around", lambda: None)
+    rep = wl.wall_looks_step(str(tmp_path), level="empty")
+    assert rep["walls"] == rep["files"] == 0
+    assert not (tmp_path / "levels" / "empty" / "art").exists()

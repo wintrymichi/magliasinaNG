@@ -51,3 +51,4 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   tries 1.1, 1.7 and 2.4 m beyond the edge before it gives up.
 - Petrol stations had no light at all: `road_lamps` hangs lights under the canopies and one at each price board (18 in ti_0_0).
 - The sodium orange of every lamp was a guess. Each village has one colour now; the places seen on photos are in `dati/lamp_places.json`.
+- `lamps.sample` returns None for a road with one point (it stopped the round of 2027-01-02, docs/lezioni/muri.md, last entry).
