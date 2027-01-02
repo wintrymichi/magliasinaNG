@@ -512,6 +512,7 @@ func _process(dt: float) -> void:
 	minimap.update(t, car.linear_velocity.length(), dt)
 	trial.panel.make_room(minimap.height())
 	Sound.hush(_moving or menu.visible)
+	Radio.run(not quiet and not (ride and ride.spec.kind == "foot") and (get_tree().current_scene == self or option("radio") == "1"))
 	Sound.place(1.0 if camera.mode == 2 else 0.0, world_sound.update(camera.global_position, car.linear_velocity.length(), dt), dt)
 	if trial.holds():
 		# at the lights and after the finish; the foot leaves the brake before the gearbox takes it for reverse
@@ -570,6 +571,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		enter()
 	elif e.is_action_pressed("next_car"):
 		next_car()
+	elif e.is_action_pressed("radio") and Radio.runs():
+		Radio.turn()
+	elif e.is_action_pressed("radio_next") and Radio.runs():
+		Radio.next_song()
 
 
 ## The switch of the high beam. A stick counts once each time it is pushed well out, and the pedals of a steering wheel do not count.

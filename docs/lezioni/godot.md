@@ -1072,6 +1072,15 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - `destruction_test` runs with `--headless` (a minute, no Vulkan needed). `--what=rail` finds nothing from most places: rails are far from the villages and the ground there is not solid
   yet. From `--spawn=manno` the next ones are 490 m away; jump the car there first (`jump_to` with tile and p of the rail), then look for free ground.
 
+## The radio (`godot/game/audio/radio/`)
+
+- Songs are read by `voices.gd` on a thread of its own, not by `ResourceLoader`. Their `.import` says `importer="keep"`: only then does the export put the raw file in the pack, and
+  only through `include_filter`. New folders of songs need a line there.
+- No free recording from Ticino itself was found (Commons, archive.org, incompetech, Jamendo copies, 2027-01-02): no bandella, no choir. Free Music Archive wants a login, freepd.com is closed.
+- On archive.org a commercial record put up as "CC0" by somebody else is not free. Records count only when published before 1927 and the composer died before 1957 or is unknown.
+- The sources differ by 27 dB in loudness: one peak of a click fooled a peak level, so everything is set by LUFS (`make_music.py`). Nobody had listened to the cleaned records by then.
+- `menu_test` with the made-up zone runs headless in a minute; only its search for "Magliaso" fails there. The old packages in the project files (30.12.2026) no longer build.
+
 ## The garage: new vehicles without a shared list (2.1.2027)
 
 - Sizes of the compact car stood as numbers in nine files (rays of the wheels, crush, guard rails, breaking, traffic, grass, camera, dials). They are in `CarSpec` now, and
