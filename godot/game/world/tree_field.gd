@@ -23,6 +23,8 @@ var _made := {}
 var _at := Vector3.INF                 # of the camera when the lists were made
 var _tile := Vector2i.ZERO             # the lists' positions count from this tile
 var _changed := true
+var _asked_for := Vector2.ZERO         # the shortest and the longest detail the lists being made are for
+var made_for := Vector2.ZERO           ## the same of the lists that are drawn
 
 
 func _init(w: TicinoWorld) -> void:
@@ -45,9 +47,15 @@ func set_thick(choice: int) -> void:
 	_changed = true
 
 
+## Do the lists have every tree at the level that the shader shows with this detail? While the detail distances change the shader waits for it
+## (TicinoWorld._shift). It was not so up to build 45b: after a step of CardLimit whole rings of trees round a standing car were missing.
+func fits(detail: float) -> bool:
+	return made_for.x < detail + 0.001 and made_for.y > detail - 0.001 or not is_inside_tree() or get_viewport().get_camera_3d() == null or TreeLibrary.all.is_empty()
+
+
 ## How far (m) the ground's data is needed.
 func under_reach() -> float:
-	return UNDER_TO * InstanceChunk.detail if thick > 0.0 and TreeLibrary.by_species.has("bramble") else 0.0
+	return UNDER_TO * maxf(InstanceChunk.detail, InstanceChunk.detail_was) if thick > 0.0 and TreeLibrary.by_species.has("bramble") else 0.0
 
 
 ## Which layers of a zone's ground are the inside of a wood.
@@ -76,7 +84,9 @@ func _process(_dt: float) -> void:
 		return
 	_changed = false
 	_at = eye
-	var reach := TreeLibrary.FADE_TO * InstanceChunk.detail + MARGIN
+	var span := Vector2(minf(InstanceChunk.detail, InstanceChunk.detail_was), maxf(InstanceChunk.detail, InstanceChunk.detail_was))
+	_asked_for = span
+	var reach := TreeLibrary.FADE_TO * span.y + MARGIN
 	var tile := WorldOrigin.tile_at(eye)
 	var local := eye - WorldOrigin.to_scene(tile)
 	var near := []
@@ -90,7 +100,7 @@ func _process(_dt: float) -> void:
 			if g and g.has_meta("terrain") and under_reach() > 0.0:
 				under.append({"tile": tile + Vector2i(x, y), "off": Vector3(x * 384.0, 0, -y * 384.0), "ground": g.get_meta("terrain"),
 						"woods": woods_of(g.get_meta("job").zone)})
-	_task = WorkerThreadPool.add_task(_fill.bind(near, under, local, tile, InstanceChunk.detail, thick))
+	_task = WorkerThreadPool.add_task(_fill.bind(near, under, local, tile, span, thick))
 
 
 # ---------------------------------------------------------------- worker thread
@@ -123,17 +133,17 @@ func _undergrowth(under: Array, eye: Vector3, end: float, share: float) -> Array
 	return out
 
 
-func _fill(near: Array, under: Array, eye: Vector3, tile: Vector2i, detail: float, share: float) -> void:
+func _fill(near: Array, under: Array, eye: Vector3, tile: Vector2i, detail: Vector2, share: float) -> void:
 	var lists := {}
 	var spans := TreeLibrary.SPANS
-	var reach := TreeLibrary.FADE_TO * detail + MARGIN
+	var reach := TreeLibrary.FADE_TO * detail.y + MARGIN
 	const C := TreeLibrary.CELL
 	const F := TreeLibrary.FLOATS
-	for e: Array in near + _undergrowth(under, eye, UNDER_TO * detail, share):
+	for e: Array in near + _undergrowth(under, eye, UNDER_TO * detail.y, share):
 		var off: Vector3 = e[1]
-		var end: float = e[2] / detail        # 0: a flat picture takes over
+		var end: float = e[2] / detail.y        # 0: a flat picture takes over
 		if end > 0.0:
-			reach = end * detail + MARGIN
+			reach = end * detail.y + MARGIN
 		for c: Vector2i in e[0]:
 			var dx := maxf(absf(off.x + (c.x + 0.5) * C - eye.x) - C * 0.5, 0.0)
 			var dz := maxf(absf(off.z + (c.y + 0.5) * C - eye.z) - C * 0.5, 0.0)
@@ -154,9 +164,9 @@ func _fill(near: Array, under: Array, eye: Vector3, tile: Vector2i, detail: floa
 					var shade := l == TreeLibrary.SHADE
 					if shade:
 						# the shadows of bushes some way off are lost in those of the trees, and cost as much as the bushes
-						if end > 0.0 and d > spans[1] * detail:
+						if end > 0.0 and d > spans[1] * detail.y:
 							continue
-					elif d < spans[l] * detail - MARGIN or d > spans[l + 1] * detail + MARGIN:
+					elif d < spans[l] * detail.x - MARGIN or d > spans[l + 1] * detail.y + MARGIN:
 						continue
 					var key := int(rows[a + 13]) * EACH + l * 4 + quarter
 					if not lists.has(key):
@@ -183,6 +193,7 @@ func _fill(near: Array, under: Array, eye: Vector3, tile: Vector2i, detail: floa
 # ---------------------------------------------------------------- main thread
 func _apply() -> void:
 	_tile = _made.tile
+	made_for = _asked_for
 	position = WorldOrigin.to_scene(_tile)
 	var lists: Dictionary = _made.lists
 	for key: int in _nodes:

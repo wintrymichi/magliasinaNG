@@ -175,6 +175,8 @@ func shift_detail(detail: float) -> void:
 	if detail == InstanceChunk.detail:
 		return
 	InstanceChunk.detail = detail
+	trees.changed()
+	_last_focus = Vector3.INF                # the undergrowth's ground may be needed farther out
 	_shifting = _with_detail()
 	_shift_round = 1
 
@@ -191,11 +193,14 @@ func _shift(us: int) -> void:
 	var until := Time.get_ticks_usec() + us
 	while _shift_round > 0 and Time.get_ticks_usec() < until:
 		if _shifting.is_empty():
+			if _shift_round == 1 and us < 1 << 50 and not trees.fits(InstanceChunk.detail):
+				return
 			_shift_round = (_shift_round + 1) % 3
 			if _shift_round == 2:
 				InstanceChunk.detail_was = InstanceChunk.detail
 				RenderingServer.global_shader_parameter_set("detail", InstanceChunk.detail)
 				_shifting = _with_detail()
+				trees.changed()
 			continue
 		var c: Variant = _shifting.pop_back()
 		if is_instance_valid(c) and c is GeometryInstance3D:
