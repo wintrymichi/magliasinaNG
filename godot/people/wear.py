@@ -442,8 +442,12 @@ def cup(side=1, color=(0.55, 0.36, 0.20)):
 
 def whistle_radar(side=1):
     """The hand-held radar of the village policeman."""
-    c = (WR + ARM * 0.09) * [side, 1, 1] + np.array([-0.03 * side, 0.03, 0.0])
-    f = S.soft(0.006, S.box(tuple(c + [0, 0.05, 0.05]), (0.035, 0.085, 0.036), 0.014), S.limb(tuple(c), tuple(c + [0, 0.02, 0.05]), 0.017, 0.019), S.limb(tuple(c + [0, 0.10, 0.05]), tuple(c + [0, 0.15, 0.05]), 0.030, 0.038))
+    c = (WR + ARM * 0.09) * [side, 1, 1] + np.array([-0.03 * side, 0.0, 0.0])
+    d = ARM * [side, 1, 1]                            # it aims as the forearm points, like a pistol
+    n = np.cross(d, [0, 1, 0]); n /= np.linalg.norm(n)
+    at = lambda far, up: tuple(c + d * far + np.array([0, up, 0]))
+    turn = np.stack([n, d, [0, 1, 0]], 1)
+    f = S.soft(0.006, S.box(at(0.05, 0.055), (0.030, 0.080, 0.032), 0.014, turn), S.limb(at(0, 0), at(0.02, 0.05), 0.017, 0.019), S.limb(at(0.10, 0.055), at(0.15, 0.055), 0.028, 0.035))
     b = G.only("hand_r" if side > 0 else "hand_l")
-    lens = S.egg(tuple(c + [0, 0.19, 0.05]), (0.030, 0.006, 0.030))
-    return [G.carve("radar", NYLON, (0.10, 0.10, 0.11), f, c - 0.1, c + 0.24, 0.005, 650, b), G.carve("radar_lens", GLASS, (0.35, 0.02, 0.02), lens, c - 0.05, c + 0.24, 0.004, 120, b)]
+    lens = S.limb(at(0.186, 0.055), at(0.188, 0.055), 0.022, 0.022)
+    return [G.carve("radar", NYLON, (0.10, 0.10, 0.11), f, c - 0.26, c + 0.26, 0.005, 650, b), G.carve("radar_lens", GLASS, (0.35, 0.02, 0.02), lens, c - 0.26, c + 0.26, 0.004, 120, b)]
