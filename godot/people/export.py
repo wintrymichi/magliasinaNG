@@ -32,6 +32,46 @@ def join(parts):
     return cat(p), cat(n), cat(f), cat(b), cat(w), cat(c), cat(kind), cat(wind), cat(uv), cat(y), {s: cat(q) for s, q in shapes.items()}
 
 
+TRUNK = ("hips", "spine", "chest", "shoulder_r", "shoulder_l", "arm_r", "arm_l")
+
+
+def covered(p, n, f, b, w, wind, parts):
+    """Without what lies under another piece for good: cloth under cloth would come through when the figure bends, and nobody sees it. Two rings of triangles
+    stay along every edge, and nothing goes under a piece that the wind lifts. Returns which points to keep and the triangles."""
+    part = np.concatenate([np.full(len(a.p), i) for i, a in enumerate(parts)])
+    bone = b[np.arange(len(b)), w.argmax(1)]
+    group = np.array([0 if k in TRUNK else 1 + i for i, k in enumerate(G.NAMES)])[bone]
+    fn = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]])
+    tree = BVHTree.FromPolygons(p.tolist(), f.tolist())
+    hid = np.zeros(len(p), bool)
+    body = np.array([k not in ("head", "neck") and not k.startswith(("hand", "fingers", "foot", "toe")) for k in G.NAMES])[bone] & (p[:, 2] < 1.43)
+    for i in np.nonzero(body)[0]:
+        o, d = Vector(p[i] + n[i] * 0.0004), Vector(n[i])
+        gone, first = 0.0004, True
+        for _ in range(6):
+            at, _n, j, h = tree.ray_cast(o, d, 0.036 - gone)
+            if at is None:
+                break
+            gone += h + 1e-5
+            k = f[j, 0]
+            if part[k] != part[i] and group[k] == group[i] and wind[f[j]].max() < 0.7:
+                leaves = fn[j] @ n[i] > 0
+                if leaves or first and gone < 0.012:
+                    hid[i] = True
+                    break
+            first = False
+            o = at + d * 1e-5
+    for _ in range(2):
+        open_ = ~hid[f].all(1)
+        near = np.zeros(len(p), bool)
+        near[f[open_].ravel()] = True
+        hid &= ~near
+    f = f[~hid[f].any(1)]
+    keep = np.zeros(len(p), bool)
+    keep[f.ravel()] = True
+    return keep, (np.cumsum(keep) - 1)[f]
+
+
 def openness(p, n, f, rays=20, far=0.35):
     """1: nothing near, 0: shut in."""
     tree = BVHTree.FromPolygons(p.tolist(), f.tolist())
@@ -60,6 +100,9 @@ def write(name):
     parts = cast.make(name)
     p, n, f, b, w, c, kind, wind, uv, y, shapes = join(parts)
     ao = openness(p, n, f)
+    keep, f = covered(p, n, f, b, w, wind, parts)
+    p, n, b, w, c, kind, wind, uv, y, ao = [q[keep] for q in (p, n, b, w, c, kind, wind, uv, y, ao)]
+    shapes = {k: q[keep] for k, q in shapes.items()}
     me = bpy.data.meshes.new(name)
     me.from_pydata(p.tolist(), [], f.tolist())
     me.polygons.foreach_set("use_smooth", np.ones(len(f), bool))

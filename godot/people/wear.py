@@ -11,11 +11,26 @@ EMB = None
 
 
 def _arms(p):
-    return G.weights(p, ["chest", "spine", "hips", "neck", "shoulder_r", "arm_r", "fore_r", "hand_r", "shoulder_l", "arm_l", "fore_l", "hand_l"], 0.020)
+    """Trunk or arm: by a line that runs from the armpit down between the sleeve and the side. By the distance to the bones alone the side of a stout figure
+    would belong to the arm and be pulled off the shirt under it."""
+    side = np.abs(p[:, 0])
+    dx, dz = side - SH[0], p[:, 2] - SH[2]
+    t = dx * ARM[0] + dz * ARM[2]                     # along the arm
+    q = dx * ARM[2] - dz * ARM[0]                     # across it, towards the body
+    k = np.clip(t / 0.13, 0, 1)
+    c, wide = 0.045 + 0.043 * k, 0.055 - 0.040 * k
+    st = lambda u: np.clip(u, 0, 1) ** 2 * (3 - 2 * np.clip(u, 0, 1))
+    on = st((t + 0.05) / 0.11) * (1 - st((q - c + wide) / (2 * wide)))
+    ib, wb = G.weights(p, ["chest", "spine", "hips", "neck", "shoulder_r", "shoulder_l"], 0.020)
+    ia, wa = G.weights(p, ["arm_r", "fore_r", "hand_r", "arm_l", "fore_l", "hand_l"], 0.020)
+    full = np.zeros((len(p), len(G.NAMES)))
+    r = np.arange(len(p))[:, None]
+    np.add.at(full, (r, ib), wb * (1 - on[:, None]))
+    np.add.at(full, (r, ia), wa * on[:, None])
+    return G.top4(full, list(range(len(G.NAMES))))
 
 
-def _torso(p):
-    return G.weights(p, ["hips", "spine", "chest", "neck", "shoulder_r", "shoulder_l", "arm_r", "arm_l"], 0.022)
+_torso = _arms
 
 
 def _creases(seed, deep, long=True):
@@ -224,15 +239,16 @@ def scarf(color, kind=KNIT, long=0.34, silk=False, side=1, over=None):
     return out
 
 
-def tie(color, body_field, kind=SILK):
+def tie(color, body_field, kind=SILK, under=0.0):
+    """under: a buttoned jacket holds it from this height down."""
     y0 = 0.092
     def fn(u, v):
         w = np.interp(v, [0, 0.07, 0.10, 0.85, 1.0], [0.020, 0.013, 0.017, 0.040, 0.001])
         z = 1.425 - v * 0.42
         y = np.array([_front(body_field, 0, zz) for zz in np.linspace(1.425, 1.0, 20)])
-        yy = np.interp(-z, -np.linspace(1.425, 1.0, 20), y) + 0.010 + 0.004 * np.cos((u - 0.5) * 3)
+        yy = np.interp(-z, -np.linspace(1.425, 1.0, 20), y) + (0.010 + 0.004 * np.cos((u - 0.5) * 3)) * np.clip((z - under) / 0.05 + 1, 0.25, 1)
         return np.stack([(u - 0.5) * 2 * w, yy + 0.006 * (v < 0.1), z], 1)
-    return [G.sheet("tie", kind, color, fn, 4, 16, _torso, lambda u, v: np.clip(v - 0.25, 0, 1) ** 1.3 * 0.8)]
+    return [G.sheet("tie", kind, color, fn, 4, 16, _torso, lambda u, v: np.clip(v - 0.25, 0, 1) ** 1.3 * (0.0 if under else 0.8))]
 
 
 def jacket(body, color, kind=WOOL, hem=0.84, under=None, seed=5, thick=0.016, lapel=True, v_at=1.12, loose=0.014, tails=0.0, tris=5600, puff=0.0, sleeves=1.0, open_w=0.0):
@@ -252,7 +268,7 @@ def jacket(body, color, kind=WOOL, hem=0.84, under=None, seed=5, thick=0.016, la
         dn = np.clip((v_at - 0.05 - z) / 0.25, 0, 1.2)
         w = open_w + 0.078 * up ** 0.9 + 0.045 * dn ** 1.2 - 0.002
         return np.maximum((np.abs(p[:, 0]) - w) * 0.85, 0.0 - p[:, 1])
-    f = S.cut(0.004, f, gap, S.grow(body, 0.0035 + 0.3 * thick), S.egg((0, 0.018, 1.505), (0.074, 0.080, 0.050)))
+    f = S.cut(0.004, f, gap, S.grow(body, -0.003), S.egg((0, 0.018, 1.505), (0.074, 0.080, 0.050)))
     f = S.both(f, lambda p: hem - p[:, 2])
     hi = WR if sleeves > 0.5 else SH + [0.03, 0, 0]
     wind = lambda p: np.clip((v_at - 0.06 - p[:, 2]) / 0.26, 0, 1) * np.clip(1.25 - np.abs(p[:, 0]) / 0.15, 0.25, 1) * (p[:, 1] > 0.0) * 0.9 + 0.25 * np.clip((hem + 0.12 - p[:, 2]) / 0.12, 0, 1)

@@ -22,7 +22,7 @@ def _ermes():
     b = G.torso(1.04, 0.85)
     h, _ = F.head(skin, old=1.0, nose=1.35, hook=0.4, cheeks=1.25, ears=1.25, double=0.9, eye=(0.25, 0.40, 0.52), lid=0.5, blush=0.75, smile=0.7)
     shirt = W.top(b, (0.72, 0.13, 0.11), W.PLAID, 0.007, 0.972, sleeves=1.0, cuff=(0.60, 0.10, 0.09))
-    vest = W.jacket(b, (0.30, 0.24, 0.15), W.WOOL, 0.93, thick=0.013, lapel=False, v_at=1.22, sleeves=0, tris=2600, loose=0.004)
+    vest = W.jacket(b, (0.30, 0.24, 0.15), W.WOOL, 0.93, thick=0.013, lapel=False, v_at=1.22, sleeves=0, tris=4400, loose=0.004)
     return h + F.hair_bald((0.86, 0.85, 0.82)) + [F.brows((0.80, 0.79, 0.76), 1.6, 0.6, 1), F.moustache((0.88, 0.87, 0.84), 1.4)] + shirt + vest + W.collar((0.72, 0.13, 0.11), W.PLAID) \
         + W.buttons(vest[0].field, [1.19, 1.11, 1.03], (0.35, 0.25, 0.12), 0.007) + W.trousers(b, (0.33, 0.29, 0.22), W.WOOL, 1.15) + W.shoes((0.28, 0.17, 0.09), (0.12, 0.09, 0.07), 0.03, lace=(0.5, 0.35, 0.15)) \
         + W.hat_felt((0.27, 0.30, 0.20), (0.10, 0.11, 0.07)) + G.hand(skin) + W.cup(1)
@@ -65,7 +65,7 @@ def _fiduciario():
     h, _ = F.head(skin, jaw=1.1, chin=1.2, nose=1.1, brow=1.15, eye=(0.30, 0.36, 0.38), lid=0.55, smile=0.5, stubble=0.15)
     shirt = W.top(b, (0.93, 0.94, 0.96), W.PLAIN, 0.005, 0.972, sleeves=0, deep=0.002, tris=2200)
     suit = W.jacket(b, (0.10, 0.14, 0.24), W.WOOL, 0.80, thick=0.014, v_at=1.10)
-    return h + F.hair_short((0.30, 0.28, 0.27), 0.011, 0.185, 0.008) + [F.brows((0.24, 0.21, 0.20), 1.1)] + F.glasses((0.45, 0.35, 0.15), (0.05, 0.05, 0.06), 1.22) + shirt + W.collar((0.95, 0.95, 0.96)) + W.tie((0.62, 0.10, 0.14), shirt[0].field) + suit \
+    return h + F.hair_short((0.30, 0.28, 0.27), 0.011, 0.185, 0.008) + [F.brows((0.24, 0.21, 0.20), 1.1)] + F.glasses((0.45, 0.35, 0.15), (0.05, 0.05, 0.06), 1.22) + shirt + W.collar((0.95, 0.95, 0.96)) + W.tie((0.62, 0.10, 0.14), shirt[0].field, under=1.13) + suit \
         + W.buttons(suit[0].field, [1.085, 0.995], (0.05, 0.05, 0.06), 0.008, 0.012) + W.trousers(b, (0.10, 0.14, 0.24), W.WOOL, 1.0) + W.shoes((0.23, 0.11, 0.06), (0.06, 0.04, 0.03), lace=(0.12, 0.06, 0.03), sneaker=False) + G.hand(skin) + W.phone(1)
 
 
@@ -110,9 +110,9 @@ def _bernasconi():
     b = G.torso(1.04, 0.65)
     h, _ = F.head(skin, jaw=1.05, nose=1.1, cheeks=1.1, double=0.7, eye=(0.28, 0.30, 0.25), lid=0.3, smile=0.1, old=0.3)
     sh = W.top(b, (0.52, 0.66, 0.80), W.PLAIN, 0.007, 0.972, sleeves=1.0, cuff=(0.48, 0.62, 0.76))
-    v = W.jacket(b, (0.80, 0.90, 0.10), W.HIVIS, 0.92, thick=0.015, lapel=False, v_at=1.34, sleeves=0, tris=2800, loose=0.006)
+    v = W.jacket(b, (0.80, 0.90, 0.10), W.HIVIS, 0.92, thick=0.015, lapel=False, v_at=1.34, sleeves=0, tris=4400, loose=0.006)
     bands = W.band(v[0].field, 1.085, 0.022, (0.80, 0.82, 0.84)) + W.band(v[0].field, 1.20, 0.022, (0.80, 0.82, 0.84), x=0.19)
-    return h + F.hair_short((0.34, 0.25, 0.18), 0.008, 0.182, 0.0) + [F.brows((0.30, 0.21, 0.15), 1.3), F.moustache((0.34, 0.25, 0.18), 1.05, 0.5)] + sh + W.collar((0.52, 0.66, 0.80)) + W.tie((0.07, 0.09, 0.16), sh[0].field, W.PLAIN) + v + bands \
+    return h + F.hair_short((0.34, 0.25, 0.18), 0.008, 0.182, 0.0) + [F.brows((0.30, 0.21, 0.15), 1.3), F.moustache((0.34, 0.25, 0.18), 1.05, 0.5)] + sh + W.collar((0.52, 0.66, 0.80)) + W.tie((0.07, 0.09, 0.16), sh[0].field, W.PLAIN, 1.30) + v + bands \
         + W.trousers(b, (0.09, 0.11, 0.19), W.WOOL, 1.1) + W.shoes((0.05, 0.05, 0.06), (0.05, 0.05, 0.05), 0.02, lace=(0.08, 0.08, 0.08)) + W.cap_peak((0.09, 0.11, 0.20), (0.04, 0.04, 0.05), badge=(0.85, 0.72, 0.30), tall=1.0) + G.hand(skin) + W.whistle_radar(1)
 
 
@@ -167,11 +167,19 @@ def _nello():
         + _bare(skin, True, 0.3) + W.shoes((0.94, 0.94, 0.95), (0.08, 0.08, 0.09), lace=None, sneaker=False) + W.helmet_bike((0.95, 0.95, 0.95), (0.88, 0.10, 0.12)) + G.hand(skin, (0.07, 0.07, 0.08))
 
 
+def _front_only(parts, x=0.125):
+    """Of a shirt under a jacket that hardly lets it room: what the opening shows."""
+    a = parts[0]
+    a.f = a.f[((a.p[a.f, 1] > 0.0) & (np.abs(a.p[a.f, 0]) < x) | (a.p[a.f, 2] > 1.43)).all(1)]
+    return parts
+
+
 def _guidatore():
     """The player."""
     skin = (0.86, 0.65, 0.53)
     b = G.torso(0.99, 0.0)
     h, _ = F.head(skin, jaw=1.0, nose=1.0, stubble=0.25, eye=(0.26, 0.20, 0.12), lid=0.3, smile=0.5)
-    k = W.top(b, (0.88, 0.89, 0.90), W.PLAIN, 0.006, 0.87, sleeves=0, seed=18, tris=2200)
+    k = W.top(b, (0.88, 0.89, 0.90), W.PLAIN, 0.006, 0.92, sleeves=0, seed=18, tris=2200)
+    _front_only(k)
     j = W.jacket(b, (0.14, 0.24, 0.36), W.PLAIN, 0.87, thick=0.015, lapel=False, v_at=1.0, open_w=0.035, loose=0.010, seed=19)
     return h + F.hair_short((0.24, 0.15, 0.10), 0.016, 0.182, 0.020) + [F.brows((0.20, 0.12, 0.08))] + k + j + W.hood((0.13, 0.22, 0.33), W.PLAIN) + W.trousers(b, (0.20, 0.25, 0.34), W.DENIM, 0.98) + W.shoes((0.80, 0.16, 0.12), WHITE, 0.01) + G.hand(skin)
