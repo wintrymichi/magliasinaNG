@@ -274,7 +274,7 @@ def balustrade():
     d.rectangle([0, 0, S, 12], fill=(150, 152, 152))
     d.rectangle([0, 0, 5, S], fill=(120, 124, 126))
     d.rectangle([0, S - 18, S, S], fill=(170, 172, 172))
-    o = Image.fromarray((62 + 46 * f[..., 0]).astype(np.uint8))         # what one sees of the pane itself: its green tint and the sky in it
+    o = Image.fromarray((42 + 34 * f[..., 0]).astype(np.uint8))         # what one sees of the pane itself: its green tint and the sky in it
     d = ImageDraw.Draw(o)
     for r in ((0, 0, S, 12), (0, 0, 5, S), (0, S - 18, S, S)):
         d.rectangle(r, fill=255)

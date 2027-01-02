@@ -60,7 +60,7 @@ def lime(c):
 def shutter_tone(own, key):
     """The tone of a house's shutters: a pale one is changed for most houses."""
     if max(own) > PALE and _u(key, "shutter") < 0.97:
-        own = SHUTTERS[int(_u(key, "shuttertone") * len(SHUTTERS))]
+        own = SHUTTERS[int(_u(key, "shuttertone") * (6 if own[1] >= max(own[0], own[2]) else len(SHUTTERS)))]          # green stays green
     elif own[0] > own[1] * 1.15 and _u(key, "greener") < 0.6:                # most brown ones too
         own = SHUTTERS[int(_u(key, "shuttertone") * 6)]
     return tuple(int(v) for v in own)
