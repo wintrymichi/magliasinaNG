@@ -15,6 +15,7 @@ const STEPS := 4 * LAYERS                ## steps of a round
 const ROUNDS := 3
 const SUN_ROWS := 128
 const GAIN := 1.0
+const A_FRAME := 256 * 1024              ## bytes of a tile's walls that go to the card in one frame
 const STRIPS := 16                       ## threads for a triangle, as in light_solid.glsl
 const SOFT_M := 110.0
 const FADE_S := 0.9                      ## the light of a new tile comes softly
@@ -38,6 +39,7 @@ var _shown := {}                         # name -> Texture2DRD / Texture3DRD
 var _linear: RID
 var _nearest: RID
 var _sets := {}
+var _buffers := {}                       # name -> [RID, bytes it holds, the set that reads it]: kept, for new ones at every tile stopped the picture
 var _there := {}                         # tile -> true: stands in the grid
 var _rounds := {}                        # tile -> [rounds done, step of the one that runs]
 var _lit := {}                           # tile -> true: has had a whole round, the surfaces may read it
@@ -49,7 +51,7 @@ var _task := -1
 var _made := {}
 var _fades := Vector3(-1, -1, 1)         # the place whose light has just come, and how much of it is shown
 var _laid := Vector2i(1 << 30, 0)
-var _laying := {}                        # the tile whose walls are being laid: tile, parts, next, each (triangles a frame), set, corner, own
+var _laying := {}                        # the tile whose walls are being laid: tile, parts, next, each (triangles a frame), corner, bytes, sent
 var _doing := Vector2i(1 << 30, 0)
 var _here := Vector2i(1 << 30, 0)
 
@@ -138,6 +140,9 @@ func _let_go() -> void:
 	_shown.clear()
 	for r: RID in _tex.values() + [_linear, _nearest]:
 		_rd.free_rid(r)
+	for b: Array in _buffers.values():
+		_rd.free_rid(b[0])
+	_buffers.clear()
 	for p: Array in _pipes.values():
 		_rd.free_rid(p[0])
 	_tex.clear()
@@ -397,61 +402,79 @@ func _begin(d: Dictionary) -> void:
 		_tones[d.zone] = d.tones
 	if d.heights.is_empty():
 		return
-	const BUF := RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
 	var t: Vector2i = d.tile
 	var s := _slot(t)
 	var layers: PackedByteArray = d.layers
 	layers.resize((layers.size() + 3) / 4 * 4)
-	var own: Array[RID] = []
-	var tones: PackedByteArray = _tones[world.index.tiles[t]].to_byte_array()
 	var t0 := Time.get_ticks_usec()
-	for b: PackedByteArray in [d.heights, layers, tones]:
-		own.append(_rd.storage_buffer_create(b.size(), b))
+	for b: Array in [["heights", d.heights], ["layers", layers], ["tones", _tones[world.index.tiles[t]].to_byte_array()]]:
+		_room(b[0], b[1].size())
+		_rd.buffer_update(_buffers[b[0]][0], 0, b[1].size(), b[1])
 	_took("upload rest", t0)
 	t0 = Time.get_ticks_usec()
-	var set_ := _rd.uniform_set_create([_image(0, "ground"), _image(1, "floor"), _image(2, "solid"), _image(3, "c"),
-			ReflectionEffect._uniform(BUF, 4, [own[0]]), ReflectionEffect._uniform(BUF, 5, [own[1]]), ReflectionEffect._uniform(BUF, 6, [own[2]])], _pipes.ground[0], 0)
-	_run("ground", set_, PackedInt32Array([s.x, s.y, 0, 0]).to_byte_array(), Vector3i(16, 16, 1))
+	if not _sets.has("ground"):
+		_sets.ground = _rd.uniform_set_create([_image(0, "ground"), _image(1, "floor"), _image(2, "solid"), _image(3, "c"),
+				_buffer(4, "heights"), _buffer(5, "layers"), _buffer(6, "tones")], _pipes.ground[0], 0)
+	_run("ground", _sets.ground, PackedInt32Array([s.x, s.y, 0, 0]).to_byte_array(), Vector3i(16, 16, 1))
 	_took("sets, runs", t0)
 	var corner := Vector2(s) * 384.0
 	if not d.crowns.is_empty():
 		t0 = Time.get_ticks_usec()
 		var b: PackedByteArray = d.crowns.to_byte_array()
-		own.append(_rd.storage_buffer_create(b.size(), b))
+		_room("crowns", b.size())
+		_rd.buffer_update(_buffers.crowns[0], 0, b.size(), b)
 		_took("upload rest", t0)
 		t0 = Time.get_ticks_usec()
-		set_ = _rd.uniform_set_create([_image(0, "solid"), _sampled(1, "ground"), ReflectionEffect._uniform(BUF, 2, [own[-1]])], _pipes.trees[0], 0)
+		if not _sets.has("crowns"):
+			_sets.crowns = _rd.uniform_set_create([_image(0, "solid"), _sampled(1, "ground"), _buffer(2, "crowns")], _pipes.trees[0], 0)
 		var n: int = d.crowns.size() / 4
-		_run("trees", set_, PackedFloat32Array([corner.x, corner.y, SIDE]).to_byte_array() + PackedInt32Array([n]).to_byte_array(), Vector3i((n + 63) / 64, 1, 1))
+		_run("trees", _sets.crowns, PackedFloat32Array([corner.x, corner.y, SIDE]).to_byte_array() + PackedInt32Array([n]).to_byte_array(), Vector3i((n + 63) / 64, 1, 1))
 		_took("sets, runs", t0)
-	t0 = Time.get_ticks_usec()
-	for r in own:
-		_rd.free_rid(r)                          # the sets that use them go too; the card keeps them until it is done
-	_took("free", t0)
 	if d.parts.is_empty():
 		return
 	t0 = Time.get_ticks_usec()
-	var bytes := _rd.storage_buffer_create(d.bytes.size(), d.bytes)
-	_took("upload walls", t0)
-	t0 = Time.get_ticks_usec()
+	_room("walls", d.bytes.size())
+	if not _sets.has("walls"):
+		_sets.walls = _rd.uniform_set_create([_image(0, "solid"), _sampled(1, "ground"), _image(2, "floor"), _buffer(3, "walls")], _pipes.solid[0], 0)
 	var all := 0
 	for p: Array in d.parts:
 		all += p[4]
-	_laying = {"tile": t, "parts": d.parts, "next": 0, "from": 0, "each": all / pieces + 64, "corner": corner, "bytes": bytes,
-			"set": _rd.uniform_set_create([_image(0, "solid"), _sampled(1, "ground"), _image(2, "floor"), ReflectionEffect._uniform(BUF, 3, [bytes])], _pipes.solid[0], 0)}
+	_laying = {"tile": t, "parts": d.parts, "next": 0, "from": 0, "each": all / pieces + 64, "corner": corner, "bytes": d.bytes, "sent": 0}
 	_took("sets, runs", t0)
+
+
+func _buffer(binding: int, n: String) -> RDUniform:
+	return ReflectionEffect._uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, binding, [_buffers[n][0]])
+
+
+## A buffer of this name with room for so many bytes. A larger one than before takes its place, and the sets that read it go with the old one.
+func _room(n: String, bytes: int) -> void:
+	const FIRST := {"heights": 257 * 257 * 4, "layers": 258 * 258, "tones": 512, "crowns": 64 * 1024, "walls": 3 * 1024 * 1024}
+	if _buffers.has(n) and _buffers[n][1] >= bytes:
+		return
+	if _buffers.has(n):
+		_rd.free_rid(_buffers[n][0])
+		_sets.erase(_buffers[n][2])
+	var size: int = (maxi(FIRST[n], bytes * 5 / 4 if _buffers.has(n) else bytes) + 3) / 4 * 4
+	_buffers[n] = [_rd.storage_buffer_create(size), size, {"crowns": "crowns", "walls": "walls"}.get(n, "ground")]
 
 
 ## The next part of the walls. False when that was the last.
 func _lay() -> bool:
 	var t0 := Time.get_ticks_usec()
 	var l := _laying
+	if l.sent < l.bytes.size():
+		var some := mini(A_FRAME, l.bytes.size() - l.sent)
+		_rd.buffer_update(_buffers.walls[0], l.sent, some, l.bytes.slice(l.sent, l.sent + some))
+		l.sent += some
+		_took("upload walls", t0)
+		return true
 	var left: int = l.each
 	if clocked:
 		_rd.capture_timestamp("light<solid")
 	var c := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(c, _pipes.solid[1])
-	_rd.compute_list_bind_uniform_set(c, l.set, 0)
+	_rd.compute_list_bind_uniform_set(c, _sets.walls, 0)
 	while left > 0 and l.next < l.parts.size():
 		var p: Array = l.parts[l.next]
 		var n := mini(p[4] - l.from, left)
@@ -477,10 +500,6 @@ func _lay() -> bool:
 
 
 func _stop_laying() -> void:
-	if not _laying.is_empty():
-		var t0 := Time.get_ticks_usec()
-		_rd.free_rid(_laying.bytes)              # its set goes too
-		_took("free", t0)
 	_laying = {}
 
 
