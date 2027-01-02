@@ -179,8 +179,12 @@ func _run() -> void:
 		if g.light_field.on and not at_once:
 			var t0 := Time.get_ticks_msec()
 			g.light_field.steps_a_frame = 8
+			g.light_field.hurry = true
+			get_viewport().disable_3d = true          # the steps need frames, not the map in them
 			while not g.light_field.done():
 				await get_tree().process_frame
+			get_viewport().disable_3d = false
+			g.light_field.hurry = false
 			print("   light of the place after %d s" % ((Time.get_ticks_msec() - t0) / 1000))
 		if clock >= 0.0:
 			g.traffic.sim.time = clock
