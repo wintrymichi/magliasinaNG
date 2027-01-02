@@ -68,6 +68,12 @@ and over it, as `jet_gun_end.ogg`, [shot-of-winchester-magnum-xtr-s0397](https:/
 `blast_round_0` to `2` and `blast_car_0` and `1`, rounds and cars that go up: [explosion-1-s1807](https://bigsoundbank.com/explosion-1-s1807.html),
 [explosion-2-s1808](https://bigsoundbank.com/explosion-2-s1808.html), [explosion-far-away-2-s1806](https://bigsoundbank.com/explosion-far-away-2-s1806.html) and
 [explosion-far-away-s1023](https://bigsoundbank.com/explosion-far-away-s1023.html), Joseph Sardin, BigSoundBank.com.
+## The exhaust's pops
+
+`car/pop_*.ogg` and `bang_*.ogg` are cut by `make_sounds.py --only exhaust` out of "Volkswagen Golf Mk7 with Armytrix exhaust - engine and exhaust
+sound (YouTube bmz77UUEUqc)" by **ARMYTRIX OFFICIAL SECOND CHANNEL** (YouTube), licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) (also for
+commercial use; the author must be named), from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Volkswagen_Golf_Mk7_with_Armytrix_exhaust_-_engine_and_exhaust_sound_(YouTube_bmz77UUEUqc).opus).
+Changed: single pops cut out; the bangs also made deeper and laid over [explosion-1-s1807](https://bigsoundbank.com/explosion-1-s1807.html), Joseph Sardin, BigSoundBank.com.
 
 ## Everything else
 

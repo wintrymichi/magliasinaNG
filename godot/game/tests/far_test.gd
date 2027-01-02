@@ -47,6 +47,10 @@ func _ready() -> void:
 			if frames % 5 == 0:
 				holes += _count("ground").x
 		await w.load_now(1e9)
+		for i in 120:                       # the last cell may still be changing over; what stays double is a fault
+			if not w.index.far.thinking() and w.index.far._old.is_empty():
+				break
+			await get_tree().process_frame
 		_check(str(to), true)
 	print("from tile %s to %s, zones %s; %d frames without collision under the point" % [s.tile, WorldOrigin.tile_at(w.focus),
 			w._shaders.keys(), no_ground])

@@ -1061,3 +1061,15 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - GDScript: `breaking.gd` has no `car` of its own in every function; a replace by script over several files needs the import run at once, which names each such place.
 - A person on foot is the game's one body too (`Mover`), and the car left behind is a `Parked`. The other way round (car stays the body, person a second one) would have
   asked map, origin, breaking, traffic and sound to follow two things.
+- far_test said "1 twice" in two full runs of the tests (three games at once) and never in six runs of its own. While driving, a coarse cell always stays until what
+  takes its place is there, so cells lie double for some pictures by design; `load_now` can end in such a picture. The test now gives it up to 120 pictures, then counts.
+
+## Exhaust bangs and tyre marks (2027-01-02)
+
+- An additive, unshaded box that is marched through (`exhaust_fire.gdshader`) showed as a pale box at night: the scene's fog is added to every pixel of it.
+  Such a shader needs `fog_disabled`.
+- The same fire is orange by day and a white spot at night, when the exposure is wide open: `Exhaust` takes `daylight.night` into account.
+- `engine.throttle` is no measure of the driver's foot, the traction control and the shifts cut it: the bangs of a lift look at `car.gas`.
+- A tyre mark must not end when the wheel grips for a moment: the ABS cut one braking into dozens of pieces (one node each). `SkidMarks.GAP`.
+- The sources of the recordings in the draft `godot-recordings`: its `sources.json` only has the last fetch. The licences of the exhaust recordings are in
+  `git show 4eda261a:godot/game/audio/source/sources.json`. The loud hits in "Renault Clio IV RS Trophy" are the drums of its music, not pops.

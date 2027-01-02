@@ -28,6 +28,8 @@ var _dead := false                       # the engine has stalled
 var _loops := {}                         # name -> player
 var _shots: Array[AudioStreamPlayer3D] = []
 var _next_shot := 0
+var _pops: Array[AudioStreamPlayer3D] = []      # the exhaust's own players: a salvo must not cut off a blow
+var _next_pop := 0
 var _rpm := 900.0
 var _gas := 0.0
 var _start := 0.0                        # seconds since the starter began
@@ -55,6 +57,8 @@ func _ready() -> void:
 	_loop("horn", BONNET, "Strada")
 	for i in 12:
 		_shots.append(_player(Vector3.ZERO, "Strada"))
+	for i in 6:
+		_pops.append(_player(Vector3.ZERO, "Motore"))
 	_fit()
 
 
@@ -201,6 +205,17 @@ func shot(file: String, at: Vector3, volume: float, pitch := 1.0, bus := "Strada
 	p.position = at
 	p.volume_db = linear_to_db(minf(volume, 1.6))
 	p.pitch_scale = pitch * randf_range(0.95, 1.05)
+	p.play()
+
+
+## A bang of the exhaust at a tail pipe (car/exhaust.gd): cut out of recordings of a real one. Inside the car it is duller and softer.
+func pop(at: Vector3, strength: float) -> void:
+	var p := _pops[_next_pop]
+	_next_pop = (_next_pop + 1) % _pops.size()
+	p.stream = Sound.stream(_any("bang" if strength > 0.62 else "pop"))
+	p.position = at
+	p.volume_db = linear_to_db((0.22 + 0.68 * strength) * lerpf(1.0, 0.55, Sound.inside_now))
+	p.pitch_scale = lerpf(1.18, 0.92, clampf(strength, 0.0, 1.0)) * randf_range(0.90, 1.10) * lerpf(1.0, 0.85, Sound.inside_now)
 	p.play()
 
 
