@@ -19,6 +19,9 @@ godot --path godot/game -- --packages=<folder> --spawn=magliaso --diag=1
 godot --headless --path godot/game --export-release Windows <folder>/TicinoDrive.exe
 ```
 
+M opens the map of Ticino: swisstopo's national map, from the whole canton to the house numbers. Type a street and a number (or a village, a pass, a lake), Enter, Enter again,
+and the car stands in front of the house; a click goes to the nearest road. R (Back) puts the car on the nearest road, in a race at its last checkpoint.
+
 It opens on the menu, over the car at the last place; with `--spawn` it goes straight to driving. Esc: menu with the places,
 the controls (each can be changed; kept in `user://controls.cfg`), picture, volumes and credits. F3: diagnostics. F11: full screen.
 Enter (cross down on a gamepad) starts the hill climb whose start one stands at, or starts it again. V changes the car, T turns ABS, traction and stability control off, F is the drift mode, G the kind of gearbox (automatic, sequential, H lever), E and Q shift,
@@ -100,6 +103,12 @@ player's PC).
 | `race/race_ghost.gd`, `shaders/ghost.gdshader` | The best run again as a see-through car, kept in `user://races/<id>.ghost`, ten places a second |
 | `race/race_gate.gd` | Arch of start and finish, flags of a checkpoint; they look for the walls beside the road and collide with nothing |
 | `race/race_panel.gd`, `race/race_draw.gd`, `race/race_page.gd` | Clock, gap, climb and next bend while driving; the result; the page in the menu |
+| `ui/map/ticino_map.gd` | The map's data, loaded once on a worker thread; `TicinoMap.sheet(centre, px, metres a pixel)` is a piece of it as a texture (loading screen) |
+| `ui/map/map_page.gd`, `map_style.gd` | The map over the whole screen, in the menu's layer (`GameMenu.open_map`): mouse, keys, gamepad, search, the signpost that takes one there |
+| `ui/map/map_tiles.gd` | The printed map in squares out of `.tmap` files: `ui/map/overview.tmap` is in the game, `ticino.tmap` with every scale lies in `zones` beside the packs (without it the roads are drawn). Made by [`../export/map/fetch_swisstopo.py`](../export/map/fetch_swisstopo.py) where swisstopo can be reached |
+| `ui/map/map_roads.gd`, `roads.bin` | Every road with its name; `nearest()` is used by the R key, the map and the minimap. Made by `../export/map/roads.py`: again when the level's roads change |
+| `ui/map/map_places.gd`, `places.bin` | Addresses and names, and the search. Made by `../export/map/places.py` |
+| `ui/map/minimap.gd` | The minimap at the bottom left (option "Minimappa"); the climb of a race stands above it |
 | `tools/build_pack.gd` | Exported zone to Godot resources and `.pck`; stops at a material without a licence or from BeamNG |
 | `tools/make_synth.py` | A small made-up zone, to work without the map |
 
@@ -130,6 +139,9 @@ godot --headless --fixed-fps 60 --path godot/game res://tests/far_test.tscn -- -
 xvfb-run godot --path godot/game res://tests/flicker.tscn -- --packages=<f> --step=0.002                # pixels that flicker; --order
 godot --headless --path godot/game res://tests/holes_test.tscn -- --packages=<f>                     # collision of tiles with holes
 xvfb-run godot --rendering-method gl_compatibility --fixed-fps 60 --path godot/game res://tests/look_around_test.tscn -- --packages=<f> --spawn=magliaso_paese --jet=1   # mouse and right stick move the view; without the rendering method and with --out=<folder>: pictures
+godot --headless --path godot/game res://tests/map_data_test.tscn                                       # search, nearest road, way to the door; no map packs
+godot --headless --max-fps 60 --path godot/game res://tests/map_test.tscn -- --packages=<f> --spawn=magliaso_paese   # the map in the game: type, go there, R, click
+xvfb-run godot --rendering-method gl_compatibility --resolution 1600x900 --path godot/game res://tests/map_look.tscn -- --out=<folder> --dirs=<folder of ticino.tmap>   # its pictures, seconds
 godot --headless --path godot/game res://tests/menu_test.tscn -- --packages=<f>                      # menu and controls (needs Magliaso)
 xvfb-run godot --path godot/game res://tests/intro_test.tscn -- --packages=<f> --intro=<v.ogv> --mode=play   # the video at the start; also --mode=skip, and --mode=none --intro=0
 godot --path godot/game --disable-vsync res://tests/bench.tscn -- --packages=<f> --spawn=x --road=<j>  # speed on a recorded road, pictures, flicker (its header)

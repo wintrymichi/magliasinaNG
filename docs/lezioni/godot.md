@@ -1042,3 +1042,14 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - The three shaders of the far woods came in DrawAhead and in the kept list, but not in ShaderWarmup.SHADERS, and shaders_test said nothing: it only asks for the `world_*` ones. Every new shader that a loading thread can need goes into that list.
 - tests/kinds.gd after the far woods: the flat tree's quad has tangents (format 0x17), DrawAhead had been told a quad without (0x13). Copy the format that kinds.gd prints, don't guess it.
 - The crowns that fill a wood from afar (TreeLibrary._fill) were only in the flat pictures. NearSolids makes these anew from the lists of the near trees when one breaks, so one felled tree took the fillers of 192 x 192 m with it. destruction_test found it ("906 trees near, 1029 far"): whatever is put into the flat pictures must also go to _far_again (meta "fill").
+
+## Map, search, minimap (`godot/game/ui/map/`, `godot/export/map/`)
+
+- The traffic's net leaves out quiet streets (`QUIET`), so a house there had no road: the map has a file of its own with every road of `ai/roads.json`.
+- OpenStreetMap names 57 % of the roads' length; the official addresses beside a road name some of the others (63 %).
+- The official list has 63,000 entries without a number (sheds, garages): left out, except where a street has no number at all.
+- 85 % of the addresses are within 72 m of a road of the level; the rest are mostly huts on the alps, and the signpost says how far the road ends.
+- `LineEdit` takes Esc for itself (it only stops writing): the map reads Esc in `_input`. It also gets the repeats of the key that opened the map.
+- `set_anchors_preset(FULL_RECT)` on a control that is already in the tree keeps its size, here zero, and nothing is drawn: `set_anchors_and_offsets_preset`.
+- `--import` of a fresh clone takes some four minutes; stopped halfway, every test fails at pictures that are missing. Run it in the background.
+- Pictures of a page need no world: `tests/map_look.tscn` takes 4 s with `gl_compatibility`, the whole game minutes.
