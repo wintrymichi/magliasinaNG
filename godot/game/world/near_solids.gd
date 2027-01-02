@@ -199,6 +199,8 @@ func _redraw() -> void:
 			for k in [0, 1, 2, 4, 5, 6, 8, 9, 10]:
 				xf[i * 12 + k] = 0.0
 		n.xf = xf
+		n.waits = false
+		c.waits = false                      # with a gap it stays on the card (ChunkRange)
 		n.build()
 		c.multimesh = n.multimesh
 		n.free()

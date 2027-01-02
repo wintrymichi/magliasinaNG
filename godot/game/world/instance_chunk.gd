@@ -21,6 +21,8 @@ var silent := false
 var kinds := PackedFloat32Array()
 ## What build(true) made; it is drawn from when the node enters the scene (TicinoWorld.MESHES_A_FRAME).
 var made: MultiMesh
+## Too far away to be drawn: its list of places is not on the card (ChunkRange).
+var waits := false
 const SOFT := 0.1                      ## part of the distance, before and behind a change of level, in which both are drawn
 ## The same numbers as in the shader's global parameters; the second is the player's choice (Graphics "detail").
 static var grass := 1.0
@@ -96,7 +98,7 @@ static func set_last(n: GeometryInstance3D, m: float) -> void:
 
 ## May run on a worker thread, before the node is in the scene.
 func build(later := false) -> void:
-	if multimesh != null or made != null or silent:
+	if multimesh != null or made != null or silent or waits:
 		return
 	var m := MultiMesh.new()
 	m.transform_format = MultiMesh.TRANSFORM_3D
@@ -118,6 +120,16 @@ func build(later := false) -> void:
 		made = m
 	else:
 		multimesh = m
+
+
+func come() -> void:
+	waits = false
+	build()
+
+
+func leave() -> void:
+	waits = true
+	multimesh = null
 
 
 func _enter_tree() -> void:

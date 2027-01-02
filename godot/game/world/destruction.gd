@@ -250,13 +250,17 @@ func _watch() -> void:
 		if not is_instance_valid(n) or n.is_queued_for_deletion():
 			_holders.erase(n)
 			_field.erase(n)
+	var t0 := Time.get_ticks_usec()
 	for at in _places():
 		_see_round(at)
+	SlowFrames.note("new tiles seen", t0)
+	t0 = Time.get_ticks_usec()
 	signs.clear()
 	var me := AABB(car.global_position, Vector3.ZERO).grow(6.0 + car.linear_velocity.length() * WATCH_S * 2.0)
-	for h in _near(me):                      # asking all of them took up to 35 ms on the PC
-		if h.split and not h.coarse and is_instance_valid(h.node):
+	for h in _near(me, true):                # asking all of them took up to 35 ms on the PC
+		if not h.coarse:
 			signs.append(h)
+	SlowFrames.note("signs near", t0)
 
 
 ## Where meshes are kept ready: round the car, where the jet aims, and where something has exploded.
@@ -651,7 +655,8 @@ func _touched(body: Object, impulse: Vector3, at: Vector3) -> void:
 
 
 ## The holders that a box (scene) may touch. There are thousands near the car: asking each took a millisecond in the step that breaks a wall.
-func _near(box: AABB) -> Array[MeshCut.Holder]:
+## `split`: only meshes of many small things. To ask a collision cell for its box can take 20 ms the first time.
+func _near(box: AABB, split := false) -> Array[MeshCut.Holder]:
 	var out: Array[MeshCut.Holder] = []
 	for n: Variant in _holders:
 		if not is_instance_valid(n) or not _field.has(n):
@@ -662,7 +667,7 @@ func _near(box: AABB) -> Array[MeshCut.Holder]:
 			for z in range(floori(at.z / FIELD_M), floori((at.z + box.size.z) / FIELD_M) + 1):
 				some = some + _field[n].get(Vector2i(x, z), [])
 		for h: MeshCut.Holder in some:
-			if not h.gone and _meets(h, box) and not h in out:
+			if not h.gone and (h.split or not split) and _meets(h, box) and not h in out:
 				out.append(h)
 	return out
 

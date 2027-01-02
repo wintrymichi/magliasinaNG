@@ -81,6 +81,7 @@ var trees: TreeField
 var grass: GrassField
 var levels := Levels.new()
 var casters := Casters.new()
+var chunks := ChunkRange.new()
 var _far_casts := false
 var _last_focus := Vector3.INF
 var _last_cell := Vector2i(1 << 30, 0)
@@ -443,6 +444,7 @@ func _process(_dt: float) -> void:
 		_meshes_left = MESHES_STANDING if not gentle and _stands() else MESHES_A_FRAME
 	_meshes_left -= levels.step(self, _meshes_left)
 	casters.step(self)
+	chunks.step(self)
 	if _far_casts != Daylight.mountains:         # with a low sun the mountains throw their shadow over the valleys
 		_far_casts = Daylight.mountains
 		for k: String in index.far.nodes:
@@ -796,9 +798,12 @@ func _work(j: Dictionary) -> void:
 					if c is InstanceChunk:
 						if not RoadPlants.dress(c.mesh):
 							PotPlants.dress(c.mesh)
-						c.build(true)
 					if c is GeometryInstance3D:
 						InstanceChunk.apply(c)
+				node.set_meta("chunks", ChunkRange.sort_out(node.get_children(), j.here))
+				for c in node.get_children():
+					if c is InstanceChunk:
+						c.build(true)
 				node.set_meta("casters", Casters.sort_out(node.get_children()))
 				node.set_meta("levels", Levels.sort_out(node.get_children(), j.here))
 				for c in node.get_children():

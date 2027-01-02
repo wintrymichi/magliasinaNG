@@ -1437,3 +1437,7 @@ michi, build 41: 13 to 17 fps at 170 to 200 km/h in Lugano, 70 standing. Not rep
 - A script added to a running test series (class_name not yet in the class cache) broke a test that started at that moment: it printed the same error 778,000 times for ten minutes. Commit, import, then start tests.
 - The first step of a picture also holds what a test does after `await physics_frame`: 430 ms of "step game" were the test's own loading of the road net.
 - Still open: the first wall broken where the collision cell was not read yet (40 to 390 ms, now "body not ready" in the log of --slow).
+- The same 64 KB a buffer hold for a MultiMesh: the new hedges and potted plants made 3,300 more lists in central Lugano, 210 MB for 2 MB of places. Three quarters of all lists belonged to detail levels drawn to 50 m,
+  in tiles out to 1.5 km. `ChunkRange` keeps them off the card until the car comes near: 5,600 to 1,340 lists, 265 MB less, so the plants cost nothing. New repeated things should go through InstanceChunk.
+- What `SlowFrames` called "sound" (450 ms after a jump) was the jump itself: code after an `await` runs before the first script. It has a name of its own now, "after waiting".
+- Lumps of a broken wall hung in the air: jammed in the opening, or lying on what was broken later. `Rubble._held_up` asks one piece a step whether anything is under it and lets it fall.

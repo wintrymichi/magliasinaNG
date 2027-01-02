@@ -74,6 +74,17 @@ static func _name_of(n: Node) -> String:
 	return file if file else str(n.name)     # a class inside another file has no path
 
 
+## What goes on after an `await` runs before the first script: a jump of the map was counted as the first script's, which was Sound.
+func _first_mark() -> void:
+	var m := Mark.new()
+	m.of = self
+	m.what = "after waiting"
+	m.process_priority = -(1 << 20)
+	m.process_physics_priority = -(1 << 20)
+	m.process_mode = PROCESS_MODE_ALWAYS
+	add_child(m)
+
+
 func _rank() -> void:
 	if not _fresh:
 		return
@@ -130,6 +141,7 @@ func _ready() -> void:
 	for n in get_tree().root.find_children("*", "Node", true, false):
 		_comes(n)
 	get_tree().node_added.connect(_comes)
+	_first_mark()
 	_last = Time.get_ticks_usec()
 	_began = _last
 	get_tree().physics_frame.connect(func() -> void:

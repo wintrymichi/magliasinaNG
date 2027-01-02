@@ -59,10 +59,10 @@ func _ready() -> void:
 	Graphics.set_option("detail", 1)
 	_ok("another choice of the player's keeps the step", is_equal_approx(InstanceChunk.detail, 0.45))
 	mb[0] = 9000.0
-	for i in 59:
+	for i in 29:
 		l.look(1.0)
 	_ok("room again, not long enough", l.step == 3)
-	for i in 180:
+	for i in 95:
 		l.look(1.0)
 	_ok("room for long: back to what was chosen", l.step == 0 and is_equal_approx(InstanceChunk.detail, 1.0))
 	print("card_limit_test: ", "FAILED %d" % bad if bad else "all ok")
