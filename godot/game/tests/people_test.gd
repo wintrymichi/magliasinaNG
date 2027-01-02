@@ -132,7 +132,14 @@ func _foot(p: People) -> void:
 	await g.step_out()
 	await _steps(30)
 	var me := g.car
-	var o := _alone("marisa", Vector3(0.2, 0.2, -2.6))
+	var by := Vector3(0.2, 0.2, -2.6)
+	for a in 12:             # not into a pole or a wall: she would step aside
+		var to := by.rotated(Vector3.UP, (a + 1) / 2 * (1 if a % 2 else -1) * TAU / 12.0)
+		var hit := p._ground(me.global_transform * to)
+		if hit and p._room(hit.position):
+			by = to
+			break
+	var o := _alone("marisa", by)
 	await _steps(40)
 	await _shot("greet")
 	_ok("there is somebody to talk to", p.nearest(me.global_position) == o)
