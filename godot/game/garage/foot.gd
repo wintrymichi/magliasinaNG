@@ -145,6 +145,7 @@ class Foot extends Ride:
 		game.car.axis_lock_angular_x = true
 		game.car.axis_lock_angular_y = true
 		game.car.axis_lock_angular_z = true
+		game.car.collision_mask |= People.LAYER
 		legs.walk = Vector3.ZERO
 		person.visible = true
 		_from = game.camera.global_transform
@@ -154,6 +155,7 @@ class Foot extends Ride:
 
 	func leave() -> Dictionary:
 		legs.walk = Vector3.ZERO
+		game.car.collision_mask &= ~People.LAYER
 		person.visible = false
 		person.gesture = ""
 		return super()

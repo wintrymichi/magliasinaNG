@@ -20,6 +20,7 @@ var car_sound: CarSound
 var damage: CarDamage
 var world_sound: WorldSound
 var traffic: Traffic
+var people: People
 var trial: TimeTrial                     # the hill climbs
 var ray_tracing: RayTracing              # only while it is switched on and the card can do it
 var hud: Hud
@@ -129,6 +130,9 @@ func _ready() -> void:
 	traffic.on = option("traffic") != "0" and (get_tree().current_scene == self or option("traffic") != "")
 	add_child(traffic)
 	night_lights.traffic = traffic
+	people = People.new(self)
+	people.on = option("people") != "0" and (get_tree().current_scene == self or option("people") != "")
+	add_child(people)
 	loading = LoadingScreen.new()
 	add_child(loading)
 	loading.begin("", null)
@@ -287,6 +291,7 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	car.set_physics_process(true)
 	_speeds = []
 	traffic.restart(at, anew)
+	people.restart(anew)
 	await world.load_now()
 	var under := is_instance_valid(intro) and not intro.over
 	if under:

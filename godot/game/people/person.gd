@@ -43,7 +43,8 @@ const FORE := Vector3(0.1348, -0.2046, -0.018)
 const BLENDER := Quaternion(-0.70710678, 0, 0, 0.70710678)      ## a quarter turn about x
 const BLENDER_BACK := Quaternion(0.70710678, 0, 0, 0.70710678)
 
-static var shader: Shader
+static var shader: Shader                 ## who loads on a thread sets it first
+static var cloth: ShaderMaterial
 
 var who := ""
 var velocity := Vector3.ZERO
@@ -105,11 +106,10 @@ func _init(name_: String, scene: PackedScene) -> void:
 		_bone[skeleton.get_bone_name(i)] = i
 	for k in ["open", "smile", "sad", "blink", "brow_up"]:
 		_shape[k] = mesh.find_blend_shape_by_name(k)
-	if shader == null:
-		shader = load("res://shaders/person.gdshader")
-	var m := ShaderMaterial.new()
-	m.shader = shader
-	mesh.material_override = m
+	if cloth == null:
+		cloth = ShaderMaterial.new()
+		cloth.shader = shader if shader else load("res://shaders/person.gdshader")
+	mesh.material_override = cloth                # one for all: what differs are numbers of the instance
 	mesh.extra_cull_margin = 0.6
 	scale = Vector3.ONE * tall
 
