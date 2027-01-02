@@ -1,4 +1,6 @@
 {
- "bigsoundbank_search": ["rain", "rain car", "rain roof", "thunder", "thunderstorm", "storm", "lightning", "wiper", "windshield", "wet road", "car rain"],
- "commons_search": ["thunder", "thunderstorm", "rain on car roof", "heavy rain", "windshield wiper"]
+ "bigsoundbank": ["summer-rain-on-terrace-s1019", "rain-on-concrete-s1289", "rain-on-puddle-s1290", "rain-on-car-roof-s1293", "big-rain-on-car-roof-s1294",
+  "windshield-wipers-slow-2-s3111", "windshield-wipers-slow-3-s3112", "windshield-wipers-slow-s1509", "truck-passage-on-a-wet-floor-s0574", "thunder-s2718",
+  "thunder-2-s3113", "thunder-3-s3114", "thunder-4-s3115", "thunder-5-s3116", "thunder-6-s3179", "thunder-7-s3180", "thunder-8-s3181", "thunder-9-s3182",
+  "thunder-10-s3183", "thunder-11-s3184"]
 }
