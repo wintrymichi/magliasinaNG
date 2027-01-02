@@ -1754,3 +1754,15 @@ Island posts stayed in the air because their solid box still stood in the island
 - Previews of designed voices lie on a host that the cloud cannot reach, and as links in a page they did not play for the owner. What works: save the design as a voice, generate one real line, put
   the file into the page. Generate calls take the text only inline, so compare the charged credits with the length `batches.py` prints: equal means nothing got lost on the way.
 - A file in a folder that `DirAccess` lists must be in the pack under its own name: `importer="keep"` and `include_filter` (checked with a small project, `--export-pack` and `--main-pack`: all found and opened).
+
+### Build 46, the last points (2027-01-02)
+
+- **Details stayed at 45 % after two ways back.** A step only came back below 80 % of the card, but the number stays at 90 % there (blocks with holes). Now one step is tried where the number
+  has stood still for 30 s and is 2 points below that step's mark; if that was too much, not again before the next loading screen. Not seen on a card yet.
+- **9 s of standing still in a new build.** 122 pipelines drawn, 351 surface, 178 special in one picture, at the first jump behind the sheet; the start's own first picture took 0.3 s, and after it the game believed
+  that the slow one was over. The sheet now also says at the next place that it takes long (after 46).
+- A test series needs its own folder in each script: three tests ran 200 s in a folder without a project, with full use of a core and no result.
+- Exported starts beside three other games run into their 45 s limit (exit 124): first look at what else runs, then at the build.
+- destruction_test --what=island: pieces of a wall and short stumps may stand upright; only metal longer than 1 m counts as a post.
+- The tank stays stuck in one house at Magliaso (tank_ride_test, a solid body near a sign that belongs to no known wall); jet_test --only=gun failed one time in three (wreck 17 m over the
+  ground below it, not looked into).

@@ -457,7 +457,9 @@ func _tell_first_picture() -> void:
 		await RenderingServer.frame_post_draw
 	print("start: place loaded at %d ms, first pictures in %d ms%s" % [t0, Time.get_ticks_msec() - t0,
 			" (first time with this game and card)" if Settings.first_pictures() else ""])
-	Settings.remember_pictures()
+	# short: the card's programs are still to be made, at the next place (46 on the PC: 0.3 s here, 9.1 s at the first jump). The sheet says so there too
+	if Time.get_ticks_msec() - t0 > 2000:
+		Settings.remember_pictures()
 
 
 func is_moving() -> bool:

@@ -37,6 +37,7 @@ var hold := false:
 		hold = v
 		_root.visible = not v
 var _stays := false                      # the sheet of all Ticino, a moment longer than the video
+var _told := 0                            # how often the sheet said that the first picture takes long
 var _held: Array = []                    # the place to show after it
 
 
@@ -203,6 +204,9 @@ func finish() -> void:
 			await get_tree().process_frame
 		if _world:
 			return                          # another place meanwhile
+		_told += 1
+		if _told > 1:
+			Settings.remember_pictures()
 	get_viewport().disable_3d = not _had_3d
 	_fade = create_tween()
 	_fade.tween_interval(0.15)               # the first pictures of a new place are the slow ones

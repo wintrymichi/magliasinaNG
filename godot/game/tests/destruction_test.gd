@@ -282,7 +282,7 @@ func _run(s: Dictionary, what: String) -> void:
 					var under := get_viewport().world_3d.direct_space_state.intersect_ray(q)
 					var air: float = low - under.position.y if under else INF
 					print("the post (%s, %s): upright %.2f, its lowest point %.2f m over the ground, %.1f m from its place" % [b.get_meta("stuff", "?"), c.shape.size, absf(t.basis.y.y), air, t.origin.distance_to(s.at)])
-					if air > 0.3 or absf(t.basis.y.y) > 0.9:
+					if air > 0.3 or absf(t.basis.y.y) > 0.9 and c.shape.size.y > 1.0:      # a short stump may stand
 						fails += 1
 						printerr("FAIL the post hangs")
 	print("our step: mean %.2f, worst %.2f ms; frame median %.1f, 99%% %.1f, longest %.1f ms; pieces moving %d, lying %d, rooms %d, rails bent %d, fallen %d" % [d.stats.step_ms, d.stats.worst_ms,
