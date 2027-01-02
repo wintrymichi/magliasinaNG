@@ -1519,4 +1519,9 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
 - The jagged dark strip beside the line is the sloping edge of the road's own mesh where the ground (1.5 m squares) cuts it: that is in the zone files. The shader only gives it gravel (`lip`).
 - Trying colours: `tests/far_wood_look --grass=3 --watch=<file>` loads once (4 minutes in the cloud) and then draws the list in that file again with the shaders on the disk.
   `look.tscn` with sky and clouds had not drawn after 7 minutes there.
+- The wall beside the road had long folds, wished were small rough stones. No second picture was needed: `crag.png` once more at 6 m instead of 12, turned by 90 degrees, on every steep face
+  (`cut`), with the large sizes weaker there. At 4 m it looked like gravel.
+- Loose stones are part of the meadow's patch mesh (`GrassField._with_stones`, rank 2 and more) and cost no draw; the shader hides them below 1,300 m. Adding to a loaded mesh: set its tangents to null,
+  they were made for the old number of corners and the mesh comes out empty.
+- The road's side gets gravel with tufts of grass. The mesh has no value across the road (its uv are the map's), so "more grass towards the lower edge" can only follow the steepness.
 - Not measured in the cloud: fps and card memory (one more texture, 1024 x 1024; more reads for rock and grass above 1,300 m).
