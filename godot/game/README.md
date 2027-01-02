@@ -94,6 +94,12 @@ player's PC).
 | `air/flight.gd` | How it flies: the stick asks for a pull or a bank, never for a rudder angle, so it cannot spin; the assist comes back to level flight, pulls up before the ground and flares by itself. Wheels on three rays |
 | `air/jet_body.gd`, `air/models/`, `air/jet_materials.gd` | The model, made by [`../jet`](../jet/README.md), and what moves on it |
 | `air/jet_hud.gd`, `air/jet_sound.gd`, `air/jet_trail.gd`, `air/jet_blast.gd`, `shaders/jet_*` | Numbers and pilot's lines, sounds, smoke and vapour, the fire of a crash |
+| `boat/boat.gd`, `garage/barca_*.gd`, `garage/motoscafo_*.gd` | The boats: start at the nearest mooring (`boat/moorings.gd`), hands, views, sounds, getting out at the shore |
+| `boat/boat_physics.gd`, `boat/boat_kind.gd`, `boat/boat_lines.gd` | How a boat swims: the hull in strips, each with buoyancy, planing lift and drag from its own piece of water; engine and propeller |
+| `boat/lake.gd` | Where the water is and how high its waves are at this moment: the one source for physics and picture |
+| `boat/lake_waves.gd`, `shaders/water.gdshader` (`patch_on`) | A net of real waves, 640 m wide, in place of the flat lake round the boat (shader global `lake_patch`) |
+| `boat/boat_wake.gd`, `shaders/wake.glsl` | The boat's own waves and foam, worked out on the card (Tessendorf's iWave, 512 x 512 cells of 0.5 m) |
+| `boat/boat_body.gd`, `boat/boat_spray.gd`, `boat/boat_hud.gd`, `shaders/spray`, `boat_flag` | The model ([`../boats`](../boats/README.md)) with lamps and flag, water in the air, the numbers |
 | `race/races.json` | The hill climbs and rally stages, the very ones of BeamNG: made by `python -m shared.races` out of the missions in `beamng/`, never by hand |
 | `race/time_trial.gd` | One race: lights, clock (it counts physics steps), gates, splits, back to the last checkpoint for 5 s, the starts one drives past |
 | `race/race_book.gd` | Which races can be driven with the zones installed, medals, the five best runs of each (`user://races/times.json`) |
@@ -113,6 +119,10 @@ godot --headless --fixed-fps 120 --path godot/game res://tests/jet_test.tscn -- 
 godot --headless --max-fps 100 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno --only=fast   # does the map keep up at 900 km/h
 godot --headless --fixed-fps 120 --path godot/game res://tests/garage_test.tscn -- --packages=<f> --spawn=agno --traffic=1   # every vehicle fits its sizes; getting out, in, from one into another
 xvfb-run godot --fixed-fps 30 --path godot/game res://tests/jet_look.tscn -- --packages=<f> --spawn=agno --list="runway;air,350,140"   # pictures of it
+godot --headless --fixed-fps 120 --path godot/game res://tests/boat_pool.tscn                               # the boats' physics on an endless lake, no map
+godot --headless --fixed-fps 120 --path godot/game res://tests/boat_test.tscn -- --packages=<f> --spawn=agno   # the boats in the game (needs ti_0_0); --boat=pesca
+xvfb-run godot --fixed-fps 30 --path godot/game res://tests/boat_water.tscn -- --out=<folder> --list="chase,classica,secs=8/back=8.5/up=2.8"   # waves, wake, spray without the map, 30 s a picture; --wake=1
+godot --fixed-fps 30 --path godot/game res://tests/boat_look.tscn -- --packages=<f> --spawn=agno --out=<folder> --list="run,classica,secs=7"   # pictures on the real lake: needs a real card
 godot --headless --fixed-fps 120 --path godot/game --script res://tests/drift_test.gd -- --part=gears  # gearbox, clutch, aids; --part=drift: the drift mode
 xvfb-run godot --fixed-fps 60 --path godot/game res://tests/driving_test.tscn -- --packages=<f>          # the keys of all that in the game
 godot --headless --fixed-fps 120 --path godot/game res://tests/damage_test.tscn                        # blows, no map; with xvfb-run --out=<folder> --stub=1: pictures

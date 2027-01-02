@@ -6,7 +6,7 @@ class Body extends RigidBody3D:
 	var p: BoatPhysics
 	func _physics_process(dt: float) -> void:
 		Lake.clock = fmod(Lake.clock + dt, 384.0)
-		p.step(self, dt)
+		p.push(self, dt)
 
 var bad := 0
 

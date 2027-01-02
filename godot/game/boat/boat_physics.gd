@@ -1,5 +1,5 @@
 class_name BoatPhysics
-extends RefCounted
+extends Mover
 ## How a boat swims, planes, leans, jumps and is pushed. It moves the game's one RigidBody3D (as JetFlight does for the jet).
 ##
 ## The hull is cut into small columns (stations along it, three a side). Each feels the weight of the water it pushes away under the
@@ -122,7 +122,12 @@ func reset() -> void:
 
 
 ## One physics step.
-func step(body: RigidBody3D, dt: float) -> void:
+func step(car: Car, dt: float) -> void:
+	push(car, dt)
+	car.speed = speed
+
+
+func push(body: RigidBody3D, dt: float) -> void:
 	var xf := body.global_transform
 	var b := xf.basis
 	var mid := b * body.center_of_mass
@@ -249,6 +254,7 @@ func step(body: RigidBody3D, dt: float) -> void:
 	turn += b.z * (bank - want) * mass * 5.5 * minf(wet * 2.0, 1.0) * clampf(absf(speed) / 9.0, 0.0, 1.0)
 
 	force -= v * v.length() * 0.6 * 1.9 * 0.45                  # air
+	force -= fwd * speed * absf(speed) * mass * 0.0042 * (1.0 - absf(lever)) * prop_wet      # a propeller that is not driven is a brake
 	body.apply_central_force(force)
 	body.apply_torque(turn)
 
