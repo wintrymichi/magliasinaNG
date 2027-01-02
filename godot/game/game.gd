@@ -69,6 +69,8 @@ func _ready() -> void:
 	add_child(destruction)
 	add_child(DrawAhead.new(DrawAhead.rubble.bind(destruction.rubble)))
 	add_child(DrawAhead.new(DrawAhead.smoke))
+	add_child(DrawAhead.new(SkidMarks.sample))
+	add_child(DrawAhead.new(Exhaust.samples))
 	if option("cold") == "":                # tests: without it, the programs are built while driving
 		add_child(DrawAhead.new(DrawAhead.world))
 	add_child(BlackBox.new(self))
@@ -105,6 +107,10 @@ func _ready() -> void:
 		if key == "lake":
 			_on_lake())
 	add_child(TyreSmoke.new(car))
+	add_child(SkidMarks.new(car))
+	var exhaust := Exhaust.new(car, body, car_sound)
+	exhaust.daylight = daylight
+	add_child(exhaust)
 	add_child(CarShade.new(car))
 	add_child(CarMirror.new(body, daylight))
 	jet = Jet.new(self)
@@ -534,9 +540,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		enter()
 	elif e.is_action_pressed("next_car"):
 		next_car()
-	elif e.is_action_pressed("radio"):
+	elif e.is_action_pressed("radio") and Radio.runs():
 		Radio.turn()
-	elif e.is_action_pressed("radio_next"):
+	elif e.is_action_pressed("radio_next") and Radio.runs():
 		Radio.next_song()
 
 

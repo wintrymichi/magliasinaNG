@@ -53,11 +53,13 @@ func _ready() -> void:
 	for s: String in Radio._intro:
 		_ok("introduced song %s exists" % s, s in Radio.songs)
 	_ok("%d pieces" % ids.size(), ids.size() > 40)
-	for kind: String in ["ident", "ad", "news", "talk", "traffic"]:
-		for h in 24:
-			Sound.hour = h
-			if Radio._piece(kind).is_empty():
-				_ok("%s at %d o'clock" % [kind, h], false)
+	for i in Radio.stations.size():
+		Radio.station = i
+		for kind: String in ["ident", "ad", "news", "talk", "traffic"]:
+			for h in 24:
+				Sound.hour = h
+				if Radio._piece(kind).is_empty():
+					_ok("%s at %d o'clock on %s" % [kind, h, Radio.stations[i].name], false)
 	Sound.hour = 14.0
 	var long := "Una frase lunga, che non finisce mai, perché chi parla alla radio non guarda l'orologio e va avanti. Poi un'altra. E una terza, tanto per dire."
 	var parts := Voices.in_pieces("[laughs] " + long, 60)

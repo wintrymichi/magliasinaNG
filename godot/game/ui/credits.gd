@@ -19,7 +19,9 @@ ambientCG (Lennart Demes) e Poly Haven (Rob Tuytel, Rico Cilliers, Charlotte Bag
 [font_size=20][b]Suoni[/b][/font_size]
 Motori: simulati con firing-order di Meenic (github.com/Meenic/firing-order), licenza MIT
 Caccia: registrazioni di un Saab J 35 Draken di Work With Sounds / Torsten Nilsson (workwithsounds.eu), CC BY 4.0, tagliate e rielaborate
+Scoppi dello scarico: da una registrazione di ARMYTRIX OFFICIAL SECOND CHANNEL (YouTube, su Wikimedia Commons), CC BY 3.0, tagliata e rielaborata
 Tutto il resto: Joseph Sardin, BigSoundBank.com
+Radio: Kevin MacLeod (incompetech.com), CC BY 4.0; noaccordion, Pascal Regnaudin, DeNagua, Mark Bodino, CC BY 3.0; Lucas Gonze, CC0; Pracchia-78 e dischi dal 1911 al 1922, pubblico dominio
 L'elenco completo, con i link, è più sotto.
 
 [font_size=20][b]Caratteri[/b][/font_size]

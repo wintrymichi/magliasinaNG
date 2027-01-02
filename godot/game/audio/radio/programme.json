@@ -14,7 +14,8 @@
      "delio",
      "Radio Boccalino. La radio che si sente bene fino alla galleria."
     ]
-   ]
+   ],
+   "station": "boccalino"
   },
   "sigla_2": {
    "kind": "ident",
@@ -23,7 +24,8 @@
      "delio",
      "[cheerful] Siete su Radio Boccalino, in diretta dal retro di un grotto. Se sentite dei piatti, è la pausa."
     ]
-   ]
+   ],
+   "station": "boccalino"
   },
   "sigla_3": {
    "kind": "ident",
@@ -32,7 +34,8 @@
      "delio",
      "Radio Boccalino. Trasmettiamo da un garage a Cademario, ma con vista."
     ]
-   ]
+   ],
+   "station": "boccalino"
   },
   "sigla_4": {
    "kind": "ident",
@@ -50,7 +53,8 @@
      "spot",
      "Radio Boccalino. Un quarto di merlot, tre quarti di fisarmonica."
     ]
-   ]
+   ],
+   "station": "boccalino"
   },
   "sigla_mattino": {
    "kind": "ident",
@@ -102,7 +106,8 @@
      "delio",
      "[softly] Sono le ore piccole su Radio Boccalino. Se state guidando, piano. Se state dormendo, spegnete la radio, che consuma."
     ]
-   ]
+   ],
+   "station": "boccalino"
   },
   "tangenziale": {
    "kind": "talk",
@@ -360,7 +365,7 @@
    "lines": [
     [
      "mirta",
-     "Le notizie di Radio Boccalino. Malcantone: avvistato un posteggio libero. Sul posto sono accorse quaranta auto. Il posteggio non c'è più."
+     "Le notizie. Malcantone: avvistato un posteggio libero. Sul posto sono accorse quaranta auto. Il posteggio non c'è più."
     ]
    ]
   },
@@ -672,6 +677,266 @@
     [
      "delio",
      "Grotto del Delio. Polenta, brasato, e poi si vede. Si paga in contanti, si ringrazia la signora."
+    ]
+   ]
+  },
+  "grammofono_1": {
+   "kind": "ident",
+   "station": "grammofono",
+   "lines": [
+    [
+     "delio",
+     "Radio Grammofono. Se sentite un fruscio non è la vostra auto. È il millenovecentotredici."
+    ]
+   ]
+  },
+  "grammofono_2": {
+   "kind": "ident",
+   "station": "grammofono",
+   "lines": [
+    [
+     "delio",
+     "Radio Grammofono, solo dischi più vecchi di me. E non è facile."
+    ]
+   ]
+  },
+  "grammofono_3": {
+   "kind": "ident",
+   "station": "grammofono",
+   "lines": [
+    [
+     "delio",
+     "Questo disco ha più di cent'anni e gira ancora. Provate voi."
+    ]
+   ]
+  },
+  "grammofono_4": {
+   "kind": "ident",
+   "station": "grammofono",
+   "lines": [
+    [
+     "delio",
+     "Radio Grammofono. Un momento, che giro la manovella."
+    ]
+   ]
+  },
+  "disco_porta_romana": {
+   "kind": "song",
+   "song": "porta_romana",
+   "lines": [
+    [
+     "delio",
+     "E adesso Porta Romana bella. È milanese, ma alla terza strofa diventa ticinese anche lei."
+    ]
+   ]
+  },
+  "disco_gigogin": {
+   "kind": "song",
+   "song": "gigogin",
+   "lines": [
+    [
+     "delio",
+     "La bella Gigogin. Nella canzone non vuole più mangiare polenta. Infatti in Ticino non si è mai fermata."
+    ]
+   ]
+  },
+  "disco_tarantella_bushwick": {
+   "kind": "song",
+   "song": "tarantella_bushwick",
+   "lines": [
+    [
+     "delio",
+     "Una tarantella. Allacciate le cinture, e anche il nonno."
+    ]
+   ]
+  },
+  "disco_baviera": {
+   "kind": "song",
+   "song": "baviera",
+   "lines": [
+    [
+     "delio",
+     "Questa arriva dalla Baviera. L'hanno fermata al Gottardo, ma è passata."
+    ]
+   ]
+  },
+  "disco_quattro_birre": {
+   "kind": "song",
+   "song": "quattro_birre",
+   "lines": [
+    [
+     "delio",
+     "La polca delle quattro birre. Chi guida ascolta soltanto, e beve gazosa."
+    ]
+   ]
+  },
+  "disco_no_spam": {
+   "kind": "song",
+   "song": "no_spam",
+   "lines": [
+    [
+     "delio",
+     "Una polca. Dedicata a tutti quelli che mi telefonano per la cassa malati."
+    ]
+   ]
+  },
+  "disco_duet_musette": {
+   "kind": "song",
+   "song": "duet_musette",
+   "lines": [
+    [
+     "delio",
+     "Un valzer alla francese. Da ballare in due. In auto uno guida e l'altro immagina."
+    ]
+   ]
+  },
+  "disco_cattails": {
+   "kind": "song",
+   "song": "cattails",
+   "lines": [
+    [
+     "delio",
+     "Una cosa tranquilla. Abbassate il finestrino, se non piove."
+    ]
+   ]
+  },
+  "disco_piuma": {
+   "kind": "song",
+   "song": "piuma",
+   "lines": [
+    [
+     "delio",
+     "Leggera come una piuma. Il contrario della mia polenta."
+    ]
+   ]
+  },
+  "disco_barbarie": {
+   "kind": "song",
+   "song": "barbarie",
+   "lines": [
+    [
+     "delio",
+     "Un organetto di strada. Di quelli che una volta passavano in piazza, e adesso in piazza non trovano posteggio."
+    ]
+   ]
+  },
+  "disco_fiaba_alpina": {
+   "kind": "song",
+   "song": "fiaba_alpina",
+   "lines": [
+    [
+     "delio",
+     "Una fiaba alpina. Ci sono le montagne, c'è la neve, e per una volta non c'è la coda."
+    ]
+   ]
+  },
+  "disco_st_louis": {
+   "kind": "song",
+   "song": "st_louis",
+   "lines": [
+    [
+     "delio",
+     "Una chitarra sola sola. Come me quando c'è da lavare i piatti."
+    ]
+   ]
+  },
+  "disco_ritorno_pietro": {
+   "kind": "song",
+   "song": "ritorno_pietro",
+   "lines": [
+    [
+     "delio",
+     "Pietro Deiro alla fisarmonica, millenovecentotredici. Si intitola Il ritorno di Pietro. Era andato a cercare posteggio."
+    ]
+   ]
+  },
+  "disco_ciribiribin": {
+   "kind": "song",
+   "song": "ciribiribin",
+   "lines": [
+    [
+     "delio",
+     "Ciribiribin. Mia nonna la cantava quando era contenta. L'ho sentita due volte."
+    ]
+   ]
+  },
+  "disco_tesoro_mio": {
+   "kind": "song",
+   "song": "tesoro_mio",
+   "lines": [
+    [
+     "delio",
+     "Tesoro mio, un valzer del millenovecentoundici. A casa mia si dice ancora, ma solo prima di chiedere qualcosa."
+    ]
+   ]
+  },
+  "disco_bersaglieri": {
+   "kind": "song",
+   "song": "bersaglieri",
+   "lines": [
+    [
+     "delio",
+     "I bersaglieri. Questa va di corsa. Voi no, che c'è il cinquanta."
+    ]
+   ]
+  },
+  "disco_verona": {
+   "kind": "song",
+   "song": "verona",
+   "lines": [
+    [
+     "delio",
+     "Il valzer di Verona. Per chi è innamorato, o almeno ben parcheggiato."
+    ]
+   ]
+  },
+  "disco_capriccio": {
+   "kind": "song",
+   "song": "capriccio",
+   "lines": [
+    [
+     "delio",
+     "Pietro Frosini, valzer capriccio. Dieci dita, e sembra che ne abbia prese in prestito altre dieci."
+    ]
+   ]
+  },
+  "disco_carnevale": {
+   "kind": "song",
+   "song": "carnevale",
+   "lines": [
+    [
+     "delio",
+     "Il carnevale di Venezia. Il nostro dura di più, ma loro hanno le barche."
+    ]
+   ]
+  },
+  "disco_estudiantina": {
+   "kind": "song",
+   "song": "estudiantina",
+   "lines": [
+    [
+     "delio",
+     "Quattro mandolini, millenovecentoquindici. Uno era accordato. Scherzo, lo erano quasi tutti."
+    ]
+   ]
+  },
+  "disco_luegit": {
+   "kind": "song",
+   "song": "luegit",
+   "lines": [
+    [
+     "delio",
+     "Dalla Svizzera tedesca, una canzone della sera. Non ho capito le parole, ma nemmeno a Zurigo sono sicuri."
+    ]
+   ]
+  },
+  "disco_luzern": {
+   "kind": "song",
+   "song": "luzern",
+   "lines": [
+    [
+     "delio",
+     "Da Lucerna a Weggis, a piedi, cantando. Era prima dell'abbonamento generale."
     ]
    ]
   }
