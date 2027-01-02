@@ -77,8 +77,8 @@ static func _read(zone: String) -> Variant:
 
 
 func _add(zone: String, m: Variant, there: Dictionary) -> void:
-	if m is not Dictionary or m.get("format") != 1.0:
-		push_error("package %s: no manifest of format 1" % zone)
+	if m is not Dictionary or not m.get("format") in [1.0, 2.0]:
+		push_error("package %s: no manifest of format 1 or 2" % zone)
 		return
 	for i in range(1, int(m.get("parts", 1))):
 		if not there.get("%s.part%d.pck" % [zone, i], false):

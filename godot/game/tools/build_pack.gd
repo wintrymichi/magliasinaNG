@@ -13,7 +13,7 @@ extends SceneTree
 ## The resources go to res://zones/<zone>/ (not in git; the editor can open them) and <out>/<zone>.pck (default:
 ## res://zones/). Files whose hash in the manifest is the one of the last run are not made again.
 
-const FORMAT := 1
+const FORMATS := [1.0, 2.0]    # 2: cells and houses (godot/export/join_far.py)
 const CHUNK_TRIS := 8000        # triangles of repeated things in one node, about
 const WATER_RADIUS := 10       # tiles: as far as the real ground, whose lake bed is dry
 const COVER_M := 60.0          # BeamNG draws it to 30-50 m
@@ -23,7 +23,7 @@ const MAX_BYTES := 1_500_000_000        # of a pack: GitHub takes files up to 2 
 const TEXTURES := 1            # raise when textures are made in another way
 ## Groups drawn without shadows: grass, and the small parts of the houses (frames, dirt, rafters), as in BeamNG.
 const NO_SHADOW := ["cover", "buildings/house_looks"]
-const BUILDER := 16            # raise when the output of this script changes: everything is made again
+const BUILDER := 17            # raise when the output of this script changes: everything is made again
 
 var GAME_FILE := RegEx.create_from_string("(?i)(^|\\s|/)(assets/(materials|meshes)|vehicles|gameengine|levels/(?!ticino/))")
 
@@ -64,8 +64,8 @@ func _initialize() -> void:
 func _run(out: String) -> int:
 	var t0 := Time.get_ticks_msec()
 	manifest = _json(src + "/manifest.json")
-	if manifest.get("format") != float(FORMAT):
-		printerr("format %s, this builder reads %d" % [manifest.get("format"), FORMAT])
+	if not manifest.get("format") in FORMATS:
+		printerr("format %s, this builder reads %s" % [manifest.get("format"), FORMATS])
 		return 1
 	dst = "res://zones/" + str(manifest.zone)
 	for d in ["terrain", "tiles", "mesh", "materials", "col"]:
@@ -436,7 +436,7 @@ func _groups(surfaces: Array) -> Array:
 func _join(list: Array, names: Array) -> Array:
 	var has := {}
 	for a: Array in list:
-		for k in [Mesh.ARRAY_TEX_UV, Mesh.ARRAY_COLOR, Mesh.ARRAY_TANGENT]:
+		for k in [Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_COLOR, Mesh.ARRAY_TANGENT]:
 			if a[k] != null:
 				has[k] = true
 	var out := []
@@ -444,6 +444,7 @@ func _join(list: Array, names: Array) -> Array:
 	var pos := PackedVector3Array()
 	var normal := PackedVector3Array()
 	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
 	var colour := PackedColorArray()
 	var tangent := PackedFloat32Array()
 	var row := PackedByteArray()
@@ -465,6 +466,10 @@ func _join(list: Array, names: Array) -> Array:
 			if a[Mesh.ARRAY_TEX_UV] != null:
 				uv.append_array(a[Mesh.ARRAY_TEX_UV])
 			uv.resize(base + n)
+		if has.has(Mesh.ARRAY_TEX_UV2):
+			if a[Mesh.ARRAY_TEX_UV2] != null:
+				uv2.append_array(a[Mesh.ARRAY_TEX_UV2])
+			uv2.resize(base + n)
 		if has.has(Mesh.ARRAY_COLOR):
 			if a[Mesh.ARRAY_COLOR] != null:
 				colour.append_array(a[Mesh.ARRAY_COLOR])
@@ -500,6 +505,8 @@ func _join(list: Array, names: Array) -> Array:
 	out[Mesh.ARRAY_NORMAL] = normal
 	if has.has(Mesh.ARRAY_TEX_UV):
 		out[Mesh.ARRAY_TEX_UV] = uv
+	if has.has(Mesh.ARRAY_TEX_UV2):
+		out[Mesh.ARRAY_TEX_UV2] = uv2
 	if has.has(Mesh.ARRAY_COLOR):
 		out[Mesh.ARRAY_COLOR] = colour
 	if has.has(Mesh.ARRAY_TANGENT):
@@ -580,7 +587,7 @@ func _arrays(id: String, s: Dictionary, raw: PackedByteArray, base: int) -> Arra
 		a[Mesh.ARRAY_NORMAL] = _part(raw, base, s.normal, n * 12).to_vector3_array()
 	if s.get("uv") != null:
 		a[Mesh.ARRAY_TEX_UV] = _part(raw, base, s.uv, n * 8).to_vector2_array()
-	if s.get("uv2") != null:
+	if s.get("uv2") != null and manifest.format > 1.0:        # before: only the marks of house_looks, for the map's steps
 		a[Mesh.ARRAY_TEX_UV2] = _part(raw, base, s.uv2, n * 8).to_vector2_array()
 	if s.get("color") != null:
 		var b := _part(raw, base, s.color, n * 4)
@@ -865,6 +872,9 @@ func _level(node: GeometryInstance3D, ends: Array, i: int) -> void:
 	node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 
 
+const CASTS_FAR := ["buildings"]        # the joined meshes of other groups begin beyond the reach of the sun's shadows
+
+
 ## The object is not in the collision cells: it collides with its own finest mesh.
 func _solid(root: Node3D, mi: MeshInstance3D) -> void:
 	var body := StaticBody3D.new()
@@ -944,10 +954,10 @@ func _tile_scene(file: String, objects: Array, instances: Array, lights: Array, 
 			var mi := MeshInstance3D.new()
 			mi.mesh = load("%s/mesh/%s_%d.res" % [dst, o.mesh, i])
 			mi.transform = Transform3D(b, _v3(o.p))
-			if o.group in NO_SHADOW:
+			if o.group in NO_SHADOW or o.has("cells") and not o.group in CASTS_FAR:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_level(mi, ends, i)
-			if str(o.group).begins_with("roads/") and _lies_flat(file, mi):
+			if str(o.group).begins_with("roads/") and not o.has("cells") and _lies_flat(file, mi):
 				mi.set_meta("flat", true)
 			if i == 0:
 				mi.set_meta("id", o.id)
@@ -955,9 +965,18 @@ func _tile_scene(file: String, objects: Array, instances: Array, lights: Array, 
 				if o.get("solid", false):
 					_solid(root, mi)
 			mi.add_to_group("g_" + str(o.group).get_slice("/", 0), true)
-			if i < ends.size() - 1 and InstanceChunk.may_leave(mi.mesh.resource_path):
+			if o.has("cells"):                         # the last levels of many pieces (godot/export/join_far.py)
+				mi.set_meta("cells", int(o.cells))
+				mi.set_meta("joined", o.mesh)
+				mi.set_meta("half", mi.mesh.get_aabb().size.length() / 2.0)
+			if o.has("far"):                           # one of these pieces
+				mi.set_meta("far", o.far)
+				mi.set_meta("cell", int(o.cell))
+				mi.set_meta("mid", _v3(o.mid))
+			if (i < ends.size() - 1 or o.has("far")) and InstanceChunk.may_leave(mi.mesh.resource_path):
 				# only named: the game reads it when the car comes near, a coarser one stands in for it until then
-				mi.set_meta("mid", mi.mesh.get_aabb().get_center())
+				if not o.has("far"):
+					mi.set_meta("mid", mi.mesh.get_aabb().get_center())
 				mi.set_meta("soft", InstanceChunk.own_shaders(mi))
 				mi.set_meta("away", mi.mesh.resource_path)
 				mi.mesh = null

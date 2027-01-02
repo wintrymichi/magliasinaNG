@@ -89,6 +89,8 @@ instance uniform float last = 0.0;
 // a whole mesh with detail levels: its middle (w 1), and from where to where this level is drawn
 instance uniform vec4 whole = vec4(0.0);
 instance uniform vec2 whole_span = vec2(0.0);
+// of a mesh that holds the last level of many pieces (godot/export/join_far.py): a bit for each that is also drawn near, as its finer levels are away (Levels)
+instance uniform ivec4 stand_in = ivec4(0);
 
 #ifndef LATE
 varying vec4 vcol;
@@ -131,6 +133,27 @@ void vertex() {
 	change = vec3(1.0, 0.0, max(last, INSTANCE_CUSTOM.w));
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	rel = place.xz - MAIN_CAM_INV_VIEW_MATRIX[3].xz;
+	// UV2 (FORMAT.md, "Cells and houses"). x: the middle of the house it belongs to, and the number of the piece; y: the middle of the piece and its distance
+	float own = -1.0;
+	int piece = 0;
+	vec3 mid = whole.xyz;
+	float whole_from = whole_span.x * detail;
+	bool stands_in = false;
+	if (UV2.x >= 65536.0) {
+		int code = int(UV2.x);
+		if ((code & 65535) != 65535) {
+			own = house_grain(code & 65535);
+			vec2 off = vec2(float(code & 255), float(code >> 8 & 255)) * 1.5 - place.xz;
+			rel += off - TILE_M * round(off / TILE_M);
+		}
+		piece = int(UV2.y);
+		if (piece > 0) {
+			mid = vec3(float(piece & 63), float(piece >> 6 & 63), float(piece >> 12 & 63)) * 8.0 + vec3(-60.0, 0.0, -444.0);
+			whole_from = float(piece >> 18) * 24.0 * detail;
+			int n = (code >> 16) - 1;
+			stands_in = (stand_in[n >> 5] >> (n & 31) & 1) != 0;
+		}
+	}
 	if (INSTANCE_CUSTOM.x + INSTANCE_CUSTOM.y > 0.0) {
 		float d = distance(MODEL_MATRIX[3].xyz, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
 		vec2 span = INSTANCE_CUSTOM.xy * (INSTANCE_CUSTOM.z > 0.0 ? grass : detail);
@@ -144,9 +167,19 @@ void vertex() {
 		}
 	}
 	if (whole.w > 0.0) {
-		float d = distance((MODEL_MATRIX * vec4(whole.xyz, 1.0)).xyz, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
-		if (whole_span.x > 0.0) change.x = smoothstep(whole_span.x * detail * 0.9, whole_span.x * detail * 1.1, d);
+		float d = distance((MODEL_MATRIX * vec4(mid, 1.0)).xyz, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
+		if (whole_from > 0.0 && !stands_in) change.x = smoothstep(whole_from * 0.9, whole_from * 1.1, d);
 		if (whole_span.y > 0.0) change.y = smoothstep(whole_span.y * detail * 0.9, whole_span.y * detail * 1.1, d);
+	}
+	if (own >= 0.0) {
+		// a house is there as a whole or not at all: pixel by pixel its window frames far away were a cloud of white dots. Only what gives way to
+		// its likeness of the far view goes in the pattern that has there.
+		bool near_end = change.z > 0.0 && change.z <= 1000.0;
+		if (own < change.y || own >= change.x || near_end && own < tile_fade(rel, change.z)) VERTEX = vec3(0.0);
+		change = vec3(1.0, 0.0, near_end ? 0.0 : change.z);
+		rel = place.xz - MAIN_CAM_INV_VIEW_MATRIX[3].xz;
+	} else if (piece > 0 && (change.x <= 0.0 || change.y >= 1.0)) {
+		VERTEX = vec3(0.0);
 	}
 	marks = vec2(-100.0);
 #ifdef MANY

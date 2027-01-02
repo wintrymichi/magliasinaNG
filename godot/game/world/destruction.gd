@@ -345,7 +345,7 @@ func _holder(c: MeshInstance3D) -> MeshCut.Holder:
 	if c.mesh is not ArrayMesh or not c.basis.is_equal_approx(Basis.IDENTITY):
 		return null
 	# a coarser level, also when it stands in for the finest (Levels): only what is seen from afar needs holes in it
-	var coarse := c.visibility_range_begin > 0.0 or c.mesh.resource_path != "" and not c.mesh.resource_path.ends_with("_0.res")
+	var coarse := c.visibility_range_begin > 0.0 or c.has_meta("cells") or c.mesh.resource_path != "" and not c.mesh.resource_path.ends_with("_0.res")
 	var props: bool = c.is_in_group("g_props")
 	if not (props or c.is_in_group("g_buildings") or c.is_in_group("g_walls") or c.is_in_group("g_house_looks")):
 		return null

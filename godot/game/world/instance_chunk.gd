@@ -30,12 +30,12 @@ static var detail_was := 1.0
 ## Sets the distances of anything of a tile that has detail levels. `n` keeps the packaged ones as meta.
 static func apply(n: GeometryInstance3D) -> void:
 	var own: Vector2 = n.get_meta("span", Vector2(n.visibility_range_begin, n.visibility_range_end))
-	if own == Vector2.ZERO and not n.has_meta("span"):      # with "span": the last level, standing in for all the finer ones
+	if own == Vector2.ZERO and not n.has_meta("span") and not n.has_meta("cells"):      # with "span": the last level, standing in for all the finer ones
 		return
 	n.set_meta("span", own)
 	var k := minf(detail, detail_was)
 	var k_end := maxf(detail, detail_was)
-	var h := 0.0
+	var h: float = n.get_meta("half", 0.0)               # of a mesh that holds pieces of a whole tile: each measures by its own middle
 	var c := n as InstanceChunk
 	if c:
 		h = c.half
