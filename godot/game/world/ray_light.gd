@@ -21,7 +21,7 @@ var gathered := 0                        ## pictures since the camera stands sti
 const SHADE := Color(0.82, 0.97, 1.25)   ## by day: the drawn sky is nearly white as a whole, and shade was browner than in the target pictures
 static var sky_gain := 1.15              ## of the sky by day
 static var bounce_gain := 1.25           ## of what sunlit things throw back
-var halves := 2                          ## a path for every so many pixels each way
+var halves := int(Game.option("ray_step", "3"))                          ## a path for every so many pixels each way
 var bounces := 3                         ## of path tracing
 var _r := {}
 var _rd: RenderingDevice

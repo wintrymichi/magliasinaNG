@@ -82,7 +82,7 @@ func mesh(parts: Array, box: AABB) -> int:
 	var c := rd.compute_list_begin()
 	rd.compute_list_bind_compute_pipeline(c, _pipes.tris[1])
 	rd.compute_list_bind_uniform_set(c, _uniforms("tris", "tris", [_scratch.keys_[0], _scratch.raw[0], _scratch.positions[0], _scratch.words[0], _scratch.indices[0]]), 0)
-	var s := Vector3.ONE / box.size.max(Vector3.ONE * 0.001)
+	var s := Vector3.ONE / maxf(box.get_longest_axis_size(), 0.001)        # the same for all: a flat mesh cut by height first made poor trees
 	var head := PackedFloat32Array([box.position.x, box.position.y, box.position.z, 0.0, s.x, s.y, s.z, 0.0]).to_byte_array()
 	var at := 0
 	for p: Array in parts:
@@ -96,9 +96,11 @@ func mesh(parts: Array, box: AABB) -> int:
 
 
 ## The tree of things. `places`: 12 numbers each, `roots`: the tree of each one's mesh; `groups`: [place of the group in the scene, first, count, how far from the eye one of
-## them counts].
+## them counts, cut: each comes as 2^cut pieces].
 func all_things(places: PackedFloat32Array, roots: PackedInt32Array, groups: Array, eye: Vector3, reach: float) -> void:
-	var n := places.size() / 12
+	var n := 0
+	for g: Array in groups:
+		n += g[2] << (g[4] as int)
 	var slots := maxi(nearest_po2(n), 1024)
 	_make_room(slots)
 	var b := places.to_byte_array()
@@ -108,10 +110,13 @@ func all_things(places: PackedFloat32Array, roots: PackedInt32Array, groups: Arr
 	var c := rd.compute_list_begin()
 	rd.compute_list_bind_compute_pipeline(c, _pipes.things[1])
 	rd.compute_list_bind_uniform_set(c, _uniforms("things", "things", [_scratch.keys_[0], _scratch.raw[0], _scratch.places[0], nodes, things, _scratch.roots[0]]), 0)
+	var at := 0
 	for g: Array in groups:
-		var push := PackedFloat32Array([g[0].x, g[0].y, g[0].z, g[3], eye.x, eye.y, eye.z, reach]).to_byte_array() + PackedInt32Array([g[1], g[2], 0, 0]).to_byte_array()
+		var push := PackedFloat32Array([g[0].x, g[0].y, g[0].z, g[3], eye.x, eye.y, eye.z, reach]).to_byte_array() + PackedInt32Array([g[1], g[2], g[4], at]).to_byte_array()
 		rd.compute_list_set_push_constant(c, push, push.size())
-		rd.compute_list_dispatch(c, (g[2] + 63) / 64, 1, 1)
+		var pieces: int = g[2] << (g[4] as int)
+		rd.compute_list_dispatch(c, (pieces + 63) / 64, 1, 1)
+		at += pieces
 	_tree(c, n, slots, 0, true)
 	rd.compute_list_end()
 

@@ -35,7 +35,7 @@ func _ready() -> void:
 	var all := []                          # [transform, corners]
 	for m: Array in meshes:
 		var count := 1 if m[1].size() > 7000 else 7
-		groups.append([Vector3(3, 0, -2), places.size() / 12, count, 100.0])
+		groups.append([Vector3(3, 0, -2), places.size() / 12, count, 100.0, groups.size() % 5])
 		for i in count:
 			roots.append(m[0])
 			var xf := Transform3D(Basis.from_euler(Vector3(randf(), randf() * 6.0, 0)).scaled(Vector3.ONE * randf_range(0.5, 1.5)), Vector3(randf_range(-30, 30), randf_range(-5, 5), randf_range(-30, 30)))

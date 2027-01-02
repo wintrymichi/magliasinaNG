@@ -3,6 +3,7 @@
 // Ray traced reflections (world/ray_tracing.gd). Runs after the sky, before the engine adds its separate picture of the
 // reflections (`specular`). There every smooth surface mirrors only the sky; where a ray meets a house, a road or a tree,
 // that light is exchanged for the light of what was met. How strongly a surface mirrors stays the engine's own work.
+// trace 2: see rt_light_mix.glsl
 #include "rt_trace.glslinc"
 
 layout(local_size_x = 8, local_size_y = 8) in;

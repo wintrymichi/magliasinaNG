@@ -16,6 +16,7 @@ const TRIANGLES := 2_500_000             ## that fit, 128 bytes each
 const AT_ONCE := 60_000                  ## triangles of new meshes in a frame
 const MS_A_FRAME := 1.5
 const EVERY := 0.35
+const CUT := 4                           ## a mesh of more than 20 m across comes as 2^CUT pieces
 const AGAIN := 90.0                      ## m
 
 var world: TicinoWorld
@@ -281,7 +282,7 @@ func _build() -> void:
 					continue
 				_ground[k] = e
 				late = Time.get_ticks_usec() - t0 > MS_A_FRAME * 1000.0 and not hurry
-			what.append([n.position, _ground[k], null, null])
+			what.append([n.position, _ground[k], null, null, CUT])
 			continue
 		if not _tiles.has(k):
 			if late:
@@ -298,7 +299,7 @@ func _build() -> void:
 					new[a[0]] = far
 				continue
 			if _meshes[a[0]] >= 0:
-				what.append([n.position, _meshes[a[0]], a[1], a[4]])
+				what.append([n.position, _meshes[a[0]], a[1], a[4], CUT if a[3] > 10.0 else 0])
 	_wanted = [] if _full else new.keys()
 	_wanted.sort_custom(func(a: Mesh, b: Mesh) -> bool: return new[a] > new[b])
 	if OS.is_debug_build() and hurry and not new.is_empty():
@@ -315,6 +316,7 @@ func _build() -> void:
 	var places := PackedFloat32Array()
 	var roots := PackedInt32Array()
 	var groups := []
+	var pieces := 0
 	for w: Array in what:
 		var n := 1
 		if w[3] == null:
@@ -322,25 +324,27 @@ func _build() -> void:
 			places.append_array([xf.basis.x.x, xf.basis.y.x, xf.basis.z.x, xf.origin.x, xf.basis.x.y, xf.basis.y.y, xf.basis.z.y, xf.origin.y,
 					xf.basis.x.z, xf.basis.y.z, xf.basis.z.z, xf.origin.z])
 			roots.append(w[1])
-			if not groups.is_empty() and groups[-1][3] > 1e8 and groups[-1][0] == w[0]:
+			if not groups.is_empty() and groups[-1][3] > 1e8 and groups[-1][0] == w[0] and groups[-1][4] == w[4]:
 				groups[-1][2] += 1
 			else:
-				groups.append([w[0], roots.size() - 1, 1, 1e9])
+				groups.append([w[0], roots.size() - 1, 1, 1e9, w[4]])
+			pieces += 1 << (w[4] as int)
 		else:
 			n = w[3].size() / 12
-			if roots.size() + n > MAX_INSTANCES:
+			if pieces + n > MAX_INSTANCES:
 				continue
-			groups.append([w[0] + (w[2] as Transform3D).origin, roots.size(), n, TREES])
+			groups.append([w[0] + (w[2] as Transform3D).origin, roots.size(), n, TREES, 0])
+			pieces += n
 			places.append_array(w[3])
 			var r := PackedInt32Array()
 			r.resize(n)
 			r.fill(w[1])
 			roots.append_array(r)
-		if roots.size() >= MAX_INSTANCES:
+		if pieces >= MAX_INSTANCES - 16:
 			break
 	builder.all_things(places, roots, groups, eye, RADIUS + 200.0)
 	_ready_to_trace(true)
-	stats = {"meshes": _meshes.size(), "things": roots.size(), "groups": groups.size(), "surfaces": _used.s, "triangles": builder.used, "pictures": _used.p,
+	stats = {"meshes": _meshes.size(), "things": roots.size(), "pieces": pieces, "groups": groups.size(), "surfaces": _used.s, "triangles": builder.used, "pictures": _used.p,
 			"ms": (Time.get_ticks_usec() - t0) / 1000.0}
 
 

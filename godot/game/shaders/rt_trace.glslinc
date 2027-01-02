@@ -60,6 +60,7 @@ Hit trace(vec3 from, vec3 dir, float most, bool any_) {
 	const uint BACK = 0xFFFFFFFEu;       // on the pile: the mesh is done, back to the tree of things
 	Hit h = Hit(most, NONE, 0u, vec2(0.0));
 	uint pile[48];
+	float away[48];                      // how far that box is: not looked at any more once something nearer was hit
 	int sp = 0;
 	vec3 o = from, d = dir, inv = 1.0 / safe(dir);
 	bool low = false;
@@ -73,7 +74,7 @@ Hit trace(vec3 from, vec3 dir, float most, bool any_) {
 			float ta = near_box(n.amin, n.amax, o, inv, h.t), tb = n.b == NONE ? 1e30 : near_box(n.bmin, n.bmax, o, inv, h.t);
 			if (ta < 1e30 || tb < 1e30) {
 				bool first = ta <= tb;
-				if (max(ta, tb) < 1e30 && sp < 47) pile[sp++] = first ? n.b : n.a;
+				if (max(ta, tb) < 1e30 && sp < 47) { away[sp] = max(ta, tb); pile[sp++] = first ? n.b : n.a; }
 				at = first ? n.a : n.b;
 				pop = false;
 			}
@@ -85,7 +86,7 @@ Hit trace(vec3 from, vec3 dir, float most, bool any_) {
 			inv = 1.0 / safe(d);
 			at = floatBitsToUint(things[thing * 4u + 3u].x);
 			low = true;
-			if (sp < 48) pile[sp++] = BACK;
+			if (sp < 48) { away[sp] = 0.0; pile[sp++] = BACK; }
 			pop = false;
 		} else {
 			uint k = at & ~LEAF;
@@ -121,7 +122,7 @@ Hit trace(vec3 from, vec3 dir, float most, bool any_) {
 					d = dir;
 					inv = 1.0 / safe(dir);
 				}
-			} while (at == BACK);
+			} while (at == BACK || away[sp] > h.t);
 		}
 		if (steps_ > 2000) return h;
 	}

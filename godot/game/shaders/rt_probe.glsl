@@ -1,6 +1,7 @@
 #[compute]
 #version 450
 // Tests (tests/rays_test.gd): rays from a list, what they hit and how many nodes they visited.
+// trace 2: see rt_light_mix.glsl
 #include "rt_trace.glslinc"
 layout(local_size_x = 64) in;
 layout(set = 0, binding = 0, std430) readonly buffer Rays { vec4 rays[]; };        // from, most; direction

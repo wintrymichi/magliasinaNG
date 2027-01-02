@@ -108,6 +108,33 @@ func _run() -> void:
 				var l := part.substr(8).split_floats(",")
 				RayLight.sky_gain = l[0]
 				RayLight.bounce_gain = l[1]
+			elif part.begins_with("raydump="):    # the triangles and places of the rays' trees into a folder, to try other trees on them outside
+				var rt: RayTracing = g.ray_tracing
+				var rd := RenderingServer.get_rendering_device()
+				for w: Array in [["tris", rt.builder.tris, rt.builder.used * 64], ["nodes", rt.builder.nodes, rt.builder.used * 64], ["things", rt.builder.things, int(rt.stats.things) * 64], ["tops", rt.builder.tops, int(rt.stats.things) * 64]]:
+					FileAccess.open("%s/%s.bin" % [part.substr(8).replace("|", "/"), w[0]], FileAccess.WRITE).store_buffer(rd.buffer_get_data(w[1], 0, w[2]))
+				FileAccess.open("%s/eye.bin" % part.substr(8).replace("|", "/"), FileAccess.WRITE).store_buffer(PackedFloat32Array([g.car.global_position.x, g.car.global_position.y, g.car.global_position.z, g.daylight._light.sun_dir.x, g.daylight._light.sun_dir.y, g.daylight._light.sun_dir.z]).to_byte_array())
+			elif part == "probe":                 # how many nodes light's rays visit here: from 1.5 m round the car, upwards and to the sun
+				var eye: Vector3 = g.car.global_position
+				seed(3)
+				for most: float in [260.0, 120.0, 60.0]:
+					var rays := PackedFloat32Array()
+					for i in 4096:
+						var at := eye + Vector3(randf_range(-40, 40), 1.5, randf_range(-40, 40))
+						var d := Vector3(randfn(0, 1), absf(randfn(0, 1)) * 1.3, randfn(0, 1)).normalized()
+						if most < 100.0:
+							d = g.daylight._light.sun_dir
+						rays.append_array([at.x, at.y, at.z, most if most > 100.0 else 400.0, d.x, d.y, d.z, 0.0])
+					var rt: RayTracing = g.ray_tracing
+					var got := (load("res://tests/rays_test.gd") as GDScript).call("probe", RenderingServer.get_rendering_device(), rt.builder, rays, rt._surfaces, rt._pictures, rt._sampler, rt._ground_repeats) as PackedFloat32Array
+					var nodes := 0.0
+					var top := 0.0
+					var hit := 0
+					for i in 4096:
+						nodes += got[i * 8 + 1]
+						top = maxf(top, got[i * 8 + 1])
+						hit += int(got[i * 8] >= 0.0)
+					print("rays up to %s: %.0f nodes each, at most %.0f, %d %% hit" % ["the sun" if most < 100.0 else str(most), nodes / 4096, top, hit * 100 / 4096])
 			elif part.begins_with("body="):
 				g.body.visible = part != "body=0"
 			elif part.begins_with("eye="):        # 0 behind, 1 bonnet, 2 driver
