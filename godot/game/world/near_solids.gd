@@ -468,6 +468,8 @@ static func rule_for(file: String, box: AABB) -> Dictionary:
 	for k in ["light", "lamp", "pole", "post"]:
 		if k in n and tall > 2.0:
 			return {"kind": "post", "size": Vector2(0.11, 3.0), "mid": Vector3(0, 1.4, 0), "stuff": "wood" if "wood" in n else "metal"}
+	if "railing_" in n:                  # thin bars: they give much earlier than a beam made to stop cars
+		return {"kind": "box", "size": box.size.max(Vector3.ONE * 0.12), "mid": box.get_center(), "stuff": "metal", "rail": true, "give": 0.35}
 	if "guardrail" in n:
 		return {"kind": "box", "size": box.size.max(Vector3.ONE * 0.12), "mid": box.get_center(), "stuff": "metal", "rail": true}
 	if maxf(box.size.x, box.size.z) > 4.5 or tall < 0.25:

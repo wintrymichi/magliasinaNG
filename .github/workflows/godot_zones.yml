@@ -144,6 +144,7 @@ jobs:
             pip install --quiet rapidocr-onnxruntime==1.2.3
             python godot/export/shopwins.py "w/pkg/$ZONE"
           fi
+          if [ "$ZONE" != far ]; then python godot/export/railings.py "w/pkg/$ZONE"; fi        # railings of hand-made places: out of the lane, no two rows, new models
           rm -rf w/base w/zone w/own w/near w/free w/cc0
       - name: Pack
         run: |

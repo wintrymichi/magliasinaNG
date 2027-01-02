@@ -39,6 +39,7 @@ holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the p
 | `godot/game/world/rubble/rubble*.jpg`: rubble | Amal Kumar (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/rubble |
 | the other `textures/*.png` drawn by `shared/assets/make.py` (leaves, grass blades, fern, birch bark, wire mesh, road wear) | MagliasinaNG | CC BY-NC 4.0 | our code, no picture read |
 | `meshes/*.tdm` drawn by `shared/assets/make.py` (trees, bushes, rocks, guard rails, street furniture) | MagliasinaNG | CC BY-NC 4.0 | our code; only the outer sizes of the replaced models were measured |
+| `game/rails/` and `rails/`: guard rail, its ends, two railings, the picture of the zinc (`rails/make_rails.py`, modelled in Blender) | MagliasinaNG | CC BY-NC 4.0 | our code, no picture or model of others |
 | Textures of buildings, signs, walls, tracks and shops of the level (list in `shared/asset_map.json`, "textures") | MagliasinaNG | CC BY-NC 4.0 | drawn by `beamng/pipeline`, checked writer by writer |
 | `godot/game/traffic/models.bin`: the eight vehicles of the traffic | MagliasinaNG | CC BY-NC 4.0 | made of curves by `godot/cars/traffic/make_traffic.py`, no model read, no brand |
 | `godot/game/traffic/plates.png`: letters and arms of the number plates | MagliasinaNG; letters from Archivo | CC BY-NC 4.0; font OFL 1.1 | drawn by `godot/cars/traffic/make_plates.py`; the numbers are made up |
