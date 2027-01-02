@@ -47,8 +47,9 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = linear(COLOR.rgb);
-	float open = COLOR.a;
+	// within limits: with MSAA a pixel at the edge of a small triangle reads beyond its corners, far heads glowed like lamps
+	vec3 c = linear(clamp(COLOR.rgb, 0.0, 1.0));
+	float open = clamp(COLOR.a, 0.0, 1.0);
 	float rough = 0.85;
 	float spec = 0.35;
 	float near = 1.0 - smoothstep(0.0009, 0.0030, max(fwidth(at.y), fwidth(at.x)));     // 1: the threads can be told apart
