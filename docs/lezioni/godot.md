@@ -1057,6 +1057,8 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 
 - An additive, unshaded box that is marched through (`exhaust_fire.gdshader`) showed as a pale box at night: the scene's fog is added to every pixel of it.
   Such a shader needs `fog_disabled`.
+- Fire that is only added (`blend_add`) to a sunlit road turns to cream: the grey of the road comes on top of the orange (seen on the main PC, 2027-01-02).
+  `blend_premul_alpha` with the fire's thickness in ALPHA covers part of what is behind it.
 - The same fire is orange by day and a white spot at night, when the exposure is wide open: `Exhaust` takes `daylight.night` into account.
 - `engine.throttle` is no measure of the driver's foot, the traction control and the shifts cut it: the bangs of a lift look at `car.gas`.
 - A tyre mark must not end when the wheel grips for a moment: the ABS cut one braking into dozens of pieces (one node each). `SkidMarks.GAP`.
