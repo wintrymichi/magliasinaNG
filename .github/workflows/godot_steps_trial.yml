@@ -66,7 +66,7 @@ jobs:
           [ "$STEPS" != - ] || STEPS=""          # -: the zip has every step already (trial_line.yml)
           for s in ${STEPS//,/ }; do
             MAGLIASO_ROOT="$GITHUB_WORKSPACE/w/root" MAGLIASO_LEVEL_NAME="$N" MAGLIASO_ZONE="$GITHUB_WORKSPACE/beamng/ticino/zones/ti/$N.json" \
-              python -c "import importlib, sys; n = sys.argv[1]; getattr(importlib.import_module(n), n + '_step')(sys.argv[2])" "$s" "$GITHUB_WORKSPACE/w/src"
+              python -c "import importlib, sys; n = sys.argv[1]; m = importlib.import_module(n); getattr(m, n + '_step', getattr(m, 'main', None))(sys.argv[2])" "$s" "$GITHUB_WORKSPACE/w/src"
           done
       - name: Slice, base and free textures
         run: |
