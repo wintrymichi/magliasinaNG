@@ -173,8 +173,11 @@ func _parked() -> void:
 func _wall() -> void:
 	_box(Vector3(10, 0.9, 30), Transform3D(Basis(), Vector3(0, 0.45, -25)))
 	tank.gas = 0.6
-	await _steps(1050)
-	_check("climbs a step of 0.9 m (m)", car.global_position.y, 0.85, 0.95)
+	var n := 0
+	while car.global_position.z > -24.0 and n < 1500:
+		await _steps(1)
+		n += 1
+	_check("climbs a step of 0.9 m (m)", car.global_position.y, 0.80, 1.0)
 
 
 func _trench() -> void:

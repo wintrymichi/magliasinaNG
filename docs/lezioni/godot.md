@@ -1593,3 +1593,16 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
 - PC, build 45: driving 3.4 s after leaving the camera 5 km away (44: 24.3 s), 5.9 s from 10 km, highest 93 and 96 % of the card. But the details never came back: a step was taken back only 7 % below its mark
   for 30 s, and after jumps the card stays at 87 %, because half empty blocks count as full. Now the marks are 89, 92 and 94 %, a step comes back 1.5 % below its mark after 20 s, and nothing is
   judged until 12 s after a loading screen unless the card is over 100 %. What keeps it from swinging is only the longer wait after a step that came back too early.
+
+## The tank (2027-01-02)
+
+- It is a `Ride` with a `Mover` on the game's own body (56,000 kg): `Destruction` reads mass, speed and size of `game.car` and needs no second way in. `Ride.board()` switches
+  the breaking of houses off, as the jet needs it; the tank switches it on again after `super()`.
+- A test that runs with `--script` is compiled before the autoloads exist: anything that reaches `Driving` or `Graphics` (every `Ride`) fails with "Identifier not found: Driving".
+  Such a test needs a scene (`tank_test.tscn`).
+- The idlers must see an edge before the hull's box meets it. With rays straight down from their axles a step of 0.9 m stopped the tank dead. Now they also look 0.2 and 0.35 m ahead,
+  from 0.35 m above the axle, and the lower box of the hull is shorter than the tracks.
+- Tracks that turn slide sideways: the tank turns with about 60 % of the speed that the two belts differ by, so `SPIN` asks for more than is wanted.
+- `np.convolve` with a window of 26,000 samples takes minutes for a few seconds of sound: `recordings.steady` goes by the spectrum now, same result, 2 s for all of the tank's sounds.
+- A car of the traffic that was only touched drives on after 2.5 s and its body is freed: a test that holds on to one must set `pushed`.
+- bpy: a turned part whose outline does not close at the axis was capped; rings (tyres) need `ring=True` in `lathe`, or the wheels are black discs.
