@@ -4,6 +4,7 @@ extends Node
 
 
 func _ready() -> void:
+	TicinoMap.one().start([])
 	var w := TicinoWorld.new()
 	w.index.load_from([Game.option("packages")])
 	var s: Dictionary = w.index.spawns[0]

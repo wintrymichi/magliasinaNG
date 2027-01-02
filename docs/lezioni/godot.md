@@ -1196,8 +1196,12 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
   - All thought and moved in every picture: now by distance and view at 30, 16 or 5 a second, and glide between. No shadow beyond 38 m, no fingers and toes beyond 22 m.
   - `tests/people_cost` (headless, 12 people, somebody replaced every 2 s): mean 0.37 to 0.24 ms, slowest 1 % 1.38 to 0.60, slowest 2.1 to 0.8 ms. Two such tests at the same time
     on four cores measure each other: slowest 1 % was 7 ms.
-- One head in build 40 was white with a glow, eyes and brows right. Not reproduced: all models have sound colours and normals, and all twelve look right near and far with glow, MSAA and
-  TAA. Closed are the three ways the shader had to get there: the light under the skin, the unlimited `gaze.z` (reddens the head only), a normal of length 0 in the bumps.
+- Heads of people 20 m and more away glowed like lamps in build 40, different ones each time. With MSAA a pixel at the edge of a triangle can read the vertex colour beyond the triangle's
+  corners; on triangles smaller than a pixel far beyond, and the power of 2.4 from sRGB makes thousands of it, or NaN below 0. Seen in the cloud with MSAA 4x, `glow` and the figures at 25 m, not
+  at 5 m and not at 22 m with TAA beside it. Every shader that reads `COLOR` through a power clamps it first. Neither the light under the skin nor `gaze.z` had to do with it.
+- People stood on the roadway beside the kerb: a place was any asphalt 2.5 to 5.6 m from the lane's middle. The pavement has no name of its own in the collision (`ASPHALT` as the road, or `CONCRETE`), so
+  `People._kerb` feels its way outwards from the lane for the kerb: a strip of `CONCRETE` or a step of 5 cm in 25. `_on_pavement` then asks that the place lies higher than the road before the
+  kerb, for who walks too. No kerb, no people.
 - The software renderer needs minutes for one picture of the whole game at full quality. For figures alone a tiny project with links to `people/` and the shader gives one in ten seconds.
 
 ## Sunset and daylight after all the owner's target pictures (2027-01-02)
@@ -1321,6 +1325,8 @@ sunlit ground and walls throw back.
   switches the 3D view off meanwhile: 57 s. An unknown name in `--list` (`graphics=indirect:0`) is taken silently: the option is `indirect=0`.
 - After a change in a shader the software renderer needs 5 to 8 minutes for the first picture, then it has the shaders in its cache. Two places in one run
   need more than 15 GB.
+- The level's starting places are no place names: "race_101_monte_bre", "mid", and a `ti_1_0_spawn_magliaso` that stands in Lugano. Maps and the search
+  take swisstopo's names, and of the starting places only the `spot_` ones, with Italian names in `MapPlaces.SPOTS`.
 - R and the signpost put the car into the right lane, a quarter of the road's width from its middle. On a road of 5.4 m in Paradiso a wall stands 1.5 m
   from there: the car started in contact with it and was pushed 0.7 m aside, now and then with two wheels in the air. `Game._room_near` now asks
   `Car.fits` and takes the nearest free spot on the same road (its middle, or up to 9 m along). "On asphalt, upright" did not find it: a test that puts

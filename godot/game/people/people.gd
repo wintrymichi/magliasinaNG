@@ -27,6 +27,7 @@ const HABITS := {"ermes": ["hips", "drink", "", "crossed"], "marisa": ["hips", "
 		"urs": ["", "think", "point", "hips"], "salvatore": ["", "crossed", ""], "bernasconi": ["radar", "radar", "hips"], "cantoniere": ["drink", "hips", "crossed"],
 		"giulia": ["phone", "phone", "crossed", ""], "contessa": ["", "hips", "think"], "ornella": ["hips", "crossed", ""], "nello": ["hips", "think", ""]}
 
+const NO_PAVEMENT := ["GRASS", "LEAVES_STRONG", "LEAVES_THIN", "WATER", "ROCK", "METAL", "GLASS", "DIRT"]
 enum { PASS, GREET, TALK, HORN, NEAR, HIT }
 
 class One:
@@ -35,6 +36,8 @@ class One:
 	var link := -1
 	var s := 0.0
 	var off := 0.0
+	var edge := 0.0                       # where the pavement begins
+	var spot := Vector3.INF               # where who does not walk belongs, INF: here
 	var way := 1.0                        # along the lane or against it
 	var walks := false
 	var pace := 1.3
@@ -131,6 +134,8 @@ func _ready() -> void:
 		_epoch += 1
 		for o in all:
 			o.at += by
+			if o.spot != Vector3.INF:
+				o.spot += by
 			o.ground += by.y
 			o.person.global_position += by
 			if o.body:
@@ -369,21 +374,68 @@ func _find() -> Dictionary:
 	var way := _lane_way(best, best_s)
 	var right := Vector3(-way.z, 0, way.x)
 	_misses += 1
-	for off: float in [2.5, 3.0, 3.6, 4.4, 5.6]:
+	var edge := await _kerb(p, right)
+	if edge < 0.0:
+		return {}
+	for more: float in [0.75, 1.15, 1.6]:
 		if not await _breath():
+			return {}
+		var off := edge + more
+		if not _on_pavement(best, best_s, off, edge, p.y):
 			return {}
 		var at := _stand(p + right * off, p.y)
 		if at == Vector3.INF:
 			continue
 		var free := 6.0
 		for i in 9:
-			if free > 2.3:
+			if free > 1.8:
 				if not await _breath():
 					return {}
 				free = _off_cell(_cell(at) + Vector2i(i % 3 - 1, i / 3 - 1), at, free)
-		if free > 2.3:
-			return {"at": at, "link": best, "s": best_s, "off": off, "street": -right, "way": way}
+		if free > 1.8:
+			return {"at": at, "link": best, "s": best_s, "off": off, "edge": edge, "street": -right, "way": way}
 	return {}
+
+
+## Metres from the lane's middle to where the pavement begins behind its kerb, -1: there is none. The pavements are of asphalt as the road or of stone: what
+## tells them apart is the kerb, a strip of CONCRETE or a small step up.
+func _kerb(p: Vector3, right: Vector3) -> float:
+	var road := ""
+	var was := 0.0
+	for i in 24:
+		if not await _breath():
+			return -1.0
+		var off := 0.75 + i * 0.25
+		var g := _ground(p + right * off)
+		if g.is_empty():
+			return -1.0
+		var h: float = g.position.y
+		var on_ := game.world.ground_name(g.collider, g.position)
+		if road == "":
+			road = on_
+			was = h
+			if road not in ["ASPHALT", "ASPHALT_OLD", "COBBLESTONE", "CONCRETE"]:
+				return -1.0
+			continue
+		if h - was > 0.3 or h - was < -0.15 or on_ in NO_PAVEMENT:
+			return -1.0
+		if on_ == "CONCRETE" and road != "CONCRETE" or on_ == "COBBLESTONE" and road != "COBBLESTONE" or h - was > 0.05:
+			return off
+		was = h
+	return -1.0
+
+
+## Is `off` still on the pavement at this place of the lane? It lies higher than the road just before the kerb.
+func _on_pavement(link: int, s: float, off: float, edge: float, y: float) -> bool:
+	var p := _lane_point(link, s)
+	var w := _lane_way(link, s)
+	var right := Vector3(-w.z, 0, w.x)
+	var road := _ground(Vector3(p.x, y, p.z) + right * (edge - 0.4))
+	var walk := _ground(Vector3(p.x, y, p.z) + right * off)
+	if road.is_empty() or walk.is_empty():
+		return false
+	var up: float = walk.position.y - road.position.y
+	return up > 0.025 and up < 0.45 and game.world.ground_name(walk.collider, walk.position) not in NO_PAVEMENT
 
 
 ## Can one stand there? Returns the place on the ground, or INF.
@@ -392,7 +444,7 @@ func _stand(p: Vector3, near_y: float) -> Vector3:
 	if hit.is_empty() or hit.normal.y < 0.94 or absf(hit.position.y - near_y) > 1.1:
 		return Vector3.INF
 	var ground: String = game.world.ground_name(hit.collider, hit.position)
-	if ground in ["GRASS", "LEAVES_STRONG", "LEAVES_THIN", "WATER", "ROCK", "METAL", "GLASS"]:
+	if ground in NO_PAVEMENT:
 		return Vector3.INF
 	return hit.position if _room(hit.position) else Vector3.INF
 
@@ -410,7 +462,7 @@ func _stretch(f: Dictionary) -> float:
 				break
 			var w := _lane_way(f.link, s)
 			var at := _ahead(_lane_point(f.link, s) + Vector3(-w.z, 0, w.x) * f.off, y)
-			if at == Vector3.INF:
+			if at == Vector3.INF or not _on_pavement(f.link, s, f.off, f.edge, at.y):
 				break
 			y = at.y
 			out += 1.5
@@ -488,7 +540,7 @@ func _spawn_at(f: Dictionary) -> void:
 		if some:
 			var sc: Dictionary = some.pick_random()
 			var b: Vector3 = _stand(f.at + f.way * 1.15, f.at.y)
-			if b != Vector3.INF:
+			if b != Vector3.INF and _on_pavement(f.link, minf(f.s + 1.15, _net.length(f.link)), f.off, f.edge, f.at.y):
 				_misses = 0
 				var one := _new(sc.who[0], f.at, f)
 				var two := _new(sc.who[1], b, f)
@@ -536,6 +588,8 @@ func _new(who: String, at: Vector3, f: Dictionary) -> One:
 	o.link = f.get("link", -1)
 	o.s = f.get("s", 0.0)
 	o.off = f.get("off", 0.0)
+	o.edge = f.get("edge", 0.0)
+	o.spot = at
 	o.probe = randf() * 0.1
 	o.wait = randf() * 0.05
 	o.habit = HABITS[who].pick_random()
@@ -612,7 +666,7 @@ func _fill(dt: float) -> void:
 	_try_in -= dt
 	if _looking or all.size() >= amount() or _try_in > 0.0:
 		return
-	_try_in = 0.02 if _fresh > 0.0 else 0.05 + minf(_misses, 60) * 0.002      # where there is no place for them it need not hurry
+	_try_in = 0.02 if _fresh > 0.0 else 0.02 + minf(_misses, 60) * 0.001      # where there is no place for them it need not hurry
 	_spawn_some()
 
 
@@ -756,7 +810,16 @@ func _live(o: One, dt: float, foot: bool, me: Vector3, far: float) -> void:
 		if not _room(o.at + v.normalized() * 0.55, Car.GROUND | Car.LOOSE | Car.FIXED):
 			v = Vector3.ZERO
 		o.at += v * dt
-	elif o.mind > 0.0 or p.talking or o.scene:
+	elif o.mind > 0.0 or p.talking:
+		pass
+	elif not o.walks and o.link >= 0 and Vector2(o.at.x - o.spot.x, o.at.z - o.spot.z).length() > 0.3:
+		v = Vector3(o.spot.x - o.at.x, 0, o.spot.z - o.at.z).normalized() * 1.2      # back from the road, where the fright has taken it
+		if _room(o.at + v * 0.45, Car.GROUND | Car.LOOSE | Car.FIXED):
+			o.at += v * dt
+		else:
+			v = Vector3.ZERO
+			o.spot = o.at
+	elif o.scene:
 		pass
 	elif o.pause > 0.0:
 		o.pause -= dt
@@ -772,8 +835,10 @@ func _live(o: One, dt: float, foot: bool, me: Vector3, far: float) -> void:
 		if v == Vector3.ZERO and far < 40.0 and not _room(o.at, Car.LOOSE | Car.FIXED):
 			for a in 8:
 				var to := o.at + Vector3.FORWARD.rotated(Vector3.UP, a * TAU / 8.0) * 0.8
-				if _room(to):
+				var under := _ground(to)
+				if under and absf(under.position.y - o.ground) < 0.05 and _room(to):      # and not down from the pavement
 					o.at = to
+					o.spot = to
 					break
 	o.at.y = lerpf(o.at.y, o.ground, 1.0 - exp(-dt * 14.0))
 	p.velocity = v
@@ -847,7 +912,7 @@ func _walk(o: One, dt: float) -> Vector3:
 	if o.probe - dt < 0.0:
 		# a look ahead
 		var ahead := to + way * o.way * 0.8
-		if _ahead(ahead, o.at.y) == Vector3.INF:
+		if _ahead(ahead, o.at.y) == Vector3.INF or not _on_pavement(o.link, clampf(s + o.way * 0.8, 0.0, _net.length(o.link)), o.off, o.edge, o.at.y):
 			_turn_round(o)
 			return Vector3.ZERO
 		for b in all:
