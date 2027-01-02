@@ -150,3 +150,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   `mp_wall_concrete_top`; zone_names had taken it out of zones without a concrete wall, and renamed it in the others. `wall_looks.cap` takes the level's own name, or makes the
   definition out of the one for stone. The same fault as white kerbs in `walk_slabs` a day earlier. And a step after `compile_shapes` must leave `.cdae`, not `.dae` (`grancia_portale`).
   Before a step goes into all_lines.txt: run it on a finished zone, then `level_check.py` on that folder (3 minutes).
+- **Before a round, try the new steps on the emptiest zones too** (2027-01-02, three of the first 23 zones of the round stopped). Trials on Lugano and Melide had everything a zone can
+  have. `wall_looks` read `art/shapes/walls/main.materials.json`, which ti_1_9, ti_m1_m1, ti_m3_1 and ti_m4_3 do not have: no walls. `road_lamps` stopped in `lamps.sample` at a road
+  exactly one step (4 m) long: one point, and `np.gradient` needs two (ti_0_2, ti_2_m3; cut roads of OpenStreetMap). Other empty cases: 21 zones without pavements, ti_m3_1 and ti_m5_9
+  without AI roads. Take ti_m3_1 (no walls, no AI roads, no pavements): the whole line and `level_check` take minutes on 290 MB.

@@ -1204,6 +1204,9 @@ def faults(root):
     sq = osm.squares(core)
     every = shapely.union_all([q[2] for q in osm.squares((-1e9, -1e9, 1e9, 1e9))])
     laid = [T[:, :, :2] for s in lev.ls.shapes if s.group == "props/" + GROUP and s.file.endswith(".cdae") for m, T in lev.ls.tris(s) if "piazza" in m]
+    # walk_slabs comes later and paves forecourts with the slabs of the pavements: yards() finds those, and they are not bare (ti_1_0, 2027-01-02: 163 counted; of 54 in the centre 52 had slabs)
+    slabs = [T[:, :, :2] for s in lev.ls.shapes if s.group == "roads/sidewalks" and s.file.endswith(".cdae") for m, T in lev.ls.tris(s) if m.startswith("mp_walk_slab")]
+    slab = shapely.STRtree(shapely.polygons(np.concatenate(slabs)) if slabs else [])
     floor = shapely.STRtree(shapely.polygons(np.concatenate(laid)) if laid else [])
 
     def bare(p):
@@ -1212,6 +1215,8 @@ def faults(root):
         k = shapely.contains_xy(p, x, y)
         P = np.stack([x[k], y[k]], 1)
         if not len(P) or len(np.unique(floor.query(shapely.points(P), predicate="intersects")[0])) > 0.12 * len(P):
+            return False
+        if len(np.unique(slab.query(shapely.points(P), predicate="intersects")[0])) > 0.5 * len(P):
             return False
         mine = [T for g, v in lev.near(p.bounds).items() if not COMMON.match(g) for _, T in v]
         return not mine or np.isfinite(heights(P, np.concatenate(mine), lev.ter.at(P[:, 0], P[:, 1]), -0.3, 1.2)).mean() <= 0.12

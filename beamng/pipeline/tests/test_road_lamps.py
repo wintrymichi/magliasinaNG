@@ -41,3 +41,15 @@ def test_one_colour_a_village():
     assert len({c.at(*p) for p in a}) == 1
     box = [{"box": [-50, -50, 50, 50], "colour": "cold"}]
     assert rl.Colours(a, box).at(0, 0) == "cold"
+
+
+def test_a_road_one_step_long_has_no_direction(tmp_path):
+    import gzip
+    import json
+    assert rl.pl.sample([[0, 0, 0, 5], [4, 0, 0, 5]], 4.0) is None                    # one point: np.gradient stopped (ti_0_2, ti_2_m3)
+    assert len(rl.pl.sample([[0, 0, 0, 5], [4.5, 0, 0, 5]], 4.0)[0]) == 2
+    f = tmp_path / "lit.json.gz"
+    with gzip.open(f, "wt") as g:
+        json.dump({"roads": [{"xy": [[0, 3], [4, 3]], "lit": 1}, {"xy": [[0, 0], [40, 0]], "lit": 0}]}, g)
+    P = np.array([[10.0, 1.0]])
+    assert rl.said_by_osm(P, np.array([[1.0, 0.0]]), (-50, -50, 50, 50), str(f)).tolist() == [0]

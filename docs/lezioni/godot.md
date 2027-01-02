@@ -1453,3 +1453,9 @@ michi, build 41: 13 to 17 fps at 170 to 200 km/h in Lugano, 70 standing. Not rep
   number again. The builder now names every node. Packs up to BUILDER 16 still have them.
 - `card_limit_test` needs `--quality=3` (4 checks fail otherwise); `destruction_test --what=wall` finds no free wall at spot_lugano_terminale, take ti_1_0_spawn_ligiaun.
 - A trial of some tiles without the package `far` prints SCRIPT ERRORs from far_view.gd: not a fault of the change.
+
+## A railing taken for a floating one (2027-01-02)
+
+Via Zurigo, Lugano (level 6070, 1915; tile 34_17): `railings.py` took 25 m of a right railing away. It guards the edge of the road above a path 1.2 to 2 m lower; straight under its line lies only the
+path, the road ends 20 cm beside it. What carries a railing is now also looked for up to 30 cm beside its line (`BESIDE`), at the height of its feet. In central Lugano 42.5 m "floating" became 13 m.
+Look at each run that goes (kind, length, gap to the ground) before trusting a sum: "floating 26 m" in the log of the trial was this fault.
