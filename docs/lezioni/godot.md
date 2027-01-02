@@ -1484,3 +1484,7 @@ michi, build 41: 13 to 17 fps at 170 to 200 km/h in Lugano, 70 standing. Not rep
 - The card went to 13.6 GB of 12.3 in a jump: the new map came while the old one was not given back. Now four frames' rest after `clear()`, and above 95 % objects further than 500 m wait
   (`card_full`), the far view stands there. A step taken back that is needed again within two minutes waits twice as long the next time, so it does not swing between 80 and 45 %.
   The effect on the card itself can only be measured on the PC.
+- Via Ruvigliana, tiles (39,18) and (39,19): two frames of half a second on the PC (build 42, first pass: sync + rest, then physics 495 ms), 127 ms on the second pass. Not reproduced headless: carried
+  over 1.5 km from (40,16) to (39,18) at 100 km/h no frame was above 41 ms and physics stayed at 0.3 ms, but that drive stopped before (39,19). Cause open.
+- "RID allocations of InstanceE leaked" at exit came already in tests of 1 January, before build 42, and not in every run (0 in five tries at quitting during and after a jump, 97 in one older run
+  of `jump_test`). It is written after the game has ended; cause not found.
