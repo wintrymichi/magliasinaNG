@@ -1124,6 +1124,9 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
   cell was no longer wanted, so it stayed over the far ground for ever. `_apply` now drops such entries.
   After 9 good runs it came back once in 8, second cause: a real tile whose files were still being read when the player moved on was added though no longer wanted, and nothing
   looked at the tiles again until the next crossing (`TicinoWorld._add_ready`). A fault that shows once in eight runs is not repaired because nine runs pass: print what is double (`--dbg`).
+- White dots on houses some 400 to 700 m away while the camera stands still (found by the houses thread, in the cloud and on the card): window frames and other parts that are
+  drawn two tiles far go over 324 m of distance, pixel by pixel, and nothing like them takes their place, so most of a street behind was seen in the pattern. They now go in
+  clumps of 12 m like the things that are drawn farther (`world.gdshaderinc`, `fade_far` from 700 m on). Found by reading the code; the picture before and after is still to be taken.
 - people_test passed in its own container and failed after the merges, 3 of 3. Nothing was broken: the car had come to rest with a tree in front, and people step
   0.8 m aside from a tree (out of reach of the talk); the step to climb was laid along the world's axes, not away from the car; and walkers were counted only
   if present at one moment, by net distance. A test that puts things down should first go to free ground (`nearest_road()`) and measure from there.

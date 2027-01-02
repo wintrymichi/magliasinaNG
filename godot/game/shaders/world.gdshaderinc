@@ -160,7 +160,7 @@ void vertex() {
 void fragment() {
 	if (change.x < 1.0 || change.y > 0.0 || change.z > 0.0) {
 		float g = fade_grain(FRAGCOORD.xy);
-		if (g < change.y || g >= change.x || change.z > 0.0 && (change.z > 1000.0 ? fade_far(fade_patch(place.xz), FRAGCOORD.xy) : g) < tile_fade(rel, change.z)) discard;
+		if (g < change.y || g >= change.x || change.z > 0.0 && (change.z > 700.0 ? fade_far(fade_patch(place.xz), FRAGCOORD.xy) : g) < tile_fade(rel, change.z)) discard;
 	}
 #ifdef LATE
 	int row = int(round(row_of));
