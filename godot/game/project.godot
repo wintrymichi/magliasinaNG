@@ -61,6 +61,14 @@ light_all={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 1)
 }
+light_there={
+"type": "int",
+"value": 0
+}
+light_tune={
+"type": "vec4",
+"value": Vector4(1, 0, 1, 0)
+}
 light_ground={
 "type": "sampler2D",
 "value": ""

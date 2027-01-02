@@ -247,6 +247,9 @@ func map_version() -> String:
 
 
 func _find_spawn(part: String) -> Dictionary:
+	if part.count(",") == 5:               # tests: any place as tile, position, yaw in degrees
+		var at := part.split_floats(",")
+		return {"name": "place", "tile": Vector2i(int(at[0]), int(at[1])), "p": Vector3(at[2], at[3], at[4]), "yaw": deg_to_rad(at[5])}
 	for s in world.index.spawns:
 		if part.to_lower() in str(s.name).to_lower():
 			return s

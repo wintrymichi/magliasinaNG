@@ -34,6 +34,7 @@ var _nearest: RID
 var _sets := {}
 var _there := {}                         # tile -> true: stands in the grid
 var _rounds := {}                        # tile -> [rounds done, step of the one that runs]
+var _lit := {}                           # tile -> true: has had a whole round, the surfaces may read it
 var _sunny := {}                         # tile -> the sun's number for which it was made
 var _sun_no := 0
 var _sun := Vector3.ZERO
@@ -129,6 +130,7 @@ func _let_go() -> void:
 	_sets.clear()
 	_there.clear()
 	_rounds.clear()
+	_lit.clear()
 	_sunny.clear()
 	_here = Vector2i(1 << 30, 0)
 
@@ -137,6 +139,7 @@ func _let_go() -> void:
 func clear() -> void:
 	_there.clear()
 	_rounds.clear()
+	_lit.clear()
 	_sunny.clear()
 
 
@@ -161,6 +164,7 @@ func _process(_dt: float) -> void:
 			if maxi(absi(t.x - here.x), absi(t.y - here.y)) > M / 2:
 				_there.erase(t)
 				_rounds.erase(t)
+				_lit.erase(t)
 				_sunny.erase(t)
 		for t: Vector2i in _rounds.keys():
 			if maxi(absi(t.x - here.x), absi(t.y - here.y)) > LIT:
@@ -406,6 +410,8 @@ func _step() -> bool:
 	_run("gather", _sets.gather, PackedFloat32Array([l.sun.x, l.sun.y, l.sun.z, r[0], to.x, to.y, to.z, 0.0]).to_byte_array()
 			+ PackedInt32Array([s.x, s.y, step % 4 * ROWS, ROWS, step / 4, 1]).to_byte_array() + PackedFloat32Array([SIDE, GAIN]).to_byte_array(), Vector3i(16, ROWS / 8, 1))
 	_rounds[t] = [r[0], step + 1] if step + 1 < STEPS else [r[0] + 1, 0]
+	if step + 1 == STEPS:
+		_lit[t] = true
 	return true
 
 
@@ -414,11 +420,15 @@ func _tell() -> void:
 	if not on:
 		RenderingServer.global_shader_parameter_set("light_at", Vector4.ZERO)
 		return
+	var there := 0
+	for t: Vector2i in _lit:
+		there |= 1 << (posmod(t.y, M) * M + posmod(t.x, M))
+	RenderingServer.global_shader_parameter_set("light_there", there)
 	var o := _slot(WorldOrigin.tile)
 	RenderingServer.global_shader_parameter_set("light_at", Vector4(o.x / float(M), o.y / float(M), 1.0 / SIDE, 1.0))
 	var mid := WorldOrigin.to_scene(_here if _here.x != 1 << 30 else WorldOrigin.tile, Vector3(192, 0, -192))
 	RenderingServer.global_shader_parameter_set("light_middle", Vector4(mid.x, mid.z, 384.0 * (LIT + 0.5), SOFT_M))
 	var e := daylight.env
 	var share := 1.0 - e.ambient_light_sky_contribution
-	var c := e.ambient_light_color.srgb_to_linear() * share
+	var c := e.ambient_light_color.srgb_to_linear() * share * e.ambient_light_energy
 	RenderingServer.global_shader_parameter_set("light_all", Vector4(c.r, c.g, c.b, maxf(e.ambient_light_sky_contribution, 0.05)))
