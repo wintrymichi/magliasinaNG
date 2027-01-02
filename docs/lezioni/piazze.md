@@ -53,3 +53,9 @@ With the forecourts and without the tufts (evening of 31.12.2026): Lugano 96 pla
 Places to look at in BeamNG (level x, y): Bellinzona Piazza Indipendenza 11447, 22261; station 11896, 22817; Piazza del Sole 11550, 22629; Lugano Piazza della
 Riforma 6373, 1444; Piazza Manzoni 6428, 1445; Locarno Piazza Castello -6198, 19355; Piazza Sant'Antonio -6333, 19683; Biasca Piazza Centrale 7087, 41062. What to look for:
 the paving under the wheels (no step at its edge, no old asphalt through it), running into a bench, a table, a bollard, a fountain, the lanterns at night.
+
+## bare_forecourts rose from 45 to 163 in Lugano: the counter, not the map (2027-01-02)
+
+`walk_slabs` runs after `piazze` and paves pavements and forecourts with slabs in the group roads/sidewalks. `yards()` then finds these wide paved places, and `faults()` knew only the materials of this step
+("piazza") as a paving. Of 54 counted in the centre (6000..7600, 1000..2600) 52 had slabs, two were mostly wide wall tops used as terraces by houses, as before. Now slabs over half a place count
+as a paving: 0 left there. A step that lays a new kind of surface has to be made known to the counters of the earlier steps.
