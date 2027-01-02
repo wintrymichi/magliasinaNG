@@ -1624,6 +1624,9 @@ def house_looks_step(root, report=None, only=None):
     if before >= VERSION:
         print("house_looks: the level has it already, nothing done", flush=True)
         return 0
+    if before > 1:
+        # versions 2 and 3 took the flat pictures of the windows away and cut the walls open there: made again, the walls keep holes without panes
+        raise SystemExit(f"house_looks: the level has version {before} of this step; version {VERSION} needs the level as the last full build left it")
     g = os.path.join(level, "main/MissionGroup/buildings")
     if before:
         undo(level, g, tilepool.level_workers(bng.LevelFiles(root)))
