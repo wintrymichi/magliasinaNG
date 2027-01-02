@@ -9,6 +9,8 @@ const MODELS := {"guardrails_basic_end_ccw": "guardrail_end_ccw", "guardrails_ba
 const SPANS := [0.0, 28.0, 90.0, 0.0]          ## m: where each level begins; the last one has no end
 const PAINT := {"railing_bars": Color(0.60, 0.62, 0.64)}          ## a greyer, older zinc
 
+const PITCH := {"guardrail": 2.8, "railing_bars": 2.0, "railing_pipes": 2.0}          ## m from one piece of a row to the next
+
 static var _meshes := {}                       # model -> [mesh of every level]
 static var _off := Game.option("rails") == "old"          # to compare
 
@@ -52,6 +54,7 @@ static func model_of(path: String) -> String:
 static func fit(root: Node) -> void:
 	if _meshes.is_empty():
 		return
+	join(root)
 	for n in root.get_children():
 		var c := n as InstanceChunk
 		if c == null or c.mesh == null:
@@ -82,3 +85,69 @@ static func fit(root: Node) -> void:
 			d.lod = Vector3(SPANS[l], SPANS[l + 1], 0.0)
 			d.visibility_range_begin = maxf(0.0, SPANS[l] - c.half)
 			d.visibility_range_end = SPANS[l + 1] + c.half if SPANS[l + 1] > 0.0 else 0.0
+
+
+## The packages lay every piece by its own ground, so on a slope or a bend the ends of two neighbours stand up to half a metre apart, like
+## stairs. Here each piece goes from the middle of one joint to the middle of the next. Rows are not followed over a tile's edge.
+static func join(root: Node) -> void:
+	var rows := {}                              # pitch -> [[chunk, number, middle, way, across]]
+	for n in root.get_children():
+		var c := n as InstanceChunk
+		if c == null or c.mesh == null or c.get_meta("level", 0) > 0:
+			continue
+		var pitch: float = PITCH.get(model_of(c.mesh.resource_path), 0.0)
+		if pitch > 0.0:
+			for i in c.xf.size() / 12:
+				var x := NearSolids._xf(c, i)
+				rows.get_or_add(pitch, []).append([c, i, c.position + x.origin, x.basis.x.normalized(), x.basis.z.normalized(), x.basis.get_scale().x])
+	for pitch: float in rows:
+		var all: Array = rows[pitch]
+		var cells := {}
+		for k in all.size():
+			cells.get_or_add(Vector2i(floori(all[k][2].x / 2.0), floori(all[k][2].z / 2.0)), []).append(k)
+		var from := {}                          # piece -> the joint at its beginning, and at its end
+		var to := {}
+		var next := {}
+		for k in all.size():
+			var a: Array = all[k]
+			var at: Vector3 = a[2] + a[3] * pitch
+			var best := -1
+			var far := 0.9
+			for i in range(-1, 2):
+				for j in range(-1, 2):
+					for o: int in cells.get(Vector2i(floori(at.x / 2.0) + i, floori(at.z / 2.0) + j), []):
+						var d: float = at.distance_to(all[o][2])
+						if o != k and d < far and a[3].dot(all[o][3]) > 0.7:
+							far = d
+							best = o
+			if best >= 0 and not from.has(best):
+				var b: Array = all[best]
+				var mid: Vector3 = (a[2] + a[3] * pitch * 0.5 + b[2] - b[3] * pitch * 0.5) * 0.5
+				to[k] = mid
+				from[best] = mid
+				next[k] = best
+		# a step of the ground becomes a slope over some pieces
+		for turn in 3:
+			var high := {}
+			for k: int in next:
+				var p: Vector3 = from.get(k, to[k])
+				var q: Vector3 = to.get(next[k], to[k])
+				high[k] = (p.y + 2.0 * to[k].y + q.y) * 0.25
+			for k: int in high:
+				to[k].y = high[k]
+				from[next[k]] = to[k]
+		for k in all.size():
+			if not from.has(k) and not to.has(k):
+				continue
+			var a: Array = all[k]
+			var p: Vector3 = from.get(k, a[2] - a[3] * pitch * 0.5)
+			var q: Vector3 = to.get(k, a[2] + a[3] * pitch * 0.5)
+			var x := (q - p).normalized()
+			var y: Vector3 = a[4].cross(x).normalized()
+			var z := x.cross(y)
+			var c: InstanceChunk = a[0]
+			var o := (p + q) * 0.5 - c.position
+			var s: float = a[5]
+			var row := [x.x * s, y.x * s, z.x * s, o.x, x.y * s, y.y * s, z.y * s, o.y, x.z * s, y.z * s, z.z * s, o.z]
+			for i in 12:
+				c.xf[a[1] * 12 + i] = row[i]

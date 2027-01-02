@@ -1059,7 +1059,7 @@ The owner's pictures (1.1.2027): railings in the lane at the Magliasina, two row
   |---|---|
   | 1 | `python godot/rails/make_rails.py <folder>` (pip install bpy); copy `railing_*_1.json` to `godot/rails/pack/` when they changed |
   | 2 | `godot --headless --path godot/game -s res://tools/build_rails.gd -- --from=<folder>` |
-  | look | `tests/rails_look.tscn` (models alone, seconds), `tests/rails_spot.tscn` (places of the map, same views before and after) |
+  | look | `tests/rails_look.tscn` (models alone, seconds), `tests/far_wood_look.tscn` (places of the map, same views before and after) |
 
 - Names: `italy_guardrails_basic`, `_end_cw`, `_end_ccw`, `railing_bars`, `railing_pipes` in a package; `guardrail*`, `railing_*` in the game. `near_solids.gd` tells by the
   name what gives when hit; a railing gives at a third of a guard rail's force (`give`).
@@ -1072,3 +1072,11 @@ Mistakes on the way:
 - The spacers high on the posts counted as posts, so the feet seemed 0.7 m too high. A pipe with bends is one connected part: `straight()` cuts it at its bends.
 - Asphalt under a pavement or beyond a bridge's railing is no lane: what lies highest at the place counts, also the place's own stone. Without that the bridge's good railing was moved.
 - Platforms: without the place's own floor in the heights a station's railing "hung" 1 m over the road and would have come down to it.
+- The count was 0 and the railing of `colomba` still was wrong: the posts of a place are sunk by up to 0.7 m, the pavement lay higher over their feet than `judge` looked (0.4 m), and the
+  moved railing was buried with one slanting bar showing. Now it looks 0.8 m up and lifts too (`UP_M`). Look at the pictures, a count in plan does not see heights.
+- On a slope the new beams showed what the plain ones hid: the packages lay each piece by its own ground, one joint in ten is off by more than 8 cm, the worst by half a metre, like stairs.
+  `RoadRails.join` lets every piece go from joint to joint when a tile is loaded (`tests/rails_join_test.tscn`).
+- `destruction_test --what=rail` looked for the packages' mesh name and found "0 of rail"; it knows the new names, and `--what=railing_bars_0` works too.
+- A picture test with the whole game drew for 10 minutes and made no picture (the loading screen switches the 3D view on again). For places of the map take
+  `tests/far_wood_look.tscn` (no car, no menu): one minute for a place in the cloud.
+- A second `build_pack.py` into the same folder left materials out of the pack: clear `game/zones` and `game/common` first when only one zone is made for a trial.

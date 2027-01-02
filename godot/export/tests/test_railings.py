@@ -102,3 +102,12 @@ def test_a_quaternion_lays_the_piece_along_its_way():
         e = np.array([1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w)])
         want = np.array([np.cos(way) * np.cos(slope), np.sin(slope), -np.sin(way) * np.cos(slope)])
         assert np.allclose(e, want, atol=1e-6)
+
+
+def test_a_sunk_one_comes_up_onto_the_pavement():
+    q = np.array([(-10, 3, .7), (30, 3, .7), (30, 6, .7), (-10, 6, .7)], float)
+    tops = R.Tops(np.concatenate([road().t, q[[[0, 1, 2], [0, 2, 3]]]]), np.array([True, True, False, False]))
+    P, F = railing(2.2)
+    runs, _, _ = R.work([(P, F, ("m", 0), True)], tops, [], lambda p: np.full(len(p), -2.0))
+    at = np.array([p[1:4] for p in R.pieces(runs[0])])
+    assert (at[:, 1] > 3.0).all() and np.abs(at[:, 2] - .7).max() < .05

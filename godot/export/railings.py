@@ -43,6 +43,7 @@ ROAD = re.compile(r"^(mp_road_(asphalt|sett|cobble)|mp_far_asphalt)")
 OVER = re.compile(r"^(mp_sidewalk|mp_kerb|mp_walk|mp_island|mp_rb_)")            # what lies on the asphalt and is no lane
 ROAD_M, LANE_M, SHIFT_M, MARGIN = 3.5, 0.35, 3.0, 0.25
 DOUBLE_M, STEP = 1.25, 0.5
+UP_M = .8
 PITCH = {"guardrail": 2.8, "railing_bars": 2.0, "railing_pipes": 2.0}
 MESH = {"guardrail": "free.italy_guardrails_basic", "railing_bars": "free.railing_bars", "railing_pipes": "free.railing_pipes"}
 RANK = {"railing_bars": 3, "railing_pipes": 2, "map": 1.5, "guardrail": 1}
@@ -300,7 +301,7 @@ def judge(r, tops, ground):
     n = len(r.line)
     Q = (r.line[:, None, :2] + OFFS[None, :, None] * nrm[:, None, :]).reshape(-1, 2)
     near = tops.near(Q.min(0), Q.max(0))
-    h, lane = near(Q, np.repeat(r.line[:, 2], len(OFFS)), 1.6, .6)
+    h, lane = near(Q, np.repeat(r.line[:, 2], len(OFFS)), 1.6, UP_M)
     lane, h = lane.reshape(n, -1), h.reshape(n, -1)
     r.road = bool((lane.any(1)).mean() > .5)
     if not r.road:
@@ -337,9 +338,10 @@ def judge(r, tops, ground):
         r.at = go
     if ground is not None:
         p = r.line[:, :2] + r.at[:, None] * nrm
-        under, _ = near(p, r.line[:, 2], 3.0, .4)
+        # posts of a place may be sunk: what they come out of lies up to UP_M over their feet
+        under, _ = near(p, r.line[:, 2], 3.0, UP_M)
         g = ground(np.column_stack([p, r.line[:, 2]]))
-        r.under = np.fmax(under, np.where(g < r.line[:, 2] + .4, g, np.nan))
+        r.under = np.fmax(under, np.where(g < r.line[:, 2] + UP_M, g, np.nan))
         gap = r.line[:, 2] - r.under
         air = gap > .35
         r.floating = float(air.sum() * STEP)
@@ -407,7 +409,7 @@ def pieces(r):
     line = np.column_stack([r.line[:, :2] + r.at[:, None] * nrm, r.line[:, 2]])
     if getattr(r, "under", None) is not None:
         gap = line[:, 2] - r.under
-        line[:, 2] = np.where(np.isfinite(gap) & (gap > .25) & (gap < 1.3), r.under, line[:, 2])
+        line[:, 2] = np.where(np.isfinite(gap) & ((gap > .25) | (gap < -.06)) & (gap < 1.3), r.under, line[:, 2])
         r.keep = r.keep & ~(np.isfinite(gap) & (gap >= 1.3))
     out = []
     idx = np.nonzero(r.keep)[0]
