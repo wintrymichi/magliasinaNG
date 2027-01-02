@@ -26,6 +26,7 @@ It opens on the menu, over the car at the last place; with `--spawn` it goes str
 the controls (each can be changed; kept in `user://controls.cfg`), picture, volumes and credits. F3: diagnostics. F11: full screen.
 Enter (cross down on a gamepad) starts the hill climb whose start one stands at, or starts it again. V changes the car, T turns ABS, traction and stability control off, F is the drift mode, G the kind of gearbox (automatic, sequential, H lever), E and Q shift,
 in the fighter W and S are the engine, arrows or A and D the stick, Shift the afterburner, G the gear, F smoke, T the assist.
+P, both sticks pressed or the menu entry "Camera libera": the free camera (`car/free_camera.gd`), a drone for looking and photos, 1 to 3,600 km/h with the wheel; its keys are on the controls page.
 The mouse and the right stick move the view, which swings back behind the car 1.5 s after the last touch while it drives (`ChaseCamera.turn_look`, `Controls.take_look`; speed and up/down on the controls page).
 L (cross right) is the high beam at night, X is the clutch, 1 to 6, 9 (reverse) and 0 (neutral) are the lever, H is the horn. `--mute=1` and `--rumble=0`: no sound and no vibration (tests on a
 player's PC).
@@ -167,6 +168,7 @@ xvfb-run godot --resolution 160x90 --path godot/game res://tests/first_blow_test
 godot --headless --fixed-fps 120 --path godot/game res://tests/drive_test.tscn -- --packages=<f>     # drives by itself
 godot --headless --fixed-fps 60 --path godot/game res://tests/solids_test.tscn -- --packages=<f>     # tree, lamp, bin
 godot --headless --fixed-fps 60 --path godot/game res://tests/destruction_test.tscn -- --packages=<f> --spawn=magliaso_paese --what=house --kmh=70   # also rail, tree, light, sign, hedge, wall; --again=1: leaves and comes back; with a window --out=<folder>: pictures
+godot --headless --path godot/game res://tests/card_limit_test.tscn -- --packages=<f> --spawn=lugano_lungolago --quality=3   # stays below the memory of the card; --card_mb=8192 in the game: as if the card had so much
 godot --headless --path godot/game --script res://tests/mesh_file_test.gd -- <pack> <pack>          # our reader of packed meshes against Godot's
 godot --headless --path godot/game res://tests/radio_test.tscn                                          # songs, talk, subtitles, a dropped-in recording; 30 s
 godot --headless --path godot/game res://tests/sound_test.tscn -- --car=0 --out=<wav>                # records a drive, 32 s
@@ -181,11 +183,14 @@ godot --headless --path godot/game res://tests/view_count.tscn -- --packages=<f>
 godot --headless --fixed-fps 60 --path godot/game res://tests/far_test.tscn -- --packages=<f>        # no holes in the far view
 xvfb-run godot --path godot/game res://tests/flicker.tscn -- --packages=<f> --step=0.002                # pixels that flicker; --order
 godot --headless --path godot/game res://tests/holes_test.tscn -- --packages=<f>                     # collision of tiles with holes
+xvfb-run godot --rendering-method gl_compatibility --fixed-fps 60 --path godot/game res://tests/free_camera_test.tscn -- --packages=<f> --spawn=magliaso_paese --photos=<folder>   # the free camera (ti_0_0)
+godot --headless --fixed-fps 60 --path godot/game res://tests/tunnel_test.tscn -- --packages=<f>     # drives in tunnels deep under a mountain (zone ti_1_m1): nobody has "fallen" there
 xvfb-run godot --rendering-method gl_compatibility --fixed-fps 60 --path godot/game res://tests/look_around_test.tscn -- --packages=<f> --spawn=magliaso_paese --jet=1   # mouse and right stick move the view; without the rendering method and with --out=<folder>: pictures
 godot --headless --path godot/game res://tests/map_data_test.tscn                                       # search, nearest road, way to the door; no map packs
 godot --headless --max-fps 60 --path godot/game res://tests/map_test.tscn -- --packages=<f> --spawn=magliaso_paese   # the map in the game: type, go there, R, click
 godot --headless --max-fps 120 --path godot/game res://tests/map_play.tscn -- --packages=<f> --part=rescue --spawn=paradiso --traffic=0   # R from meadows, slopes, upside down; with a card --part=fps, pictures (its header)
 xvfb-run godot --rendering-method gl_compatibility --resolution 1600x900 --path godot/game res://tests/map_look.tscn -- --out=<folder> --dirs=<folder of ticino.tmap>   # its pictures, seconds
+godot --headless --path godot/game res://tests/controls_test.tscn                                       # files of keys saved by older versions, no map, 5 s
 godot --headless --path godot/game res://tests/menu_test.tscn -- --packages=<f>                      # menu and controls (needs Magliaso); --radio=1: the radio too
 xvfb-run godot --path godot/game res://tests/menu_look.tscn -- --out=<folder> --behind=<picture>         # every page of the menu in seconds, no map loaded
 xvfb-run godot --path godot/game res://tests/sheet_look.tscn -- --packages=<f> --spawn=<name> --out=<folder>   # the loading screen, no map loaded

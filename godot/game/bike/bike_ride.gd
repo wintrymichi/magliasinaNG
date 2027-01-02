@@ -126,7 +126,7 @@ func tick(dt: float) -> void:
 		game.hud.message("Qui finisce la mappa installata.")
 		game._safe.yaw += PI
 		game.jump_to(game._safe)
-	elif p.y < game.world.lowest_at(p) - 40.0:
+	elif game.world.fell_out(p, 40.0, [car.get_rid()]):
 		game.hud.message("Sei caduto sotto il terreno: segnala il punto, tile %s." % t)
 		game.jump_to(game._safe)
 

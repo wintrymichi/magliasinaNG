@@ -39,6 +39,7 @@ const ACTIONS := {
 	"reset": ["Sulla strada più vicina", ["k:R", "b:4"]],
 	"map": ["Mappa", ["k:M"]],
 	"race": ["Cronoscalata: parti / ricomincia", ["k:Enter", "b:12"]],
+	"free_camera": ["Camera libera (o L3 + R3)", ["k:P"]],
 	"menu": ["Menu", ["k:Escape", "b:6"]],
 	"jet_throttle_up": ["Caccia: più motore", ["k:W", "a:5+"]],
 	"jet_throttle_down": ["Caccia: meno motore", ["k:S", "a:4+"]],
@@ -69,11 +70,34 @@ const ACTIONS := {
 	"foot_run": ["A piedi: corri", ["k:Shift", "a:5+"]],
 	"foot_jump": ["A piedi: salta", ["k:Space", "b:0"]],
 	"foot_talk": ["A piedi: parla", ["k:E", "b:2"]],
+	"free_forward": ["Camera libera: avanti", ["k:W", "k:Up", "a:1-"]],
+	"free_back": ["Camera libera: indietro", ["k:S", "k:Down", "a:1+"]],
+	"free_left": ["Camera libera: a sinistra", ["k:A", "k:Left", "a:0-"]],
+	"free_right": ["Camera libera: a destra", ["k:D", "k:Right", "a:0+"]],
+	"free_up": ["Camera libera: su", ["k:E", "k:Space", "a:5+"]],
+	"free_down": ["Camera libera: giù", ["k:Q", "k:Ctrl", "a:4+"]],
+	"free_faster": ["Camera libera: più veloce", ["m:4", "k:PageUp", "b:10"]],
+	"free_slower": ["Camera libera: più lenta", ["m:5", "k:PageDown", "b:9"]],
+	"free_boost": ["Camera libera: quattro volte più veloce", ["k:Shift"]],
+	"free_zoom_in": ["Camera libera: avvicina", ["k:Z", "b:11"]],
+	"free_zoom_out": ["Camera libera: allontana", ["k:X", "b:12"]],
+	"free_still": ["Camera libera: ferma traffico e persone", ["k:F", "b:2"]],
+	"free_photo": ["Camera libera: scatta una foto", ["k:Enter", "b:0"]],
+	"free_hide": ["Camera libera: nascondi le scritte", ["k:H", "b:14"]],
+	"free_leave": ["Camera libera: esci", ["b:1"]],
 }
 ## What an action of a Ride begins with (garage/README.md); the others are the car's. A key can have a meaning in each.
-const GROUPS := ["jet_", "boat_", "bike_", "foot_"]
+## What these actions had in versions whose files do not say so (no section "defaults"). The fire came on the smoke's button, and a file
+## written then has the fire without a button; a smoke that lost its button to the fire gets its new one.
+const BEFORE := {
+	"high_beam": [["k:L", "a:3-"]],
+	"next_car": [["k:V", "b:14"]],
+	"jet_smoke": [["k:F", "b:2"], ["k:F"]],
+	"jet_fire": [["k:Ctrl", "m:1"]],
+}
+const GROUPS := ["jet_", "boat_", "bike_", "foot_", "free_"]
 ## These work in all of them.
-const BOTH := ["enter", "camera", "next_car", "look_back", "reset", "map", "menu", "look_left", "look_right", "look_up", "look_down", "radio", "radio_next"]
+const BOTH := ["free_camera", "enter", "camera", "next_car", "look_back", "reset", "map", "menu", "look_left", "look_right", "look_up", "look_down", "radio", "radio_next"]
 const DEADZONE := 0.08
 const LOOK_DEADZONE := 0.15                ## a worn stick must not turn the view by itself
 const LOOK_STICK := 2.6                    ## radians a second with the stick at its end
@@ -93,31 +117,42 @@ func _ready() -> void:
 	restore_defaults(false)
 	var cfg := ConfigFile.new()
 	if cfg.load(FILE) == OK:
-		for a: String in ACTIONS:
-			if cfg.has_section_key("controls", a):
-				_set_events(a, cfg.get_value("controls", a))
-		if not cfg.has_section_key("controls", "look_up"):
-			_free_right_stick()
-		# an action that came with a later version leaves alone what the player has given to another one
-		for a: String in ACTIONS:
-			if not cfg.has_section_key("controls", a):
-				for b: String in ACTIONS:
-					if cfg.has_section_key("controls", b) and _same_time(a, b):
-						var taken := codes(b)
-						_set_events(a, codes(a).filter(func(c: String) -> bool: return c not in taken))
+		_take_over(cfg)
 
 
-## Choices kept before the right stick moved the view: the high beam was on it. It goes where it is now from the start, unless the
-## player has given that button to something else.
-func _free_right_stick() -> void:
-	if "a:3-" not in codes("high_beam"):
-		return
-	_set_events("high_beam", codes("high_beam").filter(func(c: String) -> bool: return c != "a:3-"))
+## The file holds every action, also those that the player never touched. Where keys or buttons are still what the game gave them when
+## the file was written, they become what the game gives now; what the player chose stays, and nothing new is laid on top of it.
+func _take_over(cfg: ConfigFile) -> void:
+	var chosen := {}                       # [action, pad or not] -> codes
 	for a: String in ACTIONS:
-		if "b:14" in codes(a) and a != "next_car" and _same_time(a, "high_beam"):
-			return
-	_set_events("next_car", codes("next_car").filter(func(c: String) -> bool: return c != "b:14"))
-	_set_events("high_beam", codes("high_beam") + ["b:14"])
+		if not cfg.has_section_key("controls", a):
+			continue
+		var was: Array = []
+		if cfg.has_section_key("defaults", a):
+			was = [cfg.get_value("defaults", a)]
+		else:
+			was = BEFORE.get(a, [])
+			if a in ["high_beam", "next_car"] and cfg.has_section_key("controls", "look_up"):
+				was = []
+		for pad: bool in [false, true]:
+			var has := _kind_of(cfg.get_value("controls", a), pad)
+			if has != _kind_of(ACTIONS[a][1], pad) and was.all(func(w: Array) -> bool: return _kind_of(w, pad) != has):
+				chosen[[a, pad]] = has
+	for a: String in ACTIONS:
+		var out := []
+		for pad: bool in [false, true]:
+			if chosen.has([a, pad]):
+				out += chosen[[a, pad]]
+				continue
+			for c: String in _kind_of(ACTIONS[a][1], pad):
+				if not chosen.keys().any(func(k: Array) -> bool: return k[0] != a and c in chosen[k] and _same_time(a, k[0])):
+					out.append(c)
+		_set_events(a, out)
+
+
+## Of some codes those of the gamepad, or those of keyboard and mouse.
+static func _kind_of(codes_of: Array, pad: bool) -> Array:
+	return codes_of.filter(func(c: String) -> bool: return pad != (c.left(2) in ["k:", "m:"]))
 
 
 func _input(e: InputEvent) -> void:
@@ -130,8 +165,8 @@ func _input(e: InputEvent) -> void:
 func take_look(dt: float) -> Vector2:
 	var out := -_mouse * LOOK_MOUSE
 	_mouse = Vector2.ZERO
-	var stick := Vector2(_look_strength("look_left") - _look_strength("look_right"),
-			_look_strength("look_up") - _look_strength("look_down")).limit_length(1.0)
+	var stick := Vector2(strength("look_left") - strength("look_right"),
+			strength("look_up") - strength("look_down")).limit_length(1.0)
 	out += stick * stick.length() * LOOK_STICK * dt      # finer near the middle
 	if Settings.get_option("look_flip") == 1:
 		out.y = -out.y
@@ -139,7 +174,7 @@ func take_look(dt: float) -> Vector2:
 
 
 ## Not Input.get_action_strength: the pedals of a steering wheel have the same axis numbers as the right stick, and rest at an end.
-func _look_strength(action: String) -> float:
+func strength(action: String) -> float:
 	var most := 0.0
 	for e in InputMap.action_get_events(action):
 		if e is InputEventKey:
@@ -180,7 +215,7 @@ static func _same_time(a: String, b: String) -> bool:
 
 static func group_of(a: String) -> String:
 	for g: String in GROUPS:
-		if a.begins_with(g):
+		if a.begins_with(g) and a != "free_camera":
 			return g
 	return ""
 
@@ -202,6 +237,7 @@ func rebind(action: String, event: InputEvent) -> String:
 	var cfg := ConfigFile.new()
 	for a: String in ACTIONS:
 		cfg.set_value("controls", a, codes(a))
+		cfg.set_value("defaults", a, ACTIONS[a][1])
 	cfg.save(FILE)
 	changed.emit()
 	return lost
@@ -258,7 +294,7 @@ static func label(c: String) -> String:
 			var k := DisplayServer.keyboard_get_label_from_physical(OS.find_keycode_from_string(v))
 			return OS.get_keycode_string(k) if k != KEY_NONE else v
 		"m:":
-			return ["", "Mouse sinistro", "Mouse destro", "Rotella"][int(v)] if int(v) < 4 else "Mouse " + v
+			return ["", "Mouse sinistro", "Mouse destro", "Rotella", "Rotella su", "Rotella giù"][int(v)] if int(v) < 6 else "Mouse " + v
 		"b:":
 			return PAD[int(v)] if int(v) < PAD.size() else "Tasto " + v
 		"a:":

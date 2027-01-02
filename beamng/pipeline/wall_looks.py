@@ -13,7 +13,7 @@ the same mason or the same road works made them. High walls are no dry ones; the
 and smooth concrete; and a stone wall beside a house built since 1960 (the Federal Register) is concrete in one case out of two, for the survey
 knows walls but not of what. What photos showed (dati/street_walls.json) stays what it is.
 """
-import argparse, gzip, json, os, re, time
+import argparse, gzip, json, os, re, time, uuid
 import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
@@ -181,7 +181,7 @@ def shape_job(S, s):
         t = np.flatnonzero(was == STONE + "_top")
         t = t[tops.query(s.world(V.astype(float))[T[t]].mean(1))[0] < 1.0] if len(t) else t
         if len(t):
-            M[t] = names.number(CAST + "_top")
+            M[t] = names.number(S["cap"])
         v = T[k][was[k] == STONE].ravel()                       # the metres a repeat of their uv were 3, now 4 as for the concrete
         v = np.unique(v)
         U[v] *= TILE_WAS[STONE] / TILE
@@ -233,6 +233,23 @@ def materials(level):
                          detail={"detailMap": wt.VANILLA_DETAIL, "detailScale": [s, s]}) for n, k in zip(NAMES, STONES + CASTS)]
 
 
+def cap(defs):
+    """(name, definition or None) of the material for the tops of concrete walls. A finished zone has it with the hash of zone_names, and a zone
+    without a wall of concrete does not have it at all: there it is made of the one for stone, which has the same pictures (wall_textures.py)."""
+    top = CAST + "_top"
+    names = sorted(k for k in defs if ls.plain(k) == top)
+    if names:
+        return names[0], None
+    stone = next((k for k in sorted(defs) if ls.plain(k) == STONE + "_top"), None)
+    if stone is None:
+        return top, None                                    # no wall has a top
+    name = top + stone[len(STONE + "_top"):]
+    d = {**defs[stone], "name": name, "persistentId": str(uuid.uuid5(uuid.NAMESPACE_URL, name))}
+    if "mapTo" in d:
+        d["mapTo"] = name
+    return name, d
+
+
 def wall_looks_step(root, report=None, level=None, pics=True):
     import bng
     from config import LEVEL_NAME
@@ -241,16 +258,19 @@ def wall_looks_step(root, report=None, level=None, pics=True):
     zi, lv = bng.LevelFiles(root), f"levels/{level}"
     L = ls.LevelShapes(zi, lv)
     S = [s for s in L.shapes + L.others if s.group == "walls" and (s.rot is None or np.allclose(s.rot, np.eye(3)))]
+    d = f"{lv}/art/shapes/walls/"
+    defs = json.loads(zi.read(d + "main.materials.json"))
+    top, new_top = cap(defs)
     out, rows = {}, []
-    for name, data, r in tilepool.imap(shape_job, S, {"zi": zi, "around": Around()}):
+    for name, data, r in tilepool.imap(shape_job, S, {"zi": zi, "around": Around(), "cap": top}):
         rows += [] if re.search(r"_col\.c?dae$", name) else r
         if data is not None:
             out[name] = data
     if out:
-        d = f"{lv}/art/shapes/walls/"
         if pics:
             out.update({d + n: p for n, p in pictures().items()})
-        defs = json.loads(zi.read(d + "main.materials.json"))
+        if new_top:
+            defs[top] = new_top
         for m in materials(level):
             m["persistentId"] = defs.get(m["name"], m)["persistentId"]
             defs[m["name"]] = m

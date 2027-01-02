@@ -262,7 +262,8 @@ func add(b: RigidBody3D, small: bool) -> Piece:
 	while live.size() >= LIVE:
 		_rest(live[0])
 	b.collision_layer = Car.LOOSE
-	b.collision_mask = Car.GROUND | Car.LOOSE | Car.FIXED | Car.RAILS
+	# small ones fall through each other: in one heap their contacts were the dearest thing of a crash
+	b.collision_mask = Car.GROUND | Car.FIXED | Car.RAILS | (0 if small else Car.LOOSE)
 	var p := Piece.new()
 	p.body = b
 	p.small = small

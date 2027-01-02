@@ -50,7 +50,7 @@ func _run(s: Dictionary, what: String) -> void:
 	d.broke.connect(func(w: String, p: Vector3, lost: float) -> void:
 		seen[w] = seen.get(w, 0) + 1
 		if lost != 0.0:
-			printerr("lost ", lost, " ", w, p))
+			seen["lost " + w] = [lost, p])          # no printing here: a line to a busy disk took 0.2 s of the step
 	d.exploded.connect(func(_a: Vector3, _r: float, _f: float) -> void: told[0] += 1)
 	var was := _through(at, n)
 	var shots := int(Game.option("shots", "1"))

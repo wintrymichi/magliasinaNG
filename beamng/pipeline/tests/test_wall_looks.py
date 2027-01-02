@@ -53,3 +53,10 @@ def test_the_pictures_are_those_of_the_game():
     p = wl.pictures()
     assert len(p) == 3 * len(wl.NAMES)
     assert all(v[:4] == b"\x89PNG" for v in p.values())
+
+
+def test_the_cap_has_a_definition_in_every_level():
+    assert wl.cap({"mp_wall_stone_top__aa11bb22": {}, "mp_wall_concrete_top__1a2b3c4d": {}}) == ("mp_wall_concrete_top__1a2b3c4d", None)
+    assert wl.cap({"mp_wall_concrete_top": {}}) == ("mp_wall_concrete_top", None)
+    name, d = wl.cap({"mp_wall_stone_top__aa11bb22": {"name": "mp_wall_stone_top__aa11bb22", "mapTo": "mp_wall_stone_top__aa11bb22", "Stages": [1]}})
+    assert name == "mp_wall_concrete_top__aa11bb22" == d["name"] == d["mapTo"] and d["Stages"] == [1]

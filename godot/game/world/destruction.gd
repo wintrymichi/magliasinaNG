@@ -24,6 +24,9 @@ const LATER_US := 2000                 ## for the rest of a blow in one frame
 const SLICE_US := 200                   ## for the search in one step
 const FIELD_M := 32.0
 const ANYWHERE := Vector2i(1 << 20, 0)
+const ASKS_US := 400.0                 ## a physics step, on average, for walls that the car only runs along (see _may_ask)
+const ASKS_MOST_US := 2000.0
+const HELD_STEPS := 30                 ## so long a wall that held is not asked again at the same place
 const STEPS_AT_WALLS := 3              ## physics steps in one picture while walls break
 const TASKS := 3                        ## meshes read at a time
 const DOWN := Vector3(0, 40, 0)
@@ -56,6 +59,8 @@ var _scan: Array = []                   # nodes of _holders that this round has 
 var _found: Array[Array] = []           # what it has found: [distance squared, holder]
 var _next: Array[Array] = []            # the same of the last round, the nearest at the end
 var _tasks := {}                        # MeshCut.Holder -> task that reads it
+var _asks := ASKS_MOST_US                 # us left to ask walls that the car runs along
+var _held: Array[Array] = []              # where walls held: [place, speed into it, physics step]
 var _urgent := {}                       # holders that wait for a hole, however far they are
 var _later: Array[Callable] = []        # the rest of a blow, a little every frame
 var _slack := 0.0                       # s for which fewer steps a picture are allowed
@@ -69,6 +74,7 @@ var _until := 0                         # the end of this frame's part
 static var _lock := Mutex.new()
 static var _STUFF := {}                 # name of a material -> stuff_of
 var _run := {}                          # what `broke` is told once a blow
+var _edges: Array[Dictionary] = []      # {tile, node, list, box}: the broken sides of the walls; a later hole takes away what hung in it
 
 
 func _init(w: TicinoWorld, c: Car, s: NearSolids) -> void:
@@ -98,6 +104,7 @@ func _physics_process(dt: float) -> void:
 		if _slack <= 0.0:
 			Engine.max_physics_steps_per_frame = _steps
 	var drives := on and not car.freeze
+	_asks = minf(_asks + ASKS_US, ASKS_MOST_US)
 	if not drives and _aim == Vector3.INF and _blasts.is_empty() and _urgent.is_empty() and _tasks.is_empty():
 		return
 	var t := [Time.get_ticks_usec()]
@@ -775,8 +782,37 @@ func _ground(p: Vector3, up := 1.2) -> float:
 	return h.position.y if h and h.normal.y > 0.5 else -INF
 
 
+## A wall that holds is asked again in every step and by every ray while the car runs along it, 1 to 2 ms each time. In a street that made the
+## physics steps longer than the time they stand for, so that each picture asked for more of them: 8 pictures a second until the car stood.
+## So that has a share of the time. A wall across the way is asked all the same, unless it has just held there (_held) against a blow as hard.
+func _may_ask(at: Vector3, n: Vector3, v: Vector3) -> bool:
+	if _asks > 0.0:
+		return true
+	if -v.dot(n) <= 0.7 * v.length():
+		return false
+	var step := Engine.get_physics_frames()
+	return not _held.any(func(q: Array) -> bool:
+			return step - q[2] < HELD_STEPS and q[0].distance_squared_to(at) < 1.0 and -v.dot(n) < q[1] * 1.1)
+
+
 func _break_wall(at: Vector3, n: Vector3, v: Vector3, end_on := false) -> bool:
+	if not _may_ask(at, n, v):
+		return false
+	var since := Time.get_ticks_usec()
+	var yes := _try_wall(at, n, v, end_on)
+	if not yes:
+		_asks -= Time.get_ticks_usec() - since
+		_held.append([at, -v.dot(n), Engine.get_physics_frames()])
+		if _held.size() > 12:
+			_held.pop_front()
+	return yes
+
+
+func _try_wall(at: Vector3, n: Vector3, v: Vector3, end_on: bool) -> bool:
 	var t0 := Time.get_ticks_usec()
+	# what it hits with is not enough for the weakest wall there is, a pane of glass
+	if 0.5 * car.mass * v.dot(n) * v.dot(n) < J_M2.glass:
+		return false
 	var what := _what(at, Vector3.ZERO if end_on else n)
 	SlowFrames.note("wall, what", t0)
 	_took("wall, what", t0)
@@ -983,6 +1019,7 @@ func _hole(c: Vector3, side: Vector3, n: Vector3, wide: float, high: float, deep
 ## `far`: an explosion, whose holes are seen from afar too. Then the body waits as well.
 func cut(hole: MeshCut.Hole, out: Dictionary, far := false) -> void:
 	holes.get_or_add(hole.tile, []).append(hole)
+	_later.append(_trim_edges.bind(hole))
 	var zero := WorldOrigin.to_scene(hole.tile)
 	var box := AABB(hole.box.position + zero, hole.box.size)
 	var all := _near(box)
@@ -1151,6 +1188,40 @@ func _edge(bare: Dictionary, tile: Vector2i, what: Dictionary) -> void:
 	var edges: Array = bare.edges
 	if edges.is_empty() or what.kind == "inner":
 		return
+	var mi := MeshInstance3D.new()
+	mi.mesh = _edge_mesh(edges)
+	mi.material_override = rubble.heap if what.kind == "stone" else rubble.brick
+	mi.visibility_range_end = 900.0
+	rubble.pad(tile).add_child(mi)
+	var box := AABB(edges[0][0], Vector3.ZERO)
+	for e: Array in edges:
+		box = box.expand(e[0]).expand(e[1])
+	_edges.append({"tile": tile, "node": mi, "list": edges, "box": box})
+
+
+## Without this the bricks at the edge of the first hole hung in the air of the second.
+func _trim_edges(hole: MeshCut.Hole) -> void:
+	for i in range(_edges.size() - 1, -1, -1):
+		var was := _edges[i]
+		if not is_instance_valid(was.node):
+			_edges.remove_at(i)
+			continue
+		var by := WorldOrigin.to_scene(was.tile) - WorldOrigin.to_scene(hole.tile)
+		if not AABB(was.box.position + by, was.box.size).grow(0.05).intersects(hole.box):
+			continue
+		var left: Array = was.list.filter(func(e: Array) -> bool:
+			return not hole.has((e[0] + e[1]) / 2.0 + by - e[3] * 0.05, -0.02))
+		if left.size() == was.list.size():
+			continue
+		if left.is_empty():
+			was.node.queue_free()
+			_edges.remove_at(i)
+		else:
+			was.list = left
+			was.node.mesh = _edge_mesh(left)
+
+
+static func _edge_mesh(edges: Array) -> ArrayMesh:
 	var st := Rubble._tool()
 	for e: Array in edges:
 		var back: Vector3 = -e[3] * 0.32
@@ -1161,11 +1232,13 @@ func _edge(bare: Dictionary, tile: Vector2i, what: Dictionary) -> void:
 			Rubble.quad(st, a, b, b + back, a + back, 1.4)
 		else:
 			Rubble.quad(st, b, a, a + back, b + back, 1.4)
-	var mi := MeshInstance3D.new()
-	mi.mesh = Rubble._commit(st, null)
-	mi.material_override = rubble.heap if what.kind == "stone" else rubble.brick
-	mi.visibility_range_end = 900.0
-	rubble.pad(tile).add_child(mi)
+	return Rubble._commit(st, null)
+
+
+## Is this floor a balcony? A heap on it would hang in the air when the balcony goes.
+func _hangs(p: Vector3) -> bool:
+	var under := _ray(p - Vector3(0, 0.6, 0), p - Vector3(0, 12, 0))
+	return not under.is_empty() and under.normal.y > 0.5
 
 
 ## Rubble on the ground at the foot of the hole.
@@ -1408,6 +1481,7 @@ func _blast_wall(b: Dictionary, w: Dictionary) -> void:
 		return                                   # a hole is there already
 	# what hangs before the wall, a balcony or an awning, goes too
 	var hole := _hole(low, side, n, r * 2.0, high, 0.75, up, clampf(r, 0.8, 1.7))
+	hole.spares = kind in ["metal", "wood", "glass"] and h.node.is_in_group("g_buildings")
 	hole.floor_y = (ground if ground != -INF else low.y - 2.0) - zero.y
 	if hole.tile != b.tile:
 		zero = WorldOrigin.to_scene(hole.tile)
@@ -1441,7 +1515,7 @@ func _blast_wall(b: Dictionary, w: Dictionary) -> void:
 		if far < Rubble.SEEN_M:
 			for i in 2:
 				_later.append(rubble.wall.bind(place, side, n, Vector2(r, high * 0.5) * 0.8, out * 4.5 + Vector3(0, 1.5, 0), what.colour, 3, 4))
-			if ground != -INF and low.y < ground + 2.5:
+			if ground != -INF and low.y < ground + 2.5 and not _hangs(Vector3(o.x, ground, o.z) + n * 0.7):
 				_later.append(_heap.bind(Vector3(o.x, ground, o.z) + n * 0.7, side, n, r * 2.0))
 		rubble.dust(place + n * 0.3, out * 3.0, Vector3(r, r, r) * 0.6, Color(0.74, 0.70, 0.64, 0.45), 1.5 if far < 200.0 else 2.6)
 		rubble.flakes(place, out * 5.0 + Vector3(0, 2, 0), Vector3(r, r, r) * 0.5, Color(0.60, 0.42, 0.34, 1.0), 0.06)
@@ -1673,16 +1747,35 @@ static func _fit_attic(faces: PackedVector3Array, p: Vector3, zero: Vector3, r: 
 	var floor_y := p.y - 0.7
 	var rim := PackedVector3Array()
 	var low := Vector3(p.x, floor_y + 0.1, p.z)
+	var open := 0
 	for i in ROUND:
 		var way := Vector3(cos(TAU * i / ROUND), 0, sin(TAU * i / ROUND))
-		rim.append(Vector3(p.x, floor_y, p.z) + way * maxf(minf(_to_house(faces, low, low + way * (r + 3.5)), r + 3.5) - 0.08, 0.05))
+		var far := minf(_to_house(faces, low, low + way * (r + 3.5)), r + 3.5)
+		# no wall and no roof over it: that is the street, under a balcony or a cornice
+		if far > r + 0.5:
+			var s := r + 0.4
+			while s < far and _roof_over(faces, low + way * s) != INF:
+				s += 0.5
+			if s < far:
+				open += 1
+				far = maxf(s - 0.5, 0.1) if s > r + 0.5 else 0.1
+		rim.append(Vector3(p.x, floor_y, p.z) + way * maxf(far - 0.08, 0.05))
+	if open > 3:
+		return
 	var inside := Rubble._tool()
 	var some := false
 	for i in range(0, faces.size(), 3):
 		var m := (faces[i + 2] - faces[i]).cross(faces[i + 1] - faces[i])
 		if m.length() < 0.002 or (faces[i] - p).dot(m) < 0.0:
 			continue                             # it looks inwards already
-		var back := -m.normalized() * 0.12 - zero
+		var back := -m.normalized() * 0.12
+		# only what the attic has round it: every sill, pipe and awning got a wooden copy too, which stood out of the house
+		var mid := (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0 + back
+		if mid.y < floor_y - 0.2 or _to_house(faces, p, mid) < p.distance_to(mid) - 0.02 and _to_house(faces, low, mid) < low.distance_to(mid) - 0.02:
+			continue
+		if _roof_over(faces, mid - m.normalized() * 0.15) == INF:
+			continue                             # a screen on a balcony, a parapet: behind it is no attic
+		back -= zero
 		Rubble._tri(inside, faces[i] + back, faces[i + 2] + back, faces[i + 1] + back, 1.7)
 		some = true
 	if not some:
@@ -1788,6 +1881,7 @@ func forget() -> void:
 	holes.clear()
 	posts.clear()
 	_rooms.clear()
+	_edges.clear()
 	_holders.clear()
 	_field.clear()
 	_urgent.clear()

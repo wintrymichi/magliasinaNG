@@ -331,7 +331,7 @@ func _apply_hour() -> void:
 	env.tonemap_agx_white = lerpf(16.3, 4.5, fill)
 	# opened late: with the sun behind the mountain white houses in the shade shone as if lit from within
 	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE * lerpf(1.15, 1.0, smoothstep(0.30, 0.66, s.y)), 0.80, closed), 1.9, smoothstep(0.12, -0.12, s.y)), 1.9, night)
-	env.tonemap_exposure *= 1.0 + 0.25 * gloom * (1.0 - night)
+	env.tonemap_exposure *= 1.0 + 0.50 * gloom * (1.0 - night)
 	env.fog_density = 0.0011 * RAIN[Graphics.get_option("weather")] + 0.000045 * haze * lerpf(1.0, lerpf(0.25, 0.6, smoothstep(0.30, 0.66, s.y)), fill)
 	# by day only the sun itself and what it glints on glow: white walls in the sun laid a milky veil over the street
 	env.glow_hdr_threshold = lerpf(1.6, 6.0, fill)
@@ -341,6 +341,8 @@ func _apply_hour() -> void:
 		_attributes.auto_exposure_scale = usual
 		_attributes.auto_exposure_min_sensitivity = usual / lerpf(EYE_OPEN, 1.25, fill) / 0.00125
 		_attributes.auto_exposure_max_sensitivity = usual / EYE_CLOSED / 0.00125
+	# under storm clouds the eye opens for what is near: asphalt and cabin, not the sky, which the exposure alone would burn out
+	env.ambient_light_energy *= 1.0 + 0.9 * gloom * (1.0 - night)
 	_plain = [sun.light_energy, sun.light_color, top > 0.002, env.ambient_light_energy]
 	_light_up()
 	changed_at = Time.get_ticks_msec()

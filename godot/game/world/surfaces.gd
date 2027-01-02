@@ -72,7 +72,9 @@ const AGES := {"mp_road_sett": 7, "mp_hard_sett": 7, "mp_path_sett": 7, "mp_road
 const LIT := ["bld_house_lit", "mp_auto_lit"]
 ## Signs, price boards and the ceilings of petrol stations that are lit from inside. Green 0 tells the shader to take the picture's colours.
 const SIGNS := ["mp_shop_sign*", "mp_shop_board*", "mp_catene_sign", "mp_osp_sign", "mp_benzinai_atlas", "mp_benzinai_ceiling",
-		"mp_distributori_atlas", "mp_distributori_ceiling", "mp_distributori_panel", "mp_tunnel_signs_lit"]
+		"mp_distributori_atlas", "mp_distributori_ceiling", "mp_distributori_panel"]
+## What burns in the tunnels by day and by night: lamps, guide lights on the kerbs, signs with a light inside.
+const BURNS := {"mp_tunnel_fixture": 3.0, "mp_tunnel_lamp": 3.0, "mp_tunnel_guide": 1.6, "mp_tunnel_signs_lit": 0.9}
 const SIGN := Color(1.0, 0.0, 0.0)
 const LAMP := Color(1.0, 0.507, 0.147)                              # linear
 
@@ -115,7 +117,7 @@ static func shines(material: String) -> bool:
 static func files(zone_folder: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	for f in ResourceLoader.list_directory(zone_folder + "/materials"):
-		if f == "table.res" or not f.begins_with("ter_") and (kind_of(f.get_basename()) >= 0 or TONES.has(_plain(f.get_basename())) or AGES.has(_plain(f.get_basename())) or shines(_plain(f.get_basename()))):
+		if f == "table.res" or not f.begins_with("ter_") and (kind_of(f.get_basename()) >= 0 or TONES.has(_plain(f.get_basename())) or AGES.has(_plain(f.get_basename())) or BURNS.has(_plain(f.get_basename())) or shines(_plain(f.get_basename()))):
 			out.append(zone_folder + "/materials/" + f)
 	return out
 
@@ -141,6 +143,7 @@ static func fill(table: ImageTexture) -> void:
 			nums[i * 20] = t.x
 			nums[i * 20 + 1] = t.y
 			nums[i * 20 + 2] = t.z
+		nums[i * 20 + 15] = BURNS.get(plain, 0.0)
 		if AGES.has(plain):
 			nums[i * 20 + 7] = AGES[plain]
 		if plain == "mp_road_asphalt":
@@ -161,6 +164,8 @@ static func renew(mat: ShaderMaterial, material: String) -> void:
 		mat.set_shader_parameter("glow", LAMP.linear_to_srgb())
 	if shines(material):
 		mat.set_shader_parameter("glow", SIGN)
+	if BURNS.has(material):
+		mat.set_shader_parameter("burns", BURNS[material])
 	if material == "mp_road_asphalt":
 		mat.set_shader_parameter("slope_earth", true)
 	if kind_of(material) >= WALL and kind_of(material) != CELLS:                         # the game's own pictures; the pack's need no room on the card then

@@ -25,6 +25,8 @@ const SOFT := 0.1                      ## part of the distance, before and behin
 ## The same numbers as in the shader's global parameters; the second is the player's choice (Graphics "detail").
 static var grass := 1.0
 static var detail := 1.0
+## While the choice changes a few nodes a frame (TicinoWorld.shift_detail): what the shaders still go by. Things are then there for both.
+static var detail_was := 1.0
 
 
 ## Sets the distances of anything of a tile that has detail levels. `n` keeps the packaged ones as meta.
@@ -33,7 +35,8 @@ static func apply(n: GeometryInstance3D) -> void:
 	if own == Vector2.ZERO and not n.has_meta("span"):      # with "span": the last level, standing in for all the finer ones
 		return
 	n.set_meta("span", own)
-	var k := detail
+	var k := minf(detail, detail_was)
+	var k_end := maxf(detail, detail_was)
 	var h := 0.0
 	var c := n as InstanceChunk
 	if c:
@@ -41,6 +44,7 @@ static func apply(n: GeometryInstance3D) -> void:
 		own = Vector2(c.lod.x, c.lod.y)
 		if c.lod.z > 0.0:
 			k = grass
+			k_end = grass
 			c.visible = k > 0.0
 	else:
 		# Whole meshes: the shader needs the point from which the engine measures. Not the engine's own fade: it draws solid
@@ -53,7 +57,7 @@ static func apply(n: GeometryInstance3D) -> void:
 			n.set_instance_shader_parameter("whole_span", own)
 	var soft := SOFT if (c and c.lod.z <= 0.0) or (c == null and own_shaders(n)) else 0.0          # the same in world.gdshaderinc
 	n.visibility_range_begin = maxf(own.x * k * (1.0 - soft) - h, 0.0)
-	n.visibility_range_end = own.y * k * (1.0 + soft) + h if own.y > 0.0 else 0.0
+	n.visibility_range_end = own.y * k_end * (1.0 + soft) + h if own.y > 0.0 else 0.0
 
 
 ## True if every surface has one of the world's shaders, which can change over softly.

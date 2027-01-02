@@ -91,7 +91,7 @@ func _ready() -> void:
 	add_child(w)
 	_loops.wiper = w
 	Graphics.changed.connect(func(k: String) -> void:
-		if k in ["drops", "weather"]:
+		if k in ["drops", "weather", "aa"]:
 			_build())
 	WorldOrigin.shifted.connect(func(d: Vector3) -> void:
 		_stroke.position += d
@@ -119,6 +119,7 @@ func _build() -> void:
 		m.render_priority = CarShade.SMOKE_BEHIND
 		m.set_shader_parameter("box", BOXES[i])
 		m.set_shader_parameter("wide", WIDTHS[i])
+		m.set_shader_parameter("strong", 2.5 if Graphics.get_option("aa") >= Daylight.TAA else 1.0)
 		n.material_override = m
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)

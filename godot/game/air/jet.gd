@@ -322,8 +322,8 @@ func back() -> void:
 
 # ---------------------------------------------------------------- every picture
 func show_at(t: Transform3D, dt: float) -> void:
-	var playing := not game.menu.visible and not game._moving
-	if over > 0.0 and not game.menu.visible:
+	var playing := not game.menu.visible and not game._moving and not game.free.on
+	if over > 0.0 and not game.menu.visible and not game.free.on:
 		over -= dt
 		if over <= 0.0:
 			over = 0.001                    # until the jump has begun

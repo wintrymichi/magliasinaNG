@@ -439,6 +439,10 @@
   different views. Read all views first, choose afterwards. `make_liveries.py` holds VIEWS and SIZES, `traffic.gdshader` the same numbers: change both.
 - `ticino.net` counts from the corner of tile 0_0, which is BeamNG's (-7230, -4731), not its origin: the first outline of the Blenio valley lay 8 km off and
   the coach never came. `traffic_sim_test.gd` now prints which kinds drove (`kinds:`).
+- Open: lanes of `ticino.net` run over the traffic islands. In ti_1_0 (package of phase 1) 479 m on 150 links have their middle less than 0.8 m from an island
+  (146 m right on one), 820 m less than the half width of a bus; e.g. links 11000 and 52245, the exit of the roundabout at BeamNG's 5009, 2481. It is so for all cars,
+  buses only show it. Remedy: `traffic_net.py` moves the lanes to the right of the islands (meshes `roads.islands_*` of the zones), kerb to kerb, and is run again.
+- White paint and orange as bright as in the photos burn out in the sun of the game: the liveries are drawn darker than they look.
 - `cars/traffic/bus.py` and `build.py` have CRLF line ends: Python's `open().write()` without `newline=""` turns the whole file into a change.
 
 ## The game stops for ever while loading (31.12.2026)
@@ -773,6 +777,9 @@ Where things are: `shaders/house.gdshaderinc` (plaster of three ages, slabs, bri
 - Pictures of particles need drawn frames: 30 frames a second with the software renderer took minutes, 10 to 15 are enough.
 - With `Destruction.explode`: houses 300 to 1,500 m away get holes (`jet_test --only=house`, with `--max-fps 100`, not `--fixed-fps`: walls get their bodies by the clock, and in fast time
   the rounds fly through the house into the ground). No picture over 20 ms headless when the test runs alone; beside two other tests 30 pictures were over 33 ms: measure alone.
+- michi, build 41: square made smoke and nothing on the pad fired. `user://controls.cfg` holds every action once one key was changed, so the old smoke button won over the new default, and the cannon,
+  new, kept clear of it. Tests had only run without a file. Now the file also holds the defaults of its time: what equals them is renewed, what the player chose stays. A changed default needs no more
+  than `ACTIONS`; `tests/controls_test.tscn` reads files of older versions.
 - A search-only run of the recordings workflow overwrites `sources.json` of the draft release: the run that fetches must list every file again.
 
 ## Daylight after free photos of Lugano (31.12.2026)
@@ -1302,7 +1309,7 @@ Mistakes on the way:
 - The pictures on the PC found what the random keys had missed: four strong bikes fell in every wheelie with the bars turned. On one wheel the
   bike turned at half the rate its lean asks for, so it leaned more and more. Now the hips turn it harder and the front comes down before it
   leans too far; `bike_test --only=liftbend` holds on to that.
-- A scene that drives `BikeRide` with `testing` on must reset gas, brake, steering and `mover.tilt` itself; the game shows the Hud again in
+- A scene that drives `BikeRide` with `testing` on must reset gas, brake, steering and `mover.tilt` itself, before the one awaited `jump_to`; the game shows the Hud again in
   every picture, so hiding it once is not enough.
 - The pose for upright bars lies flat behind the bike when the bars are low: `bike_rider.gd` moves the hips less the lower the bars are (`low`).
 - `import bpy` must stand before `bmesh` and `mathutils`.
@@ -1322,6 +1329,15 @@ Mistakes on the way:
 - A picture of the real map costs about 5 minutes in the cloud: look at drops with `tests/rain.tscn`, at a whole storm with `tests/storm_test.tscn`.
 - A test scene with a parse error does not end, it waits for the timeout: look at the first lines of its log at once.
 - `graphics_test` needs the folder /tmp/shots, else only its picture fails.
+- First pictures on the real card (Lugano, Ultra, 1440p; a storm costs about 0.2 ms more than a fair day, 4 samples only). Repaired after them, NOT yet seen
+  on the PC again: the rear window seen from behind was grey noise (drops under two pixels now fade), rings by a street lamp at night looked like blisters
+  (thinner, flatter), TAA swallowed the streaks (`strong` 2.5 in `rain_drops.gdshader`), the mirrors showed a dry green road, a storm by day was too dark.
+- Second look on the card (79070ba7): window, rings and TAA streaks right. Mirrors still green, wiped glass still full of drops, cabin nearly black. Then:
+  mirrors lose their colour in rain, longer wipers, drops start small after a sweep; not seen on the PC again. The cabin is black plastic: of 255 it has 38
+  on a fair day, 28 under clouds, 21 in a storm in the test scene, so it was left.
+- Fps, Lugano centre, car still, Ultra, 1440p, PROVISIONAL (another heavy job ran on the PC): fair day 53.8 mean, 37.8 slowest 1 %, storm 52.2 and 22.0; card
+  18.21 and 18.26 ms. The picture in which a flash is born took 18.7 ms; a 52 ms one came near a flash, but the fair day had one too. Measure again.
+- Open: no picture under a real bridge; the picture test of the rain sometimes does not end after its last picture in the cloud, cause unknown.
 
 ## Indirect light by the place (2027-01-02)
 
@@ -1369,3 +1385,37 @@ sunlit ground and walls throw back.
   Still open: a house should go as a whole, with one value per house. Only `house_looks` carries the centre of its house (second uv); the other parts need it from the exporter. The second
   kind of dots, on nearer blocks, is the change between two detail levels (`change.x`, `change.y`); a hard change has to be tried while driving.
 - `destruction_test --what=rail` has to start at `--spawn=spawn_mezzovico`: near the villages no rail can be reached.
+
+## The free camera (2027-01-02)
+
+- `car/free_camera.gd` moves the game's own camera after everybody else has placed it, so whatever reads `game.camera` goes on working. What lives round the
+  player (map, traffic, people) asks `Game.around()` and `Game.pace()`, not the car; a new thing of that kind must do so too, or it stays behind with the car.
+- A ride's `takes()` swallows every key that is not its own: a key for all vehicles has to be read before it (P did nothing in the jet at first).
+- Back from farther than 800 m the map is cleared and loaded round the car (`load_round_car`); its place and speed are kept.
+- In a test with `--fixed-fps` the game's clock outruns the loading, which needs real time: wait for the ground, not for a number of pictures.
+- "Sei caduto sotto il terreno" in a tunnel (michi, build 41, tile (31, 3)): the question was "40 m below the lowest ground of the tile", and under a mountain the road lies there (121 m at
+  that place, 274 m in the next tile; nine tiles in the five zones looked at, also Vedeggio-Cassarate). `TicinoWorld.fell_out` also asks whether there is nothing to land on. Cars, bikes and walkers had it.
+  `tests/tunnel_test.tscn` drives there. A check by height alone is wrong wherever a road has ground above it.
+- Lamps in tunnels were the street lamps' (off by day), their glass did not shine, and with a street lamp's range (10 m, one every 20 m) the tube had dark rings. `Surfaces.BURNS` and
+  `NightLights.TUNNEL`: by day and night, range 21 m.
+- look.tscn with a whole zone did not finish loading in 10 minutes here (4.5 s a picture). One tile's scenes in an empty scene with the same lamps took under a minute and was enough.
+- A PackedArray read as `dictionary.key[i]` in a loop over 100,000 entries is copied each time: take it into a typed variable first.
+
+## 8 fps when driving fast in the city (2027-01-02)
+
+michi, build 41: 13 to 17 fps at 170 to 200 km/h in Lugano, 70 standing. Not reproduced on the PC in a fresh run. Three causes were found that can each do it; which one it was is not proven.
+
+- The card was full: 11,990 of 12,282 MB after 40 minutes, 10,200 in a fresh run at the same place. What the engine calls "video memory used" are the blocks of Direct3D 12, not what is in them.
+  Pictures 3.5 GB and buffers 1.8 GB leave 6.6 GB that no counter names. `tests/card_memory.tscn` now counts the buffers: 57,555 in central Lugano on Ultra with five zones, 1,150 MB in
+  4,089 MB of 64 KB blocks. So "the rest is the picture with MSAA" (above, build 40) was wrong: most of it is small meshes. 18,000 surfaces, three buffers each.
+  Loading and unloading leaves nothing behind (objects, resources, nodes counted over several trips); the growth is holes between the tiles.
+- `CardLimit` shortens the distances of the detail levels at 84, 88 and 92 % of the card. From 1.6 (Ultra) to 1.0 is 1.4 GB, to 0.6 with a short view 2.4 GB. The engine does not know how large the card is:
+  Windows' registry does (`HardwareInformation.qwMemorySize`). The used number hardly falls after something was let go, so a step must not depend on it falling.
+- Changing those distances took 80 ms for ten thousand nodes: `TicinoWorld.shift_detail` does it a few nodes a frame, with both choices valid in between.
+- For the exporter, the real repair: `house_looks` and `citta` level 2 are 2,200 meshes of some 600 vertices near Lugano. One mesh a tile and material would save about 1 GB.
+- Walls that hold: a motorbike pushing on along a stone wall asked "can I break this?" in every step, 7 to 14 ms each, and the engine then made up to 12 steps a picture, which made the picture longer still.
+  Now a budget, a memory of walls that held, and 4 steps at most: below 30 fps the world goes slower instead.
+- Wrecks: 24 cars leaning on each other never slept (22 of 24 awake 30 s later at 0.00 m/s), and with rubble falling on them the physics server took 6.3 ms a picture, now 4.0. They are put to sleep after 1 s
+  without moving; small rubble no longer touches other small rubble.
+- `max_resource_descriptors` of Direct3D 12 is 65,536 by default and was used up ("not enough room in the RESOURCES descriptor heap"): 262,144 now.
+- A test that counts loaded meshes right after `ready_to_drive` measures the loading: wait for `levels.settled()` and empty queues.

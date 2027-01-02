@@ -11,6 +11,7 @@ signal closed
 signal race_chosen(race: Dictionary)
 signal race_left
 signal car_chosen(spec: CarSpec, paint: Color)
+signal free_asked                        ## the free camera
 signal map_asked                         ## the game says where the car is, then calls open_map
 
 const KEYS_IT := {"Up": "Freccia su", "Down": "Freccia giù", "Left": "Freccia sinistra", "Right": "Freccia destra",
@@ -97,6 +98,15 @@ func _ready() -> void:
 	to_map.pressed.connect(func() -> void: map_asked.emit())
 	left.add_child(to_map)
 	_hook(to_map)
+	var drone := Button.new()
+	drone.text = "Camera libera"
+	drone.theme_type_variation = "Entry"
+	drone.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	drone.pressed.connect(func() -> void:
+		close()
+		free_asked.emit())
+	left.add_child(drone)
+	_hook(drone)
 	_add_page(left, "races", "Cronoscalate", races)
 	races.chosen.connect(func(r: Dictionary) -> void:
 		close()

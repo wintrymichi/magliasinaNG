@@ -62,7 +62,7 @@ func height() -> float:
 
 
 func update(at: Transform3D, speed: float, dt: float) -> void:
-	visible = Settings.get_option("minimap") == 1 and not game.menu.visible and not game.loading.visible
+	visible = Settings.get_option("minimap") == 1 and not game.menu.visible and not game.free.on and not game.loading.visible
 	if not visible:
 		return
 	_map.tiles.tick()

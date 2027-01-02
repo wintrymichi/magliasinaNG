@@ -1,5 +1,6 @@
 extends Node
 ## Pictures of the motorbikes on a real road: standing, in a wheelie, in a bend, in a stoppie, and a fall.
+##   Without a screen (--headless) it only says how the bike is at each picture.
 ##   godot --fixed-fps 60 --path . res://tests/bike_pictures.tscn -- --packages=<zones> --spawn=magliaso --out=<folder> [--bikes=gekko,saetta] [--only=stands,wheelie]
 
 var g: Game
@@ -10,7 +11,8 @@ var home := {}
 
 func _process(_dt: float) -> void:
 	if g and g.hud:
-		g.hud.visible = false                # the game shows it again in every picture
+		g.hud.visible = false                # the game shows them again in every picture
+		g.minimap.visible = false
 
 
 func _steps(n: int) -> void:
@@ -21,6 +23,13 @@ func _steps(n: int) -> void:
 ## From a point in the bike's axes as it stands on the road: x right, y up, z back.
 func _shot(name_: String, from: Vector3, to := Vector3(0, 0.75, 0), fov := 38.0) -> void:
 	var c := g.car
+	var m: BikeMover = (g.ride as BikeRide).mover
+	var up := m.state == BikeMover.RIDES
+	var good := not up if "fall" in name_ else up and (rad_to_deg(m.nose) > 12.0 if "wheelie" in name_ else rad_to_deg(absf(m.lean)) > 25.0 if "bend" in name_
+			else rad_to_deg(m.nose) < -10.0 if "stoppie" in name_ else true)
+	print("%s %s: nose %.0f, lean %.0f deg, %.0f km/h" % ["ok  " if good else "FAIL", name_, rad_to_deg(m.nose), rad_to_deg(m.lean), c.speed * 3.6])
+	if DisplayServer.get_name() == "headless":
+		return
 	var flat := Basis(Vector3.UP, c.global_rotation.y if absf(c.global_basis.z.y) < 0.9 else 0.0)
 	cam.fov = fov
 	RenderingServer.render_loop_enabled = true           # only the pictures are drawn; needs --fixed-fps
@@ -35,14 +44,14 @@ func _shot(name_: String, from: Vector3, to := Vector3(0, 0.75, 0), fov := 38.0)
 
 
 func _start(kmh: float) -> void:
-	g.ride.back()
-	g.jump_to(home)
-	await _steps(90)
+	# hands off first, and only one jump: a bike that is put back with full gas starts on its rear wheel
 	var c := g.car
 	for k: String in ["gas", "brake", "steer"]:
 		c.set(k, 0.0)
 	g.ride.mover.tilt = 0.0
-	c.linear_velocity = -c.global_basis.z * kmh / 3.6
+	await g.jump_to(home)
+	await _steps(90)
+	c.linear_velocity = -c.global_basis.z.slide(Vector3.UP).normalized() * kmh / 3.6
 	for w in c.wheels:
 		w.spin = kmh / 3.6 / w.radius
 	c.engine.gear = 1 if kmh < 40 else 2
@@ -70,7 +79,7 @@ func _ready() -> void:
 		if "stands" in only:
 			await _shot(s.file + "_1_stands", Vector3(-2.6, 1.1, -2.9), Vector3(0, 0.65, 0))
 		if "wheelie" in only:
-			await _start(30)
+			await _start(18 if s.file == "grillo" else 30)
 			r.mover.tilt = 1.0
 			c.gas = 1.0
 			for i in 260:

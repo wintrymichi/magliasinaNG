@@ -194,7 +194,7 @@ class Foot extends Ride:
 		if legs.grounded and _safe_in <= 0.0 and game.world.index.tiles.has(WorldOrigin.tile_at(p)):
 			_safe_in = 1.0
 			game._safe = {"tile": WorldOrigin.tile_at(p), "p": WorldOrigin.local_at(p), "yaw": facing}
-		elif p.y < game.world.lowest_at(p) - 20.0 or not game.world.index.tiles.has(WorldOrigin.tile_at(p)):
+		elif game.world.fell_out(p, 20.0, [game.car.get_rid()]) or not game.world.index.tiles.has(WorldOrigin.tile_at(p)):
 			back()
 
 	func hands(_dt: float) -> void:

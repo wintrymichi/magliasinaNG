@@ -6,6 +6,10 @@ extends Node
 var sums := {}
 var all: Array = []
 var seen := {}
+## Direct3D 12 gives every buffer whole blocks of 64 KB: how many there are, what is in them, and the blocks. By kind of node.
+var buffers := {}
+var parts := {"vertices": [0, 0.0], "uv": [0, 0.0], "triangles": [0, 0.0], "coarser triangles": [0, 0.0], "copies": [0, 0.0]}
+const BLOCK := 65536.0
 
 
 func _ready() -> void:
@@ -17,6 +21,8 @@ func _take(r: Resource, where: String) -> void:
 		return
 	seen[r.get_instance_id()] = true
 	var n := 0.0
+	var b: Array[float] = []
+	var kinds_of := PackedStringArray()
 	if r is Mesh:
 		for i in r.get_surface_count():
 			if r is ArrayMesh:
@@ -25,6 +31,13 @@ func _take(r: Resource, where: String) -> void:
 				n += many * (RenderingServer.mesh_surface_get_format_vertex_stride(f, many) + RenderingServer.mesh_surface_get_format_normal_tangent_stride(f, many)
 						+ RenderingServer.mesh_surface_get_format_attribute_stride(f, many) + RenderingServer.mesh_surface_get_format_skin_stride(f, many))
 				n += r.surface_get_array_index_len(i) * (2 if many < 65536 else 4)
+				b.append(float(many * (RenderingServer.mesh_surface_get_format_vertex_stride(f, many) + RenderingServer.mesh_surface_get_format_normal_tangent_stride(f, many))))
+				b.append(float(many * RenderingServer.mesh_surface_get_format_attribute_stride(f, many)))
+				b.append(float(r.surface_get_array_index_len(i) * (2 if many < 65536 else 4)))
+				kinds_of.append_array(["vertices", "uv", "triangles"])
+				for l: Dictionary in _lods(r, i):
+					kinds_of.append("coarser triangles")
+					b.append(float(l.size))
 			_take(r.surface_get_material(i), where)
 	elif r is ShaderMaterial:
 		if r.shader:
@@ -39,6 +52,7 @@ func _take(r: Resource, where: String) -> void:
 		return
 	elif r is MultiMesh:
 		n = r.instance_count * (48.0 + (16 if r.use_custom_data else 0) + (16 if r.use_colors else 0))
+		b.append(n)
 		_take(r.mesh, where)
 	elif r is Texture2D or r is TextureLayered or r is Texture3D:
 		if r is ViewportTexture:
@@ -50,10 +64,30 @@ func _take(r: Resource, where: String) -> void:
 		where += " [format %d, %dx%dx%d]" % [r.get_format(), r.get_width(), r.get_height(), deep]
 	else:
 		return
+	if b:
+		var row: Array = buffers.get_or_add(where if r is Mesh else where + " (copies)", [0, 0, 0.0, 0.0])
+		row[0] += 1
+		for x in b:
+			if x > 0.0:
+				row[1] += 1
+				row[2] += x
+				row[3] += ceilf(x / BLOCK) * BLOCK
+		for i in b.size():
+			var part: Array = parts["copies" if r is MultiMesh else kinds_of[i]]
+			if b[i] > 0.0:
+				part[0] += 1
+				part[1] += ceilf(b[i] / BLOCK) * BLOCK
 	var k := r.resource_path if r.resource_path and not "::" in r.resource_path else where
 	var folder := ("pictures " if r is Texture else "meshes ") + (r.resource_path.get_base_dir() if r.resource_path and not "::" in r.resource_path else where.get_slice(" [", 0))
 	sums[folder] = sums.get(folder, 0.0) + n
 	all.append([n, k, where])
+
+
+static func _lods(r: ArrayMesh, i: int) -> Array:
+	var out := []
+	for l: Dictionary in RenderingServer.mesh_get_surface(r.get_rid(), i).get("lods", []):
+		out.append({"size": l.index_data.size()})
+	return out
 
 
 static func _bytes(f: int) -> float:
@@ -87,7 +121,6 @@ func _run() -> void:
 	await g.ready_to_drive
 	for i in 120:
 		await get_tree().process_frame
-	_walk("res:/")
 	var nodes := [g]
 	while nodes:
 		var n: Node = nodes.pop_back()
@@ -107,6 +140,7 @@ func _run() -> void:
 		elif n is MultiMeshInstance3D:
 			_take(n.multimesh, at)
 			_take(n.material_override, at)
+	_walk("res:/")
 	var keys := sums.keys()
 	keys.sort_custom(func(a: String, b: String) -> bool: return sums[a] > sums[b])
 	var whole := 0.0
@@ -117,5 +151,16 @@ func _run() -> void:
 	all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	for i in mini(40, all.size()):
 		print("%7.1f MB  %s %s" % [all[i][0] / 1048576.0, all[i][1], all[i][2]])
+	var kinds := buffers.keys()
+	kinds.sort_custom(func(x: String, y: String) -> bool: return buffers[x][3] > buffers[y][3])
+	var sum := [0, 0, 0.0, 0.0]
+	for k: String in kinds:
+		for i in 4:
+			sum[i] += buffers[k][i]
+		if buffers[k][3] > 5e6:
+			print("BUFFERS %6d meshes %6d buffers, %6.0f MB in %6.0f MB  %s" % [buffers[k][0], buffers[k][1], buffers[k][2] / 1048576.0, buffers[k][3] / 1048576.0, k])
+	for k: String in parts:
+		print("BUFFERS of %s: %d in %.0f MB" % [k, parts[k][0], parts[k][1] / 1048576.0])
+	print("BUFFERS in all %d meshes, %d buffers, %.0f MB in %.0f MB" % [sum[0], sum[1], sum[2] / 1048576.0, sum[3] / 1048576.0])
 	print("in all %.0f MB" % (whole / 1048576.0))
 	get_tree().quit()

@@ -21,7 +21,7 @@ N, BIG = 2048, 2
 VIEWS = {"right": (0, 0, 1, .27), "left": (0, .27, 1, .27), "top": (0, .54, 1, .16), "front": (0, .70, .5, .30), "back": (.5, .70, .5, .30)}
 # width, height, length that the views span
 SIZES = {"police_estate": (1.90, 1.60, 4.80), "police_suv": (1.94, 1.78, 4.58), "bus": (2.60, 3.30, 12.0), "coach_yellow": (2.60, 3.50, 12.3), "coach_green": (2.60, 3.50, 12.3)}
-WHITE, INK, SILVER, ORANGE = (238, 239, 238), (16, 16, 18), (150, 154, 158), (255, 66, 22)
+WHITE, INK, SILVER, ORANGE = (222, 224, 224), (16, 16, 18), (140, 144, 148), (238, 42, 6)
 YELLOW, RED, GREEN, GREY = (255, 196, 0), (205, 14, 24), (128, 200, 44), (84, 88, 90)
 
 
@@ -137,7 +137,7 @@ def police(sheet, size, k):
     v.band(ORANGE, -w, w, lo, hi)
     v.dashes(-w / 2, w / 2, lo - .028)
     v.dashes(-w / 2, w / 2, hi + .028)
-    v.text("Polizia", k["back_word"], .085, INK)
+    v.text("Polizia", k["back_word"], k["back_high"], INK)
     v.done()
 
 
@@ -218,8 +218,8 @@ def green(sheet, size, k):
     View(sheet, "top", size).done()
     v = View(sheet, "front", size)
     v.band(INK, -w, w, k["low"] + .02, k["top"])
-    sun(v, (.78, k["nose"] - .01), .10)
-    v.text("linee del sole", (.64, k["nose"] - .04), .060, INK, "bold", 0)
+    sun(v, (.42, k["nose"] - .01), .10)
+    v.text("linee del sole", (.28, k["nose"] - .04), .060, INK, "bold", 0)
     v.done()
     v = View(sheet, "back", size)
     sun(v, (-.56, k["back"]), .26)
@@ -229,8 +229,8 @@ def green(sheet, size, k):
 
 
 def main():
-    estate = dict(band=(.520, .800), front=-1.05, rear=1.02, lamp=.84, nose=.66, low=.28, mark=.52, word=-.43, cowl=-1.02, number="2112", back=(.60, .84), back_word=(0, .875))
-    suv = dict(band=(.620, .930), front=-.96, rear=1.05, lamp=.98, nose=.82, low=.46, mark=.66, word=-.33, cowl=-.92, number="2323", back=(.72, .98), back_word=(0, 1.06))
+    estate = dict(band=(.520, .800), front=-1.05, rear=1.02, lamp=.84, nose=.66, low=.28, mark=.52, word=-.43, cowl=-1.02, number="2112", back=(.60, .84), back_word=(0, .875), back_high=.085)
+    suv = dict(band=(.620, .930), front=-.96, rear=1.05, lamp=.98, nose=.82, low=.46, mark=.66, word=-.33, cowl=-.92, number="2323", back=(.72, .98), back_word=(0, 1.030), back_high=.075)
     city = dict(belt=1.14, low=.96, step=(-4.34, -4.04), top=2.93, right=(1.28, -1.75), left=(.30, -1.55), mid=.72, r=.27, air=1.55, nose=.80, back=.94, panel=True)
     country = dict(belt=1.58, low=1.16, step=(-4.52, -4.18), top=2.93, right=(1.72, -1.10), left=(.95, -.75), mid=1.02, r=.36, air=1.72, nose=.90, back=1.29)
     valley = dict(belt=1.58, low=1.16, step=(-4.52, -4.18), top=2.86, right=-.55, left=-1.95, mid=.92, nose=.97, back=1.40)

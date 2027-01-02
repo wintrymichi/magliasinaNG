@@ -339,10 +339,10 @@ func _off_cell(c: Vector2i, p: Vector3, best: float) -> float:
 
 ## Somewhere beside a road with houses, {}: this time nothing.
 func _find() -> Dictionary:
-	var here := game.car.global_position
+	var here := game.around()
 	var far := randf_range(NEAR_M, FAR_M) if randf() < 0.7 else randf_range(NEAR_M, 45.0)
 	var a := randf() * TAU
-	var v := game.car.linear_velocity
+	var v := game.pace()
 	if v.length() > 6.0:                       # rather where the player goes
 		a = atan2(v.z, v.x) + randfn(0.0, 0.6)
 	var around := here + Vector3(cos(a), 0, sin(a)) * far
@@ -480,7 +480,7 @@ func _ahead(p: Vector3, y: float) -> Vector3:
 func _hidden(p: Vector3) -> bool:
 	if _fresh > 0.0:
 		return true
-	var d := p.distance_to(game.car.global_position)
+	var d := p.distance_to(game.around())
 	if d < NEAR_M:
 		return false
 	var cam := game.camera
@@ -609,14 +609,14 @@ static func _yaw_to(a: Vector3, b: Vector3) -> float:
 # ---------------------------------------------------------------- what happens
 func _process(dt: float) -> void:
 	_clock += dt
-	if game._moving or game.menu.visible or game.loading.visible:
+	if game._moving or game.menu.visible or game.loading.visible or game.free.still:
 		ui.visible = false
 		if _voice.playing:
 			_voice.stream_paused = true
 		if game.loading.visible and not game._moving and amount() > 0 and _have():
 			_fill(dt)
 		return
-	ui.visible = true
+	ui.visible = not game.free.on
 	_voice.stream_paused = false
 	var t0 := Time.get_ticks_usec()
 	_fresh = maxf(_fresh - dt, 0.0)
@@ -633,7 +633,7 @@ func _process(dt: float) -> void:
 	_events(dt, foot, me)
 	var cam := game.camera
 	for o: One in all.duplicate():
-		var far := o.at.distance_to(me)
+		var far := o.at.distance_to(game.around())
 		if far > GONE_M or far > 75.0 and not cam.is_position_in_frustum(o.at) and all.size() > amount() or amount() == 0 and far > 30.0:
 			if speaking != o:
 				_remove(o)
@@ -671,7 +671,7 @@ func _fill(dt: float) -> void:
 
 
 func _look_where() -> void:
-	var me := WorldOrigin.tile_at(game.car.global_position)
+	var me := WorldOrigin.tile_at(game.around())
 	if me == _here:
 		return
 	_here = me

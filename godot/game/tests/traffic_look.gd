@@ -1,5 +1,5 @@
 extends Node3D
-## Pictures of the traffic's vehicles without a map.  xvfb-run godot --path godot/game res://tests/traffic_look.tscn -- --out=<folder>
+## Pictures of the traffic's vehicles without a map.  xvfb-run godot --path godot/game res://tests/traffic_look.tscn -- --out=<folder> [--near=<kind> --night=1 --level=1]
 
 func _ready() -> void:
 	TrafficModels.load_all()
@@ -76,7 +76,7 @@ func _ready() -> void:
 		for k in 2:
 			var one := MultiMeshInstance3D.new()
 			var hurt := k == 1 and Game.option("dent") != ""
-			one.multimesh = TrafficBodies.one_of(TrafficModels.dented(near, [[Vector3(0.4, 0.6, long * 0.47), Vector3(0, 0, -0.35)], [Vector3(-0.8, 0.7, 0.2), Vector3(0.25, 0, 0)]]) if hurt else TrafficModels.meshes[near][0],
+			one.multimesh = TrafficBodies.one_of(TrafficModels.dented(near, [[Vector3(0.4, 0.6, long * 0.47), Vector3(0, 0, -0.35)], [Vector3(-0.8, 0.7, 0.2), Vector3(0.25, 0, 0)]]) if hurt else TrafficModels.meshes[near][int(Game.option("level", "0"))],
 					paint_[k], 8.0 * (123456 + 1000000 * k) + (1.0 if night else 0.0), 0.0)
 			one.transform = Transform3D(Basis(Vector3.UP, [PI - 0.6, 0.55][k]), Vector3((k - 0.5) * long * 0.85, 0, 0))
 			holder.add_child(one)

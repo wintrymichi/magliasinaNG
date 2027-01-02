@@ -73,6 +73,9 @@ var _longest := 0                        # ms, of the frames of load_now
 var _told := {}                         # zone -> its materials that have a kind of surface (Surfaces)
 var _shaders := {}                      # zone -> {parameter: value} of its terrain
 var _kept: Array[Shader] = []
+const SHIFT_US := 1000
+var _shifting := []                     # nodes that still need the distances of another choice of detail
+var _shift_round := 0                   # 1: getting those of both choices, 2: losing the old ones, 0: done
 var _far_materials := {}                # kind -> material
 var trees: TreeField
 var grass: GrassField
@@ -139,15 +142,42 @@ func set_plants(grass_choice: int, woods_choice: int, tall_choice: int) -> void:
 
 ## The player's choice: by what the distances of the detail levels are multiplied.
 func set_detail(detail: float) -> void:
+	shift_detail(detail)
+	_shift(1 << 50)
+
+
+## The same while driving, a few nodes a frame: Lugano has ten thousand of them, 80 ms. First each is given the distances of both
+## choices, then the shaders change over, then each loses what it has too much. So nothing is missing in between.
+func shift_detail(detail: float) -> void:
+	_shift(1 << 50)                          # what was still changing
 	if detail == InstanceChunk.detail:
 		return
 	InstanceChunk.detail = detail
-	RenderingServer.global_shader_parameter_set("detail", detail)
+	_shifting = _with_detail()
+	_shift_round = 1
+
+
+func _with_detail() -> Array:
+	var out := []
 	for k: String in loaded:
 		if loaded[k].get_meta("job").kind == "objects":
-			for c in loaded[k].get_children():
-				if c is GeometryInstance3D:
-					InstanceChunk.apply(c)
+			out.append_array(loaded[k].get_children())
+	return out
+
+
+func _shift(us: int) -> void:
+	var until := Time.get_ticks_usec() + us
+	while _shift_round > 0 and Time.get_ticks_usec() < until:
+		if _shifting.is_empty():
+			_shift_round = (_shift_round + 1) % 3
+			if _shift_round == 2:
+				InstanceChunk.detail_was = InstanceChunk.detail
+				RenderingServer.global_shader_parameter_set("detail", InstanceChunk.detail)
+				_shifting = _with_detail()
+			continue
+		var c: Variant = _shifting.pop_back()
+		if is_instance_valid(c) and c is GeometryInstance3D:
+			InstanceChunk.apply(c)
 
 
 ## How many tiles round the car are the real ones; the far view takes the others' place. Not less than its houses' ring.
@@ -391,6 +421,7 @@ func _keep(j: Dictionary) -> bool:
 func _process(_dt: float) -> void:
 	if index.zones.is_empty():
 		return
+	_shift(SHIFT_US)
 	if focus.distance_squared_to(_last_focus) > (64.0 * 64.0 if flight and above > LOW_M else 16.0 * 16.0) or _cell_at(focus) != _last_cell or aim.is_finite() and _cell_at(aim) != _last_aim:
 		_last_focus = focus
 		_last_cell = _cell_at(focus)
@@ -585,6 +616,9 @@ func _add_ready(limit_ms: float) -> void:
 			if not n.is_inside_tree():
 				add_child(n)
 			loaded[j.key] = n
+			if n.get_meta("detail", InstanceChunk.detail) != InstanceChunk.detail:      # it was made before the choice changed
+				_shifting.append_array(n.get_children())
+				_shift_round = maxi(_shift_round, 1) if InstanceChunk.detail != InstanceChunk.detail_was else 2
 			if n.has_meta("trees") or j.kind == "plants":
 				trees.changed()
 			if j.kind == "plants" or j.kind == "terrain" and _tile_dist(j.at) < 200.0:
@@ -752,6 +786,7 @@ func _work(j: Dictionary) -> void:
 							node.remove_child(c)
 							c.free()
 				RoadRails.fit(node)
+				node.set_meta("detail", InstanceChunk.detail)
 				for c in node.get_children():
 					if c is GeometryInstance3D:
 						InstanceChunk.set_last(c, 384.0 * j.r)
@@ -985,6 +1020,15 @@ func height_at(p: Vector3) -> float:
 		return NAN
 	var l := p - WorldOrigin.to_scene(t)
 	return (n.get_meta("terrain") as TerrainTileData).height_at(l.x, -l.z)
+
+
+## Whether something at `p` has fallen out of the map: `deep` metres under the lowest ground of its tile and nothing to land on below it. The
+## second question is for tunnels: under a mountain their road lies 100 m and more below the lowest ground of a tile.
+func fell_out(p: Vector3, deep: float, without: Array[RID]) -> bool:
+	if p.y >= lowest_at(p) - deep:
+		return false
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+			p + Vector3(0, 1, 0), p - Vector3(0, 100, 0), Car.GROUND | Car.FIXED, without)).is_empty()
 
 
 ## The lowest ground of the tile at `p`; far below the map while it is not loaded.

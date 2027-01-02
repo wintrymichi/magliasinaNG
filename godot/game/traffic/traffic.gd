@@ -295,7 +295,7 @@ func _process(dt: float) -> void:
 		_kick()
 		return
 	var t0 := Time.get_ticks_usec()
-	var halt := game.is_moving() or game.menu.visible and not game.menu.at_start
+	var halt := game.is_moving() or game.menu.visible and not game.menu.at_start or game.free.still
 	if not halt:
 		t += dt / STEP
 	RenderingServer.global_shader_parameter_set("traffic_t", clampf(t, 0.0, 1.0))
@@ -347,7 +347,7 @@ func _next() -> void:
 	if a != sim.amount:
 		_again = true
 		bodies.clear(Vector3.ZERO, INF)
-	_tell(game.car.global_position, game.car.linear_velocity, -game.camera.global_basis.z)
+	_tell(game.around(), game.pace(), -game.camera.global_basis.z)
 	_kick()
 
 
@@ -358,7 +358,7 @@ func _tell(at: Vector3, velocity: Vector3, look: Vector3) -> void:
 	sim.rebase(WorldOrigin.tile)
 	sim.here = to_map(at)
 	sim.heading = Vector3(look.x, 0, look.z).normalized()
-	sim.body_places = [[sim.here, velocity, game.car.half.z * 2.0]]
+	sim.body_places = [[to_map(game.car.global_position), Vector3.ZERO if game.free.on else velocity, game.car.half.z * 2.0]]
 	for p: Node3D in get_tree().get_nodes_in_group("enterable"):
 		if p is Parked and p.global_position.distance_squared_to(at) < 90000.0:
 			sim.body_places.append([to_map(p.global_position), Vector3.ZERO, p.spec.hull[0].z])
