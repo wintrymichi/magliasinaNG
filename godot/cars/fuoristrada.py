@@ -456,7 +456,7 @@ def sides(parts):
                 if line2(np.array([zc]), np.array([yc]))[0] < -.032:
                     v = np.maximum(v, .0165 - np.hypot(z - zc, y - yc))
         return v
-    sheet(W, "paint2", g, (.34, .45, .54), (.78, 1.60, .98), holes, .006, h=.014)
+    sheet(W, "paint2", g, (.34, .45, .54), (.78, 1.60, .98), holes, .006, h=.0075)
     kit.mirror(M, (.800, 1.235, -.545), (.078, .050, .040), root=(.668, 1.110, -.560), cap="black", foot="black")
 
 
@@ -563,7 +563,7 @@ def cabin(parts):
         x, y, z = P.T
         s = smax(y - (1.065 + .028 * np.cos(x * 2.4) - .10 * smooth(-.68, -.95, z)), z + .475 - .12 * (y - 1.0), .03)
         s = smax(s, np.maximum(.900 + .20 * smooth(-.55, -.80, z) * 0 - y, -.955 - z), .02)
-        s = smax(s, np.abs(x) - (.630 - .68 * np.maximum(-.62 - z, 0)), .02)
+        s = smax(s, np.abs(x) - (.608 - .71 * np.maximum(-.62 - z, 0)), .02)
         h = c.box(P, (gx, gy + .005, gz - .03), (.165, .068, .085), .04)
         s = smin(s, h, .03)
         return smax(s, -c.box(P, (gx, gy, gz + .050), (.140, .052, .052), .03), .008)

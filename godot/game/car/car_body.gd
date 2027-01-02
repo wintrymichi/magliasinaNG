@@ -195,7 +195,8 @@ func set_lamps(on: bool) -> void:
 func pose(car: Car) -> void:
 	for i in 4:
 		var w := car.wheels[i]
-		wheels[i].position = Vector3(w.hub.x, w.hub.y - w.length, w.hub.z)
+		# the arms of an open car end where they end; for a moment the tyre then gives instead
+		wheels[i].position = Vector3(w.hub.x, w.hub.y - (maxf(w.length, -0.03) if links else w.length), w.hub.z)
 		wheels[i].rotation.y = -w.steer
 		wheels[i].get_child(0).rotation.x = -w.angle
 	if links:

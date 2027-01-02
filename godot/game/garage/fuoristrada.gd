@@ -55,7 +55,7 @@ static func spec() -> CarSpec:
 	s.loose = 1.48
 	# soft: at rest the wheels have 18 cm to hang down and 26 cm to go up
 	s.spring = Vector2(19200, 22050)
-	s.bump = Vector2(1900, 2150)
+	s.bump = Vector2(2500, 2800)
 	s.rebound = Vector2(3000, 3400)
 	s.roll_bar = Vector2(9000, 7000)
 	s.brakes = Vector2(3700, 2200)

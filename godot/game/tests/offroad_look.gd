@@ -16,6 +16,7 @@ func _ready() -> void:
 	await g.world.load_now(float(Game.option("reach", "600")))
 	var s := Garage.find(Game.option("car", "Fuoristrada"))
 	await g.use_car(s, s.paint)
+	g.jump_to(g._safe)
 	await g.ready_to_drive
 	g.daylight.hour = float(Game.option("hour", "16.5"))
 	g.hud.offset.x = 9999
