@@ -23,7 +23,7 @@ const UP_S := 20.0
 const AGAIN_S := 120.0                                  ## back at the mark this soon after a step was taken back: the next time it waits twice as long
 const UP_MOST_S := 480.0
 const FULL := 0.93                                      ## from here on only what is near is loaded, until it is below ROOM
-const ROOM := 0.90
+const ROOM := 0.915
 const UNKNOWN_MB := 12288.0
 const KEY := "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}"
 

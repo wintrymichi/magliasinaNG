@@ -1636,3 +1636,13 @@ of each picture there while it catches up (slow_frames shows it under "sound", t
 45b: zip 474 MB, .tar.xz 399 MB for the same files (the project folder refuses files over about 500 MB). Windows' own `tar -xf` reads it
 (tried with a sample on 2027-01-02). Packing takes a minute and a half in the cloud. Run zone_enter_test alone: beside other tests it
 fails on time (65 ms, alone 23 ms).
+
+Headless with `--slow=60` and the exported order of the start: under the video three long frames, 168 ms (the jump), 345 ms and
+180 ms (`World._start_jobs`, where the first tiles of two zones are ready). The suspect is `_zone_shader`, which makes the look of
+a whole zone in one piece on the main thread; not measured line by line yet. `world.gentle` does not reach it, it only limits what is
+added. The same piece of work would also be a hitch when driving into a new zone. Next step: time its parts, then spread them.
+- michi found the shade too light (2.1.2027, build 45). Measured on the card in five places with a dial between today's values and those of f5792a2f: seven tenths of the way it is (FILL 0.33,
+  share 0.72, sky light by day 0.725, AgX contrast 1.25 with a low sun). Lawn in the shade at 8:39 in Bioggio 44 54 22 to 32 42 16 (target 28 36 14 to 34 40 16), road in the shade at the
+  Pensilina 49 57 67 to 39 48 60. All the way would be 34 44 57 there. Sunlit roads (102 to 127, target 75 to 95) hardly move with it: that is the asphalt, not the shade.
+- Shadows to 1300 m against 500 m cost nothing on the card (8:39, Ultra, 1440p): Bioggio 55.7 and 54.7 fps, centre of Lugano 45.3 and 45.5. Lugano is slow at that hour either way;
+  the shadow map is 4096 there now, as in the evening. Its gain in the morning is not measured yet.
