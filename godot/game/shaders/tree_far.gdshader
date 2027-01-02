@@ -31,8 +31,9 @@ void vertex() {
 	seed = INSTANCE_CUSTOM.x;
 	layer = INSTANCE_CUSTOM.y;
 	float size = length(MODEL_MATRIX[1].xyz);
-	float h = INSTANCE_CUSTOM.z * size;
-	vec3 mid = root + vec3(0.0, INSTANCE_CUSTOM.w * size, 0.0);
+	float shown = size * wood_size(seed, d);
+	float h = INSTANCE_CUSTOM.z * shown;
+	vec3 mid = root + vec3(0.0, INSTANCE_CUSTOM.w * shown, 0.0);
 	// the sun's shadow is drawn without perspective
 	vec3 to = PROJECTION_MATRIX[3][3] > 0.5 ? INV_VIEW_MATRIX[2].xyz : normalize(INV_VIEW_MATRIX[3].xyz - mid);
 	mat3 spin = mat3(MODEL_MATRIX) / size;
@@ -60,7 +61,8 @@ void vertex() {
 void fragment() {
 	float g = grain(FRAGCOORD.xy);
 	if (fade < 1.0 && fade <= 1.0 - g || fade_far(clump, FRAGCOORD.xy) < gone) discard;
-	vec2 dx = dFdx(UV), dy = dFdy(UV);
+	float soft = wood_soft(seed, -VERTEX.z);
+	vec2 dx = dFdx(UV) * soft, dy = dFdy(UV) * soft;
 	vec2 cell = vec2(1.0 / 8.0, 1.0 / 3.0);
 	float s2 = mod(pick.x + 1.0, 8.0);
 	vec2 in_cell = clamp(UV, vec2(0.004), vec2(0.996));
@@ -76,13 +78,13 @@ void fragment() {
 	vec4 n = mix(na, nb, k);
 	vec2 px = vec2(textureSize(albedo_tex, 0).xy) * cell;
 	float lod = 0.5 * log2(max(dot(dx * px, dx * px), dot(dy * px, dy * px)));
-	c *= tree_tint(seed, -VERTEX.z);
+	c *= tree_tint(seed, -VERTEX.z) * among(seed, UV.y, -VERTEX.z);
 	ALBEDO = c * LEAF_LIFT;
 	ALPHA = al * (1.0 + max(lod, 0.0) * 0.25);
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
 	ALPHA_ANTIALIASING_EDGE = 0.3;
 	ALPHA_TEXTURE_COORDINATE = UV * px;
-	NORMAL = normalize(turn * (n.rgb * 2.0 - 1.0));
+	NORMAL = wood_round(seed, UV, -VERTEX.z, normalize(turn * (n.rgb * 2.0 - 1.0)));
 	AO = mix(0.12, 0.85, n.a) * texture(rt_ao, SCREEN_UV).r;
 	AO_LIGHT_AFFECT = 0.55;
 	ROUGHNESS = 0.75;

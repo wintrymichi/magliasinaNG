@@ -1225,11 +1225,19 @@ FINISH = [
     ("dirt_roads", "dirt_roads", "dirt_roads_step", {"report": True}),   # 2026-12-28: gravel and earth roads with wheel tracks, grass, leaves (on the finished level)
     ("house_looks", "house_looks", "house_looks_step", {"report": True}),   # 2026-12-31, Ticino zones only: the generated houses with photo surfaces (CC0), calmer colours, rafters, dirt, windows on blank fronts (after every step that builds or cuts houses)
     ("calm_lines", "calm_lines", "calm_lines_step", {"report": True}),   # 2026-12-31, Ticino zones only: tops of walls without waves, pavements without fins, yards with a line for an edge, no ground up the fronts (before clean_ground)
+    ("round_greens", "round_greens", "round_greens_step", {"report": True}),   # 2027-01-02, Ticino zones only: the middles of the roundabouts as even planted domes (before clean_ground, which looks at every floor)
     ("low_tubes", "low_tubes", "low_tubes_step", {"report": True}),   # 2026-12-31, Ticino zones only: no mound over a shallow railway tunnel on a street or a square
     ("clean_ground", "clean_ground", "clean_ground_step", {"report": True}),   # 2026-12-31, Ticino zones only: no ground through roads, tracks, floors and roofs, no blades before walls (after every step that moves the ground)
     ("street_ground", "street_ground", "street_ground_step", {"report": True}),   # 2026-12-31, Ticino zones only: the paint over the wear, an asphalt of their own for the yards (before stone_kerbs)
     ("piazze", "piazze", "piazze_step", {"report": True}),   # 2026-12-31, Ticino zones only: the empty squares with a paving, fountains, trees, benches, cafes (after clean_ground: on the final ground)
     ("stone_kerbs", "stone_kerbs", "stone_kerbs_step", {"report": True}),   # 2026-12-31, Ticino zones only: granite kerb stones and an asphalt of their own for the pavements (after every step that moves a pavement)
+    ("walk_slabs", "walk_slabs", "walk_slabs_step", {"report": True}),   # 2027-01-01, Ticino zones only: stone slabs in the centres of towns, rows along the kerb, gutters instead of earth (on the stones of stone_kerbs)
+    ("lawn_kerbs", "lawn_kerbs", "lawn_kerbs_step", {"report": True}),   # 2027-01-02, Ticino zones only: kerb stones along the lawns of the towns, no second kerb inside the edge line (after walk_slabs: into its shapes)
+    ("sett_edges", "sett_edges", "sett_edges_step", {"report": True}),   # 2027-01-02, Ticino zones only: a straight border between asphalt and setts, no line along the road on the setts
+    ("street_order", "street_order", "street_order_step", {"report": True}),   # 2027-01-01, Ticino zones only: no white line along a kerb, no half crossing, no fence in the middle of a pavement (after walk_slabs)
+    ("shop_pictures", "shop_pictures", "shop_pictures_step", {"report": True}),   # 2027-01-01: renders of modelled shop windows in the place of the drawn ones (after hand_signs and house_looks, which know the atlases as drawn)
+    ("grancia_portale", "grancia_portale", "grancia_portale_step", {"report": True}),   # 2027-01-02, zone ti_1_m1: the east mouth of the underpass under the A2 by hand
+    ("wall_looks", "wall_looks", "wall_looks_step", {"report": True}),   # 2027-01-02, Ticino zones only: every wall a masonry or a concrete of its own (after the last step that builds or moves a wall)
     ("road_lamps", "road_lamps", "road_lamps_step", {"report": True}),   # 2027-01-01, Ticino zones only: rows of tall lamps along the main roads that have none, one colour of lamps a village (after the last pavement)
     ("shared_edits", "shared_edits", "shared_edits_step", {"report": True}),   # 2026-12-30, Ticino zones only: the changes made in the Godot editor or the World Editor (shared/edits), after every step that places something
     ("zone_names", "zone_names", "zone_names_step", {"report": True}),   # Ticino zones only: what one zone drew itself named by its content

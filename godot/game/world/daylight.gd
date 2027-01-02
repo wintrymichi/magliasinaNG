@@ -4,8 +4,12 @@ extends Node3D
 
 signal lamps_changed(on: bool)           ## street lamps and headlights
 
-const COVERAGE := [0.0, 0.33, 0.56, 0.86]                 ## of the sky, by Graphics' weather
-const ICE := [0.25, 0.14, 0.30, 0.0]                       ## clouds of ice high above the others, by the same
+const COVERAGE := [0.0, 0.33, 0.56, 0.86, 0.90, 0.94, 1.0]   ## of the sky, by Graphics' weather
+const ICE := [0.25, 0.14, 0.30, 0.0, 0.0, 0.0, 0.0]                       ## clouds of ice high above the others, by the same
+const ICE_HIGH_UP := 0.5
+const RAIN := [0.0, 0.0, 0.0, 0.0, 0.30, 0.65, 1.0]         ## how hard it rains, by the same
+const GLOOM := [0.0, 0.0, 0.0, 0.0, 0.25, 0.50, 0.85]       ## how dark the clouds are then
+const SOAKED := [0.0, 0.0, 0.0, 0.0, 0.70, 0.90, 1.0]       ## how wet the roads get
 const HOURS := [7.45, 8.65, 13.4, 17.2, 19.0, 19.95, 23.5]   ## by Graphics' time, summer time
 const SPEEDS := [0.0, 12.0, 60.0]
 const LAT := 46.0
@@ -15,9 +19,9 @@ const PATTERN := 24000.0                 ## the clouds' pattern repeats: the sam
 const SUN_POWER := 11.0                  ## irradiance above the air: the sun at noon is then about 2.6 as a light
 const EYE_OPEN := 1.45                    ## the most and the least that auto exposure makes of the light
 const EYE_CLOSED := 0.8
-const FILL := 0.26                       ## of the sun's light on level ground that lit things give back to the shadows
+const FILL := 0.42                       ## of the sun's light on level ground that lit things give back to the shadows
 const NIGHT_LIFT := Vector3(0.050, 0.046, 0.050)      ## what the towns' sky gives the dark beyond the lamps: shapes, no more
-const DUSK_LIFT := 3.6                    ## how much light the shade gets with a low sun and in the blue hour
+const DUSK_LIFT := 4.5                    ## how much light the shade gets with a low sun and in the blue hour
 const DAY_EXPOSURE := 0.83               ## asphalt of 0.12 in the sun is a middle grey, 130 to 145 of 255
 const TAA := 6                            ## the first of Graphics' edge smoothings that works over time
 const WIND := Vector2(6.5, 2.5)
@@ -42,12 +46,25 @@ const RANGE := 4000.0                     ## m, of the shadows while the sun is 
 const LOW_SUN := 0.24                    ## the sine of its height: 14 degrees
 static var mountains := false             ## the far ground throws shadows too (world.gd)
 static var wet := 0.0                     ## how wet the roads are, 0 dry, 1 with puddles
+static var soaked := 0.0                  ## the same without the dew of fog, which wets neither tyres nor grip
+static var rain := 0.0                    ## how hard it rains now, 0 to 1
+var flash := 0.0:                         ## of lightning (world/weather.gd), 0 to about 1
+	set(v):
+		if v != flash:
+			flash = v
+			_light_up()
+var _dew := 0.0
+var _plain := [0.0, Color.WHITE, true, 1.0]    # the light without a flash
 var sun := DirectionalLight3D.new()      ## the moon at night
 var env := Environment.new()
 var sky_mat := ShaderMaterial.new()
 var night := 0.0                         ## 0 day, 1 night
 var lamps_on := false
 var changed_at := 0                      ## msec of the last change of the light
+var horizon: Horizon                     ## only where there is a map (game.gd); tests give their own
+var seen := 1.0                          ## 0: the sun stands behind a mountain, from where the camera is
+var _scatter := 0.0
+var _to_sun := Vector3.UP
 var _effects: Array[CompositorEffect] = []
 var _env_node: WorldEnvironment
 var _attributes: CameraAttributesPractical
@@ -58,6 +75,7 @@ var _surface: Texture2D
 var _clock := 0.0
 var _drift := Vector2.ZERO
 var _shown_hour := -1.0
+var _high_up := 0.0                      ## 1 in the mountains, where thin threads of ice stand over the passes also at noon
 var _frame := 0
 
 
@@ -255,7 +273,8 @@ func _apply_hour() -> void:
 	var moon := Vector3(-s.x, maxf(-s.y, 0.0) * 0.8 + 0.25, -s.z).normalized()
 	var light := sunlight(s.y, haze) * SUN_POWER / PI
 	var dir := s
-	var dim := lerpf(1.0, 0.16, smoothstep(0.55, 0.86, cover))    # under a closed sky
+	var gloom: float = GLOOM[Graphics.get_option("weather")]
+	var dim := lerpf(1.0, 0.16, smoothstep(0.55, 0.86, cover)) * (1.0 - 0.75 * gloom)    # under a closed sky
 	if light.length() < 0.01:
 		dir = moon
 		light = Vector3(0.55, 0.72, 1.0) * MOON * night
@@ -267,7 +286,7 @@ func _apply_hour() -> void:
 	var tone := Color(light.x / top, light.y / top, light.z / top)
 	sun.light_color = tone.linear_to_srgb()
 	# a high sun a little weaker than it really is, for what FILL adds to road and plaster in the sun
-	sun.light_energy = top * dim * lerpf(1.0, 0.94, smoothstep(0.35, 0.60, s.y) * (1.0 - smoothstep(0.55, 0.86, cover)))
+	sun.light_energy = top * dim * lerpf(1.0, 0.90, smoothstep(0.35, 0.60, s.y) * (1.0 - smoothstep(0.55, 0.86, cover)))
 	sun.visible = top > 0.002
 	# nobody sees the shadows of the moon, and they cost as much as the sun's: everything drawn four more times
 	sun.shadow_enabled = top * dim > 0.05
@@ -287,8 +306,9 @@ func _apply_hour() -> void:
 	sky_mat.set_shader_parameter("haze", haze)
 	sky_mat.set_shader_parameter("night", night)
 	sky_mat.set_shader_parameter("coverage", cover)
+	sky_mat.set_shader_parameter("gloom", gloom)
 	# a clear day has a clean sky; the threads of ice come towards the evening, when they glow
-	sky_mat.set_shader_parameter("cirrus", ICE[Graphics.get_option("weather")] * lerpf(1.0, 1.9 if cover < 0.1 else 1.1, smoothstep(0.35, 0.12, s.y)) * (smoothstep(0.50, 0.25, s.y) if cover < 0.1 else 1.0))
+	sky_mat.set_shader_parameter("cirrus", maxf(ICE[Graphics.get_option("weather")] * lerpf(1.0, 1.9 if cover < 0.1 else 1.1, smoothstep(0.35, 0.12, s.y)) * (smoothstep(0.50, 0.25, s.y) if cover < 0.1 else 1.0), ICE_HIGH_UP * _high_up if cover < 0.5 else 0.0))
 	# the clouds are higher and see the sun a little longer
 	var high := sunlight(s.y + 0.03, haze * 0.6) * SUN_POWER / PI
 	var hp := maxf(maxf(high.x, high.y), high.z)
@@ -305,27 +325,32 @@ func _apply_hour() -> void:
 	# with a low sun, and in the blue hour, a dark road has only the sky, and was nearly black: what the eye makes of the shade then
 	var low := smoothstep(0.55, 0.15, s.y) * smoothstep(-0.36, -0.14, s.y)
 	var lift := (Vector3(0.100, 0.115, 0.140) * smoothstep(-0.06, 0.20, s.y) + Vector3(0.060, 0.066, 0.085) * smoothstep(-0.36, -0.10, s.y)) * DUSK_LIFT
-	lift *= lerpf(1.0, 0.65, smoothstep(0.04, 0.22, s.y) * (1.0 - closed))      # not while the sun itself gives the contrast
+	lift *= lerpf(1.0, 0.90, smoothstep(0.04, 0.22, s.y) * (1.0 - closed))      # not while the sun itself gives the contrast
 	var of_things := maxf(maxf(0.7 * fill, 0.3 * low), 0.5 * night)
 	env.ambient_light_sky_contribution = 1.0 - of_things
 	sky_mat.set_shader_parameter("clear", fill)
 	var light_of_things := (Vector3(given.r, given.g, given.b) * 0.7 * fill + lift * 0.3 * low * (1.0 - night) + NIGHT_LIFT * night) / maxf(of_things, 0.001)
 	env.ambient_light_energy = lerpf(1.0, 0.64, smoothstep(0.25, 0.09, s.y) * smoothstep(-0.17, -0.03, s.y))
 	env.ambient_light_color = Color(light_of_things.x, light_of_things.y, light_of_things.z).linear_to_srgb()
-	env.tonemap_agx_contrast = lerpf(lerpf(1.25, lerpf(1.28, 1.15, smoothstep(0.30, 0.66, s.y)), fill), 1.10, low * smoothstep(0.22, 0.02, s.y))
+	env.tonemap_agx_contrast = lerpf(lerpf(1.25, lerpf(1.18, 1.14, smoothstep(0.30, 0.66, s.y)), fill), 1.10, low * smoothstep(0.22, 0.02, s.y))
 	# a white wall in the sun is nearly white: the curve's own value, 16, kept it at 180 of 255, and the day looked grey
 	env.tonemap_agx_white = lerpf(16.3, 4.5, fill)
 	# opened late: with the sun behind the mountain white houses in the shade shone as if lit from within
-	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE * lerpf(0.94, 1.0, smoothstep(0.30, 0.66, s.y)), 0.80, closed), 1.9, smoothstep(0.12, -0.12, s.y)), 1.9, night)
+	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE * lerpf(1.15, 1.0, smoothstep(0.30, 0.66, s.y)), 0.80, closed), 1.9, smoothstep(0.12, -0.12, s.y)), 1.9, night)
+	env.tonemap_exposure *= 1.0 + 0.50 * gloom * (1.0 - night)
+	env.fog_density = 0.0011 * RAIN[Graphics.get_option("weather")] + 0.000045 * haze * lerpf(1.0, lerpf(0.25, 0.6, smoothstep(0.30, 0.66, s.y)), fill)
 	# by day only the sun itself and what it glints on glow: white walls in the sun laid a milky veil over the street
 	env.glow_hdr_threshold = lerpf(1.6, 6.0, fill)
-	env.fog_density = 0.000045 * haze * lerpf(1.0, lerpf(0.25, 0.6, smoothstep(0.30, 0.66, s.y)), fill)
 	if _attributes:
 		# how bright a street is on average at this hour (measured), and how far the eye may go from it
-		var usual := lerpf(lerpf(0.09, 0.55, smoothstep(0.0, 0.35, s.y)), 0.015, night) * lerpf(1.0, 0.87, smoothstep(0.6, 0.86, cover))
+		var usual := lerpf(lerpf(0.09, 0.55, smoothstep(0.0, 0.35, s.y)), 0.015, night) * lerpf(1.0, 0.87, smoothstep(0.6, 0.86, cover)) * lerpf(1.0, 0.62, gloom * (1.0 - night))
 		_attributes.auto_exposure_scale = usual
 		_attributes.auto_exposure_min_sensitivity = usual / lerpf(EYE_OPEN, 1.25, fill) / 0.00125
 		_attributes.auto_exposure_max_sensitivity = usual / EYE_CLOSED / 0.00125
+	# under storm clouds the eye opens for what is near: asphalt and cabin, not the sky, which the exposure alone would burn out
+	env.ambient_light_energy *= 1.0 + 0.9 * gloom * (1.0 - night)
+	_plain = [sun.light_energy, sun.light_color, top > 0.002, env.ambient_light_energy]
+	_light_up()
 	changed_at = Time.get_ticks_msec()
 	var up_light := Vector3(0.20, 0.30, 0.48) * smoothstep(-0.12, 0.5, s.y) + Vector3(0.012, 0.018, 0.034) * (0.3 + night)
 	_light = {"sun_dir": dir, "sun": Vector3(tone.r, tone.g, tone.b) * top * dim, "up": up_light,
@@ -334,9 +359,11 @@ func _apply_hour() -> void:
 	for e in _effects:
 		if e is ReflectionEffect:
 			e.light = _light
-	env.fog_aerial_perspective = 1.0
-	env.fog_sun_scatter = lerpf(0.12, 0.04, fill) * (1.0 - night)
-	env.fog_light_color = Color(0.62, 0.70, 0.80)
+	_scatter = lerpf(0.12, 0.04, fill) * (1.0 - night) * (1.0 if gloom == 0.0 else 0.0)
+	_to_sun = s
+	# the haze in a mountain's shade has the light of the sky only
+	env.fog_light_color = Color(up_light.x, up_light.y, up_light.z).linear_to_srgb() if s.y < 0.5 else Color(0.62, 0.70, 0.80)
+	_haze()
 	_apply_mist(s.y, haze)
 	var sound := get_node_or_null("/root/Sound")
 	if sound:
@@ -345,6 +372,14 @@ func _apply_hour() -> void:
 	if on != lamps_on:
 		lamps_on = on
 		lamps_changed.emit(on)
+
+
+## The haze glows towards the sun, and takes the sky's colour there. The engine does not ask whether the sun reaches it: with the sun behind a mountain
+## the glow lay over the slope before it, as if the mountain were not there.
+func _haze() -> void:
+	var lit := maxf(seen, smoothstep(0.0, -0.06, _to_sun.y))          # after sunset the whole sky lights the haze
+	env.fog_sun_scatter = _scatter * lit
+	env.fog_aerial_perspective = lerpf(0.35, 1.0, maxf(lit, smoothstep(0.35, 0.5, _to_sun.y)))
 
 
 ## The fog by hour: thin beams by day, thick in the early morning and by night, when it also glows a little from the towns' lights.
@@ -367,8 +402,25 @@ func _apply_mist(up: float, haze: float) -> void:
 	RenderingServer.global_shader_parameter_set("night_haze", dark * [0.0, 0.7, 1.0, 1.0][i])
 	RenderingServer.global_shader_parameter_set("fog_near", 1.0 if i > 1 else 0.0)
 	# dew: a road is a little damp in thick fog. Only the look, as the option itself
-	wet = maxf(Graphics.get_option("road") / 2.0, [0.0, 0.0, 0.08, 0.34][i] * thick)
+	_dew = [0.0, 0.0, 0.08, 0.34][i] * thick
+	_rain_on()
+
+
+## Chosen by the player, so it is there at once, roads and all: nobody wants to wait for puddles.
+func _rain_on() -> void:
+	var w := Graphics.get_option("weather")
+	rain = RAIN[w]
+	soaked = maxf(Graphics.get_option("road") / 2.0, SOAKED[w])
+	wet = maxf(soaked, _dew)
 	RenderingServer.global_shader_parameter_set("wet", wet)
+
+
+## Lightning lights the street through the lamp that is there anyway: one more would be another program for every material.
+func _light_up() -> void:
+	sun.light_energy = _plain[0] + lerpf(2.2, 0.55, night) * flash
+	sun.light_color = (_plain[1] as Color).lerp(Color(0.80, 0.87, 1.0), clampf(3.0 * flash / (_plain[0] + 0.05), 0.0, 1.0))
+	sun.visible = _plain[2] or flash > 0.0
+	env.ambient_light_energy = _plain[3] * (1.0 + 1.2 * flash)
 
 
 # ---------------------------------------------------------------- quality
@@ -392,7 +444,6 @@ func _apply_picture() -> void:
 
 
 func _apply_shadows(q: int) -> void:
-	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][q], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([
 			RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
 			RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][q])      # Ultra has the finer map: 16 samples on it look like 8
@@ -402,7 +453,6 @@ func _apply_shadows(q: int) -> void:
 	sun.directional_shadow_blend_splits = q >= 2
 	# Edges that widen with the distance (light_angular_distance) cost 1 to 2 ms at 1440p: every pixel first looks for what shades it.
 	# One width for all, set with the hour in _apply_hour, gives leaves their soft spots for nothing.
-	_shadow_soft = [1.0, 1.3, 2.2, 2.6][q]
 	# texels as wide as a hand: without more bias level ground shades itself in fine lines
 	sun.shadow_bias = [0.10, 0.05, 0.04, 0.04][q]
 	sun.shadow_normal_bias = [3.0, 1.6, 1.3, 1.3][q]
@@ -416,6 +466,9 @@ func _apply_reach(q: int) -> void:
 	var near: float = [150.0, 300.0, 500.0, 500.0][q]
 	var to := RANGE if mountains else near
 	sun.directional_shadow_max_distance = to
+	# A low sun sees all fronts of a town face on, and filling 8192 x 8192 with them took 5 ms more than 4096 (Lugano, 19:00, 44 instead of 59 fps)
+	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 4096 if mountains else 8192][q], true)
+	_shadow_soft = [1.0, 1.3, 2.2, 2.2 if mountains else 2.6][q]
 	if mountains:
 		sun.directional_shadow_split_1 = [near, 20.0, 20.0, 20.0][q] / to
 		sun.directional_shadow_split_2 = [near, 65.0, 70.0, 75.0][q] / to
@@ -474,6 +527,11 @@ func _set_effects() -> void:
 	_apply_screen_effects()
 
 
+func _exit_tree() -> void:
+	if horizon:
+		horizon.stop()
+
+
 # ---------------------------------------------------------------- frames
 func _process(dt: float) -> void:
 	if time_speed != 0.0:
@@ -488,6 +546,12 @@ func _process(dt: float) -> void:
 	if cam == null:
 		return
 	var p := cam.global_position
+	if horizon:
+		horizon.update(p)
+		var now := horizon.sees(_to_sun)
+		if now != seen:
+			seen = move_toward(seen, now, dt / 1.5)
+			_haze()
 	_road = p.y - 1.5 if absf(p.y - 1.5 - _road) > 40.0 else lerpf(_road, p.y - 1.5, minf(dt * 0.4, 1.0))
 	if _banks.visible:
 		_bank_drift = Vector3(fposmod(_bank_drift.x + 1.1 * dt, PATTERN), 0.0, fposmod(_bank_drift.z + 0.5 * dt, PATTERN))
@@ -496,5 +560,9 @@ func _process(dt: float) -> void:
 	# the true place on the map, wrapped by whole tiles first: no large number in single precision
 	var tx := fposmod(WorldOrigin.tile.x * 384.0, PATTERN)
 	var tz := fposmod(-WorldOrigin.tile.y * 384.0, PATTERN)
+	var high := snappedf(smoothstep(1300.0, 1800.0, p.y), 0.125)
+	if high != _high_up:
+		_high_up = high
+		_dirty = true
 	RenderingServer.global_shader_parameter_set("sky_clouds", Vector4(fposmod(tx + p.x + _drift.x, PATTERN), p.y,
 			fposmod(tz + p.z + _drift.y, PATTERN), 0.0))

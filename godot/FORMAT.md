@@ -1,4 +1,4 @@
-# Exported package format (version 1)
+# Exported package format (version 2)
 
 The contract between `godot/export/` (Python, writes it) and `godot/game/` (reads it). Change it here first and
 raise `format` when a reader of the old version would break.
@@ -33,7 +33,7 @@ folder into Godot resources and one `<zone>.pck`. Python never writes Godot file
 ## manifest.json
 
 ```json
-{"format": 1, "zone": "ti_0_0", "map_version": "...", "commit": "...", "exporter": "...",
+{"format": 2, "zone": "ti_0_0", "map_version": "...", "commit": "...", "exporter": "...",
  "origin": [-7230.0, -4731.0], "tile_m": 384.0, "square": 1.5, "tile_samples": 256,
  "z0": 150.0, "max_height": 3500.0,
  "layers": [{"name": "Grass", "material": "ter_grass", "ground": "GRASS"}],
@@ -109,6 +109,24 @@ is `shared/assets/check.py`, which reads `origins.json`.
 Copied as they are (`beamng/ticino/collision.py`: `TCC1`, `TCC2`): centimetres from the 64 m cell's corner, BeamNG axes,
 clockwise. The ground type indexes `ground_types`.
 
+## Houses and joined far levels (format 2, `export/join_far.py`)
+
+The last program that touches a package. It gives `uv2` to the houses' meshes and joins the last levels of a tile. Two numbers a vertex, whole numbers in a float32:
+
+- `uv2.x = 65536 * (1 + cell) + cx + 256 * cz`: `cx`, `cz` the middle of the house in the plan, in steps of 1.5 m, modulo 384 m. The same for the wall, the roof and every small
+  part of a house: the dissolve between two levels takes its grain from it, so a far house comes and goes whole, without white dots. 65535 in the lower part: no house. `cell`: the
+  piece's number in a joined mesh, 0 in all others.
+- `uv2.y = ix + 64 * iy + 4096 * iz + 262144 * b`: the middle of the piece in steps of 8 m from (-60, 0, -444) beside the object's place, and `b`, from where on the piece is drawn, in steps
+  of 24 m (times the player's "detail"). `b` = 0: not a joined mesh.
+
+The last levels of houses, `house_looks`, road surfaces, pavements and walls go into meshes `gen.far_<tile>_<kind><radius>_<n>`, at most 126 pieces and 60,000 vertices each. The single
+mesh keeps its finer levels and loses its last one; it stays an object of its own, with its id and its collision, so breaking a house works as before (the fine levels are there before
+the car is). In `tiles/*.json` such an object has `far` (the id of the joined object), `cell` and `mid`; the joined object has `cells` (the pieces).
+`manifest.json` has `joined`: a second run does nothing.
+
+In the game: `Levels` drops and brings back the fine levels as before. While no finer level of a piece is on the card, its bit in the joined node's instance uniform `stand_in` is set and
+the shader draws the piece from 0 m. The joined node is always visible from 0 m; its pieces are folded away in the vertex shader. Readers of format 1 refuse format 2, the game reads both.
+
 ## The far view: `far` in manifest.json
 
 ```json
@@ -138,3 +156,4 @@ A mesh has one surface for each way of drawing (opaque, cut out, see-through, pa
 - Meta `flat` = true on the node of a road piece in a tile scene: none of it is more than 0.5 m over the ground, so its shadow is not worth a draw. Rare: in central Lugano
   every tile of `roads/surfaces` has roads that stand 2 to 12 m over the ground somewhere (a tenth of the vertices is over 0.5 m).
 - The pavements of zones made before the map's step `stone_kerbs` get their asphalt (`godot/game/textures/walk_*.png`) here, as `Surfaces.renew` gives it to older packs.
+- BUILDER 17: packages of format 2. Metas of a tile's nodes: `cells` (joined mesh), `joined`, `far`, `cell`, `mid`, `half` (half the size of a joined mesh, added to its end).

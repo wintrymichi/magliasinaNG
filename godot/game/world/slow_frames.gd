@@ -30,6 +30,9 @@ var _mark_us := 0
 var _look := 0
 var _scripts := {}                       # nodes with a script of their own for every picture or step
 var _fresh := true
+## Called by SlowWatch: no lines of its own, only sums since start_over().
+var quiet := false
+var _all := {}                           # what -> us since then
 static var each := {}                    # what -> us in this picture
 static var on := false
 
@@ -66,6 +69,22 @@ func _comes(n: Node) -> void:
 		_fresh = true
 
 
+static func _name_of(n: Node) -> String:
+	var file := (n.get_script() as Script).resource_path.get_file().get_basename()
+	return file if file else str(n.name)     # a class inside another file has no path
+
+
+## What goes on after an `await` runs before the first script: a jump of the map was counted as the first script's, which was Sound.
+func _first_mark() -> void:
+	var m := Mark.new()
+	m.of = self
+	m.what = "after waiting"
+	m.process_priority = -(1 << 20)
+	m.process_physics_priority = -(1 << 20)
+	m.process_mode = PROCESS_MODE_ALWAYS
+	add_child(m)
+
+
 func _rank() -> void:
 	if not _fresh:
 		return
@@ -96,7 +115,7 @@ func _rank() -> void:
 			if m == null:
 				m = Mark.new()
 				m.of = self
-				m.what = ("step " if steps else "") + (n.get_script() as Script).resource_path.get_file().get_basename()
+				m.what = ("step " if steps else "") + _name_of(n)
 				add_child(m)
 				m.set_process(not steps)
 				m.set_physics_process(steps)
@@ -122,6 +141,7 @@ func _ready() -> void:
 	for n in get_tree().root.find_children("*", "Node", true, false):
 		_comes(n)
 	get_tree().node_added.connect(_comes)
+	_first_mark()
 	_last = Time.get_ticks_usec()
 	_began = _last
 	get_tree().physics_frame.connect(func() -> void:
@@ -155,6 +175,11 @@ func _process(_dt: float) -> void:
 		_sum[i] += _now[i]
 	_pictures += 1
 	_worst = maxi(_worst, all)
+	if quiet:
+		for k: String in each:
+			_all[k] = _all.get(k, 0) + each[k]
+		_end_round()
+		return
 	var has := _count()
 	if all > limit * 1000.0:
 		_long += 1
@@ -175,6 +200,10 @@ func _process(_dt: float) -> void:
 		_worst = 0
 		_began = _last
 	_had = has
+	_end_round()
+
+
+func _end_round() -> void:
 	each.clear()
 	_look -= 1
 	if _look < 0:
@@ -183,6 +212,26 @@ func _process(_dt: float) -> void:
 	_now.fill(0)
 	_steps = 0
 	_part(OWN)                           # belongs to the next picture's line
+
+
+func start_over() -> void:
+	_sum.fill(0)
+	_all.clear()
+	_pictures = 0
+	_worst = 0
+	_began = _last
+
+
+## The means of a picture since start_over, and the three dearest scripts.
+func means() -> String:
+	var n := maxi(_pictures, 1)
+	var ks := _all.keys()
+	ks.sort_custom(func(a: String, b: String) -> bool: return _all[a] > _all[b])
+	return "%s; longest %.0f ms; most in %s" % [_told(_sum, n), _worst / 1000.0, ", ".join(ks.slice(0, 3).map(func(k: String) -> String: return "%s %.1f" % [k, _all[k] / 1000.0 / n]))]
+
+
+func _exit_tree() -> void:
+	on = false
 
 
 func _each() -> String:

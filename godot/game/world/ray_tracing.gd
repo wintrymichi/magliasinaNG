@@ -283,6 +283,8 @@ func _put(out: Array[RDAccelerationStructureInstance], e: Array, xf: Transform3D
 
 func _put_many(out: Array[RDAccelerationStructureInstance], e: Array, at: Vector3, xf: PackedFloat32Array, eye: Vector3) -> void:
 	for i in range(0, xf.size(), 12):
+		if NearSolids.nothing(xf, i / 12):
+			continue
 		var p := at + Vector3(xf[i + 3], xf[i + 7], xf[i + 11])
 		if p.distance_squared_to(eye) < TREES * TREES:
 			_put(out, e, Transform3D(Basis(Vector3(xf[i], xf[i + 4], xf[i + 8]), Vector3(xf[i + 1], xf[i + 5], xf[i + 9]),
@@ -298,7 +300,7 @@ func _things(n: Node3D) -> Array:
 			if c.is_in_group("g_cover") or c.lod.x > 60.0 or c.lod.y > 0.0 and c.lod.y <= 60.0:
 				continue
 			out.append([c.mesh, c.transform, c.position, c.half + 20.0, c.xf])
-		elif c is MeshInstance3D and c.mesh and c.visibility_range_begin <= 0.0:
+		elif c is MeshInstance3D and c.mesh and c.visibility_range_begin <= 0.0 and not c.has_meta("cells"):
 			var b: AABB = c.transform * c.mesh.get_aabb()
 			out.append([c.mesh, c.transform, b.get_center(), b.size.length() * 0.5, null])
 	return out

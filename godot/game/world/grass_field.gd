@@ -17,15 +17,16 @@ const CELLS_AT_ONCE := 4               ## new masks before what is there is show
 ## The player's choices (Graphics "grass"): share of the blades, m where the levels change, m where it ends
 const CHOICES := [[0.0, 0.0, 0.0, 0.0], [0.5, 8.0, 18.0, 32.0], [0.7, 11.0, 28.0, 50.0], [1.0, 14.0, 38.0, 75.0], [1.0, 16.0, 42.0, 95.0]]
 ## What grows on a layer, by the beginning of its name: height in metres, share of the blades. The first that fits.
-const MEADOW := [["GardenGrassVerge", 0.17, 0.95], ["GardenGrass", 0.12, 1.0], ["GrassVerge", 0.42, 0.95], ["Grass", 0.42, 1.0], ["Moss", 0.12, 0.8],
+const MEADOW := [["GardenGrassVerge", 0.17, 0.95], ["GardenGrass", 0.12, 1.0], ["GrassVerge", 0.42, 0.95], ["Grass", 0.42, 1.0], ["Moss", 0.12, 0.8], ["Rock", 0.28, 1.0], ["Gravel", 0.28, 1.0],
 		["ForestFloorVerge", 0.26, 0.5], ["ForestFloor2Verge", 0.26, 0.5], ["BankWood", 0.24, 0.3], ["Bank", 0.26, 0.55]]
 const WOOD := [["ForestFloorVerge", 0.42, 1.0], ["ForestFloor2Verge", 0.42, 1.0], ["ForestRock", 0.30, 0.35], ["ForestFloor", 0.46, 1.0],
 		["BankWood", 0.42, 0.8]]
 ## Where nobody mows: above the meadow's plants, away from the houses
-const TALL := [["GardenGrass", 0.0, 0.0], ["GrassVerge", 1.0, 1.0], ["Grass", 1.0, 1.0], ["ForestFloorVerge", 0.6, 0.4], ["ForestFloor2Verge", 0.6, 0.4],
+const TALL := [["GardenGrass", 0.0, 0.0], ["GrassVerge", 1.0, 1.0], ["Grass", 1.0, 1.0], ["Rock", 1.0, 0.8], ["Gravel", 1.0, 0.8], ["ForestFloorVerge", 0.6, 0.4], ["ForestFloor2Verge", 0.6, 0.4],
 		["BankWood", 0.0, 0.0], ["Bank", 0.85, 0.7]]
 const KINDS := ["meadow", "wood", "tall"]
 const TALLS := [0.0, 0.45, 1.0]        ## share of the tall blades (Graphics "tall")
+const NEAR := 0.36                     ## m: squares whose middle is this near to a triangle are marked too, so walls are closed lines
 const LAWN := Vector2(10.0, 24.0)      ## m from a house's wall: mown so far, and all wild from there
 
 var world: TicinoWorld
@@ -35,7 +36,8 @@ var _meshes := []                      # [kind][level]
 var _nodes := {}                       # [cell, kind, level] -> MultiMeshInstance3D
 var _cells := {}                       # cell -> what _make_cell gives; only the worker touches it while it runs
 var _kept := {}                          # worker: [cell, kind, level] -> [its buffer, MultiMesh]
-var _walls := {}                       # cell -> points of its houses' walls, m from the cell's corner; the worker's too
+var _walls := {}                       # cell -> [points of its houses' walls, m from the cell's corner; its triangles that reach over
+                                       # its edge]; the worker's too
 var _plants := {}                      # zone -> [plants of the layers for each kind]
 var _task := -1
 var _made := {}
@@ -54,6 +56,9 @@ func _init(w: TicinoWorld) -> void:
 			if ResourceLoader.exists(f):
 				levels.append(load(f))
 		if levels.size() == 3:
+			if k == "meadow":
+				for l in 3:
+					levels[l] = _with_stones(levels[l])
 			_meshes.append(levels)
 
 
@@ -141,10 +146,7 @@ func _process(_dt: float) -> void:
 			var zone: String = ground.get_meta("job").zone
 			if not _plants.has(zone):
 				_plants[zone] = _plants_of(world.index.zones[zone].layers)
-			var col := ""
-			if world.index.cells.has(c):
-				col = world.index.path(world.index.cells[c], "col/c_%d_%d.bin" % [c.x, c.y])
-			var near := []                 # the houses round it: [cell, file, their ground type]
+			var near := []                 # what stands in it and round it: [cell, file, the houses' ground type]
 			for ny in range(-1, 2):
 				for nx in range(-1, 2):
 					var n := c + Vector2i(nx, ny)
@@ -152,7 +154,7 @@ func _process(_dt: float) -> void:
 						var z: String = world.index.cells[n]
 						near.append([n, world.index.path(z, "col/c_%d_%d.bin" % [n.x, n.y]), world.index.zones[z].ground_types.find("default")])
 			want.append({"cell": c, "dist": dist, "near": near, "eye": e, "corner": in_tile, "ground": ground.get_meta("terrain"),
-					"look": drawn.material_override, "plants": _plants[zone], "col": col})
+					"look": drawn.material_override, "plants": _plants[zone]})
 	want.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.dist < b.dist)
 	_task = WorkerThreadPool.add_task(_fill.bind(want, choice, tall))
 
@@ -248,14 +250,22 @@ func _make_cell(w: Dictionary) -> Dictionary:
 	var corner: Vector2 = w.corner
 	var bits := PackedByteArray()
 	bits.resize(MASK * MASK)
-	if w.col != "":
-		var data := FileAccess.get_file_as_bytes(w.col)
-		if data.size() > 10:
-			var by := ColCell.read(data)
+	for n: Array in w.near:
+		if n[0] == w.cell:
+			var by := _read(n)
 			for g: int in by:
 				cover(bits, by[g], d, corner)
+	# a triangle is in the cell of its middle: the long ones of a road reach into the next cell, where grass stood on the asphalt
+	for n: Array in w.near:
+		if n[0] != w.cell:
+			if not _walls.has(n[0]):
+				_read(n)
+			var by := Vector3(n[0].x - w.cell.x, 0.0, w.cell.y - n[0].y) * CELL
+			cover(bits, Transform3D(Basis.IDENTITY, by) * (_walls[n[0]][1] as PackedVector3Array), d, corner)
 	var out := {"patches": [], "looks": [], "low": INF, "high": -INF, "which": -1}
 	var lay := d.layers.get_data()
+	var crag: PackedFloat32Array = w.look.get_shader_parameter("layer_crag")
+	var alps: bool = d.high > 1300.0               # below, nothing grows on rock and gravel (shaders/mountain.gdshaderinc)
 	var short := _lawn(w)
 	var short_tex: ImageTexture = null
 	var tex: ImageTexture = null
@@ -275,7 +285,7 @@ func _make_cell(w: Dictionary) -> Dictionary:
 					if bits[int(y * 2.0) * MASK + int(x * 2.0)] > 0:
 						continue
 					var l := lay[(int((corner.y + y) / 1.5) + 1) * 258 + int((corner.x + x) / 1.5) + 1]
-					if l < 32 and plants[l].y > 0.0:
+					if l < 32 and plants[l].y > 0.0 and (alps or crag[l] == 0.0):
 						free = true
 						most = maxf(most, plants[l].y)
 						if most > THIN:
@@ -297,7 +307,7 @@ func _make_cell(w: Dictionary) -> Dictionary:
 				short_tex = ImageTexture.create_from_image(Image.create_from_data(17, 17, false, Image.FORMAT_R8, short))
 			m = ShaderMaterial.new()
 			m.shader = preload("res://shaders/grass.gdshader")
-			for k: String in ["heights", "normals", "layers", "albedo", "layer_tint", "layer_repeat", "layer_kind"]:
+			for k: String in ["heights", "normals", "layers", "albedo", "layer_tint", "layer_repeat", "layer_kind", "layer_crag", "layer_alp"]:
 				m.set_shader_parameter(k, w.look.get_shader_parameter(k))
 			m.set_shader_parameter("mask", tex)
 			m.set_shader_parameter("mask_from", corner)
@@ -308,15 +318,81 @@ func _make_cell(w: Dictionary) -> Dictionary:
 	return out
 
 
+## The triangles of a cell [cell, file, the houses' ground type] by ground type; what the cells round it need of them goes into _walls.
+func _read(n: Array) -> Dictionary:
+	var data := FileAccess.get_file_as_bytes(n[1])
+	var by := ColCell.read(data) if data.size() > 10 else {}
+	if not _walls.has(n[0]):
+		var over := PackedVector3Array()
+		for g: int in by:
+			over.append_array(over_edge(by[g]))
+		_walls[n[0]] = [walls_of(by.get(n[2], PackedVector3Array())), over]
+	return by
+
+
+## The meadow's patch with a few loose stones, which only the alps show (shaders/grass.gdshader, rank 2 and more): no draw of their own.
+static func _with_stones(m: ArrayMesh) -> ArrayMesh:
+	var a := m.surface_get_arrays(0)
+	var r := RandomNumberGenerator.new()
+	r.seed = 7
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var c0: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]
+	var c1: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	for s in 4:
+		var foot := Vector2(r.randf_range(-1.7, 1.7), r.randf_range(-1.7, 1.7))
+		var number := r.randf()
+		# rings of corners from the ground up, and a lid: a block with plain faces, no egg
+		var long := r.randf_range(0.65, 1.0)
+		var way := r.randf() * TAU
+		var rings := []
+		for ring: Vector2 in [Vector2(1.0, -0.35), Vector2(0.95, 0.30), Vector2(0.52, 0.68)]:
+			var one := []
+			for k in 6:
+				var t := way + (k + r.randf_range(-0.28, 0.28)) * TAU / 6.0
+				var q := Vector2(cos(t), sin(t) * long).rotated(way) * ring.x * r.randf_range(0.8, 1.1)
+				one.append(Vector3(q.x, ring.y * r.randf_range(0.8, 1.2), q.y))
+			rings.append(one)
+		var tris := []
+		for k in 6:
+			var e := (k + 1) % 6
+			for j in 2:
+				tris.append_array([rings[j][k], rings[j][e], rings[j + 1][e], rings[j][k], rings[j + 1][e], rings[j + 1][k]])
+			if k > 0 and k < 5:
+				tris.append_array([rings[2][0], rings[2][k], rings[2][e]])
+		for t in range(0, tris.size(), 3):
+			var f: Vector3 = (tris[t + 1] - tris[t]).cross(tris[t + 2] - tris[t]).normalized()
+			var mid: Vector3 = (tris[t] + tris[t + 1] + tris[t + 2]) / 3.0
+			if f.dot(mid) < 0.0:
+				f = -f
+			for j in 3:
+				ix.append(v.size())
+				v.append(tris[t + j])
+				n.append(f)
+				c.append(Color(0, 0, 0, 0))
+				c0.append_array([foot.x, foot.y, 2.0 + s, number])
+				c1.append_array([0.0, 0.0, 0.0, clampf(tris[t + j].y, 0.0, 1.0)])
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_COLOR] = c
+	a[Mesh.ARRAY_CUSTOM0] = c0
+	a[Mesh.ARRAY_CUSTOM1] = c1
+	a[Mesh.ARRAY_INDEX] = ix
+	a[Mesh.ARRAY_TANGENT] = null
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {},
+			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	return out
+
+
 ## 17 x 17 points over the cell, 4 m apart: 255 by the houses, where the grass is mown, 0 where it is left alone.
 func _lawn(w: Dictionary) -> PackedByteArray:
 	var walls := PackedVector2Array()
 	for n: Array in w.near:
-		if not _walls.has(n[0]):
-			var data := FileAccess.get_file_as_bytes(n[1])
-			_walls[n[0]] = walls_of(ColCell.read(data).get(n[2], PackedVector3Array())) if data.size() > 10 else PackedVector2Array()
 		var by := Vector2(n[0] - w.cell) * CELL
-		for p: Vector2 in _walls[n[0]]:
+		for p: Vector2 in _walls[n[0]][0]:
 			walls.append(p + by)
 	var out := PackedByteArray()
 	out.resize(17 * 17)
@@ -326,6 +402,19 @@ func _lawn(w: Dictionary) -> PackedByteArray:
 		for p in walls:
 			least = minf(least, at.distance_squared_to(p))
 		out[i] = int(255.0 * (1.0 - smoothstep(LAWN.x, LAWN.y, sqrt(least))))
+	return out
+
+
+## The triangles that reach over the cell's edge, or so near to it that cover() marks squares beyond.
+static func over_edge(tris: PackedVector3Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var inner := Rect2(NEAR, NEAR - CELL, CELL - 2.0 * NEAR, CELL - 2.0 * NEAR)
+	for t in range(0, tris.size(), 3):
+		var a := tris[t]
+		var b := tris[t + 1]
+		var c := tris[t + 2]
+		if not (inner.has_point(Vector2(a.x, a.z)) and inner.has_point(Vector2(b.x, b.z)) and inner.has_point(Vector2(c.x, c.z))):
+			out.append_array([a, b, c])
 	return out
 
 
@@ -352,7 +441,6 @@ static func walls_of(tris: PackedVector3Array) -> PackedVector2Array:
 ## Marks in `bits` the squares over which triangles stand or lie on the ground or just above it. `tris`: from the cell's south-west
 ## corner, `corner`: that corner in the tile. What is high above (bridges, eaves) or deep below (tunnels) does not count.
 static func cover(bits: PackedByteArray, tris: PackedVector3Array, d: TerrainTileData, corner: Vector2) -> void:
-	const NEAR := 0.36                 # m: also squares whose middle is this near, so walls are closed lines
 	const BELOW := 0.7
 	const ABOVE := 1.8
 	for t in range(0, tris.size(), 3):

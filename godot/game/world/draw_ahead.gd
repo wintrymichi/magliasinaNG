@@ -84,6 +84,28 @@ static func smoke() -> Array:
 
 
 ## What the jet shows later: its flame, a band of smoke, the fire of a crash and its pieces.
+## What an explosion shows, and the round before it.
+static func explosion(x: Explosions) -> Array:
+	var out := []
+	for m: Mesh in [JetGun.tracer(), JetGun.flash()]:
+		var f := MeshInstance3D.new()
+		f.mesh = m
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.append(f)
+	if TrafficModels.meshes:
+		var w := MultiMeshInstance3D.new()
+		w.multimesh = TrafficBodies.one_of(TrafficModels.wrecked(1, []), 0.0, 0.0, 0.0)
+		out.append(w)
+	var b := x._bursts[0]
+	for p: GPUParticles3D in [b._fire, b._smoke]:
+		var q := p.duplicate() as GPUParticles3D
+		q.amount = 2
+		q.one_shot = false
+		q.emitting = true
+		out.append(q)
+	return out
+
+
 static func jet(j: Jet) -> Array:
 	var out := []
 	for k in 2:
@@ -166,6 +188,15 @@ const WORLD := [
 	["world_scissor_many_2s", NTU | ROW, false, true], ["world_scissor_many_2s", NTCU | ROW, false, true],
 	["world_blend_many", NTU | ROW, false, true], ["world_blend_many", NTCU | ROW, false, true], ["world_blend_many_2s", NTU | ROW, false, true],
 	["world_blend_many", NTU | ROW, false, false], ["world_blend_many", NTCU | ROW, false, false],
+	# the same with the house or piece of each vertex in a second UV (manifest format 2)
+	["world_opaque_many", NTU | ROW | UV2, false, true], ["world_opaque_many", NTCU | ROW | UV2, false, true],
+	["world_opaque_many", NTU | ROW | UV2, false, false], ["world_opaque_many", NTCU | ROW | UV2, false, false],
+	["world_opaque_many_2s", NTU | ROW | UV2, false, true], ["world_opaque_many_2s", NTCU | ROW | UV2, false, true],
+	["world_opaque_many_2s", NTU | ROW | UV2, false, false], ["world_opaque_many_2s", NTCU | ROW | UV2, false, false],
+	["world_scissor_many", NTU | ROW | UV2, false, true], ["world_scissor_many", NTCU | ROW | UV2, false, true],
+	["world_scissor_many_2s", NTU | ROW | UV2, false, true], ["world_scissor_many_2s", NTCU | ROW | UV2, false, true],
+	["world_blend_many", NTU | ROW | UV2, false, true], ["world_blend_many", NTCU | ROW | UV2, false, true],
+	["world_blend_many", NTU | ROW | UV2, false, false], ["world_blend_many", NTCU | ROW | UV2, false, false],
 	["tree_wood", TREE, true, true], ["tree_leaves", TREE, true, true], ["tree_far", NTU, true, true],
 	["far_wood", NTU, true, false], ["far_wood_shadow", NTU, true, false], ["tree_shadow", NTU, true, false],
 	["tree_wood", TREE, true, false], ["tree_leaves", TREE, true, false],

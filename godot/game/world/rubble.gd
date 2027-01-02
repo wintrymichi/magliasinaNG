@@ -13,6 +13,7 @@ class Piece:
 	var tile := Vector2i.ZERO            # once at rest: where it hangs
 	var small := true
 	var age := 0.0
+	var high := 0.0                      # where it began: far below that there is no ground
 	var still := 0.0
 	var clear := false                   # the car may touch it
 
@@ -32,6 +33,8 @@ var _tints := {}
 var _dust: Array[GPUParticles3D] = []
 var _flakes: Array[GPUParticles3D] = []
 var _next := 0
+var is_cut := Callable()                 ## (body, place) -> bool: this floor is solid there, but what is seen of it was blown away
+var _look := 0                          # the piece asked next whether something still holds it
 
 
 func _init(c: Car) -> void:
@@ -62,6 +65,27 @@ func _ready() -> void:
 	for i in 4:
 		_dust.append(_emitter(true, 26))
 		_flakes.append(_emitter(false, 60))
+	_warm()
+
+
+## Everything is used once while the map loads: the first body and the first material of their kind took 20 to 160 ms, in the picture of
+## the first blow.
+func _warm() -> void:
+	var at := Node3D.new()
+	at.position = Vector3(0, -900, 0)
+	add_child(at)
+	for m: Material in [brick, tinted(Color(0.9, 0.85, 0.8)), heap, floor_mat, wood]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _lumps[0].mesh
+		mi.material_override = m
+		at.add_child(mi)
+	for d: Dictionary in _lumps + _bricks:
+		var b := body(d.mesh, d.shape, 1.0, Transform3D(Basis.IDENTITY, Vector3(at.get_child_count() * 2.0, 0, 0)), Vector3.ZERO)
+		b.collision_layer = 0
+		b.collision_mask = 0
+		b.gravity_scale = 0.0
+		at.add_child(b)
+	get_tree().create_timer(1.0).timeout.connect(at.queue_free)
 
 
 static func _material(s: Shader, file: String, rough: float) -> ShaderMaterial:
@@ -110,44 +134,50 @@ func _emitter(soft: bool, n: int) -> GPUParticles3D:
 	return p
 
 
-## A lump of wall: an uneven slab with plaster on both faces and bricks at its sides.
+## A lump of wall, broken off all round: plaster on one face, bricks and mortar on the other and at the sides, which are as uneven as
+## a break is.
 func _lump(rng: RandomNumberGenerator, size: float) -> Dictionary:
-	var pts := PackedVector2Array()
-	var n := rng.randi_range(5, 7)
-	for i in n:
-		var a := TAU * (i + rng.randf_range(-0.3, 0.3)) / n
-		pts.append(Vector2(cos(a), sin(a)) * size * rng.randf_range(0.65, 1.1))
-	pts = Geometry2D.convex_hull(pts)
-	pts.resize(pts.size() - 1)
+	var n := rng.randi_range(9, 14)
+	var long := rng.randf_range(0.55, 1.0)
+	var turn := rng.randf() * TAU
 	var thick := minf(0.28, size * rng.randf_range(0.7, 1.2)) / 2.0
+	# three outlines, from the plaster to the back: {corners}
+	var rings: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+	for i in n:
+		var a := TAU * (i + rng.randf_range(-0.35, 0.35)) / n
+		var w := Vector2(cos(a), sin(a) * long).rotated(turn) * size * rng.randf_range(0.62, 1.08)
+		rings[0].append(Vector3(w.x, w.y, thick))
+		var m := w * rng.randf_range(0.82, 1.16)
+		rings[1].append(Vector3(m.x, m.y, thick * rng.randf_range(-0.45, 0.45)))
+		var b := w * rng.randf_range(0.55, 1.02)
+		rings[2].append(Vector3(b.x, b.y, -thick * rng.randf_range(0.55, 1.0)))
 	var face := _tool()
 	var side := _tool()
 	var all := PackedVector3Array()
-	for z: float in [thick, -thick]:
-		for i in range(1, pts.size() - 1):
-			var a := Vector3(pts[0].x, pts[0].y, z)
-			var b := Vector3(pts[i].x, pts[i].y, z)
-			var c := Vector3(pts[i + 1].x, pts[i + 1].y, z)
-			if (c - a).cross(b - a).z * z > 0.0:
-				_tri(face, a, b, c, 1.0)
-			else:
-				_tri(face, a, c, b, 1.0)
-	for i in pts.size():
-		var a := pts[i]
-		var b := pts[(i + 1) % pts.size()]
-		var q := [Vector3(a.x, a.y, thick), Vector3(b.x, b.y, thick), Vector3(b.x, b.y, -thick), Vector3(a.x, a.y, -thick)]
-		if (q[2] - q[0]).cross(q[1] - q[0]).dot(q[0] + q[2]) < 0.0:
-			q.reverse()
-		quad(side, q[0], q[1], q[2], q[3], 1.4)
-		all.append(Vector3(a.x, a.y, thick))
-		all.append(Vector3(a.x, a.y, -thick))
+	for i in n:
+		var j := (i + 1) % n
+		_out(face, Vector3(0, 0, thick), rings[0][i], rings[0][j], 1.0)
+		_out(side, Vector3(0, 0, -thick * 0.8), rings[2][i], rings[2][j], 1.4)
+		for r in 2:
+			_out(side, rings[r][i], rings[r][j], rings[r + 1][i], 1.4)
+			_out(side, rings[r][j], rings[r + 1][j], rings[r + 1][i], 1.4)
+		for r in rings:
+			all.append(r[i] * 0.94)
 	var m := _commit(face, null)
 	m = _commit(side, m)
 	m.surface_set_material(0, plaster)
 	m.surface_set_material(1, brick)
 	var s := ConvexPolygonShape3D.new()
 	s.points = all
-	return {"mesh": m, "shape": s, "size": size, "kg": PI * size * size * thick * 2.0 * 1500.0 * 0.6}
+	return {"mesh": m, "shape": s, "size": size, "kg": PI * size * size * long * thick * 2.0 * 1500.0 * 0.6}
+
+
+## A triangle that looks away from the middle of its lump.
+static func _out(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, m: float) -> void:
+	if (c - a).cross(b - a).dot(a + b + c) < 0.0:
+		_tri(st, a, c, b, m)
+	else:
+		_tri(st, a, b, c, m)
 
 
 func _brick(rng: RandomNumberGenerator) -> Dictionary:
@@ -215,6 +245,7 @@ func _on_shifted(delta: Vector3) -> void:
 	for p in live:
 		var t := p.body.global_transform
 		t.origin += delta
+		p.high += delta.y
 		p.body.global_transform = t
 		PhysicsServer3D.body_set_state(p.body.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, t)
 	for e: GPUParticles3D in _dust + _flakes:
@@ -233,11 +264,13 @@ func add(b: RigidBody3D, small: bool) -> Piece:
 	while live.size() >= LIVE:
 		_rest(live[0])
 	b.collision_layer = Car.LOOSE
-	b.collision_mask = Car.GROUND | Car.LOOSE | Car.FIXED | Car.RAILS
+	# small ones fall through each other: in one heap their contacts were the dearest thing of a crash
+	b.collision_mask = Car.GROUND | Car.FIXED | Car.RAILS | (0 if small else Car.LOOSE)
 	var p := Piece.new()
 	p.body = b
 	p.small = small
 	p.clear = small
+	p.high = b.position.y
 	if not small:
 		b.add_collision_exception_with(car)
 	add_child(b)
@@ -286,6 +319,7 @@ func wall(at: Vector3, side: Vector3, n: Vector3, size: Vector2, along: Vector3,
 		var b := body(d.mesh, d.shape, maxf(d.kg, 1.0), Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, randf() * TAU), p), v)
 		b.angular_velocity = Vector3(randf_range(-4, 4), randf_range(-3, 3), randf_range(-4, 4))
 		b.set_meta("stuff", "stone")
+		b.set_meta("size", d.size)
 		if i < lumps:
 			(b.get_child(0) as MeshInstance3D).set_surface_override_material(0, skin)
 		add(b, d.size < 0.42)
@@ -323,6 +357,7 @@ func lay(n: Node3D, tile: Vector2i) -> void:
 
 
 func _physics_process(dt: float) -> void:
+	_held_up()
 	if WorldOrigin.tile != _origin:
 		# a jump: the origin was set without a move. What still flew stays behind where it was
 		var was := _origin
@@ -337,7 +372,7 @@ func _physics_process(dt: float) -> void:
 		if not p.clear and p.age > 0.5 and _apart(p.body):
 			p.clear = true
 			p.body.remove_collision_exception_with(car)
-		if p.still > 0.7 and p.age > 1.5 or p.age > (8.0 if p.small else 25.0) or p.body.position.y < car.global_position.y - 150.0:
+		if p.still > 0.7 and p.age > 1.5 or p.age > (8.0 if p.small else 25.0) or p.body.position.y < p.high - 150.0:
 			_rest(p)
 
 
@@ -377,8 +412,55 @@ func _rest(p: Piece, origin := WorldOrigin.tile) -> void:
 			b.remove_child(c)
 			n.add_child(c)
 	b.queue_free()
+	if b.has_meta("size"):
+		n.set_meta("lies", b.get_meta("size") / 2.0)
 	n.transform = t
 	lay(n, at)
+
+
+## One piece a step: what came to rest jammed in the opening, or on a wall or a floor that has gone since, hung in the air. It falls
+## to what is below.
+func _held_up() -> void:
+	if kept.is_empty():
+		return
+	_look = (_look + 1) % kept.size()
+	var n := kept[_look]
+	if not is_instance_valid(n) or not n.is_inside_tree() or not n.has_meta("lies") or n.global_position.distance_squared_to(car.global_position) > 3600.0:
+		return
+	var r: float = n.get_meta("lies")
+	var down := INF
+	var holds := 0
+	for m in under(n):
+		if m < r + 0.3:
+			holds += 1
+		else:
+			down = minf(down, m)
+	if holds > 1 or down == INF:             # one corner on an edge is not enough
+		return
+	var fall := down - r * 0.6
+	n.create_tween().tween_property(n, "position:y", n.position.y - fall, sqrt(fall / 4.9)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+## m from its middle down to what is there and seen, at five places of a piece at rest; INF: nothing within 30 m.
+func under(n: Node3D) -> Array[float]:
+	var r: float = n.get_meta("lies") * 0.6
+	var space := get_world_3d().direct_space_state
+	var at := n.global_position
+	var out: Array[float] = []
+	for o: Vector3 in [Vector3.ZERO, Vector3(r, 0, 0), Vector3(-r, 0, 0), Vector3(0, 0, r), Vector3(0, 0, -r)]:
+		var q := PhysicsRayQueryParameters3D.create(at + o, at + o + Vector3.DOWN * 30.0, Car.GROUND | Car.FIXED | Car.LOOSE)
+		if n is StaticBody3D:
+			q.exclude = [n.get_rid()]
+		out.append(INF)
+		for k in 4:
+			var hit := space.intersect_ray(q)
+			if hit.is_empty():
+				break
+			if not (is_cut.is_valid() and is_cut.call(hit.collider, hit.position)):
+				out[-1] = at.y - hit.position.y
+				break
+			q.exclude = q.exclude + [hit.rid]
+	return out
 
 
 ## The oldest that nobody sees go first.

@@ -43,6 +43,9 @@ V = {
     "larch_a": ("larch", 20, 7.4, 0.14, 0.25, 620, 1.70, {}),
     "larch_b": ("larch", 14, 5.8, 0.10, 0.18, 500, 1.50, {}),
     "larch_f": ("larch", 24, 6.4, 0.34, 0.24, 540, 1.65, {}),
+    "cypress_a": ("cypress", 12, 2.1, 0.055, 0.15, 620, 1.05, dict(lobes=9)),
+    "cypress_b": ("cypress", 8, 1.9, 0.055, 0.11, 470, 0.95, dict(lobes=8)),
+    "cypress_c": ("cypress", 5, 1.55, 0.05, 0.07, 320, 0.80, dict(lobes=7)),
     "palm_a": ("palm", 6.4, 2.6, 0.0, 0.115, 44, 1.45, {}),
     "palm_b": ("palm", 4.2, 2.5, 0.0, 0.105, 38, 1.40, {}),
     # undergrowth and garden bushes: they borrow the leaves of a tree (TreeLibrary.LOOKS)
@@ -386,6 +389,65 @@ def conifer(name, rng, wood, green):
     return len(spots)
 
 
+def cypress(name, rng, wood, green):
+    """The narrow cypress: steep boughs close to the trunk, each a flame of its own, so that the outline is not a turned one."""
+    _, H, W, bare, r1, cards, size, x = V[name]
+    cards, size = int(cards * 3.0), size * 0.62
+    zb = bare * H
+    n = int(H / 0.4)
+    y = np.linspace(-0.5, H * 0.97, n)
+    w1, w2 = rng.uniform(0, 6, 2)
+    bow = lambda h: np.stack([np.sin(h * 0.35 + w1) * 0.05 * h / H, h * 0, np.sin(h * 0.28 + w2) * 0.05 * h / H], -1)
+    axis = bow(y) + UP * y[:, None]
+    r = (r1 * (1 - np.clip(y / H, 0, 1)) ** 0.9 + 0.01) * (1 + 0.5 * np.exp(-np.maximum(y, 0) / 0.3))
+    chains = [(axis, r, 0.0, 0.0)]
+
+    def reach(q):                                             # widest at a third of the crown, a point at the top
+        return W / 2 * np.clip(q / 0.10 + 0.45, 0, 1) * np.clip(1 - np.clip((q - 0.30) / 0.72, 0, 1) ** 1.7, 0.02, 1)
+
+    flames = []
+    for k in range(x["lobes"] * 3):                           # (angle, foot, top, how far out)
+        f = rng.uniform(0.0, 0.62) if k >= x["lobes"] else 0.0
+        flames.append((2.39996 * k + rng.uniform(-0.3, 0.3), f, min(f + rng.uniform(0.28, 0.55), 0.98), rng.uniform(0.82, 1.14)))
+    for a, f, t, k in flames[::2]:
+        s = np.linspace(0, 1, 5)
+        h = zb + (H - zb) * (f + (t - f) * 0.7 * s)
+        d = np.array([math.cos(a), 0, math.sin(a)])
+        P = bow(h) + UP * h[:, None] + d * (reach((h - zb) / (H - zb)) * 0.62 * np.minimum(s * 2.2, 1))[:, None]
+        chains.append((P, np.linspace(0.028, 0.006, 5), 0.15 + 0.7 * rng.random(), 0.0))
+    ranks = rng.permutation((np.arange(cards) + 0.5) / cards)
+    for i in range(cards):
+        q = (i + rng.random()) / cards
+        q = 1 - (1 - q) ** 0.80                               # as many on every metre of the skin, and a full tip
+        a = rng.uniform(0, 2 * np.pi)
+        out = 0.0
+        for fa, f, t, k in flames:                            # the outline of the flame that stands out the most here
+            if f - 0.04 < q < t:
+                u = (q - f) / (t - f)
+                da = (a - fa + np.pi) % (2 * np.pi) - np.pi
+                out = max(out, k * math.exp(-(da / 0.62) ** 2) * min(1, 0.72 + 1.2 * u) * (1 - u ** 4))
+        R = float(reach(q)) * max(out, 0.66)
+        deep = 0.50 + 0.50 * rng.random() ** 0.55
+        d = np.array([math.cos(a), 0, math.sin(a)])
+        h = zb + (H - zb) * q
+        L = size * rng.uniform(0.70, 1.25) * (1 - 0.35 * q)
+        lean = rng.uniform(0.05, 0.42)
+        side = np.cross(UP, d)
+        al = norm(UP + d * lean + side * rng.normal(0, 0.22))
+        p = bow(np.array([h]))[0] + UP * h + d * R * deep - al * 0.55 * L
+        p[1] = max(p[1], 0.10)
+        face = norm(d + side * rng.normal(0, 0.55) + UP * 0.15)
+        light = (0.34 + 0.66 * ((deep - 0.5) * 2) ** 1.4 * (0.70 + 0.30 * min(R / max(float(reach(q)), 1e-3), 1))) * rng.uniform(0.80, 1.0)
+        card(green, p, al, face, L, int(rng.integers(4)), ranks[i], (light,) * 3, norm(d + UP * 0.12 + side * rng.normal(0, 0.2)),
+             bend=rng.uniform(-0.04, 0.14), soft=0.60, sway=0.15 + 0.6 * h / 20)
+    for k in range(4):                                        # the tip
+        a = 1.57 * k
+        card(green, axis[-1] - UP * size * 0.60, UP + 0.06 * rng.normal(size=3), np.array([math.cos(a), 0, math.sin(a)]), size * 0.72, k, 0.02 * k, (1, 1, 1),
+             norm(np.array([math.cos(a), 0.4, math.sin(a)])), bend=0.02, soft=0.6, sway=0.6)
+    tubes(wood[0], chains, rng, 0.8, wood[1])
+    return len(flames)
+
+
 def palm(name, rng, wood, green):
     _, H, W, _, r1, cards, size, _ = V[name]
     top = H - 1.0
@@ -450,7 +512,7 @@ if __name__ == "__main__":
         wood, green = (Out(), Out()), Out()
         if V[name][0] != "palm":                              # its fans are laid out anew after card()
             green.far = Out()
-        f = {"spruce": conifer, "larch": conifer, "palm": palm}.get(V[name][0], broadleaf)
+        f = {"spruce": conifer, "larch": conifer, "palm": palm, "cypress": cypress}.get(V[name][0], broadleaf)
         k = f(name, rng, wood, green)
         P = np.concatenate(wood[0].p + green.p)
         h = write(os.path.join(a[0], name + ".tree"), name, wood, green, {"top": float(P[:, 1].max()), "reach": float(np.abs(P[:, [0, 2]]).max())})

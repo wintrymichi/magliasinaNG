@@ -81,7 +81,7 @@ func _run() -> void:
 				await get_tree().create_timer(0.5).timeout
 			items = Array(FileAccess.get_file_as_string(more).strip_edges().split(";"))
 			DirAccess.remove_absolute(more)
-			if items[0] == "quit":
+			if items[0] in ["", "quit"]:
 				break
 		var item: String = items.pop_front()
 		var name := "%s_%d" % [Game.option("tag", "look"), n]
@@ -101,7 +101,7 @@ func _run() -> void:
 				get_viewport().disable_3d = false
 				RenderingServer.render_loop_enabled = true
 				print("   %s placed and loaded in %d s, car at %s, tile %s" % [part, (Time.get_ticks_msec() - t) / 1000, g.car.global_position, WorldOrigin.tile])
-			elif part.begins_with("tune="):       # light_tune of the indirect light: thrown back, least, blue, lift
+			elif part.begins_with("tune="):       # light_tune of the indirect light: thrown back, least sky, mirrors, lift
 				var l := part.substr(5).split_floats(",")
 				RenderingServer.global_shader_parameter_set("light_tune", Vector4(l[0], l[1], l[2], l[3]))
 			elif part.begins_with("body="):
@@ -167,6 +167,8 @@ func _run() -> void:
 				for k: String in ["shadows", "film", "time_flow"]:
 					g.daylight._on_option(k)
 				g.daylight.set_indexed("_dirty", true)
+			elif part.begins_with("shaders="):
+				_take_shaders(part.substr(8).replace("|", "/"))
 			elif part.begins_with("clock="):
 				clock = float(part.substr(6))
 			elif "=" in part:
@@ -210,6 +212,19 @@ func _run() -> void:
 			print(name, "  rays: ", g.ray_tracing.stats)
 		print(name, " ", item, "  draws %d" % Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	get_tree().quit()
+
+
+## shaders=<folder>, with | for /: the world's shaders as the .gdshaderinc files of that folder have them, without loading the map again.
+func _take_shaders(folder: String) -> void:
+	for a in ["opaque", "scissor", "blend"]:
+		for b in ["", "_2s", "_many", "_many_2s"]:
+			var sh: Shader = load("res://shaders/world_%s%s.gdshader" % [a, b])
+			if not sh.has_meta("first"):
+				sh.set_meta("first", sh.code)
+			var code: String = sh.get_meta("first")
+			for f in ["world", "house"]:
+				code = code.replace("#include \"res://shaders/%s.gdshaderinc\"" % f, FileAccess.get_file_as_string("%s/%s.gdshaderinc" % [folder, f]))
+			sh.code = code
 
 
 ## Lamps of the report of the map's step road_lamps, [x, y, z, heading] in metres of the level, for packs that came before it.

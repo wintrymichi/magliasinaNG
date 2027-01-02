@@ -15,8 +15,10 @@ const LOOKS := {"hazel": ["beech", Color(1.0, 1.0, 0.92)], "bramble": ["beech", 
 		"spruce": ["spruce", Color(0.98, 1.06, 1.06)]}
 ## Layers of the ground inside the woods, by the beginning of their name. Roads and houses never stand on them (they are on the
 ## verges' layers), so undergrowth and more trees can go there without looking for them.
+const TREES_END := 2250.0             ## m above the sea: no tree higher up (shaders/mountain.gdshaderinc)
 const IN_WOOD := 2.0                  ## added to the seed of a tree that stands in a wood (shaders/tree.gdshaderinc, tree_tint)
-const FILLED := 0.85                   ## share of a wood's empty places that get a crown from afar (_fill)
+const FILLED := 0.92                   ## share of a wood's empty places that get a crown from afar (_fill)
+const FILLED_ROCK := 0.88              ## the same on rocks and banks inside a wood (_rock_has_crown)
 static var filled := Game.option("fill_woods", "1") != "0"                 ## only to measure
 const WOODS := ["ForestFloor", "BankWood"]
 
@@ -70,7 +72,7 @@ static func materials(species: String) -> Array:
 			m.set_shader_parameter("albedo_tex", load("res://trees/textures/%s.webp" % f))
 			m.set_shader_parameter("normal_tex", load("res://trees/textures/%s_n.webp" % f))
 			out.append(m)
-		if species in ["spruce", "palm"]:
+		if species in ["spruce", "palm", "cypress"]:
 			out[1].set_shader_parameter("through", 0.2)
 		_materials[species] = out
 	return _materials[species]
@@ -81,7 +83,7 @@ const CELL := 48.0                     ## m: the near trees are kept in squares,
 const FLOATS := 14                     ## of a tree: the rows of its transform, seed, variant
 const FAR_SIDE := 192.0
 
-static var _kind := RegEx.create_from_string("tree_(oak|beech|aspen|douglasfir)_(forest|large|small|sml)|(holm_oak)_\\d|(palm)|(fluffy_bush|generibush|tree_\\w+_bush)")
+static var _kind := RegEx.create_from_string("tree_(oak|beech|aspen|douglasfir)_(forest|large|small|sml)|(holm_oak)_\\d|(palm|cypress_tree)|(fluffy_bush|generibush|tree_\\w+_bush)")
 
 
 ## Takes the packaged trees out of a tile's scene and puts the game's own in their place. The finest chunks stay, not drawn:
@@ -172,7 +174,7 @@ static func _more_trees(chunk: InstanceChunk, tile: Vector2i, ground: TerrainTil
 ## showed more ground than leaves. Near by the undergrowth stands there. Nothing bumps into them or breaks them: they are in no cell.
 static func _fill(tile: Vector2i, ground: TerrainTileData, woods: PackedByteArray, cells: Dictionary) -> Dictionary:
 	var out := {}                            # square of FAR_SIDE -> [rows]
-	const SPOTS := 64
+	const SPOTS := 96
 	const SIDE := 384.0 / SPOTS
 	var taken := PackedByteArray()
 	taken.resize(SPOTS * SPOTS)
@@ -192,16 +194,32 @@ static func _fill(tile: Vector2i, ground: TerrainTileData, woods: PackedByteArra
 			var two := _hash(j, i, ty * 2.1 + tx * 0.9)
 			var x := (i + 0.15 + 0.7 * one) * SIDE
 			var n := (j + 0.15 + 0.7 * two) * SIDE
-			if two > FILLED or woods[lay[(int(n / 1.5) + 1) * 258 + int(x / 1.5) + 1]] != 1:
+			var on := woods[lay[(int(n / 1.5) + 1) * 258 + int(x / 1.5) + 1]]
+			if two > FILLED or on == 0:
 				continue
 			var up := ground.height_at(x, n)
-			var h := 6.0 + 7.0 * fposmod(one * 37.0, 1.0)
+			if on == 2 and not _rock_has_crown(ground, lay, woods, x, n, up, one, _hash(floorf((x + tx * 384.0) / 22.0), floorf((ty * 384.0 + n) / 22.0), 3.0)):
+				continue
+			var h := 8.0 + 7.5 * fposmod(one * 37.0, 1.0)
 			var stand := _hash(floorf((x + tx * 384.0) / 70.0), floorf((ty * 384.0 + n) / 70.0), 5.0)
 			var v := _variant(species_for("douglasfir" if up > 1100.0 and one < 0.6 else "oak", up, h, true, stand if two < 0.6 else one), h, true, one, two)
 			var b := Basis(Vector3.UP, one * TAU * 13.0).scaled(Vector3.ONE * clampf(h / float(all[v].height), 0.38, 1.55))
 			(out.get_or_add(Vector2i(floori(x / FAR_SIDE), floori(-n / FAR_SIDE)), [PackedFloat32Array()]) as Array)[0].append_array(
 					[b.x.x, b.y.x, b.z.x, x, b.x.y, b.y.y, b.z.y, up - 0.3, b.x.z, b.y.z, b.z.z, -n, one + IN_WOOD * 2.0, v])
 	return out
+
+
+## Rocks, banks and verges in the middle of a wood get crowns from afar too, or they shine pale through it. Some stay bare (`patch`, one number for
+## some 22 m), and so do cliffs and whatever is near a road, a meadow or a house: these are on other layers.
+static func _rock_has_crown(ground: TerrainTileData, lay: PackedByteArray, woods: PackedByteArray, x: float, n: float, up: float, one: float, patch: float) -> bool:
+	if one > FILLED_ROCK or patch < 0.12:
+		return false
+	for off: Vector2 in [Vector2(5, 0), Vector2(-5, 0), Vector2(0, 5), Vector2(0, -5)]:
+		var ax := clampf(x + off.x, 0.0, 383.9)
+		var an := clampf(n + off.y, 0.0, 383.9)
+		if woods[lay[(int(an / 1.5) + 1) * 258 + int(ax / 1.5) + 1]] == 0 or absf(ground.height_at(ax, an) - up) > 9.0:
+			return false
+	return true
 
 
 ## The undergrowth of one square (CELL) of a tile: rows like those of the trees. `thick`: share of the places that have a bush.
@@ -257,7 +275,7 @@ static func _which(hit: RegExMatch, tile: Vector2i, p: Vector3, h: float) -> Vec
 	var stand := _hash(floorf((p.x + tx * 384.0) / 70.0), floorf((ty * 384.0 - p.z) / 70.0), 5.0)
 	var pick := stand if two < (0.7 if wood else 0.25) else one
 	var kind := hit.get_string(1) + hit.get_string(3) + hit.get_string(4)
-	var species := bush_for(h, one) if hit.get_string(5) != "" else species_for(kind, p.y, h, wood, pick)
+	var species := bush_for(h, one, p.y) if hit.get_string(5) != "" else species_for(kind, p.y, h, wood, pick)
 	return Vector3(_variant(species, h, wood, one, two), one, two)
 
 
@@ -267,8 +285,19 @@ static func _plant_chunk(chunk: InstanceChunk, hit: RegExMatch, tile: Vector2i, 
 	var lay := ground.layers.get_data() if ground else PackedByteArray()
 	var tall := chunk.mesh.get_aabb().end.y
 	var xf := chunk.xf
+	if chunk.position.y + chunk.half > TREES_END - 400.0:
+		var gone := false
+		for i in range(0, xf.size(), 12):
+			if chunk.position.y + xf[i + 7] > TREES_END:
+				for k: int in [0, 1, 2, 4, 5, 6, 8, 9, 10]:            # nothing is left of it, for the eye and for the car; the others keep their numbers
+					xf[i + k] = 0.0
+				gone = true
+		if gone:
+			chunk.xf = xf
 	for i in range(0, xf.size(), 12):
 		var p := chunk.position + Vector3(xf[i + 3], xf[i + 7], xf[i + 11])
+		if p.y > TREES_END:
+			continue
 		var h := tall * Vector3(xf[i + 1], xf[i + 5], xf[i + 9]).length()
 		var which := _which(hit, tile, p, h)
 		var v := int(which.x)
@@ -286,7 +315,9 @@ static func _plant_chunk(chunk: InstanceChunk, hit: RegExMatch, tile: Vector2i, 
 
 
 ## The bushes of the packages: gardens and the edges of the woods.
-static func bush_for(h: float, pick: float) -> String:
+static func bush_for(h: float, pick: float, up := 0.0) -> String:
+	if up > 1600.0:                     # round leafy bushes stood on the crests of the mountains
+		return "spruce"
 	if h > 2.4:
 		return "hazel"
 	return "laurel" if h > 1.2 or pick < 0.4 else "bramble"
@@ -298,6 +329,8 @@ static func species_for(kind: String, high: float, h: float, wood: bool, pick: f
 	match kind:
 		"palm":
 			return "palm"
+		"cypress_tree":
+			return "cypress"
 		"douglasfir":
 			return "larch" if pick < smoothstep(1250.0, 1800.0, high) * 0.8 + 0.04 else "spruce"
 		"holm_oak":
@@ -305,7 +338,7 @@ static func species_for(kind: String, high: float, h: float, wood: bool, pick: f
 	if high < 340.0 and h < 7.5 and not wood and pick < 0.07:
 		return "palm"
 	if high > 1500.0 and pick < smoothstep(1500.0, 1900.0, high):
-		return "larch" if pick < 0.5 else "birch"
+		return "larch" if pick < 0.5 else "spruce"
 	match kind:
 		"aspen":
 			return "robinia" if high < 800.0 and pick < 0.35 else "birch"

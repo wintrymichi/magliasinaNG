@@ -11,7 +11,7 @@ void vertex() {
 	dark = 0.0;
 	part = 0.0;
 	POSITION = vec4(0.0, 0.0, -2.0, 1.0);
-	if (far_tree(MODEL_MATRIX, t)) {
+	if (far_tree(MODEL_MATRIX, INV_VIEW_MATRIX[3].xyz, t)) {
 		part = both ? tile_fade(t.root.xz - MAIN_CAM_INV_VIEW_MATRIX[3].xz, last) : 1.0;
 		layer = t.kind.x;
 		clump = fade_patch(t.root.xz);

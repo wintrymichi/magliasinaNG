@@ -21,8 +21,23 @@ float fade_patch(vec2 at) {
 	h = (h ^ (h >> 13u)) * 1274126177u;
 	return float((h ^ (h >> 16u)) & 1023u) / 1024.0;
 }
+// The same for a house: a value of its own, from the two bytes of its middle.
+float house_grain(int middle) {
+	uint h = (uint(middle) * 2654435769u) ^ 1274126177u;
+	h = (h ^ (h >> 15u)) * 2246822519u;
+	return float((h ^ (h >> 13u)) & 1023u) / 1024.0;
+}
 float fade_far(float clump, vec2 p) {
 	return clump * 0.88 + fade_grain(p) * 0.12;
+}
+
+// The real ground and the far one do not lie at the same height: where both are half there, a pixel of a crest could meet the hole of the one and
+// then the hole of the other, and the sky shone through the mountain. So the one that comes is whole before the other begins to go.
+float fade_comes(float part) {
+	return clamp(part * 2.0, 0.0, 1.0);
+}
+float fade_goes(float part) {
+	return clamp(part * 2.0 - 1.0, 0.0, 1.0);
 }
 
 // 0 near, 1 where the things drawn up to `last` metres are gone; `rel`: east and north from the camera

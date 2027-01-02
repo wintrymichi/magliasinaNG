@@ -70,7 +70,7 @@ var _paint := ShaderMaterial.new()
 func _init(t: Tape) -> void:
 	tape = t
 	var spec: CarSpec = null
-	for s in CarSpec.all():
+	for s in Garage.cars():
 		if s.name == t.car:
 			spec = s
 	var b := CarBody.new()

@@ -1,0 +1,2 @@
+# godot_steps_trial.yml: <zone> <draft its finished zip comes from> <draft of the package, godot-ticino-*-prova-*> <steps, or - for none>
+ti_1_0 ticino-trial-round-2 godot-ticino-16-prova-lugano-tutto -

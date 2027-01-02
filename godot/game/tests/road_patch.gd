@@ -4,7 +4,7 @@ extends Node3D
 ##   xvfb-run godot --path godot/game res://tests/road_patch.tscn -- --out=<folder> [--pictures=<folder with the pictures of a package>]
 
 const VIEWS := {"drive": [Vector3(0, 2.6, 6.0), Vector3(0, 0.6, -6.0)], "near": [Vector3(1.2, 1.5, 2.0), Vector3(2.6, 0, -1.2)],
-		"far": [Vector3(0, 6.0, 14.0), Vector3(0, 0, -25.0)], "top": [Vector3(0, 9, -11.9), Vector3(0, 0, -12)], "chase": [Vector3(0.5, 2.6, -14), Vector3(0.5, 0.4, -26)]}
+		"far": [Vector3(0, 6.0, 14.0), Vector3(0, 0, -25.0)], "top": [Vector3(0, 9, -11.9), Vector3(0, 0, -12)], "setts": [Vector3(0, 2.6, -27), Vector3(0, 0, -40)], "cobbles": [Vector3(0, 2.6, -57), Vector3(0, 0, -70)], "setts_up": [Vector3(0, 9, -42.9), Vector3(0, 0, -43)], "leaves": [Vector3(3.1, 1.1, -5), Vector3(3.75, 0, -6.4)], "chase": [Vector3(0.5, 2.6, -14), Vector3(0.5, 0.4, -26)]}
 
 var pictures := ""
 
@@ -22,7 +22,7 @@ func _piece(size: Vector2, at: Vector3, shader: String, name_: String, albedo: S
 	for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
 		st.set_normal(Vector3.UP)
 		st.set_color(Color.WHITE)
-		st.set_uv(Vector2(1.0 - c.x, c.y * 100) if metres == 0.0 else Vector2(c.x * size.x, c.y * size.y) / metres)
+		st.set_uv(Vector2(c.x - 5.0 if at.x < 0 else 1.0 - c.x, c.y * 100) if metres == 0.0 else Vector2(c.x * size.x, c.y * size.y) / metres)
 		st.add_vertex(at + Vector3((c.x - 0.5) * size.x, 0, (c.y - 0.5) * size.y))
 	st.generate_tangents()
 	var m := ShaderMaterial.new()
@@ -57,6 +57,8 @@ func _ready() -> void:
 	_piece(Vector2(0.55, 120), Vector3(-3.725, 0.004, -30), "world_blend", "mp_wear_edge", "white.png", "", "", 0.0)
 	_piece(Vector2(0.16, 120), Vector3(4.08, 0.01, -30), "world_opaque", "mp_kerb_stone", "t_kerb_stone_b_5f113155.png")
 	_piece(Vector2(3, 120), Vector3(5.66, 0.01, -30), "world_opaque", "mp_walk_slab", "t_slab_b_b9f101b3.png", "t_slab_nm_02976635.png", "t_slab_r_0b6cec84.png", 6.0)
+	_piece(Vector2(8, 30), Vector3(0, 0.02, -43), "world_opaque", "mp_road_sett", "sett_albedo.png", "sett_normal.png", "sett_orm.png", 2.0)
+	_piece(Vector2(8, 30), Vector3(0, 0.02, -73), "world_opaque", "mp_road_cobble", "cobble_albedo.png", "cobble_normal.png", "cobble_orm.png", 2.0)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-42, 35, 0)
 	sun.light_energy = 2.0

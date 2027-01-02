@@ -21,6 +21,7 @@ var broken := {}               # key of an entry -> {instance: "gone" or "bent"}
 var _thinner := {}             # tile node -> squares whose flat trees are to be made anew
 var _dark: Array[Array] = []    # lamps that are out: [tile, place in it]
 var _changed := {}             # chunks to draw anew
+var aim := Vector3.INF          ## a second place where things have bodies: what the jet aims at (Destruction.watch)
 var _at := Vector3.INF
 var _wait := 0.0
 
@@ -33,6 +34,8 @@ func _init(w: TicinoWorld, c: Car) -> void:
 
 func _on_shifted(delta: Vector3) -> void:
 	_at += delta
+	if aim != Vector3.INF:
+		aim += delta
 	for chunk: Variant in bodies:
 		for b: PhysicsBody3D in bodies[chunk].values():
 			var t := b.global_transform
@@ -64,12 +67,54 @@ func _scan(a: Vector3, b: Vector3) -> void:
 			continue
 		var n: Node3D = world.loaded[k]
 		var d := n.position + Vector3(192, 0, -192) - a
-		if maxf(absf(d.x), absf(d.z)) > 192.0 + 90.0:
+		var q := n.position + Vector3(192, 0, -192) - aim
+		if maxf(absf(d.x), absf(d.z)) > 192.0 + 90.0 and (aim == Vector3.INF or maxf(absf(q.x), absf(q.z)) > 192.0 + 40.0):
+			if _tiles.has(n):
+				for e: Dictionary in _tiles[n]:
+					if bodies.has(e.chunk):
+						_near(e, n.position + e.chunk.position, a, b)      # takes away what stood where the jet aimed before
 			continue
 		if not _tiles.has(n):
 			_tiles[n] = _things(n)
 		for e: Dictionary in _tiles[n]:
 			_near(e, n.position + e.chunk.position, a, b)
+
+
+## What stands within `m` of a place, wherever the car is: [[entry, number of the instance, its place]].
+func around(at: Vector3, m: float) -> Array:
+	var out := []
+	for k: String in world.loaded:
+		if not k.begins_with("objects"):
+			continue
+		var n: Node3D = world.loaded[k]
+		var d := n.position + Vector3(192, 0, -192) - at
+		if maxf(absf(d.x), absf(d.z)) > 192.0 + 40.0 + m:
+			continue
+		if not _tiles.has(n):
+			_tiles[n] = _things(n)
+		for e: Dictionary in _tiles[n]:
+			var l: Vector3 = at - n.position - e.chunk.position
+			if Vector2(l.x, l.z).length() > e.chunk.half + m + 2.0:
+				continue
+			var xf: PackedFloat32Array = e.chunk.xf
+			var gone: Dictionary = broken.get(e.key, {})
+			for i in xf.size() / 12:
+				var x := xf[i * 12 + 3] - l.x
+				var z := xf[i * 12 + 11] - l.z
+				if x * x + z * z < m * m and gone.get(i) != "gone" and not nothing(xf, i):
+					out.append([e, i, n.position + e.chunk.position + _xf(e.chunk, i).origin])
+	return out
+
+
+## The body of an instance, made if the car is too far away for it to have one.
+func body_of(e: Dictionary, i: int) -> PhysicsBody3D:
+	if bodies.has(e.chunk) and bodies[e.chunk].has(i):
+		return bodies[e.chunk][i]
+	if e.rule.kind == "hull" and not e.rule.has("points"):
+		return null
+	var b := _make(e, i, (e.tile as Node3D).position + e.chunk.position)
+	bodies.get_or_add(e.chunk, {})[i] = b
+	return b
 
 
 ## The things with collision of one tile.
@@ -154,6 +199,8 @@ func _redraw() -> void:
 			for k in [0, 1, 2, 4, 5, 6, 8, 9, 10]:
 				xf[i * 12 + k] = 0.0
 		n.xf = xf
+		n.waits = false
+		c.waits = false                      # with a gap it stays on the card (ChunkRange)
 		n.build()
 		c.multimesh = n.multimesh
 		n.free()
@@ -290,11 +337,17 @@ func _lamps_out() -> void:
 				h.queue_free()
 
 
+## A tree too high up, which TreeLibrary made as small as a point: no size, no body.
+static func nothing(xf: PackedFloat32Array, i: int) -> bool:
+	return xf[i * 12 + 1] == 0.0 and xf[i * 12 + 5] == 0.0 and xf[i * 12 + 9] == 0.0
+
+
 func _near(e: Dictionary, at: Vector3, a: Vector3, b: Vector3) -> void:
 	var chunk: InstanceChunk = e.chunk
 	var have: Dictionary = bodies.get(chunk, {})
 	var far := chunk.half + RADIUS + MORE
-	if have.is_empty() and Vector2(at.x - a.x, at.z - a.z).length_squared() > far * far:
+	var lc := aim - at if aim != Vector3.INF else Vector3.INF
+	if have.is_empty() and Vector2(at.x - a.x, at.z - a.z).length_squared() > far * far and (aim == Vector3.INF or Vector2(lc.x, lc.z).length_squared() > far * far):
 		return
 	var xf := chunk.xf
 	var gone: Dictionary = broken.get(e.key, {})
@@ -304,9 +357,11 @@ func _near(e: Dictionary, at: Vector3, a: Vector3, b: Vector3) -> void:
 		var x := xf[i * 12 + 3]
 		var z := xf[i * 12 + 11]
 		var d2 := minf((x - la.x) * (x - la.x) + (z - la.z) * (z - la.z), (x - lb.x) * (x - lb.x) + (z - lb.z) * (z - lb.z))
+		if aim != Vector3.INF:
+			d2 = minf(d2, (x - lc.x) * (x - lc.x) + (z - lc.z) * (z - lc.z))
 		if not have.has(i):
 			# a stone's hull is worked out by a worker: it stands a frame or two later
-			if d2 < RADIUS * RADIUS and gone.get(i) != "gone" and not (e.rule.kind == "hull" and not e.rule.has("points")):
+			if d2 < RADIUS * RADIUS and gone.get(i) != "gone" and not nothing(xf, i) and not (e.rule.kind == "hull" and not e.rule.has("points")):
 				have[i] = _make(e, i, at)
 		elif d2 > (RADIUS + MORE) * (RADIUS + MORE):
 			_free(e.lods, have[i], i)
@@ -400,7 +455,9 @@ func _shape(mesh: Mesh, r: Dictionary, size: float) -> Shape3D:
 func _rule(mesh: Mesh) -> Dictionary:
 	if _rules.has(mesh):
 		return _rules[mesh]
-	var r := rule_for(mesh.resource_path.get_file().get_basename(), mesh.get_aabb())
+	var file := mesh.resource_path.get_file().get_basename()
+	var near := RoadPlants.near() if RoadPlants.HEDGE in file else null
+	var r := rule_for(file, (near if near else mesh).get_aabb())
 	_rules[mesh] = r
 	# what bends when it is hit: its triangles must be there then, and the disk may be slow
 	if r.get("rail", false) or r.get("kind") == "post" and r.stuff == "metal":
@@ -468,6 +525,8 @@ static func rule_for(file: String, box: AABB) -> Dictionary:
 	for k in ["light", "lamp", "pole", "post"]:
 		if k in n and tall > 2.0:
 			return {"kind": "post", "size": Vector2(0.11, 3.0), "mid": Vector3(0, 1.4, 0), "stuff": "wood" if "wood" in n else "metal"}
+	if "railing_" in n:                  # thin bars: they give much earlier than a beam made to stop cars
+		return {"kind": "box", "size": box.size.max(Vector3.ONE * 0.12), "mid": box.get_center(), "stuff": "metal", "rail": true, "give": 0.35}
 	if "guardrail" in n:
 		return {"kind": "box", "size": box.size.max(Vector3.ONE * 0.12), "mid": box.get_center(), "stuff": "metal", "rail": true}
 	if maxf(box.size.x, box.size.z) > 4.5 or tall < 0.25:

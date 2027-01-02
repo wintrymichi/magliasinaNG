@@ -19,11 +19,15 @@ const SOUNDS := 5                          ## cars that are heard
 const RUSH := 17.5
 const TILE := 384.0
 
+var _known: Array = []                  ## the list that _by_agent was made from
+var _by_agent := {}
 var game: Game
 var sim: TrafficSim
 var bodies: TrafficBodies
 var on := true                             ## tests that want an empty road switch it off
 var near: Array = []                       ## copies for this step: [agent, p0, d0, p1, d1, key of its draw, row]
+var everyone := false                      ## somebody shoots: all that are drawn are wanted, not only the near ones
+var all: Array = []                        ## then: the same copies of all of them
 var base := Vector2i.ZERO                  ## tile the places of this step are measured from
 var t := 0.0                               ## 0..1 between the last two steps
 var stats := {"cars": 0, "step_ms": 0.0, "worst_ms": 0.0, "late": 0, "frame_ms": 0.0, "tick_ms": 0.0, "worst_frame_ms": 0.0}
@@ -40,6 +44,7 @@ var _nodes := {}                           ## key -> MultiMeshInstance3D
 var _buffers := {}                         ## key -> buffer on the card
 var _poles := [[], [], [], []]             ## for each kind of pole the places in TrafficNet.poles
 var _next_near: Array = []
+var _next_all: Array = []
 var _next_honk: Array[Vector3] = []
 var _next_base := Vector2i.ZERO
 var _next_ms := 0.0
@@ -120,6 +125,7 @@ func restart(at: Vector3, anew: bool) -> void:
 
 func _hide_all() -> void:
 	near = []
+	all = []
 	for k: Variant in _nodes:
 		_nodes[k].multimesh.visible_instance_count = 0
 
@@ -162,6 +168,7 @@ func _run() -> void:
 func _draw_lists() -> void:
 	var rows := {}
 	var close := []
+	var seen := []
 	for c in sim.cars:
 		var kind: Dictionary = TrafficKinds.ALL[c.kind]
 		c.roll = fposmod(c.roll + c.v * STEP / kind.hub, TAU)
@@ -173,6 +180,8 @@ func _draw_lists() -> void:
 		if not rows.has(key):
 			rows[key] = []
 		rows[key].append(c)
+		if everyone:
+			seen.append([c, c.p0, c.d0, c.p1, c.d1, key, rows[key].size() - 1])
 		if far < NEAR_M:
 			close.append([far, c, key, rows[key].size() - 1])
 		if _lamps and far < UPTO[2]:
@@ -185,6 +194,7 @@ func _draw_lists() -> void:
 	for kind in _poles.size():
 		made[-2 - kind] = _signals(kind)
 	close.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	_next_all = seen
 	_next_near = []
 	for q: Array in close.slice(0, NEAR_CARS):
 		var c: TrafficAgent = q[1]
@@ -287,7 +297,7 @@ func _process(dt: float) -> void:
 		_kick()
 		return
 	var t0 := Time.get_ticks_usec()
-	var halt := game.is_moving() or game.menu.visible and not game.menu.at_start
+	var halt := game.is_moving() or game.menu.visible and not game.menu.at_start or game.free.still
 	if not halt:
 		t += dt / STEP
 	RenderingServer.global_shader_parameter_set("traffic_t", clampf(t, 0.0, 1.0))
@@ -310,14 +320,16 @@ func _take_over() -> void:
 	t = clampf(t - 1.0, 0.0, 0.9)
 	base = _next_base
 	near = _next_near
+	all = _next_all
 	stats.cars = sim.cars.size()
 	stats.step_ms = lerpf(stats.step_ms, _next_ms, 0.05) if stats.step_ms > 0.0 else _next_ms
 	stats.worst_ms = maxf(stats.worst_ms, _next_ms) if _next_ms < 200.0 else stats.worst_ms
 	_place()
-	for q: Array in near:
+	for q: Array in (all if all else near):
 		if bodies.taken.has(q[0]):
 			_blank(_made[q[5]][0], q[6])
 	near = near.filter(func(q: Array) -> bool: return not bodies.taken.has(q[0]))
+	all = all.filter(func(q: Array) -> bool: return not bodies.taken.has(q[0]))
 	for key: int in _made:
 		_show(key, _made[key][0], _made[key][1])
 	for key: int in _nodes:
@@ -337,7 +349,7 @@ func _next() -> void:
 	if a != sim.amount:
 		_again = true
 		bodies.clear(Vector3.ZERO, INF)
-	_tell(game.car.global_position, game.car.linear_velocity, -game.camera.global_basis.z)
+	_tell(game.around(), game.pace(), -game.camera.global_basis.z)
 	_kick()
 
 
@@ -348,7 +360,10 @@ func _tell(at: Vector3, velocity: Vector3, look: Vector3) -> void:
 	sim.rebase(WorldOrigin.tile)
 	sim.here = to_map(at)
 	sim.heading = Vector3(look.x, 0, look.z).normalized()
-	sim.body_places = [[sim.here, velocity, Car.LONG]]
+	sim.body_places = [[to_map(game.car.global_position), Vector3.ZERO if game.free.on else velocity, game.car.half.z * 2.0]]
+	for p: Node3D in get_tree().get_nodes_in_group("enterable"):
+		if p is Parked and p.global_position.distance_squared_to(at) < 90000.0:
+			sim.body_places.append([to_map(p.global_position), Vector3.ZERO, p.spec.hull[0].z])
 	bodies.tell(sim.body_places)
 
 
@@ -394,6 +409,39 @@ static func _blank(b: PackedFloat32Array, row: int) -> void:
 func _place() -> void:
 	for k: Variant in _nodes:
 		_nodes[k].position = WorldOrigin.to_scene(base)
+
+
+## The cars that something flying from `a` to `b` in `seconds` may meet: [m along the way, agent], the nearest first.
+func along(a: Vector3, b: Vector3, seconds: float) -> Array:
+	var out := []
+	var o := WorldOrigin.to_scene(base)
+	var slack := reach(seconds)
+	var way := b - a
+	var long2 := maxf(way.length_squared(), 1.0)
+	var long := sqrt(long2)
+	for q: Array in all:
+		var p: Vector3 = q[3] + o - a
+		var part := clampf(p.dot(way) / long2, 0.0, 1.0)
+		if (p - way * part).length_squared() < slack * slack:
+			out.append([part * long, q[0]])
+	out.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	return out
+
+
+## m: so far a car gets in that time, and its own length.
+static func reach(seconds: float) -> float:
+	return 6.0 + 30.0 * seconds
+
+
+## The copy of a car in this step, [] when it is no longer drawn.
+func copy_of(a: TrafficAgent) -> Array:
+	# every round of the jet's cannon asks for every car along its way in every step
+	if not is_same(_known, all):
+		_known = all
+		_by_agent.clear()
+		for q: Array in all:
+			_by_agent[q[0]] = q
+	return _by_agent.get(a, [])
 
 
 ## Where a near car is now, in the scene.

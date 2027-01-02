@@ -1,0 +1,124 @@
+# One finished zone with a few more finish steps, as a package for the Godot game on a draft of its own, to try it on a PC before a round of zones.
+# godot/export/steps_trial.txt says which: "<zone> <draft its finished zip comes from> <draft of the package> <step,step>". The drafts of the zones and
+# of the other packages are only read. textures_<zone>.pck holds only the textures that the full set (FULL)
+# does not have: it goes beside its textures_0.pck. The game opens one file of each name, so every trial zone has a name of its own.
+name: Godot package of a zone with trial steps
+
+on:
+  push:
+    branches: [claude/project-thread-hts1yj]
+    paths: [godot/export/steps_trial.txt]
+concurrency:
+  group: godot-steps-trial-${{ github.sha }}   # one push, one zone, one draft: GitHub keeps only one waiting run of a group
+  cancel-in-progress: false
+permissions:
+  contents: write          # drafts can be read and written only with it
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  GODOT_SHA256: 282e94c68452b889e85f8ce42bc08ddc3bab8fce0633c567ddd4856c02e1942a
+  BASE: ticino-completo
+  FULL: godot-ticino-16
+jobs:
+  pack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Disk space and swap
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo swapoff -a || true
+          sudo fallocate -l 8G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: The draft it writes to
+        run: |
+          set -euo pipefail
+          read -r N FROM TAG STEPS < <(grep -vE '^ *(#|$)' godot/export/steps_trial.txt | head -1)
+          case "$TAG" in godot-ticino-*-prova-*) ;; *) echo "::error::$TAG is not the name of a trial"; exit 1;; esac
+          { echo "N=$N"; echo "FROM=$FROM"; echo "TAG=$TAG"; echo "STEPS=$STEPS"; } >> "$GITHUB_ENV"
+          have=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name==\"$TAG\") | .draft")
+          if [ -z "$have" ]; then
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "$TAG (draft, trial for one PC)" --notes "$N from $FROM with $STEPS. Made by godot_steps_trial.yml. Not published."
+          elif [ "$have" != true ]; then echo "::error::$TAG exists and is not one draft"; exit 1; fi
+      - name: Tools
+        run: |
+          set -euo pipefail
+          pip install --progress-bar off -q -r beamng/pipeline/requirements.txt meshoptimizer==0.2.30a0 libigl==2.6.3 fast_simplification==0.2.0 shapely==2.1.2 rapidocr-onnxruntime==1.2.3
+          curl -sSfL --retry 5 -o godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q godot.zip -d "$RUNNER_TEMP" && rm godot.zip
+          mv "$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64" "$RUNNER_TEMP/godot"
+          echo "$GODOT_SHA256  $RUNNER_TEMP/godot" | sha256sum -c
+      - name: The finished zone and its new steps
+        run: |
+          set -euo pipefail
+          mkdir -p w/zip w/src w/root
+          gh release download "$FROM" -p "$N.zip" -p "${N}_part*.zip" -D w/zip
+          for z in w/zip/*.zip; do unzip -q -o "$z" -d w/src; rm "$z"; done
+          cd beamng/pipeline
+          [ "$STEPS" != - ] || STEPS=""          # -: the zip has every step already (trial_line.yml)
+          for s in ${STEPS//,/ }; do
+            MAGLIASO_ROOT="$GITHUB_WORKSPACE/w/root" MAGLIASO_LEVEL_NAME="$N" MAGLIASO_ZONE="$GITHUB_WORKSPACE/beamng/ticino/zones/ti/$N.json" \
+              python -c "import importlib, sys; n = sys.argv[1]; m = importlib.import_module(n); getattr(m, n + '_step', getattr(m, 'main', None))(sys.argv[2])" "$s" "$GITHUB_WORKSPACE/w/src"
+          done
+      - name: Slice, base and free textures
+        run: |
+          set -euo pipefail
+          export MAGLIASO_ROOT="$PWD/w/root"
+          python godot/export/fetch_zone.py base w/base --tag "$BASE" --far-of "$N"
+          python beamng/pipeline/tunnel_passages.py w/src --level "$N"
+          (cd beamng/ticino && python region_slice.py --zone "$N" --src "$GITHUB_WORKSPACE/w/src" --out "$GITHUB_WORKSPACE/w/own/zone" --workers 3)
+          python - <<'PY'
+          import os, sys
+          sys.path.insert(0, "godot/export")
+          import draft_zone as d
+          n = os.environ["N"]
+          print(d.overlay(f"w/src/levels/{n}", n, "w/own/over"))
+          print(d.newer("w/base", f"w/src/levels/{n}", n, "w/own/over"))
+          PY
+          rm -rf w/src
+          python godot/export/fetch_zone.py "$N" w/own/border --tag "$BASE" --base w/base --border-only
+          python shared/assets/fetch.py --release w/cc0
+          python shared/assets/make.py w/free --cc0 w/cc0 | tail -1
+          df -h /
+      - name: Export
+        run: |
+          set -euo pipefail
+          src="--src w/own/over --src w/own/zone --src w/own/border --src w/base"
+          python godot/export/export_zone.py $src --assets w/free --zone "$N" --out "w/pkg/$N" --map-version "$TAG" --commit "$GITHUB_SHA"
+          python shared/assets/check.py "w/pkg/$N"
+          python -c "import json, sys; u = json.load(open(sys.argv[1]))['unknown_materials']; sys.exit('::error::materials without a definition: %s' % u if u else 0)" "w/pkg/$N/manifest.json"
+          python godot/export/check_package.py "w/pkg/$N" $src
+          python godot/export/marks.py "w/pkg/$N"
+          python godot/export/shopwins.py "w/pkg/$N"
+          python godot/export/railings.py "w/pkg/$N"        # as in godot_zones.yml
+          python godot/export/join_far.py "w/pkg/$N"        # the last one
+          rm -rf w/base w/own w/free w/cc0
+      - name: Pack
+        run: |
+          set -euo pipefail
+          G="$RUNNER_TEMP/godot"
+          "$G" --headless --path godot/game --import > import.log 2>&1 || { tail -50 import.log; exit 1; }
+          mkdir -p w/out w/new w/full
+          "$G" --headless --path godot/game --script res://tools/build_pack.gd -- "$PWD/w/pkg/$N" "$PWD/w/out" --textures-apart 2>&1 | tee pack.log
+          if grep -E "SCRIPT ERROR|Failed to load script" pack.log; then echo "::error::build_pack.gd had script errors"; exit 1; fi
+          cp "w/pkg/$N/manifest.json" "w/out/$N.manifest.json"; rm -rf "w/pkg"
+          # an array of one zone has only its layers and would take the place of the full one: layers stay out, and what the full set has
+          gh release download "$FULL" -p "textures_*.pck" -D w/full
+          cat w/full/*.pck | grep -aoE '[0-9a-f]{24}\.res' | sort -u > w/have.txt; test -s w/have.txt; rm -r w/full
+          ls w/out/textures | grep -v '^layer_' | sort | comm -23 - w/have.txt | while read -r f; do mv "w/out/textures/$f" w/new/; done
+          mkdir w/one; "$G" --headless --path godot/game --script res://tools/pack_textures.gd -- "$PWD/w/one/" "$PWD/w/new" 2>&1 | tail -2
+          mv w/one/textures_0.pck "w/out/textures_$N.pck"; rm -r w/out/textures
+          (cd w/out && sha1sum * | tee "$RUNNER_TEMP/sha1.txt"); mv "$RUNNER_TEMP/sha1.txt" w/out/; ls -l w/out
+          for f in w/out/*; do [ "$(stat -c %s "$f")" -lt 2147483648 ] || { echo "::error::$f is over the 2 GiB of a release file"; exit 1; }; done
+      - name: To the draft release
+        run: |
+          up() { for k in 1 2 3 4; do gh release upload "$TAG" "$@" --clobber && return 0; sleep $((k * 20)); done; return 1; }
+          mv w/out/sha1.txt w/; up w/out/* && up w/sha1.txt          # the sums last: with them the package is complete

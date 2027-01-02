@@ -4,7 +4,8 @@
 
 uniform sampler2D ground : filter_nearest, repeat_disable;   // 33 x 33, every 12 m from the south-west: height, the wood's height, in the wood (0, 1), conifers
 uniform vec4 kinds[21];                                     // three trees of each species: layer, height of the picture, height of its middle, of the tree (m)
-uniform vec4 every[32];                                     // the same of every tree of trees/library.json
+uniform vec4 every[64];                                     // the same of every tree of trees/library.json
+uniform vec3 keep_by = vec3(1700.0, 4600.0, 0.34);          // FarWood.keep, shade_keep: from and to (m), the share of the places that is left there
 instance uniform bool both = false;                          // the real tile is there too
 
 const int CHESTNUT = 0, OAK = 1, ROBINIA = 2, BEECH = 3, BIRCH = 4, SPRUCE = 5, LARCH = 6;
@@ -24,7 +25,12 @@ float wood_hash(vec2 p) {
 	return fract((q.x + q.y) * q.z);
 }
 
-bool far_tree(mat4 at, out FarTree t) {
+// Farther out fewer trees stand for the wood, each a little bigger: a tree is some pixels there
+float far_keep(float away) {
+	return mix(1.0, keep_by.z, clamp((away - keep_by.x) / (keep_by.y - keep_by.x), 0.0, 1.0));
+}
+
+bool far_tree(mat4 at, vec3 eye, out FarTree t) {
 	vec2 p = vec2(at[0].x, at[0].y);
 	float rank = at[1].x;
 	t.seed = at[1].y;                                            // 2 more: of a wood, see tree_tint
@@ -49,9 +55,11 @@ bool far_tree(mat4 at, out FarTree t) {
 		t.root.y += (up_by - 256.0) / 8.0;
 		return true;
 	}
+	if (m.x > 2250.0) return false;                              // TreeLibrary.TREES_END
 	float high = m.y / max(m.z, 0.01);
 	// trees in a wood per place of the pattern, counted in the packages: 110 a hectare of tall ones, 160 of low ones, the young ones in between included
-	if (m.z < 0.3 || rank > mix(1.0, 0.68, smoothstep(8.0, 22.0, high))) return false;
+	float keep = far_keep(distance(t.root, eye));
+	if (m.z < 0.3 || rank > mix(1.0, 0.86, smoothstep(8.0, 22.0, high)) || rank > keep) return false;
 	t.seed += 2.0;
 	float one = fract(chance * 57.31), two = fract(chance * 173.7);
 	high *= one < 0.26 ? 0.55 + 1.2 * one : 0.84 + 0.42 * two;
@@ -61,11 +69,13 @@ bool far_tree(mat4 at, out FarTree t) {
 	float up = m.x;
 	int s;
 	if (one < m.w / max(m.z, 0.01)) s = pick < smoothstep(1250.0, 1800.0, up) * 0.8 + 0.04 ? LARCH : SPRUCE;
-	else if (pick < smoothstep(1500.0, 1900.0, up)) s = pick < 0.5 ? LARCH : BIRCH;
+	else if (pick < smoothstep(1500.0, 1900.0, up)) s = pick < 0.5 ? LARCH : SPRUCE;
 	else if (up < 850.0) s = pick < 0.48 ? CHESTNUT : (pick < 0.74 ? OAK : (pick < 0.88 ? ROBINIA : BEECH));
 	else s = pick < 0.72 ? BEECH : (pick < 0.87 ? BIRCH : CHESTNUT);
 	t.kind = kinds[s * 3 + int(fract(chance * 911.3) * 2.999)];
 	t.size = clamp(high / t.kind.w, 0.38, 1.55);
+	// the last ones of those that stay shrink into the ground before they go
+	if (keep < 1.0) t.size *= pow(keep, -0.38) * smoothstep(0.0, 0.07, keep - rank);
 	t.turn = chance * TAU * 13.0;
 	return true;
 }

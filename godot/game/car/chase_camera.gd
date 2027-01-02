@@ -8,6 +8,7 @@ var mode := 0
 var eyes: Array = CarBody.EYES.compatta    ## of the bonnet and the driver, in the car's axes
 var round_m := 6.6                        ## circle(): how far from the car, and how high its middle is
 var round_up := 0.75
+var chase := Vector2(5.9, 1.15)            ## follow(): how far behind, and how high what it looks at (CarSpec)
 var _yaw := 0.0
 var _pitch := 0.0
 
@@ -75,8 +76,8 @@ func follow(car: Transform3D, velocity: Vector3, dt: float, look_back: bool, spa
 	_yaw = lerp_angle(_yaw, want, 1.0 - exp(-dt * 5.0))
 	_pitch = lerpf(_pitch, clampf(-asin(clampf(car.basis.z.y, -1, 1)), -0.35, 0.35), 1.0 - exp(-dt * 3.0))
 	var b := Basis(Vector3.UP, _yaw + (PI if look_back else look.x))
-	var target := car.origin + Vector3(0, 1.15, 0)
-	var dist := 5.9 + speed * 0.018
+	var target := car.origin + Vector3(0, chase.y, 0)
+	var dist := chase.x + speed * 0.018
 	var rise := atan(0.27 - _pitch * 0.8)
 	if not look_back and look.y != 0.0:
 		var level := rise

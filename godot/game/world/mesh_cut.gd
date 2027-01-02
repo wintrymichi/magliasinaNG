@@ -14,12 +14,14 @@ class Hole:
 	var box := AABB()                    # of all of them
 	var way := []                        # planes of the box round the first prism: what the car needs, with few planes
 	var floor_y := 0.0                   # flat ground below this stays
+	var spares := false                  # the house behind stays: a railing was hit, and the hole reaches through the wall beside it
 
 	func moved(by: Vector3) -> Hole:
 		var h := Hole.new()
 		h.tile = tile
 		h.box = AABB(box.position + by, box.size)
 		h.floor_y = floor_y + by.y
+		h.spares = spares
 		for b in boxes:
 			h.boxes.append(AABB(b.position + by, b.size))
 		h.way = way.map(func(q: Plane) -> Plane: return Plane(q.normal, q.d + q.normal.dot(by)))
@@ -54,6 +56,9 @@ class Holder:
 	var pieces: Array[Holder] = []       # of a body: itself in small parts, made by the worker (Destruction._apart)
 	var gone := false                    # a body that its parts have taken the place of
 	var drawn := false                   # the node has our mesh, with the holes
+	var small := {}                      # with `split`: triangles of the things that fly off as a whole; holes leave them alone
+	var coarse := false                  # a level for afar: only explosions cut it
+	var shown := 0                       # ms, when it last got a new mesh
 
 	## Levels has taken its mesh off the graphics card. It comes back when the car is near, see Destruction._came.
 	func away() -> bool:
@@ -158,7 +163,7 @@ class Holder:
 		for x in range(floori(box.position.x / CELL), floori(e.x / CELL) + 1):
 			for z in range(floori(box.position.z / CELL), floori(e.z / CELL) + 1):
 				for k: int in grid.get(Vector2i(x, z), []):
-					if out.has(k):
+					if out.has(k) or small.has(k):
 						continue
 					var p := corners(k)
 					if p[0] == p[1] or minf(p[0].x, minf(p[1].x, p[2].x)) > e.x or maxf(p[0].x, maxf(p[1].x, p[2].x)) < box.position.x \
@@ -200,9 +205,11 @@ class Holder:
 				tris.append(mine)
 		for i in boxes.size():
 			var part := {"box": boxes[i].grow(-0.06), "tris": tris[i]}
+			if not MeshCut.flies(part.box.size):
+				continue                         # a shop, a shelter, a long railing: holes are cut into it as into a house
 			parts.append(part)
-			if part.box.size.x < 0.0 or part.box.size.y < 0.0 or part.box.size.z < 0.0:
-				continue                         # quite flat: nothing to run into (Breaking._signs), and Godot complains about such a box
+			for k: int in tris[i]:
+				small[k] = true
 			for k in _squares(part.box):
 				squares.get_or_add(k, []).append(part)
 
@@ -237,9 +244,16 @@ class Holder:
 		var c := corners(k)
 		if c[0] == c[1]:
 			return
+		if h.spares:
+			if solid and MeshCut.area([[c[0]], [c[1]], [c[2]]]) > 2.5 or not solid and (Destruction._is_wall(kinds[s]) or "roof" in kinds[s] or "openings" in kinds[s]):
+				return
 		var n := (c[2] - c[0]).cross(c[1] - c[0]).normalized()      # clockwise seen from outside
-		if absf(n.y) > 0.6 and maxf(c[0].y, maxf(c[1].y, c[2].y)) < h.floor_y + 0.4:
-			return
+		var high := maxf(c[0].y, maxf(c[1].y, c[2].y))
+		if absf(n.y) > 0.6 and high < h.floor_y + 0.4:
+			# ground or a floor; but the top of a low wall is narrow, and alone in the air it would stop the car
+			var long := maxf(c[0].distance_to(c[1]), maxf(c[1].distance_to(c[2]), c[2].distance_to(c[0])))
+			if high < h.floor_y + 0.1 or (c[2] - c[0]).cross(c[1] - c[0]).length() / long > 0.5:
+				return
 		var box := AABB(c[0], Vector3.ZERO).expand(c[1]).expand(c[2]).grow(0.001)
 		var t := (k & 0xffffff) * 3
 		var keep: Array[Array] = []
@@ -299,7 +313,30 @@ class Holder:
 					if not h.has((u + w) / 2.0, -4e-3):
 						edges.append([u, w, q.normal])
 					break
-		return {"kind": kinds[s], "poly": p, "normal": n, "colour": poly[0][3] if poly[0][3] != null else Color.WHITE, "edges": edges}
+		return {"kind": kinds[s], "poly": p, "normal": n, "colour": poly[0][3] if poly[0][3] != null else Color.WHITE, "edges": edges, "verts": poly, "s": s}
+
+	## What came out of a hole as a mesh of its own with its zero at `zero`: [{verts, s}] of cut().
+	func made(bits: Array, zero: Vector3) -> ArrayMesh:
+		var by := {}
+		for b: Dictionary in bits:
+			by.get_or_add(b.s, []).append(b.verts)
+		var m := ArrayMesh.new()
+		for s: int in by:
+			var part := Holder.new()
+			var b := []
+			b.resize(Mesh.ARRAY_MAX)
+			for j in Mesh.ARRAY_MAX:
+				if surfaces[s][j] != null:
+					b[j] = surfaces[s][j].slice(0, 0)
+			part.surfaces = [b]
+			for poly: Array in by[s]:
+				part._add(0, poly.map(func(v: Array) -> Array:
+					var w := v.duplicate()
+					w[0] -= zero
+					return w))
+			if not b[Mesh.ARRAY_INDEX].is_empty():
+				_draw(m, b, s)
+		return m
 
 	func _vertex(a: Array, i: int) -> Array:
 		var tg: Variant = null
@@ -425,6 +462,13 @@ class Holder:
 			return Color(n[rows[s] * 20], n[rows[s] * 20 + 1], n[rows[s] * 20 + 2]).linear_to_srgb()
 		var t: Variant = m.get_shader_parameter("tint") if m else null
 		return t if t is Color else Color.WHITE
+
+
+## Is a thing of this size torn off as a whole: a sign, a pole, a bin; not a kiosk or ten metres of fence.
+static func flies(size: Vector3) -> bool:
+	if size.x < 0.0 or size.y < 0.0 or size.z < 0.0 or size.x > 9.0 or size.z > 9.0:
+		return false
+	return minf(size.x, size.z) < 1.2 and maxf(size.x, size.z) < 4.5 or size.x < 2.5 and size.z < 2.5
 
 
 ## All of these points lie outside one of the planes.

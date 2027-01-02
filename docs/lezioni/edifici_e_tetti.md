@@ -397,7 +397,7 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
 - **Shop windows (2027-01-01).** michi on the drawn ones: "che merda quelle texture". Flat drawings on a pane stay flat however fine they are. Now 35 rooms are
   built and rendered in Blender (`beamng/blender/shop_scenes.py`, CC0 models), and the Godot packs show them with depth behind the glass
   (`godot/export/shopwins.py` after `marks.py`, `shaders/shopwin.gdshaderinc`). The zones stay as they are: the step finds the drawn cells in the
-  exported package by `shop_cells.json` (place and colours of each cell). BeamNG still has the drawings.
+  exported package by `shop_cells.json` (place and colours of each cell). For BeamNG: `shop_pictures`, below.
   - A changed atlas of a place by hand moves the cells: then the step says "other pictures than in shop_cells.json" and leaves them. Add the new cells there.
     That is why the frieze of `lugano_indipendenza` is no longer placed but still drawn in its atlas.
   - The uv of the new zones carry whole numbers over the place in the atlas: without taking them off, not one window and no sign was found.
@@ -406,6 +406,21 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
   - The same picture three times under one sign (three red cars) looks worse than three drawings: kinds that fill several windows need several scenes.
   - Painted hills on screens and posters were the last thing that looked drawn: they are crops of our own game pictures now (`shop_views/`).
   - After new scenes the textures must be imported again (`godot --headless --import`), or the new layers are black.
+  - Half of the "AFFITTASI" signs were mirrored: a mirrored room is a cheap second one, but not where something is written (`shopwins.WRITTEN`).
+  - **In BeamNG** (step `shop_pictures`, prepared 2027-01-01, in no zone yet) the same renders go as flat pictures into the cells of the atlases
+    (`shop_flat.py`). Tried on ti_0_m1: 68 windows in 17 atlases, 73 shapes changed in nothing but material names, a second run does nothing.
+    There the sign over a window is not read, the cell says what is sold: the chemist's had clocks, so cells got their kind in `shop_cells.json`.
+    The buildings by hand have no emissive picture, so their windows stay dark at night. Not looked at in the game, only in render3d.
+    An overlay of a region slice has no shapes: the step needs a whole zone.
+- **Signs nobody can read (2027-01-01).** "Autosalone Tornante" on the yellow palace: pale grey letters, 0.2 m high, on grey stone. `hand_signs` gives an
+  invented name the ink the old letters had and knew nothing of the wall. Now `sign_walls.py` sends a ray from the letters to what is behind them. Measured in
+  Lugano: 13 of 36 such signs had a contrast under 3.5.
+  - Only recolouring was tried first: dark letters on a middle grey wall look no better than light ones (2.8 against 2.7 in the picture, whatever the formula
+    says of the plain colours: joints, shade and haze eat it). So on walls of a middle tone the sign gets its board.
+  - The faces of a compiled shape turn so that their computed normal points INTO the wall; the uv carry whole numbers; a big shape's finest level can be cut
+    into several meshes. Each of the three alone made the search find nothing.
+  - Signs a zone has from the round before are neither the module's drawing nor today's: `hand_signs.before` draws them, or they count as unknown.
+  - The boards of generated shops: white on pink or pale blue (ice cream shops), fast food and bicycles were under 3.5; `shopfronts.board_ink`, and `sign_names` mends finished zones.
 - Do not compare the draws of two packs before checking that they hold the same tiles: an old trial pack (276 tiles against 393) looked a
   third cheaper.
 - The underside of a window sill is NOT a hidden face: from the street one looks at it from below. It was dropped as hidden and every sill
@@ -413,3 +428,28 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
 - With MAGLIASO_ZONE set in the shell two tests that expect the Malcantone fail (test_finish_guard, test_mendrisio_fixes): run pytest without it.
 - One index into a flat box (`box[0]` for `box[:2]`) painted plaster on every dormer window: look at each kind of part from close by
   (a camera per kind, set from the placed parts) before looking at a street.
+- **The houses of michi's two pictures (Pensilina, Melide; 2027-01-02, citta 3, house_looks 4).** What made our fronts untidy was not one
+  fault but many small differences inside one front: shutters at any angle, French windows that open on nothing (their sills out of line), a
+  closed pair in flat brown, light shutters that vanish on a pale wall. So: variety between houses, none within a front.
+  - `undressed.even_rows`: a French window with no balcony under it, among ordinary ones, gets their height; its top stays.
+  - `round_domes.py`: a dome of swissBUILDINGS3D is a cone with a knee. Looked for by its height from above. Three traps: the roof steps lay tiles in
+    relief, so the faces are not welded and no "component" of the roof can be used; the highest sample of a ring of radius lies at its inner edge, which alone
+    makes every hipped roof "bulge" (92 false domes in Lugano, 1 after correcting it); unique() keeps the first of a cell, not the highest.
+  - A mesh that gets vertices needs them in tverts2 and tangents too: `deep_windows.grow` and `lean`, never by hand (IndexError in the next step).
+  - Shutters hang JAMB further out, so the stone frame shows between window and leaf.
+  - The glass of balconies was an opaque dark metal. It is see-through now, in both materials (mp_auto_glass, mp_citta_glass); `Sheet.add` put every material
+    of the far levels on the white of the storey picture, the glass too.
+  - **The same step on two builds of a zone paints other houses.** The dice of citta go over the neighbours in order, so a zone that lacks some houses
+    gives another colour to all that follow. My copy had only `ti_1_0.zip`: the collision shapes and walls are in `ti_1_0_part2.zip`. A swap starts
+    from the FIRST tag of zones_release.txt (ticino-zones-v40 now): only there the dice fall as in the coming round (3,039 houses, the same number as in
+    the log of the swap). Compare before and after only on a copy of the same zone; an hour went into a brown tower that was white in the game.
+  - **house_looks is not made again over versions 2 and 3** (they take the flat windows away and cut the wall open): tried on a zone of the swap, Melide had black
+    holes for windows. The step refuses such a level now; a swap is not touched by this, it starts from the last full build.
+  - Plaster that has come off and mended pieces are gone from the game's shader altogether: kept for the oldest houses only, they were still the first thing
+    one saw on the tall house at Melide, which michi's picture shows clean.
+  - **Black lines on the round tower at the Pensilina** (seen on the PC, 2027-01-02). First guess: holes lower than close_walls' 2 m; looking for edges of
+    20 cm gave ten times as many strips in Lugano (about 140,000) and the same lines in the picture. What it was, found by sending rays through the
+    pixels of the line and listing the triangles round the place: the slit is a wedge, 15 cm at the foot and nothing at the top, and the strip that closed it had
+    an upright far side, so a saw tooth stayed open at every step; below 3 cm the slit counted as closed. Strips may lean now (one trapezoid a wedge),
+    wall against wall closes from 6 mm, and a free edge that leans up to 10 cm a metre gets a strip too. About 42,000 strips in Lugano instead of
+    14,000 (counted on every eighth shape): 0.3 % more triangles. Ask the geometry first, then change the rule.

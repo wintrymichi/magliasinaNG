@@ -6,6 +6,7 @@ shader_type spatial;
 #include "res://shaders/surface.gdshaderinc"
 #include "res://shaders/light_field.gdshaderinc"
 #include "res://shaders/detail.gdshaderinc"
+#include "res://shaders/mountain.gdshaderinc"
 
 uniform bool both = false;                                       // the far view has this tile too: change over to it
 uniform sampler2D heights : filter_nearest, repeat_disable;      // 257 x 257, metres, row 0 = south
@@ -19,15 +20,21 @@ uniform int layer_kind[32];                                      // the kind of 
 uniform float layer_verge[32];                                   // share of earth and grit on it (Surfaces.VERGES)
 uniform float layer_dry[32];                                    // 1: a meadow, which turns to straw on slopes that look south
 uniform float layer_wood[32];                                   // 1: under trees, which shade it where no shadow map reaches
+uniform float layer_crag[32];                                   // 1: the map's bare rock, 0.85: its gravel, which is scree in the mountains
+uniform float layer_alp[32];                                    // 1: rock or meadow, which up in the mountains run into each other
 uniform float step_here = 1.0;                                   // samples between two vertices of this level
 uniform sampler2D drops : filter_nearest, repeat_disable;        // how far down the vertices of steps 2, 4... go
 uniform vec4 step_corners = vec4(1.0);                           // the coarsest tile at the corner SW, SE, NW, NE
 uniform vec4 step_edges = vec4(1.0);                             // the same of the tile to the west, east, south, north
 
+const float WOOD_SHADE = 0.13;                                   // light that is left under the crowns, from afar
+const vec3 WOOD_GAPS = vec3(0.60, 1.0, 0.85);                    // farther still it is low leaves rather than litter: brown showed wherever a tree is missing
+
 global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disable;   // see occlusion_effect.gd
 
 varying vec2 rel;
 varying vec2 place;                      // east and north in the scene
+varying float up_m;                                              // above the sea
 varying vec2 smp;                                                // samples from the south-west corner
 
 void vertex() {
@@ -53,6 +60,7 @@ void vertex() {
 		h -= texelFetch(drops, ivec2(s) / st + ivec2(0, row), 0).r;
 	}
 	VERTEX = vec3(s.x * 1.5, h, -s.y * 1.5);
+	up_m = h;
 	NORMAL = vec3(0.0, 1.0, 0.0);
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	rel = place - MAIN_CAM_INV_VIEW_MATRIX[3].xz;
@@ -100,7 +108,7 @@ float layer_patch(int l) {
 void fragment() {
 	ivec2 sq = clamp(ivec2(floor(smp)), ivec2(0), ivec2(255));
 	int here = int(texelFetch(layers, sq + 1, 0).r * 255.0 + 0.5);
-	if (here == 255 || both && fade_far(fade_patch(place), FRAGCOORD.xy) < tile_fade(rel, view_m)) discard;
+	if (here == 255 || both && fade_far(fade_patch(place), FRAGCOORD.xy) < fade_goes(tile_fade(rel, view_m))) discard;
 	vec2 uv = vec2(smp.x, 256.0 - smp.y) / 256.0;
 	vec2 dx = dFdx(uv), dy = dFdy(uv);
 	// the four squares round the point, blended between their middles
@@ -143,7 +151,24 @@ void fragment() {
 		c.a = clamp(c.a, 0.05, 1.0);
 	}
 	vec2 n = texture(normals, (smp + 0.5) / 257.0).rg;
-	float meadow = mix(mix(layer_dry[l00], layer_dry[l10], f.x), mix(layer_dry[l01], layer_dry[l11], f.x), f.y);
+	float alp = alpine(up_m);
+	float crags = mix(mix(layer_crag[l00], layer_crag[l10], f.x), mix(layer_crag[l01], layer_crag[l11], f.x), f.y);
+	float low = mix(mix(crag_low(layer_crag[l00]), crag_low(layer_crag[l10]), f.x), mix(crag_low(layer_crag[l01]), crag_low(layer_crag[l11]), f.x), f.y);
+	float hill = mix(low, mix(mix(layer_alp[l00], layer_alp[l10], f.x), mix(layer_alp[l01], layer_alp[l11], f.x), f.y), alp);
+	float pixel = sqrt(length(mx) * length(my));
+	if (alp > 0.0 || low > 0.0) {
+		// The heights of the mountains come from a grid of 2 m laid on ours of 1.5: every 6 m the slope swings, and far slopes had stripes like cloth.
+		// Two samples, two squares apart, take out a swing of four squares; farther away, where a pixel is wider than a square, six apart too.
+		vec2 o = vec2(1.0, -1.0) / 257.0, m = (smp + 0.5) / 257.0;
+		vec2 s1 = 0.25 * (texture(normals, m + o.xx).rg + texture(normals, m + o.xy).rg + texture(normals, m + o.yx).rg + texture(normals, m + o.yy).rg);
+		float wide = smoothstep(0.7, 2.5, pixel);
+		if (wide > 0.0) {
+			o *= 3.0;
+			s1 = mix(s1, 0.25 * (texture(normals, m + o.xx).rg + texture(normals, m + o.xy).rg + texture(normals, m + o.yx).rg + texture(normals, m + o.yy).rg), 0.5 * wide);
+		}
+		n = mix(n, s1, max(alp, low));
+	}
+	float meadow = (1.0 - alp) * mix(mix(layer_dry[l00], layer_dry[l10], f.x), mix(layer_dry[l01], layer_dry[l11], f.x), f.y);
 	if (meadow > 0.0) {
 		// below the blades a little, all of it where they end
 		float tone = dot(c.rgb, vec3(0.3, 0.6, 0.1));
@@ -153,19 +178,46 @@ void fragment() {
 	if (under > 0.0) {
 		// the closed crowns over it: from afar the ground between them lies in their shade, and bare rock is grey
 		under *= smoothstep(30.0, 220.0, length(rel));
-		c.rgb = mix(c.rgb, mix(c.rgb, vec3(dot(c.rgb, vec3(0.3, 0.6, 0.1))), 0.45) * 0.33, under);
+		c.rgb = mix(c.rgb, mix(c.rgb, vec3(dot(c.rgb, vec3(0.3, 0.6, 0.1))), 0.45) * WOOD_SHADE * mix(vec3(1.0), WOOD_GAPS, smoothstep(600.0, 1800.0, length(rel))), under);
+	}
+	vec3 nn = vec3(n.x, sqrt(max(0.0, 1.0 - dot(n, n))), n.y);
+	vec3 rock_n = nn;
+	float rock = 0.0;
+	if (hill > 0.0) {
+		float lod = clamp(log2(max(pixel, 1e-4) * 20.0), 0.0, 8.0);
+		float bare = 1.0;
+		if (alp > 0.0) {
+			// the share of rock some metres round: the border of the map's squares gets wide, and outcrops and tufts cross it
+			float round_it = crags * 0.28;
+			for (int k = 0; k < 6; k++) {
+				float a = float(k) * 2.4, r = 1.6 + float(k) * 0.9;
+				int l = int(texelFetch(layers, clamp(ivec2(floor(smp + r * vec2(cos(a), sin(a)))) + 1, ivec2(0), ivec2(257)), 0).r * 255.0 + 0.5);
+				round_it += l < 32 ? layer_crag[l] * 0.12 : 0.0;
+			}
+			bare = mix(1.0, bare_rock(round_it, nn.y, at, up_m, lod), alp);
+			vec3 g = alp_meadow(at, n.y, lod);
+			// the grain of the map's picture, in the colour of the alp; darker between the blades
+			float grain = clamp(dot(c.rgb, vec3(0.3, 0.6, 0.1)) / 0.085, 0.55, 1.5);
+			c = mix(c, vec4(g * mix(1.0, grain, 0.7), 0.95), hill * alp * (1.0 - bare));
+		}
+		rock = hill * bare;
+		if (rock > 0.0) {
+			vec3 p = vec3(at.x, up_m, -at.y);
+			vec3 col = crag(p, vec3(mx.x, dFdx(up_m), -mx.y), vec3(my.x, dFdy(up_m), -my.y), nn, up_m, rock_n);
+			c = mix(c, vec4(col, 0.92), rock);
+		}
 	}
 	ALBEDO = c.rgb;
 	ROUGHNESS = c.a;
 	SPECULAR = 0.25;
 	AO = texture(rt_ao, SCREEN_UV).r;
-	vec3 nn = vec3(n.x, sqrt(max(0.0, 1.0 - dot(n, n))), n.y);
 	nn += vec3(d.x, 0.0, -d.y) * near;
+	nn = mix(nn, rock_n, rock);
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(nn, 0.0)).xyz);
 	if (wet > 0.0) {
 		vec3 al = ALBEDO, m = NORMAL;
 		float ro = ROUGHNESS, sp = SPECULAR;
-		make_wet(place, nn.y, NORMAL, 0.25, al, ro, m, sp);
+		make_wet(place, open_sky((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz), nn.y, NORMAL, 0.25, al, ro, m, sp);
 		ALBEDO = al; ROUGHNESS = ro; NORMAL = m; SPECULAR = sp;
 	}
 	LIGHT_OF_THE_PLACE((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)
