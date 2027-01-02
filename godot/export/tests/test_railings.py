@@ -111,3 +111,17 @@ def test_a_sunk_one_comes_up_onto_the_pavement():
     runs, _, _ = R.work([(P, F, ("m", 0), True)], tops, [], lambda p: np.full(len(p), -2.0))
     at = np.array([p[1:4] for p in R.pieces(runs[0])])
     assert (at[:, 1] > 3.0).all() and np.abs(at[:, 2] - .7).max() < .05
+
+
+def test_one_on_the_edge_of_a_drop_stays():
+    """Via Zurigo, Lugano (2027-01-02): the road ends 20 cm beside the railing, a path lies 1.6 m below it. It was taken for a floating one."""
+    q = np.array([[3.3, -20, -1.6], [6, -20, -1.6], [6, 60, -1.6], [3.3, 60, -1.6]], float)
+    tops = R.Tops(np.concatenate([road(3.1).t, q[[[0, 1, 2], [0, 2, 3]]]]), np.array([True, True, False, False]))
+    P, F = railing(3.3)
+    runs, _, n = R.work([(P, F, ("m", 0), True)], tops, [], lambda p: np.full(len(p), -1.6))
+    assert n["floating"] == 0 and runs[0].keep.all()
+    assert abs(np.median([x[3] for x in R.pieces(runs[0])])) < .1
+    # nothing beside it either: it floats
+    P, F = railing(3.9)
+    _, _, n = R.work([(P, F, ("m", 0), True)], tops, [], lambda p: np.full(len(p), -1.6))
+    assert n["floating"] > 5

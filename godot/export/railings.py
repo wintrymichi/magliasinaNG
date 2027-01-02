@@ -292,6 +292,7 @@ class Tops:
         return best, lane
 
 
+BESIDE = (.1, -.1, .2, -.2, .3, -.3)         # m from its line: an edge that carries a railing
 OFFS = np.round(np.arange(-4.0, 4.01, .1), 2)
 
 
@@ -342,6 +343,15 @@ def judge(r, tops, ground):
         under, _ = near(p, r.line[:, 2], 3.0, UP_M)
         g = ground(np.column_stack([p, r.line[:, 2]]))
         r.under = np.fmax(under, np.where(g < r.line[:, 2] + UP_M, g, np.nan))
+        # on the edge of a drop its line may already hang over what lies below: what carries it is then close beside its feet
+        low = ~(r.line[:, 2] - r.under < .25)
+        for o in BESIDE:
+            if not low.any():
+                break
+            h, _ = near(p[low] + o * nrm[low], r.line[low, 2], .25, .3)
+            i = np.nonzero(low)[0][np.isfinite(h)]
+            r.under[i] = r.line[i, 2]                # it stays as high as it is
+            low[i] = False
         gap = r.line[:, 2] - r.under
         air = gap > .35
         r.floating = float(air.sum() * STEP)
