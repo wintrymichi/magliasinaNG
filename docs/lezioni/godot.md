@@ -1421,3 +1421,7 @@ michi, build 41: 13 to 17 fps at 170 to 200 km/h in Lugano, 70 standing. Not rep
 - A test that counts loaded meshes right after `ready_to_drive` measures the loading: wait for `levels.settled()` and empty queues.
 - The driver was reset on the PC under Direct3D 12 too (build 41b, standing at Magliaso, tile (22, 9)); the game then wrote errors for seven minutes. `CardLost`, a Logger, knows the error by its text, holds the
   thread that got it, shows a message and ends the game. All loops of the compute and picture shaders have a fixed end (looked through 2027-01-02); the first suspect is the full descriptor heap.
+- `SlowWatch`: below 25 fps for 2 s while driving the log says by itself where the time goes ("SLOW: ..."), at most every 10 s. Look for it first in a log of michi's. Tests: `tests/slow_watch_test.tscn`.
+- A script added to a running test series (class_name not yet in the class cache) broke a test that started at that moment: it printed the same error 778,000 times for ten minutes. Commit, import, then start tests.
+- The first step of a picture also holds what a test does after `await physics_frame`: 430 ms of "step game" were the test's own loading of the road net.
+- Still open: the first wall broken where the collision cell was not read yet (40 to 390 ms, now "body not ready" in the log of --slow).

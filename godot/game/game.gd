@@ -11,6 +11,7 @@ var body := CarBody.new()
 var camera := ChaseCamera.new()
 var daylight := Daylight.new()
 var weather: Weather
+var slow_watch: SlowWatch                ## writes into the log why it is slow
 var card_limit: CardLimit                ## keeps it below the memory of the graphics card
 var light_field: LightField
 var night_lights := NightLights.new()
@@ -85,6 +86,9 @@ func _ready() -> void:
 	add_child(card_limit)
 	if option("slow") != "":
 		add_child(SlowFrames.new(world, float(option("slow"))))
+	else:
+		slow_watch = SlowWatch.new(self)
+		add_child(slow_watch)
 	destruction.on = Driving.get_option("breaking") == 1
 	car_sound = CarSound.new(car)
 	destruction.sound = car_sound

@@ -254,11 +254,9 @@ func _watch() -> void:
 		_see_round(at)
 	signs.clear()
 	var me := AABB(car.global_position, Vector3.ZERO).grow(6.0 + car.linear_velocity.length() * WATCH_S * 2.0)
-	for n: Variant in _holders:
-		if n.has_meta("signs"):
-			for h: MeshCut.Holder in _holders[n]:
-				if h.split and not h.coarse and is_instance_valid(h.node) and _box(h).intersects(me):
-					signs.append(h)
+	for h in _near(me):                      # asking all of them took up to 35 ms on the PC
+		if h.split and not h.coarse and is_instance_valid(h.node):
+			signs.append(h)
 
 
 ## Where meshes are kept ready: round the car, where the jet aims, and where something has exploded.
@@ -1148,12 +1146,14 @@ func _now_ready(h: MeshCut.Holder) -> bool:
 	if not h.solid or not on or car.freeze or me.distance_squared_to(me.clamp(_box(h).position, _box(h).end)) > 900.0:
 		_urgent[h] = true
 		return false
+	var t0 := Time.get_ticks_usec()
 	if _tasks.has(h):
 		Pool.wait(_tasks[h])
 		_tasks.erase(h)
 	else:
 		h.read()
 		h.index()
+	SlowFrames.note("body not ready", t0)
 	return true
 
 

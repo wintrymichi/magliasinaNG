@@ -168,6 +168,8 @@ xvfb-run godot --resolution 160x90 --path godot/game res://tests/first_blow_test
 godot --headless --fixed-fps 120 --path godot/game res://tests/drive_test.tscn -- --packages=<f>     # drives by itself
 godot --headless --fixed-fps 60 --path godot/game res://tests/solids_test.tscn -- --packages=<f>     # tree, lamp, bin
 godot --headless --fixed-fps 60 --path godot/game res://tests/destruction_test.tscn -- --packages=<f> --spawn=magliaso_paese --what=house --kmh=70   # also rail, tree, light, sign, hedge, wall; --again=1: leaves and comes back; with a window --out=<folder>: pictures
+godot --headless --path godot/game res://tests/slow_watch_test.tscn -- --packages=<f> --spawn=magliaso_paese   # the line in the log when the game is slow
+godot --headless --path godot/game res://tests/card_lost_test.tscn   # a reset graphics card ends the game
 godot --headless --path godot/game res://tests/card_limit_test.tscn -- --packages=<f> --spawn=lugano_lungolago --quality=3   # stays below the memory of the card; --card_mb=8192 in the game: as if the card had so much
 godot --headless --path godot/game --script res://tests/mesh_file_test.gd -- <pack> <pack>          # our reader of packed meshes against Godot's
 godot --headless --path godot/game res://tests/radio_test.tscn                                          # songs, talk, subtitles, a dropped-in recording; 30 s
