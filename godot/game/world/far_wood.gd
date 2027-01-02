@@ -442,4 +442,4 @@ static func shadows(root: Node3D, cells: Dictionary, ground: TerrainTileData) ->
 	m.custom_aabb = box
 	m.instance_count = buf.size() / 12
 	m.buffer = buf
-	root.add_child(_dress(MultiMeshInstance3D.new(), m, box, _near_shade))
+	root.add_child(TreeLibrary.named(_dress(MultiMeshInstance3D.new(), m, box, _near_shade)))

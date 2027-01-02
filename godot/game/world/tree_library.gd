@@ -117,7 +117,7 @@ static func plant(root: Node3D, tile: Vector2i, ground: TerrainTileData = null, 
 		for at: Vector2i in fill:
 			(far.get_or_add(at, [PackedFloat32Array()]) as Array)[0].append_array(fill[at][0])
 	for at: Vector2i in far:
-		root.add_child(_far_node(far[at]))
+		root.add_child(named(_far_node(far[at])))
 
 
 static func _hash(a: float, b: float, c: float) -> float:
@@ -363,6 +363,14 @@ static func _variant(species: String, h: float, wood: bool, one: float, two: flo
 			most = v
 			best = list[k]
 	return best
+
+
+## Every node that the game adds to a tile out of a package needs a name of its own. Without one the engine takes its class and a running
+## number ("@MultiMeshInstance3D@4711") and does not look whether that is free: the packages are full of such names, and when the numbers
+## met, one of the two was lost from the tile (tests/names_test).
+static func named(n: Node) -> Node:
+	n.name = "ours_%d" % n.get_instance_id()
+	return n
 
 
 ## The flat pictures of the trees of a quarter of a tile: one draw.

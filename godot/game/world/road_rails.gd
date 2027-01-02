@@ -79,7 +79,7 @@ static func fit(root: Node) -> void:
 				d.set_meta("level", l)
 				for g in c.get_groups():
 					d.add_to_group(g)
-				before.add_sibling(d)
+				before.add_sibling(TreeLibrary.named(d))
 				before = d
 			d.mesh = _meshes[model][l]
 			d.lod = Vector3(SPANS[l], SPANS[l + 1], 0.0)

@@ -304,7 +304,7 @@ func _far_there(id: int, k: Vector2i, now: MultiMeshInstance3D) -> void:
 			if floori(m.x / far) == k.x and floori(m.z / far) == k.y:
 				c.queue_free()
 	if now:
-		n.add_child(now)
+		n.add_child(library().named(now))
 
 
 ## The street lamp at `p` (scene) is broken: its light goes, also when its tile comes back.

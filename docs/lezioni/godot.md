@@ -1677,3 +1677,14 @@ Trees: right. Card: with the same buffers (about 300 MB) 1.4 GB besides pictures
 look at for 47. After a step from 45 to 62 % the game fell from 67 to 44-59 pictures a second, but nothing is drawn twice: 8,752 draws at 45 %, 9,660
 at 62 %, 10,866 at 100 %. Physics steps and scripts got 15 to 50 % slower too, which the details don't touch, so other work on the PC is likely. Until that is measured alone the
 details come back only below 80 % of the card, or at a jump, which starts with all that was chosen.
+
+### Things lost from a tile: two nodes with one name (2027-01-02, seen in build 46a, older than it)
+
+"Children name does not match parent name in hashtable, this is a bug", then "Can't add child ... already has a parent", five groups in Lugano. Not threads:
+the packages are saved with the engine's own names ("@MultiMeshInstance3D@4711", 42,557 of 43,049 names in a quarter of Lugano), and a node added without a name
+gets class and running number without a look whether that is taken. When the counter meets a stored number, one of the two falls out of the tile's list:
+not drawn or standing with the old parent. So it came by chance, later in a long drive. Every node that the game adds to a tile out of a package now goes through
+`TreeLibrary.named()` (far trees, wood shade, hedges, railings, trees drawn anew). `tests/names_test` puts the counter right before the stored numbers:
+3 of 1,707 things lost before, 0 of 13,308 after.
+
+Island posts stayed in the air because their solid box still stood in the island's ground (40 cm stay there); the box now begins above it (from 4daad4e6, without the tank).

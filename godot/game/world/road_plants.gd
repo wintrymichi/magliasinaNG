@@ -205,7 +205,7 @@ static func _squares(c: InstanceChunk, l: int) -> void:
 		n.set_meta("level", l + 1)
 		n.lod = Vector3(SPANS[l - 1] if l > 0 else 0.0, SPANS[l], 0)
 		n.visibility_range_end = SPANS[l]           # InstanceChunk.apply() leaves alone what has none
-		c.add_sibling(n)
+		c.add_sibling(TreeLibrary.named(n))
 
 
 ## For one that lies on the ground (Breaking), and for the size of the solid (NearSolids).
