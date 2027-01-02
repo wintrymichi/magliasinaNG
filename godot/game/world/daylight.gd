@@ -392,7 +392,6 @@ func _apply_picture() -> void:
 
 
 func _apply_shadows(q: int) -> void:
-	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][q], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([
 			RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
 			RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][q])      # Ultra has the finer map: 16 samples on it look like 8
@@ -402,7 +401,6 @@ func _apply_shadows(q: int) -> void:
 	sun.directional_shadow_blend_splits = q >= 2
 	# Edges that widen with the distance (light_angular_distance) cost 1 to 2 ms at 1440p: every pixel first looks for what shades it.
 	# One width for all, set with the hour in _apply_hour, gives leaves their soft spots for nothing.
-	_shadow_soft = [1.0, 1.3, 2.2, 2.6][q]
 	# texels as wide as a hand: without more bias level ground shades itself in fine lines
 	sun.shadow_bias = [0.10, 0.05, 0.04, 0.04][q]
 	sun.shadow_normal_bias = [3.0, 1.6, 1.3, 1.3][q]
@@ -416,6 +414,9 @@ func _apply_reach(q: int) -> void:
 	var near: float = [150.0, 300.0, 500.0, 500.0][q]
 	var to := RANGE if mountains else near
 	sun.directional_shadow_max_distance = to
+	# A low sun sees all fronts of a town face on, and filling 8192 x 8192 with them took 5 ms more than 4096 (Lugano, 19:00, 44 instead of 59 fps)
+	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 4096 if mountains else 8192][q], true)
+	_shadow_soft = [1.0, 1.3, 2.2, 2.2 if mountains else 2.6][q]
 	if mountains:
 		sun.directional_shadow_split_1 = [near, 20.0, 20.0, 20.0][q] / to
 		sun.directional_shadow_split_2 = [near, 65.0, 70.0, 75.0][q] / to
