@@ -27,6 +27,8 @@ var _was_shifting := false
 var _gas := 0.0
 var _flames: Array[Dictionary] = []
 var _puffs: Array[Dictionary] = []
+var _fire_node: MultiMeshInstance3D
+var _smoke_node: MultiMeshInstance3D
 var _fire := MultiMesh.new()
 var _smoke := MultiMesh.new()
 var _fire_mat: ShaderMaterial
@@ -89,8 +91,13 @@ static func samples() -> Array:
 
 func _ready() -> void:
 	WorldOrigin.shifted.connect(func(d: Vector3) -> void: position += d)
-	add_child(_many(_fire, fire_mesh(), FLAMES, false))
-	add_child(_many(_smoke, smoke_mesh(), PUFFS, true))
+	# hidden while there is nothing: their shaders read the depth, and one in sight makes the card copy it in every picture
+	_fire_node = _many(_fire, fire_mesh(), FLAMES, false)
+	_smoke_node = _many(_smoke, smoke_mesh(), PUFFS, true)
+	_fire_node.visible = false
+	_smoke_node.visible = false
+	add_child(_fire_node)
+	add_child(_smoke_node)
 	_fire_mat = _fire.mesh.material
 	_flash.light_color = Color(1.0, 0.55, 0.22)
 	_flash.omni_range = 5.0
@@ -186,6 +193,7 @@ func _process(dt: float) -> void:
 		f.age += dt / f.life
 	_flames = _flames.filter(func(f: Dictionary) -> bool: return f.age < 1.0)
 	_fire.visible_instance_count = _flames.size()
+	_fire_node.visible = not _flames.is_empty()
 	for i in _flames.size():
 		var f := _flames[i]
 		var long: float = (0.42 + 0.80 * f.size) * (0.75 + 0.45 * f.age)
@@ -216,6 +224,7 @@ func _move_puffs(dt: float) -> void:
 		p.turn += p.spin * dt
 	_puffs = _puffs.filter(func(p: Dictionary) -> bool: return p.age < 1.0)
 	_smoke.visible_instance_count = _puffs.size()
+	_smoke_node.visible = not _puffs.is_empty()
 	if _puffs.is_empty():
 		return
 	var cam := get_viewport().get_camera_3d()

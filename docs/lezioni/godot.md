@@ -1186,6 +1186,16 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - `TrafficNet.limit` counts thirds of m/s (50 km/h is 42): taken for m/s, no road was slow enough and nobody appeared, without an error.
 - `Parked.door()` looks for a free side: the player's own body, which stands there, is no wall for it.
 - A test that switches `RenderingServer.render_loop_enabled` off hangs here: the warm-up of the shaders and the loading screen wait for `frame_post_draw`.
+- Build 40 on the PC: 12 people cost 3.5 fps in central Lugano and brought pictures of 27 ms (slowest 1 %: 37 fps, without them 49). Found and changed:
+  - `SSS_STRENGTH` on the skin, the only one in the game: as soon as one such material is in sight, Godot draws the whole picture with other programs (separate highlights) and
+    adds a pass. Never use it for something small. Not measured alone.
+  - A place was looked for in one picture (some 30 rays and shape tests, every lane around): now `await _breath()` stops after 0.11 ms and goes on in the next.
+  - Figures were built when they came and thrown away when they went: now `_stock` keeps one of each, made and drawn once behind the loading screen.
+  - All thought and moved in every picture: now by distance and view at 30, 16 or 5 a second, and glide between. No shadow beyond 38 m, no fingers and toes beyond 22 m.
+  - `tests/people_cost` (headless, 12 people, somebody replaced every 2 s): mean 0.37 to 0.24 ms, slowest 1 % 1.38 to 0.60, slowest 2.1 to 0.8 ms. Two such tests at the same time
+    on four cores measure each other: slowest 1 % was 7 ms.
+- One head in build 40 was white with a glow, eyes and brows right. Not reproduced: all models have sound colours and normals, and all twelve look right near and far with glow, MSAA and
+  TAA. Closed are the three ways the shader had to get there: the light under the skin, the unlimited `gaze.z` (reddens the head only), a normal of length 0 in the bumps.
 - The software renderer needs minutes for one picture of the whole game at full quality. For figures alone a tiny project with links to `people/` and the shader gives one in ten seconds.
 
 ## Sunset and daylight after all the owner's target pictures (2027-01-02)
@@ -1206,6 +1216,8 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - `tests/look.tscn` hung for ever at "jobs 24": the jump was drawn by the software renderer, and the workers wait for a drawn frame (5 s) for every step. The 3D view is now
   off before the jump as well: 70 s instead of never. In the cloud add `indirect=0`: the light grid needs more than 10 minutes there.
 - Streets in the shade were nearly black and blue (13 22 34 of 255 against 48 51 60 in the target): FILL 0.16 to 0.26, and the morning is exposed 12 % more.
+- Lugano at 19:00 ran at 44 fps against 59 at noon: all of it in the shadow pass (7.8 against 2.2 ms), nothing in lamps, fog or beams. With a low sun Ultra now uses a map of 4096
+  instead of 8192 (3.0 ms). Measure passes with `--gpu-profile` and switch one thing off at a time: the lamps had been the first guess.
 - TAA (`aa=6`) is killed for lack of memory in the cloud; test it on a graphics card only.
 - On the card (Direct3D 12): TAA, TAA + MSAA 2x and FSR 2 run without errors. TAA smooths leaves but loses thin far road lines, FSR 2 at 67 % is restless in woods, MSAA 4x
   is the calmest when nothing moves: it stays the default. The first switch to TAA while driving stops the picture for some seconds (new pipelines).
@@ -1312,3 +1324,11 @@ sunlit ground and walls throw back.
   `Car.fits` and takes the nearest free spot on the same road (its middle, or up to 9 m along). "On asphalt, upright" did not find it: a test that puts
   a car down must also ask whether anything touches it (`tests/map_play.tscn --part=rescue`, 45 spots in Magliaso, Airolo and Paradiso).
 - In the finest scales of `ticino.tmap` the south is white beyond the border: the 1:25 000 map ends there, it is no missing sheet.
+
+## Build 40 was 5 to 8 % slower than 39 everywhere, with 1 GB more on the card (2027-01-02)
+
+- The scripts cost the same: `tests/frame_cost.gd` in a worktree of 39 and in 40, same packs, same drive, twice each (1.58 to 1.81 ms against 1.61 to 1.78 a picture).
+- One material with `SSS_STRENGTH` (the people's skin) makes the engine draw the whole picture with other programs, with more buffers and one pass more, as soon as it is in sight.
+  The same kind of switch: `hint_depth_texture`, `hint_screen_texture`. Search every merge for them: `git grep -nE "SSS_|hint_(depth|screen|normal)" -- '*.gdshader*'`.
+- The exhaust's fire and smoke read the depth and were "drawn" with 0 instances all the time. They are hidden now while there is nothing. What each of the two is worth on the card is not measured.
+- Pictures for 3D that were imported without compression and mipmaps (the boats' wood: 24 MB instead of 8): look at `compress/mode` in new `.import` files.
