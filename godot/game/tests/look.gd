@@ -101,7 +101,7 @@ func _run() -> void:
 				get_viewport().disable_3d = false
 				RenderingServer.render_loop_enabled = true
 				print("   %s placed and loaded in %d s, car at %s, tile %s" % [part, (Time.get_ticks_msec() - t) / 1000, g.car.global_position, WorldOrigin.tile])
-			elif part.begins_with("tune="):       # light_tune of the indirect light: thrown back, least, blue, lift
+			elif part.begins_with("tune="):       # light_tune of the indirect light: thrown back, least sky, mirrors, lift
 				var l := part.substr(5).split_floats(",")
 				RenderingServer.global_shader_parameter_set("light_tune", Vector4(l[0], l[1], l[2], l[3]))
 			elif part.begins_with("body="):

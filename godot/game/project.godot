@@ -71,7 +71,7 @@ light_new={
 }
 light_tune={
 "type": "vec4",
-"value": Vector4(1, 0.12, 0.8, 2)
+"value": Vector4(1, 0, 1, 2)
 }
 light_ground={
 "type": "sampler2D",
