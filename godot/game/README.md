@@ -53,6 +53,7 @@ player's PC).
 | `world/zone_index.gd` | The packs: `<zone>.pck` with its `.part1.pck`..., `far.pck`, `textures_<n>.pck`; put them all in `zones` |
 | `shaders/world*` | Everything else: our own shaders, because loading `StandardMaterial3D` on threads can hang |
 | `world/daylight.gd`, `shaders/sky.gdshader` | Sun, moon, sky, clouds and air, all from the hour and the weather; shadows and the engine's effects as the player chose |
+| `world/light_field.gd`, `shaders/light_*.glsl`, `shaders/light_field.gdshaderinc` | The light in the shade (menu row "Luce indiretta"): a grid of 3 m round the player, 5 x 5 tiles, the middle 3 x 3 lit, 48 m high from the ground of each place. It knows how much of the sky a place sees and what the sunlit ground and walls round it throw there. The card makes it from the terrain, the collision cells and the trees, a little each frame; nothing of it is in the packs. Every surface shader ends with `LIGHT_OF_THE_PLACE`. Beyond the grid all shade has the one light of `daylight.gd` |
 | `world/car_mirror.gd` | What the player's car mirrors: a small picture to all sides of the houses, trees and hills round it, one side a picture and only while it moves (option `paint_mirror`) |
 | `world/film.gd` | The camera's part of the picture, each a row of the menu: motion blur (`blur_effect.gd`, `shaders/motion_blur.glsl`: a compute step from depth and the camera's way; the own car stays sharp), exposure that follows the light, focus, film colours with dark corners and grain (`shaders/film.gdshader`, under the panels) |
 | `world/tyre_smoke.gd` | Smoke of sliding tyres, dust on loose ground, spray on a wet road, from the wheels' numbers; `shaders/smoke.gdshader`, `smoke_move.gdshader` |
@@ -144,6 +145,7 @@ xvfb-run godot --path godot/game res://tests/tree_gallery.tscn -- --out=<folder>
 xvfb-run godot --fixed-fps 30 --path godot/game res://tests/effects.tscn -- --packages=<f> --spawn=magliaso --list="slide,60,1,ASPHALT"   # pictures while driving: blur, smoke, dust, spray
 godot --headless --fixed-fps 120 --path godot/game res://tests/exhaust_look.tscn -- --drive=1 --car=1   # bangs and tyre marks, no map; with xvfb-run, --out=<folder> and without --drive: pictures, --hour=22 at night
 xvfb-run godot --path godot/game res://tests/shaders_test.tscn 2>&1 | grep -E "SHADER ERROR|drawn"    # every variant of every shader compiles; after each change of a .gdshaderinc
+xvfb-run godot --path godot/game res://tests/light_grid.tscn -- --packages=<f> --tile=36,16 --out=<folder>   # the grid of indirect light alone, no picture of the map: times, numbers; 20 s
 xvfb-run godot --path godot/game res://tests/graphics_test.tscn -- --packages=<f> --spawn=magliaso     # every graphics setting, picture of the page
 xvfb-run godot --path godot/game res://tests/cars_test.tscn -- --packages=<f> --out=<folder>         # car, colour, gearbox and assists in the menu
 xvfb-run godot --path godot/game res://tests/start_test.tscn -- --packages=<f> --out=<folder>        # start, menu, a place, with pictures

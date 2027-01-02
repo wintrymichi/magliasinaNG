@@ -4,6 +4,7 @@
 
 #include "res://shaders/fade.gdshaderinc"
 #include "res://shaders/surface.gdshaderinc"
+#include "res://shaders/light_field.gdshaderinc"
 #include "res://shaders/headlight.gdshaderinc"
 #include "res://shaders/detail.gdshaderinc"
 #include "res://shaders/house.gdshaderinc"
@@ -328,7 +329,7 @@ void fragment() {
 			}
 			surface_add(surface, place, length(VERTEX), n, colour, rough);
 			if (surface == 0) asphalt_add(place, n, colour);
-			if (surface == 0) SPECULAR = 0.27;          // asphalt: rough down into its pores, or it is white against the sun
+			if (surface == 0) { SPECULAR = 0.42; rough *= 0.84; }          // asphalt: rough down into its pores, or it is white against the sun
 		}
 #endif
 		ALBEDO = colour;
@@ -370,4 +371,5 @@ void fragment() {
 	float glare = in_beam(place, normalize((INV_VIEW_MATRIX * vec4(flat_n, 0.0)).xyz));
 	ALBEDO *= glare;
 	SPECULAR *= glare;
+	LIGHT_OF_THE_PLACE(place)
 }

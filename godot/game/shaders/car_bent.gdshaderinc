@@ -1,3 +1,4 @@
+#include "res://shaders/light_field.gdshaderinc"
 // The car's materials, bent by its cage (car/car_cage.gd). The numbers in dmg_at are CarCage.LO, HI - LO and N.
 #include "res://shaders/rain.gdshaderinc"
 global uniform vec4 day_light : source_color;
@@ -346,4 +347,5 @@ void fragment() {
 		ROUGHNESS = mix(ROUGHNESS, 0.6, dmg_paint * deep * max(max(chips, lines), 0.35));
 		CLEARCOAT *= 1.0 - dmg_paint * deep * max(chips, lines);
 	}
+	LIGHT_OF_THE_PLACE_DULL((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)
 }

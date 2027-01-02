@@ -1,0 +1,12 @@
+// How a ray goes through the grid of light_field.glslinc. Places: metres east and north in the atlas, altitude.
+
+layout(set = 0, binding = 0) uniform sampler2D ground;
+layout(set = 0, binding = 1) uniform usampler3D solid;
+
+float ground_at(vec2 at) { return textureLod(ground, at / u.side, 0.0).r; }
+
+// 0: nothing there. Else its kind.
+uint solid_at(vec2 at, float up) {
+	ivec2 k = ivec2(mod(floor(at / SOLID), vec2(u.side / SOLID)));
+	return texelFetch(solid, ivec3(k, int(up / SOLID)), 0).r;
+}
