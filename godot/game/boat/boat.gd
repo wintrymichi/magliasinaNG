@@ -56,7 +56,7 @@ static func make_spec(id: String) -> CarSpec:
 	s.inertia = p.inertia
 	var long: float = float(p.line.z[0]) - float(p.line.z[p.line.z.size() - 1])
 	s.hull = [Vector3(p._at("sheer_x", 0.0) * 2.0, 1.0, long), Vector3(0, 0.3, 0)]
-	s.chase = Vector2(long * 0.62 + 3.4, 1.2)
+	s.chase = Vector2(long * 0.75 + 5.6, 1.2)
 	s.circle = Vector2(long * 1.05 + 1.2, 0.7)
 	s.order = {"classica": 40, "offshore": 41, "pesca": 42}.get(id, 49)
 	s.races = false

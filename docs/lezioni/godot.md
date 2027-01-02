@@ -1134,6 +1134,8 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - `height_at` and the lake's rectangles are missing for a moment after a jump. "No ground known" is not "shallow": tests must ask for both before they call a place a shore.
 - boat_test failed once in four at the shore: on the waves the mahogany boat drifts up to 0.7 m in two seconds, and the place had been chosen 0.2 m from the limit. The
   place now has 0.5 m to spare, and one may get out in water up to 1.5 m.
+- First picture on the real lake (build 40): the spray came in separate puffs, because its start jumped from wave to wave with the hull's first wet place. That
+  place and the amount are smoothed now. Near the boat the water was blurred: the lake's ripples are made for the shore's distance, the net has two finer ones.
 - Zones in two parts (`.part1.pck`): with only one of them the middle of Lake Lugano was dry for the search of the moorings.
 
 - far_test said "1 twice" in 3 of about 14 runs. First explanation, wrong: "`load_now` can end in a picture with a cell still double by design"; waiting 120 more
