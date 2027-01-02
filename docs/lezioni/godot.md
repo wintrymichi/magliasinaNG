@@ -1089,3 +1089,8 @@ sunlit ground and walls throw back.
   switches the 3D view off meanwhile: 57 s. An unknown name in `--list` (`graphics=indirect:0`) is taken silently: the option is `indirect=0`.
 - After a change in a shader the software renderer needs 5 to 8 minutes for the first picture, then it has the shaders in its cache. Two places in one run
   need more than 15 GB.
+- Ray tracing does not exist under Direct3D 12 in Godot 4.8: `rendering_device_driver_d3d12.cpp` of 4.8-stable answers every ray tracing call with
+  "not currently supported by the D3D12 driver" and `has_feature(SUPPORTS_RAY_QUERY)` is false there. `--rays=1` cannot change that.
+- A start that waits in the queue of `gioco.py` reads the working tree when it begins, not when it was asked for: changes made meanwhile are in it.
+- Away from the sunlit ground the Environment's light is too grey for a shade: by day about 70 % of it is one colour that stands for lit ground. With
+  only less of it the road in the shade was 46 48 50 where 48 52 58 was right.

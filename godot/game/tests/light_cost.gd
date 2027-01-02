@@ -29,6 +29,7 @@ func _run() -> void:
 	var vp := get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp, true)
 	print("COST card %s, %s, quality %d" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_driver_name(), Graphics.get_option("quality")])
+	print("COST ray queries on this driver: %s" % RenderingServer.get_rendering_device().has_feature(RenderingDevice.SUPPORTS_RAY_QUERY))
 	for p in Game.option("places").split(";", false):
 		var at := p.split_floats(",")
 		await g.jump_to({"name": "place", "tile": Vector2i(int(at[0]), int(at[1])), "p": Vector3(at[2], at[3], at[4]), "yaw": deg_to_rad(at[5])})
