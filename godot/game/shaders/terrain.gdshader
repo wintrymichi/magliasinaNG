@@ -132,6 +132,12 @@ void fragment() {
 	vec2 map = on_the_map(place);
 	float near = relief_left(length(VERTEX));
 	float bare = 0.0;
+	// The grain between the blades comes again every 1.7 m. Beyond them a slope seen from the road was cloth, with its threads: there it has gone.
+	float grain = 0.0;
+	if (mountains && up_m > 1500.0) {
+		float left = smoothstep(55.0, 20.0, length(rel));
+		if (left > 0.0) grain = left * cloud_at(turned_a(map), 1.7, mx, my);
+	}
 	if (surface_on > 0.0) {
 		float v = max(max(layer_verge[l00], layer_verge[l10]), max(layer_verge[l01], layer_verge[l11]));
 		if (v > 0.0) bare = verge_at(v, at, mx, my) * surface_on;
@@ -139,7 +145,7 @@ void fragment() {
 	bool alps = mountains && up_m > 1700.0 && min(min(layer_alp[l00], layer_alp[l10]), min(layer_alp[l01], layer_alp[l11])) > 0.5;
 	if (alps) {
 		// rock and meadow cover the map's own pictures here: none is read, only the grain (the colour stands below once more)
-		c = vec4(vec3(0.085 * (1.0 + 1.1 * cloud_at(at, 1.5, mx, my))), 0.95);
+		c = vec4(vec3(0.085 * (1.0 + 1.1 * grain)), 0.95);
 		weather = vec4(0.0);
 		patches = 0.0;
 		if (near > 0.0) d = layer_relief(here, at, mx, my, 0.0);
@@ -159,7 +165,7 @@ void fragment() {
 	if (mountains && !alps && up_m > 1500.0) {
 		// towards 1700 m the map's own pictures go over into that grain: where the branch above began, a line ran along the slope at one height
 		float over = smoothstep(1500.0, 1700.0, up_m) * mix(mix(layer_alp[l00], layer_alp[l10], f.x), mix(layer_alp[l01], layer_alp[l11], f.x), f.y);
-		c = mix(c, vec4(vec3(0.085 * (1.0 + 1.1 * cloud_at(at, 1.5, mx, my))), 0.95), over);
+		c = mix(c, vec4(vec3(0.085 * (1.0 + 1.1 * grain)), 0.95), over);
 		weather *= 1.0 - over;
 		patches *= 1.0 - over;
 		d.w = mix(d.w, 1.0, over);
@@ -221,8 +227,8 @@ void fragment() {
 			bare = mix(1.0, bare_rock(round_it, nn.y, map, up_m, lod), alp);
 			vec3 g = bare < 1.0 ? alp_meadow(map, up_m, n.y, lod) : vec3(0.0);
 			// the grain of the map's picture, in the colour of the alp; darker between the blades
-			float grain = clamp(dot(c.rgb, vec3(0.3, 0.6, 0.1)) / 0.085, 0.55, 1.5);
-			c = mix(c, vec4(g * mix(1.0, grain, 0.7), 0.95), hill * alp * (1.0 - bare));
+			float tone = clamp(dot(c.rgb, vec3(0.3, 0.6, 0.1)) / 0.085, 0.55, 1.5);
+			c = mix(c, vec4(g * mix(1.0, tone, 0.7), 0.95), hill * alp * (1.0 - bare));
 		}
 		rock = hill * bare;
 		if (rock > 0.0) {
@@ -249,6 +255,7 @@ void fragment() {
 	nn += vec3(d.x, 0.0, -d.y) * near;
 	nn = mix(nn, rock_n, rock);
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(nn, 0.0)).xyz);
+	if (alp > 0.0) LIGHT_VERTEX = VERTEX + NORMAL * alp * shade_lift(length(VERTEX));
 	if (wet > 0.0) {
 		vec3 al = ALBEDO, m = NORMAL;
 		float ro = ROUGHNESS, sp = SPECULAR;

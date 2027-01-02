@@ -1545,6 +1545,9 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
   cheap ground (`alps`) began at 1,700 m with another brightness. A shortcut needs a transition before it, and a curved line on a slope is first to be compared with the heights.
 - The alps' blades cost more triangles than the valleys': grass grows on rock and gravel too, on every slope. Their levels change at 55 % of the distance high up (`reach` in grass_field.gd): San Bernardino
   6.6 to 4.6 and 14.2 to 12.0 million triangles. The slope's normal comes from the small copies of the picture (`soft_normals`) instead of four to eight reads.
+- Cloth on a far slope seen from the road (upright and level threads, from 60 m on): taken first for the 1.5 m grain of the ground, which also repeated and now ends with the blades, but the threads stayed.
+  They were on the screen, not on the slope: the slope shaded itself where the sun only brushes it, and the soft edge's raster made dots of it. Proof: more bias and it is gone. More bias for all would
+  loosen the shadows of thin things, so only the high ground is lifted, and only for the light (`LIGHT_VERTEX`, `shade_lift`). Look at such a pattern enlarged, with the large forms taken out, first.
 - Brown flat fields near the pass: small lakes that have no water in the packages, only their bed (the layer Mud). The pass's own lake has water. `bed` in terrain.gdshader paints flat Mud above 1,300 m as still water.
 
 ## The sun behind the mountains (2027-01-02, build 41d)

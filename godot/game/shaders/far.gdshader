@@ -76,6 +76,7 @@ void fragment() {
 			NORMAL = normalize((VIEW_MATRIX * vec4(mix(nn, rn, rock * hill), 0.0)).xyz);
 		}
 	}
+	if (ground && up_m > 1300.0) LIGHT_VERTEX = VERTEX + NORMAL * alpine(up_m) * shade_lift(length(VERTEX));
 	float w = smoothstep(0.5, 0.9, water);
 	if (w > 0.0) {
 		ALBEDO = mix(ALBEDO, vec3(0.006, 0.024, 0.024), w);
