@@ -477,7 +477,7 @@ def walk_slabs_step(root, report=None):
         to = cKDTree(walks[:, :2]).query(gone.mean(1)[:, :2])[1]
         T, N, of = np.concatenate([T, gone]), np.concatenate([N, yN[take]]), np.concatenate([of, of[to]])
 
-    fT, fN = fills(L, np.concatenate([walks[slabby], Y[take]]), Y[(kind == 0) & ~take])
+    fT, fN = fills(L, np.concatenate([T[:len(walks)][slabby], Y[take]]), Y[(kind == 0) & ~take])
     rep["fills_m2"] = m2(fT)
     if len(fT):
         T, N, of = np.concatenate([T, fT]), np.concatenate([N, fN]), np.concatenate([of, of[cKDTree(walks[:, :2]).query(fT.mean(1)[:, :2])[1]]])
