@@ -103,12 +103,15 @@ player's PC).
 | `tools/build_pack.gd` | Exported zone to Godot resources and `.pck`; stops at a material without a licence or from BeamNG |
 | `tools/make_synth.py` | A small made-up zone, to work without the map |
 
+New vehicles (cars, boats, motorbikes, on foot) and getting in and out: [garage/README.md](garage/README.md).
+
 ## Tests
 
 ```
 godot --headless --fixed-fps 120 --path godot/game --script res://tests/flat_test.gd -- --car=0      # a car (0, 1, 2) on a plane
 godot --headless --fixed-fps 120 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno   # the fighter (needs ti_0_0); --only=start, turn, crash, land, car
 godot --headless --max-fps 100 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno --only=fast   # does the map keep up at 900 km/h
+godot --headless --fixed-fps 120 --path godot/game res://tests/garage_test.tscn -- --packages=<f> --spawn=agno --traffic=1   # every vehicle fits its sizes; getting out, in, from one into another
 xvfb-run godot --fixed-fps 30 --path godot/game res://tests/jet_look.tscn -- --packages=<f> --spawn=agno --list="runway;air,350,140"   # pictures of it
 godot --headless --fixed-fps 120 --path godot/game --script res://tests/drift_test.gd -- --part=gears  # gearbox, clutch, aids; --part=drift: the drift mode
 xvfb-run godot --fixed-fps 60 --path godot/game res://tests/driving_test.tscn -- --packages=<f>          # the keys of all that in the game
