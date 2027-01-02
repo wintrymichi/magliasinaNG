@@ -464,7 +464,7 @@ func _draw() -> void:
 		draw_rect(Rect2(at + Vector2(long / m * i, 0), Vector2(long / m, 6)), MapStyle.INK, i % 2 == 0)
 		draw_rect(Rect2(at + Vector2(long / m * i, 0), Vector2(long / m, 6)), MapStyle.INK, false, 1.0)
 	var end := "%d m" % roundi(long * 4) if long < 250.0 else "%s km" % str(snappedf(long * 4 / 1000.0, 0.1)).trim_suffix(".0").replace(".", ",")
-	var name_m: float = _map.tiles.levels[_map.tiles.level_for(m)].m if _map.tiles.levels else 0.0
+	var name_m: float = _map.tiles.levels[_map.tiles.level_for(m)].m if _map.tiles.sharp(m) else 0.0
 	draw_string(f, at + Vector2(long / m * 4 + 12, 8), end, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, MapStyle.INK)
 	draw_string(UiTheme.font(500, 88), at + Vector2(long / m * 4 + 90, 8), "Carta nazionale %s, © swisstopo" % TicinoMap.scale_name(name_m) if name_m else "© swisstopo",
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 15, MapStyle.SOFT)
@@ -482,16 +482,16 @@ func _kilometres(f: Font, at: Vector2, v: float) -> void:
 func _draw_map() -> void:
 	_view.draw_rect(Rect2(Vector2.ZERO, _view.size), MapStyle.PAPER)
 	_view.draw_set_transform(_view.size / 2.0, 0.0, Vector2.ONE / m)
-	_map.tiles.draw(_view, mid, _view.size / 2.0 * m, m)
-	var fine: bool = _map.tiles.levels.is_empty() or _map.tiles.levels[-1].m > 8.0
-	if fine and m < 9.0:
+	if _map.tiles.sharp(m):
+		_map.tiles.draw(_view, mid, _view.size / 2.0 * m, m)
+	else:
 		draw_roads(_view, _map.roads, mid, Rect2(to_map(Vector2(0, _view.size.y)), _view.size * m), m)
 	_view.draw_set_transform(Vector2.ZERO)
 
 
 ## The roads themselves, where only the overview of the printed map is there.
 static func draw_roads(on: CanvasItem, roads: MapRoads, mid_at: Vector2, r: Rect2, scale_m: float) -> void:
-	var l := roads.lines(r)
+	var l := roads.lines(r, 20000, 3 if scale_m > 3.5 else 0)
 	for i in 2:
 		for j in l[i].size():
 			l[i][j] = Vector2(l[i][j].x - mid_at.x, mid_at.y - l[i][j].y)
@@ -534,10 +534,32 @@ func _draw_names(r: Rect2, taken: Dictionary, cell: float) -> void:
 	_over.draw_set_transform(Vector2.ZERO)
 
 
+## The names of the villages, where the printed map is missing.
+func _draw_towns(r: Rect2, taken: Dictionary, cell: float) -> void:
+	for t: Array in _map.places.towns():
+		if not r.has_point(t[0]):
+			continue
+		var f := UiTheme.font(500 if t[2] else 750, 82)
+		var w := f.get_string_size(t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+		var at := to_view(t[0]) - Vector2(w / 2.0, -7.0)
+		var cells := []
+		for x in range(0, int(w + cell), int(cell)):
+			for y: float in [-16.0, -8.0, 0.0]:
+				cells.append(Vector2i(((at + Vector2(x, y)) / cell).floor()))
+		if cells.any(func(c: Vector2i) -> bool: return taken.has(c)):
+			continue
+		for c: Vector2i in cells:
+			taken[c] = true
+		_over.draw_string_outline(f, at, t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 8, MapStyle.PAPER)
+		_over.draw_string(f, at, t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, MapStyle.ENAMEL if t[2] else MapStyle.INK)
+
+
 func _draw_marks() -> void:
 	var seen := Rect2(to_map(Vector2(0, _view.size.y)), _view.size * m)
 	var s := roundi(clampf(8.0 / m, 11.0, 17.0))
 	var taken := {}                              # squares of less than a plate: where houses stand close not one over the other, nor over a name
+	if not _map.tiles.sharp(m) and _map.places.ready():
+		_draw_towns(seen, taken, s * 0.8)
 	if m < NAMES and _map.roads.ready():
 		_draw_names(seen, taken, s * 0.8)
 	if m < PLATES and _map.places.ready():

@@ -109,7 +109,7 @@ player's PC).
 | `race/race_panel.gd`, `race/race_draw.gd`, `race/race_page.gd` | Clock, gap, climb and next bend while driving; the result; the page in the menu |
 | `ui/map/ticino_map.gd` | The map's data, loaded once on a worker thread; `TicinoMap.sheet(centre, px, metres a pixel)` is a piece of it as a texture (loading screen) |
 | `ui/map/map_page.gd`, `map_style.gd` | The map over the whole screen, in the menu's layer (`GameMenu.open_map`): mouse, keys, gamepad, search, the signpost that takes one there |
-| `ui/map/map_tiles.gd` | The printed map in squares out of `.tmap` files: `ui/map/overview.tmap` is in the game, `ticino.tmap` with every scale lies in `zones` beside the packs (without it the roads are drawn). Made by [`../export/map/fetch_swisstopo.py`](../export/map/fetch_swisstopo.py) where swisstopo can be reached |
+| `ui/map/map_tiles.gd` | The printed map in squares out of `.tmap` files: `ui/map/overview.tmap` is in the game, `ticino.tmap` with every scale (866 MB) lies in `zones` beside the packs (without it the roads and village names are drawn from 10 m a pixel on). Made by [`../export/map/fetch_swisstopo.py`](../export/map/fetch_swisstopo.py) where swisstopo can be reached |
 | `ui/map/map_roads.gd`, `roads.bin` | Every road with its name; `nearest()` is used by the R key, the map and the minimap. Made by `../export/map/roads.py`: again when the level's roads change |
 | `ui/map/map_places.gd`, `places.bin` | Addresses and names, and the search. Made by `../export/map/places.py` |
 | `ui/map/minimap.gd` | The minimap at the bottom left (option "Minimappa"); the climb of a race stands above it |
