@@ -1,7 +1,7 @@
 #[compute]
 #version 450
 // The traced light, step 2: mixed with that of the pictures before, where they showed the same place.
-#include "rt_frame.glslinc"
+#include "rt_frame.glslinc"                // frame 2: the import does not see that an included file has changed, this number has to
 
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 0, binding = 0, rgba32f) uniform writeonly image2D result;            // light, how many pictures are in it

@@ -228,6 +228,7 @@ func done() -> bool:
 func _bake_sky() -> void:
 	var img := RenderingServer.environment_bake_panorama(daylight.env.get_rid(), false, Vector2i(512, 256))
 	if img == null or img.is_empty():
+		_sky_in = 0.2                    # the engine has not drawn this sky yet
 		return
 	_sky = ImageTexture.create_from_image(img)
 	if OS.is_debug_build() and hurry:
