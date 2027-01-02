@@ -1165,7 +1165,7 @@ def stone_kerbs(root, report=None):
 
 
 def pavement_step(root, name, report=None):
-    """walk_slabs or street_order on the finished level; both may run again."""
+    """walk_slabs, lawn_kerbs, sett_edges or street_order on the finished level. They may run again: lawn_kerbs lays no stone where one stands."""
     import importlib
     import finish_guard as fg
     import zone_names
@@ -1231,7 +1231,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         hand = [n for n in a.steps if n not in ("zebra_photo", "lines_orto", "citta", "under_decks", "mouth_ramps", "lugano_corsie", "acqua", "one_tree", "trees_off_houses",
-                                                "entrance_signs", "dirt_roads", *BRANDS, "house_looks", "calm_lines", "low_tubes", "clean_ground", "street_ground", "piazze", "stone_kerbs", "walk_slabs", "street_order",
+                                                "entrance_signs", "dirt_roads", *BRANDS, "house_looks", "calm_lines", "low_tubes", "clean_ground", "street_ground", "piazze", "stone_kerbs", "walk_slabs", "lawn_kerbs", "sett_edges", "street_order",
                                                 "traffic_lights", "road_lamps", "shared_edits",
                                                 "textures_dds")]      # these after the others, in this order
         import fault_count
@@ -1277,7 +1277,7 @@ def main(argv=None):
             apart(piazze, a.root, a.report.replace(".json", "_piazze.json") if a.report else None)
         if "stone_kerbs" in a.steps:                         # after every step that moves a pavement or looks at its materials
             apart(stone_kerbs, a.root, a.report.replace(".json", "_stone_kerbs.json") if a.report else None)
-        for name in ("walk_slabs", "street_order"):          # on the stones of stone_kerbs
+        for name in ("walk_slabs", "lawn_kerbs", "sett_edges", "street_order"):          # on the stones of stone_kerbs
             if name in a.steps:
                 apart(pavement_step, a.root, name, a.report.replace(".json", f"_{name}.json") if a.report else None)
         if "traffic_lights" in a.steps:                      # on the final roads, paint and pavements, before the lamps look for free places
