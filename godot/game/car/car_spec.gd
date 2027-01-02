@@ -3,13 +3,37 @@ extends RefCounted
 ## The numbers of one car: engine, gearbox, drive, springs, brakes. Our own cars, not copies of real models.
 
 var name := ""
-var flies := false                     ## the jet (air/): of the rest only name, about, mass, com and inertia count
+var kind := "car"                      ## car, or what has a Ride: jet, boat, bike, foot (garage/README.md). Of those only name, about, mass, com, inertia and hull count
+var order := 100                       ## in the menu, after the cars of all()
+var races := true                      ## may drive the hill climbs
+var sub := ""                          ## the same in place of "Trazione anteriore"
+var facts := ""                        ## the line under the name in the menu, in place of power and weight
 var about := ""                        ## how it drives, for the menu
 var sim := "2.0 TSI EA888"             ## which engine of godot/engine_sim it sounds like; never shown
 var paint := Color(0.55, 0.045, 0.04)
 var mass := 1290.0
 var com := Vector3(0, 0.50, -0.14)     ## centre of mass; -z is forwards
 var inertia := Vector3(1850, 2050, 460)
+
+# size: left alone it is the compact car's
+var wheelbase := 2.60
+var track := 1.54
+var hub := 0.42                        ## height of the suspension's upper end
+var travel := 0.20
+var radius := 0.32
+var wheel_inertia := 1.1
+var hull: Array[Vector3] = [Vector3(1.68, 0.50, 3.95), Vector3(0, 0.55, 0)]      ## size and place of the two boxes that collide
+var cab: Array[Vector3] = [Vector3(1.35, 0.55, 2.1), Vector3(0, 1.08, 0.35)]
+
+# looks: CarBody has those of the first three cars
+var file := ""                         ## car/models/<file>.glb
+var eyes: Array[Vector3] = []          ## bonnet, driver
+var dials := []                        ## as CarBody.DIALS; [] if the model has none of that kind
+var rim := 0.228                       ## m, radius of the rim inside the tyre
+var blocks := false                    ## tyres for loose ground
+var rim_colour := Color(0, 0, 0, 0)    ## linear
+var chase := Vector2(5.9, 1.15)        ## camera: m behind, height of what it looks at
+var circle := Vector2(6.6, 0.75)       ## the same round the car in the menu
 var drag := 0.40                       ## N per (m/s)2
 var downforce := 0.18
 
@@ -54,14 +78,20 @@ func drive_name() -> String:
 
 
 static func all() -> Array[CarSpec]:
-	return [compact(), sport(), rally()]
+	return [compact(), sport(), rally()]                      # Garage.specs() has them all
 
 
-## The fighter, for the menu's page and for the game; the races and the tests want the cars, so it is not in all().
+## The fighter (garage/jet.gd).
 static func jet() -> CarSpec:
 	var s := CarSpec.new()
 	s.name = "Caccia"
-	s.flies = true
+	s.kind = "jet"
+	s.order = 900
+	s.sub = "Un motore, postbruciatore"
+	s.facts = "%d km/h, da pilotare" % JetFlight.MOST_KMH
+	s.races = false
+	s.hull = [Vector3(1.5, 1.2, 12.6), Vector3(0, 1.95, -0.6)]
+	s.circle = Vector2(15.0, 1.6)
 	s.about = "Parte dalla pista di Lugano-Agno. Con l'aiuto al volo si raddrizza da solo e non va in stallo; senza, fa le acrobazie."
 	s.mass = JetFlight.MASS
 	s.com = Vector3(0, 1.85, 0.62)
