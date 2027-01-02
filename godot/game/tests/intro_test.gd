@@ -12,6 +12,8 @@ func _ok(what: String, ok: bool) -> void:
 
 
 func _shot(name: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return                               # no pictures, the order of things can be tested all the same
 	await RenderingServer.frame_post_draw
 	get_window().get_texture().get_image().save_png("%s/intro_%s.png" % [Game.option("out", "/tmp/shots"), name])
 
