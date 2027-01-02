@@ -733,7 +733,7 @@ func load_now(dist := 500.0) -> void:
 	# the fine levels of what stands here come after their tiles
 	levels.again()
 	since = Time.get_ticks_msec()
-	while not index.zones.is_empty() and levels.missing > 0 and Time.get_ticks_msec() - since < STUCK_MS:
+	while not index.zones.is_empty() and (levels.missing if dist > Levels.WAIT_M else levels.missing_here) > 0 and Time.get_ticks_msec() - since < STUCK_MS:
 		await get_tree().process_frame
 	budget_ms = ADD_BUDGET_MS
 	stats = {"added": 0, "worst_add_ms": 0.0, "worst_kind": ""}

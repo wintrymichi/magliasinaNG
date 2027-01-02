@@ -1547,7 +1547,9 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
 - 3D was off the whole time, as it should be. "draws" in the log counts the 2D of the screen too.
 - A transparent SubViewport holds colours with their alpha multiplied in. Blended as premultiplied, it does not fade with `modulate` (only the alpha goes): `picture_over.gdshader` takes it out again.
   `MODULATE` is no name in a canvas shader of 4.8.
-- The way back from the free camera took everything away and loaded it again. Now what both places need stays (up to 7 km): 1.2 km 4.1 s, 5 km 9.0 s instead of 12.9 s, headless. In the first version the
+- The way back from the free camera took everything away and loaded it again. Now what both places need stays (up to 7 km). From 1.2 km it took 4.1 s headless; the gain from farther away is not proven, the PC must tell. In the first version the
   guess was that tiles were still waiting to be freed after the flight: counted, there were none.
 - `TicinoWorld.clear()` freed 47,000 nodes in one frame (2.7 s on the PC), and new ones came before the card had given anything back. Now they go 20 ms a frame behind the screen, and nothing new
   starts until they are gone.
+- The same jump took 7 s in one run and 13 in the next, with old and new code: the loading screen waited until no fine level was missing anywhere, and every tile that came meanwhile brought new ones.
+  It waits for those nearer than 500 m now (`Levels.missing_here`); three runs then ended with the same 376 tiles. Measure a time twice before calling a change faster.
