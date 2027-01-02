@@ -31,6 +31,15 @@ var _rows := {}                  # action -> [keyboard Button, gamepad Button]
 var _waiting := ""               # the action that waits for a key
 var _hint := UiTheme.label("", 16, 500, UiTheme.MUTED)
 var cars := CarsPage.new(_hook)
+## The page "Video": [title, keys]; an option that is in none comes under "Altro".
+const PICTURE := [["Finestra", ["window", "vsync", "fps", "driver", "intro"]],
+	["Qualità", ["quality", "scale", "aa", "textures", "relief", "detail", "view"]],
+	["Luce e ombre", ["shadows", "ao", "bounce", "reflections", "paint_mirror", "lake", "lights", "glow", "exposure"]],
+	["Natura", ["grass", "tall", "woods", "clouds"]],
+	["Effetti", ["smoke", "motion_blur", "focus", "film"]]]
+## The page "Comandi": [beginning of the action's key, title]
+const KEY_GROUPS := [["", "Guida"], ["gear_", "Leva del cambio"], ["bike_", "Moto"], ["boat_", "Barca"], ["jet_", "Jet"], ["foot_", "A piedi"]]
+const LOW := ["cars", "environment", "sound"]     ## pages at the bottom, with the car and the place in sight over them
 var _turned := 0.0               # how far the player turned the view of the car, not taken yet
 
 
@@ -41,7 +50,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	_pad_navigation()
-	_root.theme = UiTheme.make()
+	_root.theme = UiTheme.sheet()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
 	var all := HBoxContainer.new()
@@ -50,11 +59,11 @@ func _ready() -> void:
 	_root.add_child(all)
 
 	var column := PanelContainer.new()
-	column.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.PANEL, Vector2(30, 34), 0))
+	column.add_theme_stylebox_override("panel", _column_box())
 	column.custom_minimum_size.x = 400
 	all.add_child(column)
 	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 6)
+	left.add_theme_constant_override("separation", 2)
 	column.add_child(left)
 	var logo := TextureRect.new()
 	logo.texture = preload("res://ui/brand/logo_sign.png")
@@ -64,7 +73,7 @@ func _ready() -> void:
 	logo.custom_minimum_size = Vector2(340, 78)
 	left.add_child(logo)
 	var gap := Control.new()
-	gap.custom_minimum_size.y = 34
+	gap.custom_minimum_size.y = 22
 	left.add_child(gap)
 	_go.theme_type_variation = "Primary"
 	_go.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -72,7 +81,7 @@ func _ready() -> void:
 	left.add_child(_go)
 	_hook(_go)
 
-	_frame.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.PANEL, Vector2(36, 30), 6))
+	_frame.add_theme_stylebox_override("panel", NeatLine.new())
 	_frame.visible = false
 	var around := UiTheme.margins(34)
 	around.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -90,9 +99,10 @@ func _ready() -> void:
 		close()
 		race_left.emit())
 	cars.chosen.connect(func(s: CarSpec, c: Color) -> void: car_chosen.emit(s, c))
-	_add_page(left, "cars", "Auto", cars)
+	_add_page(left, "cars", "Veicoli", cars)
 	if has_node("/root/Driving"):
 		_add_page(left, "driving", "Cambio e aiuti", _driving_page())
+	_add_page(left, "environment", "Ambiente", _environment_page())
 	_add_page(left, "controls", "Comandi", _controls_page())
 	if has_node("/root/Sound"):
 		_add_page(left, "sound", "Audio", _sound_page(get_node("/root/Sound")))
@@ -175,7 +185,7 @@ func _add_page(column: Control, key: String, title: String, page: Control) -> vo
 	_entries[key] = b
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 16)
-	body.add_child(UiTheme.label(title, 32, 750))
+	body.add_child(UiTheme.label(title, 46, 850, UiTheme.PAPER, 75))
 	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(page)
 	body.visible = false
@@ -189,7 +199,7 @@ func _show_page(key: String) -> void:
 	_page = key
 	_frame.visible = key != ""
 	# the car stays in sight over its page
-	_frame.size_flags_vertical = Control.SIZE_SHRINK_END if key == "cars" else Control.SIZE_EXPAND_FILL
+	_frame.size_flags_vertical = Control.SIZE_SHRINK_END if key in LOW else Control.SIZE_EXPAND_FILL
 	for k: String in _pages:
 		_pages[k].visible = k == key
 		_entries[k].set_pressed_no_signal(k == key)
@@ -209,7 +219,7 @@ static func _scroll(inside: Control) -> ScrollContainer:
 
 # ---------------------------------------------------------------- the car
 func shows_car() -> bool:
-	return visible and _page == "cars"
+	return visible and _page in LOW
 
 
 func _drag(e: InputEvent) -> void:
@@ -231,21 +241,25 @@ func take_turn(dt: float) -> float:
 # ---------------------------------------------------------------- gearbox and assists
 func _driving_page() -> Control:
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
+	v.add_theme_constant_override("separation", 14)
 	var driving := get_node("/root/Driving")
 	var all: Dictionary = driving.get("OPTIONS")
 	for k: String in all:
-		var grid := _pairs()
-		_options(grid, driving, [k])
-		grid.get_child(0).custom_minimum_size.x = 260
-		v.add_child(grid)
+		if k == "traffic":
+			continue                         # on the page "Ambiente"
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 24)
+		_options(row, driving, [k])
+		row.get_child(0).custom_minimum_size.x = 240
+		row.get_child(1).custom_minimum_size.x = 210
+		row.get_child(1).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if all[k].size() > 3:
-			var l := UiTheme.label(all[k][3], 15, 500, UiTheme.MUTED)
+			var l := UiTheme.label(all[k][3], 16, 500, UiTheme.MUTED)
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			v.add_child(l)
-		var gap := Control.new()
-		gap.custom_minimum_size.y = 8
-		v.add_child(gap)
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(l)
+		v.add_child(row)
 	return _scroll(v)
 
 
@@ -323,29 +337,38 @@ func _controls_page() -> Control:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	v.add_child(_hint)
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 7)
-	for t: String in ["Comando", "Tastiera", "Gamepad o volante"]:
-		grid.add_child(UiTheme.label(t, 15, 650, UiTheme.MUTED))
-	# the places of the H lever come last, few need them
-	var lever := func(a: String) -> bool: return a.begins_with("gear_")
-	var all := Controls.ACTIONS.keys()
-	for a: String in all.filter(func(k: String) -> bool: return not lever.call(k)) + all.filter(lever):
-		var l := UiTheme.label(Controls.ACTIONS[a][0])
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(l)
-		_rows[a] = []
-		for i in 2:
-			var b := Button.new()
-			b.custom_minimum_size.x = 270
-			b.clip_text = true
-			b.pressed.connect(_wait.bind(a, i))
-			_hook(b)
-			grid.add_child(b)
-			_rows[a].append(b)
-	var s := _scroll(grid)
+	var all := VBoxContainer.new()
+	all.add_theme_constant_override("separation", 8)
+	var left := Controls.ACTIONS.keys()
+	for group: Array in KEY_GROUPS:
+		# the first takes what no other prefix has
+		var mine := left.filter(func(k: String) -> bool:
+			return k.begins_with(group[0]) if group[0] else not KEY_GROUPS.any(func(g: Array) -> bool: return g[0] and k.begins_with(g[0])))
+		if mine.is_empty():
+			continue
+		all.add_child(_heading(group[1]))
+		var grid := GridContainer.new()
+		grid.columns = 3
+		grid.add_theme_constant_override("h_separation", 10)
+		grid.add_theme_constant_override("v_separation", 6)
+		all.add_child(grid)
+		if group[0] == "":
+			for t: String in ["Comando", "Tastiera", "Gamepad o volante"]:
+				grid.add_child(UiTheme.label(t, 15, 650, UiTheme.MUTED))
+		for a: String in mine:
+			var l := UiTheme.label(Controls.ACTIONS[a][0])
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			grid.add_child(l)
+			_rows[a] = []
+			for i in 2:
+				var b := Button.new()
+				b.custom_minimum_size.x = 270
+				b.clip_text = true
+				b.pressed.connect(_wait.bind(a, i))
+				_hook(b)
+				grid.add_child(b)
+				_rows[a].append(b)
+	var s := _scroll(all)
 	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(s)
 	var look := _pairs()
@@ -432,15 +455,94 @@ func _sound_page(sound: Node) -> Control:
 		s.custom_minimum_size = Vector2(320, 34)
 		s.value_changed.connect(func(v: float) -> void: sound.call("set_volume", k, v))
 		grid.add_child(s)
-	return _scroll(grid)
+	return grid
 
 
 func _picture_page() -> Control:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	var left := {}                           # key -> where it is from
+	for k: String in Settings.OPTIONS:
+		if k not in Settings.LOOK:
+			left[k] = Settings
+	for k: String in Graphics.OPTIONS:
+		if k not in Graphics.ENVIRONMENT:
+			left[k] = Graphics
+	var groups := PICTURE.duplicate()
+	var known: Array = PICTURE.reduce(func(a: Array, g: Array) -> Array: return a + g[1], [])
+	groups.append(["Altro", left.keys().filter(func(k: String) -> bool: return k not in known)])
+	for g: Array in groups:
+		var keys: Array = g[1].filter(func(k: String) -> bool: return left.has(k))
+		if keys.is_empty():
+			continue
+		v.add_child(_heading(g[0]))
+		var grid := _pairs()
+		for k: String in keys:
+			_options(grid, left[k], [k])
+			grid.get_child(-2).custom_minimum_size.x = 330
+		v.add_child(grid)
+	return _scroll(v)
+
+
+static func _heading(text: String) -> Control:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	var l := UiTheme.label(text, 24, 800, UiTheme.PAPER, 80)
+	v.add_child(l)
+	var line := ColorRect.new()
+	line.color = UiTheme.INK_TEXT
+	line.custom_minimum_size.y = 2
+	v.add_child(line)
+	return v
+
+
+## The world, not the picture: hour, weather, roads, traffic. Every choice is a button, because there are few and one sees at once what
+## they do.
+func _environment_page() -> Control:
 	var grid := _pairs()
-	_options(grid, Settings, Settings.OPTIONS.keys().filter(func(k: String) -> bool: return k not in Settings.LOOK))
-	if has_node("/root/Graphics"):
-		_options(grid, get_node("/root/Graphics"))
-	return _scroll(grid)
+	grid.add_theme_constant_override("h_separation", 24)
+	grid.add_theme_constant_override("v_separation", 8)
+	for k: String in Graphics.ENVIRONMENT:
+		if Graphics.OPTIONS.has(k):
+			_choices(grid, Graphics, k)
+	_choices(grid, Driving, "traffic")
+	return grid
+
+
+func _choices(grid: Control, from: Node, key: String) -> void:
+	var o: Array = from.get("OPTIONS")[key]
+	var l := UiTheme.label(o[0], 17, 600)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	grid.add_child(l)
+	var row := HFlowContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
+	grid.add_child(row)
+	for i in o[1].size():
+		var b := Button.new()
+		b.text = o[1][i]
+		b.toggle_mode = true
+		b.add_theme_font_size_override("font_size", 16)
+		b.pressed.connect(func() -> void: from.call("set_option", key, i))
+		_hook(b)
+		row.add_child(b)
+	row.set_meta("key", key)
+	var show_it := func() -> void:
+		for i in row.get_child_count():
+			row.get_child(i).set_pressed_no_signal(i == from.call("get_option", key))
+	show_it.call()
+	from.connect("changed", func(_k: String) -> void: show_it.call())
+	row.visibility_changed.connect(show_it)
+	for b: Button in row.get_children():
+		b.pressed.connect(show_it)               # pressing the chosen one leaves it chosen
+
+
+## The column on the left: paper with a strong line on its right, and the land's height lines faintly under the entries.
+static func _column_box() -> StyleBox:
+	var s := UiTheme.box(UiTheme.SHEET, Vector2(30, 30), 0, UiTheme.INK_TEXT)
+	s.border_width_right = 3
+	return s
 
 
 static func _pairs() -> GridContainer:
@@ -460,7 +562,7 @@ func _options(grid: Control, from: Node, keys := []) -> void:
 		for c: String in all[k][1]:
 			o.add_item(c)
 		o.selected = from.call("get_option", k)
-		o.custom_minimum_size.x = 280
+		o.custom_minimum_size.x = 320
 		o.item_selected.connect(func(i: int) -> void: from.call("set_option", k, i))
 		# it can change elsewhere (F11)
 		o.visibility_changed.connect(func() -> void: o.selected = from.call("get_option", k))
@@ -479,7 +581,6 @@ func _credits_page() -> Control:
 	t.add_theme_font_override("bold_font", UiTheme.font(700))
 	t.add_theme_font_size_override("normal_font_size", 17)
 	t.add_theme_font_size_override("bold_font_size", 17)
-	t.add_theme_color_override("default_color", UiTheme.PAPER)
 	# long: put together only when it is read
 	t.visibility_changed.connect(func() -> void:
 		if t.is_visible_in_tree() and t.text == "":

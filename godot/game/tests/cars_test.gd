@@ -78,9 +78,25 @@ func _ready() -> void:
 	driving.set_option("gearbox", 1)
 	_ok("a choice is taken", driving.get_option("gearbox") == 1)
 	driving.set_option("gearbox", before)
+	g.menu._show_page("environment")
+	await _shot("environment")
+	var rows: Array = g.menu._pages.environment.find_children("*", "HFlowContainer", true, false)
+	var road: Control = rows.filter(func(r: Control) -> bool: return r.get_meta("key") == "road")[0]
+	var had_road: int = Graphics.get_option("road")
+	(road.get_child(2) as Button).pressed.emit()
+	_ok("the road is wet, and its button says so", Graphics.get_option("road") == 2 and road.get_child(2).button_pressed
+			and not road.get_child(0).button_pressed)
+	Graphics.set_option("road", had_road)
+	_ok("the environment has the traffic and the weather", rows.any(func(r: Control) -> bool: return r.get_meta("key") == "traffic")
+			and rows.any(func(r: Control) -> bool: return r.get_meta("key") == "weather"))
+	g.menu._show_page("picture")
+	var seen: int = g.menu._pages.picture.find_children("*", "OptionButton", true, false).size()
+	_ok("every other option is on the page of the picture", seen == Graphics.OPTIONS.size() - Graphics.ENVIRONMENT.size()
+			+ Settings.OPTIONS.size() - Settings.LOOK.size())
+	await _shot("picture")
 	g.menu._show_page("controls")
 	await _shot("controls")
-	_ok("a row for each action", g.menu._rows.size() == Controls.ACTIONS.size() and g.menu._rows.keys()[-1].begins_with("gear_"))
+	_ok("a row for each action", g.menu._rows.size() == Controls.ACTIONS.size())
 	g.menu.close()
 	await get_tree().process_frame
 	await get_tree().process_frame

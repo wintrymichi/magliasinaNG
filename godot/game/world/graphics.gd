@@ -29,7 +29,7 @@ const OPTIONS := {
 	"clouds": ["Nuvole", ["Basse", "Medie", "Alte", "Ultra"], 2],
 	"lights": ["Luci notturne", ["Poche", "Medie", "Tante", "Massime"], 2],
 	"glow": ["Bagliore delle luci", ["No", "Sì"], 1],
-	"mist": ["Nebbia volumetrica", ["No", "Leggera", "A banchi", "Fitta"], 2],
+	"mist": ["Nebbia", ["No", "Leggera", "A banchi", "Fitta"], 2],
 	"lake": ["Lago a specchio", ["Quello che si vede", "Completo (pesante)"], 0],
 	"smoke": ["Fumo, polvere e spruzzi", ["No", "Leggeri", "Densi", "Volumetrici"], 3],
 	"motion_blur": ["Sfocatura di movimento", ["No", "Leggera", "Forte"], 1],
@@ -39,8 +39,10 @@ const OPTIONS := {
 	"road": ["Strade", ["Asciutte", "Umide", "Bagnate, con pozzanghere"], 0],
 	"time": ["Ora del giorno", ["Alba", "Mattina", "Mezzogiorno", "Pomeriggio", "Tramonto", "Crepuscolo", "Notte"], 3],
 	"time_flow": ["Il tempo passa", ["No", "Lento (un giorno in 2 ore)", "Veloce (un giorno in 24 minuti)"], 0],
-	"weather": ["Cielo", ["Sereno", "Poco nuvoloso", "Nuvoloso", "Coperto"], 1],
+	"weather": ["Meteo", ["Sereno", "Poco nuvoloso", "Nuvoloso", "Coperto"], 1],
 }
+## Not the picture but the world: the menu shows these on its page "Ambiente", all the others on "Video".
+const ENVIRONMENT := ["time", "time_flow", "weather", "mist", "road"]
 ## What Bassa, Media, Alta and Ultra mean. Ray tracing is never part of them: it is the player's own choice.
 const PRESETS := {
 	"scale": [3, 4, 4, 4], "aa": [1, 3, 4, 4], "shadows": [0, 1, 2, 3], "ao": [0, 1, 1, 2], "reflections": [0, 0, 1, 1],

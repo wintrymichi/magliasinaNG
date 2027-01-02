@@ -258,7 +258,7 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	_jump += 1
 	var mine := _jump
 	if screen:
-		loading.begin(GameMenu.pretty(place.get("name", "")), world, "Mappa " + map_version())
+		loading.begin(GameMenu.pretty(place.get("name", "")), world, "Mappa " + map_version(), place)
 		if get_tree().current_scene == self and not place.has("race") and not place.has("jet") and place.has("name"):
 			Settings.remember_place(place.name)
 		await get_tree().process_frame
