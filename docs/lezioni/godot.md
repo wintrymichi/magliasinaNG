@@ -434,6 +434,12 @@
 - After a merge that brings a new `class_name` the game must be imported once (`godot --headless --path game --import`): without it `FarLights` was unknown, the
   picture run printed script errors for ten minutes and 15 MB. `traffic_test.tscn --hit=1` needs `--fixed-fps 60`: without it the soft hit failed once.
 
+- Liveries (2.1.2027): a picture chosen in the shader by the direction of a face gave a dotted line along every corner: the four pixels of a group asked for
+  different views. Read all views first, choose afterwards. `make_liveries.py` holds VIEWS and SIZES, `traffic.gdshader` the same numbers: change both.
+- `ticino.net` counts from the corner of tile 0_0, which is BeamNG's (-7230, -4731), not its origin: the first outline of the Blenio valley lay 8 km off and
+  the coach never came. `traffic_sim_test.gd` now prints which kinds drove (`kinds:`).
+- `cars/traffic/bus.py` and `build.py` have CRLF line ends: Python's `open().write()` without `newline=""` turns the whole file into a change.
+
 ## The game stops for ever while loading (31.12.2026)
 - `jump_test` froze in 5 of 5 runs after the new trees, and on the PC 6 of 9 starts did, with three copies at once. The tests of the
   merge had passed: jump_test had run just before it, not after. Run it after every merge that touches loading.

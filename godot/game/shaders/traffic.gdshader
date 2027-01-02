@@ -9,6 +9,33 @@ uniform float burnt = 0.0;
 uniform vec4 paints[16] : source_color;
 uniform sampler2D glyphs : source_color, filter_linear_mipmap_anisotropic, repeat_disable;     // 0-9, A-Z, the two arms, a dot, nothing
 
+uniform sampler2DArray liveries : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+
+// Width, height and length that the pictures of a livery span; SIZES in godot/cars/traffic/make_liveries.py, in the same order.
+const vec3 SPAN[5] = {vec3(1.90, 1.60, 4.80), vec3(1.94, 1.78, 4.58), vec3(2.60, 3.30, 12.0), vec3(2.60, 3.50, 12.3), vec3(2.60, 3.50, 12.3)};
+
+// One view of a livery: where it lies in the picture, its middle, and what a metre to the right and down is there.
+vec3 seen(float k, vec4 view, vec2 mid, vec3 across, vec3 down, vec3 dx, vec3 dy) {
+	vec2 uv = clamp(mid + vec2(dot(spot, across), dot(spot, down)), vec2(0.004), vec2(0.996));
+	return textureGrad(liveries, vec3(view.xy + uv * view.zw, k), vec2(dot(dx, across), dot(dx, down)) * view.zw, vec2(dot(dy, across), dot(dy, down)) * view.zw).rgb;
+}
+
+// Police and buses: the picture of the side that the face looks to (VIEWS in make_liveries.py). All three are read and one is taken: chosen
+// before reading, the four pixels of a group can ask for different pictures, and a dotted line ran along every corner.
+vec3 livery(int k) {
+	vec3 span = SPAN[clamp(k, 0, 4)];
+	vec3 n = abs(faces);
+	vec3 dx = dFdx(spot);
+	vec3 dy = dFdy(spot);
+	vec3 down = vec3(0.0, -1.0 / span.y, 0.0);
+	float right = faces.x > 0.0 ? 1.0 : 0.0;
+	float back = faces.z > 0.0 ? 1.0 : 0.0;
+	vec3 top = seen(float(k), vec4(0.0, 0.54, 1.0, 0.16), vec2(0.5), vec3(0.0, 0.0, 1.0 / span.z), vec3(-1.0 / span.x, 0.0, 0.0), dx, dy);
+	vec3 side = seen(float(k), vec4(0.0, 0.27 - 0.27 * right, 1.0, 0.27), vec2(0.5, 1.0), vec3(0.0, 0.0, (1.0 - 2.0 * right) / span.z), down, dx, dy);
+	vec3 end = seen(float(k), vec4(0.5 * back, 0.70, 0.5, 0.30), vec2(0.5, 1.0), vec3((2.0 * back - 1.0) / span.x, 0.0, 0.0), down, dx, dy);
+	return faces.y > max(n.x, n.z) ? top : (n.x > n.z ? side : end);
+}
+
 // Which sign stands at place k. Swiss: arms TI.123456 arms, in front without the arms. Italian: AB 123 CD.
 int sign_at(int k, int number, bool italian, bool rear) {
 	if (italian) {
@@ -60,7 +87,12 @@ void fragment() {
 	SPECULAR = 0.5;
 	float blink = step(0.5, fract(TIME * 1.5));
 	if (part == 0) {
-		ALBEDO = paints[int(inst.x + 0.5)].rgb;
+		int paint = int(inst.x + 0.5);
+		if (paint < 16) {
+			ALBEDO = paints[paint].rgb;
+		} else {
+			ALBEDO = livery(paint - 16);
+		}
 		ROUGHNESS = 0.34;
 		CLEARCOAT = 0.9;
 		CLEARCOAT_ROUGHNESS = 0.06;
@@ -117,6 +149,26 @@ void fragment() {
 	} else if (part == 22) {
 		ALBEDO = vec3(0.86, 0.52, 0.01);                  // the sign of the priority road
 		ROUGHNESS = 0.45;
+	} else if (part == 23) {
+		ALBEDO = vec3(0.010, 0.085, 0.52);                // the blue lamps of the police, not lit
+		ROUGHNESS = 0.08;
+		SPECULAR = 0.7;
+	} else if (part == 24) {
+		// where a bus goes: a number of its own and STAZIONE in dots of light
+		ALBEDO = vec3(0.010);
+		ROUGHNESS = 0.12;
+		const int WORD[12] = {0, 0, 0, 39, 28, 29, 10, 35, 18, 24, 23, 14};
+		vec2 q = vec2((0.92 - spot.x) * 6.5, (inst.x < 18.5 ? 2.77 : 2.95) - spot.y) * vec2(1.0, 1.0 / 0.17);
+		if (faces.z < 0.0 && q.x > 0.0 && q.x < 12.0 && q.y > 0.0 && q.y < 1.0) {
+			int k = int(q.x);
+			int g = k == 0 ? 2 + number % 3 : (k == 1 ? (number / 7) % 10 : (k == 2 ? (number / 70) % 10 : WORD[k]));
+			vec2 cell = vec2(1.0 / 8.0, 1.0 / 5.0);
+			vec2 per = vec2(6.5, 1.0 / 0.17) * cell;
+			vec2 dx = vec2(dFdx(spot.x), dFdx(spot.y)) * per;
+			vec2 dy = vec2(dFdy(spot.x), dFdy(spot.y)) * per;
+			float ink = 1.0 - textureGrad(glyphs, (vec2(float(g % 8), float(g / 8)) + vec2(fract(q.x), q.y)) * cell, dx, dy).r;
+			EMISSION = vec3(1.0, 0.36, 0.03) * ink * (on ? 1.2 : 2.5);
+		}
 	} else if (part >= 14 && part <= 16) {
 		// a traffic light: red, yellow, green
 		vec3 c = part == 14 ? vec3(1.0, 0.03, 0.02) : (part == 15 ? vec3(1.0, 0.45, 0.02) : vec3(0.03, 1.0, 0.35));
@@ -127,6 +179,10 @@ void fragment() {
 		ALBEDO = vec3(0.006);
 		ROUGHNESS = 0.95;
 		SPECULAR = 0.1;
+	}
+	if (on && burnt <= 0.0 && inst.x > 17.5 && (part == 1 || part >= 18 && part <= 20)) {
+		// light inside the buses; from far away their panes are not see-through
+		EMISSION = part == 1 ? vec3(0.060, 0.052, 0.040) * smoothstep(1.0, 1.4, spot.y) * smoothstep(0.5, 0.9, abs(faces.x)) : (part == 20 ? ALBEDO * 0.25 : vec3(0.085, 0.074, 0.058) * (0.6 + 0.4 * faces.y));
 	}
 	if (burnt > 0.0) {
 		// soot, bare metal that has gone brown, and a little glow in the folds
