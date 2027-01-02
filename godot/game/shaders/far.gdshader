@@ -13,7 +13,7 @@ uniform float last = 0.0;
 uniform bool wood = false;             // the woods: crowns from above on them (trees/make_far_wood.py)
 uniform bool ground = false;           // the land itself: rock and alps as the near ground has them
 uniform sampler2D crowns : filter_linear_mipmap_anisotropic, repeat_enable;
-const vec3 WOOD_TONE = vec3(0.32, 0.38, 0.90);                  // the near trees' mean green over that of the packages
+const vec3 WOOD_TONE = vec3(0.68, 0.70, 1.55);                  // the near trees' mean green over that of the packages
 varying vec2 tile;
 varying float water;
 varying vec2 at;
