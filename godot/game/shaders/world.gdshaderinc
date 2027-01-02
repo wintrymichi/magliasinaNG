@@ -331,13 +331,15 @@ void fragment() {
 		float rough = ROUGHNESS;
 #ifdef BLEND
 		if (surface == EDGE) {
-			float a;
+			// across the band from a whole number to the next, and a good fifth of the bands of the map begin at -6 to -1, not at 0
+			float a, across = fract(uv.x);
 			if (made == 1) {
-				gutter_add(place, uv.x, colour, rough, a);
+				gutter_add(place, across, colour, rough, a);
 			} else {
-				edge_add(place, uv.x, length(VERTEX), n, colour, rough, a);
+				edge_add(place, across, length(VERTEX), n, colour, rough, a);
 			}
-			ALPHA = a;
+			// where the band ends, a pixel can lie a hair past the whole number: no thread of earth there
+			ALPHA = a * smoothstep(0.0, clamp(fwidth(uv.x), 0.004, 0.06), across);
 		}
 #else
 		if (surface == PAINT) {
