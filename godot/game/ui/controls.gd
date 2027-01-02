@@ -24,6 +24,8 @@ const ACTIONS := {
 	"gearbox": ["Tipo di cambio", ["k:G", "b:11"]],
 	"camera": ["Cambia visuale", ["k:C", "b:3"]],
 	"horn": ["Clacson", ["k:H", "b:7"]],
+	"radio": ["Radio: altra stazione / spenta", ["k:K", "b:15", "b:20"]],
+	"radio_next": ["Radio: prossima canzone", ["k:J"]],
 	"high_beam": ["Abbaglianti sì / no", ["k:L", "b:14"]],
 	"next_car": ["Cambia auto", ["k:V"]],
 	"assists": ["Aiuti alla guida sì / no", ["k:T", "b:13"]],
@@ -51,7 +53,7 @@ const ACTIONS := {
 	"jet_assist": ["Caccia: aiuto al volo sì / no", ["k:T", "b:12"]],
 }
 ## These work in the car and in the jet; the others only in one of the two, so a key can have a meaning in each.
-const BOTH := ["camera", "next_car", "look_back", "reset", "menu", "look_left", "look_right", "look_up", "look_down"]
+const BOTH := ["camera", "next_car", "look_back", "reset", "menu", "look_left", "look_right", "look_up", "look_down", "radio", "radio_next"]
 const DEADZONE := 0.08
 const LOOK_DEADZONE := 0.15                ## a worn stick must not turn the view by itself
 const LOOK_STICK := 2.6                    ## radians a second with the stick at its end

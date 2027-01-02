@@ -1,0 +1,679 @@
+{
+ "_": "What the radio says. Edit here; python3 godot/game/audio/radio/make_script.py writes the sheet for ElevenLabs (docs/radio_script.md). The id of a line is radio_<piece>_<number>. hours: only then. [directions] are for the voice and never shown.",
+ "voices": {
+  "delio": "Delio",
+  "mirta": "Mirta",
+  "spot": "Pubblicità",
+  "gino": "Gino"
+ },
+ "pieces": {
+  "sigla_1": {
+   "kind": "ident",
+   "lines": [
+    [
+     "delio",
+     "Radio Boccalino. La radio che si sente bene fino alla galleria."
+    ]
+   ]
+  },
+  "sigla_2": {
+   "kind": "ident",
+   "lines": [
+    [
+     "delio",
+     "[cheerful] Siete su Radio Boccalino, in diretta dal retro di un grotto. Se sentite dei piatti, è la pausa."
+    ]
+   ]
+  },
+  "sigla_3": {
+   "kind": "ident",
+   "lines": [
+    [
+     "delio",
+     "Radio Boccalino. Trasmettiamo da un garage a Cademario, ma con vista."
+    ]
+   ]
+  },
+  "sigla_4": {
+   "kind": "ident",
+   "lines": [
+    [
+     "delio",
+     "Qui il Delio. La musica è vecchia, il moderatore pure, però il caffè è fresco."
+    ]
+   ]
+  },
+  "sigla_5": {
+   "kind": "ident",
+   "lines": [
+    [
+     "spot",
+     "Radio Boccalino. Un quarto di merlot, tre quarti di fisarmonica."
+    ]
+   ]
+  },
+  "sigla_mattino": {
+   "kind": "ident",
+   "hours": [
+    5,
+    9
+   ],
+   "lines": [
+    [
+     "delio",
+     "[yawns] Buongiorno Ticino. Sono già in piedi i panettieri, i frontalieri e il Delio. Gli altri fanno finta."
+    ]
+   ]
+  },
+  "sigla_mezzogiorno": {
+   "kind": "ident",
+   "hours": [
+    11.5,
+    13.5
+   ],
+   "lines": [
+    [
+     "delio",
+     "È mezzogiorno. In Ticino a quest'ora si ferma tutto, tranne la fila alla cassa."
+    ]
+   ]
+  },
+  "sigla_sera": {
+   "kind": "ident",
+   "hours": [
+    17.5,
+    22
+   ],
+   "lines": [
+    [
+     "delio",
+     "Buonasera. Il sole è andato dietro la montagna alle due del pomeriggio, ma adesso è sera anche per gli altri."
+    ]
+   ]
+  },
+  "sigla_notte": {
+   "kind": "ident",
+   "hours": [
+    22,
+    5
+   ],
+   "lines": [
+    [
+     "delio",
+     "[softly] Sono le ore piccole su Radio Boccalino. Se state guidando, piano. Se state dormendo, spegnete la radio, che consuma."
+    ]
+   ]
+  },
+  "tangenziale": {
+   "kind": "talk",
+   "lines": [
+    [
+     "delio",
+     "Mia moglie dice che non ascolto mai. O almeno, credo che abbia detto qualcosa del genere."
+    ],
+    [
+     "delio",
+     "[laughs] Andiamo avanti."
+    ]
+   ]
+  },
+  "lupo": {
+   "kind": "talk",
+   "lines": [
+    [
+     "delio",
+     "Un ascoltatore di Cerentino mi scrive che ha visto il lupo. L'ascoltatore dopo mi scrive che era il cane del primo."
+    ],
+    [
+     "delio",
+     "Il cane, contattato, non rilascia dichiarazioni. Ma ha mangiato bene."
+    ]
+   ]
+  },
+  "notti": {
+   "kind": "talk",
+   "lines": [
+    [
+     "delio",
+     "Quest'estate a Lugano cinquanta notti tropicali. Io di tropicale avevo solo il ventilatore, e girava dalla parte sbagliata."
+    ]
+   ]
+  },
+  "battello": {
+   "kind": "talk",
+   "lines": [
+    [
+     "delio",
+     "Sul Lago Maggiore hanno tolto un battello e messo un bus. Comodo, eh. Peccato che il bus, in mezzo al lago, tiene male la strada."
+    ]
+   ]
+  },
+  "berna": {
+   "kind": "talk",
+   "lines": [
+    [
+     "delio",
+     "Adesso a Berna abbiamo due ticinesi in governo su sette. Due su sette! Mai successo."
+    ],
+    [
+     "delio",
+     "Vuol dire che quando dicono di no al Ticino, glielo devono dire in faccia due volte."
+    ]
+   ]
+  },
+  "affitti": {
+   "kind": "talk",
+   "lines": [
+    [
+     "delio",
+     "Ho visto un annuncio a Lugano: monolocale luminoso, vista lago, duemila al mese."
+    ],
+    [
+     "delio",
+     "La vista c'è. Bisogna salire sul water, aprire la finestra e credere."
+    ]
+   ]
+  },
+  "zurighesi": {
+   "kind": "talk",
+   "lines": [
+    [
+     "delio",
+     "Saluto gli amici di Zurigo arrivati per il fine settimana. Li riconoscete: sono quelli in maglietta a marzo."
+    ],
+    [
+     "delio",
+     "E noi siamo quelli con la sciarpa che li guardiamo."
+    ]
+   ]
+  },
+  "grotto": {
+   "kind": "talk",
+   "lines": [
+    [
+     "delio",
+     "Mi chiedono: Delio, come si riconosce un grotto vero? Facile. Se il menù è in quattro lingue, è un ristorante."
+    ],
+    [
+     "delio",
+     "Se il menù non c'è e la signora ti guarda male, siediti. Sei arrivato."
+    ]
+   ]
+  },
+  "polenta": {
+   "kind": "talk",
+   "lines": [
+    [
+     "delio",
+     "La polenta vuole quaranta minuti. Chi vi dice che bastano cinque, vi mente anche su altre cose."
+    ]
+   ]
+  },
+  "natel": {
+   "kind": "talk",
+   "lines": [
+    [
+     "delio",
+     "Ho cambiato il natel. Il nuovo mi sblocca con la faccia. Al mattino presto però mi chiede un documento."
+    ]
+   ]
+  },
+  "pensione": {
+   "kind": "talk",
+   "lines": [
+    [
+     "delio",
+     "Mi chiedono quando vado in pensione. Io in pensione ci vado tutti i giorni, alle cinque, poi torno."
+    ]
+   ]
+  },
+  "rotonde": {
+   "kind": "talk",
+   "lines": [
+    [
+     "delio",
+     "Hanno fatto un'altra rotonda. In Ticino, quando non sanno cosa fare, fanno una rotonda. Così almeno si gira intorno al problema."
+    ]
+   ]
+  },
+  "elezioni": {
+   "kind": "talk",
+   "lines": [
+    [
+     "delio",
+     "Ho la bucalettere piena di facce che sorridono. O ci sono le elezioni, o ho vinto qualcosa."
+    ],
+    [
+     "delio",
+     "[sighs] Ci sono le elezioni."
+    ]
+   ]
+  },
+  "cassa_malati": {
+   "kind": "talk",
+   "lines": [
+    [
+     "delio",
+     "È arrivata la lettera della cassa malati. L'ho aperta seduto, come consiglia il medico. Il medico, tra l'altro, non è incluso."
+    ]
+   ]
+  },
+  "stellata": {
+   "kind": "talk",
+   "hours": [
+    21,
+    5
+   ],
+   "lines": [
+    [
+     "delio",
+     "Spegnete un attimo i fari. No, scherzo, teneteli accesi. Però stasera c'è una stellata che non vi dico. Anzi, ve l'ho detto."
+    ]
+   ]
+  },
+  "telefono_1": {
+   "kind": "talk",
+   "lines": [
+    [
+     "delio",
+     "Abbiamo una chiamata in linea. Pronto, chi parla?"
+    ],
+    [
+     "gino",
+     "Sono il Gino, di Novaggio. Volevo dedicare una canzone a mia moglie."
+    ],
+    [
+     "delio",
+     "Che bello. Quale canzone?"
+    ],
+    [
+     "gino",
+     "Una lunga. Così intanto finisco la partita a scopa."
+    ]
+   ]
+  },
+  "telefono_2": {
+   "kind": "talk",
+   "lines": [
+    [
+     "delio",
+     "In linea c'è di nuovo il Gino. Dimmi, Gino."
+    ],
+    [
+     "gino",
+     "Volevo dire che in paese c'è un radar nuovo."
+    ],
+    [
+     "delio",
+     "Gino, non possiamo dire dove sono i radar."
+    ],
+    [
+     "gino",
+     "Ah no, no. Io dico solo che davanti alla chiesa, oggi, conviene pregare piano."
+    ]
+   ]
+  },
+  "telefono_3": {
+   "kind": "talk",
+   "lines": [
+    [
+     "delio",
+     "Gino, non hai niente da fare oggi?"
+    ],
+    [
+     "gino",
+     "Sono in coda a Ponte Tresa. Dal millenovecentonovantotto."
+    ],
+    [
+     "delio",
+     "Allora ti metto un disco."
+    ],
+    [
+     "gino",
+     "[sighs] Mettine due."
+    ]
+   ]
+  },
+  "mirta_delio": {
+   "kind": "talk",
+   "lines": [
+    [
+     "mirta",
+     "Delio, posso dire una cosa?"
+    ],
+    [
+     "delio",
+     "In diretta?"
+    ],
+    [
+     "mirta",
+     "Hai il microfono acceso da stamattina. Abbiamo sentito tutti la telefonata con tua suocera."
+    ],
+    [
+     "delio",
+     "[pause] E adesso, musica."
+    ]
+   ]
+  },
+  "notizie_1": {
+   "kind": "news",
+   "lines": [
+    [
+     "mirta",
+     "Le notizie di Radio Boccalino. Malcantone: avvistato un posteggio libero. Sul posto sono accorse quaranta auto. Il posteggio non c'è più."
+    ]
+   ]
+  },
+  "notizie_2": {
+   "kind": "news",
+   "lines": [
+    [
+     "mirta",
+     "Cantiere sull'autostrada: i lavori, previsti per sei mesi, finiranno come previsto. Non è stato precisato quali sei mesi."
+    ]
+   ]
+  },
+  "notizie_3": {
+   "kind": "news",
+   "lines": [
+    [
+     "mirta",
+     "Bellinzona. Un turista ha chiesto quale dei tre castelli è quello bello. È stato accompagnato alla stazione."
+    ]
+   ]
+  },
+  "notizie_4": {
+   "kind": "news",
+   "lines": [
+    [
+     "mirta",
+     "Un cinghiale è entrato in un orto di Caslano, ha mangiato le zucchine e ha lasciato i cavoli. La polizia cerca un cinghiale con dei gusti."
+    ]
+   ]
+  },
+  "notizie_5": {
+   "kind": "news",
+   "lines": [
+    [
+     "mirta",
+     "Approvato un gruppo di lavoro che dovrà decidere quanti gruppi di lavoro servono. La prima riunione è rimandata: manca la sala."
+    ]
+   ]
+  },
+  "notizie_6": {
+   "kind": "news",
+   "lines": [
+    [
+     "mirta",
+     "Sport. Il derby è finito in parità. Le discussioni al bar, invece, sono ai supplementari."
+    ]
+   ]
+  },
+  "notizie_7": {
+   "kind": "news",
+   "lines": [
+    [
+     "mirta",
+     "Turismo. Un visitatore ha pagato un caffè senza guardare lo scontrino. È ricoverato in osservazione, ma sta bene."
+    ]
+   ]
+  },
+  "notizie_8": {
+   "kind": "news",
+   "lines": [
+    [
+     "mirta",
+     "Cultura. Apre la mostra sul silenzio. All'inaugurazione hanno parlato in undici."
+    ]
+   ]
+  },
+  "notizie_9": {
+   "kind": "news",
+   "lines": [
+    [
+     "mirta",
+     "Dogana. Fermata un'auto con dodici chili di mozzarella. Il conducente ha dichiarato che era per uso personale. Gli agenti gli hanno creduto."
+    ]
+   ]
+  },
+  "meteo_1": {
+   "kind": "news",
+   "hours": [
+    6,
+    20
+   ],
+   "lines": [
+    [
+     "mirta",
+     "Il tempo. Al sud delle Alpi bello. Al nord delle Alpi non lo sappiamo, c'è la galleria."
+    ]
+   ]
+  },
+  "meteo_2": {
+   "kind": "news",
+   "hours": [
+    20,
+    5
+   ],
+   "lines": [
+    [
+     "mirta",
+     "Il tempo per stanotte. Buio su tutto il cantone, con schiarite verso il mattino."
+    ]
+   ]
+  },
+  "traffico_1": {
+   "kind": "traffic",
+   "hours": [
+    6,
+    20
+   ],
+   "lines": [
+    [
+     "mirta",
+     "Viabilità. Ponte Tresa, coda. Agno, coda. Magliaso: la coda di Agno che ha incontrato la coda di Ponte Tresa. Si sono salutate."
+    ]
+   ]
+  },
+  "traffico_2": {
+   "kind": "traffic",
+   "lines": [
+    [
+     "mirta",
+     "Gottardo, portale sud: sette chilometri di colonna. Chi è in fondo può cominciare a pensare alle vacanze dell'anno prossimo."
+    ]
+   ]
+  },
+  "traffico_3": {
+   "kind": "traffic",
+   "hours": [
+    6,
+    21
+   ],
+   "lines": [
+    [
+     "mirta",
+     "Monte Ceneri: un trattore in salita. Dietro, in ordine, trentadue auto, due camper e uno che suona."
+    ]
+   ]
+  },
+  "traffico_4": {
+   "kind": "traffic",
+   "hours": [
+    7,
+    22
+   ],
+   "lines": [
+    [
+     "mirta",
+     "Lugano centro. Chi cerca posteggio tenga la destra. Chi lo ha trovato non lo dica a nessuno."
+    ]
+   ]
+  },
+  "traffico_5": {
+   "kind": "traffic",
+   "hours": [
+    22,
+    5
+   ],
+   "lines": [
+    [
+     "mirta",
+     "Viabilità notturna: strade libere in tutto il cantone. Non è un errore, abbiamo controllato due volte."
+    ]
+   ]
+  },
+  "traffico_6": {
+   "kind": "traffic",
+   "hours": [
+    7,
+    21
+   ],
+   "lines": [
+    [
+     "mirta",
+     "Segnalate mucche sulla strada in Val Bedretto. Hanno la precedenza. Non da destra: in generale."
+    ]
+   ]
+  },
+  "traffico_7": {
+   "kind": "traffic",
+   "lines": [
+    [
+     "mirta",
+     "Ci segnalano un'auto che va molto forte e prende le curve di traverso. Se è la vostra, [amused] complimenti. E rallentate."
+    ]
+   ]
+  },
+  "spot_banca": {
+   "kind": "ad",
+   "lines": [
+    [
+     "spot",
+     "Banca Marmottina. I tuoi risparmi dormono da noi. Da ottobre ad aprile, anche noi."
+    ]
+   ]
+  },
+  "spot_formicaio": {
+   "kind": "ad",
+   "lines": [
+    [
+     "spot",
+     "Banca Formicaio: un franco oggi, un franco domani. Alla fine avrai due franchi. Meno le spese."
+    ]
+   ]
+  },
+  "spot_spesalago": {
+   "kind": "ad",
+   "lines": [
+    [
+     "spot",
+     "Da Spesalago questa settimana, grande azione! Prendi tre, paghi tre, ma con più entusiasmo."
+    ]
+   ]
+  },
+  "spot_valmerlo": {
+   "kind": "ad",
+   "lines": [
+    [
+     "spot",
+     "Valmerlo. Hai la tessera? [pause] Hai la tessera? [pause] Valmerlo. Hai la tessera?"
+    ]
+   ]
+  },
+  "spot_ombrellone": {
+   "kind": "ad",
+   "lines": [
+    [
+     "spot",
+     "Ombrellone Assicurazioni. Ti copriamo sempre, quando c'è il sole. In caso di pioggia, leggere la pagina quarantasette."
+    ]
+   ]
+  },
+  "spot_piccione": {
+   "kind": "ad",
+   "lines": [
+    [
+     "spot",
+     "Piccione Espresso. Il tuo pacco arriva domani. Se domani non eri in casa, è colpa tua."
+    ]
+   ]
+  },
+  "spot_martelmatto": {
+   "kind": "ad",
+   "lines": [
+    [
+     "spot",
+     "Martelmatto, il fai da te per chi sa fare. E Farmacia Genzianella, per tutti gli altri."
+    ]
+   ]
+  },
+  "spot_montamobili": {
+   "kind": "ad",
+   "lines": [
+    [
+     "spot",
+     "Montamobili. L'armadio dei tuoi sogni, in centoquattro pezzi. Centotré nella scatola."
+    ]
+   ]
+  },
+  "spot_benzalago": {
+   "kind": "ad",
+   "lines": [
+    [
+     "spot",
+     "Benzalago. Il pieno con vista. Guarda il lago, non guardare il prezzo."
+    ]
+   ]
+  },
+  "spot_marmottel": {
+   "kind": "ad",
+   "lines": [
+    [
+     "spot",
+     "Marmottel: copertura in tutto il Ticino. Tranne nella tua valle. E in cucina."
+    ]
+   ]
+  },
+  "spot_lavagira": {
+   "kind": "ad",
+   "lines": [
+    [
+     "delio",
+     "Mia suocera ha comprato la lavatrice da Lavagira. Gira così forte che è arrivata da sola in lavanderia. Era al piano di sotto."
+    ],
+    [
+     "spot",
+     "Lavagira. Fissatela bene."
+    ]
+   ]
+  },
+  "spot_outlet": {
+   "kind": "ad",
+   "lines": [
+    [
+     "spot",
+     "Outlet Vicolo Corto: sconti fino al settanta per cento! Su una calza. La sinistra."
+    ]
+   ]
+  },
+  "spot_tornantino": {
+   "kind": "ad",
+   "lines": [
+    [
+     "spot",
+     "Tornantino, la stazione di servizio per chi guida in montagna. Benzina, panini, e un sacchetto di carta per chi sta dietro."
+    ]
+   ]
+  },
+  "spot_grotto": {
+   "kind": "ad",
+   "lines": [
+    [
+     "delio",
+     "Grotto del Delio. Polenta, brasato, e poi si vede. Si paga in contanti, si ringrazia la signora."
+    ]
+   ]
+  }
+ }
+}

@@ -453,6 +453,7 @@ func _process(dt: float) -> void:
 	hud.high_beam = night_lights.on and night_lights.high
 	hud.update(car, world)
 	Sound.hush(_moving or menu.visible)
+	Radio.run(not quiet and (get_tree().current_scene == self or option("radio") == "1"))
 	Sound.place(1.0 if camera.mode == 2 else 0.0, world_sound.update(camera.global_position, car.linear_velocity.length(), dt), dt)
 	if trial.holds():
 		# at the lights and after the finish; the foot leaves the brake before the gearbox takes it for reverse
@@ -507,6 +508,10 @@ func _unhandled_input(e: InputEvent) -> void:
 			hud.message("Abbaglianti: solo al buio")
 	elif e.is_action_pressed("next_car"):
 		next_car()
+	elif e.is_action_pressed("radio"):
+		Radio.turn()
+	elif e.is_action_pressed("radio_next"):
+		Radio.next_song()
 
 
 ## The switch of the high beam. A stick counts once each time it is pushed well out, and the pedals of a steering wheel do not count.

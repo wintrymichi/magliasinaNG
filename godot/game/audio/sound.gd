@@ -4,6 +4,7 @@ extends Node
 ##   Master (limiter) <- Mondo (echo in tunnels) <- Motore, Cabina (these know themselves how it sounds inside the car)
 ##                                               <- Fuori (muffled inside the car) <- Strada, Ambiente
 ##                    <- Menu
+##                    <- Radio (radio.gd fades itself in the menu)
 ##
 ## --mute=1 on the command line: no sound at all, for tests on a player's PC.
 
@@ -11,7 +12,7 @@ const FILE := "user://sound.cfg"
 const PRE := 0.1                         ## seconds before the loop in every loop file (make_sounds.py)
 ## key -> [name for the settings page, bus]
 const BUSES := {"generale": ["Generale", "Master"], "motore": ["Motore", "Motore"], "strada": ["Gomme, vento e urti", "Strada"],
-		"ambiente": ["Ambiente", "Ambiente"], "menu": ["Menu", "Menu"]}
+		"ambiente": ["Ambiente", "Ambiente"], "radio": ["Radio", "Radio"], "menu": ["Menu", "Menu"]}
 ## key -> name for the settings page
 var VOLUMES := {}
 
@@ -31,7 +32,7 @@ var _reverb := AudioEffectReverb.new()
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for b: Array in [["Mondo", "Master"], ["Fuori", "Mondo"], ["Motore", "Mondo"], ["Strada", "Fuori"], ["Ambiente", "Fuori"], ["Menu", "Master"], ["Cabina", "Mondo"]]:
+	for b: Array in [["Mondo", "Master"], ["Fuori", "Mondo"], ["Motore", "Mondo"], ["Strada", "Fuori"], ["Ambiente", "Fuori"], ["Menu", "Master"], ["Cabina", "Mondo"], ["Radio", "Master"]]:
 		var i := AudioServer.bus_count
 		AudioServer.add_bus(i)
 		AudioServer.set_bus_name(i, b[0])
