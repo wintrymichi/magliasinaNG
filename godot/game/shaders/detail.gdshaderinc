@@ -220,18 +220,27 @@ void gutter_add(vec3 place, float u, out vec3 colour, out float rough, out float
 	colour = mix(vec3(0.021, 0.022, 0.024), vec3(0.035, 0.032, 0.027), corner);
 	alpha = clamp(0.52 * moist * (0.9 + 0.5 * wide) + 0.35 * corner, 0.0, 0.85) * surface_on;
 	rough = 0.82;
-	// dry leaves and grit, swept together against the kerb: each one a small oval in a cell of 6 cm, in drifts some metres long
+	// dry leaves and grit, swept together against the kerb, in drifts some metres long: in a cell of 6 cm a leaf with two pointed ends, flat or
+	// curled, whole or a crumb of one, yellow, brown or grey with a paler rib
 	float drift = smoothstep(-0.06, 0.16, cloud_at(at, 12.0, dx, dy) + 0.5 * cloud_at(at.yx, 1.5, dx.yx, dy.yx));
-	float full = (0.36 + 0.5 * drift) * (1.0 - smoothstep(0.06, 0.13 + 0.14 * drift, m));
+	float full = (0.55 + 0.45 * drift) * (1.0 - smoothstep(0.06, 0.13 + 0.14 * drift, m));
 	float near = marks_left(dx, dy, 0.05);
 	vec2 c = TURN * at / 0.06, id = floor(c), cell = mod(id, 1280.0);
 	vec3 r = vec3(chance(cell, vec2(12.9898, 78.233)), chance(cell, vec2(39.346, 11.135)), chance(cell, vec2(73.156, 52.235)));
-	vec2 o = c - id - 0.5 - 0.2 * (r.yz - 0.5);
+	vec3 k = fract(r.yzx * 17.31 + r.zxy * 5.7);                        // three more of them
+	float size = mix(0.14, 0.48, k.x * (1.3 - 0.3 * k.x));
+	vec2 o = c - id - 0.5 - (0.96 - 2.0 * size) * (r.yz - 0.5);
 	float turn = 6.2832 * r.y;
-	o = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * o;
-	float leaf = (1.0 - smoothstep(0.75, 1.0, length(o / vec2(0.44, 0.2 + 0.12 * r.z)))) * step(r.x, full);
+	o = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * o / size;
+	o.y += (k.y - 0.5) * 0.9 * (o.x * o.x - 0.35);                      // curled
+	float wide_at = mix(0.22, 0.62, r.z) * (1.0 - o.x * o.x) * (1.0 + 0.35 * o.x);
+	float soft = clamp(0.5 * (length(dx) + length(dy)) / (0.06 * size), 0.06, 0.5);
+	float leaf = smoothstep(-soft, soft, wide_at - abs(o.y)) * step(r.x, full);
+	float rib = (1.0 - smoothstep(0.02, 0.05 + soft, abs(o.y))) * step(0.3, size);
 	float lies = mix(0.3 * full, leaf, near) * surface_on;
-	vec3 brown = mix(vec3(0.085, 0.045, 0.018), vec3(0.19, 0.115, 0.05), mix(0.5, r.z, near));
+	vec3 brown = mix(vec3(0.07, 0.038, 0.017), k.z < 0.3 ? vec3(0.27, 0.17, 0.05) : k.z < 0.55 ? vec3(0.16, 0.13, 0.095) : vec3(0.19, 0.09, 0.035), r.z);
+	brown *= 1.0 + 0.45 * rib - 0.35 * smoothstep(0.0, 0.7, o.y);       // one half in its own shade
+	brown = mix(vec3(0.14, 0.08, 0.035), brown, near);
 	colour = mix(colour, brown, lies);
 	alpha = max(alpha, 0.95 * lies);
 }
