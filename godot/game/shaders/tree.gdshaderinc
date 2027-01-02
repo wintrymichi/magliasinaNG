@@ -44,10 +44,10 @@ const float FADE_TO = 140.0;
 // the woods from afar, after the owner's picture of Melide: the tint of cold and warm trees, of dark and light ones, top and foot of a crown
 const vec3 WOOD_COLD = vec3(0.66, 0.84, 3.7);
 const vec3 WOOD_WARM = vec3(0.92, 0.94, 2.9);
-const float WOOD_DARK = 0.27;
-const float WOOD_LIGHT = 0.68;
+const float WOOD_DARK = 0.19;
+const float WOOD_LIGHT = 0.60;
 const float WOOD_TOP = 1.12;
-const float WOOD_FOOT = 0.22;
+const float WOOD_FOOT = 0.16;
 const float WOOD_SMALLER = 0.94;
 const float WOOD_SOFT = 1.1;
 const float WOOD_ROUND = 0.2;       // more, and they are balls of plastic
