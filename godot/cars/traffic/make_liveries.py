@@ -233,7 +233,7 @@ def main():
     suv = dict(band=(.620, .930), front=-.96, rear=1.05, lamp=.98, nose=.82, low=.46, mark=.66, word=-.33, cowl=-.92, number="2323", back=(.72, .98), back_word=(0, 1.06))
     city = dict(belt=1.14, low=.96, step=(-4.34, -4.04), top=2.93, right=(1.28, -1.75), left=(.30, -1.55), mid=.72, r=.27, air=1.55, nose=.80, back=.94, panel=True)
     country = dict(belt=1.58, low=1.16, step=(-4.52, -4.18), top=2.93, right=(1.72, -1.10), left=(.95, -.75), mid=1.02, r=.36, air=1.72, nose=.90, back=1.29)
-    valley = dict(belt=1.58, low=1.16, step=(-4.52, -4.18), top=2.86, right=-.55, left=-1.95, mid=1.04, nose=.97, back=1.40)
+    valley = dict(belt=1.58, low=1.16, step=(-4.52, -4.18), top=2.86, right=-.55, left=-1.95, mid=.92, nose=.97, back=1.40)
     draw = ((police, "police_estate", estate), (police, "police_suv", suv), (yellow, "bus", city), (yellow, "coach_yellow", country), (green, "coach_green", valley))
     sheets = []
     for f, name, k in draw:

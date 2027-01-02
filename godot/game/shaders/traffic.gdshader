@@ -179,6 +179,6 @@ void fragment() {
 	}
 	if (on && inst.x > 17.5 && (part == 1 || part >= 18 && part <= 20)) {
 		// light inside the buses; from far away their panes are not see-through
-		EMISSION = part == 1 ? vec3(0.16, 0.14, 0.11) * smoothstep(1.0, 1.4, spot.y) * smoothstep(0.5, 0.9, abs(faces.x)) : ALBEDO * vec3(1.0, 0.90, 0.74) * 1.6;
+		EMISSION = part == 1 ? vec3(0.060, 0.052, 0.040) * smoothstep(1.0, 1.4, spot.y) * smoothstep(0.5, 0.9, abs(faces.x)) : (part == 20 ? ALBEDO * 0.25 : vec3(0.085, 0.074, 0.058) * (0.6 + 0.4 * faces.y));
 	}
 }

@@ -44,12 +44,17 @@ static func _of(rng: RandomNumberGenerator, weights: Array) -> int:
 	return 0
 
 
+static var only := []                    ## tests: only these kinds drive
+
+
 static func in_blenio(at: Vector3) -> bool:
 	return Geometry2D.is_point_in_polygon(Vector2(at.x, at.z), PackedVector2Array(BLENIO))
 
 
 ## `at`: metres from the corner of tile 0_0.
 static func pick(rng: RandomNumberGenerator, motorway: bool, main_road: bool, at: Vector3) -> int:
+	if only:
+		return only[rng.randi() % only.size()]
 	var w := []
 	for k: Dictionary in ALL:
 		w.append(k.share)
