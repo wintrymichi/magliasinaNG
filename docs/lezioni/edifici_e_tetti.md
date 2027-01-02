@@ -428,3 +428,18 @@ Renders only (`perf_view.py compare`), not in the game. The views have fewer tri
 - With MAGLIASO_ZONE set in the shell two tests that expect the Malcantone fail (test_finish_guard, test_mendrisio_fixes): run pytest without it.
 - One index into a flat box (`box[0]` for `box[:2]`) painted plaster on every dormer window: look at each kind of part from close by
   (a camera per kind, set from the placed parts) before looking at a street.
+- **The houses of michi's two pictures (Pensilina, Melide; 2027-01-02, citta 3, house_looks 4).** What made our fronts untidy was not one
+  fault but many small differences inside one front: shutters at any angle, French windows that open on nothing (their sills out of line), a
+  closed pair in flat brown, light shutters that vanish on a pale wall. So: variety between houses, none within a front.
+  - `undressed.even_rows`: a French window with no balcony under it, among ordinary ones, gets their height; its top stays.
+  - `round_domes.py`: a dome of swissBUILDINGS3D is a cone with a knee. Looked for by its height from above. Three traps: the roof steps lay tiles in
+    relief, so the faces are not welded and no "component" of the roof can be used; the highest sample of a ring of radius lies at its inner edge, which alone
+    makes every hipped roof "bulge" (92 false domes in Lugano, 1 after correcting it); unique() keeps the first of a cell, not the highest.
+  - A mesh that gets vertices needs them in tverts2 and tangents too: `deep_windows.grow` and `lean`, never by hand (IndexError in the next step).
+  - Shutters hang JAMB further out, so the stone frame shows between window and leaf.
+  - The glass of balconies was an opaque dark metal. It is see-through now, in both materials (mp_auto_glass, mp_citta_glass); `Sheet.add` put every material
+    of the far levels on the white of the storey picture, the glass too.
+  - **The same step on two builds of a zone paints other houses.** The dice of citta go over the neighbours in order, so a zone that lacks some houses
+    gives another colour to all that follow. My copy had only `ti_1_0.zip`: the collision shapes and walls are in `ti_1_0_part2.zip`. A swap starts
+    from the FIRST tag of zones_release.txt (ticino-zones-v40 now): only there the dice fall as in the coming round (3,039 houses, the same number as in
+    the log of the swap). Compare before and after only on a copy of the same zone; an hour went into a brown tower that was white in the game.

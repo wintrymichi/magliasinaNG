@@ -230,6 +230,7 @@
   "/levels/ticino/art/shapes/buildings/citta/t_citta_atlas*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/citta.py"},
   "/levels/ticino/art/shapes/buildings/citta/t_citta_cloth*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/citta.py"},
   "/levels/ticino/art/shapes/buildings/citta/t_citta_glass*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/citta.py"},
+  "/levels/ticino/art/shapes/buildings/house_looks/t_looks_glass*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/house_looks.py"},
   "/levels/ticino/art/shapes/buildings/citta/t_citta_rails*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/citta.py"},
   "/levels/ticino/art/shapes/buildings/citta/t_citta_rows*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/citta.py"},
   "/levels/ticino/art/shapes/buildings/details/t_pv*": {"licence": "CC BY-NC 4.0", "source": "beamng/pipeline/buildings_mesh.py"},
