@@ -106,6 +106,18 @@ static func explosion(x: Explosions) -> Array:
 	return out
 
 
+## What a tank shell makes, with the clouds.
+static func shell(x: Explosions) -> Array:
+	var out := []
+	for p: GPUParticles3D in [x._shells[0]._fire] + x.billows._clouds.slice(0, 1):
+		var q := p.duplicate() as GPUParticles3D
+		q.amount = 2
+		q.one_shot = false
+		q.emitting = true
+		out.append(q)
+	return out
+
+
 static func jet(j: Jet) -> Array:
 	var out := []
 	for k in 2:

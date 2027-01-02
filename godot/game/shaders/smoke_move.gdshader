@@ -9,6 +9,7 @@ uniform vec3 push;                     // m/s
 uniform vec4 colour : source_color = vec4(0.8, 0.8, 0.8, 0.4);
 uniform vec4 kind = vec4(1.0, 0.0, 1.0, 1.0);   // size at the end (m), rise (m/s2), drag, life as a part of LIFETIME
 uniform float spread = 0.6;
+uniform float ring = 0.0;              // m/s outwards along the ground: the pressure wave of a shell
 uniform vec3 wind = vec3(0.6, 0.0, 0.25);
 
 float rnd(uint n) {
@@ -24,6 +25,10 @@ void start() {
 	TRANSFORM = mat4(1.0);
 	TRANSFORM[3].xyz = mix(from, to, rnd(s + 6U)) + q * vec3(0.10, 0.03, 0.10) + vec3(0.0, 0.08, 0.0);
 	USERDATA1 = vec4(push * (0.6 + 0.6 * rnd(s + 7U)) + q * spread + vec3(0.0, spread * 0.4, 0.0), 0.0);
+	if (ring > 0.0) {
+		float a = 6.2832 * rnd(s + 8U);
+		USERDATA1.xyz = vec3(cos(a), 0.06 * rnd(s + 1U), sin(a)) * ring * (0.8 + 0.5 * rnd(s + 2U));
+	}
 	USERDATA2 = kind;
 	USERDATA3 = colour;
 	COLOR = vec4(colour.rgb, 0.0);

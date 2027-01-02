@@ -52,6 +52,7 @@ func look(dt: float) -> void:
 		var b: Node3D = h.collider
 		near.append([b.get_meta("e"), b.get_meta("i"), b.global_transform])
 	d.rails.press(near, dt)
+	_box.size = Vector3(car.half.x * 2.0 + 0.1, 1.5, car.half.z * 2.0 + 0.1) if d.heavy() else Vector3(1.72, 0.75, 4.0)
 	_query.transform = Transform3D(xf.basis, xf * Vector3(0, 0.68, 0) + car.linear_velocity * dt * 1.6)
 	for h in space.intersect_shape(_query, 8):
 		_meet(h.collider)
