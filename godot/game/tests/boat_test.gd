@@ -102,18 +102,34 @@ func _deep(b: Boat, q: Vector3) -> float:
 	return NAN if is_nan(b.lake.level_at(q)) or is_nan(g.world.height_at(q)) else b.lake.depth_at(q)      # not there yet is not land
 
 
+## The hull lies there on water only: no bank under its corners, no wall in it.
+func _free(b: Boat, t: Transform3D) -> bool:
+	var s := b.spec.hull[0]
+	for x: float in [-0.5, 0.5]:
+		for z: float in [-0.5, 0.0, 0.5]:
+			if not _deep(b, t * (b.spec.hull[1] + Vector3(x * s.x, 0, z * s.z))) > 0.8:
+				return false
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = BoxShape3D.new()
+	q.shape.size = s + Vector3(0.1, 0.4, 0.3)
+	q.transform = t * Transform3D(Basis(), b.spec.hull[1])
+	q.collision_mask = g.car.collision_mask
+	q.exclude = [g.car.get_rid()]
+	return b.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
 ## (on waves it drifts some decimetres before it is asked)
 func _shore(b: Boat) -> Dictionary:
 	var at := g.car.global_position
-	for r in range(0, 400, 3):
-		for k in 24:
-			var a := k * TAU / 24.0
+	for r in range(0, 400, 2):
+		for k in 90:
+			var a := k * TAU / 90.0
 			var q := at + Vector3(cos(a), 0, sin(a)) * r
 			if not (_deep(b, q) > 1.4 and _deep(b, q) < 4.0):
 				continue
 			for y in 16:
 				var yaw := y * TAU / 16.0
 				var left := Basis(Vector3.UP, yaw) * Vector3(-b.spec.hull[0].x / 2 - 0.55, 0, 0.1)
-				if _deep(b, q + left) < 0.95 and _deep(b, q - left) > 1.3:
+				if _deep(b, q + left) < 0.95 and _deep(b, q - left) > 1.3 and _free(b, Transform3D(Basis(Vector3.UP, yaw), Vector3(q.x, b.level, q.z))):
 					return {"name": "riva", "tile": WorldOrigin.tile_at(q), "p": Vector3(WorldOrigin.local_at(q).x, b.level, WorldOrigin.local_at(q).z), "yaw": yaw, "lake": true}
 	return {}
