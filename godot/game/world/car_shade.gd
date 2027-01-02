@@ -6,6 +6,7 @@ extends MeshInstance3D
 
 const SOFT := 0.80                       ## m, from full dark to none
 const HIGH := 0.03
+const SIZES := {"bike": Vector2(0.45, 1.75), "tank": Vector2(3.3, 7.0)}
 ## In which order the see-through things round a car are drawn. The marks and the wear of the roads have 0 to 13, from the packages.
 const SMOKE_BEHIND := 14
 const SHADE := 15
@@ -15,7 +16,7 @@ const SMOKE_BEFORE := 20
 
 static var _mat: ShaderMaterial
 var car: Car
-var _narrow := false
+var _for := "car"                        # the kind of vehicle that the sheet was made for
 
 
 func _init(c: Car) -> void:
@@ -76,10 +77,11 @@ func _process(_dt: float) -> void:
 			mid += w.point
 			up += w.normal
 	var bike := car.spec.kind == "bike"
-	if bike != _narrow:                    # a sheet of its own size
-		_narrow = bike
+	if car.spec.kind != _for:              # a sheet of its own size
+		_for = car.spec.kind
+		var size: Vector2 = SIZES.get(_for, Vector2(1.80, 4.25))
 		var m := ArrayMesh.new()
-		add_to(m, 0.45 if bike else 1.80, 1.75 if bike else 4.25)
+		add_to(m, size.x, size.y)
 		mesh = m
 	visible = on >= (2 if bike else 3) and car.is_visible_in_tree()
 	if not visible:

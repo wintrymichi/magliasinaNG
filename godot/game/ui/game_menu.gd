@@ -37,7 +37,7 @@ const PICTURE := [["Finestra", ["window", "vsync", "fps", "driver", "intro", "mi
 	["Natura", ["grass", "tall", "woods", "clouds"]],
 	["Effetti", ["smoke", "motion_blur", "focus", "film"]]]
 ## The page "Comandi": [beginning of the action's key, title]
-const KEY_GROUPS := [["", "Guida"], ["gear_", "Leva del cambio"], ["bike_", "Moto"], ["boat_", "Barca"], ["jet_", "Jet"], ["foot_", "A piedi"]]
+const KEY_GROUPS := [["", "Guida"], ["gear_", "Leva del cambio"], ["bike_", "Moto"], ["boat_", "Barca"], ["tank_", "Carro armato"], ["jet_", "Jet"], ["foot_", "A piedi"]]
 const LOW := ["cars", "environment", "sound"]     ## pages at the bottom, with the car and the place in sight over them
 var map := MapPage.new()
 var _only_map := false           # it was opened while driving: back means back to the drive

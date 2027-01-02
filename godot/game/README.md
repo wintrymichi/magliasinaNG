@@ -118,6 +118,11 @@ player's PC).
 | `bike/bike_mover.gd`, `bike/bike_tyre.gd` | How a motorbike moves: two round tyres, springs, gyroscopes, a rider who steers the other way to lean, shifts the weight and holds the balance with a limited force. Wheelies, stoppies, slides and falls come out of it |
 | `bike/bike_spec.gd` | The numbers of the seven bikes |
 | `bike/bike_rider.gd`, `bike/bike_body.gd`, `bike/models/`, `bike/bike_materials.gd` | The rider (arms and legs follow the bars and pegs; thrown off, eleven bodies with joints), the models, made by [`../bikes`](../bikes/README.md) |
+| `tank/tank.gd`, `garage/carro_armato.gd` | The tank: keys, three views (behind, hatch, the gunner's sight), its smoke. It drives the game's own body, so `Destruction` sees 56 t with the speed of it and needs nothing new |
+| `tank/tank_mover.gd` | How it moves: fourteen sprung wheels, two tracks that bite and slide, a steering gear, turns on the spot, climbs steps of 0.9 m |
+| `tank/tank_gun.gd`, `tank/tank_smoke.gd`, `tank/tank_hud.gd` | Turret and gun follow the view at their own pace, one shell at a time with its fall and the recoil; muzzle flash and dust; the sight |
+| `tank/tank_crush.gd` | Cars of the traffic are driven flat (`TrafficModels._press`), higher vehicles are pushed |
+| `tank/tank_body.gd`, `tank/tank_sound.gd`, `tank/models/` | The model (made by [`../tank`](../tank/README.md)), its links laid round the wheels, its sounds |
 | `boat/boat.gd`, `garage/barca_*.gd`, `garage/motoscafo_*.gd` | The boats: start at the nearest mooring (`boat/moorings.gd`), hands, views, sounds, getting out at the shore |
 | `boat/boat_physics.gd`, `boat/boat_kind.gd`, `boat/boat_lines.gd` | How a boat swims: the hull in strips, each with buoyancy, planing lift and drag from its own piece of water; engine and propeller |
 | `boat/lake.gd` | Where the water is and how high its waves are at this moment: the one source for physics and picture |
@@ -132,11 +137,12 @@ player's PC).
 | `race/race_panel.gd`, `race/race_draw.gd`, `race/race_page.gd` | Clock, gap, climb and next bend while driving; the result; the page in the menu |
 | `ui/map/ticino_map.gd` | The map's data, loaded once on a worker thread; `TicinoMap.sheet(centre, px, metres a pixel)` is a piece of it as a texture (loading screen) |
 | `ui/map/map_page.gd`, `map_style.gd` | The map over the whole screen, in the menu's layer (`GameMenu.open_map`): mouse, keys, gamepad, search, the signpost that takes one there |
+| `world/home_lights.gd`, `world/home_windows.gd`, `shaders/home_light.gdshaderinc` | Lit windows at night: share by the hour, where the windows lie in the atlases, the room behind the pane |
 | `world/horizon.gd` | The line of the mountains round the camera, from `world/horizon.bin` (`tools/make_horizon.gd`): whether the sun stands behind one (haze), and what a lake mirrors beyond the screen |
 | `ui/map/map_tiles.gd` | The printed map in squares out of `.tmap` files: `ui/map/overview.tmap` is in the game, `ticino.tmap` with every scale (866 MB) lies in `zones` beside the packs (without it the roads and village names are drawn from 10 m a pixel on). Made by [`../export/map/fetch_swisstopo.py`](../export/map/fetch_swisstopo.py) where swisstopo can be reached |
 | `ui/map/map_roads.gd`, `roads.bin` | Every road with its name; `nearest()` is used by the R key, the map and the minimap. Made by `../export/map/roads.py`: again when the level's roads change |
 | `ui/map/map_places.gd`, `places.bin` | Addresses and names, and the search. Made by `../export/map/places.py` |
-| `ui/map/minimap.gd` | The minimap at the bottom left (option "Minimappa"); the climb of a race stands above it |
+| `ui/map/minimap.gd`, `map_ground.gd`, `shaders/mini_*.gdshader` | The minimap at the bottom left (option "Minimappa"), a relief model from above: ground out of the zones' terrain, roads, houses in the colours of their roofs, the road's name, its speed limit, above 650 m the altitude. A tile of 384 m at a time is made on a worker, a frame only moves it. `roofs.bin` by [`../export/map/roofs.py`](../export/map/roofs.py), `ground.bin` (lakes, the whole map at 24 m a pixel for the jet) by [`../export/map/ground.py`](../export/map/ground.py): both again when the level changes. The climb of a race stands above it |
 | `tools/build_pack.gd` | Exported zone to Godot resources and `.pck`; stops at a material without a licence or from BeamNG |
 | `tools/make_synth.py` | A small made-up zone, to work without the map |
 
@@ -159,6 +165,9 @@ godot --headless --fixed-fps 120 --path godot/game --script res://tests/bike_tes
 godot --headless --fixed-fps 120 --path godot/game res://tests/bike_ride_test.tscn -- --packages=<f> --spawn=magliaso --bike=Gekko   # on it, falling, up again, off (needs ti_0_0)
 godot --headless --path godot/game --script res://tests/bike_sound_test.gd                                    # every bike's engine
 xvfb-run godot --fixed-fps 120 --path godot/game res://tests/bike_look.tscn -- --bike=Gekko --out=<folder> --only=side,bend,wheelie   # pictures, no map
+godot --headless --fixed-fps 120 --path godot/game res://tests/tank_test.tscn -- --only=sprint,pivot,wall   # the tank on a plane, no map, seconds; --trace=1
+xvfb-run godot --fixed-fps 60 --path godot/game res://tests/tank_look.tscn -- --out=<folder>   # pictures of it, no map, 30 s
+godot --headless --fixed-fps 60 --path godot/game res://tests/tank_ride_test.tscn -- --packages=<f> --spawn=magliaso_paese --traffic=4 --do=board,house,shoot,car,out   # into a house, a shell, over a car (ti_0_0); with a window --out=<folder>
 godot --headless --fixed-fps 120 --path godot/game res://tests/boat_pool.tscn                               # the boats' physics on an endless lake, no map
 godot --headless --fixed-fps 120 --path godot/game res://tests/boat_test.tscn -- --packages=<f> --spawn=agno   # the boats in the game (needs ti_0_0); --boat=pesca
 xvfb-run godot --fixed-fps 30 --path godot/game res://tests/boat_water.tscn -- --out=<folder> --list="chase,classica,secs=8/back=8.5/up=2.8"   # waves, wake, spray without the map, 30 s a picture; --wake=1
@@ -195,7 +204,7 @@ xvfb-run godot --rendering-method gl_compatibility --fixed-fps 60 --path godot/g
 godot --headless --path godot/game res://tests/map_data_test.tscn                                       # search, nearest road, way to the door; no map packs
 godot --headless --max-fps 60 --path godot/game res://tests/map_test.tscn -- --packages=<f> --spawn=magliaso_paese   # the map in the game: type, go there, R, click
 godot --headless --max-fps 120 --path godot/game res://tests/map_play.tscn -- --packages=<f> --part=rescue --spawn=paradiso --traffic=0   # R from meadows, slopes, upside down; with a card --part=fps, pictures (its header)
-xvfb-run godot --rendering-method gl_compatibility --resolution 1600x900 --path godot/game res://tests/map_look.tscn -- --out=<folder> --dirs=<folder of ticino.tmap>   # its pictures, seconds
+xvfb-run godot --rendering-method gl_compatibility --resolution 1600x900 --path godot/game res://tests/map_look.tscn -- --out=<folder> --dirs=<folder of ticino.tmap>   # its pictures, seconds; the minimap's ground with --terrain=<folder of <column>_<row>.res out of a pack's terrain/>, --list= leaves the large map out
 godot --headless --path godot/game res://tests/controls_test.tscn                                       # files of keys saved by older versions, no map, 5 s
 godot --headless --path godot/game res://tests/menu_test.tscn -- --packages=<f>                      # menu and controls (needs Magliaso); --radio=1: the radio too
 xvfb-run godot --path godot/game res://tests/menu_look.tscn -- --out=<folder> --behind=<picture>         # every page of the menu in seconds, no map loaded

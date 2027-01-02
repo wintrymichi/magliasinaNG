@@ -141,6 +141,13 @@ recordings may not be sold or passed on as a sound library, only as part of a wo
 - Sounds Great, *Metal Elements* (2020): metal_clutter_10; pipe_drop_2
 - Tatak Audio, *Rocks and Debris* (2020): Tatak_ROCKS_Falling Heavy Dusty Debris
 
+## The tank
+
+`tank/*.ogg` are cut by `make_sounds.py --only tank` out of recordings by Joseph Sardin, BigSoundBank.com (CC0, free for commercial use), all in the draft releases
+`godot-recordings` and `godot-recordings-jet`. The gun: shot-of-winchester-magnum-xtr-s0397, rifle-shot-1-s2853, explosion-1-s1807, explosion-2-s1808,
+explosion-far-away-s1023, explosion-far-away-2-s1806. The next shell: metal-box-lid-s0053, metal-filing-cabinet-s0773. The tracks and the turret's motor:
+falling-sheet-steel-bar-1-s1771, falling-sheet-steel-bar-2-s1772, metal-box-lid-s0053, metal-trash-can-s1266, trash-can-rolling-on-a-road-1-s1287. The squeal: grinding-metal-gate-s0683.
+
 ## The exhaust's pops
 
 `car/pop_*.ogg` and `bang_*.ogg` are cut by `make_sounds.py --only exhaust` out of "Volkswagen Golf Mk7 with Armytrix exhaust - engine and exhaust

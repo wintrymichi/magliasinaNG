@@ -14,13 +14,13 @@ const HOURS := [7.45, 8.65, 13.4, 17.2, 19.0, 19.95, 23.5]   ## by Graphics' tim
 const SPEEDS := [0.0, 12.0, 60.0]
 const LAT := 46.0
 const LON := 8.9
-const MOON := 0.035                      ## the moon's light at the ground: beyond the lamps and headlights it is dark
+const MOON := 0.022                      ## the moon's light at the ground: beyond the lamps and headlights it is dark
 const PATTERN := 24000.0                 ## the clouds' pattern repeats: the same number as in sky.gdshader
 const SUN_POWER := 11.0                  ## irradiance above the air: the sun at noon is then about 2.6 as a light
 const EYE_OPEN := 1.45                    ## the most and the least that auto exposure makes of the light
 const EYE_CLOSED := 0.8
-const FILL := 0.42                       ## of the sun's light on level ground that lit things give back to the shadows
-const NIGHT_LIFT := Vector3(0.050, 0.046, 0.050)      ## what the towns' sky gives the dark beyond the lamps: shapes, no more
+const FILL := 0.50                       ## of the sun's light on level ground that lit things give back to the shadows
+const NIGHT_LIFT := Vector3(0.033, 0.0317, 0.032)      ## what the towns' sky gives the dark beyond the lamps: shapes, no more
 const DUSK_LIFT := 4.5                    ## how much light the shade gets with a low sun and in the blue hour
 const DAY_EXPOSURE := 0.83               ## asphalt of 0.12 in the sun is a middle grey, 130 to 145 of 255
 const TAA := 6                            ## the first of Graphics' edge smoothings that works over time
@@ -277,7 +277,7 @@ func _apply_hour() -> void:
 	var dim := lerpf(1.0, 0.16, smoothstep(0.55, 0.86, cover)) * (1.0 - 0.75 * gloom)    # under a closed sky
 	if light.length() < 0.01:
 		dir = moon
-		light = Vector3(0.55, 0.72, 1.0) * MOON * night
+		light = Vector3(0.68, 0.80, 1.0) * MOON * night
 	# dust and damp over the valleys take more of the blue from a low sun than clean air does
 	var warm := smoothstep(0.75, 0.15, s.y) * (1.0 - night)
 	var fill_of_day := smoothstep(0.35, 0.60, s.y)      # before noon walls are not yellow any more
@@ -299,6 +299,8 @@ func _apply_hour() -> void:
 	var level := tone.linear_to_srgb()
 	level.a = top * dim * maxf(dir.y, 0.0) + 0.35 * smoothstep(-0.1, 0.4, s.y) + 0.01
 	RenderingServer.global_shader_parameter_set("day_light", level)
+	RenderingServer.global_shader_parameter_set("dark", night)
+	RenderingServer.global_shader_parameter_set("homes", HomeLights.share(hour) * smoothstep(0.08, -0.02, s.y))
 	RenderingServer.global_shader_parameter_set("sun_to", Vector4(dir.x, dir.y, dir.z, top * dim if night < 0.5 else 0.0))
 	sky_mat.set_shader_parameter("sun_dir", s)
 	sky_mat.set_shader_parameter("moon_dir", moon)
@@ -326,10 +328,10 @@ func _apply_hour() -> void:
 	var low := smoothstep(0.55, 0.15, s.y) * smoothstep(-0.36, -0.14, s.y)
 	var lift := (Vector3(0.100, 0.115, 0.140) * smoothstep(-0.06, 0.20, s.y) + Vector3(0.060, 0.066, 0.085) * smoothstep(-0.36, -0.10, s.y)) * DUSK_LIFT
 	lift *= lerpf(1.0, 0.90, smoothstep(0.04, 0.22, s.y) * (1.0 - closed))      # not while the sun itself gives the contrast
-	var of_things := maxf(maxf(0.7 * fill, 0.3 * low), 0.5 * night)
+	var of_things := maxf(maxf(0.78 * fill, 0.3 * low), 0.5 * night)
 	env.ambient_light_sky_contribution = 1.0 - of_things
 	sky_mat.set_shader_parameter("clear", fill)
-	var light_of_things := (Vector3(given.r, given.g, given.b) * 0.7 * fill + lift * 0.3 * low * (1.0 - night) + NIGHT_LIFT * night) / maxf(of_things, 0.001)
+	var light_of_things := (Vector3(given.r, given.g, given.b) * 0.78 * fill + lift * 0.3 * low * (1.0 - night) + NIGHT_LIFT * night) / maxf(of_things, 0.001)
 	env.ambient_light_energy = lerpf(1.0, 0.64, smoothstep(0.25, 0.09, s.y) * smoothstep(-0.17, -0.03, s.y))
 	env.ambient_light_color = Color(light_of_things.x, light_of_things.y, light_of_things.z).linear_to_srgb()
 	env.tonemap_agx_contrast = lerpf(lerpf(1.25, lerpf(1.18, 1.14, smoothstep(0.30, 0.66, s.y)), fill), 1.10, low * smoothstep(0.22, 0.02, s.y))
@@ -345,7 +347,7 @@ func _apply_hour() -> void:
 		# how bright a street is on average at this hour (measured), and how far the eye may go from it
 		var usual := lerpf(lerpf(0.09, 0.55, smoothstep(0.0, 0.35, s.y)), 0.015, night) * lerpf(1.0, 0.87, smoothstep(0.6, 0.86, cover)) * lerpf(1.0, 0.62, gloom * (1.0 - night))
 		_attributes.auto_exposure_scale = usual
-		_attributes.auto_exposure_min_sensitivity = usual / lerpf(EYE_OPEN, 1.25, fill) / 0.00125
+		_attributes.auto_exposure_min_sensitivity = usual / lerpf(lerpf(EYE_OPEN, 1.25, fill), 1.1, night) / 0.00125
 		_attributes.auto_exposure_max_sensitivity = usual / EYE_CLOSED / 0.00125
 	# under storm clouds the eye opens for what is near: asphalt and cabin, not the sky, which the exposure alone would burn out
 	env.ambient_light_energy *= 1.0 + 0.9 * gloom * (1.0 - night)

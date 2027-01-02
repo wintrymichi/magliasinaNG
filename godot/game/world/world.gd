@@ -21,7 +21,7 @@ const JOBS_FLYING := 8
 const EASE_MS := 24.0
 ## While the card is full (CardLimit) the things further away than this wait; the far view stands there instead.
 const FULL_M := 500.0
-## After the whole map was let go the new one waits these frames: the card gives the memory back only when it has drawn what it was told.
+## Behind the loading screen the new map waits until the old one is gone, and these frames more: the card gives the memory back only when it has drawn what it was told.
 const REST_FRAMES := 4
 ## Flying: from this height over the ground on the car's collision, grass and undergrowth are not needed; how far ahead (s) the
 ## ground is loaded all the same, for the jet looks for it; and from this speed on nobody sees the small things.
@@ -556,6 +556,8 @@ func _next() -> int:
 
 
 func _start_jobs() -> void:
+	if not _leaving.is_empty() and budget_ms > ADD_BUDGET_MS:
+		_rest = REST_FRAMES
 	if _rest > 0:
 		_rest -= 1
 		return
@@ -594,7 +596,7 @@ func _start_jobs() -> void:
 func _add_ready(limit_ms: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	var later: Array[Dictionary] = []
-	_free_slowly(t0 + 1000)
+	_free_slowly(t0 + (1000 if gentle or budget_ms <= ADD_BUDGET_MS else 20000))      # behind the loading screen its room is needed first
 	while (Time.get_ticks_usec() - t0) / 1000.0 <= limit_ms:
 		var j := {}
 		_lock.lock()
@@ -718,7 +720,7 @@ func load_now(dist := 500.0) -> void:
 	var since := began
 	var last := began
 	_longest = 0
-	while not index.zones.is_empty() and (_near(_near_queue, dist) or _near(_queue, dist) or _near(index.far.queue, dist) or _near(_jobs.values(), dist)):
+	while not index.zones.is_empty() and (not _leaving.is_empty() or _near(_near_queue, dist) or _near(_queue, dist) or _near(index.far.queue, dist) or _near(_jobs.values(), dist)):
 		await get_tree().process_frame
 		_longest = maxi(_longest, Time.get_ticks_msec() - last)
 		last = Time.get_ticks_msec()
@@ -731,7 +733,7 @@ func load_now(dist := 500.0) -> void:
 	# the fine levels of what stands here come after their tiles
 	levels.again()
 	since = Time.get_ticks_msec()
-	while not index.zones.is_empty() and levels.missing > 0 and Time.get_ticks_msec() - since < STUCK_MS:
+	while not index.zones.is_empty() and (levels.missing if dist > Levels.WAIT_M else levels.missing_here) > 0 and Time.get_ticks_msec() - since < STUCK_MS:
 		await get_tree().process_frame
 	budget_ms = ADD_BUDGET_MS
 	stats = {"added": 0, "worst_add_ms": 0.0, "worst_kind": ""}
@@ -783,8 +785,9 @@ func clear() -> void:
 	_queue.clear()
 	_jobs.clear()
 	_near_all = 0
-	for k: String in loaded:
-		loaded[k].free()
+	for k: String in loaded:                 # 47,000 nodes at once stood still for 2.7 s, and the card kept them all that time
+		loaded[k].hide()
+		_leaving.append(loaded[k])
 	loaded.clear()
 	if trees != null:
 		trees.changed()
@@ -897,6 +900,13 @@ func _terrain_node(d: TerrainTileData, par: Dictionary) -> Node3D:
 	m.set_shader_parameter("drops", ImageTexture.create_from_image(d.drops))
 	m.set_shader_parameter("normals", ImageTexture.create_from_image(d.normals))
 	m.set_shader_parameter("layers", ImageTexture.create_from_image(d.layers))
+	var hills := d.high > 1300.0
+	var crag: PackedFloat32Array = par.get("layer_crag", PackedFloat32Array())
+	if not hills:
+		var there := d.layers.get_data()
+		for i in crag.size():
+			hills = hills or crag[i] > 0.9 and there.has(i)
+	m.set_shader_parameter("mountains", hills)
 	var mi := MeshInstance3D.new()
 	mi.material_override = m
 	mi.custom_aabb = AABB(Vector3(0, d.low - 1, -384), Vector3(384, d.high - d.low + 2, 384))

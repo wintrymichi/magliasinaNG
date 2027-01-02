@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cuts every sound of the game except the engine (godot/engine_sim) out of the free recordings named in source/sources.json.
 
-    python3 godot/game/audio/make_sounds.py RECORDINGS [OUT] [--only car|world|menu|jet|rain|exhaust]
+    python3 godot/game/audio/make_sounds.py RECORDINGS [OUT] [--only car|world|menu|jet|rain|exhaust|tank]
 
 RECORDINGS: the folder with the files of the draft release godot-recordings (source/fetch.py). Needs numpy and ffmpeg. The tools are in recordings.py.
 """
@@ -250,14 +250,73 @@ def exhaust(rec, out):
     print(f"   {len(cuts)} pops found")
 
 
+def tank(rec, out):
+    """The tank (tank/tank_sound.gd): its gun, the next shell, the links of its tracks, their squeal, the motors of the turret."""
+    def first(name, k, **w):
+        y = R.load(rec, name, **w)
+        return R.speed(y[R.onsets(y, 1)[0]:], k)
+
+    def over(n, *parts):
+        x = np.zeros(int(n * R.FS))
+        for y, at, level in parts:
+            i = int(at * R.FS)
+            y = y[:len(x) - i] / np.abs(y).max()
+            x[i:i + len(y)] += level * y
+        return x
+
+    far = first("explosion-far-away-s1023", 0.62)
+    far_2 = first("explosion-far-away-2-s1806", 0.45)
+    for i, (crack, bang, k) in enumerate((("shot-of-winchester", "explosion-1-s1807", 0.36), ("rifle-shot", "explosion-2-s1808", 0.40), ("shot-of-winchester", "explosion-2-s1808", 0.33))):
+        # the crack of a rifle far too slow, the bang, and the valley that answers
+        x = over(4.5, (first(crack, 0.42 + 0.03 * i), 0.0, 1.0), (first(bang, k), 0.004, 1.0), (far_2, 0.01, 0.55), (far, 0.12 + 0.05 * i, 0.30))
+        x = np.tanh(x * 3.2 / np.abs(x).max()) * (1 + np.exp(-np.arange(len(x)) / (0.12 * R.FS)))
+        R.save(out, "tank", f"tank_gun_{i}", R.fade(x * 0.97 / np.abs(x).max(), 0.0005, 2.4), q=5)
+    # the shell on the tray, home, and the breech block behind it
+    lid, box = R.load(rec, "metal-box-lid"), R.load(rec, "metal-filing-cabinet")
+    a, b = R.onsets(lid, 2, 0.3), R.onsets(box, 1)
+    lid_1, lid_2 = (R.one(R.speed(lid[i:], 0.7), 0.5) for i in (a[0], a[-1]))
+    x = over(1.5, (lid_1, 0.0, 0.5), (R.one(R.speed(box[b[0]:], 0.8), 0.6), 0.34, 0.6), (lid_2, 0.72, 1.0))
+    R.save(out, "tank", "tank_load", R.fade(x * 0.6 / np.abs(x).max(), 0.002, 0.4), q=4)
+    # 26 links in two seconds go over the sprocket, none like the one before; below them they roll on the road
+    rng = np.random.default_rng(7)
+    n = 2 * R.FS
+    clanks = []
+    for name in ("falling-sheet-steel-bar-1-s1771", "falling-sheet-steel-bar-2-s1772", "metal-box-lid", "metal-trash-can-s1266"):
+        y = R.high(R.load(rec, name), 90)
+        clanks += [R.one(y[i:], 0.20) for i in R.onsets(y, 3, 0.25)]
+    beat = np.zeros(n)
+    for i in range(26):
+        y = R.speed(clanks[rng.integers(len(clanks))], rng.uniform(0.5, 0.72))
+        y = y / np.abs(y).max() * rng.uniform(0.55, 1.0)
+        beat[(int((i + rng.uniform(-0.12, 0.12)) * n / 26) + np.arange(len(y))) % n] += y
+    beat = R.tint(beat, -3.0 * np.maximum(np.log2(R.MID / 900), 0))
+    low = R.steady(R.load(rec, "trash-can-rolling-on-a-road-1-s1287", 2, 8))
+    low = R.bed(R.tint(R.speed(low, 0.5), -6.0 * np.maximum(np.log2(R.MID / 160), 0)), 0.5)[:n + R.FS // 2]
+    low = R.bed(low, 0.5)[:n]
+    x = np.tanh(0.9 * beat / R.heard(beat) * 0.12 + low / R.heard(low) * 0.09)
+    R.save(out, "tank", "tank_tracks", x * 0.13 / R.heard(x), looped=True, q=4)
+    # dry pins in a turn
+    x = R.steady(R.high(R.load(rec, "grinding-metal-gate", 0, 8), 250), 0.3, 4)
+    x = R.bed(R.speed(x, 0.72), 0.4)[:5 * R.FS]
+    R.save(out, "tank", "tank_squeal", x * 0.09 / R.heard(x), looped=True, q=4)
+    # an electric motor and its gear: one tooth after the other, from the sheet of steel, much too fast to tell them apart
+    t = np.arange(n) / R.FS
+    tooth = R.one(R.speed(clanks[0], 2.2), 0.03)
+    x = np.zeros(n)
+    for i in range(2 * 118):
+        x[(i * n // 236 + np.arange(len(tooth))) % n] += tooth * (1 + 0.25 * (i % 4 == 0))
+    x = R.tint(x / np.abs(x).max(), -4.0 * np.maximum(np.log2(R.MID / 1400), 0)) * (1 + 0.12 * np.sin(2 * np.pi * 3 * t))
+    R.save(out, "tank", "tank_turret", x * 0.07 / R.heard(x), looped=True, q=4)
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("recordings")
     a.add_argument("out", nargs="?", default=HERE)
-    a.add_argument("--only", choices=["car", "world", "menu", "jet", "exhaust", "rain"])
+    a.add_argument("--only", choices=["car", "world", "menu", "jet", "exhaust", "rain", "tank"])
     a = a.parse_args()
-    for k, f in (("car", car), ("world", world), ("menu", menu), ("jet", jet), ("exhaust", exhaust), ("rain", rain)):
-        if a.only == k or a.only is None and k not in ("jet", "exhaust", "rain"):
+    for k, f in (("car", car), ("world", world), ("menu", menu), ("jet", jet), ("exhaust", exhaust), ("rain", rain), ("tank", tank)):
+        if a.only == k or a.only is None and k not in ("jet", "exhaust", "rain", "tank"):
             print(k)
             f(a.recordings, a.out)
 

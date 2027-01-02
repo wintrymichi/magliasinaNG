@@ -25,7 +25,10 @@ var _grid_m := 1000.0
 var mark_name := ""
 var _index: ZoneIndex
 var _ground := ColorRect.new()
-var _over := Control.new()
+var _over := Control.new()                ## roads and names
+## They are drawn once, into a picture: the canton's 50,000 lines in every frame took 50 ms of it, and the map loaded at 18 frames a second.
+var _once := SubViewport.new()
+var _picture := TextureRect.new()
 var _roads: Array = []                    ## [rank, points in metres from `at`, y down]
 var _small := PackedVector2Array()        ## the lesser roads of the canton, two points for each piece
 var _names: Array = []                    ## [name, place from `at`]
@@ -48,7 +51,30 @@ func _init() -> void:
 	add_child(_ground)
 	_over.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_over.draw.connect(_draw_over)
-	add_child(_over)
+	_once.disable_3d = true
+	_once.transparent_bg = true
+	_once.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_once.size_2d_override_stretch = true
+	add_child(_once)
+	_once.add_child(_over)
+	_picture.texture = _once.get_texture()
+	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_picture.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var flat := ShaderMaterial.new()
+	flat.shader = preload("res://shaders/picture_over.gdshader")
+	_picture.material = flat
+	add_child(_picture)
+	resized.connect(_draw_again)
+
+
+func _draw_again() -> void:
+	if not is_inside_tree() or size.x < 1.0 or size.y < 1.0:
+		return
+	_once.size = Vector2i((size * get_screen_transform().get_scale()).round())
+	_once.size_2d_override = Vector2i(size.round())
+	_over.queue_redraw()
+	_once.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _exit_tree() -> void:
@@ -63,7 +89,7 @@ func clear() -> void:
 	_roads = []
 	_small = PackedVector2Array()
 	_names = []
-	_over.queue_redraw()
+	_draw_again()
 
 
 ## All the canton by its main roads, for the time before a place is known. Needs no zones.
@@ -113,9 +139,9 @@ func _show_roads(run: int, roads: Array, small: PackedVector2Array) -> void:
 	_small = small
 	for t: Array in TOWNS:
 		_names.append([t[0], Vector2(t[1] * 1000.0 - _at95.x, _at95.y - t[2] * 1000.0)])
-	_over.modulate.a = 0.0
-	create_tween().tween_property(_over, "modulate:a", 1.0, 0.5)
-	_over.queue_redraw()
+	_picture.modulate.a = 0.0
+	create_tween().tween_property(_picture, "modulate:a", 1.0, 0.5)
+	_draw_again()
 
 
 ## Draws the map round the place, when it is read.
@@ -149,7 +175,7 @@ func show_place(index: ZoneIndex, tile: Vector2i, p: Vector3) -> void:
 		Pool.wait(_task)
 	_task = WorkerThreadPool.add_task(_read.bind(_run, files, woods, zone_of, from, to, at, half))
 	_named = false
-	_over.queue_redraw()
+	_draw_again()
 
 
 func _read(run: int, files: Dictionary, woods: Dictionary, zone_of: Dictionary, from: Vector2i, to: Vector2i, mid: Vector2, half: Vector2) -> void:
@@ -232,11 +258,11 @@ func _show(run: int, heights: Image, kinds: Image, roads: Array, from: Vector2i,
 	_ground.visible = true
 	_roads = roads
 	m.set_shader_parameter("shown", 0.0)
-	_over.modulate.a = 0.0
+	_picture.modulate.a = 0.0
 	var t := create_tween().set_parallel()
 	t.tween_property(m, "shader_parameter/shown", 1.0, 0.5)
-	t.tween_property(_over, "modulate:a", 1.0, 0.5)
-	_over.queue_redraw()
+	t.tween_property(_picture, "modulate:a", 1.0, 0.5)
+	_draw_again()
 
 
 ## The names come from the map's list of places, which a worker reads in the same moment.
@@ -247,7 +273,7 @@ func _process(_dt: float) -> void:
 	var half := size * metres_px / 2.0
 	for l: Array in TicinoMap.one().places.labels(Rect2(at - half, half * 2.0)):
 		_names.append([l[1], Vector2(l[0].x - at.x, at.y - l[0].y), l[2]])
-	_over.queue_redraw()
+	_draw_again()
 
 
 func known() -> bool:

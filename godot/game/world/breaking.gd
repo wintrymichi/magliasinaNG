@@ -580,6 +580,7 @@ func _disc_off(h: MeshCut.Holder, tris: Array, v: Vector3) -> void:
 	var rb := d.rubble.body(mesh, shape, 4.0, Transform3D(Basis.IDENTITY, box.get_center() + h.node.global_position), v * 0.9 + Vector3(randf_range(-1, 1), 3.5, randf_range(-1, 1)))
 	rb.angular_velocity = Vector3(randf_range(-6, 6), randf_range(-4, 4), randf_range(-6, 6))
 	rb.set_meta("stuff", "metal")
+	rb.set_meta("size", box.size[box.size.min_axis_index()])
 	d.rubble.add(rb, true)
 
 
