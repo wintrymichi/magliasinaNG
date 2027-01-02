@@ -103,6 +103,7 @@ func _ready() -> void:
 	TreeLibrary.setup()
 	RoadRails.setup()
 	FarWood.setup()
+	RoadPlants.setup()
 	for s: Shader in FarWood.shaders():
 		s.get_rid()
 		s.get_shader_uniform_list()
@@ -781,7 +782,8 @@ func _work(j: Dictionary) -> void:
 				if j.r == TREES_R:
 					TreeLibrary.plant(node, j.at, j.res[1], j.woods)
 					FarWood.shadows(node, node.get_meta("trees", {}), j.res[1])
-				elif j.r == 1:                   # the packages' verge grass: the game grows its own (GrassField)
+				RoadPlants.hedges(node, j.at)
+				if j.r == 1:                     # the packages' verge grass: the game grows its own (GrassField)
 					for c in node.get_children():
 						if c.is_in_group("g_cover"):
 							node.remove_child(c)
@@ -792,7 +794,8 @@ func _work(j: Dictionary) -> void:
 					if c is GeometryInstance3D:
 						InstanceChunk.set_last(c, 384.0 * j.r)
 					if c is InstanceChunk:
-						PotPlants.dress(c.mesh)
+						if not RoadPlants.dress(c.mesh):
+							PotPlants.dress(c.mesh)
 						c.build(true)
 					if c is GeometryInstance3D:
 						InstanceChunk.apply(c)

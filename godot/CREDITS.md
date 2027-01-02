@@ -114,9 +114,13 @@ holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the p
 | `godot/game/trees/textures/leaf_birch*.webp`: LeafSet001 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=LeafSet001 |
 | `godot/game/trees/textures/leaf_oak*.webp`: LeafSet016 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=LeafSet016 |
 | `godot/game/trees/textures/leaf_robinia*.webp`: LeafSet022 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=LeafSet022 |
+| `godot/game/trees/textures/leaf_{laurel,camellia,oleander}*.webp`: LeafSet018 (flowers: our own code) | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=LeafSet018 |
+| `godot/game/trees/textures/leaf_box*.webp`: LeafSet002 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=LeafSet002 |
+| `godot/game/trees/textures/leaf_geranium*.webp`: LeafSet024 (flowers: our own code) | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=LeafSet024 |
+| `godot/game/trees/plants/*.res`, `godot/game/trees/textures/leaf_cypress*.webp`: hedges, plants in pots, cypress twigs | MagliasinaNG | CC BY-NC 4.0 | made by `godot/trees/make_plants.py` and `make_twigs.py`, no model read |
 | `godot/game/trees/textures/bark_birch*.webp`: Bark009 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Bark009 |
 | `godot/game/trees/textures/bark_oak*.webp`: Bark001 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Bark001 |
-| `godot/game/trees/textures/bark_robinia*.webp`: Bark007 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Bark007 |
+| `godot/game/trees/textures/{bark_robinia,bark_cypress}*.webp`: Bark007 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Bark007 |
 | `godot/game/trees/textures/bark_spruce*.webp`: Bark014 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Bark014 |
 | `godot/game/trees/textures/bark_chestnut*.webp`: bark_willow_02 | Charlotte Baglioni (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/bark_willow_02 |
 | `godot/game/trees/textures/bark_beech*.webp`: japanese_sycamore | Charlotte Baglioni (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/japanese_sycamore |

@@ -45,6 +45,7 @@ func _run() -> void:
 		var e := deg_to_rad(HEIGHTS[-1])
 		var tall := 2.0 * maxf(head.top * 0.5, head.top * 0.5 * cos(e) + head.reach * sin(e)) * 1.03
 		tall = maxf(tall, 2.0 * head.reach * 1.03 / 0.75)
+		tall = maxf(tall, head.top + 1.05)         # the trunk goes 0.5 m into the ground: not into the next picture
 		lib.append({"name": head.name, "species": head.species, "height": snappedf(head.top, 0.01), "width": head.width, "reach": snappedf(head.reach, 0.01),
 				"frame": snappedf(tall, 0.001), "layer": lib.size(), "tris": tris})
 		print(head.name, " ", tris)

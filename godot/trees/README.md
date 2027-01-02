@@ -1,6 +1,6 @@
 # The trees of Ticino
 
-27 trees of 8 species and 3 bushes, made by scripts; no model of anyone else is used. The leaves and barks are CC0 photographs (`../CREDITS.md`).
+30 trees of 8 species and 3 bushes, made by scripts; no model of anyone else is used. The leaves and barks are CC0 photographs (`../CREDITS.md`).
 
 | Step | Script | Result |
 |---|---|---|
@@ -31,12 +31,24 @@ woods 70 % of the neighbours within 70 m are of one kind, and the slender varian
 | `tree_douglasfir_*` | spruce, few larches | larch up to 80 % at 1,800 m, else spruce |
 | `holm_oak` | oak | oak |
 | palms | palm (Trachycarpus) | palm |
+| `cypress_tree` | cypress, 19 m at most | the same |
 | any small broadleaf outside the woods, below 340 m | 7 % palms | |
 | any broadleaf above 1,500 m | | larch and birch |
 
 | `fluffy_bush`, `generibush`, `tree_*_bush_*` | hazel from 2.4 m, else laurel and bramble | the same |
 
-Hedges and cypresses are still the packages' own.
+## Hedges and plants in pots
+
+`game/world/road_plants.gd` gives the packages' box hedges (`cypress_hedge_3m`) and the pots of the squares (`prop_piazza_tree_pot_*`, `prop_piazza_planter_*`)
+new surfaces when a tile is loaded, in every zone and without a new export. Names, places and collisions stay. A connected row is one kind: laurel 42 %,
+thuja 32 %, hornbeam 26 %, and box where it is lower than 1 m.
+
+| Step | Script | Result |
+|---|---|---|
+| 1 | `blender --background --factory-startup --python make_plants.py -- <plants>` | `hedge.plant`, `tub.plant`, ... |
+| 2 | `godot --headless --path godot/game -s res://tools/build_plants.gd -- --from=<plants>` | `trees/plants/*.res`, `surfaces.json` |
+
+`game/tests/plants_look.tscn -- --out=<folder>` draws them all without a map. Their leaves come from `make_twigs.py` and `make_bark.py` like those of the trees.
 
 ## More than the map has
 
