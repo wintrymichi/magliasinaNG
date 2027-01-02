@@ -27,9 +27,9 @@ vec4 was(ivec2 c) {
 	return any(lessThan(c, ivec2(0))) || any(greaterThanEqual(c, ivec2(p.shift.w))) ? vec4(0.0) : imageLoad(old_state, c);
 }
 
-float push_at(ivec2 c) {
-	return imageLoad(push_map, clamp(c, ivec2(0), ivec2(p.shift.w - 1))).r;
-}
+// the numbers that a group of 8 x 8 cells folds, read once for all of them: 6 reads a cell instead of 169
+const int WIDE = 8 + 2 * R;
+shared float near_push[WIDE * WIDE];
 
 // from a point to a line
 vec2 along(vec2 q, vec2 a, vec2 b) {
@@ -40,6 +40,14 @@ vec2 along(vec2 q, vec2 a, vec2 b) {
 
 void main() {
 	ivec2 c = ivec2(gl_GlobalInvocationID.xy);
+	ivec2 in_group = ivec2(gl_LocalInvocationID.xy);
+	if (p.shift.z == 1) {
+		ivec2 first = ivec2(gl_WorkGroupID.xy) * 8 - R;
+		for (int k = int(gl_LocalInvocationIndex); k < WIDE * WIDE; k += 64)
+			near_push[k] = imageLoad(push_map, clamp(first + ivec2(k % WIDE, k / WIDE), ivec2(0), ivec2(p.shift.w - 1))).r;
+		memoryBarrierShared();
+		barrier();
+	}
 	if (any(greaterThanEqual(c, ivec2(p.shift.w)))) return;
 	vec2 q = vec2(c) + 0.5 - p.boat.xy;
 	vec2 own = vec2(dot(q, vec2(-p.boat.w, p.boat.z)), dot(q, p.boat.zw));      // aside, forwards
@@ -52,7 +60,7 @@ void main() {
 	float sum = 0.0;
 	for (int j = -R; j <= R; j++)
 		for (int i = -R; i <= R; i++)
-			sum += kernel.k[(j + R) * (2 * R + 1) + i + R] * push_at(c + ivec2(i, j));
+			sum += kernel.k[(j + R) * (2 * R + 1) + i + R] * near_push[(in_group.y + j + R) * WIDE + in_group.x + i + R];
 	vec4 s = was(c);
 	float dt = p.time.x, a = p.time.y;
 	float h = (s.r * (2.0 - a * dt) - s.g - sum / p.more.w * dt * dt) / (1.0 + a * dt);
