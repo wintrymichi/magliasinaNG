@@ -129,8 +129,8 @@ func _place_on(i: int, t: float, p: Vector2, heading: Vector2) -> Dictionary:
 			"dist": mid.distance_to(p), "name": name_of(i)}
 
 
-## The roads in a rectangle as pairs of points, for a place where the printed map is missing: [thin ones, wide ones].
-func lines(r: Rect2, most := 6000) -> Array[PackedVector2Array]:
+## The roads of class `least` and above in a rectangle as pairs of points, where the printed map is missing: [thin ones, wide ones].
+func lines(r: Rect2, most := 6000, least := 0) -> Array[PackedVector2Array]:
 	var out: Array[PackedVector2Array] = [PackedVector2Array(), PackedVector2Array()]
 	if not ready():
 		return out
@@ -138,6 +138,8 @@ func lines(r: Rect2, most := 6000) -> Array[PackedVector2Array]:
 		for cx in range(floori(r.position.x / CELL), floori(r.end.x / CELL) + 1):
 			var span := _in_cell(cx, cy)
 			for i in range(span.x, span.y):
+				if _a.kind[i] >> 2 < least:
+					continue
 				var to := out[1 if _a.kind[i] >> 2 >= 2 else 0]
 				to.append(Vector2(_a.ax[i] * 0.01, -_a.az[i] * 0.01))
 				to.append(Vector2(_a.bx[i] * 0.01, -_a.bz[i] * 0.01))

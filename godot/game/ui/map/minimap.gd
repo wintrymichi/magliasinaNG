@@ -113,8 +113,9 @@ func _draw_sheet() -> void:
 		return
 	_sheet.draw_set_transform(SIZE * CAR_AT, -_turn, Vector2.ONE / _m)
 	var reach := Vector2.ONE * _reach * _m
-	_map.tiles.draw(_sheet, _mid, reach, _m)
-	if _map.tiles.levels.is_empty() or _map.tiles.levels[-1].m > 8.0:
+	if _map.tiles.sharp(_m):
+		_map.tiles.draw(_sheet, _mid, reach, _m)
+	else:
 		MapPage.draw_roads(_sheet, _map.roads, _mid, Rect2(_mid - reach, reach * 2.0), _m)
 	_sheet.draw_set_transform(Vector2.ZERO)
 
