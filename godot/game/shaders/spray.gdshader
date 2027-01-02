@@ -1,6 +1,6 @@
 // A handful of drops in the air (boat/boat_spray.gd): a quad that looks at the camera, pulled along its flight, torn into threads and drops.
 shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specular_disabled, diffuse_lambert_wrap;
+render_mode blend_mix, depth_draw_never, cull_disabled, specular_disabled, diffuse_lambert_wrap;
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 global uniform sampler2D surface_noise : filter_linear_mipmap, repeat_enable;

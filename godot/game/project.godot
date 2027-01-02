@@ -180,6 +180,10 @@ lake_picture={
 "type": "sampler2D",
 "value": ""
 }
+horizon_line={
+"type": "sampler2D",
+"value": ""
+}
 lake_mirror={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

@@ -1442,3 +1442,16 @@ michi, build 41: 13 to 17 fps at 170 to 200 km/h in Lugano, 70 standing. Not rep
 - What `SlowFrames` called "sound" (450 ms after a jump) was the jump itself: code after an `await` runs before the first script. It has a name of its own now, "after waiting".
 - Lumps of a broken wall hung in the air: jammed in the opening, or lying on what was broken later. `Rubble._held_up` asks one piece a step whether anything is under it and lets it fall.
 - Credits for files of the game are read with `*` only: a line with `{a,b}` names nothing for `shared/assets/check.py --repo`, and the build and the push stop. Write each path.
+
+## The sun behind the mountains (2027-01-02, build 41d)
+
+- The boat's spray was lit pink in the shade of a mountain: `shadows_disabled` in a shader switches off the shadows a thing **receives**, not those it
+  throws (that is `cast_shadow`). It stood in spray, smoke, exhaust smoke and dust. Without it they ask the sun's shadow like everything else.
+- The engine's fog does not ask whether the sun reaches it: `fog_sun_scatter` and the sky's colour in `fog_aerial_perspective` laid the evening's glow over
+  slopes that stood before the sun. `world/horizon.gd` knows the line of the mountains in 256 directions (from `world/horizon.bin`, the highest ground every 96 m, made
+  by `tools/make_horizon.gd` from the base's `far.pck`; make it again when the base changes) and `Daylight.seen` takes the glow away.
+  14 ms on a worker, every 40 m. Checked: off Castagnola the sun goes at 19:22 summer time, San Salvatore stands 10 degrees high, as in the picture.
+- The lake mirrored mountains only as far as the ray's 28 steps went (some hundred metres near the boat) and not at all in the outer 8 % of the screen: black patches
+  with hard edges beside sky, and a straight vertical edge. Beyond the steps the line of the mountains says what is mirrored, softly.
+- `tests/boat_water.tscn --ridge=1100 --hour=18.9` has a mountain 6 km away before the sun: seconds instead of the map's minutes.
+- Two runs of the map at once, or the map and an editor import, are too much for 16 GB here: the kernel kills one. One at a time.

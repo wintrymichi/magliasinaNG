@@ -60,6 +60,10 @@ var sky_mat := ShaderMaterial.new()
 var night := 0.0                         ## 0 day, 1 night
 var lamps_on := false
 var changed_at := 0                      ## msec of the last change of the light
+var horizon: Horizon                     ## only where there is a map (game.gd); tests give their own
+var seen := 1.0                          ## 0: the sun stands behind a mountain, from where the camera is
+var _scatter := 0.0
+var _to_sun := Vector3.UP
 var _effects: Array[CompositorEffect] = []
 var _env_node: WorldEnvironment
 var _attributes: CameraAttributesPractical
@@ -353,9 +357,11 @@ func _apply_hour() -> void:
 	for e in _effects:
 		if e is ReflectionEffect:
 			e.light = _light
-	env.fog_aerial_perspective = 1.0
-	env.fog_sun_scatter = lerpf(0.12, 0.04, fill) * (1.0 - night) * (1.0 if gloom == 0.0 else 0.0)
-	env.fog_light_color = Color(0.62, 0.70, 0.80)
+	_scatter = lerpf(0.12, 0.04, fill) * (1.0 - night) * (1.0 if gloom == 0.0 else 0.0)
+	_to_sun = s
+	# the haze in a mountain's shade has the light of the sky only
+	env.fog_light_color = Color(up_light.x, up_light.y, up_light.z).linear_to_srgb() if s.y < 0.5 else Color(0.62, 0.70, 0.80)
+	_haze()
 	_apply_mist(s.y, haze)
 	var sound := get_node_or_null("/root/Sound")
 	if sound:
@@ -364,6 +370,14 @@ func _apply_hour() -> void:
 	if on != lamps_on:
 		lamps_on = on
 		lamps_changed.emit(on)
+
+
+## The haze glows towards the sun, and takes the sky's colour there. The engine does not ask whether the sun reaches it: with the sun behind a mountain
+## the glow lay over the slope before it, as if the mountain were not there.
+func _haze() -> void:
+	var lit := maxf(seen, smoothstep(0.0, -0.06, _to_sun.y))          # after sunset the whole sky lights the haze
+	env.fog_sun_scatter = _scatter * lit
+	env.fog_aerial_perspective = lerpf(0.35, 1.0, maxf(lit, smoothstep(0.35, 0.5, _to_sun.y)))
 
 
 ## The fog by hour: thin beams by day, thick in the early morning and by night, when it also glows a little from the towns' lights.
@@ -511,6 +525,11 @@ func _set_effects() -> void:
 	_apply_screen_effects()
 
 
+func _exit_tree() -> void:
+	if horizon:
+		horizon.stop()
+
+
 # ---------------------------------------------------------------- frames
 func _process(dt: float) -> void:
 	if time_speed != 0.0:
@@ -525,6 +544,12 @@ func _process(dt: float) -> void:
 	if cam == null:
 		return
 	var p := cam.global_position
+	if horizon:
+		horizon.update(p)
+		var now := horizon.sees(_to_sun)
+		if now != seen:
+			seen = move_toward(seen, now, dt / 1.5)
+			_haze()
 	_road = p.y - 1.5 if absf(p.y - 1.5 - _road) > 40.0 else lerpf(_road, p.y - 1.5, minf(dt * 0.4, 1.0))
 	if _banks.visible:
 		_bank_drift = Vector3(fposmod(_bank_drift.x + 1.1 * dt, PATTERN), 0.0, fposmod(_bank_drift.z + 0.5 * dt, PATTERN))

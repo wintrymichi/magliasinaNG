@@ -1,6 +1,6 @@
 // Dust, splinters and leaves of what breaks (world/rubble.gd). A quad that looks at the camera, lit as if it lay flat.
 shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specular_disabled, diffuse_lambert_wrap;
+render_mode blend_mix, depth_draw_never, cull_disabled, specular_disabled, diffuse_lambert_wrap;
 
 uniform bool soft = true;              // a cloud; false: a small hard flake
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
