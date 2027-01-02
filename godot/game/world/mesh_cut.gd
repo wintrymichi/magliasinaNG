@@ -14,12 +14,14 @@ class Hole:
 	var box := AABB()                    # of all of them
 	var way := []                        # planes of the box round the first prism: what the car needs, with few planes
 	var floor_y := 0.0                   # flat ground below this stays
+	var spares := false                  # the house behind stays: a railing was hit, and the hole reaches through the wall beside it
 
 	func moved(by: Vector3) -> Hole:
 		var h := Hole.new()
 		h.tile = tile
 		h.box = AABB(box.position + by, box.size)
 		h.floor_y = floor_y + by.y
+		h.spares = spares
 		for b in boxes:
 			h.boxes.append(AABB(b.position + by, b.size))
 		h.way = way.map(func(q: Plane) -> Plane: return Plane(q.normal, q.d + q.normal.dot(by)))
@@ -242,6 +244,9 @@ class Holder:
 		var c := corners(k)
 		if c[0] == c[1]:
 			return
+		if h.spares:
+			if solid and MeshCut.area([[c[0]], [c[1]], [c[2]]]) > 2.5 or not solid and (Destruction._is_wall(kinds[s]) or "roof" in kinds[s] or "openings" in kinds[s]):
+				return
 		var n := (c[2] - c[0]).cross(c[1] - c[0]).normalized()      # clockwise seen from outside
 		var high := maxf(c[0].y, maxf(c[1].y, c[2].y))
 		if absf(n.y) > 0.6 and high < h.floor_y + 0.4:
