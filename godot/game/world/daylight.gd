@@ -6,6 +6,7 @@ signal lamps_changed(on: bool)           ## street lamps and headlights
 
 const COVERAGE := [0.0, 0.33, 0.56, 0.86, 0.90, 0.94, 1.0]   ## of the sky, by Graphics' weather
 const ICE := [0.25, 0.14, 0.30, 0.0, 0.0, 0.0, 0.0]                       ## clouds of ice high above the others, by the same
+const ICE_HIGH_UP := 0.5
 const RAIN := [0.0, 0.0, 0.0, 0.0, 0.30, 0.65, 1.0]         ## how hard it rains, by the same
 const GLOOM := [0.0, 0.0, 0.0, 0.0, 0.25, 0.50, 0.85]       ## how dark the clouds are then
 const SOAKED := [0.0, 0.0, 0.0, 0.0, 0.70, 0.90, 1.0]       ## how wet the roads get
@@ -70,6 +71,7 @@ var _surface: Texture2D
 var _clock := 0.0
 var _drift := Vector2.ZERO
 var _shown_hour := -1.0
+var _high_up := 0.0                      ## 1 in the mountains, where thin threads of ice stand over the passes also at noon
 var _frame := 0
 
 
@@ -302,7 +304,7 @@ func _apply_hour() -> void:
 	sky_mat.set_shader_parameter("coverage", cover)
 	sky_mat.set_shader_parameter("gloom", gloom)
 	# a clear day has a clean sky; the threads of ice come towards the evening, when they glow
-	sky_mat.set_shader_parameter("cirrus", ICE[Graphics.get_option("weather")] * lerpf(1.0, 1.9 if cover < 0.1 else 1.1, smoothstep(0.35, 0.12, s.y)) * (smoothstep(0.50, 0.25, s.y) if cover < 0.1 else 1.0))
+	sky_mat.set_shader_parameter("cirrus", maxf(ICE[Graphics.get_option("weather")] * lerpf(1.0, 1.9 if cover < 0.1 else 1.1, smoothstep(0.35, 0.12, s.y)) * (smoothstep(0.50, 0.25, s.y) if cover < 0.1 else 1.0), ICE_HIGH_UP * _high_up if cover < 0.5 else 0.0))
 	# the clouds are higher and see the sun a little longer
 	var high := sunlight(s.y + 0.03, haze * 0.6) * SUN_POWER / PI
 	var hp := maxf(maxf(high.x, high.y), high.z)
@@ -533,5 +535,9 @@ func _process(dt: float) -> void:
 	# the true place on the map, wrapped by whole tiles first: no large number in single precision
 	var tx := fposmod(WorldOrigin.tile.x * 384.0, PATTERN)
 	var tz := fposmod(-WorldOrigin.tile.y * 384.0, PATTERN)
+	var high := snappedf(smoothstep(1300.0, 1800.0, p.y), 0.125)
+	if high != _high_up:
+		_high_up = high
+		_dirty = true
 	RenderingServer.global_shader_parameter_set("sky_clouds", Vector4(fposmod(tx + p.x + _drift.x, PATTERN), p.y,
 			fposmod(tz + p.z + _drift.y, PATTERN), 0.0))

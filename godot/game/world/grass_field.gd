@@ -17,12 +17,12 @@ const CELLS_AT_ONCE := 4               ## new masks before what is there is show
 ## The player's choices (Graphics "grass"): share of the blades, m where the levels change, m where it ends
 const CHOICES := [[0.0, 0.0, 0.0, 0.0], [0.5, 8.0, 18.0, 32.0], [0.7, 11.0, 28.0, 50.0], [1.0, 14.0, 38.0, 75.0], [1.0, 16.0, 42.0, 95.0]]
 ## What grows on a layer, by the beginning of its name: height in metres, share of the blades. The first that fits.
-const MEADOW := [["GardenGrassVerge", 0.17, 0.95], ["GardenGrass", 0.12, 1.0], ["GrassVerge", 0.42, 0.95], ["Grass", 0.42, 1.0], ["Moss", 0.12, 0.8],
+const MEADOW := [["GardenGrassVerge", 0.17, 0.95], ["GardenGrass", 0.12, 1.0], ["GrassVerge", 0.42, 0.95], ["Grass", 0.42, 1.0], ["Moss", 0.12, 0.8], ["Rock", 0.28, 1.0], ["Gravel", 0.28, 1.0],
 		["ForestFloorVerge", 0.26, 0.5], ["ForestFloor2Verge", 0.26, 0.5], ["BankWood", 0.24, 0.3], ["Bank", 0.26, 0.55]]
 const WOOD := [["ForestFloorVerge", 0.42, 1.0], ["ForestFloor2Verge", 0.42, 1.0], ["ForestRock", 0.30, 0.35], ["ForestFloor", 0.46, 1.0],
 		["BankWood", 0.42, 0.8]]
 ## Where nobody mows: above the meadow's plants, away from the houses
-const TALL := [["GardenGrass", 0.0, 0.0], ["GrassVerge", 1.0, 1.0], ["Grass", 1.0, 1.0], ["ForestFloorVerge", 0.6, 0.4], ["ForestFloor2Verge", 0.6, 0.4],
+const TALL := [["GardenGrass", 0.0, 0.0], ["GrassVerge", 1.0, 1.0], ["Grass", 1.0, 1.0], ["Rock", 1.0, 0.8], ["Gravel", 1.0, 0.8], ["ForestFloorVerge", 0.6, 0.4], ["ForestFloor2Verge", 0.6, 0.4],
 		["BankWood", 0.0, 0.0], ["Bank", 0.85, 0.7]]
 const KINDS := ["meadow", "wood", "tall"]
 const TALLS := [0.0, 0.45, 1.0]        ## share of the tall blades (Graphics "tall")
@@ -261,6 +261,8 @@ func _make_cell(w: Dictionary) -> Dictionary:
 			cover(bits, Transform3D(Basis.IDENTITY, by) * (_walls[n[0]][1] as PackedVector3Array), d, corner)
 	var out := {"patches": [], "looks": [], "low": INF, "high": -INF, "which": -1}
 	var lay := d.layers.get_data()
+	var crag: PackedFloat32Array = w.look.get_shader_parameter("layer_crag")
+	var alps: bool = d.high > 1300.0               # below, nothing grows on rock and gravel (shaders/mountain.gdshaderinc)
 	var short := _lawn(w)
 	var short_tex: ImageTexture = null
 	var tex: ImageTexture = null
@@ -280,7 +282,7 @@ func _make_cell(w: Dictionary) -> Dictionary:
 					if bits[int(y * 2.0) * MASK + int(x * 2.0)] > 0:
 						continue
 					var l := lay[(int((corner.y + y) / 1.5) + 1) * 258 + int((corner.x + x) / 1.5) + 1]
-					if l < 32 and plants[l].y > 0.0:
+					if l < 32 and plants[l].y > 0.0 and (alps or crag[l] == 0.0):
 						free = true
 						most = maxf(most, plants[l].y)
 						if most > THIN:
@@ -302,7 +304,7 @@ func _make_cell(w: Dictionary) -> Dictionary:
 				short_tex = ImageTexture.create_from_image(Image.create_from_data(17, 17, false, Image.FORMAT_R8, short))
 			m = ShaderMaterial.new()
 			m.shader = preload("res://shaders/grass.gdshader")
-			for k: String in ["heights", "normals", "layers", "albedo", "layer_tint", "layer_repeat", "layer_kind"]:
+			for k: String in ["heights", "normals", "layers", "albedo", "layer_tint", "layer_repeat", "layer_kind", "layer_crag", "layer_alp"]:
 				m.set_shader_parameter(k, w.look.get_shader_parameter(k))
 			m.set_shader_parameter("mask", tex)
 			m.set_shader_parameter("mask_from", corner)

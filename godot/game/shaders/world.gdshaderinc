@@ -358,15 +358,17 @@ void fragment() {
 		if (surface == PAINT) {
 			paint_add(place, length(VERTEX), n, colour, rough);
 		} else {
+			int kind = surface;
 			if (slope_earth && n.y > 0.5) {
 				// the slope from the edge of the asphalt down to the ground wears the road's material
 				float lip = 1.0 - smoothstep(0.935, 0.965, n.y);
 				vec2 px = dFdx(place.xz), py = dFdy(place.xz);
 				colour = mix(colour, verge_colour(0.45 + 1.6 * cloud_at(place.xz, 2.0, px, py), 1.0), lip);
+				if (lip > 0.5) kind = 5;                 // gravel: the stones of the asphalt made it a strip of concrete
 			}
-			surface_add(surface, place, length(VERTEX), n, colour, rough);
-			if (surface == 0) asphalt_add(place, n, colour);
-			if (surface == 0) { SPECULAR = 0.42; rough *= 0.84; }          // asphalt: rough down into its pores, or it is white against the sun
+			surface_add(kind, place, length(VERTEX), n, colour, rough);
+			if (kind == 0) asphalt_add(place, n, colour);
+			if (kind == 0) { SPECULAR = 0.42; rough *= 0.84; }          // asphalt: rough down into its pores, or it is white against the sun
 		}
 #endif
 		ALBEDO = colour;

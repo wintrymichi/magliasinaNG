@@ -25,6 +25,15 @@ float fade_far(float clump, vec2 p) {
 	return clump * 0.88 + fade_grain(p) * 0.12;
 }
 
+// The real ground and the far one do not lie at the same height: where both are half there, a pixel of a crest could meet the hole of the one and
+// then the hole of the other, and the sky shone through the mountain. So the one that comes is whole before the other begins to go.
+float fade_comes(float part) {
+	return clamp(part * 2.0, 0.0, 1.0);
+}
+float fade_goes(float part) {
+	return clamp(part * 2.0 - 1.0, 0.0, 1.0);
+}
+
 // 0 near, 1 where the things drawn up to `last` metres are gone; `rel`: east and north from the camera
 float tile_fade(vec2 rel, float last) {
 	last = min(last, view_m);

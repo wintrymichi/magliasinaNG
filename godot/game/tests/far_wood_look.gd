@@ -3,6 +3,8 @@ extends Node3D
 ##   xvfb-run godot --path godot/game res://tests/far_wood_look.tscn -- --packages=<f> --out=/tmp/shots --tag=x --size=1100x700 --clouds=0 \
 ##       "--list=air,27,47,100,1786,-200,25,-24,68[,hour[,count]]"
 ## Each: name, tile x and y, place in the tile, turned and tilted in degrees, opening angle, hour. It prints what the picture takes: triangles and draws.
+## --grass=3: with the blades. --watch=<file>: stays, and as soon as that file is there draws the list in it with the shaders as they are on
+## the disk by then (an empty file ends it): a change of a colour is seen in seconds, without loading the map again.
 ## --time=<frames>: also how long a frame of it takes (on a real card, with --disable-vsync).
 
 func _ready() -> void:
@@ -20,17 +22,25 @@ func _run() -> void:
 			list = a.substr(7)
 	var day := Daylight.new()
 	add_child(day)
+	day.env.background_mode = Environment.BG_COLOR           # the sky is drawn with disable_3d too, and takes the software renderer seconds
 	var w := TicinoWorld.new()
 	w.index.load_from([Game.option("packages")])
 	w.set_view([6, 8, 10][Graphics.get_option("view")])
 	add_child(w)
 	w.set_detail([0.6, 1.0, 1.6][Graphics.get_option("detail")])
-	w.set_plants(0, 0, 0)
+	var blades := int(Game.option("grass", "0"))
+	w.set_plants(blades, mini(blades, 1), mini(blades, 2))
 	var cam := Camera3D.new()
 	cam.far = 60000
 	add_child(cam)
 	cam.make_current()
-	for item in list.split(";"):
+	var items := Array(list.split(";"))
+	while true:
+		if items.is_empty():
+			items = await _watch()
+			if items.is_empty():
+				break
+		var item: String = items.pop_front()
 		var v := item.split(",")
 		WorldOrigin.pinned = true
 		var tile := Vector2i(int(v[1]), int(v[2]))
@@ -47,9 +57,10 @@ func _run() -> void:
 		await w.load_now(1e9)
 		while FarWood.waiting() > 0:
 			await get_tree().process_frame
-		for i in 30:
+		for i in 30 + 40 * mini(blades, 1):
 			await get_tree().process_frame
 		get_viewport().disable_3d = false
+		day.env.background_mode = Environment.BG_SKY
 		for i in 3:
 			await RenderingServer.frame_post_draw
 		get_window().get_texture().get_image().save_png("%s/%s_%s.png" % [Game.option("out", "/tmp/shots"), Game.option("tag", "w"), v[0]])
@@ -59,7 +70,24 @@ func _run() -> void:
 		if int(Game.option("time", "0")) > 0:
 			await _clock(v[0], int(Game.option("time")))
 		get_viewport().disable_3d = true
+		day.env.background_mode = Environment.BG_COLOR
 	get_tree().quit()
+
+
+func _watch() -> Array:
+	var file := Game.option("watch")
+	if file == "":
+		return []
+	while not FileAccess.file_exists(file):
+		await get_tree().create_timer(0.3).timeout
+	var list := FileAccess.get_file_as_string(file).strip_edges()
+	DirAccess.remove_absolute(file)
+	for f: String in ["mountain.gdshaderinc", "terrain.gdshader", "far.gdshader", "grass.gdshader"]:
+		var code := FileAccess.get_file_as_string("res://shaders/" + f)
+		var r := load("res://shaders/" + f)
+		if r.code != code:
+			r.code = code
+	return Array(list.split(";", false))
 
 
 ## The same view with other numbers in the shaders (`files`), without loading again: --variants="a:WOOD_SOFT=2.5,WOOD_ROUND=0.8;b:..."

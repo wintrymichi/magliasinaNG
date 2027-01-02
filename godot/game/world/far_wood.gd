@@ -282,6 +282,8 @@ static func _lone(buf: PackedFloat32Array, pix: PackedFloat32Array, file: String
 			if h < LONE_FROM_M:
 				continue
 			var p: Vector3 = c[1] + Vector3(xf[i + 3], xf[i + 7], xf[i + 11])
+			if p.y > TreeLibrary.TREES_END:
+				continue
 			var x := clampf(p.x, 0.0, 383.9)
 			var n := clampf(-p.z, 0.0, 383.9)
 			var k := int(n / 12.0) * SIDE + int(x / 12.0)

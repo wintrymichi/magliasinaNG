@@ -15,6 +15,7 @@ const LOOKS := {"hazel": ["beech", Color(1.0, 1.0, 0.92)], "bramble": ["beech", 
 		"spruce": ["spruce", Color(0.98, 1.06, 1.06)]}
 ## Layers of the ground inside the woods, by the beginning of their name. Roads and houses never stand on them (they are on the
 ## verges' layers), so undergrowth and more trees can go there without looking for them.
+const TREES_END := 2250.0             ## m above the sea: no tree higher up (shaders/mountain.gdshaderinc)
 const IN_WOOD := 2.0                  ## added to the seed of a tree that stands in a wood (shaders/tree.gdshaderinc, tree_tint)
 const FILLED := 0.92                   ## share of a wood's empty places that get a crown from afar (_fill)
 const FILLED_ROCK := 0.88              ## the same on rocks and banks inside a wood (_rock_has_crown)
@@ -274,7 +275,7 @@ static func _which(hit: RegExMatch, tile: Vector2i, p: Vector3, h: float) -> Vec
 	var stand := _hash(floorf((p.x + tx * 384.0) / 70.0), floorf((ty * 384.0 - p.z) / 70.0), 5.0)
 	var pick := stand if two < (0.7 if wood else 0.25) else one
 	var kind := hit.get_string(1) + hit.get_string(3) + hit.get_string(4)
-	var species := bush_for(h, one) if hit.get_string(5) != "" else species_for(kind, p.y, h, wood, pick)
+	var species := bush_for(h, one, p.y) if hit.get_string(5) != "" else species_for(kind, p.y, h, wood, pick)
 	return Vector3(_variant(species, h, wood, one, two), one, two)
 
 
@@ -284,8 +285,19 @@ static func _plant_chunk(chunk: InstanceChunk, hit: RegExMatch, tile: Vector2i, 
 	var lay := ground.layers.get_data() if ground else PackedByteArray()
 	var tall := chunk.mesh.get_aabb().end.y
 	var xf := chunk.xf
+	if chunk.position.y + chunk.half > TREES_END - 400.0:
+		var gone := false
+		for i in range(0, xf.size(), 12):
+			if chunk.position.y + xf[i + 7] > TREES_END:
+				for k: int in [0, 1, 2, 4, 5, 6, 8, 9, 10]:            # nothing is left of it, for the eye and for the car; the others keep their numbers
+					xf[i + k] = 0.0
+				gone = true
+		if gone:
+			chunk.xf = xf
 	for i in range(0, xf.size(), 12):
 		var p := chunk.position + Vector3(xf[i + 3], xf[i + 7], xf[i + 11])
+		if p.y > TREES_END:
+			continue
 		var h := tall * Vector3(xf[i + 1], xf[i + 5], xf[i + 9]).length()
 		var which := _which(hit, tile, p, h)
 		var v := int(which.x)
@@ -303,7 +315,9 @@ static func _plant_chunk(chunk: InstanceChunk, hit: RegExMatch, tile: Vector2i, 
 
 
 ## The bushes of the packages: gardens and the edges of the woods.
-static func bush_for(h: float, pick: float) -> String:
+static func bush_for(h: float, pick: float, up := 0.0) -> String:
+	if up > 1600.0:                     # round leafy bushes stood on the crests of the mountains
+		return "spruce"
 	if h > 2.4:
 		return "hazel"
 	return "laurel" if h > 1.2 or pick < 0.4 else "bramble"
@@ -324,7 +338,7 @@ static func species_for(kind: String, high: float, h: float, wood: bool, pick: f
 	if high < 340.0 and h < 7.5 and not wood and pick < 0.07:
 		return "palm"
 	if high > 1500.0 and pick < smoothstep(1500.0, 1900.0, high):
-		return "larch" if pick < 0.5 else "birch"
+		return "larch" if pick < 0.5 else "spruce"
 	match kind:
 		"aspen":
 			return "robinia" if high < 800.0 and pick < 0.35 else "birch"

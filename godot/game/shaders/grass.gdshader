@@ -8,6 +8,7 @@ render_mode cull_disabled;
 // COLOR: petals, a = how much of a petal. INSTANCE_CUSTOM: the patch's middle in its tile (east, north), quarter turns, level.
 
 #include "res://shaders/detail.gdshaderinc"
+#include "res://shaders/mountain.gdshaderinc"
 #include "res://shaders/light_field.gdshaderinc"
 
 uniform sampler2D heights : filter_nearest, repeat_disable;      // as in terrain.gdshader
@@ -17,6 +18,8 @@ uniform sampler2DArray albedo : source_color, filter_linear_mipmap, repeat_enabl
 uniform vec4 layer_tint[32] : source_color;
 uniform float layer_repeat[32];
 uniform int layer_kind[32];                                      // as in terrain.gdshader
+uniform float layer_crag[32];
+uniform float layer_alp[32];
 uniform sampler2D mask : filter_nearest, repeat_disable;         // 128 x 128 of half a metre, row 0 = south; 1 = nothing grows
 uniform vec2 mask_from;                                          // the cell's corner in the tile
 uniform vec2 plants[32];                                         // of a layer: height in metres, share of the blades
@@ -84,6 +87,23 @@ void vertex() {
 		plant.x = mix(plant.x, min(plant.x, 0.11), kept);
 	}
 
+	// the mountains: one meadow of middling height, and no blade on the bare rock (terrain.gdshader has the same rule)
+	float ground_up = texelFetch(heights, i, 0).r;
+	float alp = here && !closed && plant.y > 0.0 ? alpine(ground_up) * layer_alp[l] : 0.0;
+	if (l < 32 && layer_crag[l] > 0.0) plant.y *= alp;
+	if (alp > 0.0) {
+		plant.x = mix(plant.x, tall ? 0.46 : 0.28, alp);
+		plant.y = mix(plant.y, tall ? plant.y * 0.55 : plant.y, alp);
+		float rocky = layer_crag[l] * 0.28;
+		for (int k = 0; k < 6; k++) {
+			float a = float(k) * 2.4, r = 1.6 + float(k) * 0.9;
+			int q = int(texelFetch(layers, clamp(ivec2(floor(foot / 1.5 + r * vec2(cos(a), sin(a)))) + 1, ivec2(0), ivec2(257)), 0).r * 255.0 + 0.5);
+			rocky += q < 32 ? layer_crag[q] * 0.12 : 0.0;
+		}
+		vec2 lean = texture(normals, (s + 0.5) / 257.0).rg;
+		plant.y *= 1.0 - alp * bare_rock(rocky, sqrt(max(0.0, 1.0 - dot(lean, lean))), vec2(foot.x, 384.0 - foot.y), ground_up, 0.0);
+	}
+
 	if (!here || closed || plant.y <= 0.0) {
 		VERTEX = vec3(0.0, -1e4, 0.0);
 	} else {
@@ -113,6 +133,7 @@ void vertex() {
 		v.xz = turned(v.xz, turn);
 		vec3 w = CUSTOM1.xyz * wide;
 		w.xz = turned(w.xz, turn);
+		if (COLOR.a > 0.9) w *= fract(CUSTOM0.w * 23.7) < 0.55 * alp ? 0.0 : mix(1.0, 1.7, alp);      // the flowers of the alps
 		v += w;
 		// wind: waves of whole turns in the clock's 384 s
 		float t = wave_clock * 0.0163624617;
@@ -140,8 +161,14 @@ void vertex() {
 		green = mix(vec3(0.075, 0.125, 0.028), green, smoothstep(0.92, 1.15, g.g / max(g.r, 0.001)));
 		green *= mix(vec3(0.82, 0.92, 0.80), vec3(1.22, 1.08, 0.82), fract(CUSTOM0.w * 7.3)) * mix(0.88, 1.12, wild);
 		green = mix(green, vec3(0.30, 0.235, 0.105) * mix(0.75, 1.25, fract(CUSTOM0.w * 13.7)), clamp(dry * 1.5 - fract(CUSTOM0.w * 5.1) * 0.5, 0.0, tall ? 0.9 : 0.7));
+		if (alp > 0.0) {
+			vec3 a = alp_meadow(vec2(foot.x, 384.0 - foot.y), gn.y, 0.0);
+			g = mix(g, a, alp);
+			a *= mix(vec3(0.72, 0.84, 0.72), vec3(1.34, 1.20, 1.05), fract(CUSTOM0.w * 7.3)) * mix(0.85, 1.15, wild);
+			green = mix(green, mix(a, ALP_DRY * 1.35, tall ? 0.30 : 0.0) * 1.1, alp);
+		}
 		float gone = smoothstep(spans.w * 0.45, spans.w * 0.9, d);
-		tone = mix(mix(green * mix(0.55, 1.38, CUSTOM1.w), g, gone), COLOR.rgb, COLOR.a * (1.0 - gone));
+		tone = mix(mix(green * mix(0.55, 1.38, CUSTOM1.w), g, gone), mix(COLOR.rgb, COLOR.g < 0.3 ? vec3(0.78, 0.76, 0.66) : COLOR.rgb, alp * step(0.9, COLOR.a) * step(0.2, fract(CUSTOM0.w * 51.3))), COLOR.a * (1.0 - gone));
 		up = mix(CUSTOM1.w, 1.0, gone);
 
 		vec3 ground = vec3(gn.x, sqrt(max(0.0, 1.0 - dot(gn, gn))), gn.y);
