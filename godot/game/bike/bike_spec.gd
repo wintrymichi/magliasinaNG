@@ -88,6 +88,7 @@ static func naked_125() -> BikeSpec:
 	var s := BikeSpec.new()
 	s.name = "Grillo 125"
 	s.file = "grillo"
+	s.pull = 400.0
 	s.pipes = [Vector3(0.168, 0.420, 0.54)]
 	s.pops = 0.1
 	s.order = 41
