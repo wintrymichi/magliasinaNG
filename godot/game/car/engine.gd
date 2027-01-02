@@ -179,7 +179,7 @@ func step(dt: float, shaft: float, give: float) -> float:
 			bite = smoothstep(spec.idle * (0.95 + throttle * 0.9), spec.idle * (1.9 + throttle * 2.2), rpm)
 		if spec.launch_rpm > 0.0 and not own_clutch and gear <= 1:
 			# an engine with nothing below: the clutch slips so much that the revs stay where it pulls
-			var at := lerpf(spec.idle * 1.4, spec.launch_rpm, throttle)
+			var at := lerpf(spec.idle * 1.4, spec.launch_rpm, minf(throttle * 1.5, 1.0))
 			bite = 1.0 if wg * 30.0 / PI > at else clampf(maxf(t + (rpm - at) * 0.05, 0.0) / spec.clutch_nm, 0.0, 1.0)
 		if own_clutch:
 			bite = 1.0 - smoothstep(0.15, 0.75, clutch)

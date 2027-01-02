@@ -12,6 +12,7 @@ enum { RIDES, DOWN }
 
 const SUBSTEPS := 4
 const HOLDS := 300.0                     ## Nm, what the rider's body does for the balance at speed, with the help
+const CATCHES := 650.0                   ## Nm, with the help, against a bike that swings round
 const RIDER_BOX := 3                     ## in boxes()
 const PEGS_BOX := 4
 const FAN: Array[float] = [0.0, 0.10, -0.10, 0.19, -0.19, 0.25]
@@ -273,7 +274,7 @@ func step(car: Car, dt: float) -> void:
 		var t := e.step(h, r.spin, 1.0 / r.inertia)
 		for a in 2:
 			var brake: float = pedals.y if a == 0 else pedals.z
-			if car.abs_aid and two[a].slip > 0.95 and absf(car.speed) > 1.5 and not (a == 1 and car.handbrake > 0.3):
+			if car.abs_aid and two[a].slip > 0.95 and absf(car.speed) > 1.5 and not (a == 1 and car.handbrake > 0.3 and not (aid and absf(lean) > 0.35)):
 				brake *= clampf(1.0 - (two[a].slip - 0.95) * 2.2, 0.0, 1.0)
 				car.abs_on = car.abs_on or brake > 20.0 and two[a].contact
 			total[a] += two[a].step(h, vel[a], t if a == 1 else 0.0, brake)
@@ -362,7 +363,7 @@ func _springs(car: Car, xf: Transform3D, dt: float) -> void:
 		var rate := clampf((before - w.length) / dt, -4.0, 4.0)
 		var s := w.spring * w.compression + spec.preload_n[a] * minf(w.compression / 0.01, 1.0) + (w.bump if rate > 0.0 else w.rebound) * rate
 		if w.length < 0.02:
-			s += (0.02 - w.length) * 130000.0
+			s += (0.02 - w.length) * 130000.0 * (1.0 if rate > -0.1 else 0.4)      # the rubber stop swallows most of it
 		# N: along the spring, the road's push and the tyre's force together are the spring's force
 		var hold := b * _squat[a]
 		var ahead := n.cross(plane).normalized()
@@ -425,6 +426,8 @@ func _aim(car: Car, dt: float, f: BikeTyre, r: BikeTyre) -> void:
 	most = minf(most, atan(soon * soon / (G * (TIGHT + 1.1 if aid else TIGHT))))
 	if wheelie:
 		most = minf(most, 0.30)
+	elif stoppie and aid:
+		most = minf(most, 0.15)
 	var to := car.steer * most
 	var rate := spec.roll_rate * lerpf(1.0, 0.55, clampf((v - 12.0) / 45.0, 0.0, 1.0))
 	# a smooth way there, as fast as an arm can push. Laid over faster than it falls, the bike would leave the ground
@@ -519,14 +522,24 @@ func _hands(car: Car, dt: float, f: BikeTyre, r: BikeTyre, com: Vector3, high: f
 				and nose < 0.1 and engine.rpm_in(engine.gear - 1, r.spin) < spec.limit * 0.72:
 			engine.shift_to(engine.gear - 1)
 	if f.contact and fore > 0.0:
-		var to := 0.05 + (STOPPIE - 0.05) * clampf(-tilt, 0.0, 1.0) * smoothstep(2.0, 6.0, car.speed)
+		var trick := clampf(-tilt, 0.0, 1.0) * smoothstep(2.0, 6.0, car.speed) * (1.0 - smoothstep(0.15, 0.35, absf(lean)))
+		var to := 0.03 + (STOPPIE - 0.03) * trick
 		var arm := (f.point - com).dot(ahead)
 		var tall := maxf((com - f.point).y, 0.3)
 		var spin_up := 26.0 * (to + nose) + 8.5 * nose_rate
 		var pull := (spec.inertia.x * spin_up + n * arm) / tall
-		if r.load < n * 0.12:
-			fore = clampf(pull * f.radius, 0.0, fore)
-			aft = 0.0
+		if trick > 0.3:
+			if r.load < n * 0.12:
+				fore = clampf(pull * f.radius, 0.0, fore)
+				aft = 0.0
+		else:
+			# the rear stays on the road: one that hangs in the air swings round, and throws the rider off when it lands
+			var light := 1.0 - smoothstep(n * 0.06, n * 0.20, r.load)
+			pull = (spec.inertia.x * spin_up + clampf(f.load, n * 0.3, n) * arm) / tall      # what turns it back is what the front carries now
+			fore = lerpf(fore, clampf(pull * f.radius, 0.0, fore), light)
+			aft *= 1.0 - light
+			if not r.contact:
+				gas = 0.0
 	return Vector3(gas, fore, aft)
 
 
@@ -549,12 +562,19 @@ func _balance(car: Car, dt: float, f: BikeTyre, r: BikeTyre, turn_over: float, r
 	elif not r.contact:
 		most = maxf(most, 200.0)
 	out += ahead * clampf(spec.inertia.z * turn_over - road, -most, most)
+	if aid and v > 3.0:
+		# a bike that goes sideways is brought back in line before the rear bites and throws the rider off
+		var flat := Vector3(car.linear_velocity.x, 0, car.linear_velocity.z)
+		var off := ahead.signed_angle_to(flat, Vector3.UP) if car.speed > 0.0 else 0.0
+		var bends := -G * tan(clampf(lean, -0.9, 0.9)) / v
+		var caught := smoothstep(0.07, 0.20, absf(off)) * (1.0 - 0.7 * car.handbrake) * smoothstep(3.0, 6.0, v)
+		out += Vector3.UP * clampf((bends + off * 5.0 - car.angular_velocity.y) * spec.inertia.y * 9.0, -CATCHES, CATCHES) * caught
 	if not f.contact:
 		# on one wheel it follows its lean, and the hips hold it straight
 		var goes := G * tan(clampf(lean, -0.5, 0.5)) / maxf(v, 4.0)
 		out += Vector3.UP * clampf((-goes - car.angular_velocity.y) * 190.0, -260.0, 260.0)
 	elif not r.contact:
-		out += Vector3.UP * clampf(-car.angular_velocity.y * 120.0, -200.0, 200.0)
+		out += Vector3.UP * clampf(-car.angular_velocity.y * (260.0 if aid else 120.0), -400.0 if aid else -200.0, 400.0 if aid else 200.0)
 	return out
 
 
