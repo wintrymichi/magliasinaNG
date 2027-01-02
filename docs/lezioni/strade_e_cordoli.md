@@ -488,3 +488,5 @@ michi's two pictures of Viale Cattaneo in Lugano (level 6797, 1678; how it is, h
   takes any row of it, moved along at random (`stones_uv`): no blending, no ghost stones, one read of each picture.
 - The place in Melide of michi's picture is level (6225, -3918), coming from the east towards the roundabout at (6190, -3920); the first guess, the roundabout at
   (6375, -4010), was wrong. Ask for the street name on the picture's map before drawing anything.
+- A new part of a step tried alone (`fills` on a finished level) says nothing about the line that calls it: walk_slabs stopped there in every zone with 2b7ddd36
+  (the middles of the faces handed over, not the faces), and the unit tests passed. Run the whole step on one small zone (Melide, 64 s) before pushing.
