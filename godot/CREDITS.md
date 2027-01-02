@@ -91,12 +91,16 @@ holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the p
 | `godot/game/boat/models/*`: three motor boats and their painted wood | our own work | CC BY-NC 4.0, as the rest of the map | made by `godot/boats/`, no real type, no maker's sign |
 | the letters on the boats | font Inter, The Inter Project Authors | SIL Open Font License 1.1 | only as meshes, the font itself is not in the game |
 | `godot/game/traffic/ticino.net`: lanes, junctions, lights and flows | MagliasinaNG | CC BY-NC 4.0 | made by `godot/export/traffic_net.py` from the level's own `ai/roads.json` and `ai/signals.json`; lights from OpenStreetMap (ODbL 1.0), roads as in the map (see its sources) |
+| `godot/game/audio/blows/`: crashes and breaking, only in the finished game, not in git | USC sound effect libraries (restored by Craig Smith); the makers in the Sonniss GDC Game Audio Bundles 2015-2023 | CC0 1.0; Sonniss GDC licence: royalty free, commercial use in a work, **not** to be passed on as sounds by themselves | 94 recordings cut and mixed by `godot/game/audio/make_blows.py`, each named in `godot/game/audio/CREDITS.md` |
+| `godot/game/audio/radio/music/*.ogg`: the songs of the radio | Kevin MacLeod, noaccordion, Pascal Regnaudin, DeNagua, Mark Bodino, Lucas Gonze, Pracchia-78; records of 1911 to 1922 | CC BY 4.0, CC BY 3.0, CC0 1.0, public domain | every song with its page in `godot/game/audio/CREDITS.md` and `godot/game/audio/radio/songs.json` |
 | `godot/game/audio/*/*.ogg` (tyres, blows, birds, bells, water) | Joseph Sardin, BigSoundBank.com, cut by `godot/game/audio/make_sounds.py` | free of rights, commercial use allowed | every recording and its page in `godot/game/audio/CREDITS.md` |
 | `godot/game/bin/engine_sim.*`: engine sound simulation firing-order, linked with godot-cpp | Meenic; Godot Engine contributors | MIT, both texts in `godot/game/audio/CREDITS.md` (they must ship with the game) | https://github.com/Meenic/firing-order, https://github.com/godotengine/godot-cpp |
 | `godot/game/ui/fonts/archivo.woff2`: Archivo | The Archivo Project Authors (Omnibus-Type) | SIL OFL 1.1, text in `godot/game/ui/fonts/OFL.txt` | https://github.com/Omnibus-Type/Archivo |
-| `godot/game/ui/brand/contours.png` | MagliasinaNG; heights © swisstopo (swissALTI3D) | CC BY-NC 4.0; heights: open geodata of the Confederation, source to be named | `godot/game/tools/make_contours.py` |
 | `godot/game/ui/brand/intro.ogv` (the video at the start) | picture: MagliasinaNG, letters in Archivo; sound: Joseph Sardin, BigSoundBank.com | picture CC BY-NC 4.0, letters SIL OFL 1.1, sound free of rights (commercial use allowed) | our own renderer; every recording in `godot/game/ui/brand/INTRO_SOURCES.md` |
 | `godot/game/ui/brand/*` (logo, icon) | MagliasinaNG | CC BY-NC 4.0 | our code, `godot/game/tools/make_logo.py` |
+| `godot/game/ui/map/overview.tmap` and `ticino.tmap` beside the zones | © swisstopo (national map 1:25 000 to 1:1 000 000) | open geodata of the Confederation, also for commercial use, source to be named | `godot/export/map/fetch_swisstopo.py` |
+| `godot/game/ui/map/places.bin` | © swisstopo (official directory of building addresses, swissNAMES3D) | open geodata of the Confederation, source to be named | `godot/export/map/places.py` |
+| `godot/game/ui/map/roads.bin` | MagliasinaNG; roads © swisstopo (swissTLM3D); street names © OpenStreetMap contributors and swisstopo | ODbL 1.0 for the names of OpenStreetMap; open geodata | `godot/export/map/roads.py` |
 | Rock of the waterfall of Foroglio and of the gorge of Lavertezzo | © swisstopo (SWISSIMAGE), changed | open geodata of the Confederation, source to be named | `beamng/dati/foroglio_cascata.jpg`, `lavertezzo_gola.jpg` |
 | Flag and arms of Neggio (in the town hall's texture) | Wikimedia Commons | public domain | `beamng/dati/neggio_bandiera.png`, `neggio_stemma.png` |
 | `godot/game/trees/mesh/*.res`, `godot/game/trees/textures/far_*.webp`: the trees and bushes of the game | MagliasinaNG | CC BY-NC 4.0 | grown by `godot/trees/make_trees.py`, no model read |
@@ -139,7 +143,7 @@ Slabs and bricks are drawn by the shader.
 The map is free for non-commercial use under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The full list is in
 [docs/sources_and_licences.md](../docs/sources_and_licences.md); the game shows these lines:
 
-- © swisstopo: swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissBUILDINGS3D 3.0, swissTLM3D, swissNAMES3D.
+- © swisstopo: swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissBUILDINGS3D 3.0, swissTLM3D, swissNAMES3D, national map, official directory of building addresses.
 - Official survey: Ufficio del catasto e dei riordini fondiari, Canton Ticino (geodienste.ch).
 - Federal Register of Buildings and Dwellings (Federal Statistical Office).
 - © OpenStreetMap contributors, ODbL 1.0.

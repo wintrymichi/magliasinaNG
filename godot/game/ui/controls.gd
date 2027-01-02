@@ -24,6 +24,8 @@ const ACTIONS := {
 	"gearbox": ["Tipo di cambio", ["k:G", "b:11"]],
 	"camera": ["Cambia visuale", ["k:C", "b:3"]],
 	"horn": ["Clacson", ["k:H", "b:7"]],
+	"radio": ["Radio: altra stazione / spenta", ["k:K", "b:15", "b:20"]],
+	"radio_next": ["Radio: prossima canzone", ["k:J"]],
 	"high_beam": ["Abbaglianti sì / no", ["k:L", "b:14"]],
 	"next_car": ["Cambia auto", ["k:V"]],
 	"assists": ["Aiuti alla guida sì / no", ["k:T", "b:13"]],
@@ -34,7 +36,8 @@ const ACTIONS := {
 	"look_up": ["Muovi la visuale in su (o mouse)", ["a:3-"]],
 	"look_down": ["Muovi la visuale in giù (o mouse)", ["a:3+"]],
 	"enter": ["Scendi / sali", ["k:N"]],
-	"reset": ["Rimetti in strada", ["k:R", "b:4"]],
+	"reset": ["Sulla strada più vicina", ["k:R", "b:4"]],
+	"map": ["Mappa", ["k:M"]],
 	"race": ["Cronoscalata: parti / ricomincia", ["k:Enter", "b:12"]],
 	"menu": ["Menu", ["k:Escape", "b:6"]],
 	"jet_throttle_up": ["Caccia: più motore", ["k:W", "a:5+"]],
@@ -59,7 +62,7 @@ const ACTIONS := {
 ## What an action of a Ride begins with (garage/README.md); the others are the car's. A key can have a meaning in each.
 const GROUPS := ["jet_", "boat_", "bike_", "foot_"]
 ## These work in all of them.
-const BOTH := ["enter", "camera", "next_car", "look_back", "reset", "menu", "look_left", "look_right", "look_up", "look_down"]
+const BOTH := ["enter", "camera", "next_car", "look_back", "reset", "map", "menu", "look_left", "look_right", "look_up", "look_down", "radio", "radio_next"]
 const DEADZONE := 0.08
 const LOOK_DEADZONE := 0.15                ## a worn stick must not turn the view by itself
 const LOOK_STICK := 2.6                    ## radians a second with the stick at its end

@@ -3,7 +3,7 @@ extends Node
 ##   godot --fixed-fps 60 --path godot/game res://tests/destruction_test.tscn -- --packages=<f> --spawn=magliaso_paese \
 ##       --what=house [--kmh=60] [--nth=0] [--angle=0] [--out=<folder>] [--mute=1]
 ## --what: house, inner (on through the house), rail, tree, light, electric, sign, hedge, or a part of a mesh's name.
-## --twice=5: a second blow at the 5th place after it. --room=20: only where that many metres behind it are free. --film=1 saves every second frame. --real=1 without --fixed-fps measures frame times.
+## --twice=5: a second blow at the 5th place after it. --room=20: only where that many metres behind it are free. --film=1 saves every second frame. --wav=<file> records what is heard (without --fixed-fps). --real=1 without --fixed-fps measures frame times.
 
 var g: Game
 var fails := 0
@@ -35,7 +35,16 @@ func _ready() -> void:
 		printerr("FAIL nothing to hit: ", what)
 		get_tree().quit(1)
 		return
+	var rec := AudioEffectRecord.new()
+	if Game.option("wav") != "":
+		AudioServer.add_bus_effect(0, rec)
+		rec.set_recording_active(true)
 	await _run(spot, what)
+	print("sounds ", g.car_sound.blows.stats)
+	if Game.option("wav") != "":
+		await get_tree().create_timer(2.5).timeout
+		rec.set_recording_active(false)
+		rec.get_recording().save_to_wav(Game.option("wav"))
 	if Game.option("twice") != "":
 		# the second blow of the session, at another place
 		g.car.linear_velocity = Vector3.ZERO

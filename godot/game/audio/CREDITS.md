@@ -61,6 +61,78 @@ evened out, laid over each other, made deeper.
 `jet_blast.ogg`: [explosion-2-s1808](https://bigsoundbank.com/explosion-2-s1808.html) and
 [explosion-far-away-s1023](https://bigsoundbank.com/explosion-far-away-s1023.html), Joseph Sardin, BigSoundBank.com.
 
+## Crashes and what breaks
+
+`blows/` is cut and laid together by `make_blows.py` out of 94 recordings. Address and
+checksum of each: `source/sources_blows.json`. Nothing in them is synthesised.
+
+**These files are not in git** (`.gitignore`): the Sonniss licence lets them go out inside the finished game only, and this repository can be read by all.
+`tools/put_blows.sh <tar>` lays them in `blows/` before a build. Without them the older hits of `car/` are heard and breaking is silent.
+
+**USC sound effect libraries** (Gold, Red and Sunset Editorial), University of Southern California, restored by Craig Smith, on
+archive.org, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/):
+
+- G26-24-Tree Crashes ([GOLD_TAPE_26_Crashes](https://archive.org/details/GOLD_TAPE_26_Crashes))
+- G26-25-Christmas Tree Crash ([GOLD_TAPE_26_Crashes](https://archive.org/details/GOLD_TAPE_26_Crashes))
+- GLASBrk_Small & medium glass breaking; many takes_CS_USC ([SSE_Library_GLASS](https://archive.org/details/SSE_Library_GLASS))
+- METLCrsh_Car crash; no engine noise; could be any_CS_USC ([SSE_Library_METAL](https://archive.org/details/SSE_Library_METAL))
+- METLCrsh_Car crash; no engine sound until end_CS_USC ([SSE_Library_METAL](https://archive.org/details/SSE_Library_METAL))
+- METLCrsh_Car crash; no motor sound; metallic_CS_USC ([SSE_Library_METAL](https://archive.org/details/SSE_Library_METAL))
+- METLCrsh_Large hard metal crash; optical_CS_USC ([SSE_Library_METAL](https://archive.org/details/SSE_Library_METAL))
+- METLCrsh_Small metal and glass objects fall onto hard_CS_USC ([SSE_Library_METAL](https://archive.org/details/SSE_Library_METAL))
+- METLCrsh_Two cars crash foley; good metallic bump_CS_USC ([SSE_Library_METAL](https://archive.org/details/SSE_Library_METAL))
+- METLImpt_Car Crashes; four versions_CS_USC ([SSE_Library_METAL](https://archive.org/details/SSE_Library_METAL))
+- METLImpt_Car crash sweetener; sideswiping fender_CS_USC ([SSE_Library_METAL](https://archive.org/details/SSE_Library_METAL))
+- METLImpt_Man falling on car hood; foley_CS_USC ([SSE_Library_METAL](https://archive.org/details/SSE_Library_METAL))
+- METLImpt_Metal foley for car crash; much crunching_CS_USC ([SSE_Library_METAL](https://archive.org/details/SSE_Library_METAL))
+- METLImpt_Metal objects hitting and fall_CS_USC ([SSE_Library_METAL](https://archive.org/details/SSE_Library_METAL))
+
+**Sonniss GDC Game Audio Bundles** 2015 to 2023, royalty free: personal and commercial projects, games named, no attribution asked for. The
+recordings may not be sold or passed on as a sound library, only as part of a work, so the cut files must not be offered by themselves:
+
+- 3maze, *FINAL IMPACT* (2019): metal_hit_004
+- Airborne Sound, *Elements Glass* (2019): Glass,Crush,Debris,Compress,Constant,Heavy,Violent,Uneasy,Neumann; Glass,Plate Glass,Thick,Break,Topple,Schoeps
+- Airborne Sound, *Elements Metal* (2019): Metal,Crash,Concrete,Sheet Metal,20 Gauge,Slow,Complex; Metal,Rebar,Drop,Concrete,Low Height,3,Medium Distant
+- Alexander Kopeikin, *Black Metal* (2017): steel frame dragged long 03
+- Alexander Kopeikin, *Rocks* (2016): rock impact medium 26; rock tumble down debris long 06
+- BlueZone, *Heavy Metal Impact Sound Effects* (2019): Bluezone_BC0251_heavy_metal_impact_factory_door_vibrating_02_03; Bluezone_BC0251_heavy_metal_impact_large_tank_01_03; Bluezone_BC0251_heavy_metal_impact_steel_barrel_01
+- BlueZone, *Wood Sound Effects* (2019): Bluezone_BC0254_wood_crushing_branches_001_001; Bluezone_BC0254_wood_falling_log_002_006
+- Bluezone, *Tank - Explosion Sound Effects* (2020): Bluezone_BC0271_debris_falling_rock_dust_002
+- Bluezone Corporation, *Metal Debris* (2018): Bluezone_BC0236_metal_debris_055; Bluezone_BC0236_metal_debris_097
+- Bluezone Corporation, *Metal Sound Effects* (2018): Bluezone_BC0231_metal_grinding_013
+- BluezoneCorp, *Broken Glass* (2021-2023): Bluezone_BC0274_glass_impact_break_002; Bluezone_BC0274_glass_impact_break_falling_debris_004; Bluezone_BC0274_glass_impact_break_small_014
+- BluezoneCorp, *Building Collapse* (2021-2023): Bluezone_BC0275_building_collapse_debris_falling_rock_008; Bluezone_BC0275_building_collapse_debris_falling_rock_rubble_008; Bluezone_BC0275_building_collapse_debris_falling_rock_rubble_glass_010; Bluezone_BC0275_building_collapse_debris_impact_glass_short_009
+- BluezoneCorp, *Demolisher - Robot* (2021-2023): Bluezone_BC0290_demolisher_metal_impact_002
+- Chris Skyes, *Shards Broken Glass* (2017): Glass,Shards,Smash,Medium Impact,Lots of Large Shards; Window,Small,Break,Medium Impact,Large Amount of Clinking Pieces; Window,Small,Crack,Medium Impact,Bright
+- Coll Anderson, *AMBISONICS A - Metal Sound Design Elements* (2020): AMBISONIC_A SD INT Metal Iron Steel Drop Concrete 23 C
+- Coll Anderson, *Car Destruction* (2015): EFX EXT Metal Impact Drop 01 A
+- Double Trouble Audio, *Junk and Debris* (2017): Pile of Scrap Metal - Metal Scrap Pile, Rustle, Drop, Long Tail 03
+- Double Trouble Audio, *Tools and Wood* (2017): Small Wood Pile, Smash
+- Double Trouble Audio, *Wood Impacts and Debris* (2017): Impacts Hard - Short Wobbly Tail 01
+- Eneas Mentzel, *Debris & Rubble* (2021-2023): DESTRCrsh_Smashing a ceramics tile on concrete  exterior_Eneas Mentzel_Debris & Rubble_04; DESTRCrsh_rummaging through compact wood dry branches_Eneas Mentzel_Debris & Rubble_14; DESTRCrsh_scrap wood falling  interior perspective_Eneas Mentzel_Debris & Rubble_05
+- Gamemaster Audio, *Bullet Impact Sounds* (2017): bullet_impact_concrete_brick_01
+- InspectorJ, *Wooden Fence Destruction* (2019): Destruction_Wooden_2; WoodenFence_Thud_Multi_1
+- Justsoundeffects, *Stones and Debris* (2021-2023): CERMBrk_Ceramic Roof Tile Cracking_JSE_SD; DESTRClpse_Massive Wall Collapsing_JSE_SD
+- Matt Script, *Destroyed Piano* (2019): Piano_Destroyed_demolished_broken_Wurlitzer_Upright_hammers_debris_impact_crash_smash_sledge_hammer_03
+- Matt Script, *You Me & Debris* (2019): Brick_bricks_shuffle_impact_several_many_moving_laying_cement_hit_fall_10; impact_wood_debris_fall_hit_02; wood_breaking_cracking_snapping_breaking_peeling_bones_break_snap_crack_13
+- Mattia Cellotto, *Rocks Momentum* (2016): Collapsed Stone House - Rock Single Large Impacts - 1 Meter. Rock,Large,Impact,Single,Land,Various_04; Eradicated Tree - Stones Large Impacts Debris - 1 Meter. Debris,Stones,Soil,Impact,Rock,Impact,Fall,Various_04; Woodshed - Rock and Wood Large Impacts - 1 Meter. Rock,Wood,Large,Impact,Roll,Various_02
+- Mechanical Wave, *Rock Brick and Dirt* (2015): Hit Rock Debris_RBD 02; Scree Rock_RBD 06
+- Mechanical Wave, *Rock,Brick and Dirt - Part 02* (2017): Hit Rock into Gravel_RBDII 06
+- PMSFX, *Rocky Impacts* (2020): PM_RI_Designed_19 Rocks Impact Hit Big LFE Heavy Designed; PM_RI_Designed_7 Rocks Impact Hit Big LFE Heavy Designed; PM_RI_Source_53 Rocks Impact Hit Single Stone; PM_RI_Source_92 Rocks Impact Hit Single Stone
+- PMSFX, *Shattering Bricks* (2020): PM_SB_DESIGNED_IMPACT_116 Impact brick rock dirt gravel designed multi LFE; PM_SB_DESIGNED_IMPACT_48 Impact brick rock dirt gravel designed multi LFE; PM_SB_SOURCE_16 Impact brick rock dirt gravel single hit; PM_SB_SOURCE_61 Impact brick rock dirt gravel single hit
+- Pole Position, *Car Debris, Impacts & Crashes* (2017): mercedes_benz_dropped_1m_on_concrete_ls-5_2; peugeot_106_dropped_10m_on_metal_plates_zaxcom_191_1_S; peugeot_106_dropped_5m_on_metal_plates_zaxcom_holophone_1
+- Pole Position, *Car Destruction* (2020): Car_Destruction_Chassis_Impact_t36_Ext_Drop_on_Ground_Metal_Crash_Bounce_Various_MKH8060; Car_Destruction_Designed_t44_Impacts_Interor
+- Pole Position, *The Junkyard Metal Library* (2020): Metal_Spin_Hub_Cap_Rattle_Many_MKH8060
+- Pole Position Production, *The Stone & Sand Library* (2021-2023): Crushed Rock - DROP - Thick - Mono; Roof Tile - DROP - Several - Mono - 100k
+- RDGSFX008, *The Metal Shelf* (2015): Metal Shelf Hit 02
+- SmartSoundFX, *Impacts, Hits & Whooshes* (2020): IMPACT METAL Short Slam_03
+- Sound Spark LLC – Metal Hits, Scrapes and Squeaks, *Sound Spark LLC – Metal Hits, Scrapes and Squeaks* (2019): Metal_Sheets_Sledgehammer_Hit_02
+- SoundBits, *Just Impacts - Extension II* (2017): Metal_Hit_Crash_199; Metal_Jolt_Rattle_Scrape_52
+- Soundopolis, *Glass Smash Full* (2015): Glass_Break_BeerBottle_702T_Fienup_002; Glass_Break_ChampagneBottle_D50_Fienup_003; Glass_Break_Pane_702T_Fienup_005
+- Soundopolis, *Heavy Metal!* (2017): Metal Bang_Collins Axe + Chains_MK4_Fienup_002; Metal Scrape_Medium_Harsh_NT4_Fienup_002
+- Sounds Great, *Metal Elements* (2020): metal_clutter_10; pipe_drop_2
+- Tatak Audio, *Rocks and Debris* (2020): Tatak_ROCKS_Falling Heavy Dusty Debris
+
 ## The exhaust's pops
 
 `car/pop_*.ogg` and `bang_*.ogg` are cut by `make_sounds.py --only exhaust` out of "Volkswagen Golf Mk7 with Armytrix exhaust - engine and exhaust
@@ -134,3 +206,37 @@ him is not asked for but welcome.
 - [tawny-owl-3-s3459](https://bigsoundbank.com/tawny-owl-3-s3459.html)
 - [trash-can-rolling-on-a-road-1-s1287](https://bigsoundbank.com/trash-can-rolling-on-a-road-1-s1287.html)
 - [village-city-center-1-s1346](https://bigsoundbank.com/village-city-center-1-s1346.html)
+
+## The radio
+
+Songs in `radio/music/`, made equally loud by `radio/make_music.py`; the old records also cleaned of clicks and hiss. All may be used commercially; those
+under CC BY must be named, which this page does (the credits page of the game shows it). Old records are free by age: published before 1927, composer dead for more than 70 years or unknown.
+
+- "Porta Romana bella", Canto popolare milanese. Composer: Anonymous, Milanese popular song. Licence: Public domain, https://commons.wikimedia.org/wiki/Template:PD-user. Source: https://commons.wikimedia.org/wiki/File:Anonimo_-_Porta_Romana_bella.ogg
+- "La bella Gigogin", Canto popolare lombardo. Composer: Paolo Giorza (1832-1914), on Lombard folk tunes. Licence: Public domain, https://commons.wikimedia.org/wiki/Template:PD-user. Source: https://commons.wikimedia.org/wiki/File:Paolo_Giorza_-_La_bella_Gigogin.ogg
+- "Bushwick Tarantella", Kevin MacLeod. Composer: Kevin MacLeod (living). Licence: Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/. Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300002
+- "Meanwhile in Bavaria", Kevin MacLeod. Composer: Kevin MacLeod (living). Licence: Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/. Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500057
+- "Four Beers' Polka", Kevin MacLeod. Composer: Kevin MacLeod (living). Licence: Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/. Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100225
+- "No Spam Polka", Kevin MacLeod. Composer: Kevin MacLeod (living). Licence: Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/. Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100132
+- "Duet Musette", Kevin MacLeod. Composer: Kevin MacLeod (living). Licence: Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/. Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100250
+- "Cattails", Kevin MacLeod. Composer: Kevin MacLeod (living). Licence: Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/. Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100743
+- "Like a Feather", noaccordion. Composer: noaccordion (not stated separately). Licence: Creative Commons Attribution 3.0 (CC BY 3.0), https://creativecommons.org/licenses/by/3.0/. Source: https://archive.org/details/jamendo-142457
+- "Barbarie musette", Pascal Regnaudin. Composer: Pascal Regnaudin (not stated separately). Licence: Creative Commons Attribution 3.0 (CC BY 3.0), https://creativecommons.org/licenses/by/3.0/. Source: https://archive.org/details/jamendo-343210
+- "Alpine Fairytale", DeNagua. Composer: DeNagua (not stated separately). Licence: Creative Commons Attribution 3.0 (CC BY 3.0), https://creativecommons.org/licenses/by/3.0/. Source: https://archive.org/details/jamendo-246815
+- "St Louis Waltz", Lucas Gonze. Composer: Traditional, US Civil War era (Bruce & Emmett guide, 1862). Licence: CC0 1.0, http://creativecommons.org/publicdomain/zero/1.0/. Source: https://archive.org/details/StLouisWaltz
+- "Pietro's Return", Pietro Deiro, 1913. Composer: Pietro Deiro (1888-1954). Licence: Public domain, https://creativecommons.org/publicdomain/mark/1.0/. Source: https://archive.org/details/loc-jukebox-133967-pietro-s-return
+- "Ciribiribin", Guido Deiro, 1911. Composer: Alberto Pestalozza (1851-1934). Licence: Public domain, https://creativecommons.org/publicdomain/mark/1.0/. Source: https://archive.org/details/78_ciribiribin-waltz_guido-deiro_gbia0477319b
+- "Tesoro mio", Guido Deiro, 1911. Composer: Ernesto Becucci (1845-1905). Licence: Public domain, https://creativecommons.org/publicdomain/mark/1.0/. Source: https://archive.org/details/loc-jukebox-748143-my-treasure-tesoro-mio-tesoro-mio-vals
+- "I bersaglieri", Guido Deiro, 1911. Composer: Richard Eilenberg (1848-1925 or 1927). Licence: Public domain, https://creativecommons.org/publicdomain/mark/1.0/. Source: https://archive.org/details/loc-jukebox-748216-sharpshooters-march-i-bersaglieri-polka-marcia-sch-tzenmarsc
+- "Verona Waltz", Pietro Deiro, 1914. Composer: Pietro Deiro (1888-1954). Licence: Public domain, https://creativecommons.org/publicdomain/mark/1.0/. Source: https://archive.org/details/loc-jukebox-11801-verona-waltz
+- "Valse Caprice n. 1", Pietro Frosini, 1920. Composer: Pietro Frosini (1885-1951). Licence: Public domain, https://creativecommons.org/publicdomain/mark/1.0/. Source: https://archive.org/details/edison-50872_01_7398
+- "Il carnevale di Venezia", Pietro Frosini, 1922. Composer: Traditional Italian tune; variations presumably by Frosini (1885-1951). Licence: Public domain, https://creativecommons.org/publicdomain/mark/1.0/. Source: https://archive.org/details/78_carnival-of-venice-variations_frosini_gbia0083226a
+- "Estudiantina", Quartetto Alessios-De Filippis, 1915. Composer: Carlo Graziani-Walter (1851-1927). Licence: Public domain, https://creativecommons.org/publicdomain/mark/1.0/. Source: https://archive.org/details/edison-51447_01_4324
+- "Luegit vo Bärg und Tal", Fritz Zimmermann, 1918. Composer: Ferdinand Fürchtegott Huber (1791-1863). Licence: Public domain, https://creativecommons.org/publicdomain/mark/1.0/. Source: https://archive.org/details/78_luegit-vo-berg-und-tal-evening-prayer_fritz-zimmerman-f-huber_gbia0527169b
+- "Vo Luzern gäge Wäggis zue", Jakob Jost, 1917. Composer: Traditional Swiss folk song (usually credited to Johann Lüthi, 19th century). Licence: Public domain, https://creativecommons.org/publicdomain/mark/1.0/. Source: https://archive.org/details/loc-jukebox-186165-von-luzern-nach-waggis
+- "Valzer in la bemolle (Brahms)", Mark Bodino. Composer: Johannes Brahms (1833-1897). Licence: Creative Commons Attribution 3.0 (CC BY 3.0), https://creativecommons.org/licenses/by/3.0/. Source: https://archive.org/details/jamendo-170782
+
+Left out of the 27 recordings found (2027-01-02), because something about them was not certain: De Gemsjäger (author of the words unknown), L'uva fogarina (whose arrangement is not
+stated), Tarantella di S. Michele (composer not named), Cicerenella (licence of the guitar sounds not stated). All 27 with their files: branch `claude/radio-candidates-s6vea7`.
+
+The voices of the radio are to be recorded by the owner with ElevenLabs: only a paid plan allows commercial use.
