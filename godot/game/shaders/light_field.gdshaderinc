@@ -31,15 +31,16 @@ void field_light(vec3 at, vec3 n, vec3 mirror, inout vec4 irradiance, inout vec4
 	vec4 a = textureLod(light_a, uvw, 0.0) * k, b = textureLod(light_b, uvw, 0.0) * k;
 	vec3 to_sky = (a.yzw - 0.5) * 2.0, from = (c.xyz * k * 2.0 - 1.0) * 2.0;
 	vec3 e = vec3(n.x, -n.z, n.y), m = vec3(mirror.x, -mirror.z, mirror.y);         // the grid's axes: east, north, up
-	float sky = max(clamp(a.x + dot(to_sky, e), 0.0, 1.0), light_tune.y) + b.a * light_tune.x;
-	vec3 back = light_tune.x * b.rgb * max(1.0 + 0.8 * dot(from, e), 0.1);
-	// The engine has mixed its light already: w parts of the sky and the one colour. (1 - a) of that and rgb are to give the sky as
-	// far as it is seen and what comes back.
-	float keep = sky / light_all.w;
-	irradiance = mix(vec4(0.0), vec4(back - light_all.rgb * keep, 1.0 - keep), in_it);
+	// How much of what is thrown back reaches this side: level ground gets nothing of the ground round it.
+	float side = max(1.0 + dot(from, e), 0.0);
+	vec3 back = light_tune.x * b.rgb * side;
+	// The Environment's light is made for a level spot in the open, so there it stays as it is; elsewhere the part of it that the place sees.
+	float keep = min(max(clamp(a.x + dot(to_sky, e), 0.0, 1.0), light_tune.y) + b.a * light_tune.x * side, 0.998);
+	// The engine does mix(its light, IRRADIANCE.rgb, IRRADIANCE.a) and the same with RADIANCE: this gives its light * keep + back.
+	irradiance = vec4(back / (1.0 - keep), (1.0 - keep) * in_it);
+	// A mirror in the shade shows sky only as far as it is open there, else the walls: what they throw back, of the sun and of the sky.
 	float open = clamp(a.x * 2.0 * clamp(0.5 + m.z, 0.0, 1.0) + 1.5 * dot(to_sky, m) * 0.5 + 0.1, 0.0, 1.0);
-	in_it *= light_tune.z;
-	radiance = vec4(back * (1.0 - open) * in_it, (1.0 - open) * in_it);
+	radiance = vec4(light_tune.x * (b.rgb + b.a * light_all.rgb), (1.0 - open) * in_it * light_tune.z);
 }
 
 // At the end of fragment(): NORMAL is the last one. Each on one line: a clone with Windows line ends breaks a "\" at the end of one.

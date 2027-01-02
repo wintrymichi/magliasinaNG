@@ -25,6 +25,7 @@ var daylight: Daylight
 var on := false
 var steps_a_frame := 1                   ## more behind the loading screen; 0: nothing at all (tests)
 var rounds := ROUNDS
+var hurry := false                       ## behind the loading screen: as much a frame as it takes
 var pieces := 6                          ## frames over which the walls of a tile are laid into the grid
 var clocked := false                     ## tests: the card's clock before and after each piece of work (tests/light_cost.gd)
 var _rd: RenderingDevice
@@ -150,6 +151,18 @@ func clear() -> void:
 	_sunny.clear()
 
 
+## Behind the loading screen: waits until the player's own tile has its light, `most` ms at the longest. The others follow while driving.
+func wait_here(most := 5000) -> void:
+	if not on or steps_a_frame == 0:
+		return
+	hurry = true
+	var t0 := Time.get_ticks_msec()
+	while on and not _lit.has(WorldOrigin.tile_at(world.focus)) and Time.get_ticks_msec() - t0 < most:
+		await get_tree().process_frame
+	hurry = false
+	print("light of the place: %s after %d ms" % ["there" if _lit.has(WorldOrigin.tile_at(world.focus)) else "NOT there", Time.get_ticks_msec() - t0])
+
+
 ## True when the tiles round the player have their light.
 func done() -> bool:
 	if not on:
@@ -181,9 +194,12 @@ func _process(_dt: float) -> void:
 	_tell()
 	_look_at_the_sun()
 	if not _laying.is_empty():
-		if not _lay():
-			_stands(_laid)
-		return
+		while _lay():
+			if not hurry:
+				return
+		_stands(_laid)
+		if not hurry:
+			return
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 		Pool.wait(_task)
 		_task = -1
@@ -193,13 +209,16 @@ func _process(_dt: float) -> void:
 			_begin(d)
 			if _laying.is_empty():
 				_stands(_doing)
-			return
+			if not hurry:
+				return
 	if _task < 0:
 		var t := _wanting()
 		if t.x != 1 << 30:
 			_doing = t
 			_start(t)
-	for i in steps_a_frame:
+	if hurry and not _laying.is_empty():
+		return
+	for i in 24 if hurry else steps_a_frame:
 		if not _step():
 			break
 
