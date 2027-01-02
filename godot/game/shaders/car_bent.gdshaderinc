@@ -131,16 +131,16 @@ vec3 behind(vec2 at, float side) {
 	// in rain the sky behind is as grey as the one in front, the woods are pale with haze
 	float grey = smoothstep(0.0, 0.25, rain_fall.x);
 	sky = mix(sky, vec3(0.50, 0.53, 0.57) * (day_light.a * 0.5 + 0.006 + 0.10 * dusk) * (1.0 - 0.35 * rain_fall.x), grey);
-	far = mix(far, sky, 0.55 * grey);
+	far = mix(far, sky, 0.60 * grey);
 	float soft = fwidth(d.y) + 0.002;
 	vec3 c = mix(far, sky, smoothstep(hills - soft, hills + soft, d.y));
-	c = mix(mix(vec3(0.030, 0.045, 0.018) * light, sky, 0.28 * grey), c, smoothstep(woods - soft, woods + soft, d.y));
+	c = mix(mix(mix(vec3(0.030, 0.045, 0.018), vec3(0.030, 0.034, 0.028), grey) * light, sky, 0.35 * grey), c, smoothstep(woods - soft, woods + soft, d.y));
 	if (d.y < -0.004) {
 		float z = 1.15 / -d.y * d.z;
 		float x = side * 0.95 + d.x / -d.y * 1.15 - road.y * z * min(z, 60.0) * 0.5;
 		float w = fwidth(x) + 0.02;
 		float on = smoothstep(-5.3 - w, -5.3 + w, x) * (1.0 - smoothstep(1.9 - w, 1.9 + w, x));
-		vec3 ground = mix(vec3(0.060, 0.080, 0.032), vec3(0.105, 0.105, 0.108), on);
+		vec3 ground = mix(mix(vec3(0.060, 0.080, 0.032), vec3(0.046, 0.052, 0.036), grey), vec3(0.105, 0.105, 0.108), on);
 		float thin_ = min(1.0, 0.12 / w);
 		float dash_ = mix(smoothstep(0.0, 0.05, 0.33 - abs(fract((z - road.x) / 9.0) - 0.5)), 0.5, smoothstep(40.0, 90.0, z));
 		float lines_ = (1.0 - smoothstep(0.06, 0.06 + w, abs(x + 1.75))) * dash_ + 1.0 - smoothstep(0.06, 0.06 + w, abs(x - 1.65));
@@ -151,16 +151,17 @@ vec3 behind(vec2 at, float side) {
 		vec3 soaked = ground * lit * mix(1.0, on > 0.5 ? 0.5 : 0.7, grey) + sky * grey * on * 0.45 * exp(d.y * 14.0) + vec3(0.10, 0.006, 0.004) * lamps * 0.25 * grey * on * exp(-x * x) * exp(-z / 14.0);
 		c = mix(soaked, c, smoothstep(mix(60.0, 25.0, grey), mix(260.0, 140.0, grey), z));
 	}
+	c = mix(c, vec3(0.94, 1.0, 1.05) * dot(c, vec3(0.25, 0.65, 0.10)), 0.85 * grey);
 	return c;
 }
 #endif
 
 // Drops that stand on paint and glass: xy how far their face leans, z 1 inside one. `p` in m on the surface, `k` how many of them.
-vec3 drops_on(vec2 p, float size, float k, float turn) {
+vec3 drops_on(vec2 p, float size, float k, float turn, float grown) {
 	vec2 g = p / size, cell = floor(g);
 	float h = rain_hash(cell + turn * 17.3);
 	if (h > k) return vec3(0.0);
-	float r = mix(0.16, 0.42, rain_hash(cell + turn * 9.1 + 40.0));
+	float r = mix(0.16, 0.42, rain_hash(cell + turn * 9.1 + 40.0)) * grown;
 	vec2 d = g - cell - 0.5 - (0.48 - r) * (vec2(rain_hash(cell + turn + 3.0), rain_hash(cell + turn + 71.0)) * 2.0 - 1.0);
 	float q = length(d) / r;
 	return q < 1.0 ? vec3(d / r, smoothstep(1.0, 0.8, q)) : vec3(0.0);
@@ -179,10 +180,10 @@ vec3 wiped(vec2 p) {
 	for (int i = 0; i < 2; i++) {
 		vec2 d = p - vec2(i == 0 ? -0.02 : 0.56, 0.0);
 		float r = length(d), a = atan(d.y, -d.x);
-		if (r < 0.10 || r > (i == 0 ? 0.62 : 0.52) || a < 0.0 || a > WIDE) continue;
+		if (r < 0.10 || r > (i == 0 ? 0.74 : 0.66) || a < 0.0 || a > WIDE) continue;
 		float up_ = SWEEP * acos(clamp(1.0 - 2.0 * a / WIDE, -1.0, 1.0)) / TAU, down_ = SWEEP - up_;
 		float since = t > down_ ? t - down_ : t > up_ ? t - up_ : t + rain_fall.w - down_;
-		back.x = min(back.x, since * mix(0.08, 0.42, rain_fall.x));
+		back.x = min(back.x, since * mix(0.06, 0.26, rain_fall.x));
 		back.z = turn + (t > down_ ? 0.5 : t > up_ ? 0.25 : -0.5);
 		back.y = max(back.y, smoothstep(0.009, 0.006, abs(a - now_) * r));
 	}
@@ -298,7 +299,7 @@ void fragment() {
 			vec3 f = abs(dmg_n);
 			bool top = f.y > max(f.x, f.z), side = f.x > f.z;
 			vec2 at = top ? dmg_v.xz : side ? dmg_v.zy : dmg_v.xy;
-			vec3 b = drops_on(at, 0.011, 0.75 * rain_fall.z, 0.0) + drops_on(at + 0.37, 0.006, 0.5 * rain_fall.z, 1.0);
+			vec3 b = drops_on(at, 0.011, 0.75 * rain_fall.z, 0.0, 1.0) + drops_on(at + 0.37, 0.006, 0.5 * rain_fall.z, 1.0, 1.0);
 			vec3 lean = top ? vec3(b.x, 0.0, b.y) : side ? vec3(0.0, b.y, b.x) : vec3(b.xy, 0.0);
 			NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(mat3(dmg_x.xyz, dmg_y.xyz, dmg_z.xyz) * lean, 0.0)).xyz * 0.6 * near * min(b.z, 1.0));
 			METALLIC *= 1.0 - 0.7 * near * min(b.z, 1.0);
@@ -337,8 +338,9 @@ void fragment() {
 		vec2 at = f.x > 0.6 ? dmg_v.zy : vec2(dmg_v.x, (dmg_v.y - 0.945) / max(sqrt(1.0 - f.y * f.y), 0.3));
 		vec3 w = screen_ ? wiped(at) : vec3(1.0, 0.0, 0.0);
 		float full = clamp(w.x, 0.0, 1.0) * rain_fall.z;
-		vec3 b = drops_on(at, 0.014, 0.55 * full, w.z);
-		if (b.z <= 0.0) b = drops_on(at + 0.31, 0.006, 0.60 * full, w.z + 5.0);
+		float grown = mix(0.35, 1.0, smoothstep(0.0, 0.8, full));       // just after a wiper they are small
+		vec3 b = drops_on(at, 0.014, 0.55 * full, w.z, grown);
+		if (b.z <= 0.0) b = drops_on(at + 0.31, 0.006, 0.60 * full, w.z + 5.0, grown);
 		// from behind the car a drop is smaller than two pixels: no grey noise, only glass that is a little dull
 		float fine = 1.0 - smoothstep(0.0012, 0.0030, px);
 		b.z *= fine;

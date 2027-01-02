@@ -341,6 +341,8 @@ func _apply_hour() -> void:
 		_attributes.auto_exposure_scale = usual
 		_attributes.auto_exposure_min_sensitivity = usual / lerpf(EYE_OPEN, 1.25, fill) / 0.00125
 		_attributes.auto_exposure_max_sensitivity = usual / EYE_CLOSED / 0.00125
+	# under storm clouds the eye opens for what is near: asphalt and cabin, not the sky, which the exposure alone would burn out
+	env.ambient_light_energy *= 1.0 + 0.9 * gloom * (1.0 - night)
 	_plain = [sun.light_energy, sun.light_color, top > 0.002, env.ambient_light_energy]
 	_light_up()
 	changed_at = Time.get_ticks_msec()
