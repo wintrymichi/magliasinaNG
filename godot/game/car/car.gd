@@ -17,10 +17,8 @@ const GROUND := 1
 const LOOSE := 2               ## things the car can throw about (world/near_solids.gd)
 const FIXED := 4               ## trees, lamps
 const RAILS := 8               ## guard rails: the car does not see them, world/rails.gd pushes it back
-const TRAVEL := 0.20
-const LONG := 3.95             ## of what collides
+const LONG := 3.95             ## of what collides; these are the compact car's, the one in use has its own in `spec`
 const WHEELBASE := 2.60
-const TRACK := 1.54
 ## Where the rays of a wheel stand, along its rolling direction: the wheel rests on the highest ground under its
 ## round shape, so it climbs a kerb over several steps and does not see a crack narrower than itself.
 const FAN: Array[float] = [0.0, 0.11, -0.11, 0.21, -0.21, 0.28]
@@ -50,7 +48,8 @@ var drift := false:            ## more lock, stronger handbrake, a looser tail
 		_tune()
 var ground_of := Callable()    ## (body, point) -> ground type
 
-var wings: JetFlight = null    ## when it is the jet: this moves it, not wheels and engine (air/)
+var wings: Mover = null        ## what moves it in place of wheels and engine: the jet's wings, a boat's hull (Ride)
+var half := Vector3(0.84, 0.25, 1.975)         ## of what collides: width, height, length
 var spec := CarSpec.compact()
 var engine := CarEngine.new(spec)
 var wheels: Array[Tyre] = []   ## front left, front right, rear left, rear right
@@ -77,7 +76,8 @@ var _touch := {}               ## body -> [sum of the impulses, points relative 
 var _given := 0.0
 var _hull: CollisionShape3D
 var _shapes: Array[CollisionShape3D] = []        ## of the car
-var _jet_shapes: Array[CollisionShape3D] = []
+var _cab: CollisionShape3D
+var _ride_shapes: Array[CollisionShape3D] = []   ## of what is in its place
 var _steer_now := 0.0
 var _rays: Array[PhysicsRayQueryParameters3D] = []
 
@@ -97,13 +97,13 @@ func _ready() -> void:
 	mat.friction = 0.35
 	mat.bounce = 0.05
 	physics_material_override = mat
-	_hull = _box(Vector3(1.68, 0.50, LONG), Vector3(0, 0.55, 0))
-	_shapes = [_hull, _box(Vector3(1.35, 0.55, 2.1), Vector3(0, 1.08, 0.35))]
+	_hull = _box(spec.hull[0], spec.hull[1])
+	_cab = _box(spec.cab[0], spec.cab[1])
+	_shapes = [_hull, _cab]
 	for i in 4:
 		var w := Tyre.new()
-		w.hub = Vector3(TRACK / 2 * (-1 if i % 2 == 0 else 1), 0.42, -WHEELBASE / 2 if i < 2 else WHEELBASE / 2)
 		w.steers = i < 2
-		w.length = TRAVEL * 0.5
+		w.length = spec.travel * 0.5
 		wheels.append(w)
 		var q := PhysicsRayQueryParameters3D.new()
 		q.exclude = [get_rid()]
@@ -112,19 +112,24 @@ func _ready() -> void:
 	fit(spec)
 
 
-## The jet in place of the car, or (null) the car again; then fit() is next.
-func fly(w: JetFlight, s: CarSpec = null) -> void:
+## `w` in place of wheels and engine, with its own `boxes` ([size or Shape3D, place] each), or (null) the car again; then fit() is next.
+func fly(w: Mover, s: CarSpec = null, boxes := []) -> void:
 	wings = w
-	if w and _jet_shapes.is_empty():
-		_jet_shapes = [_box(Vector3(1.5, 1.2, 12.6), Vector3(0, 1.95, -0.6)), _box(Vector3(9.0, 0.22, 3.0), Vector3(0, 1.9, 2.9)),
-				_box(Vector3(3.0, 1.6, 1.6), Vector3(0, 3.0, 5.0))]
+	for c in _ride_shapes:
+		remove_child(c)
+		c.queue_free()
+	_ride_shapes.clear()
+	for b: Array in boxes if w else []:
+		_ride_shapes.append(_box(b[0], b[1]))
 	for c in _shapes:
 		c.set_deferred("disabled", w != null)
-	for c in _jet_shapes:
-		c.set_deferred("disabled", w == null)
 	if w == null:
+		axis_lock_angular_x = false            # a person on foot is held upright
+		axis_lock_angular_y = false
+		axis_lock_angular_z = false
 		return
 	spec = s
+	half = s.hull[0] / 2.0
 	mass = s.mass
 	center_of_mass = s.com
 	inertia = s.inertia
@@ -147,6 +152,17 @@ func fit(s: CarSpec) -> void:
 	mass = s.mass
 	center_of_mass = s.com
 	inertia = s.inertia
+	half = s.hull[0] / 2.0
+	_hull.shape.size = s.hull[0]
+	_hull.position = s.hull[1]
+	_cab.shape.size = s.cab[0]
+	_cab.position = s.cab[1]
+	for i in 4:
+		var w := wheels[i]
+		w.hub = Vector3(s.track / 2 * (-1 if i % 2 == 0 else 1), s.hub, -s.wheelbase / 2 if i < 2 else s.wheelbase / 2)
+		w.radius = s.radius
+		w.inertia = s.wheel_inertia
+		w.length = minf(w.length, s.travel)
 	_tune()
 
 
@@ -180,17 +196,28 @@ func _tune() -> void:
 
 ## The nose and the tail are shorter now by so much (m).
 func crush(front: float, rear: float) -> void:
-	var z := LONG - front - rear
+	var z := spec.hull[0].z - front - rear
 	if not is_equal_approx(z, _hull.shape.size.z):
 		_hull.shape.size.z = z
-		_hull.position.z = (front - rear) / 2.0
+		_hull.position.z = spec.hull[1].z + (front - rear) / 2.0
 
 
-func _box(size: Vector3, at: Vector3) -> CollisionShape3D:
+## What collides now: [size or shape, place].
+func boxes() -> Array:
+	var out := []
+	for c: CollisionShape3D in _ride_shapes if wings else _shapes:
+		out.append([c.shape.size if c.shape is BoxShape3D else c.shape.duplicate(), c.position])
+	return out
+
+
+## `size`: of a box, or any other Shape3D.
+func _box(size: Variant, at: Vector3) -> CollisionShape3D:
 	var cs := CollisionShape3D.new()
-	var s := BoxShape3D.new()
-	s.size = size
-	cs.shape = s
+	if size is Shape3D:
+		cs.shape = size
+	else:
+		cs.shape = BoxShape3D.new()
+		cs.shape.size = size
 	cs.position = at
 	add_child(cs)
 	return cs
@@ -339,7 +366,7 @@ func _stability(xf: Transform3D) -> float:
 		return 0.0
 	var yaw := -angular_velocity.dot(xf.basis.y)          # + to the right
 	var most := 9.5 * spec.grip / speed
-	var want := clampf(speed * tan(_steer_now) / (WHEELBASE + 0.004 * speed * speed), -most, most)
+	var want := clampf(speed * tan(_steer_now) / (spec.wheelbase + 0.004 * speed * speed), -most, most)
 	var over := yaw - want
 	if signf(over) != signf(yaw) or absf(over) < 0.16:
 		return 0.0
@@ -439,14 +466,14 @@ func _steering(dt: float) -> void:
 	var v := maxf(absf(speed), 1.0)
 	# where the car goes, seen from the car: measured at the rear axle, which does not move sideways in a clean bend
 	# however tight
-	var back_axle := global_basis * (Vector3(0, 0, WHEELBASE / 2) - center_of_mass)
+	var back_axle := global_basis * (Vector3(0, 0, spec.wheelbase / 2) - center_of_mass)
 	var side := ((linear_velocity + angular_velocity.cross(back_axle)) * global_basis).x
 	var before := angle
 	angle = atan2(side, speed) if speed > 2.0 else 0.0
 	_angle_rate = lerpf(_angle_rate, clampf((angle - before) / dt, -4.0, 4.0), minf(dt * 20.0, 1.0))
 	# at speed only as much lock as the front tyres can use; in a slide that is much more
 	var most := DRIFT_STEER if drift else MAX_STEER
-	var limit := atan(WHEELBASE * 11.0 / (v * v)) + 0.10
+	var limit := atan(spec.wheelbase * 11.0 / (v * v)) + 0.10
 	if drift:
 		limit += 0.08 + absf(angle) * 0.35
 	elif not steer_aid:
@@ -463,10 +490,10 @@ func _steering(dt: float) -> void:
 	var pace := lerpf(2.6, 1.1, clampf(v / 40.0, 0.0, 1.0)) * (1.6 if back else 1.0) * (1.6 if drift else 1.0)
 	_steer_now = move_toward(_steer_now, target, dt * pace)
 	# the inner wheel turns more, its circle is smaller
-	var bend := tan(_steer_now) / WHEELBASE
+	var bend := tan(_steer_now) / spec.wheelbase
 	for w in wheels:
 		if w.steers:
-			w.steer = atan(bend * WHEELBASE / (1.0 - bend * w.hub.x * (0.25 if drift else 0.7))) + w.toe
+			w.steer = atan(bend * spec.wheelbase / (1.0 - bend * w.hub.x * (0.25 if drift else 0.7))) + w.toe
 		else:
 			w.steer = w.toe
 
@@ -477,15 +504,14 @@ func _suspension(xf: Transform3D, dt: float) -> void:
 	for i in 4:
 		var w := wheels[i]
 		var top := xf.basis * w.hub
-		var reach := TRAVEL + w.radius
+		var reach := spec.travel + w.radius
 		var q := _rays[i]
 		var ahead := -xf.basis.z.rotated(xf.basis.y, -w.steer)
 		var before := w.length
 		var best := INF
 		var hit := {}
-		for d in FAN:
-			if speed < 0.0:
-				d = -d
+		for part in FAN:
+			var d := part * (w.radius / 0.32) * (-1.0 if speed < 0.0 else 1.0)
 			# from a little above, so that a wheel pressed into the ground still finds it
 			q.from = xf.origin + top + ahead * d - down * 0.25
 			q.to = q.from + down * (reach + 0.25)
@@ -496,10 +522,10 @@ func _suspension(xf: Transform3D, dt: float) -> void:
 					best = l
 					hit = h
 		best -= w.bumps(dt, speed)
-		w.contact = best <= TRAVEL
+		w.contact = best <= spec.travel
 		if not w.contact:
-			w.length = minf(before + 2.0 * dt, TRAVEL)
-			w.compression = TRAVEL - w.length
+			w.length = minf(before + 2.0 * dt, spec.travel)
+			w.compression = spec.travel - w.length
 			w.load = 0.0
 			w.normal = xf.basis.y
 			w.point = top + down * (w.length + w.radius)
@@ -507,8 +533,8 @@ func _suspension(xf: Transform3D, dt: float) -> void:
 		w.point = hit.position - xf.origin
 		# the side of a kerb is not ground to roll on
 		w.normal = hit.normal if hit.normal.dot(xf.basis.y) > 0.6 else xf.basis.y
-		w.length = clampf(best, -0.25, TRAVEL)
-		w.compression = TRAVEL - w.length
+		w.length = clampf(best, -0.25, spec.travel)
+		w.compression = spec.travel - w.length
 		var rate := clampf((before - w.length) / dt, -4.0, 4.0)
 		var f := w.spring * w.compression + (w.bump if rate > 0.0 else w.rebound) * rate
 		if w.length < 0.03:

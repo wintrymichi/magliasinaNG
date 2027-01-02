@@ -1042,3 +1042,11 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - The three shaders of the far woods came in DrawAhead and in the kept list, but not in ShaderWarmup.SHADERS, and shaders_test said nothing: it only asks for the `world_*` ones. Every new shader that a loading thread can need goes into that list.
 - tests/kinds.gd after the far woods: the flat tree's quad has tangents (format 0x17), DrawAhead had been told a quad without (0x13). Copy the format that kinds.gd prints, don't guess it.
 - The crowns that fill a wood from afar (TreeLibrary._fill) were only in the flat pictures. NearSolids makes these anew from the lists of the near trees when one breaks, so one felled tree took the fillers of 192 x 192 m with it. destruction_test found it ("906 trees near, 1029 far"): whatever is put into the flat pictures must also go to _far_again (meta "fill").
+
+## The garage: new vehicles without a shared list (2.1.2027)
+
+- Sizes of the compact car stood as numbers in nine files (rays of the wheels, crush, guard rails, breaking, traffic, grass, camera, dials). They are in `CarSpec` now, and
+  `Car.half` is what collides. A new place that needs the car's size asks those, never a number. tests/garage_test drives a car of 0.49 m wheels to find what is left.
+- GDScript: `breaking.gd` has no `car` of its own in every function; a replace by script over several files needs the import run at once, which names each such place.
+- A person on foot is the game's one body too (`Mover`), and the car left behind is a `Parked`. The other way round (car stays the body, person a second one) would have
+  asked map, origin, breaking, traffic and sound to follow two things.

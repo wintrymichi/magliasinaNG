@@ -1,5 +1,5 @@
 class_name JetFlight
-extends RefCounted
+extends Mover
 ## How the jet flies and rolls on its wheels. It drives the game's one RigidBody3D (Car.wings), so that all that follows the car
 ## follows the jet too. Fly-by-wire: the stick asks for a pull or a turn, never for a rudder angle, so it cannot spin.
 ## With `assist` the stick asks for a bank and a climb, and the jet comes back to level flight by itself.
