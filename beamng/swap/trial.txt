@@ -1,3 +1,4 @@
 # Zones for trial_line.yml: "<zone> <draft its finished zip comes from>".
 ti_1_0 ticino-zones-v40
 ti_1_m1 ticino-zones-v39
+# second run: both stopped at level_check on 2027-01-02 (materials and a .dae of the new wall steps)
