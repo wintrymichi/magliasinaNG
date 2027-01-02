@@ -308,12 +308,15 @@ func _again(s: Dictionary, eye: Vector3, aim: Vector3) -> void:
 	await g.jump_to({"tile": t + Vector2i(0, 4), "p": Vector3(190, s.from.y, -190), "yaw": 0.0, "name": "far"})
 	print("   far away: %d tiles watched" % g.destruction._holders.size())
 	await g.jump_to({"tile": t, "p": keep[0], "yaw": 0.0, "name": "back"})
-	for i in 900:
-		await get_tree().physics_frame
-		if i > 60 and g.destruction._urgent.is_empty():       # everything with a hole has been read and cut again
-			break
 	var from := WorldOrigin.to_scene(t, keep[0])
 	var after := _state(from, s.dir)
+	var steps := 0
+	while steps < 900 and before.keys().any(func(k: String) -> bool: return absf(float(before[k]) - float(after[k])) > 0.3):
+		for i in 20:
+			await get_tree().physics_frame
+		steps += 20
+		after = _state(from, s.dir)
+	print("   as before %d steps after coming back" % steps)
 	print("   before %s, after %s" % [before, after])
 	for k: String in before:
 		if absf(float(before[k]) - float(after[k])) > 0.3:

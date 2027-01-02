@@ -1352,4 +1352,10 @@ sunlit ground and walls throw back.
 - `tests/card_memory.tscn` (headless) lists pictures and meshes by size. Central Lugano with five packs: 1.8 GB, 490 of it the meshes of ti_1_0, and nothing of build 40 above 20 MB.
   The card shows 9 GB and more, so most of it is buffers of the engine (the picture with MSAA, shadow maps, effects): look there first.
 - `destruction_test --what=house --again=1` failed after the merge of b7a9d790: a broken wall "solid again" after coming back. Nothing was wrong: more is read now than before, and the hole is
-  cut again after 1 to 2 s of test time, while the test looked after half a second. It waits for `_urgent` now. First let a failing check wait longer, then suspect the code.
+  cut again after 1 to 2 s of test time, while the test looked after half a second. Waiting for an
+  empty `_urgent` was no better (it is empty for a moment before the tiles have been looked at: sign and wall failed then); the test now waits for the state itself, up to 7.5 s, and prints
+  the steps (140 to 160 of 120 a second). First let a failing check wait longer, then suspect the code.
+- Houses 400 to 700 m away dissolving in clumps of 12 m (d53892c7, builds 40 to 40c) was worse than the loose dots: on the PC a dense strip a quarter of a house wide. Taken back (1000 again).
+  Still open: a house should go as a whole, with one value per house. Only `house_looks` carries the centre of its house (second uv); the other parts need it from the exporter. The second
+  kind of dots, on nearer blocks, is the change between two detail levels (`change.x`, `change.y`); a hard change has to be tried while driving.
+- `destruction_test --what=rail` has to start at `--spawn=spawn_mezzovico`: near the villages no rail can be reached.
