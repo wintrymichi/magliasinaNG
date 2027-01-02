@@ -100,12 +100,16 @@ func _ready() -> void:
 	l.loads = func() -> bool: return true
 	mb[0] = 11900.0
 	l.look(1.0)
+	_ok("full behind a loading screen: far things wait, the details go at once", l.step == 3 and g.world.card_full)
+	l.step = 0
+	mb[0] = 11100.0
+	l.look(1.0)
 	l.loads = func() -> bool: return false
 	l.look(1.0)
-	_ok("full at the end of a loading screen: far things wait, the details stay", l.step == 0 and g.world.card_full)
-	for i in 12:
+	_ok("90 % after a jump: the details stay a while", l.step == 0 and not g.world.card_full)
+	for i in 13:
 		l.look(1.0)
-	_ok("still full later: the details go", l.step == 3)
+	_ok("still so later: one step", l.step == 1)
 	print("card_limit_test: ", "FAILED %d" % bad if bad else "all ok")
 	get_tree().quit(mini(bad, 1))
 

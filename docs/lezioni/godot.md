@@ -1646,3 +1646,23 @@ added. The same piece of work would also be a hitch when driving into a new zone
   Pensilina 49 57 67 to 39 48 60. All the way would be 34 44 57 there. Sunlit roads (102 to 127, target 75 to 95) hardly move with it: that is the asphalt, not the shade.
 - Shadows to 1300 m against 500 m cost nothing on the card (8:39, Ultra, 1440p): Bioggio 55.7 and 54.7 fps, centre of Lugano 45.3 and 45.5. Lugano is slow at that hour either way;
   the shadow map is 4096 there now, as in the evening. Its gain in the morning is not measured yet.
+
+### After a step of the card limit near trees were missing (2027-01-02, build 45b, repaired for 46)
+
+TreeField makes its lists for one detail distance, and nobody told it when CardLimit changed that distance: a car that stood still had lists for
+the old rings. From 1.0 to 0.45 22 of 24 near trees were missing, from 0.45 to 1.0 58 of 64 (tests/tree_step_test). Now the lists are made for
+both distances, and the shaders change over only when `TreeField.fits`. A Vector2 holds 32-bit numbers: 0.8 came back as 0.800000011 and
+`<=` never was true, so compare with a little room.
+
+### The card after two ways back (2027-01-02, build 45b, cause not proven)
+
+Same place, before and after: card 9,185 to 11,183 MB, pictures and buffers the same, 63 to 53 pictures a second at shorter details.
+Counted in the cloud: what the game holds is the same to 1 MB (`card_memory --way_km=10`), what is drawn is the same (nodes in
+range, by kind), and with Vulkan the card's number comes back (3,568 and 3,623 MB). So nothing is kept and nothing is drawn twice; what is left are holes in
+Direct3D 12's blocks. The slowness came after a peak of 99 %: the guess is that Windows moved blocks off the card then and they
+stayed away. Remedy for 46: the details go shorter during the loading screen already, above 93 %. To be measured on the PC by the new lines "card: ... without the old map".
+
+### Nothing loads under the start video
+
+On a hard disk the first 1.6 s of the video had pictures of 1.0 to 4.6 s, and 6.5 s of video took 18 s, also with small loading steps. The map now begins to load
+when the video is over (`Game._watch_intro`).
