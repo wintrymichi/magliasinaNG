@@ -127,6 +127,14 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   Godot shader, so the same wall can change there; with the step it cannot.
 - Stone walls had 3 m of uv to a repeat, concrete ones 4 m. The new pictures are all 4 m: the step rescales the uv, the shader tells the two apart by the name.
 - A stone wall turned to concrete kept its slabs on top: the top of the same piece of wall goes with it.
+- Moss like big pixels on concrete (2027-01-02): the alpha of `weather.png` has a grain of square cells level with the picture, and a steep smoothstep over it draws each
+  cell with a hard edge. `roadwall.gdshaderinc` reads it turned (3-4-5, still a whole number of repeats in a tile), no finer than 2.5 cm, with a softer step, and the
+  wall's own grain breaks the edge. Look at a noise picture enlarged without filtering before putting a threshold on it.
+- Masonry was 0.84 times its colours, too dark in the shade: now 1.0, on top of the game's brighter shade (06debb79).
+- A name that another include already has (`TURN` in detail.gdshaderinc) does not compile, and `--import` does not say so: run walls_look.tscn (13 s) and search its log for
+  SHADER ERROR before starting the map.
+- look.tscn `--place` needs six numbers (tile x, tile y, x, y, z, yaw): with two the car falls for ever and no picture comes. Without a graphics card add `--reach=120
+  --hold=1 --far_trees=0 --far_lone=0 --fill_woods=0 --woods=0 --grass=0 --aa=0`: about 6 minutes instead of more than 10 for the first place.
 
 ## The underpass of Grancia (`grancia_portale.py`, 2027-01-02)
 
@@ -138,3 +146,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   No new vertices, and the prism stays exact.
 - With the head gone the floor had gaps and the ground came through the carriageway: lower the ground first, then lay a floor just under the asphalt.
 - Free photos: 46 of Panoramax, all from the motorway; none shows the mouth. Shape and size come from SWISSIMAGE and the swisstopo heights.
+- **A step that runs on a finished zone must not count on a material being there** (2027-01-02, trial of Lugano and Melide: level_check stopped after an hour). `wall_looks` gave walls
+  `mp_wall_concrete_top`; zone_names had taken it out of zones without a concrete wall, and renamed it in the others. `wall_looks.cap` takes the level's own name, or makes the
+  definition out of the one for stone. The same fault as white kerbs in `walk_slabs` a day earlier. And a step after `compile_shapes` must leave `.cdae`, not `.dae` (`grancia_portale`).
+  Before a step goes into all_lines.txt: run it on a finished zone, then `level_check.py` on that folder (3 minutes).
