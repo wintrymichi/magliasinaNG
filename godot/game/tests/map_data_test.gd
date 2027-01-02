@@ -54,7 +54,7 @@ func _ready() -> void:
 	far.sort()
 	print("     1500 addresses: %.2f ms each, half within %.0f m, 85 %% within %.0f m, 99 %% within %.0f m; %d of %d named roads are the address's own street" % [
 			(Time.get_ticks_usec() - t) / 1.5e6, far[750], far[1275], far[1485], own, of])
-	_ok("the way to the door is short", far[750] < 30.0 and far[1275] < 90.0      # the others are huts on the alps)
+	_ok("the way to the door is short", far[750] < 30.0 and far[1275] < 90.0)      # the others are huts on the alps
 	_ok("it is the right street", own > of * 0.8)
 	# the lane on the right, the way the car looked
 	var r1 := roads.nearest(home, 500.0, NAN, Vector2(0, 1))
