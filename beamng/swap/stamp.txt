@@ -48,3 +48,4 @@
 2027-01-01T02:18:25Z next round (PR 228: signs, posters, calm lines, street ground, squares, stone kerbs): all 87 zones, draft only (michi's card 1.1.2027 00:58Z)
 2027-01-01T03:13:19Z the six zones that stopped in the sign steps (run 53074853968), draft only
 2027-01-01T04:05:16Z the six zones of the sign steps and ti_m3_9 (GitHub not reached at its checkout), draft only
+2027-01-02T15:49:42Z next round (PR 230: pavements, lamps, walls, signs, hedges): all 87 zones, draft only (michi's card 2.1.2027 15:43Z)
