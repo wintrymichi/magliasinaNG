@@ -386,7 +386,7 @@ def sheet(d):
             out += [f"### {title}", ""]
             for l in d["lines"]:
                 if l["who"] == who and l["when"] == when:
-                    out += [f"**{l['id']}**" + (f" (solo vicino a: {l['place'].replace('_', ' ')})" if "place" in l else ""), "", l["text"].replace("[", "\\["), ""]
+                    out += [f"**{l['id']}**" + (f" (solo vicino a: {l['place'].replace('_', ' ')})" if "place" in l else ""), "", l["text"].replace("[", "["), ""]
         out += ["### Scenette a due", ""]
         for s in d["scenes"]:
             if who in s["who"]:
@@ -394,7 +394,7 @@ def sheet(d):
                 out += [f"*{s['name'].capitalize()}, con {WHO[other][0]}*", ""]
                 for l in s["lines"]:
                     if l["who"] == who:
-                        out += [f"**{l['id']}**", "", l["text"].replace("[", "\\["), ""]
+                        out += [f"**{l['id']}**", "", l["text"].replace("[", "["), ""]
                     else:
                         out += [f"> {WHO[other][0]}: {re.sub(r'\[[^\]]*\] *', '', l['text'])}", ""]
     return "\n".join(out)
