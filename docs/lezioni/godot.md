@@ -1611,9 +1611,14 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
   for 30 s, and after jumps the card stays at 87 %, because half empty blocks count as full. Now the marks are 89, 92 and 94 %, a step comes back 1.5 % below its mark after 20 s, and nothing is
   judged until 12 s after a loading screen unless the card is over 100 %. What keeps it from swinging is only the longer wait after a step that came back too early.
 
-### The start video loses time while the map loads (2027-01-02, open, for build 46)
+### The look of a new zone stopped the game (2027-01-02, repaired for build 46)
 
-Headless with `--slow=60` and the exported order of the start: under the video three long frames, 168 ms (the jump), 345 ms and
-180 ms (`World._start_jobs`, where the first tiles of two zones are ready). The suspect is `_zone_shader`, which makes the look of
-a whole zone in one piece on the main thread; not measured line by line yet. `world.gentle` does not reach it, it only limits what is
-added. The same piece of work would also be a hitch when driving into a new zone. Next step: time its parts, then spread them.
+`World._files` listed the materials of a zone again for every tile of terrain that asked before the zone's look was there: 82 ms each
+in Lugano (35 ms the folder of 1,711 files, the rest comparing names), four tiles at once were a picture of 349 ms. `_zone_shader` then
+did it once more and filled the table of materials (28 ms). Now `_look_of` / `_make_looks` make the look once: list, pictures and table
+in a worker, the materials at most 2 ms a picture. tests/zone_enter_test, from ti_0_0 towards ti_1_0: longest step of the map 187 to
+11 ms, three pictures over 60 ms to none. My first guess (the joining of the pictures) was wrong: time the parts before changing them.
+Under the start video: the jump (0.2 s in one piece) now comes before the video begins, the ground's grids are made at the start;
+longest picture 349 to about 50 ms in the cloud, headless. What is left is the video itself: 1080p at 60 pictures a second takes 20 to 30 ms
+of each picture there while it catches up (slow_frames shows it under "sound", the script before it in the tree).
+
