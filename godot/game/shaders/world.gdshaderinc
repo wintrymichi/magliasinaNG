@@ -396,9 +396,21 @@ void fragment() {
 			if (slope_earth && n.y > 0.5) {
 				// the slope from the edge of the asphalt down to the ground wears the road's material
 				float lip = 1.0 - smoothstep(0.935, 0.965, n.y);
-				vec2 px = dFdx(place.xz), py = dFdy(place.xz);
-				colour = mix(colour, verge_colour(0.45 + 1.6 * cloud_at(place.xz, 2.0, px, py), 1.0), lip);
-				if (lip > 0.5) kind = 5;                 // gravel: the stones of the asphalt made it a strip of concrete
+				if (lip > 0.0) {
+					vec2 px = dFdx(place.xz), py = dFdy(place.xz);
+					float wide = cloud_at(place.zx, 2.0, px.yx, py.yx);
+					vec3 side = verge_colour(0.45 + 1.6 * wide, 1.0);
+					if (place.y > 1300.0) {
+						// The ground cuts it in a wavy line (the zone files), and on a mountain it is meadow up to the asphalt: grass grows over it in tufts, so
+						// that the line is lost in them. The mesh does not say how far down a place is.
+						float tufts = wide + 0.8 * cloud_at(place.xz, 0.75, px, py);
+						float grown = smoothstep(-0.34, -0.10, tufts + 0.35 * smoothstep(0.96, 0.88, n.y)) * smoothstep(1300.0, 1700.0, place.y);
+						side = mix(side, vec3(0.040, 0.050, 0.011) * (1.0 + 1.2 * tufts), grown);
+						if (lip > 0.5 && grown > 0.5) kind = 3;      // a meadow's relief
+					}
+					colour = mix(colour, side, lip);
+					if (lip > 0.5 && kind != 3) kind = 5;                 // gravel: the stones of the asphalt made it a strip of concrete
+				}
 			}
 			surface_add(kind, place, length(VERTEX), n, colour, rough);
 			if (kind == 0) asphalt_add(place, n, colour);

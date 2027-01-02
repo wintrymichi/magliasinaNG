@@ -68,6 +68,7 @@ func _ready() -> void:
 	daylight.lamps_changed.connect(func(lit: bool) -> void:
 		if jet.body:
 			jet.body.set_lamps(lit))
+	daylight.horizon = Horizon.new()
 	add_child(world)
 	add_child(car)
 	solids = NearSolids.new(world, car)

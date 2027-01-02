@@ -13,7 +13,7 @@ uniform float last = 0.0;
 uniform bool wood = false;             // the woods: crowns from above on them (trees/make_far_wood.py)
 uniform bool ground = false;           // the land itself: rock and alps as the near ground has them
 uniform sampler2D crowns : filter_linear_mipmap_anisotropic, repeat_enable;
-const vec3 WOOD_TONE = vec3(0.32, 0.38, 0.90);                  // the near trees' mean green over that of the packages
+const vec3 WOOD_TONE = vec3(0.68, 0.70, 1.55);                  // the near trees' mean green over that of the packages
 varying vec2 tile;
 varying float water;
 varying vec2 at;
@@ -45,7 +45,7 @@ void fragment() {
 		ivec2 t = clamp(ivec2(floor(tile)), ivec2(0), ivec2(3));
 		if ((covered >> (t.x + 4 * t.y) & 1) == 1) discard;
 	}
-	if (both && fade_far(fade_patch(at * TILE_M), FRAGCOORD.xy) >= fade_comes(tile_fade(rel, last > 0.0 ? last : view_m))) discard;
+	if (both && fade_far(fade_hill(at * TILE_M, up_m), FRAGCOORD.xy) >= fade_comes(tile_fade(rel, last > 0.0 ? last : view_m))) discard;
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;
@@ -68,7 +68,9 @@ void fragment() {
 			float lod = clamp(log2(max(sqrt(length(px) * length(py)), 1e-4) * 20.0), 0.0, 8.0);
 			float rock = bare_rock(grey, nn.y, m, up_m, lod);
 			vec3 rn = nn;
-			vec3 c = mix(alp_meadow(m, nn.z, lod), crag(p, px, py, nn, up_m, rn), rock);
+			vec3 c = vec3(0.0);
+			if (rock < 1.0) c = alp_meadow(m, nn.z, lod) * (1.0 - rock);
+			if (rock > 0.0) c += crag(p, px, py, nn, up_m, rn) * rock;
 			ALBEDO = mix(ALBEDO, c, hill);
 			NORMAL = normalize((VIEW_MATRIX * vec4(mix(nn, rn, rock * hill), 0.0)).xyz);
 		}

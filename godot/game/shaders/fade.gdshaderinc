@@ -21,6 +21,10 @@ float fade_patch(vec2 at) {
 	h = (h ^ (h >> 13u)) * 1274126177u;
 	return float((h ^ (h >> 16u)) & 1023u) / 1024.0;
 }
+// On high ground a patch that is gone beside one that still stands was a hole in the crest, with the sky in it: there all of it goes at one distance.
+float fade_hill(vec2 at, float up) {
+	return mix(fade_patch(at), 0.5, smoothstep(1300.0, 1700.0, up));
+}
 // The same for a house: a value of its own, from the two bytes of its middle.
 float house_grain(int middle) {
 	uint h = (uint(middle) * 2654435769u) ^ 1274126177u;

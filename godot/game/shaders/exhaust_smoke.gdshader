@@ -1,7 +1,7 @@
 // A small cloud out of a tail pipe (car/exhaust.gd): a ball that the eye's ray goes through, as in smoke.gdshader, but seen from near.
 // INSTANCE_CUSTOM: age (0 to 1), seed, how it is turned; COLOR: colour and thickness. What is lit by sun, lamps and the flash of the fire is the side that looks there.
 shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specular_disabled, diffuse_lambert_wrap;
+render_mode blend_mix, depth_draw_never, cull_disabled, specular_disabled, diffuse_lambert_wrap;
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler3D billows : filter_linear, repeat_enable, hint_default_white;

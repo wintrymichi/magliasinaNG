@@ -15,6 +15,7 @@ const MARGIN := 6.0                    ## m that the lists reach over a level's 
 const THIN := 0.56                     ## share of the blades up to which the second level's mesh is enough from the start (KEPT in make_grass.py)
 const CELLS_AT_ONCE := 4               ## new masks before what is there is shown
 const LEVELS := 5
+const STONES_TO := 4                   ## this many levels have the loose stones of the alps
 ## The player's choices (Graphics "grass"): share of the blades, m where the levels change, m where it ends. KEPT in make_grass.py fits these.
 const CHOICES := [[0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [0.5, 8.0, 18.0, 25.0, 40.0, 60.0], [0.7, 11.0, 28.0, 40.0, 65.0, 95.0],
 		[1.0, 14.0, 38.0, 55.0, 95.0, 145.0], [1.0, 16.0, 42.0, 60.0, 110.0, 180.0]]
@@ -58,6 +59,9 @@ func _init(w: TicinoWorld) -> void:
 			if ResourceLoader.exists(f):
 				levels.append(load(f))
 		if levels.size() == LEVELS:
+			if k == "meadow":
+				for l in STONES_TO:
+					levels[l] = _with_stones(levels[l])
 			_meshes.append(levels)
 
 
@@ -341,6 +345,63 @@ func _read(n: Array) -> Dictionary:
 			over.append_array(over_edge(by[g]))
 		_walls[n[0]] = [walls_of(by.get(n[2], PackedVector3Array())), over]
 	return by
+
+
+## The meadow's patch with a few loose stones, which only the alps show (shaders/grass.gdshader, rank 2 and more): no draw of their own.
+static func _with_stones(m: ArrayMesh) -> ArrayMesh:
+	var a := m.surface_get_arrays(0)
+	var r := RandomNumberGenerator.new()
+	r.seed = 7
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var c0: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]
+	var c1: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	for s in 4:
+		var foot := Vector2(r.randf_range(-1.7, 1.7), r.randf_range(-1.7, 1.7))
+		var number := r.randf()
+		# rings of corners from the ground up, and a lid: a block with plain faces, no egg
+		var long := r.randf_range(0.65, 1.0)
+		var way := r.randf() * TAU
+		var rings := []
+		for ring: Vector2 in [Vector2(1.0, -0.35), Vector2(0.95, 0.30), Vector2(0.52, 0.68)]:
+			var one := []
+			for k in 6:
+				var t := way + (k + r.randf_range(-0.28, 0.28)) * TAU / 6.0
+				var q := Vector2(cos(t), sin(t) * long).rotated(way) * ring.x * r.randf_range(0.8, 1.1)
+				one.append(Vector3(q.x, ring.y * r.randf_range(0.8, 1.2), q.y))
+			rings.append(one)
+		var tris := []
+		for k in 6:
+			var e := (k + 1) % 6
+			for j in 2:
+				tris.append_array([rings[j][k], rings[j][e], rings[j + 1][e], rings[j][k], rings[j + 1][e], rings[j + 1][k]])
+			if k > 0 and k < 5:
+				tris.append_array([rings[2][0], rings[2][k], rings[2][e]])
+		for t in range(0, tris.size(), 3):
+			var f: Vector3 = (tris[t + 1] - tris[t]).cross(tris[t + 2] - tris[t]).normalized()
+			var mid: Vector3 = (tris[t] + tris[t + 1] + tris[t + 2]) / 3.0
+			if f.dot(mid) < 0.0:
+				f = -f
+			for j in 3:
+				ix.append(v.size())
+				v.append(tris[t + j])
+				n.append(f)
+				c.append(Color(0, 0, 0, 0))
+				c0.append_array([foot.x, foot.y, 2.0 + s, number])
+				c1.append_array([0.0, 0.0, 0.0, clampf(tris[t + j].y, 0.0, 1.0)])
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_COLOR] = c
+	a[Mesh.ARRAY_CUSTOM0] = c0
+	a[Mesh.ARRAY_CUSTOM1] = c1
+	a[Mesh.ARRAY_INDEX] = ix
+	a[Mesh.ARRAY_TANGENT] = null
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {},
+			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	return out
 
 
 ## 17 x 17 points over the cell, 4 m apart: 255 by the houses, where the grass is mown, 0 where it is left alone.

@@ -37,6 +37,7 @@ global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disab
 varying vec3 tone;
 varying float up;
 varying vec3 lit;
+varying flat float stone;                // 1: a loose stone of the alps, no blade
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -50,6 +51,11 @@ float soft_noise(vec2 p) {
 
 vec2 turned(vec2 v, float q) {
 	return q < 0.5 ? v : (q < 1.5 ? vec2(-v.y, v.x) : (q < 2.5 ? -v : vec2(v.y, -v.x)));
+}
+
+// share of the blades that still stand at d metres; they get wider instead
+float keep_at(float d) {
+	return min(spans[1] * 0.5 / max(d, 1.0), 1.0) * pow(min(spans[2] / max(d, 1.0), 1.0), 0.6);
 }
 
 void vertex() {
@@ -72,6 +78,14 @@ void vertex() {
 	int under = int(texelFetch(layers, i + 1, 0).r * 255.0 + 0.5);
 	vec2 plant = l > 31 || under > 31 ? vec2(0.0) : plants[l];
 	if (under < 32 && plants[under].y <= 0.0) plant = vec2(0.0);         // never on asphalt or water
+	// Most blades stand back at a distance. Those are left out before anything else is read (the distance over the ground is never the longer one)
+	stone = step(1.5, CUSTOM0.z);
+	float pick = hash(floor(foot * 8.0) + 0.5);
+	float beyond = distance((MODEL_MATRIX * vec4(foot.x - at.x, 0.0, at.y - foot.y, 1.0)).xz, eye.xz);
+	here = here && plant.y > 0.0 && (stone > 0.5 ? pick < 0.40 : CUSTOM0.z < plant.y * share * keep_at(beyond));
+	if (!here) {
+		VERTEX = vec3(0.0, -1e4, 0.0);
+	} else {
 	ivec2 square = ivec2((foot - mask_from) * 2.0);
 	bool closed = texelFetch(mask, clamp(square, ivec2(0), ivec2(127)), 0).r > 0.5;
 	float kept = texture(mown, ((foot - mask_from) / 4.0 + 0.5) / 17.0).r;
@@ -91,6 +105,7 @@ void vertex() {
 
 	// the mountains: one meadow of middling height, and no blade on the bare rock (terrain.gdshader has the same rule)
 	float ground_up = texelFetch(heights, i, 0).r;
+	float near_rock = 0.0;
 	float alp = here && !closed && plant.y > 0.0 ? alpine(ground_up) * layer_alp[l] : 0.0;
 	if (l < 32 && layer_crag[l] > 0.0) plant.y *= alp;
 	if (alp > 0.0) {
@@ -102,10 +117,13 @@ void vertex() {
 			int q = int(texelFetch(layers, clamp(ivec2(floor(foot / 1.5 + r * vec2(cos(a), sin(a)))) + 1, ivec2(0), ivec2(257)), 0).r * 255.0 + 0.5);
 			rocky += q < 32 ? layer_crag[q] * 0.12 : 0.0;
 		}
+		near_rock = clamp(rocky * 1.5, 0.0, 1.0);
 		vec2 lean = texture(normals, (s + 0.5) / 257.0).rg;
 		plant.y *= 1.0 - alp * bare_rock(rocky, sqrt(max(0.0, 1.0 - dot(lean, lean))), vec2(foot.x, 384.0 - foot.y), ground_up, 0.0);
 	}
 
+	// few stones on the open meadow, more by the rocks; most are small
+	if (stone > 0.5 && pick > alp * mix(0.09, 0.40, near_rock)) here = false;
 	if (!here || closed || plant.y <= 0.0) {
 		VERTEX = vec3(0.0, -1e4, 0.0);
 	} else {
@@ -118,7 +136,7 @@ void vertex() {
 		float d = distance(root, eye);
 
 		// fewer and wider blades with the distance; the last quarter grows out of the ground
-		float keep = min(spans[1] * 0.5 / max(d, 1.0), 1.0) * pow(min(spans[2] / max(d, 1.0), 1.0), 0.6);
+		float keep = keep_at(d);
 		float some = plant.y * share * keep;
 		float p = smoothstep(CUSTOM0.z, CUSTOM0.z + min(0.06, some * 0.3), some);
 		float wild = soft_noise(foot * 0.35);
@@ -132,6 +150,8 @@ void vertex() {
 				* step(abs(root.y - grass_car.y), 2.0);
 		high *= mix(1.0, 0.12, pressed);
 
+		float big = fract(pick * 977.0);
+		if (stone > 0.5) high = mix(0.08, 0.50, big * big * big) * (1.0 - smoothstep(spans[4] * 0.5, spans[4] * 0.82, d));
 		vec3 v = VERTEX * high;
 		v.xz = turned(v.xz, turn);
 		vec3 w = CUSTOM1.xyz * wide;
@@ -142,9 +162,9 @@ void vertex() {
 		float t = wave_clock * 0.0163624617;
 		float gust = 0.5 + 0.5 * sin(t * 47.0 + root.x * 0.05 + root.z * 0.03);
 		vec2 bend = vec2(sin(t * 131.0 + root.x * 0.55 + CUSTOM0.w * 3.0), cos(t * 113.0 + root.z * 0.6 + CUSTOM0.w * 2.0) * 0.6) + vec2(0.9, 0.3) * gust;
-		v.xz += bend * CUSTOM1.w * CUSTOM1.w * 0.11 * high * (0.35 + 0.65 * gust);
+		if (stone < 0.5) v.xz += bend * CUSTOM1.w * CUSTOM1.w * 0.11 * high * (0.35 + 0.65 * gust);
 		VERTEX = vec3(foot.x - at.x + v.x, h + v.y, at.y - foot.y - v.z);
-		if (high < 0.012 || wide < 0.05) VERTEX = vec3(0.0, -1e4, 0.0);    // too small to be seen: such a sliver gave a broken number with MSAA
+		if (high < 0.012 || (wide < 0.05 && stone < 0.5)) VERTEX = vec3(0.0, -1e4, 0.0);    // too small to be seen: such a sliver gave a broken number with MSAA
 
 		// the colour of the ground below, so that nothing is seen where the grass ends
 		vec2 uv = vec2(foot.x, 384.0 - foot.y) / 384.0;
@@ -173,11 +193,16 @@ void vertex() {
 		float gone = smoothstep(end * 0.45, end * 0.9, d);
 		tone = mix(mix(green * mix(0.55, 1.38, CUSTOM1.w), g, gone), mix(COLOR.rgb, COLOR.g < 0.3 ? vec3(0.78, 0.76, 0.66) : COLOR.rgb, alp * step(0.9, COLOR.a) * step(0.2, fract(CUSTOM0.w * 51.3))), COLOR.a * (1.0 - gone));
 		up = mix(CUSTOM1.w, 1.0, gone);
+		if (stone > 0.5) {
+			tone = mix(ROCK_WARM, ROCK_COLD, fract(pick * 131.0)) * mix(0.8, 1.35, fract(pick * 57.0));
+			up = CUSTOM1.w + 0.15;
+		}
 
 		vec3 ground = vec3(gn.x, sqrt(max(0.0, 1.0 - dot(gn, gn))), gn.y);
 		vec3 own = vec3(turned(NORMAL.xz, turn), 0.0);
 		own = vec3(own.x, NORMAL.y, -own.y);
-		lit = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(normalize(mix(own, ground, mix(0.62, 1.0, gone))), 0.0)).xyz);
+		lit = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(normalize(mix(own, ground, stone > 0.5 ? 0.1 : mix(0.62, 1.0, gone))), 0.0)).xyz);
+	}
 	}
 }
 
@@ -190,7 +215,7 @@ void fragment() {
 	NORMAL = sound ? normalize(lit) : normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.2;
-	BACKLIGHT = colour * (tall ? vec3(0.85, 0.80, 0.50) : vec3(0.55, 0.60, 0.25)) * high;
+	BACKLIGHT = colour * (tall ? vec3(0.85, 0.80, 0.50) : vec3(0.55, 0.60, 0.25)) * high * (1.0 - stone);
 	AO = mix(0.45, 1.0, clamp(high * 1.6, 0.0, 1.0)) * texture(rt_ao, SCREEN_UV).r;
 	AO_LIGHT_AFFECT = 0.25;
 	LIGHT_OF_THE_PLACE((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)

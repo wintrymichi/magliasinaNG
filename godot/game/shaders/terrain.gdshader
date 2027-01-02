@@ -22,6 +22,7 @@ uniform float layer_dry[32];                                    // 1: a meadow, 
 uniform float layer_wood[32];                                   // 1: under trees, which shade it where no shadow map reaches
 uniform float layer_crag[32];                                   // 1: the map's bare rock, 0.85: its gravel, which is scree in the mountains
 uniform float layer_alp[32];                                    // 1: rock or meadow, which up in the mountains run into each other
+uniform bool mountains = false;                                       // the tile reaches into the mountains or has bare rock: without it none of that is worked out
 uniform float step_here = 1.0;                                   // samples between two vertices of this level
 uniform sampler2D drops : filter_nearest, repeat_disable;        // how far down the vertices of steps 2, 4... go
 uniform vec4 step_corners = vec4(1.0);                           // the coarsest tile at the corner SW, SE, NW, NE
@@ -108,7 +109,7 @@ float layer_patch(int l) {
 void fragment() {
 	ivec2 sq = clamp(ivec2(floor(smp)), ivec2(0), ivec2(255));
 	int here = int(texelFetch(layers, sq + 1, 0).r * 255.0 + 0.5);
-	if (here == 255 || both && fade_far(fade_patch(place), FRAGCOORD.xy) < fade_goes(tile_fade(rel, view_m))) discard;
+	if (here == 255 || both && fade_far(mountains ? fade_hill(place, up_m) : fade_patch(place), FRAGCOORD.xy) < fade_goes(tile_fade(rel, view_m))) discard;
 	vec2 uv = vec2(smp.x, 256.0 - smp.y) / 256.0;
 	vec2 dx = dFdx(uv), dy = dFdy(uv);
 	// the four squares round the point, blended between their middles
@@ -131,7 +132,14 @@ void fragment() {
 		float v = max(max(layer_verge[l00], layer_verge[l10]), max(layer_verge[l01], layer_verge[l11]));
 		if (v > 0.0) bare = verge_at(v, at, mx, my) * surface_on;
 	}
-	if (l00 == l10 && l00 == l01 && l00 == l11) {
+	bool alps = mountains && up_m > 1700.0 && min(min(layer_alp[l00], layer_alp[l10]), min(layer_alp[l01], layer_alp[l11])) > 0.5;
+	if (alps) {
+		// rock and meadow cover the map's own pictures here: none is read, only the grain
+		c = vec4(vec3(0.085 * (1.0 + 1.1 * cloud_at(at, 1.5, mx, my))), 0.95);
+		weather = vec4(0.0);
+		patches = 0.0;
+		if (near > 0.0) d = layer_relief(here, at, mx, my, 0.0);
+	} else if (l00 == l10 && l00 == l01 && l00 == l11) {
 		c = layer_colour(l00, uv, dx, dy, bare);
 		weather = layer_weather(l00);
 		patches = layer_patch(l00);
@@ -144,18 +152,21 @@ void fragment() {
 		c = mix(mix(layer_colour(l00, uv, dx, dy, bare), layer_colour(l10, uv, dx, dy, bare), f.x),
 				mix(layer_colour(l01, uv, dx, dy, bare), layer_colour(l11, uv, dx, dy, bare), f.x), f.y);
 	}
-	if (surface_on > 0.0) {
+	if (surface_on > 0.0 && !alps) {
 		c.rgb *= mix(1.0, d.w, near);
 		c.a += d.z * near;
 		weather_add(weather * surface_on, patches * surface_on, at, false, mx, my, c.rgb, c.a);
 		c.a = clamp(c.a, 0.05, 1.0);
 	}
 	vec2 n = texture(normals, (smp + 0.5) / 257.0).rg;
-	float alp = alpine(up_m);
-	float crags = mix(mix(layer_crag[l00], layer_crag[l10], f.x), mix(layer_crag[l01], layer_crag[l11], f.x), f.y);
-	float low = mix(mix(crag_low(layer_crag[l00]), crag_low(layer_crag[l10]), f.x), mix(crag_low(layer_crag[l01]), crag_low(layer_crag[l11]), f.x), f.y);
-	float hill = mix(low, mix(mix(layer_alp[l00], layer_alp[l10], f.x), mix(layer_alp[l01], layer_alp[l11], f.x), f.y), alp);
-	float pixel = sqrt(length(mx) * length(my));
+	float alp = 0.0, crags = 0.0, low = 0.0, hill = 0.0, pixel = 1.0;
+	if (mountains) {
+		alp = alpine(up_m);
+		crags = mix(mix(layer_crag[l00], layer_crag[l10], f.x), mix(layer_crag[l01], layer_crag[l11], f.x), f.y);
+		low = mix(mix(crag_low(layer_crag[l00]), crag_low(layer_crag[l10]), f.x), mix(crag_low(layer_crag[l01]), crag_low(layer_crag[l11]), f.x), f.y);
+		hill = mix(low, mix(mix(layer_alp[l00], layer_alp[l10], f.x), mix(layer_alp[l01], layer_alp[l11], f.x), f.y), alp);
+		pixel = sqrt(length(mx) * length(my));
+	}
 	if (alp > 0.0 || low > 0.0) {
 		// The heights of the mountains come from a grid of 2 m laid on ours of 1.5: every 6 m the slope swings, and far slopes had stripes like cloth.
 		// Two samples, two squares apart, take out a swing of four squares; farther away, where a pixel is wider than a square, six apart too.
@@ -195,7 +206,7 @@ void fragment() {
 				round_it += l < 32 ? layer_crag[l] * 0.12 : 0.0;
 			}
 			bare = mix(1.0, bare_rock(round_it, nn.y, at, up_m, lod), alp);
-			vec3 g = alp_meadow(at, n.y, lod);
+			vec3 g = bare < 1.0 ? alp_meadow(at, n.y, lod) : vec3(0.0);
 			// the grain of the map's picture, in the colour of the alp; darker between the blades
 			float grain = clamp(dot(c.rgb, vec3(0.3, 0.6, 0.1)) / 0.085, 0.55, 1.5);
 			c = mix(c, vec4(g * mix(1.0, grain, 0.7), 0.95), hill * alp * (1.0 - bare));

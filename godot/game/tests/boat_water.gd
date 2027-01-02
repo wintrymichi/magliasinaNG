@@ -41,6 +41,9 @@ func _ready() -> void:
 		hill.material_override = green
 		hill.position = Vector3(sin(i * TAU / 24), 0, cos(i * TAU / 24)) * 2200.0
 		add_child(hill)
+	# --ridge=900: a mountain of so many metres, 6 km away, before the sun, with triangles as long as the far ground's
+	if Game.option("ridge") != "":
+		_ridge(float(Game.option("ridge")), Daylight.sun_at(day.hour, day.day), day)
 	var cam := Camera3D.new()
 	cam.fov = 50.0
 	cam.far = 8000.0
@@ -57,6 +60,45 @@ func _ready() -> void:
 				how[o.get_slice("=", 0)] = float(o.get_slice("=", 1))
 		await _draw_one(v[0], v[1], how, cam, day, Vector2i(int(size[0]), int(size[1])))
 	get_tree().quit()
+
+
+func _ridge(high: float, sun: Vector3, day: Daylight) -> void:
+	var to := Vector3(sun.x, 0, sun.z).normalized()
+	var side := to.cross(Vector3.UP)
+	var v := PackedVector3Array()
+	var index := PackedInt32Array()
+	for i in 33:                                        # across
+		for j in 9:                                     # up one side and down the other
+			var h := (1.0 - absf(j - 4.0) / 4.0) * high * smoothstep(16.0, 11.0, absf(i - 16.0))
+			v.append(to * (4000.0 + 500.0 * j) + side * (i - 16.0) * 500.0 + Vector3.UP * (h - 5.0))
+	for i in 32:
+		for j in 8:
+			var a := i * 9 + j
+			index.append_array([a, a + 1, a + 9, a + 1, a + 10, a + 9])
+	var s := []
+	s.resize(Mesh.ARRAY_MAX)
+	s[Mesh.ARRAY_VERTEX] = v
+	s[Mesh.ARRAY_INDEX] = index
+	var t := SurfaceTool.new()
+	t.create_from_arrays(s)
+	t.generate_normals()
+	var m := MeshInstance3D.new()
+	m.mesh = t.commit()
+	var green := StandardMaterial3D.new()
+	green.albedo_color = Color(0.10, 0.16, 0.07)
+	green.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.material_override = green
+	add_child(m)
+	if Game.option("horizon", "1") == "0":
+		return
+	day.horizon = Horizon.new()
+	day.horizon.still = true
+	var line := PackedFloat32Array()
+	for i in Horizon.ROUND:
+		var d := Vector3(sin(TAU * i / Horizon.ROUND), 0, -cos(TAU * i / Horizon.ROUND))
+		var f := d.dot(to)
+		line.append(maxf(0.15, high / 6000.0 * f * smoothstep(1.35, 0.9, absf(d.dot(side) / f))) if f > 0.3 else 0.15)
+	day.horizon.take(line)
 
 
 func _draw_one(title: String, id: String, how: Dictionary, cam: Camera3D, day: Daylight, size: Vector2i) -> void:
