@@ -15,7 +15,7 @@ const PATTERN := 24000.0                 ## the clouds' pattern repeats: the sam
 const SUN_POWER := 11.0                  ## irradiance above the air: the sun at noon is then about 2.6 as a light
 const EYE_OPEN := 1.45                    ## the most and the least that auto exposure makes of the light
 const EYE_CLOSED := 0.8
-const FILL := 0.16                       ## of the sun's light on level ground that lit things give back to the shadows
+const FILL := 0.26                       ## of the sun's light on level ground that lit things give back to the shadows
 const NIGHT_LIFT := Vector3(0.050, 0.046, 0.050)      ## what the towns' sky gives the dark beyond the lamps: shapes, no more
 const DUSK_LIFT := 3.6                    ## how much light the shade gets with a low sun and in the blue hour
 const DAY_EXPOSURE := 0.83               ## asphalt of 0.12 in the sun is a middle grey, 130 to 145 of 255
@@ -315,7 +315,7 @@ func _apply_hour() -> void:
 	# a white wall in the sun is nearly white: the curve's own value, 16, kept it at 180 of 255, and the day looked grey
 	env.tonemap_agx_white = lerpf(16.3, 4.5, fill)
 	# opened late: with the sun behind the mountain white houses in the shade shone as if lit from within
-	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE * lerpf(0.84, 1.0, smoothstep(0.30, 0.66, s.y)), 0.80, closed), 1.9, smoothstep(0.12, -0.12, s.y)), 1.9, night)
+	env.tonemap_exposure = lerpf(lerpf(lerpf(DAY_EXPOSURE * lerpf(0.94, 1.0, smoothstep(0.30, 0.66, s.y)), 0.80, closed), 1.9, smoothstep(0.12, -0.12, s.y)), 1.9, night)
 	# by day only the sun itself and what it glints on glow: white walls in the sun laid a milky veil over the street
 	env.glow_hdr_threshold = lerpf(1.6, 6.0, fill)
 	env.fog_density = 0.000045 * haze * lerpf(1.0, lerpf(0.25, 0.6, smoothstep(0.30, 0.66, s.y)), fill)

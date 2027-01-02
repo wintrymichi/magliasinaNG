@@ -1060,4 +1060,5 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
   backslash. `godot/.gitattributes` keeps LF.
 - `tests/look.tscn` hung for ever at "jobs 24": the jump was drawn by the software renderer, and the workers wait for a drawn frame (5 s) for every step. The 3D view is now
   off before the jump as well: 70 s instead of never. In the cloud add `indirect=0`: the light grid needs more than 10 minutes there.
+- Streets in the shade were nearly black and blue (13 22 34 of 255 against 48 51 60 in the target): FILL 0.16 to 0.26, and the morning is exposed 12 % more.
 - TAA (`aa=6`) is killed for lack of memory in the cloud; test it on a graphics card only.
