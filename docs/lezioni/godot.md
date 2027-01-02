@@ -1424,6 +1424,9 @@ Menu row `rays` (off at first): `world/ray_tracing.gd` says what is near, `ray_b
 - The import of a `.glsl` does not see that a file it includes has changed: after a new field in `rt_frame.glslinc` three of four steps read the old layout and the light
   was silently missing. Change the number in the comment before the `#include` in every file that includes it (a comment behind it on the same line breaks the
   include). `tests/rays_test.tscn` asks every file whether it compiled: the import says nothing.
+- First run on the card (2.1.2027): the rays took 28.6 ms a picture at the Pensilina, estimated were 5 to 15. A ray visited 350 nodes, 25 meshes each: the boxes of whole
+  tiles' meshes overlap, and with these even the best tree needs 250. Each large mesh now goes into the tree of things as 16 pieces (225 nodes). The card says only
+  how long it takes: count the nodes (`probe` in a list of look.tscn) before guessing a time. `raydump=` writes the triangles, to try other trees outside the game.
 - `debug=rt` in a list of look.tscn stays on: write `debug=0` in the next item.
 
 ## Build 40 was 5 to 8 % slower than 39 everywhere, with 1 GB more on the card (2027-01-02)
