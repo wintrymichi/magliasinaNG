@@ -63,6 +63,9 @@ func _ready() -> void:
 	_ok("down: the rider is off", r.rider.thrown() and r.falls == 1 and not r.may_leave())
 	await _shot("falls")
 	await _steps(360)
+	for i in 8:                                       # a slope takes longer
+		if r.rider.speed() >= 1.0:
+			await _steps(60)
 	var far: float = r.rider.parts.chest.global_position.distance_to(c.global_position)
 	_ok("the rider lies near it, on the ground (%.1f m, %.2f m/s)" % [far, r.rider.speed()], far < 25.0 and r.rider.speed() < 1.5)
 	await _shot("lies")
