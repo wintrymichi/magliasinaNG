@@ -5,7 +5,8 @@ global uniform vec4 light_at;                        // place of the scene's zer
 global uniform vec4 light_middle;                    // x, z of the middle in the scene, m to the edge, width of the soft edge
 global uniform vec4 light_all;                       // the Environment's one colour times its share, rgb; w: the sky's share
 global uniform int light_there;                       // a bit for each of the 5 x 5 places: its tile has its light
-global uniform vec4 light_tune;                      // x: of what is thrown back, y: of the sky that is always there, z: of the mirrors in the shade
+global uniform vec3 light_new;                       // the place whose light has just come, and how far it has faded in
+global uniform vec4 light_tune;                      // x: of what is thrown back, y: of the sky that is always there, z: of the mirrors in the shade, w: lifts half open places
 global uniform sampler2D light_ground : filter_linear, repeat_enable, hint_default_black;
 global uniform sampler3D light_a : filter_linear, repeat_enable;
 global uniform sampler3D light_b : filter_linear, repeat_enable;
@@ -21,21 +22,36 @@ void field_light(vec3 at, vec3 n, vec3 mirror, inout vec4 irradiance, inout vec4
 	vec2 uv = light_at.xy + vec2(p.x, -p.z) * light_at.z;
 	ivec2 tile = ivec2(floor(fract(uv) * 4.99999));
 	if ((light_there >> (tile.y * 5 + tile.x) & 1) == 0) return;
+	if (tile == ivec2(light_new.xy)) in_it *= light_new.z;
 	float up = (p.y - textureLod(light_ground, uv, 0.0).r) / 48.0;
 	in_it *= smoothstep(1.35, 1.0, up);
 	vec3 uvw = vec3(uv, clamp(up, 0.5 / 16.0, 15.5 / 16.0));
 	vec4 c = textureLod(light_c, uvw, 0.0);
-	in_it *= smoothstep(0.0, 0.06, c.w);
 	if (in_it <= 0.0) return;
-	float k = 1.0 / max(c.w, 0.01);
-	vec4 a = textureLod(light_a, uvw, 0.0) * k, b = textureLod(light_b, uvw, 0.0) * k;
-	vec3 to_sky = (a.yzw - 0.5) * 2.0, from = (c.xyz * k * 2.0 - 1.0) * 2.0;
+	vec4 a = textureLod(light_a, uvw, 0.0), b = textureLod(light_b, uvw, 0.0);
+	if (c.w < 0.25) {
+		// all cells round it lie inside of something (a thick roof edge): those a little further out
+		vec3 q = at + n * vec3(5.6, 4.0, 5.6);
+		vec2 uq = light_at.xy + vec2(q.x, -q.z) * light_at.z;
+		vec3 uvq = vec3(uq, clamp((q.y - textureLod(light_ground, uq, 0.0).r) / 48.0, 0.5 / 16.0, 15.5 / 16.0));
+		float more = 0.3 * (1.0 - c.w * 4.0);
+		c += textureLod(light_c, uvq, 0.0) * more;
+		a += textureLod(light_a, uvq, 0.0) * more;
+		b += textureLod(light_b, uvq, 0.0) * more;
+	}
+	float known = smoothstep(0.0, 0.05, c.w), k = 1.0 / max(c.w, 0.01);
+	a = mix(vec4(0.2, 0.5, 0.5, 0.5), a * k, known);                                 // nothing known there either: a dim corner, not the open sky
+	b *= k * known;
+	vec3 to_sky = (a.yzw - 0.5) * 2.0, from = (c.xyz * k * 2.0 - 1.0) * 2.0 * known;
 	vec3 e = vec3(n.x, -n.z, n.y), m = vec3(mirror.x, -mirror.z, mirror.y);         // the grid's axes: east, north, up
 	// How much of what is thrown back reaches this side: level ground gets nothing of the ground round it.
 	float side = max(1.0 + dot(from, e), 0.0);
 	vec3 back = light_tune.x * b.rgb * side;
 	// The Environment's light is made for a level spot in the open, so there it stays as it is; elsewhere the part of it that the place sees.
-	float keep = min(max(clamp(a.x + dot(to_sky, e), 0.0, 1.0), light_tune.y) + b.a * light_tune.x * side, 0.998);
+	// The eye and the sunlit town further off lift places that are half open; what sees no sky stays dark.
+	float sky = clamp(a.x + dot(to_sky, e), 0.0, 1.0);
+	sky *= (1.0 + light_tune.w) / (1.0 + light_tune.w * sky);
+	float keep = min(max(sky, light_tune.y) + b.a * light_tune.x * side, 0.998);
 	// The engine does mix(its light, IRRADIANCE.rgb, IRRADIANCE.a) and the same with RADIANCE: this gives its light * keep + back.
 	irradiance = vec4(back / (1.0 - keep), (1.0 - keep) * in_it);
 	// A mirror in the shade shows sky only as far as it is open there, else the walls: what they throw back, of the sun and of the sky.

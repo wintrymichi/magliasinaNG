@@ -47,19 +47,19 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = linear(COLOR.rgb);
-	float open = COLOR.a;
+	// within limits: with MSAA a pixel at the edge of a small triangle reads beyond its corners, far heads glowed like lamps
+	vec3 c = linear(clamp(COLOR.rgb, 0.0, 1.0));
+	float open = clamp(COLOR.a, 0.0, 1.0);
 	float rough = 0.85;
 	float spec = 0.35;
 	float near = 1.0 - smoothstep(0.0009, 0.0030, max(fwidth(at.y), fwidth(at.x)));     // 1: the threads can be told apart
 	float soft = noise(at * 34.0);
 	float bump = 0.0;
-	if (kind == 0) {                                 // skin: light goes a little way in
+	if (kind == 0) {                                 // skin. No SSS_STRENGTH: one face in sight and Godot draws the whole picture with other programs and one pass more
 		rough = 0.52;
 		spec = 0.42;
 		c *= 0.94 + 0.10 * soft;
-		c = mix(c, c * vec3(1.06, 0.70, 0.66), gaze.z * smoothstep(1.50, 1.60, at.y));
-		SSS_STRENGTH = 0.12;
+		c = mix(c, c * vec3(1.06, 0.70, 0.66), clamp(gaze.z, 0.0, 1.0) * smoothstep(1.50, 1.60, at.y));
 		bump = noise(at * 900.0) * 0.10 * near;
 	} else if (kind == 8) {                          // an eye; its UV say where on the ball, (0, 0) is ahead
 		vec2 d = vec2(UV.x, UV.y) - vec2(gaze.x, gaze.y);
@@ -143,7 +143,7 @@ void fragment() {
 		bump = w * 0.2 * near;
 	}
 	// how open the place is darkens it a little in the sun too: folds and the underside of a chin read from afar
-	ALBEDO = c * mix(0.62, 1.0, open);
+	ALBEDO = clamp(c * mix(0.62, 1.0, open), 0.0, 0.92);
 	AO = open;
 	AO_LIGHT_AFFECT = 0.25;
 	ROUGHNESS = rough;
@@ -155,7 +155,10 @@ void fragment() {
 		vec3 ry = cross(NORMAL, dx);
 		float det = dot(dx, rx);
 		vec3 g = sign(det) * (dFdx(bump) * rx + dFdy(bump) * ry) * 0.0006;
-		NORMAL = normalize(abs(det) * NORMAL - g);
+		vec3 n = abs(det) * NORMAL - g;
+		if (dot(n, n) > 1e-24) {
+			NORMAL = normalize(n);
+		}
 	}
 	if (kind != 8 && kind != 11 && kind != 16) {
 		RIM = kind == 9 || kind == 3 ? 0.45 : 0.20;      // the nap of cloth catches the light at the edge

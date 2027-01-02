@@ -37,12 +37,15 @@ func _run() -> void:
 		for i in 120:
 			await get_tree().process_frame
 		for turn in int(Game.option("turns", "2")):
+			g.light_field.pieces = [2, 1, 4][turn % 3]
 			for v in 2:
 				Graphics.set_option("indirect", v, false)
 				for i in 120:                # a change of the choices makes programs again for a while
 					await get_tree().process_frame
 				if v == 1:                   # the whole grid is made again
 					await _finish()
+					for i in 60:
+						await get_tree().process_frame
 					g.light_field.clear()
 					var work := await _measure(8.0, func(_s: float) -> bool: return not g.light_field.done())
 					_tell(p + " 1 WORKING", work)
@@ -50,6 +53,11 @@ func _run() -> void:
 				for i in 30:
 					await get_tree().process_frame
 				_tell("%s %d" % [p, v], await _measure(float(Game.option("seconds", "5")), Callable()))
+				if Game.option("hours") != "":           # the sun goes on by half an hour: all tiles get new light
+					await _finish()
+					g.daylight.hour += 0.5 if g.daylight.hour < 14.0 else -0.5
+					_tell("%s %d OTHER HOUR" % [p, v], await _measure(4.0, Callable()))
+	g.light_field.pieces = 2
 	if Game.option("road") != "":
 		g.car.freeze = true
 		bench = load("res://tests/bench.gd").new()     # its road and _put, without its run
@@ -79,7 +87,7 @@ func _run() -> void:
 	for k: String in steps:
 		var l: Array = steps[k]
 		l.sort()
-		print("COST step %-7s mean %.3f ms, median %.3f, 99 %% %.3f, longest %.3f, of %d" % [k, l.reduce(func(a: float, b: float) -> float: return a + b, 0.0) / l.size(),
+		print("COST step %-8s all %.1f ms, mean %.3f ms, median %.3f, 99 %% %.3f, longest %.3f, of %d" % [k, l.reduce(func(a: float, b: float) -> float: return a + b, 0.0), l.reduce(func(a: float, b: float) -> float: return a + b, 0.0) / l.size(),
 				l[l.size() / 2], l[int(l.size() * 0.99)], l[-1], l.size()])
 	get_tree().quit()
 
@@ -104,6 +112,11 @@ func _measure(seconds: float, goes: Callable) -> Array:
 		await get_tree().process_frame
 		var now := Time.get_ticks_usec()
 		ms.append((now - last) / 1000.0)
+		if ms[-1] > 40.0:
+			var f: LightField = g.light_field
+			print("COST slow %.0f ms at %.1f s: reading %s, laying %s, standing %d, lit %d, tones %d; scripts %.1f ms, drawing %.1f ms" % [ms[-1], (now - t0) / 1e6, f._doing if f._task >= 0 else "-",
+					not f._laying.is_empty(), f._there.size(), f._lit.size(), f._tones.size(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+					RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()])
 		last = now
 		gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
 		_clock()
@@ -124,7 +137,8 @@ func _clock() -> void:
 		if n.begins_with("light<"):
 			from[n.substr(6)] = rd.get_captured_timestamp_gpu_time(i)
 		elif n.begins_with("light>") and from.has(n.substr(6)):
-			(steps.get_or_add(n.substr(6), []) as Array).append((rd.get_captured_timestamp_gpu_time(i) - from[n.substr(6)]) / 1e6)
+			var what := n.substr(6) + ("/%d" % g.light_field.pieces if n.ends_with("solid") else "")
+			(steps.get_or_add(what, []) as Array).append((rd.get_captured_timestamp_gpu_time(i) - from[n.substr(6)]) / 1e6)
 
 
 func _tell(what: String, m: Array) -> void:

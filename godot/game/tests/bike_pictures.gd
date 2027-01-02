@@ -8,6 +8,11 @@ var out := Game.option("out", "/tmp/pic")
 var home := {}
 
 
+func _process(_dt: float) -> void:
+	if g and g.hud:
+		g.hud.visible = false                # the game shows it again in every picture
+
+
 func _steps(n: int) -> void:
 	for i in n:
 		await get_tree().physics_frame
@@ -34,6 +39,9 @@ func _start(kmh: float) -> void:
 	g.jump_to(home)
 	await _steps(90)
 	var c := g.car
+	for k: String in ["gas", "brake", "steer"]:
+		c.set(k, 0.0)
+	g.ride.mover.tilt = 0.0
 	c.linear_velocity = -c.global_basis.z * kmh / 3.6
 	for w in c.wheels:
 		w.spin = kmh / 3.6 / w.radius
@@ -45,6 +53,7 @@ func _ready() -> void:
 	g.testing = true
 	add_child(g)
 	add_child(cam)
+	process_priority = 1000
 	await g.ready_to_drive
 	RenderingServer.render_loop_enabled = false
 	g.hud.visible = false
@@ -64,9 +73,11 @@ func _ready() -> void:
 			await _start(30)
 			r.mover.tilt = 1.0
 			c.gas = 1.0
-			for i in 200:
+			for i in 260:
 				r.mover.tilt = 1.0
 				await _steps(1)
+				if i > 60 and r.mover.nose > 0.3 and r.mover.nose_rate < 0.3:
+					break                             # as high as it goes
 			await _shot(s.file + "_2_wheelie", Vector3(-4.6, 0.9, -1.2), Vector3(0, 0.95, 0))
 		if "bend" in only:
 			await _start(50)

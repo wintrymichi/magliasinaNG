@@ -29,6 +29,7 @@ var _over := Control.new()
 var _roads: Array = []                    ## [rank, points in metres from `at`, y down]
 var _small := PackedVector2Array()        ## the lesser roads of the canton, two points for each piece
 var _names: Array = []                    ## [name, place from `at`]
+var _named := true                        # false while the list of names is still being read
 var _run := 0
 var _task := -1
 
@@ -147,10 +148,7 @@ func show_place(index: ZoneIndex, tile: Vector2i, p: Vector3) -> void:
 	if _task >= 0:
 		Pool.wait(_task)
 	_task = WorkerThreadPool.add_task(_read.bind(_run, files, woods, zone_of, from, to, at, half))
-	for s in index.spawns:
-		var d := Vector2(s.tile) * TILE + Vector2(s.p.x, -s.p.z) - at
-		if absf(d.x) < half.x and absf(d.y) < half.y:
-			_names.append([GameMenu.pretty(s.name), Vector2(d.x, -d.y)])
+	_named = false
 	_over.queue_redraw()
 
 
@@ -241,6 +239,17 @@ func _show(run: int, heights: Image, kinds: Image, roads: Array, from: Vector2i,
 	_over.queue_redraw()
 
 
+## The names come from the map's list of places, which a worker reads in the same moment.
+func _process(_dt: float) -> void:
+	if _named or not TicinoMap.one().places.ready():
+		return
+	_named = true
+	var half := size * metres_px / 2.0
+	for l: Array in TicinoMap.one().places.labels(Rect2(at - half, half * 2.0)):
+		_names.append([l[1], Vector2(l[0].x - at.x, at.y - l[0].y), l[2]])
+	_over.queue_redraw()
+
+
 func known() -> bool:
 	return _at95 != Vector2.ZERO
 
@@ -278,11 +287,30 @@ func _draw_over() -> void:
 			_over.draw_line(p - Vector2(9, 0), p + Vector2(9, 0), UiTheme.INK_TEXT, 1.0)
 			_over.draw_line(p - Vector2(0, 9), p + Vector2(0, 9), UiTheme.INK_TEXT, 1.0)
 	var f := UiTheme.font(650, 88)
+	# the most important first; what would touch another name, the mark or the edge is left out
+	var taken: Array[Rect2] = []
+	if mark_name and _grid_m <= 1000.0:
+		taken.append(Rect2(mid, Vector2.ZERO).grow(14.0))
+	var small := 0
 	for n: Array in _names:
-		if n[0] != mark_name:
-			var p: Vector2 = mid + n[1] / metres_px + Vector2(8, -6)
-			_over.draw_string_outline(f, p, n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 5, Color(UiTheme.SHEET, 0.85))
-			_over.draw_string(f, p, n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UiTheme.INK_TEXT)
+		var kind: String = n[2] if n.size() > 2 else "town"
+		var px := 17 if kind == "town" else 15
+		var face: Font = f if kind == "town" else UiTheme.font(500, 88)
+		var w := face.get_string_size(n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var p: Vector2 = mid + n[1] / metres_px + Vector2(8, -6)
+		if kind == "lake":
+			p.x -= w / 2.0
+		var box := Rect2(p - Vector2(0, px), Vector2(w, px + 4.0))
+		if n[0] == mark_name or small >= 8 and (kind == "part" or kind == "peak") or not Rect2(Vector2.ZERO, _over.size).grow(-4.0).encloses(box) \
+				or taken.any(func(t: Rect2) -> bool: return t.intersects(box.grow(14.0))):
+			continue
+		taken.append(box)
+		small += int(kind == "part" or kind == "peak")
+		if kind == "peak":
+			var top: Vector2 = mid + n[1] / metres_px
+			_over.draw_colored_polygon(PackedVector2Array([top + Vector2(-4.5, 4), top + Vector2(4.5, 4), top + Vector2(0, -4.5)]), UiTheme.INK_TEXT)
+		_over.draw_string_outline(face, p, n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color(UiTheme.SHEET, 0.85))
+		_over.draw_string(face, p, n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, px, MapStyle.ENAMEL if kind == "lake" else UiTheme.INK_TEXT)
 	if mark_name != "" and _grid_m <= 1000.0:
 		_over.draw_circle(mid, 19.0, UiTheme.MARK, false, 4.0, true)
 		_over.draw_circle(mid, 3.5, UiTheme.MARK, true, -1.0, true)

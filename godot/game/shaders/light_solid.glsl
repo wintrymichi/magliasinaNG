@@ -1,7 +1,7 @@
 #[compute]
 #version 450
 // The light grid, step 2: the triangles of a tile's collision cells (beamng/ticino/collision.py), read from the file's own bytes.
-// Every triangle is walked over in steps finer than a cell.
+// Every triangle is walked over in steps finer than a cell, by STRIPS threads together: one alone took 1.5 ms for the largest.
 #include "light_field.glslinc"
 
 layout(local_size_x = 64) in;
@@ -29,8 +29,10 @@ vec3 corner_of(uint i) {
 	return vec3(p.corner + (vec2(u16(at), u16(at + 2u)) - 16384.0) * 0.01, p.z0 + float(u16(at + 4u)) * 0.01);
 }
 
+const uint STRIPS = 16u;                // as in light_field.gd
+
 void main() {
-	uint t = gl_GlobalInvocationID.x;
+	uint t = gl_GlobalInvocationID.x / STRIPS;
 	if (t >= p.count) return;
 	vec3 a = corner_of(u16(p.tris + t * 6u)), q = corner_of(u16(p.tris + t * 6u + 2u)), c = corner_of(u16(p.tris + t * 6u + 4u));
 	vec3 e = q - a, f = c - a;
@@ -41,7 +43,7 @@ void main() {
 	int nu = clamp(int(ceil(max(length(e), length(c - q)) / 0.9)), 1, 160);
 	int nv = clamp(int(ceil(length(f) / 0.9)), 1, 160);
 	int most = int(p.side / SOLID);
-	for (int i = 0; i <= nu; i++) for (int j = 0; j <= nv; j++) {
+	for (int i = int(gl_GlobalInvocationID.x % STRIPS); i <= nu; i += int(STRIPS)) for (int j = 0; j <= nv; j++) {
 		float u = float(i) / float(nu), v = float(j) / float(nv);
 		if (u + v > 1.0) { if (u + v > 1.0 + 1.0 / float(max(nu, nv))) continue; float s = u + v; u /= s; v /= s; }
 		vec3 at = a + e * u + f * v;

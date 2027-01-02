@@ -3,7 +3,7 @@ extends SceneTree
 ##   godot --headless --fixed-fps 120 --path godot/game --script res://tests/bike_test.gd -- [--bike=0] [--only=rest,sprint] [--trace=1]
 ## The parts do not depend on each other: several runs at once with one part each are quicker.
 
-const PARTS := ["rest", "sprint", "top", "brake", "bend", "swerve", "wheelie", "stoppie", "falls", "rough", "random", "slope", "kerb", "jump"]
+const PARTS := ["rest", "sprint", "top", "brake", "bend", "swerve", "wheelie", "liftbend", "stoppie", "falls", "rough", "random", "slope", "kerb", "jump"]
 ## By file: 0-100 km/h (s), 400 m (s), top speed (km/h), 100-0 km/h (m): least and most.
 const WANT := {
 	"gekko": [5.9, 7.2, 14.2, 15.6, 145.0, 157.0, 36.0, 44.0],
@@ -234,6 +234,26 @@ func _wheelie() -> void:
 	await _steps(240)
 	_check("both wheels down again (deg)", absf(rad_to_deg(bike.nose)), 0.0, 4.0)
 	_check("still upright", _upright(), 1, 1)
+
+
+## The front up and the bars all the way round: a clumsy thing to do, and the help must cope.
+func _liftbend() -> void:
+	for kmh: float in [30.0, 50.0, 80.0]:
+		await _new_bike(kmh, 1 if kmh < 45 else 2)
+		bike.tilt = 1.0
+		car.gas = 1.0
+		await _steps(120)
+		car.steer = 1.0
+		var n := 0
+		for i in 360:
+			await _steps(1)
+			if bike.state == BikeMover.DOWN:
+				print("   fell at %.0f km/h: %s" % [car.linear_velocity.length() * 3.6, why])
+				for l in _past:
+					print("      ", l)
+				break
+			n += 1
+		_check("front up and bars round at %d km/h: stays up (s)" % kmh, n / 120.0, 2.9, 3.1)
 
 
 func _stoppie() -> void:

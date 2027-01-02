@@ -65,6 +65,7 @@ var lock_centre := 0.0
 var lock_max := 250.0
 
 var grip := 1.0
+var loose := 1.0                       ## more grip on loose ground (gravel, earth, grass): tyres with lugs
 var rear_grip := 1.0                   ## the rear tyres' over the front ones': wider ones have more
 var spring := Vector2(33000, 27000)    ## front, rear (N/m at the wheel)
 var bump := Vector2(2300, 1900)

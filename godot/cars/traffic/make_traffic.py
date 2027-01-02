@@ -21,9 +21,11 @@ import sys
 import numpy as np
 
 PAINT, GLASS, BLACK, HEAD, TAIL, LEFT, RIGHT, TYRE, RIM, METAL, UNDER, PLATE, BOX, GAP = range(14)
-SEEN_THROUGH, INTERIOR, SEAT, DRIVER = 17, 18, 19, 20              # 14 to 16 are the lamps of a traffic light
+SEEN_THROUGH, INTERIOR, SEAT, DRIVER = 17, 18, 19, 20              # 14 to 16 are the lamps of a traffic light, 21 and 22 its poles
+BLUE, DISPLAY = 23, 24
 NAMES = {"paint": PAINT, "glass": GLASS, "black": BLACK, "head": HEAD, "tail": TAIL, "blink_left": LEFT, "blink_right": RIGHT, "tyre": TYRE, "rim": RIM,
-         "metal": METAL, "under": UNDER, "plate": PLATE, "box": BOX, "gap": GAP, "interior": INTERIOR, "seat": SEAT, "driver": DRIVER}
+         "metal": METAL, "under": UNDER, "plate": PLATE, "box": BOX, "gap": GAP, "interior": INTERIOR, "seat": SEAT, "driver": DRIVER,
+         "blue": BLUE, "display": DISPLAY}
 
 
 def curve(*pts):
@@ -665,7 +667,8 @@ def bus(level):
 
 
 KINDS = [("city", lambda q: make_car(city(), q)), ("hatch", lambda q: make_car(hatch(), q)), ("estate", lambda q: make_car(estate(), q)),
-         ("saloon", lambda q: make_car(saloon(), q)), ("suv", lambda q: make_car(suv(), q)), ("van", lambda q: make_car(van(), q, van_back)), ("lorry", lorry), ("bus", bus)]
+         ("saloon", lambda q: make_car(saloon(), q)), ("suv", lambda q: make_car(suv(), q)), ("van", lambda q: make_car(van(), q, van_back)), ("lorry", lorry), ("bus", bus),
+         ("police_estate", None), ("police_suv", None), ("coach", None)]           # None: only from Blender
 
 
 def from_blender(path):

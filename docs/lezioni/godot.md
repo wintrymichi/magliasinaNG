@@ -199,6 +199,21 @@
 - drive_test's driver follows the asphalt blindly: after any change of the car it may hit a wall that it missed before (Magliaso,
   29 s). It now prints what it hits; look there before blaming the physics.
 
+### The off-road buggy (2.1.2027)
+
+- `carlib.to_object(at=...)` subtracts `at` from the points: parts drawn in their own axes (the links) must go in with `at` zero and get their
+  place afterwards. The dampers first hung in the air beside the car.
+- A cross tube of the frame came through the bonnet as two dark wedges that looked like wrong normals: look for what lies under a surface first.
+- Letters of the left side are not a mirror image; turned round on a sheet that is not flat, they must be laid on it anew, or half of them sink into it.
+- `Garage` names the whole game and so needs the autoloads: a `--script` test loads `garage/<id>.gd` itself. `tests/car_look.gd` was a `--script` too and
+  drew every car without wheels since the body has a mirror; it is a scene now.
+- Long soft springs: the wheel rests 18 cm above its lowest point and 26 cm under its highest. With 0.86 of the grip and the centre of mass at 0.70 m the
+  car slides before it tips over (half the track over the height: 1.3 g, the tyres give 0.94 g).
+- After a jump its springs went 20 cm past their end. What helped: the rubber stop begins earlier on a long travel, more damping on the way in, and a limit
+  of the wheel's load that grows with the car's mass. A higher and shorter box that collides made it worse: the box had caught part of the blow.
+- `use_car` from one car to another sends no `ready_to_drive`: a test that waits for it must `jump_to` first, or it waits for ever.
+- `Tyre.loose` counts on ground whose curve needs much slip (third number of `GROUND` over 1.4), so a new loose ground needs no other list.
+
 ## Sky, light and water (godot/game/world/daylight.gd, graphics.gd, night_lights.gd, shaders/sky, water)
 
 - A sky shader that uses `TIME` or `POSITION`, or a sky material whose parameter changes, makes the engine draw the
@@ -418,6 +433,12 @@
 - What hangs on a longer arm is marked in the mesh with UV2.x = -9. Below 0 is not enough: the number plates use -2 to -1.
 - After a merge that brings a new `class_name` the game must be imported once (`godot --headless --path game --import`): without it `FarLights` was unknown, the
   picture run printed script errors for ten minutes and 15 MB. `traffic_test.tscn --hit=1` needs `--fixed-fps 60`: without it the soft hit failed once.
+
+- Liveries (2.1.2027): a picture chosen in the shader by the direction of a face gave a dotted line along every corner: the four pixels of a group asked for
+  different views. Read all views first, choose afterwards. `make_liveries.py` holds VIEWS and SIZES, `traffic.gdshader` the same numbers: change both.
+- `ticino.net` counts from the corner of tile 0_0, which is BeamNG's (-7230, -4731), not its origin: the first outline of the Blenio valley lay 8 km off and
+  the coach never came. `traffic_sim_test.gd` now prints which kinds drove (`kinds:`).
+- `cars/traffic/bus.py` and `build.py` have CRLF line ends: Python's `open().write()` without `newline=""` turns the whole file into a change.
 
 ## The game stops for ever while loading (31.12.2026)
 - `jump_test` froze in 5 of 5 runs after the new trees, and on the PC 6 of 9 starts did, with three copies at once. The tests of the
@@ -1177,6 +1198,20 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - `TrafficNet.limit` counts thirds of m/s (50 km/h is 42): taken for m/s, no road was slow enough and nobody appeared, without an error.
 - `Parked.door()` looks for a free side: the player's own body, which stands there, is no wall for it.
 - A test that switches `RenderingServer.render_loop_enabled` off hangs here: the warm-up of the shaders and the loading screen wait for `frame_post_draw`.
+- Build 40 on the PC: 12 people cost 3.5 fps in central Lugano and brought pictures of 27 ms (slowest 1 %: 37 fps, without them 49). Found and changed:
+  - `SSS_STRENGTH` on the skin, the only one in the game: as soon as one such material is in sight, Godot draws the whole picture with other programs (separate highlights) and
+    adds a pass. Never use it for something small. Not measured alone.
+  - A place was looked for in one picture (some 30 rays and shape tests, every lane around): now `await _breath()` stops after 0.11 ms and goes on in the next.
+  - Figures were built when they came and thrown away when they went: now `_stock` keeps one of each, made and drawn once behind the loading screen.
+  - All thought and moved in every picture: now by distance and view at 30, 16 or 5 a second, and glide between. No shadow beyond 38 m, no fingers and toes beyond 22 m.
+  - `tests/people_cost` (headless, 12 people, somebody replaced every 2 s): mean 0.37 to 0.24 ms, slowest 1 % 1.38 to 0.60, slowest 2.1 to 0.8 ms. Two such tests at the same time
+    on four cores measure each other: slowest 1 % was 7 ms.
+- Heads of people 20 m and more away glowed like lamps in build 40, different ones each time. With MSAA a pixel at the edge of a triangle can read the vertex colour beyond the triangle's
+  corners; on triangles smaller than a pixel far beyond, and the power of 2.4 from sRGB makes thousands of it, or NaN below 0. Seen in the cloud with MSAA 4x, `glow` and the figures at 25 m, not
+  at 5 m and not at 22 m with TAA beside it. Every shader that reads `COLOR` through a power clamps it first. Neither the light under the skin nor `gaze.z` had to do with it.
+- People stood on the roadway beside the kerb: a place was any asphalt 2.5 to 5.6 m from the lane's middle. The pavement has no name of its own in the collision (`ASPHALT` as the road, or `CONCRETE`), so
+  `People._kerb` feels its way outwards from the lane for the kerb: a strip of `CONCRETE` or a step of 5 cm in 25. `_on_pavement` then asks that the place lies higher than the road before the
+  kerb, for who walks too. No kerb, no people.
 - The software renderer needs minutes for one picture of the whole game at full quality. For figures alone a tiny project with links to `people/` and the shader gives one in ten seconds.
 
 ## Sunset and daylight after all the owner's target pictures (2027-01-02)
@@ -1197,6 +1232,11 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - `tests/look.tscn` hung for ever at "jobs 24": the jump was drawn by the software renderer, and the workers wait for a drawn frame (5 s) for every step. The 3D view is now
   off before the jump as well: 70 s instead of never. In the cloud add `indirect=0`: the light grid needs more than 10 minutes there.
 - Streets in the shade were nearly black and blue (13 22 34 of 255 against 48 51 60 in the target): FILL 0.16 to 0.26, and the morning is exposed 12 % more.
+- Lugano at 19:00 ran at 44 fps against 59 at noon: all of it in the shadow pass (7.8 against 2.2 ms), nothing in lamps, fog or beams. With a low sun Ultra now uses a map of 4096
+  instead of 8192 (3.0 ms). Measure passes with `--gpu-profile` and switch one thing off at a time: the lamps had been the first guess.
+- Build 40 had the sunlit parts right and the shade nearly black (bus station at noon 29 36 46, wished 48 51 60): the repaired indirect light had taken away what the fault had given.
+  The shade follows `FILL` (0.42 now), not the exposure, which would lift the sunlit walls too. Judge shade and sun as two separate fields.
+- FSR 2 at 67 %: cars that move have stepped edges and unreadable plates, still things are smooth. The traffic's shader moves its cars, perhaps without motion vectors (not checked).
 - TAA (`aa=6`) is killed for lack of memory in the cloud; test it on a graphics card only.
 - On the card (Direct3D 12): TAA, TAA + MSAA 2x and FSR 2 run without errors. TAA smooths leaves but loses thin far road lines, FSR 2 at 67 % is restless in woods, MSAA 4x
   is the calmest when nothing moves: it stays the default. The first switch to TAA while driving stops the picture for some seconds (new pipelines).
@@ -1258,6 +1298,11 @@ Mistakes on the way:
 - A stop of hard rubber without damping threw the light bikes 1.5 m into the air from a ramp, and they came down on the rider: it gives back 40 %.
 - An engine with nothing below 7000 rpm (the 125 two-stroke) needs a clutch that slips at the revs of its power: `launch_rpm`.
   First I had it only in the branch of the clutch pedal, and the sprint did not change by a hundredth: the automatic has a branch of its own.
+- The pictures on the PC found what the random keys had missed: four strong bikes fell in every wheelie with the bars turned. On one wheel the
+  bike turned at half the rate its lean asks for, so it leaned more and more. Now the hips turn it harder and the front comes down before it
+  leans too far; `bike_test --only=liftbend` holds on to that.
+- A scene that drives `BikeRide` with `testing` on must reset gas, brake, steering and `mover.tilt` itself; the game shows the Hud again in
+  every picture, so hiding it once is not enough.
 - The pose for upright bars lies flat behind the bike when the bars are low: `bike_rider.gd` moves the hips less the lower the bars are (`low`).
 - `import bpy` must stand before `bmesh` and `mathutils`.
 - The test "and a car from the menu" wanted all four wheels on the ground where the bike had fallen, beside a slope: three will do.
@@ -1276,3 +1321,50 @@ Mistakes on the way:
 - A picture of the real map costs about 5 minutes in the cloud: look at drops with `tests/rain.tscn`, at a whole storm with `tests/storm_test.tscn`.
 - A test scene with a parse error does not end, it waits for the timeout: look at the first lines of its log at once.
 - `graphics_test` needs the folder /tmp/shots, else only its picture fails.
+
+## Indirect light by the place (2027-01-02)
+
+`world/light_field.gd`: a grid of 3 m cells round the player, made by compute shaders, tells every surface how much sky it sees and what
+sunlit ground and walls throw back.
+
+- `IRRADIANCE` and `RADIANCE` are mixed by the engine as `mix(its light, rgb, alpha)`. The shader gave rgb already multiplied by alpha: shade
+  came out brighter than with the option off (road in the shade 62 instead of 42), and the exposure was lowered to answer it. Check a new light
+  first at a level spot in the open: it has to look the same with the option on and off.
+- One wrong light is easily hidden by tuning another one. Two threads that work on light have to measure the same spots, off and on, and tell
+  each other the commit.
+- `#include` inside an included `.glsl` file is not followed: include all files in the outermost one.
+- A macro over several lines breaks in a clone with Windows line ends: pictures all white. Each macro on one line, and `godot/.gitattributes`.
+- `texture_get_data` gives nothing without `TEXTURE_USAGE_CAN_COPY_FROM_BIT`.
+- The grid is a ring of tiles, so a slot holds the data of the tile that was there before. `light_there` has a bit for each tile that is ready.
+- Cells inside houses see no sky and darkened the walls outside. Each cell has a weight, near 0 in the dark inside, and values are stored
+  multiplied by it, so the card's own filter leaves them out.
+- Laying a tile's walls in pieces over several frames did not shorten the longest step on the card (1.6 ms): the largest triangle decides it.
+- Without a graphics card `look.tscn` waited more than 10 minutes for the light, because each step waited for a drawn frame of the map. It now
+  switches the 3D view off meanwhile: 57 s. An unknown name in `--list` (`graphics=indirect:0`) is taken silently: the option is `indirect=0`.
+- After a change in a shader the software renderer needs 5 to 8 minutes for the first picture, then it has the shaders in its cache. Two places in one run
+  need more than 15 GB.
+- The level's starting places are no place names: "race_101_monte_bre", "mid", and a `ti_1_0_spawn_magliaso` that stands in Lugano. Maps and the search
+  take swisstopo's names, and of the starting places only the `spot_` ones, with Italian names in `MapPlaces.SPOTS`.
+- R and the signpost put the car into the right lane, a quarter of the road's width from its middle. On a road of 5.4 m in Paradiso a wall stands 1.5 m
+  from there: the car started in contact with it and was pushed 0.7 m aside, now and then with two wheels in the air. `Game._room_near` now asks
+  `Car.fits` and takes the nearest free spot on the same road (its middle, or up to 9 m along). "On asphalt, upright" did not find it: a test that puts
+  a car down must also ask whether anything touches it (`tests/map_play.tscn --part=rescue`, 45 spots in Magliaso, Airolo and Paradiso).
+- In the finest scales of `ticino.tmap` the south is white beyond the border: the 1:25 000 map ends there, it is no missing sheet.
+
+## Build 40 was 5 to 8 % slower than 39 everywhere, with 1 GB more on the card (2027-01-02)
+
+- The scripts cost the same: `tests/frame_cost.gd` in a worktree of 39 and in 40, same packs, same drive, twice each (1.58 to 1.81 ms against 1.61 to 1.78 a picture).
+- One material with `SSS_STRENGTH` (the people's skin) makes the engine draw the whole picture with other programs, with more buffers and one pass more, as soon as it is in sight.
+  The same kind of switch: `hint_depth_texture`, `hint_screen_texture`. Search every merge for them: `git grep -nE "SSS_|hint_(depth|screen|normal)" -- '*.gdshader*'`.
+- The exhaust's fire and smoke read the depth and were "drawn" with 0 instances all the time. They are hidden now while there is nothing. What each of the two is worth on the card is not measured.
+- Pictures for 3D that were imported without compression and mipmaps (the boats' wood: 24 MB instead of 8): look at `compress/mode` in new `.import` files.
+- `tests/card_memory.tscn` (headless) lists pictures and meshes by size. Central Lugano with five packs: 1.8 GB, 490 of it the meshes of ti_1_0, and nothing of build 40 above 20 MB.
+  The card shows 9 GB and more, so most of it is buffers of the engine (the picture with MSAA, shadow maps, effects): look there first.
+- `destruction_test --what=house --again=1` failed after the merge of b7a9d790: a broken wall "solid again" after coming back. Nothing was wrong: more is read now than before, and the hole is
+  cut again after 1 to 2 s of test time, while the test looked after half a second. Waiting for an
+  empty `_urgent` was no better (it is empty for a moment before the tiles have been looked at: sign and wall failed then); the test now waits for the state itself, up to 7.5 s, and prints
+  the steps (140 to 160 of 120 a second). First let a failing check wait longer, then suspect the code.
+- Houses 400 to 700 m away dissolving in clumps of 12 m (d53892c7, builds 40 to 40c) was worse than the loose dots: on the PC a dense strip a quarter of a house wide. Taken back (1000 again).
+  Still open: a house should go as a whole, with one value per house. Only `house_looks` carries the centre of its house (second uv); the other parts need it from the exporter. The second
+  kind of dots, on nearer blocks, is the change between two detail levels (`change.x`, `change.y`); a hard change has to be tried while driving.
+- `destruction_test --what=rail` has to start at `--spawn=spawn_mezzovico`: near the villages no rail can be reached.

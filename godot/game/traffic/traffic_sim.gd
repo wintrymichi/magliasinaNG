@@ -208,7 +208,7 @@ func _fill(l: int, all: bool) -> void:
 	var each: float = JAM_M if jam else 1.0 / maxf(_dens.get(l, 0.0) * _scale, 1e-6)
 	var s := m - (1.0 if jam else rng.randf() * each)
 	while s > 5.0 and cars.size() < LIMITS[amount]:
-		var k := TrafficKinds.pick(rng, net.flags[l] & TrafficNet.FAST > 0, net.rank[l] >= 75)
+		var k := _kind(l)
 		if s < TrafficKinds.ALL[k].long + 0.5:
 			break
 		if not all or _apart(l, s) > 18.0:
@@ -235,6 +235,10 @@ func _apart(l: int, s: float) -> float:
 	return net.place(l, s, 0, 0).distance_to(here)
 
 
+func _kind(l: int) -> int:
+	return TrafficKinds.pick(rng, net.flags[l] & TrafficNet.FAST > 0, net.rank[l] >= 75, net.place(l, 0.0, 0, 0))
+
+
 func _new(l: int, s: float, k: int, v: float) -> TrafficAgent:
 	var c := TrafficAgent.new()
 	c.id = _next_id
@@ -242,7 +246,7 @@ func _new(l: int, s: float, k: int, v: float) -> TrafficAgent:
 	c.kind = k
 	var t: Dictionary = TrafficKinds.ALL[k]
 	c.long = t.long
-	c.paint = TrafficKinds.paint(rng, k)
+	c.paint = TrafficKinds.paint(rng, k, net.place(l, 0.0, 0, 0))
 	c.link = l
 	c.s = s
 	c.v = v
@@ -348,7 +352,7 @@ func _births() -> void:
 			var d := to.length()
 			if d < 260.0 or d < 480.0 and to.dot(heading) > 0.0 or not _room(l, s, 12.0, 16.0):
 				continue
-			_new(l, s, TrafficKinds.pick(rng, net.flags[l] & TrafficNet.FAST > 0, net.rank[l] >= 75), net.speed(l, s) * 0.8).goal = _goal(l, false)
+			_new(l, s, _kind(l), net.speed(l, s) * 0.8).goal = _goal(l, false)
 	elif cars.size() > maxf(_target * 1.25, 30.0) and _queue <= 0.0:
 		for i in 6:
 			var c: TrafficAgent = cars[rng.randi() % cars.size()]
@@ -360,7 +364,7 @@ func _births() -> void:
 func _enter(l: int) -> void:
 	if cars.size() >= LIMITS[amount]:
 		return
-	var k := TrafficKinds.pick(rng, net.flags[l] & TrafficNet.FAST > 0, net.rank[l] >= 75)
+	var k := _kind(l)
 	var long: float = TrafficKinds.ALL[k].long
 	if net.length(l) < long + 1.0 or not _room(l, long, 6.0, 0.0) or _apart(l, 0.0) < (60.0 if net.flags[l] & TrafficNet.OUTSIDE else 110.0):
 		return

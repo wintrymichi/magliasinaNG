@@ -24,6 +24,7 @@ static func load_all() -> void:
 	c.resize(16)
 	material.set_shader_parameter("paints", c)
 	material.set_shader_parameter("glyphs", load("res://traffic/plates.png"))
+	material.set_shader_parameter("liveries", load("res://traffic/liveries.webp"))
 	burnt = material.duplicate()
 	burnt.set_shader_parameter("burnt", 1.0)
 	glass = ShaderMaterial.new()
