@@ -138,7 +138,7 @@ func _physics_process(dt: float) -> void:
 	var seen := {}
 	var car := traffic.game.car
 	# what moves: [place, direction, half length, half width, velocity, height]
-	var movers := [[car.global_position, -car.global_basis.z, Car.LONG / 2.0, 0.84, car.linear_velocity]]
+	var movers := [[car.global_position, -car.global_basis.z, car.half.z, car.half.x, car.linear_velocity]]
 	for w: Wreck in wrecks:
 		w.before = w.now
 		w.now = w.body.global_transform

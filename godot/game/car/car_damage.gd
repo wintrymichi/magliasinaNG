@@ -485,13 +485,13 @@ func update(dt: float) -> void:
 	for m: Array in _bent:
 		CarCage.follow(m[0], m[1])
 		if m[0].resource_name == "needle":
-			var d: Array = CarBody.DIALS.get(body.file, CarBody.DIALS.compatta)
+			var d: Array = body.dials if body.dials else CarBody.DIALS.compatta
 			m[1].set_shader_parameter("dial_at", d[0])
 			m[1].set_shader_parameter("dial_next", Vector3(d[1], 0.046, 0.0))
 			m[1].set_shader_parameter("dial_turn", (body.needles - CarBody.DIAL_REST) * deg_to_rad(135.0))
 		elif m[0].resource_name == "mirror":
 			m[1].set_shader_parameter("road", body.behind)
-			m[1].set_shader_parameter("glass_y", CarBody.DIALS.get(body.file, CarBody.DIALS.compatta)[3])
+			m[1].set_shader_parameter("glass_y", (body.dials if body.dials else CarBody.DIALS.compatta)[3])
 		if m[0].resource_name == "gap" and m[1].get_shader_parameter("beside") != body._mats.paint.albedo_color:
 			m[1].set_shader_parameter("beside", body._mats.paint.albedo_color)
 	cage.update(dt)
