@@ -419,6 +419,8 @@ func _files(j: Dictionary) -> PackedStringArray:
 		"far":
 			if FarWood.singles and j.far == "trees" and j.level == 0:       # FarWood reads them itself, the card never gets them
 				return []
+			if FarWood.singles and j.far == "ground" and j.level == 0:      # the same: it is darker under the woods
+				return []
 			if j.zone == "":                     # leads to finer cells only (FarView._lone)
 				return []
 			return [index.path(j.zone, "mesh/far.%s.%d.%d_%d_0.res" % [j.far, j.level, j.cell.x, j.cell.y])]
@@ -745,9 +747,13 @@ func _work(j: Dictionary) -> void:
 					node = MeshInstance3D.new()      # a few bushes: nothing to draw
 			elif j.zone == "":
 				node = MeshInstance3D.new()
-			elif j.res[0]:
+			elif j.res and j.res[0] or j.far == "ground" and j.level == 0:
 				node = MeshInstance3D.new()
-				node.mesh = j.res[0]
+				if j.res and j.res[0]:
+					node.mesh = j.res[0]
+				else:
+					var place := "mesh/far.%%s.0.%d_%d_0.res" % [j.cell.x, j.cell.y]
+					node.mesh = FarWood.ground_mesh(index.path(j.zone, place % "ground"), index.path(j.zone, place % "trees"))
 				node.material_override = _far_materials[j.far]
 				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED

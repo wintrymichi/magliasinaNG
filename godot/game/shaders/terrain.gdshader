@@ -24,6 +24,7 @@ uniform vec4 step_corners = vec4(1.0);                           // the coarsest
 uniform vec4 step_edges = vec4(1.0);                             // the same of the tile to the west, east, south, north
 
 const float WOOD_SHADE = 0.13;                                   // light that is left under the crowns, from afar
+const vec3 WOOD_GAPS = vec3(0.60, 1.0, 0.85);                    // farther still it is low leaves rather than litter: brown showed wherever a tree is missing
 
 global uniform sampler2D rt_ao : hint_default_white, filter_linear, repeat_disable;   // see occlusion_effect.gd
 
@@ -154,7 +155,7 @@ void fragment() {
 	if (under > 0.0) {
 		// the closed crowns over it: from afar the ground between them lies in their shade, and bare rock is grey
 		under *= smoothstep(30.0, 220.0, length(rel));
-		c.rgb = mix(c.rgb, mix(c.rgb, vec3(dot(c.rgb, vec3(0.3, 0.6, 0.1))), 0.45) * WOOD_SHADE, under);
+		c.rgb = mix(c.rgb, mix(c.rgb, vec3(dot(c.rgb, vec3(0.3, 0.6, 0.1))), 0.45) * WOOD_SHADE * mix(vec3(1.0), WOOD_GAPS, smoothstep(600.0, 1800.0, length(rel))), under);
 	}
 	ALBEDO = c.rgb;
 	ROUGHNESS = c.a;

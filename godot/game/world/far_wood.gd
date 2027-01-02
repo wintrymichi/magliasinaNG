@@ -12,6 +12,8 @@ const BLOCK := 48.0                      ## m: places of a square without a wood
 const BLOCKS := 8
 const SPECIES := ["chestnut", "oak", "robinia", "beech", "birch", "spruce", "larch"]      ## the order of far_wood.gdshaderinc
 const SHADOW_END := 4600.0               ## m, as in tree_shadow.gdshaderinc
+const SHADE := 0.42                      ## of the ground's colour (sRGB) under a wood, WOOD_SHADE in terrain.gdshader
+const GAPS: Array[float] = [0.80, 1.0, 0.93]                     ## WOOD_GAPS there
 const LONE_FROM_M := 3.0                 ## lower trees outside the woods are left out
 const SHADOW_FROM_M := 4.0               ## lower trees and bushes throw none out there
 
@@ -275,6 +277,43 @@ static func _dress(n: MultiMeshInstance3D, m: MultiMesh, box: AABB, mat: ShaderM
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	return n
+
+
+## Worker: a tile's ground of the far view, dark where the wood's surface stands over it, as terrain.gdshader has it nearer by. Its colours are
+## those of meadow and rock: since the trees stand there one by one, pale ground shone between them. Open meadows have no such surface.
+static func ground_mesh(ground_file: String, wood_file: String) -> Mesh:
+	var all := MeshFile.raw(ground_file)
+	if all.is_empty():
+		return load(ground_file)
+	var s: Dictionary = all[0]
+	var v: PackedVector3Array = s.vertex_data.slice(0, s.vertex_count * 12).to_vector3_array()
+	var box := AABB(v[0], Vector3.ZERO)          # MeshFile leaves it out, and a mesh without it is never drawn
+	for p in v:
+		box = box.expand(p)
+	s.aabb = box
+	var wood: PackedFloat32Array = _corners(wood_file)[0]
+	if not wood.is_empty():
+		var col: PackedByteArray = s.attribute_data
+		var wide := col.size() / v.size()
+		var foot := PackedFloat32Array()
+		foot.resize(SIDE * SIDE)
+		foot.fill(-INF)
+		var at := PackedInt32Array()
+		for p in v:                              # its skirts lie lower
+			var k := clampi(roundi(-p.z / 12.0), 0, SIDE - 1) * SIDE + clampi(roundi(p.x / 12.0), 0, SIDE - 1)
+			at.append(k)
+			foot[k] = maxf(foot[k], p.y)
+		for i in v.size():
+			if wood[at[i]] < foot[at[i]] + 1.0:
+				continue
+			var a := i * wide
+			var grey := col[a] * 0.3 + col[a + 1] * 0.6 + col[a + 2] * 0.1
+			for c in 3:
+				col[a + c] = int(lerpf(col[a + c], grey, 0.45) * SHADE * GAPS[c])
+		s.attribute_data = col
+	var m := ArrayMesh.new()
+	m.set("_surfaces", all)
+	return m
 
 
 ## Heights and colours at the 33 x 33 corners of a surface of the far view; -INF where it has none. Its skirts lie lower.

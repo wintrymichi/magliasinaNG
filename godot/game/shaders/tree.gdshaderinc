@@ -109,5 +109,6 @@ vec3 tree_tint(float s, float away) {
 		return mix(WOOD_DARK, WOOD_LIGHT, d * d * 0.5 + d * 0.5) * mix(1.5, 1.0, smoothstep(60.0, 500.0, away)) * (s >= 4.0 ? 0.85 : 1.0) * mix(WOOD_COLD, WOOD_WARM, e);
 	}
 	float a = fract(s * 7.13), b = fract(s * 31.7);
-	return mix(0.64, 1.16, a) * mix(vec3(0.84, 0.97, 0.94), vec3(1.07, 1.0, 0.82), b);
+	// from afar a garden's tree beside dark woods was a lime dot
+	return mix(0.64, 1.16, a) * mix(vec3(0.84, 0.97, 0.94), vec3(1.07, 1.0, 0.82), b) * mix(vec3(1.0), vec3(0.72, 0.78, 1.15), smoothstep(700.0, 2200.0, away));
 }
