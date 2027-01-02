@@ -1232,3 +1232,11 @@ sunlit ground and walls throw back.
   `Car.fits` and takes the nearest free spot on the same road (its middle, or up to 9 m along). "On asphalt, upright" did not find it: a test that puts
   a car down must also ask whether anything touches it (`tests/map_play.tscn --part=rescue`, 45 spots in Magliaso, Airolo and Paradiso).
 - In the finest scales of `ticino.tmap` the south is white beyond the border: the 1:25 000 map ends there, it is no missing sheet.
+
+## Build 40 was 5 to 8 % slower than 39 everywhere, with 1 GB more on the card (2027-01-02)
+
+- The scripts cost the same: `tests/frame_cost.gd` in a worktree of 39 and in 40, same packs, same drive, twice each (1.58 to 1.81 ms against 1.61 to 1.78 a picture).
+- One material with `SSS_STRENGTH` (the people's skin) makes the engine draw the whole picture with other programs, with more buffers and one pass more, as soon as it is in sight.
+  The same kind of switch: `hint_depth_texture`, `hint_screen_texture`. Search every merge for them: `git grep -nE "SSS_|hint_(depth|screen|normal)" -- '*.gdshader*'`.
+- The exhaust's fire and smoke read the depth and were "drawn" with 0 instances all the time. They are hidden now while there is nothing. What each of the two is worth on the card is not measured.
+- Pictures for 3D that were imported without compression and mipmaps (the boats' wood: 24 MB instead of 8): look at `compress/mode` in new `.import` files.

@@ -15,13 +15,14 @@ const TIPS := [
 ]
 
 const EDGE := 46.0                       ## white margin round the map, with the coordinates in it
+const NAME := 70                         ## size of the place's letters
 const FOOT := 158.0                      ## under the map: the name, the scale, the sign
 
 var _root := Control.new()
 var _map := MapSheet.new()
 var _frame := Control.new()
 var _sign := TextureRect.new()
-var _place := UiTheme.label("", 70, 850, UiTheme.PAPER, 75)
+var _place := UiTheme.label("", NAME, 850, UiTheme.PAPER, 75)
 var _state := UiTheme.label("", 18, 500, UiTheme.MUTED)
 var _bar := ScaleBar.new()
 var _tip := UiTheme.label("", 16, 500, UiTheme.MUTED)
@@ -72,7 +73,11 @@ func _layout() -> void:
 	_map.position = Vector2(EDGE, EDGE)
 	_map.size = Vector2(s.x - EDGE * 2.0, s.y - EDGE - FOOT)
 	var y := s.y - FOOT
-	_place.position = Vector2(EDGE - 3.0, y + 14.0)
+	# a long address gets smaller letters, or it would run into the scale
+	var wide := _place.get_theme_font("font").get_string_size(_place.text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME).x
+	var fits := minf(1.0, (s.x / 2.0 - 10.0 - EDGE - 30.0) / maxf(wide, 1.0))
+	_place.add_theme_font_size_override("font_size", int(NAME * fits))
+	_place.position = Vector2(EDGE - 3.0, y + 14.0 + NAME * (1.0 - fits) * 0.6)
 	_state.position = Vector2(EDGE, y + 104.0)
 	_state.size.x = s.x * 0.36
 	_open.position = Vector2(EDGE + s.x * 0.38, y + 96.0)
@@ -178,6 +183,7 @@ func finish(at_once := false) -> void:
 func fail(title: String, text: String) -> void:
 	_world = null
 	_place.text = title
+	_layout()
 	_state.text = text
 	_state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_bar.visible = false

@@ -99,7 +99,7 @@ func _look(p: Vector2, high: float, way: Vector2) -> void:
 
 
 func _draw_paper() -> void:
-	var r := Rect2(Vector2.ZERO, _paper.size)
+	var r := Rect2(Vector2.ZERO, _paper.size if _name else SIZE)      # no name, no strip for it
 	_paper.draw_rect(r.grow(5.0), MapStyle.PAPER)
 	_paper.draw_rect(r.grow(5.0), MapStyle.INK, false, 1.0)
 	_paper.draw_rect(Rect2(Vector2.ZERO, SIZE).grow(1.0), MapStyle.INK, false, 1.5)
