@@ -2,7 +2,7 @@ extends Node
 ## Drives into things and tells what breaks and what it costs; with --out=<folder> also takes pictures (needs a window).
 ##   godot --fixed-fps 60 --path godot/game res://tests/destruction_test.tscn -- --packages=<f> --spawn=magliaso_paese \
 ##       --what=house [--kmh=60] [--nth=0] [--angle=0] [--out=<folder>] [--mute=1]
-## --what: house, inner (on through the house), rail, tree, light, electric, sign, hedge, or a part of a mesh's name.
+## --what: house, inner (on through the house), rail, tree, light, electric, sign, hedge, island (the post of a traffic island), or a part of a mesh's name.
 ## --twice=5: a second blow at the 5th place after it. --room=20: only where that many metres behind it are free. --film=1 saves every second frame. --wav=<file> records what is heard (without --fixed-fps). --real=1 without --fixed-fps measures frame times.
 
 var g: Game
@@ -93,13 +93,13 @@ func _find(what: String, nth: int) -> Dictionary:
 						var p := (c[0] + c[1] + c[2]) / 3.0 + h.node.global_position
 						if p.distance_to(home) < 160.0:
 							list.append([p.distance_to(home), p, n.normalized()])
-	elif what == "sign":
+	elif what in ["sign", "island"]:
 		for t: Node3D in g.destruction._holders:
 			for h: MeshCut.Holder in g.destruction._holders[t]:
-				if h.split and h.ready:
+				if h.split and h.ready and (what == "sign" or ".roads.islands_" in h.path):
 					for part in h.parts:
 						var p: Vector3 = part.box.get_center() + h.node.global_position
-						if part.box.size.y > 1.6:
+						if part.box.size.y > (1.6 if what == "sign" else 0.8):
 							list.append([p.distance_to(home), p, Vector3.ZERO])
 	else:
 		var part: String = {"rail": "guardrail_0", "tree": "tree_", "hedge": "cypress_hedge"}.get(what, what)
