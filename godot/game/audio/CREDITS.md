@@ -61,6 +61,14 @@ evened out, laid over each other, made deeper.
 `jet_blast.ogg`: [explosion-2-s1808](https://bigsoundbank.com/explosion-2-s1808.html) and
 [explosion-far-away-s1023](https://bigsoundbank.com/explosion-far-away-s1023.html), Joseph Sardin, BigSoundBank.com.
 
+`jet_gun.ogg`, its cannon: the first burst of an F-35A's GAU-22/A, U.S. Air Force video by Jon Zanone,
+[F-35A first GAU-22-A use](https://commons.wikimedia.org/wiki/File:F-35A_first_GAU-22-A_use.webm), public domain (a work of the U.S. government; no endorsement is meant),
+and over it, as `jet_gun_end.ogg`, [shot-of-winchester-magnum-xtr-s0397](https://bigsoundbank.com/shot-of-winchester-magnum-xtr-s0397.html), Joseph Sardin, BigSoundBank.com.
+
+`blast_round_0` to `2` and `blast_car_0` and `1`, rounds and cars that go up: [explosion-1-s1807](https://bigsoundbank.com/explosion-1-s1807.html),
+[explosion-2-s1808](https://bigsoundbank.com/explosion-2-s1808.html), [explosion-far-away-2-s1806](https://bigsoundbank.com/explosion-far-away-2-s1806.html) and
+[explosion-far-away-s1023](https://bigsoundbank.com/explosion-far-away-s1023.html), Joseph Sardin, BigSoundBank.com.
+
 ## Crashes and what breaks
 
 `blows/` is cut and laid together by `make_blows.py` out of 94 recordings. Address and

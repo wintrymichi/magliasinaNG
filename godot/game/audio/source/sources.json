@@ -432,5 +432,61 @@
   "page": "https://commons.wikimedia.org/wiki/File:Volkswagen_Golf_Mk7_with_Armytrix_exhaust_-_engine_and_exhaust_sound_(YouTube_bmz77UUEUqc).opus",
   "title": "File:Volkswagen Golf Mk7 with Armytrix exhaust - engine and exhaust sound (YouTube bmz77UUEUqc).opus",
   "sha256": "77e7879dc8686a2c6bb4d00be881459ad4293aa9b8f35a7403296d6b232b7a02"
+ },
+ "WWS_SaabJ35DDrakenstartengineandtaxiing.ogg": {
+  "licence": "cc-by-4.0",
+  "author": "Work With Sounds / Torsten Nilsson",
+  "page": "https://commons.wikimedia.org/wiki/File:WWS_SaabJ35DDrakenstartengineandtaxiing.ogg",
+  "title": "File:WWS SaabJ35DDrakenstartengineandtaxiing.ogg",
+  "sha256": "4162d7c726e51f507b953bcfd032e70d91e0aaee2f0ac593d9192d9442c084e4"
+ },
+ "WWS_SaabJ35DDraken8211passingtwotimes.ogg": {
+  "licence": "cc-by-4.0",
+  "author": "Work With Sounds / Torsten Nilsson",
+  "page": "https://commons.wikimedia.org/wiki/File:WWS_SaabJ35DDraken8211passingtwotimes.ogg",
+  "title": "File:WWS SaabJ35DDraken8211passingtwotimes.ogg",
+  "sha256": "56adda772ca255ff60fe18ab93880e23c368fc70ff65a54260070aab33037f62"
+ },
+ "F_35A_first_GAU_22_A_use.webm": {
+  "licence": "pd",
+  "author": "Jon Zanone",
+  "page": "https://commons.wikimedia.org/wiki/File:F-35A_first_GAU-22-A_use.webm",
+  "title": "File:F-35A first GAU-22-A use.webm",
+  "sha256": "45b3d53d84fd9c731fecbdec01a749944d8359eabdf0177618960b530a19e1c4"
+ },
+ "explosion-1-s1807.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/explosion-1-s1807.html",
+  "title": "explosion-1-s1807",
+  "sha256": "16c01f11104fd8cbf489f7769f7312287160efd5de00ef094f31de1c12dcd148"
+ },
+ "explosion-2-s1808.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/explosion-2-s1808.html",
+  "title": "explosion-2-s1808",
+  "sha256": "52c79b1598be53f2b33a066a0bac950051b028ec1a85b6722d1f4e058f158020"
+ },
+ "explosion-far-away-s1023.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/explosion-far-away-s1023.html",
+  "title": "explosion-far-away-s1023",
+  "sha256": "bb688dcc913c630ac7f0c22f3065954a9627af32fba902a957c3a251e6ad3c94"
+ },
+ "explosion-far-away-2-s1806.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/explosion-far-away-2-s1806.html",
+  "title": "explosion-far-away-2-s1806",
+  "sha256": "c060619e5870c4140f92e9ad55e5e9cd31fdc2fdb44dab17850a523dd7b0fc88"
+ },
+ "shot-of-winchester-magnum-xtr-s0397.mp3": {
+  "licence": "CC0 1.0 (or equivalent, bigsoundbank.com/droit.html)",
+  "author": "Joseph Sardin (BigSoundBank)",
+  "page": "https://bigsoundbank.com/shot-of-winchester-magnum-xtr-s0397.html",
+  "title": "shot-of-winchester-magnum-xtr-s0397",
+  "sha256": "98f5de40d9d346272cbcc8efe5d7d72ef3f47ba60c3bfdc6166908267523d971"
  }
 }

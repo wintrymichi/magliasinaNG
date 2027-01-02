@@ -740,6 +740,17 @@ Where things are: `shaders/house.gdshaderinc` (plaster of three ages, slabs, bri
 - With anti-aliasing "Nessuno" or "FXAA" the motion blur prints "CAN_COPY_TO_BIT" at every frame and does nothing (`blur_effect.gd`, the resolved picture of a scene without MSAA cannot be
   copied to). Seen in the pictures of the jet, not from it, not repaired here.
 
+### Its cannon and the cars that go up (2.1.2027)
+- Far from the jet nothing has a body: `World.aim` loads ground and houses at the place aimed at, and the traffic hands out copies of all drawn cars while somebody can shoot (`Traffic.everyone`).
+  A car that is hit gets its body at that moment. Where no ground is loaded its body is held still (`Wreck.hangs`), or it falls through the map.
+- The shared smoke shader draws only puffs nearer than the car (`car_at`), so the smoke of an explosion vanished: explosions use `jet_fire.gdshader` with `glow` 0.
+- First wrecks flew 25 m up and 60 m along the road: three rounds and their own tank each pushed them. The upward speed is capped (`UP_MOST`), its own blast leaves a wreck alone, and it loses half its speed.
+- A tracer as wide as its tip's distance asks for was a white beam over the whole view from the nose: the width goes by the end that is nearest to the eye, and the end stays well ahead.
+- Fire over a blue sky turned pink: weak red light over blue. The cool rim glows less (power 2.6) and has no blue in it.
+- In `--fixed-fps` tests the game runs faster than the map loads and holds the jet: count only steps in which it is not frozen, or no round is ever fired.
+- Pictures of particles need drawn frames: 30 frames a second with the software renderer took minutes, 10 to 15 are enough.
+- A search-only run of the recordings workflow overwrites `sources.json` of the draft release: the run that fetches must list every file again.
+
 ## Daylight after free photos of Lugano (31.12.2026)
 
 - michi's screenshots of build eleven: road 163 to 171 of 255, shadows with four times more blue than red and only 1/16 of the sun's

@@ -163,6 +163,47 @@ def jet(rec, out):
     x[:len(y)] += 0.8 * y[:len(x)]
     x = np.tanh(x * 6 / np.abs(x).max())             # the bang is short and high: the thunder after it must be heard too
     R.save(out, "jet", "jet_blast", R.fade(x * 0.95 / np.abs(x).max(), 0.002, 0.8), q=5)
+    cannon(rec, out)
+
+
+ROUNDS = 14                                          # a second: air/jet_gun.gd, RATE
+
+
+def cannon(rec, out):
+    """The jet's cannon (air/jet_sound.gd) and what its rounds do (world/explosions.gd)."""
+    # the roar of the first burst of an F-35A's cannon, some 60 rounds a second, and over it a shot for each round of the game
+    real = R.steady(R.high(R.load(rec, "first_GAU_22", 17.9, 19.15), 40), 0.2, 6)
+    roar = R.bed(real, 0.25)[:R.FS]
+    shot = R.high(R.load(rec, "shot-of-winchester"), 45)
+    shot = R.speed(shot[R.onsets(shot, 1)[0]:], 0.62)
+    shot = R.fade(shot[:int(0.3 * R.FS)], 0.001, 0.2)
+    beat = np.zeros(R.FS)
+    for i in range(ROUNDS):
+        y = R.speed(shot, (1.0, 1.06, 0.95, 1.02, 0.98)[i % 5])
+        beat[(i * R.FS // ROUNDS + np.arange(len(y))) % R.FS] += y * (1.0, 0.86, 0.95, 0.9)[i % 4]
+    x = np.tanh(1.5 * beat / np.abs(beat).max()) + 0.9 * roar / np.abs(roar).max()
+    R.save(out, "jet", "jet_gun", x * 0.20 / R.heard(x), looped=True, q=5)
+    end = R.speed(R.load(rec, "shot-of-winchester"), 0.55)
+    end = end[R.onsets(end, 1)[0]:]
+    R.save(out, "jet", "jet_gun_end", R.fade(end[:int(1.4 * R.FS)] * 0.55 / np.abs(end).max(), 0.002, 0.7), q=5)
+    # a round that goes off: a bang, and the thunder of a far one under it
+    far = R.load(rec, "explosion-far-away-s1023")
+    far = far[R.onsets(far, 1)[0]:]
+    for i, (name, k, low) in enumerate((("explosion-1-s1807", 0.45, 0.75), ("explosion-2-s1808", 0.52, 0.68), ("explosion-far-away-2-s1806", 0.5, 0.82))):
+        bang, under = R.speed(R.load(rec, name), k), R.speed(far, low)[:int(1.5 * R.FS)]
+        bang = bang[R.onsets(bang, 1)[0]:]
+        x = under / np.abs(under).max() * 0.9
+        x[:len(bang)] += bang[:len(x)] / np.abs(bang).max()
+        x = np.tanh(x * 3.5 / np.abs(x).max())
+        R.save(out, "jet", f"blast_round_{i}", R.fade(x * 0.85 / np.abs(x).max(), 0.001, 0.9), q=5)
+    # a car that goes up: deeper and longer
+    for i, (name, k, low) in enumerate((("explosion-1-s1807", 0.32, 0.5), ("explosion-2-s1808", 0.36, 0.43))):
+        bang, under = R.speed(R.load(rec, name), k), R.speed(far, low)[:int(3.2 * R.FS)]
+        bang = bang[R.onsets(bang, 1)[0]:]
+        x = under / np.abs(under).max()
+        x[:len(bang)] += 0.9 * bang[:len(x)] / np.abs(bang).max()
+        x = np.tanh(x * 6.0 / np.abs(x).max())
+        R.save(out, "jet", f"blast_car_{i}", R.fade(x * 0.95 / np.abs(x).max(), 0.001, 1.6), q=5)
 
 
 def exhaust(rec, out):

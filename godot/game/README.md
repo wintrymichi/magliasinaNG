@@ -104,6 +104,8 @@ player's PC).
 | `air/jet.gd` | The fighter: takes the car's place (`Car.wings`), hands, views, start at Lugano-Agno, crash and restart in the air, end of the map |
 | `air/flight.gd` | How it flies: the stick asks for a pull or a bank, never for a rudder angle, so it cannot spin; the assist comes back to level flight, pulls up before the ground and flares by itself. Wheels on three rays |
 | `air/jet_body.gd`, `air/models/`, `air/jet_materials.gd` | The model, made by [`../jet`](../jet/README.md), and what moves on it |
+| `air/jet_gun.gd` | The cannon: 14 explosive rounds a second where the nose points, tracers, flash; the map and the cars of the traffic far ahead are made ready at the place aimed at (`World.aim`, `Traffic.everyone`) |
+| `world/explosions.gd` | `game.explosions.blow(at, radius, force, normal)`, for everybody: fire, smoke, light, sound (a far one later), soot; `TrafficBodies.blow` throws cars, which go up and burn; `Destruction.explode` breaks what stands there |
 | `air/jet_hud.gd`, `air/jet_sound.gd`, `air/jet_trail.gd`, `air/jet_blast.gd`, `shaders/jet_*` | Numbers and pilot's lines, sounds, smoke and vapour, the fire of a crash |
 | `boat/boat.gd`, `garage/barca_*.gd`, `garage/motoscafo_*.gd` | The boats: start at the nearest mooring (`boat/moorings.gd`), hands, views, sounds, getting out at the shore |
 | `boat/boat_physics.gd`, `boat/boat_kind.gd`, `boat/boat_lines.gd` | How a boat swims: the hull in strips, each with buoyancy, planing lift and drag from its own piece of water; engine and propeller |
@@ -132,10 +134,10 @@ New vehicles (cars, boats, motorbikes, on foot) and getting in and out: [garage/
 
 ```
 godot --headless --fixed-fps 120 --path godot/game --script res://tests/flat_test.gd -- --car=0      # a car (0, 1, 2) on a plane
-godot --headless --fixed-fps 120 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno   # the fighter (needs ti_0_0); --only=start, turn, crash, land, car
+godot --headless --fixed-fps 120 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno   # the fighter (needs ti_0_0); --only=start, turn, crash, land, car, gun (with --traffic=1)
 godot --headless --max-fps 100 --path godot/game res://tests/jet_test.tscn -- --packages=<f> --spawn=agno --only=fast   # does the map keep up at 900 km/h
 godot --headless --fixed-fps 120 --path godot/game res://tests/garage_test.tscn -- --packages=<f> --spawn=agno --traffic=1   # every vehicle fits its sizes; getting out, in, from one into another
-xvfb-run godot --fixed-fps 30 --path godot/game res://tests/jet_look.tscn -- --packages=<f> --spawn=agno --list="runway;air,350,140"   # pictures of it
+xvfb-run godot --fixed-fps 30 --path godot/game res://tests/jet_look.tscn -- --packages=<f> --spawn=agno --list="runway;air,350,140"   # pictures of it; shoot=350: at a car of the traffic
 godot --headless --fixed-fps 120 --path godot/game res://tests/boat_pool.tscn                               # the boats' physics on an endless lake, no map
 godot --headless --fixed-fps 120 --path godot/game res://tests/boat_test.tscn -- --packages=<f> --spawn=agno   # the boats in the game (needs ti_0_0); --boat=pesca
 xvfb-run godot --fixed-fps 30 --path godot/game res://tests/boat_water.tscn -- --out=<folder> --list="chase,classica,secs=8/back=8.5/up=2.8"   # waves, wake, spray without the map, 30 s a picture; --wake=1

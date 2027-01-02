@@ -22,6 +22,7 @@ var traffic: Traffic
 var trial: TimeTrial                     # the hill climbs
 var ray_tracing: RayTracing              # only while it is switched on and the card can do it
 var hud: Hud
+var explosions: Explosions
 var jet: Jet
 var ride: Ride                           # what is moved instead of a car: the jet, a boat, a person (garage/README.md); null: a car
 const PARKED_MOST := 6                  # vehicles that the player left standing
@@ -115,6 +116,8 @@ func _ready() -> void:
 	add_child(exhaust)
 	add_child(CarShade.new(car))
 	add_child(CarMirror.new(body, daylight))
+	explosions = Explosions.new(self)
+	add_child(explosions)
 	jet = Jet.new(self)
 	add_child(jet)
 	menu.jump.connect(func(place: Dictionary) -> void:
@@ -284,6 +287,7 @@ func jump_to(place: Dictionary, screen := false) -> void:
 		if not place.has("here"):
 			place = ride.place_for(place)
 		ride.before_jump(place)
+	explosions.clear()
 	var flies := place.has("air")
 	# close by (a reset) what is loaded stays, and so does the origin
 	var at := WorldOrigin.to_scene(place.tile, place.p)
