@@ -1104,6 +1104,8 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - The map in the software renderer takes minutes for one picture of the lake. tests/boat_water.gd shows sky, water and boat without the map in 30 s.
 - What the player left last is "the car's place" only on land: a boat boarded from foot stored a place in the water, and the car would have come back in the lake (Boat._in_lake).
 - `height_at` and the lake's rectangles are missing for a moment after a jump. "No ground known" is not "shallow": tests must ask for both before they call a place a shore.
+- boat_test failed once in four at the shore: on the waves the mahogany boat drifts up to 0.7 m in two seconds, and the place had been chosen 0.2 m from the limit. The
+  place now has 0.5 m to spare, and one may get out in water up to 1.5 m.
 - Zones in two parts (`.part1.pck`): with only one of them the middle of Lake Lugano was dry for the search of the moorings.
 
 - far_test said "1 twice" in two full runs of the tests (three games at once) and never in six runs of its own. While driving, a coarse cell always stays until what

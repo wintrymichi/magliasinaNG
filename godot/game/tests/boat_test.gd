@@ -55,7 +55,7 @@ func _boat(s: CarSpec) -> void:
 	print("     %s, tile %s, level %.2f, depth %.1f m" % [b._safe.get("name", ""), start, b.level, b.lake.depth_at(c.global_position)])
 	_ok("it floats upright", absf(c.global_position.y - b.level) < 0.6 and c.global_basis.y.y > 0.96 and p.wet > 0.05)
 	_ok("water under it", b.lake.depth_at(c.global_position) > 0.8)
-	_ok("nobody gets out in deep water, or the shore is near", b.may_leave() == (b.lake.depth_at(c.global_transform * Vector3(-s.hull[0].x / 2 - 0.55, 0.1, 0.1)) < 1.3))
+	_ok("nobody gets out in deep water, or the shore is near", b.may_leave() == (b.lake.depth_at(c.global_transform * Vector3(-s.hull[0].x / 2 - 0.55, 0.1, 0.1)) < Boat.WADE))
 	var from := c.global_position
 	var o := WorldOrigin.tile
 	p.gas = 1.0
@@ -102,6 +102,7 @@ func _deep(b: Boat, q: Vector3) -> float:
 	return NAN if is_nan(b.lake.level_at(q)) or is_nan(g.world.height_at(q)) else b.lake.depth_at(q)      # not there yet is not land
 
 
+## (on waves it drifts some decimetres before it is asked)
 func _shore(b: Boat) -> Dictionary:
 	var at := g.car.global_position
 	for r in range(0, 400, 3):
@@ -113,6 +114,6 @@ func _shore(b: Boat) -> Dictionary:
 			for y in 16:
 				var yaw := y * TAU / 16.0
 				var left := Basis(Vector3.UP, yaw) * Vector3(-b.spec.hull[0].x / 2 - 0.55, 0, 0.1)
-				if _deep(b, q + left) < 1.1 and _deep(b, q - left) > 1.3:
+				if _deep(b, q + left) < 0.95 and _deep(b, q - left) > 1.3:
 					return {"name": "riva", "tile": WorldOrigin.tile_at(q), "p": Vector3(WorldOrigin.local_at(q).x, b.level, WorldOrigin.local_at(q).z), "yaw": yaw, "lake": true}
 	return {}

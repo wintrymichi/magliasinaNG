@@ -5,6 +5,7 @@ extends Ride
 
 const VIEWS := ["Inseguimento", "Prua", "Timone"]
 const CAPSIZED_S := 4.0
+const WADE := 1.5                        ## m, as deep as one can stand beside the boat
 
 var kind: BoatKind
 var physics: BoatPhysics
@@ -206,7 +207,7 @@ func may_leave() -> bool:
 	if game.car.linear_velocity.length() > 2.0:
 		return false
 	var door := game.car.global_transform * Vector3(-spec.hull[0].x / 2.0 - 0.55, 0.1, 0.1)
-	if lake.depth_at(door) < 1.3:
+	if lake.depth_at(door) < WADE:
 		return true
 	game.hud.message.call_deferred("Per scendere accosta alla riva con il lato sinistro.")
 	return false
