@@ -16,7 +16,7 @@ PAVED = (ws.YARD, sk.WALK, ws.SLAB)
 ROUND = ("roads/surfaces", "roads/sidewalks", "roads/roundabouts", "walls", "props/piazze")
 AREA, WIDTH = (0.05, 4.0), (0.015, 0.35)          # m2, m (twice the area for the outline)
 STEEP = 0.6                                     # m between its highest and its lowest corner: a step between two levels, no slit
-CELL, HAIR = 64.0, 0.004                         # m
+CELL, HAIR, TOUCH = 64.0, 0.004, 0.06            # m
 
 
 def faces(L):
@@ -71,11 +71,14 @@ def fill(hole, corners, tree):
     t = lk.cut_up(hole, 0)
     if not len(t):
         return None
-    d, j = tree.query(t.reshape(-1, 2), k=4)
-    w = 1 / (d + 0.01)
-    z = (corners[j, 2] * w).sum(1) / w.sum(1)
-    if np.ptp(corners[j, 2]) > STEEP:
+    # the paving that touches it: behind a wall beside it lies another yard, higher or lower
+    touch = np.unique(np.concatenate([np.zeros(0, int), *tree.query_ball_point(shapely.get_coordinates(hole), TOUCH)]).astype(int))
+    if not len(touch) or np.ptp(corners[touch, 2]) > STEEP:
         return None
+    d, j = cKDTree(corners[touch, :2]).query(t.reshape(-1, 2), k=min(4, len(touch)))
+    d, z = (v.reshape(3 * len(t), -1) for v in (d, corners[touch][j, 2]))
+    w = 1 / (d + 0.01)
+    z = (z * w).sum(1) / w.sum(1)
     return np.concatenate([t, z.reshape(-1, 3, 1)], 2)
 
 
