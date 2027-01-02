@@ -1538,3 +1538,16 @@ Made after two pictures of the San Bernardino pass (tile (76, 160)), by rule for
   with hard edges beside sky, and a straight vertical edge. Beyond the steps the line of the mountains says what is mirrored, softly.
 - `tests/boat_water.tscn --ridge=1100 --hour=18.9` has a mountain 6 km away before the sun: seconds instead of the map's minutes.
 - Two runs of the map at once, or the map and an editor import, are too much for 16 GB here: the kernel kills one. One at a time.
+
+## Loading screens and the way back from the free camera (2027-01-02, for build 45)
+
+- Every loading screen drew its map anew in each frame: 50,857 draw calls for the canton, 18,941 for a place, 45 to 50 ms, so the map loaded at 18 fps (found by the PC thread in the log: the same number
+  of draws in 365 lines with no tile there). `MapSheet` now draws roads and names once into a SubViewport: 39 and 25 draws, 0.15 % of the pixels differ visibly. Godot keeps the list of a
+  CanvasItem, but draws it again in every frame: thousands of lines belong in a picture or one mesh.
+- 3D was off the whole time, as it should be. "draws" in the log counts the 2D of the screen too.
+- A transparent SubViewport holds colours with their alpha multiplied in. Blended as premultiplied, it does not fade with `modulate` (only the alpha goes): `picture_over.gdshader` takes it out again.
+  `MODULATE` is no name in a canvas shader of 4.8.
+- The way back from the free camera took everything away and loaded it again. Now what both places need stays (up to 7 km): 1.2 km 4.1 s, 5 km 9.0 s instead of 12.9 s, headless. In the first version the
+  guess was that tiles were still waiting to be freed after the flight: counted, there were none.
+- `TicinoWorld.clear()` freed 47,000 nodes in one frame (2.7 s on the PC), and new ones came before the card had given anything back. Now they go 20 ms a frame behind the screen, and nothing new
+  starts until they are gone.

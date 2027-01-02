@@ -33,4 +33,5 @@ func _shot(file: String) -> void:
 	for i in 3:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
+	print(file, ": draws in a frame ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	get_viewport().get_texture().get_image().save_png(Game.option("out", "/tmp/shots") + "/%s.png" % file)

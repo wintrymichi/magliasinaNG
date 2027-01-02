@@ -21,7 +21,7 @@ const JOBS_FLYING := 8
 const EASE_MS := 24.0
 ## While the card is full (CardLimit) the things further away than this wait; the far view stands there instead.
 const FULL_M := 500.0
-## After the whole map was let go the new one waits these frames: the card gives the memory back only when it has drawn what it was told.
+## Behind the loading screen the new map waits until the old one is gone, and these frames more: the card gives the memory back only when it has drawn what it was told.
 const REST_FRAMES := 4
 ## Flying: from this height over the ground on the car's collision, grass and undergrowth are not needed; how far ahead (s) the
 ## ground is loaded all the same, for the jet looks for it; and from this speed on nobody sees the small things.
@@ -556,6 +556,8 @@ func _next() -> int:
 
 
 func _start_jobs() -> void:
+	if not _leaving.is_empty() and budget_ms > ADD_BUDGET_MS:
+		_rest = REST_FRAMES
 	if _rest > 0:
 		_rest -= 1
 		return
@@ -594,7 +596,7 @@ func _start_jobs() -> void:
 func _add_ready(limit_ms: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	var later: Array[Dictionary] = []
-	_free_slowly(t0 + 1000)
+	_free_slowly(t0 + (1000 if gentle or budget_ms <= ADD_BUDGET_MS else 20000))      # behind the loading screen its room is needed first
 	while (Time.get_ticks_usec() - t0) / 1000.0 <= limit_ms:
 		var j := {}
 		_lock.lock()
@@ -718,7 +720,7 @@ func load_now(dist := 500.0) -> void:
 	var since := began
 	var last := began
 	_longest = 0
-	while not index.zones.is_empty() and (_near(_near_queue, dist) or _near(_queue, dist) or _near(index.far.queue, dist) or _near(_jobs.values(), dist)):
+	while not index.zones.is_empty() and (not _leaving.is_empty() or _near(_near_queue, dist) or _near(_queue, dist) or _near(index.far.queue, dist) or _near(_jobs.values(), dist)):
 		await get_tree().process_frame
 		_longest = maxi(_longest, Time.get_ticks_msec() - last)
 		last = Time.get_ticks_msec()
@@ -783,8 +785,9 @@ func clear() -> void:
 	_queue.clear()
 	_jobs.clear()
 	_near_all = 0
-	for k: String in loaded:
-		loaded[k].free()
+	for k: String in loaded:                 # 47,000 nodes at once stood still for 2.7 s, and the card kept them all that time
+		loaded[k].hide()
+		_leaving.append(loaded[k])
 	loaded.clear()
 	if trees != null:
 		trees.changed()

@@ -31,6 +31,7 @@ var hud: Hud
 var explosions: Explosions
 var jet: Jet
 var ride: Ride                           # what is moved instead of a car: the jet, a boat, a person (garage/README.md); null: a car
+const KEEP_MAP_M := 7000.0              # from farther away the free camera's map has little of the car's
 const PARKED_MOST := 6                  # vehicles that the player left standing
 var _rides := {}                         # name of the spec -> Ride
 var _wanted: CarSpec                     # the last choice: reading a ride's files takes a while
@@ -465,12 +466,16 @@ func load_round_car() -> void:
 	await get_tree().process_frame
 	if mine != _jump:
 		return
-	world.clear()
+	# what both places need stays: taking 47,000 nodes away and loading them again took 25 s and filled the card
+	if world.focus.distance_to(car.global_position) > KEEP_MAP_M:
+		world.clear()
+		light_field.clear()
 	WorldOrigin.follow(car.global_position, true)
 	world.focus = car.global_position
 	world.velocity = Vector3.ZERO
 	traffic.restart(car.global_position, true)
 	await world.load_now()
+	await light_field.wait_here()
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	if mine != _jump:
