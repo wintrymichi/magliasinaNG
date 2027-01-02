@@ -1,4 +1,4 @@
-class_name Signpost
+class_name SignPlate
 extends StyleBox
 ## The plate of a hiking signpost, with its point to the right.
 

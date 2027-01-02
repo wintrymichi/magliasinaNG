@@ -70,13 +70,14 @@ func _run() -> void:
 	g.menu.back()
 	g.menu.back()
 	_ok("there is nothing to go back to at the start", g.menu.visible)
-	var places := g.menu._spawns.get_children()
-	places[0].pressed.emit()
+	var spot := g.world.index.spawns[0]
+	g.menu.close()
+	g.menu.jump.emit(spot)
 	_ok("a place: the menu closes, the loading screen opens", not g.menu.visible and g.loading.visible)
 	await g.ready_to_drive
 	await get_tree().create_timer(0.8).timeout
-	_ok("driving there: " + places[0].text, not g.car.freeze and g.hud.visible and not g.loading.visible)
-	_ok("the place is remembered", GameMenu.pretty(Settings.last_place) == places[0].text)
+	_ok("driving there: " + spot.name, not g.car.freeze and g.hud.visible and not g.loading.visible)
+	_ok("the place is remembered", Settings.last_place == spot.name)
 	await _shot("4_drive")
 	if Driving.get_option("traffic") > 0:
 		for i in 600:

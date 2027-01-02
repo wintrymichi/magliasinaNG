@@ -11,6 +11,7 @@ signal closed
 signal race_chosen(race: Dictionary)
 signal race_left
 signal car_chosen(spec: CarSpec, paint: Color)
+signal map_asked                         ## the game says where the car is, then calls open_map
 
 const KEYS_IT := {"Up": "Freccia su", "Down": "Freccia giù", "Left": "Freccia sinistra", "Right": "Freccia destra",
 	"Space": "Spazio", "Escape": "Esc", "Enter": "Invio", "Shift": "Maiusc", "Backspace": "Cancella"}
@@ -24,15 +25,12 @@ var _pages := {}                 # page -> Control
 var _page := ""
 var _frame := PanelContainer.new()
 var _version := UiTheme.label("", 14, 500, UiTheme.MUTED)
-var _search := LineEdit.new()
-var _spawns := GridContainer.new()
-var _none := UiTheme.label("Nessun luogo con questo nome.", 17, 500, UiTheme.MUTED)
 var _rows := {}                  # action -> [keyboard Button, gamepad Button]
 var _waiting := ""               # the action that waits for a key
 var _hint := UiTheme.label("", 16, 500, UiTheme.MUTED)
 var cars := CarsPage.new(_hook)
 ## The page "Video": [title, keys]; an option that is in none comes under "Altro".
-const PICTURE := [["Finestra", ["window", "vsync", "fps", "driver", "intro"]],
+const PICTURE := [["Finestra", ["window", "vsync", "fps", "driver", "intro", "minimap"]],
 	["Qualità", ["quality", "scale", "aa", "textures", "relief", "detail", "view"]],
 	["Luce e ombre", ["shadows", "ao", "bounce", "reflections", "paint_mirror", "lake", "lights", "glow", "exposure"]],
 	["Natura", ["grass", "tall", "woods", "clouds"]],
@@ -40,6 +38,8 @@ const PICTURE := [["Finestra", ["window", "vsync", "fps", "driver", "intro"]],
 ## The page "Comandi": [beginning of the action's key, title]
 const KEY_GROUPS := [["", "Guida"], ["gear_", "Leva del cambio"], ["bike_", "Moto"], ["boat_", "Barca"], ["jet_", "Jet"], ["foot_", "A piedi"]]
 const LOW := ["cars", "environment", "sound"]     ## pages at the bottom, with the car and the place in sight over them
+var map := MapPage.new()
+var _only_map := false           # it was opened while driving: back means back to the drive
 var _turned := 0.0               # how far the player turned the view of the car, not taken yet
 
 
@@ -90,7 +90,13 @@ func _ready() -> void:
 	around.add_child(_frame)
 	all.add_child(around)
 
-	_add_page(left, "places", "Luoghi", _places_page())
+	var to_map := Button.new()
+	to_map.text = "Mappa"
+	to_map.theme_type_variation = "Entry"
+	to_map.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	to_map.pressed.connect(func() -> void: map_asked.emit())
+	left.add_child(to_map)
+	_hook(to_map)
 	_add_page(left, "races", "Cronoscalate", races)
 	races.chosen.connect(func(r: Dictionary) -> void:
 		close()
@@ -120,6 +126,30 @@ func _ready() -> void:
 	left.add_child(_version)
 	Controls.changed.connect(_show_keys)
 	_show_keys()
+	add_child(map)
+	map.go.connect(func(place: Dictionary) -> void:
+		_root.visible = true
+		close()
+		jump.emit(place))
+	map.left.connect(func() -> void:
+		_root.visible = true
+		if _only_map:
+			close()
+		else:
+			to_map.grab_focus())
+
+
+## The map over the whole screen, out of the menu or while driving.
+func open_map() -> void:
+	_only_map = not visible
+	if _only_map:
+		at_start = false
+		_show_page("")
+		visible = true
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_root.visible = false
+	map.open()
+
 
 
 ## Godot's own actions of the interface have the stick and the cross; the button to choose is not in all versions.
@@ -156,6 +186,8 @@ func open(start := false) -> void:
 
 func close() -> void:
 	_waiting = ""
+	map.close()
+	_root.visible = true
 	visible = false
 	at_start = false
 	Settings.hide_mouse()
@@ -203,9 +235,6 @@ func _show_page(key: String) -> void:
 	for k: String in _pages:
 		_pages[k].visible = k == key
 		_entries[k].set_pressed_no_signal(k == key)
-	if key == "places":
-		_search.text = ""
-		_filter("")
 
 
 static func _scroll(inside: Control) -> ScrollContainer:
@@ -263,69 +292,15 @@ func _driving_page() -> Control:
 	return _scroll(v)
 
 
-# ---------------------------------------------------------------- places
-func _places_page() -> Control:
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 16)
-	_search.placeholder_text = "Cerca un luogo"
-	_search.clear_button_enabled = true
-	_search.text_changed.connect(_filter)
-	_search.text_submitted.connect(func(_t: String) -> void:
-		for b: Button in _spawns.get_children():
-			if b.visible:
-				b.pressed.emit()
-				return)
-	v.add_child(_search)
-	_none.visible = false
-	v.add_child(_none)
-	_spawns.columns = 3
-	_spawns.add_theme_constant_override("h_separation", 10)
-	_spawns.add_theme_constant_override("v_separation", 10)
-	var s := _scroll(_spawns)
-	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(s)
-	return v
-
-
-func set_spawns(list: Array[Dictionary], map_version: String) -> void:
-	for c in _spawns.get_children():
-		_spawns.remove_child(c)
-		c.queue_free()
-	var sorted := list.duplicate()
-	sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return pretty(a.name) < pretty(b.name))
-	for s: Dictionary in sorted:
-		var b := Button.new()
-		b.text = pretty(s.name)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.clip_text = true
-		b.tooltip_text = b.text
-		b.pressed.connect(func() -> void:
-			close()
-			jump.emit(s))
-		_hook(b)
-		_spawns.add_child(b)
+# ---------------------------------------------------------------- names
+func set_version(map_version: String) -> void:
 	_version.text = "Gioco %s\nMappa %s" % [ProjectSettings.get_setting("application/config/version"), map_version]
-
-
-func _filter(text: String) -> void:
-	var want := _bare(text)
-	var any := false
-	for b: Button in _spawns.get_children():
-		b.visible = want == "" or want in _bare(b.text)
-		any = any or b.visible
-	_none.visible = not any
-
-
-static func _bare(s: String) -> String:
-	s = s.to_lower().strip_edges()
-	for p: String in ["àa", "èe", "ée", "ìi", "òo", "ùu", "'  ", "- "]:
-		s = s.replace(p[0], p[1])
-	return s
 
 
 ## "ti_0_0_spawn_magliaso_paese" -> "Magliaso Paese"
 static func pretty(n: String) -> String:
+	if "_" not in n:                     # a name as it is, chosen on the map
+		return n
 	for mark: String in ["_spawn_", "spot_"]:
 		if mark in n:
 			n = n.get_slice(mark, 1)
@@ -435,7 +410,7 @@ func _input(e: InputEvent) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if not visible:
+	if not visible or map.visible:
 		return
 	if e.is_action_pressed("menu") or e.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()

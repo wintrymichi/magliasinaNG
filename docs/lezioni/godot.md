@@ -1075,3 +1075,14 @@ Common view: `tests/look.tscn --car=sportiva --place=36,16,197.5,275.0,-264.2,-8
 - A tyre mark must not end when the wheel grips for a moment: the ABS cut one braking into dozens of pieces (one node each). `SkidMarks.GAP`.
 - The sources of the recordings in the draft `godot-recordings`: its `sources.json` only has the last fetch. The licences of the exhaust recordings are in
   `git show 4eda261a:godot/game/audio/source/sources.json`. The loud hits in "Renault Clio IV RS Trophy" are the drums of its music, not pops.
+
+## Map, search, minimap (`godot/game/ui/map/`, `godot/export/map/`)
+
+- The traffic's net leaves out quiet streets (`QUIET`), so a house there had no road: the map has a file of its own with every road of `ai/roads.json`.
+- OpenStreetMap names 57 % of the roads' length; the official addresses beside a road name some of the others (63 %).
+- The official list has 63,000 entries without a number (sheds, garages): left out, except where a street has no number at all.
+- 85 % of the addresses are within 72 m of a road of the level; the rest are mostly huts on the alps, and the signpost says how far the road ends.
+- `LineEdit` takes Esc for itself (it only stops writing): the map reads Esc in `_input`. It also gets the repeats of the key that opened the map.
+- `set_anchors_preset(FULL_RECT)` on a control that is already in the tree keeps its size, here zero, and nothing is drawn: `set_anchors_and_offsets_preset`.
+- `--import` of a fresh clone takes some four minutes; stopped halfway, every test fails at pictures that are missing. Run it in the background.
+- Pictures of a page need no world: `tests/map_look.tscn` takes 4 s with `gl_compatibility`, the whole game minutes.

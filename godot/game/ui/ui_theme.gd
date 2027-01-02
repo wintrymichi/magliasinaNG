@@ -86,15 +86,15 @@ static func _theme(ink: Color, faint: Color, ground: Color) -> Theme:
 	for v: String in ["Entry", "Primary"]:
 		t.set_font("font", v, font(700, 80))
 		t.set_font_size("font_size", v, 25)
-		t.set_stylebox("focus", v, Signpost.new(Color(ink, 0.0), ink, 3.0))
-	t.set_stylebox("normal", "Entry", Signpost.new(Color(ink, 0.0), Color(ink, 0.0)))
-	t.set_stylebox("hover", "Entry", Signpost.new(Color(ink, 0.0), Color(ink, 0.5)))
+		t.set_stylebox("focus", v, SignPlate.new(Color(ink, 0.0), ink, 3.0))
+	t.set_stylebox("normal", "Entry", SignPlate.new(Color(ink, 0.0), Color(ink, 0.0)))
+	t.set_stylebox("hover", "Entry", SignPlate.new(Color(ink, 0.0), Color(ink, 0.5)))
 	for s: String in ["pressed", "hover_pressed"]:
-		t.set_stylebox(s, "Entry", Signpost.new(ink, ink))
+		t.set_stylebox(s, "Entry", SignPlate.new(ink, ink))
 		t.set_color("font_%s_color" % s, "Entry", ground)
-	t.set_stylebox("normal", "Primary", Signpost.new(SIGN, INK_TEXT))
-	t.set_stylebox("hover", "Primary", Signpost.new(SIGN.lightened(0.35), INK_TEXT))
-	t.set_stylebox("pressed", "Primary", Signpost.new(SIGN.darkened(0.12), INK_TEXT))
+	t.set_stylebox("normal", "Primary", SignPlate.new(SIGN, INK_TEXT))
+	t.set_stylebox("hover", "Primary", SignPlate.new(SIGN.lightened(0.35), INK_TEXT))
+	t.set_stylebox("pressed", "Primary", SignPlate.new(SIGN.darkened(0.12), INK_TEXT))
 	for c: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
 		t.set_color(c, "Primary", INK_TEXT)
 	t.set_font("font", "Primary", font(850, 80))
