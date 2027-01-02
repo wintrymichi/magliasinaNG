@@ -111,9 +111,11 @@ func _house() -> void:
 	var broke := [0]
 	var tell := func(_w: String, _at: Vector3, _lost: float) -> void: broke[0] += 1
 	g.destruction.broke.connect(tell)
+	g.destruction.telling = true
 	var slow := 99.0
 	var worst := 0.0
 	g.destruction.stats.worst_ms = 0.0
+	g.destruction.stats.parts = {}
 	for i in int(float(Game.option("seconds", "4")) * 60):
 		var t0 := Time.get_ticks_usec()
 		await get_tree().process_frame
@@ -137,6 +139,7 @@ func _house() -> void:
 	var far := (c.global_position - at).dot(dir)
 	print("   %d things broke; %.1f m on, slowest %.1f m/s, now %.1f, height %.2f, upright %.2f; worst step %.1f ms, picture %.0f ms; pieces moving %d, lying %d" % [broke[0], far, slow,
 			c.linear_velocity.length(), c.global_position.y - at.y, c.global_basis.y.y, g.destruction.stats.worst_ms, worst, g.destruction.rubble.live.size(), g.destruction.rubble.kept.size()])
+	_costs()
 	_ok("through the wall and on", broke[0] > 0 and far > 22.0)
 	await _steps(200)
 	if out != "":
@@ -174,6 +177,7 @@ func _shoot() -> void:
 	var tell := func(_w: String, _at: Vector3, _lost: float) -> void: broke[0] += 1
 	g.destruction.broke.connect(tell)
 	g.destruction.stats.worst_ms = 0.0
+	g.destruction.stats.parts = {}
 	_draw(true)
 	tank.shoot()
 	_ok("fires", tank.gun.fired == 1 and tank.gun.ready_in > 1.0)
@@ -191,6 +195,7 @@ func _shoot() -> void:
 		elif i == 170:
 			_draw(true)
 	print("   hits %s; picture %.0f ms; pieces moving %d, lying %d" % [tank.gun.hits, worst, g.destruction.rubble.live.size(), g.destruction.rubble.kept.size()])
+	_costs()
 	_ok("the shell went off", tank.gun.hits.values().reduce(func(a: int, b: int) -> int: return a + b) == 1)
 	_ok("loaded again", tank.gun.ready_in == 0.0)
 	g.destruction.broke.disconnect(tell)
@@ -259,3 +264,14 @@ func _out() -> void:
 	await _steps(120)
 	print("   up %.2f, %.2f m/s, mass %.0f, wheels %s" % [g.car.global_basis.y.y, g.car.linear_velocity.length(), g.car.mass, g.car.wheels.map(func(w: Tyre) -> bool: return w.contact)])
 	_ok("a car again", g.ride == null and g.body.visible and g.car.mass < 3000.0 and g.car.wheels.filter(func(w: Tyre) -> bool: return w.contact).size() >= 3)      # beside a broken house the ground is uneven
+
+
+## The long jobs of the breaking.
+func _costs() -> void:
+	var d := g.destruction
+	print("   held by %s, meshes too late %d, rooms %d" % [d.stats.get("held"), d.stats.get("late", 0), d._rooms.size()])
+	print("   worst step %.1f ms %s, collapse %s, shells %s" % [d.stats.worst_ms, d.stats.get("worst"), d.collapse.stats, g.explosions.stats])
+	var parts: Dictionary = d.stats.parts
+	for k: String in parts:
+		if parts[k][2] > 3.0:
+			print("      %-32s %4d times, %6.1f ms in all, longest %5.1f" % [k, parts[k][0], parts[k][1], parts[k][2]])

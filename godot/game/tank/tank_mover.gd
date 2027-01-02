@@ -205,6 +205,7 @@ func _drive(c: Car, xf: Transform3D, dt: float) -> void:
 	elif brake < 0.05 and absf(mean) < 0.3:
 		back = false
 	var push := (-brake if back else gas) if gas < 0.05 or not back else 0.0
+	car.shove = push
 	var stop := maxf(hold, (gas if back else brake))
 	thrust = move_toward(thrust, push, dt * (1.1 if absf(push) > absf(thrust) else 5.0))
 	var top := TOP_BACK if thrust < 0.0 else TOP

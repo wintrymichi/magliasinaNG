@@ -264,6 +264,21 @@ func _run(s: Dictionary, what: String) -> void:
 	print("%s at %.0f km/h: broke %s; car now %.1f m/s, %.1f m on, height %.2f, upright %.2f; hit %.1f" % [what, kmh, solid, g.car.linear_velocity.length(),
 			(g.car.global_position - s.from).dot(dir), g.car.global_position.y - ground, g.car.global_basis.y.y, said[0]])
 	print("last wall, microseconds: ", d.stats.get("last"), " slowest mesh ", d.stats.get("slowest"), " not ready ", d.stats.get("late"), "; held by ", d.stats.get("held"), "; worst step in parts ", d.stats.get("worst"))
+	if what == "island":                     # does the post lie, or does it hang in the air?
+		for b: Node in d.rubble.find_children("*", "PhysicsBody3D", true, false):
+			for c in b.get_children():
+				if c is CollisionShape3D and c.shape is BoxShape3D and c.shape.size.y > 0.5 and c.global_position.distance_to(s.at) < 40.0:
+					var t: Transform3D = c.global_transform
+					var low := INF
+					for k in 8:
+						low = minf(low, (t * (c.shape.size * (Vector3(k & 1, k >> 1 & 1, k >> 2) - Vector3.ONE * 0.5))).y)
+					var q := PhysicsRayQueryParameters3D.create(t.origin, t.origin + Vector3.DOWN * 5.0, Car.GROUND | Car.FIXED)
+					var under := get_viewport().world_3d.direct_space_state.intersect_ray(q)
+					var air: float = low - under.position.y if under else INF
+					print("the post: upright %.2f, its lowest point %.2f m over the ground, %.1f m from its place" % [absf(t.basis.y.y), air, t.origin.distance_to(s.at)])
+					if air > 0.3 or absf(t.basis.y.y) > 0.9:
+						fails += 1
+						printerr("FAIL the post hangs")
 	print("our step: mean %.2f, worst %.2f ms; frame median %.1f, 99%% %.1f, longest %.1f ms; pieces moving %d, lying %d, rooms %d, rails bent %d, fallen %d" % [d.stats.step_ms, d.stats.worst_ms,
 			frames[frames.size() / 2], frames[int(frames.size() * 0.99)], frames[-1], d.rubble.live.size(), d.rubble.kept.size(), d._rooms.size(), d.rails.pieces.size(), d.breaking.fallen])
 	for k: String in d.stats.get("parts", {}):

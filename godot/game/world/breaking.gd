@@ -604,6 +604,10 @@ func _sign_off(h: MeshCut.Holder, part: Dictionary, v: Vector3) -> void:
 	shape.size = box.size.max(Vector3.ONE * 0.08)
 	var kg := clampf(box.size.length() * 9.0, 4.0, 60.0)
 	var rb := d.rubble.body(mesh, shape, kg, Transform3D(Basis.IDENTITY, mid + zero), v * 0.75 + Vector3(0, 1.5, 0))
+	if not disc.is_empty():                  # its foot is still in the ground of the island: solid there, the post would stay stuck in it
+		var foot := FOOT_M + 0.12
+		shape.size.y = maxf(box.size.y - foot, 0.2)
+		rb.get_child(1).position.y = foot / 2.0
 	rb.angular_velocity = Vector3.UP.cross(v.normalized()) * -minf(v.length() * 0.35, 6.0) + Vector3(0, randf_range(-2, 2), 0)
 	var stuff := Destruction.stuff_of(h.kinds[part.tris[0] >> 24])
 	rb.set_meta("stuff", stuff if not stuff in ["wall", "roof"] else "stone")

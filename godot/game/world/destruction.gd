@@ -54,6 +54,7 @@ var _holders := {}                      # node of a tile -> Array[MeshCut.Holder
 var _field := {}                        # node of a tile -> {square of FIELD_M: its holders there, ANYWHERE: those without a box or very wide}
 var collapse: Collapse
 var billows: Billows                    # clouds that stay, game.explosions' own
+var telling := false                    # a test wants to know what holds the tank
 var _ploughed := [0, Vector3.INF, Vector3.ZERO]      # how many rooms there were, where, which way
 var _attics: Array[Dictionary] = []     # {node, tile, at}
 var _rooms: Array[Dictionary] = []      # {tile, at, side, n, half, holders}
@@ -133,7 +134,7 @@ func _physics_process(dt: float) -> void:
 		breaking.look(dt)
 	_blast_step(dt)
 	t.append(Time.get_ticks_usec())
-	if drives and car.linear_velocity.length_squared() > (HEAVY_SLOW * HEAVY_SLOW if heavy() else 9.0):
+	if drives and (car.linear_velocity.length_squared() > 9.0 or heavy() and (car.linear_velocity.length() > HEAVY_SLOW or absf(car.shove) > 0.1)):
 		_walls(dt)
 		if heavy():
 			_plough()
@@ -654,6 +655,42 @@ func _walls(dt: float) -> void:
 			continue
 		if _break_wall(h.position, n, v):
 			return
+	# something holds the tank between the rays, or stopped it before they saw it; its tracks still push
+	if heavy() and absf(car.shove) > 0.1:
+		var on := -xf.basis.z * signf(car.shove)
+		var fast := maxf(car.linear_velocity.dot(on), 0.0)
+		var q := PhysicsShapeQueryParameters3D.new()
+		var b := BoxShape3D.new()
+		b.size = Vector3(s.x * 2.0, 1.4, s.z * 2.0)
+		q.shape = b
+		q.transform = Transform3D(xf.basis, xf * Vector3(0, 1.1, 0) + on * (0.25 + fast * dt * 2.0))
+		q.collision_mask = Car.GROUND
+		q.exclude = [car.get_rid()]
+		for i in 4:
+			var h := space.get_rest_info(q)
+			if h.is_empty():
+				return
+			q.exclude = q.exclude + [h.rid]
+			if instance_from_id(h.collider_id).has_meta("terrain"):
+				continue
+			var n: Vector3 = (h.normal as Vector3).slide(Vector3.UP)
+			n = n.normalized() if n.length() > 0.5 else -on
+			if n.dot(on) > 0.0:
+				n = -n
+			if n.dot(on) > -0.3:
+				continue                         # it rubs along the side
+			if _break_wall(h.point, n, on * maxf(fast, 2.5)):
+				return
+			if telling:
+				stats.held = _tell_held(h, n)
+
+
+func _tell_held(h: Dictionary, n: Vector3) -> String:
+	var near := []
+	for q in _near(AABB(h.point, Vector3.ZERO).grow(0.6)):
+		near.append("%s%s %s" % [q.path.get_file() if q.path else String(q.node.name), "" if q.ready else " NOT READY", q.kinds.slice(0, 3)])
+	return "%s %s at %s, normal %s, along %s; what %s, beside %s; earth %s; near %s" % [instance_from_id(h.collider_id).get_path(), instance_from_id(h.collider_id).get_groups(), h.point, h.normal, n,
+			_what(h.point, n), _what_beside(h.point, n), _earth(h.point - n * 0.9, _ground(h.point + n * 0.6)), near]
 
 
 ## What was made behind the walls, rooms and the inner walls of a part that fell, does not hold a tank: its outline is cut out of them before
@@ -661,8 +698,12 @@ func _walls(dt: float) -> void:
 func _plough() -> void:
 	var xf := car.global_transform
 	var v := car.linear_velocity.slide(Vector3.UP)
-	if v.length() < HEAVY_SLOW or _rooms.is_empty():
+	if _rooms.is_empty():
 		return
+	if v.length() < HEAVY_SLOW:
+		if absf(car.shove) < 0.1:
+			return
+		v = -xf.basis.z * signf(car.shove)
 	var place := xf.origin - WorldOrigin.to_scene(Vector2i.ZERO)
 	if _ploughed[0] == _rooms.size() and place.distance_to(_ploughed[1]) < 0.5 and xf.basis.z.dot(_ploughed[2]) > 0.998:
 		return
@@ -787,6 +828,27 @@ func _what(at: Vector3, n: Vector3) -> Dictionary:
 	return out
 
 
+## For a tank: what it touches has no wall to be seen just there, but one of a house or a garden is within a metre (collision is simpler than
+## the picture). Bridges, tunnels and the land have none and go on holding.
+func _what_beside(at: Vector3, n: Vector3) -> Dictionary:
+	var box := AABB(at, Vector3.ZERO).grow(1.0)
+	var out := {}
+	var best := 1.2
+	for h in _near(box):
+		if h.solid or h.coarse or not h.ready or not (h.node.is_in_group("g_buildings") or h.node.is_in_group("g_walls")):
+			continue
+		var p := at - h.node.global_position
+		for k: int in h.near(AABB(box.position - h.node.global_position, box.size)):
+			var c := h.corners(k)
+			var m := (c[2] - c[0]).cross(c[1] - c[0]).normalized()
+			var off := absf(m.dot(p - c[0]))
+			if absf(m.y) < 0.3 and absf(m.dot(n)) > 0.5 and off < best:
+				best = off
+				var kind := "stone" if h.node.is_in_group("g_walls") else stuff_of(h.kinds[k >> 24])
+				out = {"kind": "wall" if kind in ["roof", "metal", "wood", "glass"] else kind, "colour": _colour_of(h, k + 1)}
+	return out
+
+
 ## What a part of a big mesh is made of, from the name of its material. Any thread.
 static func stuff_of(kind: String) -> String:
 	_lock.lock()
@@ -869,7 +931,7 @@ func _may_ask(at: Vector3, n: Vector3, v: Vector3) -> bool:
 		return false
 	var step := Engine.get_physics_frames()
 	return not _held.any(func(q: Array) -> bool:
-			return step - q[2] < HELD_STEPS and q[0].distance_squared_to(at) < 1.0 and -v.dot(n) < q[1] * 1.1)
+			return step - q[2] < (6 if heavy() else HELD_STEPS) and q[0].distance_squared_to(at) < 1.0 and -v.dot(n) < q[1] * 1.1)
 
 
 func _break_wall(at: Vector3, n: Vector3, v: Vector3, end_on := false) -> bool:
@@ -893,6 +955,8 @@ func _try_wall(at: Vector3, n: Vector3, v: Vector3, end_on: bool) -> bool:
 	var what := _what(at, Vector3.ZERO if end_on else n)
 	SlowFrames.note("wall, what", t0)
 	_took("wall, what", t0)
+	if what.is_empty() and heavy():
+		what = _what_beside(at, n)
 	if what.is_empty():
 		return false
 	var side := n.cross(Vector3.UP).normalized()
@@ -921,7 +985,7 @@ func _try_wall(at: Vector3, n: Vector3, v: Vector3, end_on: bool) -> bool:
 	if heavy():
 		energy *= HEAVY_COST
 	t0 = Time.get_ticks_usec()
-	if not strike(at, n, energy, 60.0, what.kind):
+	if not strike(at, n, energy, 60.0, what.kind) and not (heavy() and absf(car.shove) > 0.1):
 		return false
 	SlowFrames.note("wall, strike", t0)
 	_took("wall, strike", t0)
@@ -938,6 +1002,7 @@ func _try_wall(at: Vector3, n: Vector3, v: Vector3, end_on: bool) -> bool:
 		_whole_pole(hole, at, high)
 	took.append(Time.get_ticks_usec() - t0)
 	SlowFrames.note("wall, hole", t0)
+	_took("wall, hole", t0)
 	var bare := _bare(v * 0.7 + Vector3(0, 1.2, 0), Vector3.INF)
 	cut(hole, bare)
 	if thin:
@@ -1134,10 +1199,12 @@ func _cut_one(h: MeshCut.Holder, hole: MeshCut.Hole, out: Dictionary) -> void:
 	if h.solid:
 		bits = h.cut(hole.moved(d))
 		SlowFrames.note("cut, body", t0)
+		_took("cut, body", t0)
 		if not bits.is_empty():
 			t0 = Time.get_ticks_usec()
 			h.show()
 			SlowFrames.note("show, body", t0)
+			_took("show, body of %d" % [(h.surfaces[0][Mesh.ARRAY_VERTEX].size() / 3000) * 1000], t0)
 		return
 	var here := hole.moved(d)
 	_cut_some(h, here, d, h.near(here.box).keys(), bits, out)
@@ -1245,6 +1312,7 @@ func _now_ready(h: MeshCut.Holder) -> bool:
 		h.read()
 		h.index()
 	SlowFrames.note("body not ready", t0)
+	_took("body not ready", t0)
 	return true
 
 

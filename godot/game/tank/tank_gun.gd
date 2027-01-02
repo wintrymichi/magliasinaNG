@@ -94,7 +94,7 @@ func take(on: bool) -> void:
 	_trail.visible = false
 	_light.visible = false
 	if on:
-		tank.game.explosions.arm()
+		tank.game.explosions.arm_shells()
 
 
 func clear() -> void:
